@@ -11,7 +11,7 @@ module edrv32_cpu2_decode #(
     input wire rst_n_i,
     // Original instruction and committed FP control.
     input wire [31:0] instr_i,
-    input wire [31:0] pc_i,
+    input wire [1:0] pc_i,
     input wire error_i,
     input wire [1:0] csr_fs_i,
     input wire [2:0] csr_frm_i,
@@ -35,8 +35,7 @@ module edrv32_cpu2_decode #(
     output reg late_supported_o,
     output reg [2:0] rm_o,
     output reg exception_o,
-    output reg [3:0] cause_o,
-    output reg [31:0] tval_o
+    output reg [3:0] cause_o
 );
     wire [6:0] opcode_w;
     wire [6:0] funct7_w;
@@ -49,7 +48,7 @@ module edrv32_cpu2_decode #(
     assign funct3_w = instr_i[14:12];
     assign rs1_o = instr_i[19:15];
     assign rs2_o = instr_i[24:20];
-    assign rs3_o = instr_i[31:27];
+    assign rs3_o = FPU_FORMAT == "NONE" ? 5'd0 : instr_i[31:27];
     assign rd_o = instr_i[11:7];
     always @(*) begin
         class_o = 3'd0;
@@ -65,10 +64,9 @@ module edrv32_cpu2_decode #(
         store_o = 1'b0;
         double_beat_o = 1'b0;
         late_supported_o = 1'b0;
-        rm_o = (funct3_w == 3'd7) ? csr_frm_i : funct3_w;
+        rm_o = FPU_FORMAT == "NONE" ? 3'd0 : (funct3_w == 3'd7) ? csr_frm_i : funct3_w;
         exception_o = 1'b0;
         cause_o = 4'd0;
-        tval_o = 32'd0;
         legal_w = 1'b1;
         fp_w = 1'b0;
         rounding_w = 1'b0;
@@ -154,7 +152,6 @@ module edrv32_cpu2_decode #(
                         32'h00100073: begin
                             exception_o = 1'b1;
                             cause_o = 4'd3;
-                            tval_o = pc_i;
                         end
                         32'h30200073, 32'h10500073: legal_w = 1'b1;
                         default: legal_w = 1'b0;
@@ -265,17 +262,21 @@ module edrv32_cpu2_decode #(
         if (!legal_w) begin
             exception_o = 1'b1;
             cause_o = 4'd2;
-            tval_o = instr_i;
         end
         if (pc_i[1:0] != 2'd0) begin
             exception_o = 1'b1;
             cause_o = 4'd0;
-            tval_o = pc_i;
         end else if (error_i) begin
             exception_o = 1'b1;
             cause_o = 4'd1;
-            tval_o = pc_i;
         end
+        end
+        if (FPU_FORMAT == "NONE") begin
+            rs1_domain_o = 1'b0;
+            rs2_domain_o = 1'b0;
+            rs3_domain_o = 1'b0;
+            rs3_used_o = 1'b0;
+            double_beat_o = 1'b0;
         end
         if (exception_o) begin
             dest_o = 2'd0;

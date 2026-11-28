@@ -6,6 +6,16 @@ module edrv32_cpu2_issue #(
     parameter ISSUE_WIDTH = 2,
     parameter [31:0] FPU_FORMAT = "NONE"
 ) (
+    input wire hpm_load0_valid_i,
+    input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] hpm_load0_tag_i,
+    input wire hpm_load1_valid_i,
+    input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] hpm_load1_tag_i,
+    input wire hpm_load2_valid_i,
+    input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] hpm_load2_tag_i,
+    input wire hpm_div_run_valid_i,
+    input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] hpm_div_run_tag_i,
+    input wire hpm_div_result_valid_i,
+    input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] hpm_div_result_tag_i,
     input wire clk_i,
     input wire rst_n_i,
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] age_head_i,
@@ -18,6 +28,7 @@ module edrv32_cpu2_issue #(
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)+1-1:0] allocate_credit_i,
     input wire div_credit_i,
     input wire lsu_credit_i,
+    input wire [2:0] lsu_store_credit_i,
     input wire fp_credit_i,
     output wire allocate_valid_o,
     output wire [2-1:0] allocate_count_o,
@@ -66,7 +77,10 @@ module edrv32_cpu2_issue #(
     output wire allocate0_group_last_o,
     output wire execute0_valid_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] execute0_tag_o,
-    output wire [32-1:0] execute0_pc_o,
+    input wire [31:0] execute0_pc_i,
+    output wire id0_valid_o,
+    output wire [31:0] id0_pc_o,
+    output wire [31:0] id0_predict_target_o,
     output wire [32-1:0] execute0_instr_o,
     output wire [3-1:0] execute0_class_o,
     output wire [32-1:0] execute0_imm_o,
@@ -78,14 +92,13 @@ module edrv32_cpu2_issue #(
     output wire [4-1:0] execute0_cause_o,
     output wire [32-1:0] execute0_tval_o,
     output wire execute0_predict_taken_o,
-    output wire [32-1:0] execute0_predict_target_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] execute0_sid_o,
     output wire [3-1:0] execute0_rm_o,
-    output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] execute0_source1_data_o,
+    output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] id0_source1_data_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] execute0_source1_tag_o,
     output wire [6-1:0] execute0_source1_select_o,
     output wire [5-1:0] execute0_source1_mem_select_o,
-    output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] execute0_source2_data_o,
+    output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] id0_source2_data_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] execute0_source2_tag_o,
     output wire [6-1:0] execute0_source2_select_o,
     output wire [5-1:0] execute0_source2_mem_select_o,
@@ -133,7 +146,10 @@ module edrv32_cpu2_issue #(
     output wire allocate1_group_last_o,
     output wire execute1_valid_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] execute1_tag_o,
-    output wire [32-1:0] execute1_pc_o,
+    input wire [31:0] execute1_pc_i,
+    output wire id1_valid_o,
+    output wire [31:0] id1_pc_o,
+    output wire [31:0] id1_predict_target_o,
     output wire [32-1:0] execute1_instr_o,
     output wire [3-1:0] execute1_class_o,
     output wire [32-1:0] execute1_imm_o,
@@ -145,14 +161,13 @@ module edrv32_cpu2_issue #(
     output wire [4-1:0] execute1_cause_o,
     output wire [32-1:0] execute1_tval_o,
     output wire execute1_predict_taken_o,
-    output wire [32-1:0] execute1_predict_target_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] execute1_sid_o,
     output wire [3-1:0] execute1_rm_o,
-    output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] execute1_source1_data_o,
+    output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] id1_source1_data_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] execute1_source1_tag_o,
     output wire [6-1:0] execute1_source1_select_o,
     output wire [5-1:0] execute1_source1_mem_select_o,
-    output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] execute1_source2_data_o,
+    output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] id1_source2_data_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] execute1_source2_tag_o,
     output wire [6-1:0] execute1_source2_select_o,
     output wire [5-1:0] execute1_source2_mem_select_o,
@@ -171,7 +186,7 @@ module edrv32_cpu2_issue #(
     input wire fp_wb_valid_i,
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] fp_wb_tag_i,
     input wire [5-1:0] fp_wb_rd_i,
-    output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] execute0_source3_data_o,
+    output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] id0_source3_data_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] execute0_source3_tag_o,
     output wire [6-1:0] execute0_source3_select_o,
     output wire [5-1:0] id_rs0_o,
@@ -193,22 +208,27 @@ module edrv32_cpu2_issue #(
     output wire [5-1:0] fp_read2_addr_o,
     input wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] fp_read2_data_i,
     output wire source0_valid_o,
+    output wire source0_domain_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] source0_tag_o,
     input wire source0_ready_i,
     input wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] source0_data_i,
     output wire source1_valid_o,
+    output wire source1_domain_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] source1_tag_o,
     input wire source1_ready_i,
     input wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] source1_data_i,
     output wire source2_valid_o,
+    output wire source2_domain_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] source2_tag_o,
     input wire source2_ready_i,
     input wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] source2_data_i,
     output wire source3_valid_o,
+    output wire source3_domain_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] source3_tag_o,
     input wire source3_ready_i,
     input wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] source3_data_i,
     output wire source4_valid_o,
+    output wire source4_domain_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] source4_tag_o,
     input wire source4_ready_i,
     input wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] source4_data_i
@@ -251,7 +271,6 @@ module edrv32_cpu2_issue #(
     wire [3-1:0] d_rm_w [0:1];
     wire d_exception_w [0:1];
     wire [4-1:0] d_cause_w [0:1];
-    wire [32-1:0] d_tval_w [0:1];
     wire ex_valid_w [0:1];
     wire [T-1:0] ex_tag_w [0:1];
     wire [3-1:0] ex_class_w [0:1];
@@ -262,7 +281,7 @@ module edrv32_cpu2_issue #(
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
         .instr_i(ib_head0_instr_i),
-        .pc_i(ib_head0_pc_i),
+        .pc_i(ib_head0_pc_i[1:0]),
         .error_i(ib_head0_error_i),
         .csr_fs_i(csr_fs_i),
         .csr_frm_i(csr_frm_i),
@@ -285,39 +304,62 @@ module edrv32_cpu2_issue #(
         .late_supported_o(d_late_supported_w[0]),
         .rm_o(d_rm_w[0]),
         .exception_o(d_exception_w[0]),
-        .cause_o(d_cause_w[0]),
-        .tval_o(d_tval_w[0])
+        .cause_o(d_cause_w[0])
     );
-    edrv32_cpu2_decode #(.FPU_FORMAT(FPU_FORMAT)) u_decode1 (
-        .clk_i(clk_i),
-        .rst_n_i(rst_n_i),
-        .instr_i(ib_head1_instr_i),
-        .pc_i(ib_head1_pc_i),
-        .error_i(ib_head1_error_i),
-        .csr_fs_i(csr_fs_i),
-        .csr_frm_i(csr_frm_i),
-        .class_o(d_class_w[1]),
-        .rs1_o(d_rs1_w[1]),
-        .rs2_o(d_rs2_w[1]),
-        .rs3_o(d_rs3_w[1]),
-        .rs1_used_o(d_rs1_used_w[1]),
-        .rs2_used_o(d_rs2_used_w[1]),
-        .rs3_used_o(d_rs3_used_w[1]),
-        .rs1_domain_o(d_rs1_domain_w[1]),
-        .rs2_domain_o(d_rs2_domain_w[1]),
-        .rs3_domain_o(d_rs3_domain_w[1]),
-        .rd_o(d_rd_w[1]),
-        .dest_o(d_dest_w[1]),
-        .imm_o(d_imm_w[1]),
-        .load_o(d_load_w[1]),
-        .store_o(d_store_w[1]),
-        .double_beat_o(d_double_beat_w[1]),
-        .late_supported_o(d_late_supported_w[1]),
-        .rm_o(d_rm_w[1]),
-        .exception_o(d_exception_w[1]),
-        .cause_o(d_cause_w[1]),
-        .tval_o(d_tval_w[1])
-    );
+    generate
+        if (ISSUE_WIDTH == 2) begin : g_decode1
+            edrv32_cpu2_decode #(.FPU_FORMAT(FPU_FORMAT)) u_decode1 (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .instr_i(ib_head1_instr_i),
+                .pc_i(ib_head1_pc_i[1:0]),
+                .error_i(ib_head1_error_i),
+                .csr_fs_i(csr_fs_i),
+                .csr_frm_i(csr_frm_i),
+                .class_o(d_class_w[1]),
+                .rs1_o(d_rs1_w[1]),
+                .rs2_o(d_rs2_w[1]),
+                .rs3_o(d_rs3_w[1]),
+                .rs1_used_o(d_rs1_used_w[1]),
+                .rs2_used_o(d_rs2_used_w[1]),
+                .rs3_used_o(d_rs3_used_w[1]),
+                .rs1_domain_o(d_rs1_domain_w[1]),
+                .rs2_domain_o(d_rs2_domain_w[1]),
+                .rs3_domain_o(d_rs3_domain_w[1]),
+                .rd_o(d_rd_w[1]),
+                .dest_o(d_dest_w[1]),
+                .imm_o(d_imm_w[1]),
+                .load_o(d_load_w[1]),
+                .store_o(d_store_w[1]),
+                .double_beat_o(d_double_beat_w[1]),
+                .late_supported_o(d_late_supported_w[1]),
+                .rm_o(d_rm_w[1]),
+                .exception_o(d_exception_w[1]),
+                .cause_o(d_cause_w[1])
+            );
+        end else begin : g_no_decode1
+            assign d_class_w[1] = 'd0;
+            assign d_rs1_w[1] = 'd0;
+            assign d_rs2_w[1] = 'd0;
+            assign d_rs3_w[1] = 'd0;
+            assign d_rs1_used_w[1] = 1'b0;
+            assign d_rs2_used_w[1] = 1'b0;
+            assign d_rs3_used_w[1] = 1'b0;
+            assign d_rs1_domain_w[1] = 1'b0;
+            assign d_rs2_domain_w[1] = 1'b0;
+            assign d_rs3_domain_w[1] = 1'b0;
+            assign d_rd_w[1] = 'd0;
+            assign d_dest_w[1] = 'd0;
+            assign d_imm_w[1] = 'd0;
+            assign d_load_w[1] = 1'b0;
+            assign d_store_w[1] = 1'b0;
+            assign d_double_beat_w[1] = 1'b0;
+            assign d_late_supported_w[1] = 1'b0;
+            assign d_rm_w[1] = 'd0;
+            assign d_exception_w[1] = 1'b0;
+            assign d_cause_w[1] = 'd0;
+        end
+    endgenerate
     wire [31:1] x_pending_w;
     wire [31:1] x_stale_w;
     wire [T-1:0] x_tag_w [1:31];
@@ -436,6 +478,7 @@ module edrv32_cpu2_issue #(
     wire [4:0] operand_domain_w;
     wire [4:0] operand_used_w;
     wire [4:0] pending_w;
+    wire source_idex0_hit_w [0:4];
     wire [4:0] stale_w;
     wire [T-1:0] producer_w [0:4];
     wire [B-1:0] value_w [0:4];
@@ -493,6 +536,7 @@ module edrv32_cpu2_issue #(
             wire [4:0] ex_hit_w;
             wire [1:0] mem_hit_w;
             wire idex0_hit_w = ex_valid_w[0] && ex_tag_w[0] == tag_w;
+            assign source_idex0_hit_w[0] = idex0_hit_w;
             wire idex0_early_w = ex_class_w[0] <= 2 && !ex_late_w[0] ||
                 ex_load_w[0] && ex_early_w[0];
             assign ex_hit_w[0] = idex0_hit_w && idex0_early_w;
@@ -540,6 +584,7 @@ module edrv32_cpu2_issue #(
             wire [4:0] ex_hit_w;
             wire [1:0] mem_hit_w;
             wire idex0_hit_w = ex_valid_w[0] && ex_tag_w[0] == tag_w;
+            assign source_idex0_hit_w[1] = idex0_hit_w;
             wire idex0_early_w = ex_class_w[0] <= 2 && !ex_late_w[0] ||
                 ex_load_w[0] && ex_early_w[0];
             assign ex_hit_w[0] = idex0_hit_w && idex0_early_w;
@@ -587,6 +632,7 @@ module edrv32_cpu2_issue #(
             wire [4:0] ex_hit_w;
             wire [1:0] mem_hit_w;
             wire idex0_hit_w = ex_valid_w[0] && ex_tag_w[0] == tag_w;
+            assign source_idex0_hit_w[2] = idex0_hit_w;
             wire idex0_early_w = ex_class_w[0] <= 2 && !ex_late_w[0] ||
                 ex_load_w[0] && ex_early_w[0];
             assign ex_hit_w[0] = idex0_hit_w && idex0_early_w;
@@ -634,6 +680,7 @@ module edrv32_cpu2_issue #(
             wire [4:0] ex_hit_w;
             wire [1:0] mem_hit_w;
             wire idex0_hit_w = ex_valid_w[0] && ex_tag_w[0] == tag_w;
+            assign source_idex0_hit_w[3] = idex0_hit_w;
             wire idex0_early_w = ex_class_w[0] <= 2 && !ex_late_w[0] ||
                 ex_load_w[0] && ex_early_w[0];
             assign ex_hit_w[0] = idex0_hit_w && idex0_early_w;
@@ -681,6 +728,7 @@ module edrv32_cpu2_issue #(
             wire [4:0] ex_hit_w;
             wire [1:0] mem_hit_w;
             wire idex0_hit_w = ex_valid_w[0] && ex_tag_w[0] == tag_w;
+            assign source_idex0_hit_w[4] = idex0_hit_w;
             wire idex0_early_w = ex_class_w[0] <= 2 && !ex_late_w[0] ||
                 ex_load_w[0] && ex_early_w[0];
             assign ex_hit_w[0] = idex0_hit_w && idex0_early_w;
@@ -713,14 +761,20 @@ module edrv32_cpu2_issue #(
         end
     endgenerate
     assign source0_valid_o = pending_w[0];
+    assign source0_domain_o = operand_domain_w[0];
     assign source0_tag_o = producer_w[0];
     assign source1_valid_o = pending_w[1];
+    assign source1_domain_o = operand_domain_w[1];
     assign source1_tag_o = producer_w[1];
     assign source2_valid_o = ISSUE_WIDTH == 1 && FPU_FORMAT != "NONE" ? pending_w[4] : pending_w[2];
+    assign source2_domain_o = ISSUE_WIDTH == 1 && FPU_FORMAT != "NONE" ?
+        operand_domain_w[4] : operand_domain_w[2];
     assign source2_tag_o = ISSUE_WIDTH == 1 && FPU_FORMAT != "NONE" ? producer_w[4] : producer_w[2];
     assign source3_valid_o = pending_w[3];
+    assign source3_domain_o = operand_domain_w[3];
     assign source3_tag_o = producer_w[3];
     assign source4_valid_o = pending_w[4];
+    assign source4_domain_o = operand_domain_w[4];
     assign source4_tag_o = producer_w[4];
     wire [1:0] eligible_early_w;
     wire [31:0] early_addr_w [0:1];
@@ -762,6 +816,7 @@ module edrv32_cpu2_issue #(
     assign units_ready_w[0] = d_exception_w[0] ||
         ((d_class_w[0] != 5 || div_available_w) &&
         (!(d_load_w[0] || d_store_w[0]) || lsu_credit_i) &&
+        (!d_store_w[0] || lsu_store_credit_i >= (d_double_beat_w[0] ? 3'd2 : 3'd1)) &&
         (d_class_w[0] != 6 || d_load_w[0] || d_store_w[0] || fp_available_w) &&
         (d_class_w[0] != 7 || allocate_credit_i == N_COUNT));
     wire unused_early0_valid_w;
@@ -774,7 +829,7 @@ module edrv32_cpu2_issue #(
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
         .id_valid_i(slot_fire_w[0]),
-        .id_load_i(d_load_w[0] && !d_exception_w[0]),
+        .id_load_i(d_load_w[0] && !d_double_beat_w[0] && !d_exception_w[0]),
         .id_store_i(d_store_w[0]),
         .id_rs1_i(d_rs1_w[0]),
         .id_candidates_i(ib_head0_candidates_i),
@@ -802,6 +857,7 @@ module edrv32_cpu2_issue #(
     assign units_ready_w[1] = d_exception_w[1] ||
         ((d_class_w[1] != 5 || div_available_w) &&
         (!(d_load_w[1] || d_store_w[1]) || lsu_credit_i) &&
+        (!d_store_w[1] || lsu_store_credit_i >= (d_double_beat_w[1] ? 3'd2 : 3'd1)) &&
         (d_class_w[1] != 6 || d_load_w[1] || d_store_w[1] || fp_available_w) &&
         (d_class_w[1] != 7 || allocate_credit_i == N_COUNT));
     wire unused_early1_valid_w;
@@ -814,7 +870,7 @@ module edrv32_cpu2_issue #(
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
         .id_valid_i(slot_fire_w[1]),
-        .id_load_i(d_load_w[1] && !d_exception_w[1]),
+        .id_load_i(d_load_w[1] && !d_double_beat_w[1] && !d_exception_w[1]),
         .id_store_i(d_store_w[1]),
         .id_rs1_i(d_rs1_w[1]),
         .id_candidates_i(ib_head1_candidates_i),
@@ -839,6 +895,16 @@ module edrv32_cpu2_issue #(
     assign fire_w = ib_head0_valid_i && allocate_credit_i != 0 && serial_ready_w &&
         sources_ready_w[0] && units_ready_w[0] && !pipeline_stall_i &&
         !cancel_valid_i && !redirect_valid_i;
+    assign id0_valid_o = fire_w;
+    assign id0_pc_o = 0 < ISSUE_WIDTH ?
+        (swap_w ? ib_head1_pc_i : ib_head0_pc_i) : 32'd0;
+    assign id0_predict_target_o = 0 < ISSUE_WIDTH ?
+        (swap_w ? ib_head1_predict_target_i : ib_head0_predict_target_i) : 32'd0;
+    assign id1_valid_o = fire_w && pair_w;
+    assign id1_pc_o = 1 < ISSUE_WIDTH ?
+        (!swap_w ? ib_head1_pc_i : ib_head0_pc_i) : 32'd0;
+    assign id1_predict_target_o = 1 < ISSUE_WIDTH ?
+        (!swap_w ? ib_head1_predict_target_i : ib_head0_predict_target_i) : 32'd0;
     assign allocate_valid_o = fire_w;
     assign allocate_count_o = fire_w ? (pair_w ? 2'd2 : 2'd1) : 2'd0;
     assign ib_remove_count_o = allocate_count_o;
@@ -893,7 +959,6 @@ module edrv32_cpu2_issue #(
             wire take_w = fire_w;
             reg valid_r;
             reg [T-1:0] tag_r;
-            reg [31:0] pc_r;
             reg [31:0] instr_r;
             reg [2:0] class_r;
             reg late_r;
@@ -901,7 +966,6 @@ module edrv32_cpu2_issue #(
             reg exception_r;
             reg [3:0] cause_r;
             reg predict_taken_r;
-            reg [31:0] predict_target_r;
             reg [SID-1:0] sid_r;
             reg [2:0] rm_r;
             wire killed_w = cancel_valid_i && (tag_r-age_head_i) >= cancel_age_w;
@@ -913,7 +977,6 @@ module edrv32_cpu2_issue #(
             always @(posedge clk_i) begin
                 if (take_w) begin
                     tag_r <= slot_w ? slot_tag_w[1] : slot_tag_w[0];
-                    pc_r <= slot_w ? ib_head1_pc_i : ib_head0_pc_i;
                     instr_r <= slot_w ? ib_head1_instr_i : ib_head0_instr_i;
                     class_r <= d_class_w[slot_w];
                     late_r <= (slot_w ? late1_w : late0_w);
@@ -921,22 +984,19 @@ module edrv32_cpu2_issue #(
                     exception_r <= d_exception_w[slot_w];
                     cause_r <= d_cause_w[slot_w];
                     predict_taken_r <= slot_w ? ib_head1_predict_taken_i : ib_head0_predict_taken_i;
-                    predict_target_r <= slot_w ?
-                        ib_head1_predict_target_i : ib_head0_predict_target_i;
                     sid_r <= slot_w ? ib_head1_sid_i : ib_head0_sid_i;
-                    rm_r <= d_rm_w[slot_w];
+                    rm_r <= FPU_FORMAT == "NONE" ? 3'd0 : d_rm_w[slot_w];
                 end
             end
             begin : g_operand1
-                reg [B-1:0] data_r;
                 reg [T-1:0] producer_r;
                 reg [5:0] select_r;
                 reg [4:0] mem_select_r;
+                wire unused_mem_select_w = ^mem_select_r;
                 wire raw_wanted_w = slot_w && group_late_w && raw_w[0];
                 wire [4:0] raw_select_w = swap_w ? 5'b00100 : 5'b00010;
                 always @(posedge clk_i) begin
                     if (take_w) begin
-                        data_r <= slot_w ? value_w[2] : value_w[0];
                         producer_r <= raw_wanted_w ? slot_tag_w[0] :
                             slot_w ? producer_w[2] : producer_w[0];
                         select_r <= raw_wanted_w ? 6'b000001 :
@@ -945,21 +1005,21 @@ module edrv32_cpu2_issue #(
                             slot_w ? mem_select_w[2] : mem_select_w[0];
                     end
                 end
-                assign execute0_source1_data_o = data_r;
+                assign id0_source1_data_o = slot_w ? value_w[2] : value_w[0];
                 assign execute0_source1_tag_o = producer_r;
                 assign execute0_source1_select_o = select_r;
-                assign execute0_source1_mem_select_o = mem_select_r;
+                assign execute0_source1_mem_select_o =
+                    ISSUE_WIDTH == 2 ? mem_select_r : 5'b00001;
             end
             begin : g_operand2
-                reg [B-1:0] data_r;
                 reg [T-1:0] producer_r;
                 reg [5:0] select_r;
                 reg [4:0] mem_select_r;
+                wire unused_mem_select_w = ^mem_select_r;
                 wire raw_wanted_w = slot_w && group_late_w && raw_w[1];
                 wire [4:0] raw_select_w = swap_w ? 5'b00100 : 5'b00010;
                 always @(posedge clk_i) begin
                     if (take_w) begin
-                        data_r <= slot_w ? value_w[3] : value_w[1];
                         producer_r <= raw_wanted_w ? slot_tag_w[0] :
                             slot_w ? producer_w[3] : producer_w[1];
                         select_r <= raw_wanted_w ? 6'b000001 :
@@ -968,14 +1028,14 @@ module edrv32_cpu2_issue #(
                             slot_w ? mem_select_w[3] : mem_select_w[1];
                     end
                 end
-                assign execute0_source2_data_o = data_r;
+                assign id0_source2_data_o = slot_w ? value_w[3] : value_w[1];
                 assign execute0_source2_tag_o = producer_r;
                 assign execute0_source2_select_o = select_r;
-                assign execute0_source2_mem_select_o = mem_select_r;
+                assign execute0_source2_mem_select_o =
+                    ISSUE_WIDTH == 2 ? mem_select_r : 5'b00001;
             end
             assign execute0_valid_o = valid_r;
             assign execute0_tag_o = tag_r;
-            assign execute0_pc_o = pc_r;
             assign execute0_instr_o = instr_r;
             assign execute0_class_o = class_r;
             assign execute0_late_o = late_r;
@@ -984,10 +1044,9 @@ module edrv32_cpu2_issue #(
             assign execute0_store_o = instr_r[6:0] == 7'h23 || instr_r[6:0] == 7'h27;
             assign execute0_exception_o = exception_r;
             assign execute0_cause_o = cause_r;
-            assign execute0_tval_o = cause_r == 2 ? instr_r : cause_r == 1 || cause_r == 3 ?
-                pc_r : 32'd0;
+            assign execute0_tval_o = cause_r == 2 ? instr_r :
+                cause_r == 11 ? 32'd0 : execute0_pc_i;
             assign execute0_predict_taken_o = predict_taken_r;
-            assign execute0_predict_target_o = predict_target_r;
             assign execute0_sid_o = sid_r;
             assign execute0_rm_o = rm_r;
             assign execute0_imm_o = instr_r[6:0] == 7'h37 || instr_r[6:0] == 7'h17 ?
@@ -1006,28 +1065,25 @@ module edrv32_cpu2_issue #(
             assign ex_early_w[0] = execute0_early_o;
             assign ex_load_w[0] = execute0_load_o;
             if (FPU_FORMAT != "NONE") begin : g_third
-                reg [B-1:0] data_r;
                 reg [T-1:0] producer_r;
                 reg [5:0] select_r;
                 always @(posedge clk_i) begin
                     if (take_w) begin
-                        data_r <= value_w[4];
                         producer_r <= producer_w[4];
                         select_r <= ex_select_w[4];
                     end
                 end
-                assign execute0_source3_data_o = data_r;
+                assign id0_source3_data_o = value_w[4];
                 assign execute0_source3_tag_o = producer_r;
                 assign execute0_source3_select_o = select_r;
             end else begin : g_no_third
-                assign execute0_source3_data_o = {B{1'b0}};
+                assign id0_source3_data_o = {B{1'b0}};
                 assign execute0_source3_tag_o = {T{1'b0}};
                 assign execute0_source3_select_o = 6'b000001;
             end
         end else begin : g_no_pipe0
             assign execute0_valid_o = 1'b0;
             assign execute0_tag_o = {T{1'b0}};
-            assign execute0_pc_o = {32{1'b0}};
             assign execute0_instr_o = {32{1'b0}};
             assign execute0_class_o = {3{1'b0}};
             assign execute0_imm_o = {32{1'b0}};
@@ -1039,18 +1095,17 @@ module edrv32_cpu2_issue #(
             assign execute0_cause_o = {4{1'b0}};
             assign execute0_tval_o = {32{1'b0}};
             assign execute0_predict_taken_o = 1'b0;
-            assign execute0_predict_target_o = {32{1'b0}};
             assign execute0_sid_o = {SID{1'b0}};
             assign execute0_rm_o = {3{1'b0}};
-            assign execute0_source1_data_o = {B{1'b0}};
+            assign id0_source1_data_o = {B{1'b0}};
             assign execute0_source1_tag_o = {T{1'b0}};
             assign execute0_source1_select_o = {6{1'b0}};
             assign execute0_source1_mem_select_o = {5{1'b0}};
-            assign execute0_source2_data_o = {B{1'b0}};
+            assign id0_source2_data_o = {B{1'b0}};
             assign execute0_source2_tag_o = {T{1'b0}};
             assign execute0_source2_select_o = {6{1'b0}};
             assign execute0_source2_mem_select_o = {5{1'b0}};
-            assign execute0_source3_data_o = {B{1'b0}};
+            assign id0_source3_data_o = {B{1'b0}};
             assign execute0_source3_tag_o = {T{1'b0}};
             assign execute0_source3_select_o = {6{1'b0}};
             assign ex_valid_w[0] = 1'b0;
@@ -1067,7 +1122,6 @@ module edrv32_cpu2_issue #(
             wire take_w = fire_w && pair_w;
             reg valid_r;
             reg [T-1:0] tag_r;
-            reg [31:0] pc_r;
             reg [31:0] instr_r;
             reg [2:0] class_r;
             reg late_r;
@@ -1075,7 +1129,6 @@ module edrv32_cpu2_issue #(
             reg exception_r;
             reg [3:0] cause_r;
             reg predict_taken_r;
-            reg [31:0] predict_target_r;
             reg [SID-1:0] sid_r;
             reg [2:0] rm_r;
             wire killed_w = cancel_valid_i && (tag_r-age_head_i) >= cancel_age_w;
@@ -1087,7 +1140,6 @@ module edrv32_cpu2_issue #(
             always @(posedge clk_i) begin
                 if (take_w) begin
                     tag_r <= slot_w ? slot_tag_w[1] : slot_tag_w[0];
-                    pc_r <= slot_w ? ib_head1_pc_i : ib_head0_pc_i;
                     instr_r <= slot_w ? ib_head1_instr_i : ib_head0_instr_i;
                     class_r <= d_class_w[slot_w];
                     late_r <= (slot_w ? late1_w : late0_w);
@@ -1095,22 +1147,19 @@ module edrv32_cpu2_issue #(
                     exception_r <= d_exception_w[slot_w];
                     cause_r <= d_cause_w[slot_w];
                     predict_taken_r <= slot_w ? ib_head1_predict_taken_i : ib_head0_predict_taken_i;
-                    predict_target_r <= slot_w ?
-                        ib_head1_predict_target_i : ib_head0_predict_target_i;
                     sid_r <= slot_w ? ib_head1_sid_i : ib_head0_sid_i;
-                    rm_r <= d_rm_w[slot_w];
+                    rm_r <= FPU_FORMAT == "NONE" ? 3'd0 : d_rm_w[slot_w];
                 end
             end
             begin : g_operand1
-                reg [B-1:0] data_r;
                 reg [T-1:0] producer_r;
                 reg [5:0] select_r;
                 reg [4:0] mem_select_r;
+                wire unused_mem_select_w = ^mem_select_r;
                 wire raw_wanted_w = slot_w && group_late_w && raw_w[0];
                 wire [4:0] raw_select_w = swap_w ? 5'b00100 : 5'b00010;
                 always @(posedge clk_i) begin
                     if (take_w) begin
-                        data_r <= slot_w ? value_w[2] : value_w[0];
                         producer_r <= raw_wanted_w ? slot_tag_w[0] :
                             slot_w ? producer_w[2] : producer_w[0];
                         select_r <= raw_wanted_w ? 6'b000001 :
@@ -1119,21 +1168,21 @@ module edrv32_cpu2_issue #(
                             slot_w ? mem_select_w[2] : mem_select_w[0];
                     end
                 end
-                assign execute1_source1_data_o = data_r;
+                assign id1_source1_data_o = slot_w ? value_w[2] : value_w[0];
                 assign execute1_source1_tag_o = producer_r;
                 assign execute1_source1_select_o = select_r;
-                assign execute1_source1_mem_select_o = mem_select_r;
+                assign execute1_source1_mem_select_o =
+                    ISSUE_WIDTH == 2 ? mem_select_r : 5'b00001;
             end
             begin : g_operand2
-                reg [B-1:0] data_r;
                 reg [T-1:0] producer_r;
                 reg [5:0] select_r;
                 reg [4:0] mem_select_r;
+                wire unused_mem_select_w = ^mem_select_r;
                 wire raw_wanted_w = slot_w && group_late_w && raw_w[1];
                 wire [4:0] raw_select_w = swap_w ? 5'b00100 : 5'b00010;
                 always @(posedge clk_i) begin
                     if (take_w) begin
-                        data_r <= slot_w ? value_w[3] : value_w[1];
                         producer_r <= raw_wanted_w ? slot_tag_w[0] :
                             slot_w ? producer_w[3] : producer_w[1];
                         select_r <= raw_wanted_w ? 6'b000001 :
@@ -1142,14 +1191,14 @@ module edrv32_cpu2_issue #(
                             slot_w ? mem_select_w[3] : mem_select_w[1];
                     end
                 end
-                assign execute1_source2_data_o = data_r;
+                assign id1_source2_data_o = slot_w ? value_w[3] : value_w[1];
                 assign execute1_source2_tag_o = producer_r;
                 assign execute1_source2_select_o = select_r;
-                assign execute1_source2_mem_select_o = mem_select_r;
+                assign execute1_source2_mem_select_o =
+                    ISSUE_WIDTH == 2 ? mem_select_r : 5'b00001;
             end
             assign execute1_valid_o = valid_r;
             assign execute1_tag_o = tag_r;
-            assign execute1_pc_o = pc_r;
             assign execute1_instr_o = instr_r;
             assign execute1_class_o = class_r;
             assign execute1_late_o = late_r;
@@ -1158,10 +1207,9 @@ module edrv32_cpu2_issue #(
             assign execute1_store_o = instr_r[6:0] == 7'h23 || instr_r[6:0] == 7'h27;
             assign execute1_exception_o = exception_r;
             assign execute1_cause_o = cause_r;
-            assign execute1_tval_o = cause_r == 2 ? instr_r : cause_r == 1 || cause_r == 3 ?
-                pc_r : 32'd0;
+            assign execute1_tval_o = cause_r == 2 ? instr_r :
+                cause_r == 11 ? 32'd0 : execute1_pc_i;
             assign execute1_predict_taken_o = predict_taken_r;
-            assign execute1_predict_target_o = predict_target_r;
             assign execute1_sid_o = sid_r;
             assign execute1_rm_o = rm_r;
             assign execute1_imm_o = instr_r[6:0] == 7'h37 || instr_r[6:0] == 7'h17 ?
@@ -1182,7 +1230,6 @@ module edrv32_cpu2_issue #(
         end else begin : g_no_pipe1
             assign execute1_valid_o = 1'b0;
             assign execute1_tag_o = {T{1'b0}};
-            assign execute1_pc_o = {32{1'b0}};
             assign execute1_instr_o = {32{1'b0}};
             assign execute1_class_o = {3{1'b0}};
             assign execute1_imm_o = {32{1'b0}};
@@ -1194,14 +1241,13 @@ module edrv32_cpu2_issue #(
             assign execute1_cause_o = {4{1'b0}};
             assign execute1_tval_o = {32{1'b0}};
             assign execute1_predict_taken_o = 1'b0;
-            assign execute1_predict_target_o = {32{1'b0}};
             assign execute1_sid_o = {SID{1'b0}};
             assign execute1_rm_o = {3{1'b0}};
-            assign execute1_source1_data_o = {B{1'b0}};
+            assign id1_source1_data_o = {B{1'b0}};
             assign execute1_source1_tag_o = {T{1'b0}};
             assign execute1_source1_select_o = {6{1'b0}};
             assign execute1_source1_mem_select_o = {5{1'b0}};
-            assign execute1_source2_data_o = {B{1'b0}};
+            assign id1_source2_data_o = {B{1'b0}};
             assign execute1_source2_tag_o = {T{1'b0}};
             assign execute1_source2_select_o = {6{1'b0}};
             assign execute1_source2_mem_select_o = {5{1'b0}};
@@ -1213,15 +1259,89 @@ module edrv32_cpu2_issue #(
             assign ex_load_w[1] = 1'b0;
         end
     endgenerate
-    assign issue_hpm_o = {3'd0, !ib_head0_valid_i && allocate_credit_i != 0,
-        ib_head0_valid_i && !units_ready_w[0],
-        ib_head0_valid_i && !sources_ready_w[0],
-        fire_w && !pair_w, fire_w && pair_w};
-    assign issue_pair_cause_o = !fire_w || pair_w || !ib_head1_valid_i ? 3'd0 :
-        !raw_pair_w ? 3'd1 : !types_pair_w ? 3'd3 :
-        !units_ready_w[1] || !sources_ready_w[1] || allocate_credit_i < 2 ? 3'd2 : 3'd4;
-    assign issue_wait_o = ib_head0_valid_i && !fire_w;
-    wire unused_configuration_w = ^{defer_w[4], clk_i, rst_n_i, age_head_i, cancel_valid_i,
+    // Observation matches end at CSR event_r before the existing counters.
+    // They have no path into source readiness, pairing or execution selection.
+    wire [2:0] hpm_load_wait_w;
+    wire [2:0] hpm_div_wait_w;
+    generate
+        begin : g_hpm_source0
+            wire stalled_w = 1'b1 && pending_w[0] && !ready_w[0];
+            wire [2:0] load_hit_w;
+            assign load_hit_w[0] = hpm_load0_valid_i &&
+                producer_w[0] == hpm_load0_tag_i;
+            assign load_hit_w[1] = hpm_load1_valid_i &&
+                producer_w[0] == hpm_load1_tag_i;
+            assign load_hit_w[2] = hpm_load2_valid_i &&
+                producer_w[0] == hpm_load2_tag_i;
+            wire div_hit_w = (hpm_div_run_valid_i && producer_w[0] == hpm_div_run_tag_i) ||
+                (hpm_div_result_valid_i && producer_w[0] == hpm_div_result_tag_i) ||
+                (source_idex0_hit_w[0] && ex_class_w[0] == 5);
+            assign hpm_load_wait_w[0] = stalled_w && |load_hit_w;
+            assign hpm_div_wait_w[0] = stalled_w && div_hit_w;
+        end
+    endgenerate
+    generate
+        begin : g_hpm_source1
+            wire stalled_w = 1'b1 && pending_w[1] && !ready_w[1];
+            wire [2:0] load_hit_w;
+            assign load_hit_w[0] = hpm_load0_valid_i &&
+                producer_w[1] == hpm_load0_tag_i;
+            assign load_hit_w[1] = hpm_load1_valid_i &&
+                producer_w[1] == hpm_load1_tag_i;
+            assign load_hit_w[2] = hpm_load2_valid_i &&
+                producer_w[1] == hpm_load2_tag_i;
+            wire div_hit_w = (hpm_div_run_valid_i && producer_w[1] == hpm_div_run_tag_i) ||
+                (hpm_div_result_valid_i && producer_w[1] == hpm_div_result_tag_i) ||
+                (source_idex0_hit_w[1] && ex_class_w[0] == 5);
+            assign hpm_load_wait_w[1] = stalled_w && |load_hit_w;
+            assign hpm_div_wait_w[1] = stalled_w && div_hit_w;
+        end
+    endgenerate
+    generate
+        begin : g_hpm_source4
+            wire stalled_w = FPU_FORMAT != "NONE" && d_rs3_used_w[0] && pending_w[4] && !ready_w[4];
+            wire [2:0] load_hit_w;
+            assign load_hit_w[0] = hpm_load0_valid_i &&
+                producer_w[4] == hpm_load0_tag_i;
+            assign load_hit_w[1] = hpm_load1_valid_i &&
+                producer_w[4] == hpm_load1_tag_i;
+            assign load_hit_w[2] = hpm_load2_valid_i &&
+                producer_w[4] == hpm_load2_tag_i;
+            wire div_hit_w = (hpm_div_run_valid_i && producer_w[4] == hpm_div_run_tag_i) ||
+                (hpm_div_result_valid_i && producer_w[4] == hpm_div_result_tag_i) ||
+                (source_idex0_hit_w[4] && ex_class_w[0] == 5);
+            assign hpm_load_wait_w[2] = stalled_w && |load_hit_w;
+            assign hpm_div_wait_w[2] = stalled_w && div_hit_w;
+        end
+    endgenerate
+    wire observe_single_w = ISSUE_WIDTH == 2 && fire_w && !pair_w;
+    wire observe_raw_w = observe_single_w && ib_head1_valid_i && !raw_pair_w;
+    wire observe_structure_w = observe_single_w && ib_head1_valid_i &&
+        (allocate_credit_i < 2 || !sources_ready_w[1] || !units_ready_w[1]);
+    wire observe_type_w = observe_single_w && ib_head1_valid_i && !types_pair_w;
+    wire observe_wait_w = ib_head0_valid_i && !fire_w && !cancel_valid_i && !redirect_valid_i;
+    assign issue_hpm_o = {
+        !ib_head0_valid_i && allocate_credit_i != 0 && !cancel_valid_i,
+        1'b0,
+        observe_wait_w && ((|hpm_div_wait_w) || (d_class_w[0] == 5 && !div_available_w)),
+        observe_wait_w && (|hpm_load_wait_w),
+        observe_single_w && !ib_head1_valid_i,
+        !observe_raw_w && !observe_structure_w && observe_type_w,
+        !observe_raw_w && observe_structure_w, observe_raw_w};
+    reg [2:0] pair_cause_r;
+    reg wait_r;
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin pair_cause_r <= 3'd0; wait_r <= 1'b0; end
+        else begin
+            wait_r <= ib_head0_valid_i && !fire_w;
+            pair_cause_r <= observe_raw_w ? 3'd1 : observe_structure_w ? 3'd2 :
+                observe_type_w ? 3'd3 : observe_single_w ? 3'd4 : 3'd0;
+        end
+    end
+    assign issue_pair_cause_o = pair_cause_r;
+    assign issue_wait_o = wait_r;
+    wire unused_configuration_w = ^{execute0_pc_i, execute1_pc_i,
+        defer_w[4], clk_i, rst_n_i, age_head_i, cancel_valid_i,
         cancel_tag_i, redirect_valid_i, pipeline_stall_i, csr_fs_i, csr_frm_i,
         allocate_credit_i, div_credit_i, lsu_credit_i, fp_credit_i, ib_head0_valid_i,
         ib_head0_pc_i, ib_head0_instr_i, ib_head0_error_i, ib_head0_candidates_i,
@@ -1247,5 +1367,5 @@ module edrv32_cpu2_issue #(
         d_rs3_domain_w[1], d_rd_w[0], d_rd_w[1], d_dest_w[0], d_dest_w[1], d_imm_w[0],
         d_imm_w[1], d_load_w[0], d_load_w[1], d_store_w[0], d_store_w[1], d_double_beat_w[0],
         d_double_beat_w[1], d_late_supported_w[0], d_late_supported_w[1], d_rm_w[0], d_rm_w[1],
-        d_exception_w[0], d_exception_w[1], d_cause_w[0], d_cause_w[1], d_tval_w[0], d_tval_w[1]};
+        d_exception_w[0], d_exception_w[1], d_cause_w[0], d_cause_w[1]};
 endmodule

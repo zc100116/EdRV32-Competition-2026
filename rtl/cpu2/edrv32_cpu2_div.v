@@ -7,6 +7,8 @@ module edrv32_cpu2_div #(
     parameter [31:0] FPU_FORMAT = "NONE"
 ) (
     // Clock and reset.
+    output wire hpm_run_valid_o,
+    output wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] hpm_run_tag_o,
     input wire clk_i,
     input wire rst_n_i,
 
@@ -258,4 +260,6 @@ module edrv32_cpu2_div #(
     end
     wire unused_w = ^{div_req_instr_i[31:14], div_req_instr_i[11:0],
         subtract_one_w[33:32], subtract_two_w[33:32], subtract_three_w[33:32]};
+    assign hpm_run_valid_o = state_r != S_IDLE;
+    assign hpm_run_tag_o = tag_r;
 endmodule

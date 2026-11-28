@@ -28,10 +28,14 @@ module tb;
     reg [T-1:0] age_head = 0;
     reg cancel_valid = 0;
     reg [T-1:0] cancel_tag = 0;
+    wire unused_hpm_run_valid;
+    wire [T-1:0] unused_hpm_run_tag;
     edrv32_cpu2_div #(
         .ISSUE_WIDTH(ISSUE_WIDTH),
         .FPU_FORMAT(FPU_FORMAT)
     ) u_dut (
+        .hpm_run_valid_o(unused_hpm_run_valid),
+        .hpm_run_tag_o(unused_hpm_run_tag),
         .clk_i(clk),
         .rst_n_i(rst_n),
         .div_req_valid_i(req_valid),

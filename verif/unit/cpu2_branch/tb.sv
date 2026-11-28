@@ -21,7 +21,8 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
     logic [32-1:0] ex0_src1_i;
     logic [3-1:0] ex0_compare_i;
     logic ex0_predict_taken_i;
-    logic [32-1:0] ex0_predict_target_i;
+    logic [32-1:0] id0_predict_target_i;
+    logic id0_valid_i;
     logic [SID-1:0] ex0_sid_i;
     logic mem0_valid_i;
     logic [T-1:0] mem0_tag_i;
@@ -38,7 +39,8 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
     logic [32-1:0] ex1_src1_i;
     logic [3-1:0] ex1_compare_i;
     logic ex1_predict_taken_i;
-    logic [32-1:0] ex1_predict_target_i;
+    logic [32-1:0] id1_predict_target_i;
+    logic id1_valid_i;
     logic [SID-1:0] ex1_sid_i;
     logic mem1_valid_i;
     logic [T-1:0] mem1_tag_i;
@@ -94,7 +96,8 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         .ex0_src1_i(ex0_src1_i),
         .ex0_compare_i(ex0_compare_i),
         .ex0_predict_taken_i(ex0_predict_taken_i),
-        .ex0_predict_target_i(ex0_predict_target_i),
+        .id0_predict_target_i(id0_predict_target_i),
+        .id0_valid_i(id0_valid_i),
         .ex0_sid_i(ex0_sid_i),
         .mem0_valid_i(mem0_valid_i),
         .mem0_tag_i(mem0_tag_i),
@@ -111,7 +114,8 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         .ex1_src1_i(ex1_src1_i),
         .ex1_compare_i(ex1_compare_i),
         .ex1_predict_taken_i(ex1_predict_taken_i),
-        .ex1_predict_target_i(ex1_predict_target_i),
+        .id1_predict_target_i(id1_predict_target_i),
+        .id1_valid_i(id1_valid_i),
         .ex1_sid_i(ex1_sid_i),
         .mem1_valid_i(mem1_valid_i),
         .mem1_tag_i(mem1_tag_i),
@@ -163,7 +167,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         ex0_src1_i='0;
         ex0_compare_i='0;
         ex0_predict_taken_i='0;
-        ex0_predict_target_i='0;
+        id0_predict_target_i='0; id0_valid_i=0;
         ex0_sid_i='0;
         mem0_valid_i='0;
         mem0_tag_i='0;
@@ -180,7 +184,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         ex1_src1_i='0;
         ex1_compare_i='0;
         ex1_predict_taken_i='0;
-        ex1_predict_target_i='0;
+        id1_predict_target_i='0; id1_valid_i=0;
         ex1_sid_i='0;
         mem1_valid_i='0;
         mem1_tag_i='0;
@@ -188,7 +192,8 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         mem1_branch_target_i='0;
         mem1_compare_i='0;
         repeat (2) tick();
-        @(negedge clk_i); rst_n_i=1;
+        @(negedge clk_i); rst_n_i=1; id0_valid_i=1; id1_valid_i=1;
+        tick(); @(negedge clk_i); id0_valid_i=0; id1_valid_i=0;
     endtask
     initial begin
         rst_n_i=0; reset();

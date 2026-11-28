@@ -110,27 +110,22 @@ module check_completion #(
     wire [8-1:0] unused_head1_mem_mask_o;
     logic [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] source0_tag_i;
     logic source0_valid_i;
-    logic source0_domain_i;
     wire unused_source0_ready_o;
     wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] unused_source0_data_o;
     logic [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] source1_tag_i;
     logic source1_valid_i;
-    logic source1_domain_i;
     wire unused_source1_ready_o;
     wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] unused_source1_data_o;
     logic [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] source2_tag_i;
     logic source2_valid_i;
-    logic source2_domain_i;
     wire unused_source2_ready_o;
     wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] unused_source2_data_o;
     logic [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] source3_tag_i;
     logic source3_valid_i;
-    logic source3_domain_i;
     wire unused_source3_ready_o;
     wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] unused_source3_data_o;
     logic [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] source4_tag_i;
     logic source4_valid_i;
-    logic source4_domain_i;
     wire unused_source4_ready_o;
     wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] unused_source4_data_o;
     logic pipeline0_complete_valid_i;
@@ -259,27 +254,22 @@ module check_completion #(
         .head1_mem_mask_o(unused_head1_mem_mask_o),
         .source0_tag_i(source0_tag_i),
         .source0_valid_i(source0_valid_i),
-        .source0_domain_i(source0_domain_i),
         .source0_ready_o(unused_source0_ready_o),
         .source0_data_o(unused_source0_data_o),
         .source1_tag_i(source1_tag_i),
         .source1_valid_i(source1_valid_i),
-        .source1_domain_i(source1_domain_i),
         .source1_ready_o(unused_source1_ready_o),
         .source1_data_o(unused_source1_data_o),
         .source2_tag_i(source2_tag_i),
         .source2_valid_i(source2_valid_i),
-        .source2_domain_i(source2_domain_i),
         .source2_ready_o(unused_source2_ready_o),
         .source2_data_o(unused_source2_data_o),
         .source3_tag_i(source3_tag_i),
         .source3_valid_i(source3_valid_i),
-        .source3_domain_i(source3_domain_i),
         .source3_ready_o(unused_source3_ready_o),
         .source3_data_o(unused_source3_data_o),
         .source4_tag_i(source4_tag_i),
         .source4_valid_i(source4_valid_i),
-        .source4_domain_i(source4_domain_i),
         .source4_ready_o(unused_source4_ready_o),
         .source4_data_o(unused_source4_data_o),
         .pipeline0_complete_valid_i(pipeline0_complete_valid_i),
@@ -396,19 +386,14 @@ module check_completion #(
         allocate1_group_last_i = '0;
         source0_tag_i = '0;
         source0_valid_i = '0;
-        source0_domain_i = '0;
         source1_tag_i = '0;
         source1_valid_i = '0;
-        source1_domain_i = '0;
         source2_tag_i = '0;
         source2_valid_i = '0;
-        source2_domain_i = '0;
         source3_tag_i = '0;
         source3_valid_i = '0;
-        source3_domain_i = '0;
         source4_tag_i = '0;
         source4_valid_i = '0;
-        source4_domain_i = '0;
         pipeline0_complete_valid_i = '0;
         pipeline0_complete_tag_i = '0;
         pipeline0_complete_data_i = '0;

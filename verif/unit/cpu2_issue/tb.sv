@@ -3,6 +3,16 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
     localparam T=ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3;
     localparam B=FPU_FORMAT=="FD"?64:32;
     localparam SID=ISSUE_WIDTH==2||FPU_FORMAT=="FD"?6:5;
+    logic hpm_load0_valid_i;
+    logic [T-1:0] hpm_load0_tag_i;
+    logic hpm_load1_valid_i;
+    logic [T-1:0] hpm_load1_tag_i;
+    logic hpm_load2_valid_i;
+    logic [T-1:0] hpm_load2_tag_i;
+    logic hpm_div_run_valid_i;
+    logic [T-1:0] hpm_div_run_tag_i;
+    logic hpm_div_result_valid_i;
+    logic [T-1:0] hpm_div_result_tag_i;
     logic clk_i;
     logic rst_n_i;
     logic [T-1:0] age_head_i;
@@ -15,6 +25,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
     logic [T+1-1:0] allocate_credit_i;
     logic div_credit_i;
     logic lsu_credit_i;
+    logic [2:0] lsu_store_credit_i;
     logic fp_credit_i;
     wire allocate_valid_o;
     wire [2-1:0] allocate_count_o;
@@ -63,7 +74,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
     wire allocate0_group_last_o;
     wire execute0_valid_o;
     wire [T-1:0] execute0_tag_o;
-    wire [32-1:0] execute0_pc_o;
+    logic [31:0] execute0_pc_i;
     wire [32-1:0] execute0_instr_o;
     wire [3-1:0] execute0_class_o;
     wire [32-1:0] execute0_imm_o;
@@ -75,14 +86,16 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
     wire [4-1:0] execute0_cause_o;
     wire [32-1:0] execute0_tval_o;
     wire execute0_predict_taken_o;
-    wire [32-1:0] execute0_predict_target_o;
+    wire id0_valid_o;
+    wire [31:0] id0_pc_o;
+    wire [31:0] id0_predict_target_o;
     wire [SID-1:0] execute0_sid_o;
     wire [3-1:0] execute0_rm_o;
-    wire [B-1:0] execute0_source1_data_o;
+    wire [B-1:0] id0_source1_data_o;
     wire [T-1:0] execute0_source1_tag_o;
     wire [6-1:0] execute0_source1_select_o;
     wire [5-1:0] execute0_source1_mem_select_o;
-    wire [B-1:0] execute0_source2_data_o;
+    wire [B-1:0] id0_source2_data_o;
     wire [T-1:0] execute0_source2_tag_o;
     wire [6-1:0] execute0_source2_select_o;
     wire [5-1:0] execute0_source2_mem_select_o;
@@ -130,7 +143,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
     wire allocate1_group_last_o;
     wire execute1_valid_o;
     wire [T-1:0] execute1_tag_o;
-    wire [32-1:0] execute1_pc_o;
+    logic [31:0] execute1_pc_i;
     wire [32-1:0] execute1_instr_o;
     wire [3-1:0] execute1_class_o;
     wire [32-1:0] execute1_imm_o;
@@ -142,14 +155,16 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
     wire [4-1:0] execute1_cause_o;
     wire [32-1:0] execute1_tval_o;
     wire execute1_predict_taken_o;
-    wire [32-1:0] execute1_predict_target_o;
+    wire id1_valid_o;
+    wire [31:0] id1_pc_o;
+    wire [31:0] id1_predict_target_o;
     wire [SID-1:0] execute1_sid_o;
     wire [3-1:0] execute1_rm_o;
-    wire [B-1:0] execute1_source1_data_o;
+    wire [B-1:0] id1_source1_data_o;
     wire [T-1:0] execute1_source1_tag_o;
     wire [6-1:0] execute1_source1_select_o;
     wire [5-1:0] execute1_source1_mem_select_o;
-    wire [B-1:0] execute1_source2_data_o;
+    wire [B-1:0] id1_source2_data_o;
     wire [T-1:0] execute1_source2_tag_o;
     wire [6-1:0] execute1_source2_select_o;
     wire [5-1:0] execute1_source2_mem_select_o;
@@ -168,7 +183,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
     logic fp_wb_valid_i;
     logic [T-1:0] fp_wb_tag_i;
     logic [5-1:0] fp_wb_rd_i;
-    wire [B-1:0] execute0_source3_data_o;
+    wire [B-1:0] id0_source3_data_o;
     wire [T-1:0] execute0_source3_tag_o;
     wire [6-1:0] execute0_source3_select_o;
     wire [5-1:0] id_rs0_o;
@@ -190,28 +205,43 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
     wire [5-1:0] fp_read2_addr_o;
     logic [B-1:0] fp_read2_data_i;
     wire source0_valid_o;
+    wire source0_domain_o;
     wire [T-1:0] source0_tag_o;
     logic source0_ready_i;
     logic [B-1:0] source0_data_i;
     wire source1_valid_o;
+    wire source1_domain_o;
     wire [T-1:0] source1_tag_o;
     logic source1_ready_i;
     logic [B-1:0] source1_data_i;
     wire source2_valid_o;
+    wire source2_domain_o;
     wire [T-1:0] source2_tag_o;
     logic source2_ready_i;
     logic [B-1:0] source2_data_i;
     wire source3_valid_o;
+    wire source3_domain_o;
     wire [T-1:0] source3_tag_o;
     logic source3_ready_i;
     logic [B-1:0] source3_data_i;
     wire source4_valid_o;
+    wire source4_domain_o;
     wire [T-1:0] source4_tag_o;
     logic source4_ready_i;
     logic [B-1:0] source4_data_i;
     initial clk_i=0;
     always #5 clk_i <= ~clk_i;
     edrv32_cpu2_issue #(.ISSUE_WIDTH(ISSUE_WIDTH), .FPU_FORMAT(FPU_FORMAT)) dut (
+        .hpm_load0_valid_i(hpm_load0_valid_i),
+        .hpm_load0_tag_i(hpm_load0_tag_i),
+        .hpm_load1_valid_i(hpm_load1_valid_i),
+        .hpm_load1_tag_i(hpm_load1_tag_i),
+        .hpm_load2_valid_i(hpm_load2_valid_i),
+        .hpm_load2_tag_i(hpm_load2_tag_i),
+        .hpm_div_run_valid_i(hpm_div_run_valid_i),
+        .hpm_div_run_tag_i(hpm_div_run_tag_i),
+        .hpm_div_result_valid_i(hpm_div_result_valid_i),
+        .hpm_div_result_tag_i(hpm_div_result_tag_i),
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
         .age_head_i(age_head_i),
@@ -224,6 +254,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         .allocate_credit_i(allocate_credit_i),
         .div_credit_i(div_credit_i),
         .lsu_credit_i(lsu_credit_i),
+        .lsu_store_credit_i(lsu_store_credit_i),
         .fp_credit_i(fp_credit_i),
         .allocate_valid_o(allocate_valid_o),
         .allocate_count_o(allocate_count_o),
@@ -272,7 +303,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         .allocate0_group_last_o(allocate0_group_last_o),
         .execute0_valid_o(execute0_valid_o),
         .execute0_tag_o(execute0_tag_o),
-        .execute0_pc_o(execute0_pc_o),
+        .execute0_pc_i(execute0_pc_i),
         .execute0_instr_o(execute0_instr_o),
         .execute0_class_o(execute0_class_o),
         .execute0_imm_o(execute0_imm_o),
@@ -284,14 +315,16 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         .execute0_cause_o(execute0_cause_o),
         .execute0_tval_o(execute0_tval_o),
         .execute0_predict_taken_o(execute0_predict_taken_o),
-        .execute0_predict_target_o(execute0_predict_target_o),
+        .id0_valid_o(id0_valid_o),
+        .id0_pc_o(id0_pc_o),
+        .id0_predict_target_o(id0_predict_target_o),
         .execute0_sid_o(execute0_sid_o),
         .execute0_rm_o(execute0_rm_o),
-        .execute0_source1_data_o(execute0_source1_data_o),
+        .id0_source1_data_o(id0_source1_data_o),
         .execute0_source1_tag_o(execute0_source1_tag_o),
         .execute0_source1_select_o(execute0_source1_select_o),
         .execute0_source1_mem_select_o(execute0_source1_mem_select_o),
-        .execute0_source2_data_o(execute0_source2_data_o),
+        .id0_source2_data_o(id0_source2_data_o),
         .execute0_source2_tag_o(execute0_source2_tag_o),
         .execute0_source2_select_o(execute0_source2_select_o),
         .execute0_source2_mem_select_o(execute0_source2_mem_select_o),
@@ -339,7 +372,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         .allocate1_group_last_o(allocate1_group_last_o),
         .execute1_valid_o(execute1_valid_o),
         .execute1_tag_o(execute1_tag_o),
-        .execute1_pc_o(execute1_pc_o),
+        .execute1_pc_i(execute1_pc_i),
         .execute1_instr_o(execute1_instr_o),
         .execute1_class_o(execute1_class_o),
         .execute1_imm_o(execute1_imm_o),
@@ -351,14 +384,16 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         .execute1_cause_o(execute1_cause_o),
         .execute1_tval_o(execute1_tval_o),
         .execute1_predict_taken_o(execute1_predict_taken_o),
-        .execute1_predict_target_o(execute1_predict_target_o),
+        .id1_valid_o(id1_valid_o),
+        .id1_pc_o(id1_pc_o),
+        .id1_predict_target_o(id1_predict_target_o),
         .execute1_sid_o(execute1_sid_o),
         .execute1_rm_o(execute1_rm_o),
-        .execute1_source1_data_o(execute1_source1_data_o),
+        .id1_source1_data_o(id1_source1_data_o),
         .execute1_source1_tag_o(execute1_source1_tag_o),
         .execute1_source1_select_o(execute1_source1_select_o),
         .execute1_source1_mem_select_o(execute1_source1_mem_select_o),
-        .execute1_source2_data_o(execute1_source2_data_o),
+        .id1_source2_data_o(id1_source2_data_o),
         .execute1_source2_tag_o(execute1_source2_tag_o),
         .execute1_source2_select_o(execute1_source2_select_o),
         .execute1_source2_mem_select_o(execute1_source2_mem_select_o),
@@ -377,7 +412,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         .fp_wb_valid_i(fp_wb_valid_i),
         .fp_wb_tag_i(fp_wb_tag_i),
         .fp_wb_rd_i(fp_wb_rd_i),
-        .execute0_source3_data_o(execute0_source3_data_o),
+        .id0_source3_data_o(id0_source3_data_o),
         .execute0_source3_tag_o(execute0_source3_tag_o),
         .execute0_source3_select_o(execute0_source3_select_o),
         .id_rs0_o(id_rs0_o),
@@ -399,27 +434,32 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         .fp_read2_addr_o(fp_read2_addr_o),
         .fp_read2_data_i(fp_read2_data_i),
         .source0_valid_o(source0_valid_o),
+        .source0_domain_o(source0_domain_o),
         .source0_tag_o(source0_tag_o),
         .source0_ready_i(source0_ready_i),
         .source0_data_i(source0_data_i),
         .source1_valid_o(source1_valid_o),
+        .source1_domain_o(source1_domain_o),
         .source1_tag_o(source1_tag_o),
         .source1_ready_i(source1_ready_i),
         .source1_data_i(source1_data_i),
         .source2_valid_o(source2_valid_o),
+        .source2_domain_o(source2_domain_o),
         .source2_tag_o(source2_tag_o),
         .source2_ready_i(source2_ready_i),
         .source2_data_i(source2_data_i),
         .source3_valid_o(source3_valid_o),
+        .source3_domain_o(source3_domain_o),
         .source3_tag_o(source3_tag_o),
         .source3_ready_i(source3_ready_i),
         .source3_data_i(source3_data_i),
         .source4_valid_o(source4_valid_o),
+        .source4_domain_o(source4_domain_o),
         .source4_tag_o(source4_tag_o),
         .source4_ready_i(source4_ready_i),
         .source4_data_i(source4_data_i)
     );
-    wire unused_outputs = ^{allocate_valid_o, allocate_count_o, ib_remove_count_o, early_req_valid_o, early_req_addr_o, early_req_tag_o, lsu_id_valid_o, lsu_id_tag_o, lsu_id_instr_o, lsu_id_early_o, issue_hpm_o, issue_pair_cause_o, issue_wait_o, predict_read0_valid_o, predict_read0_tag_o, predict_read0_index0_o, predict_read0_index1_o, predict_read0_index2_o, predict_read0_index3_o, predict_read0_base_index_o, allocate0_tag_o, allocate0_pc_o, allocate0_instr_o, allocate0_rd_o, allocate0_dest_o, allocate0_store_o, allocate0_divide_o, allocate0_double_beat_o, allocate0_sid_o, allocate0_group_last_o, execute0_valid_o, execute0_tag_o, execute0_pc_o, execute0_instr_o, execute0_class_o, execute0_imm_o, execute0_late_o, execute0_load_o, execute0_store_o, execute0_early_o, execute0_exception_o, execute0_cause_o, execute0_tval_o, execute0_predict_taken_o, execute0_predict_target_o, execute0_sid_o, execute0_rm_o, execute0_source1_data_o, execute0_source1_tag_o, execute0_source1_select_o, execute0_source1_mem_select_o, execute0_source2_data_o, execute0_source2_tag_o, execute0_source2_select_o, execute0_source2_mem_select_o, predict_read1_valid_o, predict_read1_tag_o, predict_read1_index0_o, predict_read1_index1_o, predict_read1_index2_o, predict_read1_index3_o, predict_read1_base_index_o, allocate1_tag_o, allocate1_pc_o, allocate1_instr_o, allocate1_rd_o, allocate1_dest_o, allocate1_store_o, allocate1_divide_o, allocate1_double_beat_o, allocate1_sid_o, allocate1_group_last_o, execute1_valid_o, execute1_tag_o, execute1_pc_o, execute1_instr_o, execute1_class_o, execute1_imm_o, execute1_late_o, execute1_load_o, execute1_store_o, execute1_early_o, execute1_exception_o, execute1_cause_o, execute1_tval_o, execute1_predict_taken_o, execute1_predict_target_o, execute1_sid_o, execute1_rm_o, execute1_source1_data_o, execute1_source1_tag_o, execute1_source1_select_o, execute1_source1_mem_select_o, execute1_source2_data_o, execute1_source2_tag_o, execute1_source2_select_o, execute1_source2_mem_select_o, execute0_source3_data_o, execute0_source3_tag_o, execute0_source3_select_o, id_rs0_o, id_owner0_o, id_rs1_o, id_owner1_o, id_rs2_o, id_owner2_o, id_rs3_o, id_owner3_o, fp_read0_addr_o, fp_read1_addr_o, fp_read2_addr_o, source0_valid_o, source0_tag_o, source1_valid_o, source1_tag_o, source2_valid_o, source2_tag_o, source3_valid_o, source3_tag_o, source4_valid_o, source4_tag_o};
+    wire unused_outputs = ^{id1_valid_o, id1_pc_o, id0_valid_o, id0_pc_o, source4_domain_o, source3_domain_o, source2_domain_o, source1_domain_o, source0_domain_o, allocate_valid_o, allocate_count_o, ib_remove_count_o, early_req_valid_o, early_req_addr_o, early_req_tag_o, lsu_id_valid_o, lsu_id_tag_o, lsu_id_instr_o, lsu_id_early_o, issue_hpm_o, issue_pair_cause_o, issue_wait_o, predict_read0_valid_o, predict_read0_tag_o, predict_read0_index0_o, predict_read0_index1_o, predict_read0_index2_o, predict_read0_index3_o, predict_read0_base_index_o, allocate0_tag_o, allocate0_pc_o, allocate0_instr_o, allocate0_rd_o, allocate0_dest_o, allocate0_store_o, allocate0_divide_o, allocate0_double_beat_o, allocate0_sid_o, allocate0_group_last_o, execute0_valid_o, execute0_tag_o, execute0_pc_i, execute0_instr_o, execute0_class_o, execute0_imm_o, execute0_late_o, execute0_load_o, execute0_store_o, execute0_early_o, execute0_exception_o, execute0_cause_o, execute0_tval_o, execute0_predict_taken_o, id0_predict_target_o, execute0_sid_o, execute0_rm_o, id0_source1_data_o, execute0_source1_tag_o, execute0_source1_select_o, execute0_source1_mem_select_o, id0_source2_data_o, execute0_source2_tag_o, execute0_source2_select_o, execute0_source2_mem_select_o, predict_read1_valid_o, predict_read1_tag_o, predict_read1_index0_o, predict_read1_index1_o, predict_read1_index2_o, predict_read1_index3_o, predict_read1_base_index_o, allocate1_tag_o, allocate1_pc_o, allocate1_instr_o, allocate1_rd_o, allocate1_dest_o, allocate1_store_o, allocate1_divide_o, allocate1_double_beat_o, allocate1_sid_o, allocate1_group_last_o, execute1_valid_o, execute1_tag_o, execute1_pc_i, execute1_instr_o, execute1_class_o, execute1_imm_o, execute1_late_o, execute1_load_o, execute1_store_o, execute1_early_o, execute1_exception_o, execute1_cause_o, execute1_tval_o, execute1_predict_taken_o, id1_predict_target_o, execute1_sid_o, execute1_rm_o, id1_source1_data_o, execute1_source1_tag_o, execute1_source1_select_o, execute1_source1_mem_select_o, id1_source2_data_o, execute1_source2_tag_o, execute1_source2_select_o, execute1_source2_mem_select_o, id0_source3_data_o, execute0_source3_tag_o, execute0_source3_select_o, id_rs0_o, id_owner0_o, id_rs1_o, id_owner1_o, id_rs2_o, id_owner2_o, id_rs3_o, id_owner3_o, fp_read0_addr_o, fp_read1_addr_o, fp_read2_addr_o, source0_valid_o, source0_tag_o, source1_valid_o, source1_tag_o, source2_valid_o, source2_tag_o, source3_valid_o, source3_tag_o, source4_valid_o, source4_tag_o};
     task tick; @(posedge clk_i); #1; endtask
     task reset;
         @(negedge clk_i); rst_n_i=0;
@@ -507,7 +547,19 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         source4_ready_i='0;
         source4_data_i='0;
         allocate_credit_i=T'(0)+((T+1)'(1)<<T);
-        div_credit_i=1; lsu_credit_i=1; fp_credit_i=1; csr_fs_i=3;
+        hpm_load0_valid_i=0;
+        hpm_load0_tag_i=0;
+        hpm_load1_valid_i=0;
+        hpm_load1_tag_i=0;
+        hpm_load2_valid_i=0;
+        hpm_load2_tag_i=0;
+        hpm_div_run_valid_i=0;
+        hpm_div_run_tag_i=0;
+        hpm_div_result_valid_i=0;
+        hpm_div_result_tag_i=0;
+        execute0_pc_i=0;
+        execute1_pc_i=0;
+        div_credit_i=1; lsu_credit_i=1; lsu_store_credit_i=4; fp_credit_i=1; csr_fs_i=3;
         repeat (2) tick();
         @(negedge clk_i); rst_n_i=1;
     endtask
@@ -532,7 +584,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         if (execute0_source1_select_o!=8) $fatal(1,"projected MEM/WB selection");
         @(negedge clk_i); source0_ready_i=1; source0_data_i=77;
         tick();
-        if (execute0_source1_select_o!=1 || execute0_source1_data_o!=77)
+        if (execute0_source1_select_o!=1 || id0_source1_data_o!=77)
             $fatal(1,"completed producer read");
         @(negedge clk_i); allocate_credit_i=0; #1;
         if (allocate_valid_o) $fatal(1,"completion credit ignored");
@@ -558,7 +610,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         age_head_i=1; id_data0_i=123; tick();
         if (!allocate_valid_o) $fatal(1,"stale barrier did not release");
         tick();
-        if (execute0_source1_select_o!=1 || execute0_source1_data_o!=123)
+        if (execute0_source1_select_o!=1 || id0_source1_data_o!=123)
             $fatal(1,"stale recovery must read RF");
         reset(); head0(32'h0220c1b3); // DIV must reserve its pending EX entry.
         tick(); head0(32'h0220c233);
@@ -590,6 +642,21 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
             if (!execute0_late_o || execute0_source1_mem_select_o!=8)
                 $fatal(1,"ordinary-load MEM/WB late projection");
         end
+        reset(); head0(32'h00002283); tick();
+        @(negedge clk_i); ib_head0_valid_i=0; tick();
+        head0(32'h00028333);
+        hpm_load0_valid_i=1; hpm_load0_tag_i=0; #1;
+        if (allocate_valid_o || !issue_hpm_o[4] || issue_hpm_o[5])
+            $fatal(1,"HPM load wait classification");
+        reset(); head0(32'h020042b3); tick();
+        @(negedge clk_i); ib_head0_valid_i=0; tick();
+        head0(32'h00028333);
+        hpm_div_run_valid_i=1; hpm_div_run_tag_i=0; #1;
+        if (issue_hpm_o[4] || !issue_hpm_o[5]) $fatal(1,"HPM running DIV wait classification");
+        hpm_div_run_valid_i=0; hpm_div_result_valid_i=1; hpm_div_result_tag_i=0; #1;
+        if (!issue_hpm_o[5]) $fatal(1,"HPM held DIV result classification");
+        source0_ready_i=1; source0_data_i=12; #1;
+        if (!allocate_valid_o || issue_hpm_o[5:4]!=0) $fatal(1,"HPM completed source wait");
         $display("PASS CPU2 ID width=%0d format=%h",ISSUE_WIDTH,FPU_FORMAT);
         $finish;
     end

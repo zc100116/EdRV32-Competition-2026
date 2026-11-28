@@ -32,7 +32,9 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
     logic [32-1:0] csr_complete_tval_i;
     logic execute0_valid_i;
     logic [T-1:0] execute0_tag_i;
-    logic [32-1:0] execute0_pc_i;
+    logic [32-1:0] id0_pc_i;
+    logic id0_valid_i;
+    wire [31:0] ex0_pc_o;
     logic [32-1:0] execute0_instr_i;
     logic [3-1:0] execute0_class_i;
     logic [32-1:0] execute0_imm_i;
@@ -43,11 +45,11 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
     logic execute0_exception_i;
     logic [4-1:0] execute0_cause_i;
     logic [32-1:0] execute0_tval_i;
-    logic [B-1:0] execute0_source1_data_i;
+    logic [B-1:0] id0_source1_data_i;
     logic [T-1:0] execute0_source1_tag_i;
     logic [6-1:0] execute0_source1_select_i;
     logic [5-1:0] execute0_source1_mem_select_i;
-    logic [B-1:0] execute0_source2_data_i;
+    logic [B-1:0] id0_source2_data_i;
     logic [T-1:0] execute0_source2_tag_i;
     logic [6-1:0] execute0_source2_select_i;
     logic [5-1:0] execute0_source2_mem_select_i;
@@ -80,7 +82,9 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
     wire [32-1:0] pipeline0_complete_tval_o;
     logic execute1_valid_i;
     logic [T-1:0] execute1_tag_i;
-    logic [32-1:0] execute1_pc_i;
+    logic [32-1:0] id1_pc_i;
+    logic id1_valid_i;
+    wire [31:0] ex1_pc_o;
     logic [32-1:0] execute1_instr_i;
     logic [3-1:0] execute1_class_i;
     logic [32-1:0] execute1_imm_i;
@@ -91,11 +95,11 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
     logic execute1_exception_i;
     logic [4-1:0] execute1_cause_i;
     logic [32-1:0] execute1_tval_i;
-    logic [B-1:0] execute1_source1_data_i;
+    logic [B-1:0] id1_source1_data_i;
     logic [T-1:0] execute1_source1_tag_i;
     logic [6-1:0] execute1_source1_select_i;
     logic [5-1:0] execute1_source1_mem_select_i;
-    logic [B-1:0] execute1_source2_data_i;
+    logic [B-1:0] id1_source2_data_i;
     logic [T-1:0] execute1_source2_tag_i;
     logic [6-1:0] execute1_source2_select_i;
     logic [5-1:0] execute1_source2_mem_select_i;
@@ -126,7 +130,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
     wire pipeline1_complete_exception_o;
     wire [4-1:0] pipeline1_complete_cause_o;
     wire [32-1:0] pipeline1_complete_tval_o;
-    logic [B-1:0] execute0_source3_data_i;
+    logic [B-1:0] id0_source3_data_i;
     logic [T-1:0] execute0_source3_tag_i;
     logic [6-1:0] execute0_source3_select_i;
     wire [B-1:0] ex0_src3_o;
@@ -163,7 +167,9 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         .csr_complete_tval_i(csr_complete_tval_i),
         .execute0_valid_i(execute0_valid_i),
         .execute0_tag_i(execute0_tag_i),
-        .execute0_pc_i(execute0_pc_i),
+        .id0_pc_i(id0_pc_i),
+        .id0_valid_i(id0_valid_i),
+        .ex0_pc_o(ex0_pc_o),
         .execute0_instr_i(execute0_instr_i),
         .execute0_class_i(execute0_class_i),
         .execute0_imm_i(execute0_imm_i),
@@ -174,11 +180,11 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         .execute0_exception_i(execute0_exception_i),
         .execute0_cause_i(execute0_cause_i),
         .execute0_tval_i(execute0_tval_i),
-        .execute0_source1_data_i(execute0_source1_data_i),
+        .id0_source1_data_i(id0_source1_data_i),
         .execute0_source1_tag_i(execute0_source1_tag_i),
         .execute0_source1_select_i(execute0_source1_select_i),
         .execute0_source1_mem_select_i(execute0_source1_mem_select_i),
-        .execute0_source2_data_i(execute0_source2_data_i),
+        .id0_source2_data_i(id0_source2_data_i),
         .execute0_source2_tag_i(execute0_source2_tag_i),
         .execute0_source2_select_i(execute0_source2_select_i),
         .execute0_source2_mem_select_i(execute0_source2_mem_select_i),
@@ -211,7 +217,9 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         .pipeline0_complete_tval_o(pipeline0_complete_tval_o),
         .execute1_valid_i(execute1_valid_i),
         .execute1_tag_i(execute1_tag_i),
-        .execute1_pc_i(execute1_pc_i),
+        .id1_pc_i(id1_pc_i),
+        .id1_valid_i(id1_valid_i),
+        .ex1_pc_o(ex1_pc_o),
         .execute1_instr_i(execute1_instr_i),
         .execute1_class_i(execute1_class_i),
         .execute1_imm_i(execute1_imm_i),
@@ -222,11 +230,11 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         .execute1_exception_i(execute1_exception_i),
         .execute1_cause_i(execute1_cause_i),
         .execute1_tval_i(execute1_tval_i),
-        .execute1_source1_data_i(execute1_source1_data_i),
+        .id1_source1_data_i(id1_source1_data_i),
         .execute1_source1_tag_i(execute1_source1_tag_i),
         .execute1_source1_select_i(execute1_source1_select_i),
         .execute1_source1_mem_select_i(execute1_source1_mem_select_i),
-        .execute1_source2_data_i(execute1_source2_data_i),
+        .id1_source2_data_i(id1_source2_data_i),
         .execute1_source2_tag_i(execute1_source2_tag_i),
         .execute1_source2_select_i(execute1_source2_select_i),
         .execute1_source2_mem_select_i(execute1_source2_mem_select_i),
@@ -257,12 +265,12 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         .pipeline1_complete_exception_o(pipeline1_complete_exception_o),
         .pipeline1_complete_cause_o(pipeline1_complete_cause_o),
         .pipeline1_complete_tval_o(pipeline1_complete_tval_o),
-        .execute0_source3_data_i(execute0_source3_data_i),
+        .id0_source3_data_i(id0_source3_data_i),
         .execute0_source3_tag_i(execute0_source3_tag_i),
         .execute0_source3_select_i(execute0_source3_select_i),
         .ex0_src3_o(ex0_src3_o)
     );
-    wire unused_outputs = ^{pipeline_stall_o, ex0_fire_o, ex0_src1_o, ex0_src2_o, ex0_addr_o, ex0_compare_o, mem0_valid_o, mem0_tag_o, mem0_class_o, mem0_load_o, mem0_memory_o, mem0_late_o, mem0_branch_ready_o, mem0_src1_o, mem0_src2_o, mem0_branch_target_o, mem0_compare_o, exmem0_forward_valid_o, exmem0_forward_data_o, memwb0_forward_valid_o, memwb0_forward_tag_o, memwb0_forward_data_o, pipeline0_complete_valid_o, pipeline0_complete_tag_o, pipeline0_complete_data_o, pipeline0_complete_exception_o, pipeline0_complete_cause_o, pipeline0_complete_tval_o, ex1_fire_o, ex1_src1_o, ex1_src2_o, ex1_addr_o, ex1_compare_o, mem1_valid_o, mem1_tag_o, mem1_class_o, mem1_load_o, mem1_memory_o, mem1_late_o, mem1_branch_ready_o, mem1_src1_o, mem1_src2_o, mem1_branch_target_o, mem1_compare_o, exmem1_forward_valid_o, exmem1_forward_data_o, memwb1_forward_valid_o, memwb1_forward_tag_o, memwb1_forward_data_o, pipeline1_complete_valid_o, pipeline1_complete_tag_o, pipeline1_complete_data_o, pipeline1_complete_exception_o, pipeline1_complete_cause_o, pipeline1_complete_tval_o, ex0_src3_o};
+    wire unused_outputs = ^{ex1_pc_o, ex0_pc_o, pipeline_stall_o, ex0_fire_o, ex0_src1_o, ex0_src2_o, ex0_addr_o, ex0_compare_o, mem0_valid_o, mem0_tag_o, mem0_class_o, mem0_load_o, mem0_memory_o, mem0_late_o, mem0_branch_ready_o, mem0_src1_o, mem0_src2_o, mem0_branch_target_o, mem0_compare_o, exmem0_forward_valid_o, exmem0_forward_data_o, memwb0_forward_valid_o, memwb0_forward_tag_o, memwb0_forward_data_o, pipeline0_complete_valid_o, pipeline0_complete_tag_o, pipeline0_complete_data_o, pipeline0_complete_exception_o, pipeline0_complete_cause_o, pipeline0_complete_tval_o, ex1_fire_o, ex1_src1_o, ex1_src2_o, ex1_addr_o, ex1_compare_o, mem1_valid_o, mem1_tag_o, mem1_class_o, mem1_load_o, mem1_memory_o, mem1_late_o, mem1_branch_ready_o, mem1_src1_o, mem1_src2_o, mem1_branch_target_o, mem1_compare_o, exmem1_forward_valid_o, exmem1_forward_data_o, memwb1_forward_valid_o, memwb1_forward_tag_o, memwb1_forward_data_o, pipeline1_complete_valid_o, pipeline1_complete_tag_o, pipeline1_complete_data_o, pipeline1_complete_exception_o, pipeline1_complete_cause_o, pipeline1_complete_tval_o, ex0_src3_o};
     task tick;
         @(posedge clk_i); #1;
     endtask
@@ -274,13 +282,16 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
     task arithmetic(input [31:0] instruction, input [31:0] a, input [31:0] b,
         input [31:0] immediate, input [31:0] pc, input [31:0] expected, input late);
         @(negedge clk_i);
+        execute0_valid_i=0; id0_valid_i=1; id0_pc_i=pc;
+        id0_source1_data_i=B'(a); id0_source2_data_i=B'(b); tick();
+        @(negedge clk_i); id0_valid_i=0;
         execute0_valid_i=1; execute0_tag_i=1; execute0_class_i=0;
         execute0_load_i=0; execute0_store_i=0; execute0_early_i=0;
         execute0_late_i=late; execute0_instr_i=instruction;
-        execute0_imm_i=immediate; execute0_pc_i=pc;
+        execute0_imm_i=immediate; id0_pc_i=pc;
         execute0_source1_select_i=1; execute0_source2_select_i=1;
         execute0_source1_mem_select_i=1; execute0_source2_mem_select_i=1;
-        execute0_source1_data_i=B'(a); execute0_source2_data_i=B'(b);
+        id0_source1_data_i=B'(a); id0_source2_data_i=B'(b);
         tick();
         if (!pipeline0_complete_valid_o || pipeline0_complete_data_o!=B'(expected))
             $fatal(1,"ALU instr=%h a=%h b=%h late=%b expected=%h actual=%h",
@@ -316,7 +327,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         csr_complete_tval_i='0;
         execute0_valid_i='0;
         execute0_tag_i='0;
-        execute0_pc_i='0;
+        id0_pc_i='0; id0_valid_i=0;
         execute0_instr_i='0;
         execute0_class_i='0;
         execute0_imm_i='0;
@@ -327,17 +338,17 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         execute0_exception_i='0;
         execute0_cause_i='0;
         execute0_tval_i='0;
-        execute0_source1_data_i='0;
+        id0_source1_data_i='0;
         execute0_source1_tag_i='0;
         execute0_source1_select_i='0;
         execute0_source1_mem_select_i='0;
-        execute0_source2_data_i='0;
+        id0_source2_data_i='0;
         execute0_source2_tag_i='0;
         execute0_source2_select_i='0;
         execute0_source2_mem_select_i='0;
         execute1_valid_i='0;
         execute1_tag_i='0;
-        execute1_pc_i='0;
+        id1_pc_i='0; id1_valid_i=0;
         execute1_instr_i='0;
         execute1_class_i='0;
         execute1_imm_i='0;
@@ -348,15 +359,15 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         execute1_exception_i='0;
         execute1_cause_i='0;
         execute1_tval_i='0;
-        execute1_source1_data_i='0;
+        id1_source1_data_i='0;
         execute1_source1_tag_i='0;
         execute1_source1_select_i='0;
         execute1_source1_mem_select_i='0;
-        execute1_source2_data_i='0;
+        id1_source2_data_i='0;
         execute1_source2_tag_i='0;
         execute1_source2_select_i='0;
         execute1_source2_mem_select_i='0;
-        execute0_source3_data_i='0;
+        id0_source3_data_i='0;
         execute0_source3_tag_i='0;
         execute0_source3_select_i='0;
         execute0_source1_select_i=1; execute0_source2_select_i=1;
@@ -366,35 +377,40 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         execute1_source1_mem_select_i=1; execute1_source2_mem_select_i=1;
         repeat (2) tick();
         @(negedge clk_i); rst_n_i=1;
+        // ID captures into the same register later used for EX load waits.
+        id0_valid_i=1; id0_source1_data_i=7; id0_source2_data_i=11; tick();
+        @(negedge clk_i); id0_valid_i=0;
         // Early ADD with no pending source.
         execute0_valid_i=1; execute0_tag_i=1; execute0_instr_i=32'h002081b3;
-        execute0_source1_data_i=7; execute0_source2_data_i=11;
+        id0_valid_i=1; id0_source2_data_i=5;
         tick();
         if (!pipeline0_complete_valid_o || pipeline0_complete_data_o!=18)
             $fatal(1,"early ADD result %h",pipeline0_complete_data_o);
         // Next instruction selects the registered EX/MEM source.
-        @(negedge clk_i); execute0_tag_i=2;
+        @(negedge clk_i); id0_valid_i=0; execute0_tag_i=2;
         execute0_source1_select_i=2; execute0_source1_tag_i=1;
-        execute0_source2_data_i=5;
+        id0_source2_data_i=5;
         tick();
         if (!pipeline0_complete_valid_o || pipeline0_complete_data_o!=23)
             $fatal(1,"EX/MEM forwarding result %h",pipeline0_complete_data_o);
         idle(); tick(); tick();
         if (memwb0_forward_valid_o)
             $fatal(1,"MEM/WB valid must be a pulse");
+        id0_valid_i=1; id0_source1_data_i=256; id0_source2_data_i=9; tick();
+        @(negedge clk_i); id0_valid_i=0;
         // Qualified short load misses: its consumer waits in EX.
         @(negedge clk_i); execute0_valid_i=1; execute0_tag_i=3;
         execute0_class_i=5; execute0_load_i=1; execute0_early_i=1;
         execute0_instr_i=32'h00002183;
-        execute0_source1_select_i=1; execute0_source1_data_i=256;
+        execute0_source1_select_i=1; id0_source1_data_i=256;
         tick();
         @(negedge clk_i); execute0_tag_i=4; execute0_class_i=0;
         execute0_load_i=0; execute0_early_i=0; execute0_instr_i=32'h002081b3;
         execute0_source1_select_i=2; execute0_source1_tag_i=3;
-        execute0_source2_data_i=9;
+        id0_source2_data_i=9;
         #1; if (!pipeline_stall_o || ex0_fire_o) $fatal(1,"missing EX wait");
         tick();
-        @(negedge clk_i); execute0_source2_data_i=99;
+        @(negedge clk_i); id0_source2_data_i=99;
         async_forward_valid_i=1; async_forward_tag_i=3; async_forward_data_i=31;
         #1; if (!pipeline_stall_o) $fatal(1,"capture bypassed wait register");
         tick();
@@ -405,6 +421,8 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         if (!pipeline0_complete_valid_o || pipeline0_complete_data_o!=40)
             $fatal(1,"EX resumed result %h",pipeline0_complete_data_o);
         idle(); tick();
+        id0_valid_i=1; id0_source1_data_i=256; id0_source2_data_i=2; tick();
+        @(negedge clk_i); id0_valid_i=0;
         // Early-query failure then normal MEM hit arrives via MEM/WB0.
         @(negedge clk_i); execute0_valid_i=1; execute0_tag_i=5;
         execute0_class_i=5; execute0_load_i=1; execute0_early_i=1;
@@ -413,7 +431,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         @(negedge clk_i); execute0_tag_i=6; execute0_class_i=0;
         execute0_load_i=0; execute0_early_i=0; execute0_instr_i=32'h002081b3;
         execute0_source1_select_i=2; execute0_source1_tag_i=5;
-        execute0_source2_data_i=2; lsu_mem_valid_i=1; lsu_mem_data_i=53;
+        id0_source2_data_i=2; lsu_mem_valid_i=1; lsu_mem_data_i=53;
         tick();
         @(negedge clk_i); lsu_mem_valid_i=0;
         tick();
@@ -423,6 +441,10 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
             $fatal(1,"normal hit resumed result %h",pipeline0_complete_data_o);
         idle(); tick();
         if (ISSUE_WIDTH==2) begin
+            id0_valid_i=1; id1_valid_i=1;
+            id0_source1_data_i=256; id0_source2_data_i=0;
+            id1_source1_data_i=0; id1_source2_data_i=4; tick();
+            @(negedge clk_i); id0_valid_i=0; id1_valid_i=0;
             // A same-group ordinary load feeds a late ALU in MEM.
             @(negedge clk_i); execute0_valid_i=1; execute0_tag_i=1;
             execute0_class_i=5; execute0_load_i=1; execute0_instr_i=32'h00002183;
@@ -430,7 +452,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
             execute1_valid_i=1; execute1_tag_i=2; execute1_late_i=1;
             execute1_instr_i=32'h002081b3;
             execute1_source1_tag_i=1; execute1_source1_mem_select_i=8;
-            execute1_source2_data_i=4;
+            id1_source2_data_i=4;
             tick();
             idle(); tick();
             if (!pipeline_stall_o || pipeline1_complete_valid_o)
@@ -459,6 +481,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         arithmetic(32'h2020c1b3,3,5,0,0,17,0);
         arithmetic(32'h2020e1b3,3,5,0,0,29,0);
         arithmetic(32'h0000b197,3,5,32'hb000,32'h1000,32'hc000,0);
+        arithmetic(32'h000031b7,3,5,32'h3000,32'h1000,32'h3000,0);
         arithmetic(32'h0000d1b7,3,5,32'hd000,32'h1000,32'hd000,0);
         if (ISSUE_WIDTH==2) begin
             arithmetic(32'h402081b3,3,5,0,0,32'hfffffffe,1);

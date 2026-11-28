@@ -16,7 +16,6 @@ module check_csr #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE")
     reg [31:0] csr_req_src_i;
     reg csr_commit_valid_i;
     wire csr_complete_valid_o;
-    reg csr_complete_ready_i;
     wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] csr_complete_tag_o;
     wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] csr_complete_data_o;
     wire [4:0] csr_complete_flags_o;
@@ -58,7 +57,6 @@ module check_csr #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE")
         .csr_req_src_i(csr_req_src_i),
         .csr_commit_valid_i(csr_commit_valid_i),
         .csr_complete_valid_o(csr_complete_valid_o),
-        .csr_complete_ready_i(csr_complete_ready_i),
         .csr_complete_tag_o(csr_complete_tag_o),
         .csr_complete_data_o(csr_complete_data_o),
         .csr_complete_flags_o(csr_complete_flags_o),
@@ -111,7 +109,7 @@ module check_csr #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE")
             csr_req_valid_i=1; csr_req_instr_i=instr; csr_req_src_i=src;
             tick(); csr_req_valid_i=0;
             check(csr_complete_valid_o && !csr_complete_exception_o,"write response");
-            csr_complete_ready_i=1; tick(); csr_complete_ready_i=0;
+            tick();
             // The request bus changes while the saved command and source await retirement.
             csr_req_instr_i=0; csr_req_src_i=32'hfeed1234;
             csr_commit_valid_i=1; tick(); csr_commit_valid_i=0;
@@ -129,7 +127,7 @@ module check_csr #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE")
             if(!illegal && csr_complete_data_o !== B'(expected))
                 $fatal(1,"CSR %h expected=%h actual=%h I=%0d F=%h time=%0t",
                     addr,expected,csr_complete_data_o,ISSUE_WIDTH,FPU_FORMAT,$time);
-            csr_complete_ready_i=1; tick(); csr_complete_ready_i=0;
+            tick();
         end
     endtask
     // CSR read-modify-write must use the same old value returned to rd.
@@ -141,9 +139,10 @@ module check_csr #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE")
             csr_req_valid_i=1;
             csr_req_instr_i={12'hb00,5'd1,3'b010,5'd1,7'h73};
             csr_req_src_i=128;
-            tick(); csr_req_valid_i=0; tick();
+            tick(); csr_req_valid_i=0;
             check(csr_complete_valid_o && csr_complete_data_o==100,"counter old value");
-            csr_complete_ready_i=1; tick(); csr_complete_ready_i=0;
+            tick(); check(!csr_complete_valid_o,"fixed CSR completion pulse");
+            tick();
             repeat(3) tick();
             csr_commit_valid_i=1;
             csr_req_instr_i=0; csr_req_src_i=0;
@@ -161,7 +160,6 @@ module check_csr #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE")
         csr_req_instr_i='0;
         csr_req_src_i='0;
         csr_commit_valid_i='0;
-        csr_complete_ready_i='0;
         age_head_i='0;
         cancel_valid_i='0;
         cancel_tag_i='0;

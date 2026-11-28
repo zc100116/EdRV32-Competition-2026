@@ -101,27 +101,15 @@ module tb;
     longint unsigned perf_early;
     longint unsigned perf_early_hit;
     longint unsigned perf_f2;
-    longint unsigned perf_bank_wait [0:5];
-    longint unsigned perf_late_alu_capture_block;
-    longint unsigned perf_late_load_capture_block;
+    longint unsigned perf_async_wait [0:2];
+    longint unsigned perf_ex_wait, perf_mem_wait, perf_branch_mem_wait;
     longint unsigned perf_early_port_block;
     longint unsigned perf_early_word_block;
     longint unsigned perf_early_expired;
     longint unsigned perf_pair_load_wait;
     longint unsigned perf_pair_alu_wait;
     longint unsigned perf_pair_mul_wait;
-    longint unsigned perf_pair_expired_load;
     longint unsigned perf_pair_types [0:35];
-    bit branch_pending [0:1];
-    bit [(ISSUE_WIDTH==2?4:3)-1:0] branch_tag [0:1];
-    bit [(ISSUE_WIDTH==2?4:3)-1:0] branch_source1 [0:1];
-    bit [(ISSUE_WIDTH==2?4:3)-1:0] branch_source2 [0:1];
-    bit [31:0] branch_pc [0:1];
-    bit branch_wait1 [0:1];
-    bit branch_wait2 [0:1];
-    longint unsigned perf_branch_early_available;
-    longint unsigned perf_branch_early_delayed;
-    longint unsigned perf_branch_early_port;
     longint unsigned perf_miss_store_waits;
     longint unsigned perf_miss_store_cycles;
     bit perf_miss_store_active;
@@ -153,29 +141,6 @@ module tb;
     longint unsigned dispatch_delay [0:5];
     integer trace_fd;
     string trace_path;
-    function automatic bit alu_blocked(input bit [(ISSUE_WIDTH==2?4:3)-1:0] tag);
-        return (dut.alu0_complete_valid_w && !dut.alu0_complete_ready_w &&
-                dut.alu0_complete_tag_w==tag) ||
-            (dut.alu1_complete_valid_w && !dut.alu1_complete_ready_w && dut.alu1_complete_tag_w==tag);
-    endfunction
-    function automatic bit load_blocked(input bit [(ISSUE_WIDTH==2?4:3)-1:0] tag);
-        return dut.lsu_complete_valid_w && !dut.lsu_complete_ready_w &&
-            !dut.lsu_complete_device_w && dut.lsu_complete_tag_w==tag;
-    endfunction
-    function automatic bit source_captured(input bit [(ISSUE_WIDTH==2?4:3)-1:0] tag);
-        source_captured =
-            (dut.early_resp_valid_w && dut.early_resp_hit_w && dut.early_resp_tag_w==tag) ||
-            (dut.alu0_complete_valid_w && dut.alu0_complete_ready_w && dut.alu0_complete_tag_w==tag) ||
-            (dut.alu1_complete_valid_w && dut.alu1_complete_ready_w && dut.alu1_complete_tag_w==tag) ||
-            (dut.branch_complete_valid_w && dut.branch_complete_ready_w && dut.branch_complete_tag_w==tag) ||
-            (dut.mul_complete_valid_w && dut.mul_complete_ready_w && dut.mul_complete_tag_w==tag) ||
-            (dut.div_complete_valid_w && dut.div_complete_ready_w && dut.div_complete_tag_w==tag) ||
-            (dut.lsu_complete_valid_w && dut.lsu_complete_ready_w &&
-                !dut.lsu_complete_device_w && dut.lsu_complete_tag_w==tag) ||
-            (dut.csr_complete_valid_w && dut.csr_complete_ready_w && dut.csr_complete_tag_w==tag) ||
-            (dut.wb0_valid_w && dut.wb0_tag_w==tag) ||
-            (dut.wb1_valid_w && dut.wb1_tag_w==tag);
-    endfunction
     initial begin
         if (!$value$plusargs("MEM_HEX=%s", mem_hex)) $fatal(1, "FAIL missing MEM_HEX");
         if (!$value$plusargs("TOHOST_ADDR=%h", tohost_addr) && !$test$plusargs("PERF_ONLY"))
@@ -213,14 +178,11 @@ module tb;
             perf_f2 = 0;
             perf_ic_miss_cycles=0;perf_dc_miss_cycles=0;
             store_head_active=0;store_head_run=0;store_head_min='1;
-            for(int k=0;k<6;k++)perf_bank_wait[k]=0;
-            perf_late_alu_capture_block=0;perf_late_load_capture_block=0;
+            for(int k=0;k<3;k++)perf_async_wait[k]=0;
+            perf_ex_wait=0;perf_mem_wait=0;perf_branch_mem_wait=0;
             perf_early_port_block=0;perf_early_word_block=0;perf_early_expired=0;
             perf_pair_load_wait=0;perf_pair_alu_wait=0;perf_pair_mul_wait=0;
-            perf_pair_expired_load=0;
-            perf_branch_early_available=0;perf_branch_early_delayed=0;perf_branch_early_port=0;
             for(int k=0;k<36;k++)perf_pair_types[k]=0;
-            for(int k=0;k<2;k++)branch_pending[k]=0;
             perf_miss_store_waits=0;perf_miss_store_cycles=0;perf_miss_store_active=0;
             perf_full_retiring=0;perf_full_store=0;perf_full_load=0;
             perf_pair_credit=0;perf_pair_operand=0;perf_pair_channel=0;
@@ -246,30 +208,29 @@ module tb;
                     cycles, dut.allocate_valid_w, dut.allocate0_pc_w, dut.allocate_count_w,
                     dut.cancel_valid_w, dut.cancel_tag_w, dut.commit_redirect_valid_w);
                 $display("EX0 v/r=%b%b tag=%0d pc=%08x late=%b wait=%b%b tags=%0d/%0d",
-                    dut.execute0_valid_w, dut.execute0_ready_w, dut.execute0_tag_w,
-                    dut.execute0_pc_w, dut.execute0_late_w, dut.execute0_source1_wait_w,
-                    dut.execute0_source2_wait_w, dut.execute0_source1_tag_w,
+                    dut.execute0_valid_w, dut.ex0_fire_w, dut.execute0_tag_w,
+                    dut.execute0_pc_w, dut.execute0_late_w, (!dut.execute0_source1_select_w[0]),
+                    (!dut.execute0_source2_select_w[0]), dut.execute0_source1_tag_w,
                     dut.execute0_source2_tag_w);
                 $display("EX1 v/r=%b%b tag=%0d pc=%08x late=%b wait=%b%b tags=%0d/%0d",
-                    dut.execute1_valid_w, dut.execute1_ready_w, dut.execute1_tag_w,
-                    dut.execute1_pc_w, dut.execute1_late_w, dut.execute1_source1_wait_w,
-                    dut.execute1_source2_wait_w, dut.execute1_source1_tag_w,
+                    dut.execute1_valid_w, dut.ex1_fire_w, dut.execute1_tag_w,
+                    dut.execute1_pc_w, dut.execute1_late_w, (!dut.execute1_source1_select_w[0]),
+                    (!dut.execute1_source2_select_w[0]), dut.execute1_source1_tag_w,
                     dut.execute1_source2_tag_w);
                 $display("HEAD pc=%08x tag=%0d done=%b mem=%b WB=%b/%0d %b/%0d",
                     dut.head0_pc_w, dut.head0_tag_w, dut.head0_done_w,
                     dut.branch_debug_mem_valid_w, dut.wb0_valid_w, dut.wb0_tag_w,
                     dut.wb1_valid_w, dut.wb1_tag_w);
-                $display("ALU0 %b%b/%0d ALU1 %b%b/%0d BR %b%b/%0d",
-                    dut.alu0_complete_valid_w, dut.alu0_complete_ready_w,
-                    dut.alu0_complete_tag_w, dut.alu1_complete_valid_w,
-                    dut.alu1_complete_ready_w, dut.alu1_complete_tag_w,
-                    dut.branch_complete_valid_w, dut.branch_complete_ready_w,
-                    dut.branch_complete_tag_w);
+                $display("MEM0 %b/%0d MEM1 %b/%0d async %b%b/%0d stall=%b",
+                    dut.pipeline0_complete_valid_w,dut.pipeline0_complete_tag_w,
+                    dut.pipeline1_complete_valid_w,dut.pipeline1_complete_tag_w,
+                    dut.lsu_async_complete_valid_w,dut.lsu_async_complete_ready_w,
+                    dut.lsu_async_complete_tag_w,dut.pipeline_stall_w);
             end
             if ($test$plusargs("CONTROL_LOG") && cycles+4>=cycle_limit) begin
                 $display("LSU state%0d tag%h req%b/%b complete%b/%b SQ valid%b committed%b count%0d/%0d head%0d tail%0d drain%b/%b tag%h",
-                    dut.u_lsu.state_r,dut.u_lsu.tag_r,dut.lsu_req_valid_w,dut.lsu_req_ready_w,
-                    dut.lsu_complete_valid_w,dut.lsu_complete_ready_w,dut.u_lsu.sq_valid_r,
+                    dut.u_lsu.state_r,dut.u_lsu.tag_r,dut.lsu_id_valid_w,dut.lsu_id_credit_w,
+                    dut.lsu_async_complete_valid_w,dut.lsu_async_complete_ready_w,dut.u_lsu.sq_valid_r,
                     dut.u_lsu.sq_committed_r,dut.u_lsu.sq_count_r,dut.u_lsu.sq_reserved_r,
                     dut.u_lsu.sq_head_r,dut.u_lsu.sq_tail_r,dut.dc_commit_valid_w,
                     dut.dc_commit_ready_w,dut.dc_commit_tag_w);
@@ -279,44 +240,6 @@ module tb;
                     dut.u_dcache.pipe_miss_w,dut.u_dcache.pipe_tag_r,dut.u_dcache.pipe_addr_r,
                     dut.u_dcache.pending_valid_r,dut.u_dcache.store_drain_wait_w,
                     dut.u_dcache.refresh_busy_r,dut.u_dcache.pending_stale_r);
-            end
-            // Track each accepted late branch using only its public execute/return channels.
-            for(int p=0;p<2;p++)begin
-                if(branch_pending[p])begin
-                    bit early1,early2;
-                    early1=dut.early_resp_valid_w && dut.early_resp_hit_w &&
-                        dut.early_resp_tag_w==branch_source1[p];
-                    early2=dut.early_resp_valid_w && dut.early_resp_hit_w &&
-                        dut.early_resp_tag_w==branch_source2[p];
-                    if(perf_started && (branch_wait1[p] || branch_wait2[p]) &&
-                        (!branch_wait1[p] || early1) && (!branch_wait2[p] || early2))begin
-                        perf_branch_early_available++;
-                        if(!dut.branch_complete_valid_w || dut.branch_complete_tag_w!=branch_tag[p])begin
-                            perf_branch_early_delayed++;
-                            perf_branch_early_port+=64'(dut.branch_complete_valid_w);
-                            if(perf_branch_early_delayed<=4)
-                                $display("BR_EARLY_WAIT cycle=%0d pc=%h tag=%h early=%h other_valid=%b",
-                                    cycles,branch_pc[p],branch_tag[p],dut.early_resp_tag_w,
-                                    dut.branch_complete_valid_w);
-                        end
-                    end
-                    if(source_captured(branch_source1[p]))branch_wait1[p]=0;
-                    if(source_captured(branch_source2[p]))branch_wait2[p]=0;
-                    if(dut.branch_complete_valid_w && dut.branch_complete_ready_w &&
-                        dut.branch_complete_tag_w==branch_tag[p])branch_pending[p]=0;
-                    if(dut.cancel_valid_w && ((branch_tag[p]-dut.age_head_w)>=
-                        (dut.cancel_tag_w-dut.age_head_w)))branch_pending[p]=0;
-                end
-            end
-            if(dut.branch_execute0_valid_w && dut.branch_execute0_ready_w && dut.execute0_late_w)begin
-                branch_pending[0]=1;branch_tag[0]=dut.execute0_tag_w;branch_pc[0]=dut.execute0_pc_w;
-                branch_source1[0]=dut.execute0_source1_tag_w;branch_source2[0]=dut.execute0_source2_tag_w;
-                branch_wait1[0]=dut.execute0_source1_wait_w;branch_wait2[0]=dut.execute0_source2_wait_w;
-            end
-            if(dut.branch_execute1_valid_w && dut.branch_execute1_ready_w && dut.execute1_late_w)begin
-                branch_pending[1]=1;branch_tag[1]=dut.execute1_tag_w;branch_pc[1]=dut.execute1_pc_w;
-                branch_source1[1]=dut.execute1_source1_tag_w;branch_source2[1]=dut.execute1_source2_tag_w;
-                branch_wait1[1]=dut.execute1_source1_wait_w;branch_wait2[1]=dut.execute1_source2_wait_w;
             end
             if (dut.trace_trap_w)
                 $display("TRAP pc=%08x cause=%08x tval=%08x cycle=%0d",
@@ -340,7 +263,7 @@ module tb;
             if(perf_started && !perf_end_event_w) begin
                 perf_full += 64'((dut.allocate_credit_w==0));
                 perf_ib_empty += 64'(!dut.ib_head0_valid_w);
-                perf_lsu_busy += 64'(!dut.lsu_req_ready_w);
+                perf_lsu_busy += 64'(!dut.lsu_id_credit_w);
                 if(dut.head0_valid_w && dut.head0_store_w && !dut.head0_device_w) begin
                     store_head_run = store_head_active && store_head_tag==dut.head0_tag_w ?
                         store_head_run+1 : 1;
@@ -359,69 +282,41 @@ module tb;
                     perf_full_store+=64'(dut.head0_valid_w && dut.head0_store_w);
                     perf_full_load+=64'(dut.head0_valid_w && dut.head0_trace_instr_w[6:0]==7'h03);
                 end
-                perf_bank_wait[0]+=64'(dut.alu0_complete_valid_w && !dut.alu0_complete_ready_w);
-                perf_bank_wait[1]+=64'(dut.alu1_complete_valid_w && !dut.alu1_complete_ready_w);
-                perf_bank_wait[2]+=64'(dut.lsu_complete_valid_w && !dut.lsu_complete_ready_w);
-                perf_bank_wait[3]+=64'(dut.mul_complete_valid_w && !dut.mul_complete_ready_w);
-                perf_bank_wait[4]+=64'(dut.div_complete_valid_w && !dut.div_complete_ready_w);
-                perf_bank_wait[5]+=64'(dut.branch_complete_valid_w && !dut.branch_complete_ready_w);
-                if(dut.execute0_valid_w && dut.execute0_ready_w && dut.execute0_late_w)begin
-                    if((dut.execute0_source1_wait_w && alu_blocked(dut.execute0_source1_tag_w)) ||
-                        (dut.execute0_source2_wait_w && alu_blocked(dut.execute0_source2_tag_w)))begin
-                        perf_late_alu_capture_block++;
-                        if(perf_late_alu_capture_block<=4)
-                            $display("LATE_BANK_WAIT cycle=%0d pc=%h tags=%h/%h branch=%b",
-                                cycles,dut.execute0_pc_w,dut.execute0_source1_tag_w,
-                                dut.execute0_source2_tag_w,dut.execute0_branch_w);
-                    end
-                    if((dut.execute0_source1_wait_w && load_blocked(dut.execute0_source1_tag_w)) ||
-                        (dut.execute0_source2_wait_w && load_blocked(dut.execute0_source2_tag_w)))
-                        perf_late_load_capture_block++;
-                end
-                if(dut.execute1_valid_w && dut.execute1_ready_w && dut.execute1_late_w)begin
-                    if((dut.execute1_source1_wait_w && alu_blocked(dut.execute1_source1_tag_w)) ||
-                        (dut.execute1_source2_wait_w && alu_blocked(dut.execute1_source2_tag_w)))begin
-                        perf_late_alu_capture_block++;
-                        if(perf_late_alu_capture_block<=4)
-                            $display("LATE_BANK_WAIT cycle=%0d pc=%h tags=%h/%h branch=%b",
-                                cycles,dut.execute1_pc_w,dut.execute1_source1_tag_w,
-                                dut.execute1_source2_tag_w,dut.execute1_branch_w);
-                    end
-                    if((dut.execute1_source1_wait_w && load_blocked(dut.execute1_source1_tag_w)) ||
-                        (dut.execute1_source2_wait_w && load_blocked(dut.execute1_source2_tag_w)))
-                        perf_late_load_capture_block++;
-                end
+                perf_async_wait[0]+=64'(dut.lsu_async_complete_valid_w &&
+                    !dut.lsu_async_complete_ready_w);
+                perf_async_wait[1]+=64'(dut.div_complete_valid_w && !dut.div_complete_ready_w);
+                perf_async_wait[2]+=64'(dut.fp_resp_valid_w && !dut.fp_resp_ready_w);
+                perf_ex_wait+=64'(|dut.u_alu.ex_block_w);
+                perf_mem_wait+=64'(|dut.u_alu.mem_block_w);
+                perf_branch_mem_wait+=64'((|dut.branch_debug_mem_valid_w) &&
+                    !dut.mem_predict_train_valid_w);
                 if(dut.early_req_valid_w && dut.u_lsu.early_block_w) begin
                     if(dut.u_lsu.early_conflict_w)perf_early_word_block++;
                     else perf_early_port_block++;
                 end
                 if(dut.dc_req_valid_w && dut.dc_req_ready_w && dut.dc_req_early_w &&
-                    !dut.u_lsu.early_reuse_w)perf_early_expired++;
+                    !(dut.dc_early_resp_valid_w && |dut.dc_early_hit_w &&
+                      dut.dc_req_tag_w==dut.dc_early_resp_tag_w))perf_early_expired++;
                 if(dut.issue_hpm_w[1]) begin
-                    perf_pair_types[6*instruction_kind(dut.ib_head0_instr_w)+
-                        instruction_kind(dut.ib_head1_instr_w)]++;
-                    if(!dut.u_issue.d1_sources_w)begin
-                        bit load_wait,alu_wait,mul_wait,expired_load;
-                        load_wait=0;alu_wait=0;mul_wait=0;expired_load=0;
-                        if(dut.u_issue.d1_wait1_w)begin
-                            load_wait|=dut.u_issue.entry_class_w[dut.u_issue.q11_tag_w]==3;
-                            alu_wait|=dut.u_issue.entry_class_w[dut.u_issue.q11_tag_w]==0;
-                            mul_wait|=dut.u_issue.entry_class_w[dut.u_issue.q11_tag_w]==4;
-                            expired_load|=dut.u_issue.entry_class_w[dut.u_issue.q11_tag_w]==3 &&
-                                dut.u_issue.entry_countdown_w[dut.u_issue.q11_tag_w]==0;
-                        end
-                        if(dut.u_issue.d1_wait2_w)begin
-                            load_wait|=dut.u_issue.entry_class_w[dut.u_issue.q12_tag_w]==3;
-                            alu_wait|=dut.u_issue.entry_class_w[dut.u_issue.q12_tag_w]==0;
-                            mul_wait|=dut.u_issue.entry_class_w[dut.u_issue.q12_tag_w]==4;
-                            expired_load|=dut.u_issue.entry_class_w[dut.u_issue.q12_tag_w]==3 &&
-                                dut.u_issue.entry_countdown_w[dut.u_issue.q12_tag_w]==0;
+                    bit [5:0] pair_kind;
+                    pair_kind=6'(6*instruction_kind(dut.ib_head0_instr_w)+
+                        instruction_kind(dut.ib_head1_instr_w));
+                    perf_pair_types[pair_kind]++;
+                    if(!dut.u_issue.sources_ready_w[1]) begin
+                        bit load_wait,alu_wait,mul_wait;
+                        load_wait=0;alu_wait=0;mul_wait=0;
+                        for(int src=2;src<4;src++) begin
+                            if(dut.u_issue.pending_w[src] && !dut.u_issue.ready_w[src]) begin
+                                int kind;
+                                kind=record_kind[dut.u_issue.producer_w[src]];
+                                load_wait|=kind==1; alu_wait|=kind==0; mul_wait|=kind==4;
+                            end
                         end
                         perf_pair_load_wait+=64'(load_wait);perf_pair_alu_wait+=64'(alu_wait);
-                        perf_pair_mul_wait+=64'(mul_wait);perf_pair_expired_load+=64'(expired_load);
+                        perf_pair_mul_wait+=64'(mul_wait);
                     end
                     if(dut.allocate_credit_w<2) perf_pair_credit++;
-                    else if(!dut.u_issue.d1_sources_w) perf_pair_operand++;
+                    else if(!dut.u_issue.sources_ready_w[1]) perf_pair_operand++;
                     else perf_pair_channel++;
                 end
                 if(dut.trace_redirect_valid_w) begin
@@ -454,17 +349,11 @@ module tb;
                 perf_ic_miss_cycles+=64'(dut.icache_debug_miss_w);
                 perf_dc_miss_cycles+=64'(dut.dcache_debug_miss_w);
                 perf_f2 += 64'(dut.f2_redirect_valid_w);
-                for(int k=0;k<16;k++) perf_hpm[k]+=dut.hpm_event_w[k];
+                for(int k=0;k<16;k++) perf_hpm[k]+=64'(dut.hpm_event_w[k]);
                 perf_issue[dut.ib_remove_count_w]++;
                 perf_retire[dut.retire_count_w]++;
-                if(dut.execute0_valid_w && dut.execute0_ready_w)
-                    dispatch(dut.execute0_tag_w);
-                if(dut.execute1_valid_w && dut.execute1_ready_w)
-                    dispatch(dut.execute1_tag_w);
-                if(dut.lsu_req_valid_w && dut.lsu_req_ready_w) dispatch(dut.lsu_req_tag_w);
-                if(dut.mul_req_valid_w && dut.mul_req_ready_w) dispatch(dut.mul_req_tag_w);
-                if(dut.div_req_valid_w && dut.div_req_ready_w) dispatch(dut.div_req_tag_w);
-                if(dut.csr_req_valid_w && dut.csr_req_ready_w) dispatch(dut.csr_req_tag_w);
+                if(dut.ex0_fire_w) dispatch(dut.execute0_tag_w);
+                if(dut.ex1_fire_w) dispatch(dut.execute1_tag_w);
             end
             for (int j = 0; j < 2; j++) begin
                 if (dut.trace_valid_w[j]) begin
@@ -481,17 +370,14 @@ module tb;
                             perf_instructions,perf_full,perf_ib_empty,perf_lsu_busy);
                         $display("store_head=%0d early=%0d early_hit=%0d f2=%0d",
                             perf_store_head,perf_early,perf_early_hit,perf_f2);
-                        $display("BANK_WAIT alu0=%0d alu1=%0d lsu=%0d mul=%0d div=%0d branch=%0d",
-                            perf_bank_wait[0],perf_bank_wait[1],perf_bank_wait[2],perf_bank_wait[3],
-                            perf_bank_wait[4],perf_bank_wait[5]);
-                        $display("LATE_CAPTURE_BLOCK alu=%0d load=%0d",
-                            perf_late_alu_capture_block,perf_late_load_capture_block);
+                        $display("ASYNC_WAIT lsu=%0d div=%0d fp=%0d",
+                            perf_async_wait[0],perf_async_wait[1],perf_async_wait[2]);
+                        $display("OPERAND_WAIT ex=%0d mem=%0d branch_mem=%0d",
+                            perf_ex_wait,perf_mem_wait,perf_branch_mem_wait);
                         $display("EARLY_DETAIL port_block=%0d word_block=%0d expired=%0d",
                             perf_early_port_block,perf_early_word_block,perf_early_expired);
-                        $display("PAIR_OPERAND load=%0d alu=%0d mul=%0d expired_load=%0d",
-                            perf_pair_load_wait,perf_pair_alu_wait,perf_pair_mul_wait,perf_pair_expired_load);
-                        $display("BR_EARLY available=%0d delayed=%0d other_result=%0d",
-                            perf_branch_early_available,perf_branch_early_delayed,perf_branch_early_port);
+                        $display("PAIR_OPERAND load=%0d alu=%0d mul=%0d",
+                            perf_pair_load_wait,perf_pair_alu_wait,perf_pair_mul_wait);
                         for(int k=0;k<36;k++)if(perf_pair_types[k]!=0)
                             $display("PAIR_STRUCT older=%0d younger=%0d count=%0d",k/6,k%6,perf_pair_types[k]);
                         $display("MISS_STORE_WAIT events=%0d cycles=%0d",
@@ -518,8 +404,10 @@ module tb;
                         end
                     end
                     if(perf_started) begin
+                        bit [2:0] retired_kind;
+                        retired_kind=3'(instruction_kind(dut.trace_instr_w[j*32 +:32]));
                         perf_instructions++;
-                        kind_count[instruction_kind(dut.trace_instr_w[j*32 +:32])]++;
+                        kind_count[retired_kind]++;
                         kind_lifetime[record_kind[j==0?dut.head0_tag_w:dut.head1_tag_w]] +=
                             cycles-allocated_at[j==0?dut.head0_tag_w:dut.head1_tag_w];
                     end

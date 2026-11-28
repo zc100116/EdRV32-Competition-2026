@@ -15,7 +15,6 @@ module edrv32_cpu2_csr #(
     input wire [31:0] csr_req_src_i,
     input wire csr_commit_valid_i,
     output wire csr_complete_valid_o,
-    input wire csr_complete_ready_i,
     output wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] csr_complete_tag_o,
     output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] csr_complete_data_o,
     output wire [4:0] csr_complete_flags_o,
@@ -99,8 +98,6 @@ module edrv32_cpu2_csr #(
     reg [31:0] complete_instr_r;
     reg [31:0] complete_src_r;
     wire [T-1:0] cancel_distance_w;
-    wire [T-1:0] complete_distance_w;
-    wire complete_cancel_w;
     wire request_cancel_w;
     wire [T-1:0] request_distance_w;
     assign mip_w = {20'b0, irq_meip_i, 3'b0, irq_mtip_i, 3'b0, irq_msip_i, 3'b0};
@@ -341,11 +338,9 @@ module edrv32_cpu2_csr #(
     end
     // The read pipeline advances independently of the rest of the CPU.
     assign cancel_distance_w = cancel_tag_i - age_head_i;
-    assign complete_distance_w = complete_tag_r - age_head_i;
     assign request_distance_w = csr_req_tag_i - age_head_i;
-    assign complete_cancel_w = cancel_valid_i && complete_distance_w >= cancel_distance_w;
     assign request_cancel_w = cancel_valid_i && request_distance_w >= cancel_distance_w;
-    assign csr_req_ready_o = !complete_r;
+    assign csr_req_ready_o = 1'b1;
     assign csr_complete_valid_o = complete_r;
     assign csr_complete_tag_o = complete_tag_r;
     assign csr_complete_data_o = {{(FPU_FORMAT == "FD" ? 32 : 0){1'b0}},
@@ -354,17 +349,12 @@ module edrv32_cpu2_csr #(
     assign csr_complete_exception_o = complete_exception_r;
     assign csr_complete_cause_o = 4'd2;
     assign csr_complete_tval_o = complete_instr_r;
-    // One local response capture followed by completion capture gives the
-    // specified two-cycle CSR dependency distance. Ready uses registered capacity.
+    // One fixed MEM response pulse follows each accepted EX request.
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i)
             complete_r <= 1'b0;
-        else begin
-            if (csr_complete_ready_i || complete_cancel_w)
-                complete_r <= 1'b0;
-            if (csr_req_valid_i && csr_req_ready_o)
-                complete_r <= !request_cancel_w;
-        end
+        else
+            complete_r <= csr_req_valid_i && !request_cancel_w;
     end
     always @(posedge clk_i) begin
         if (csr_req_valid_i && csr_req_ready_o) begin

@@ -26,7 +26,8 @@ module edrv32_cpu2_branch #(
     input wire [32-1:0] ex0_src1_i,
     input wire [3-1:0] ex0_compare_i,
     input wire ex0_predict_taken_i,
-    input wire [32-1:0] ex0_predict_target_i,
+    input wire id0_valid_i,
+    input wire [31:0] id0_predict_target_i,
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] ex0_sid_i,
     input wire mem0_valid_i,
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] mem0_tag_i,
@@ -43,7 +44,8 @@ module edrv32_cpu2_branch #(
     input wire [32-1:0] ex1_src1_i,
     input wire [3-1:0] ex1_compare_i,
     input wire ex1_predict_taken_i,
-    input wire [32-1:0] ex1_predict_target_i,
+    input wire id1_valid_i,
+    input wire [31:0] id1_predict_target_i,
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] ex1_sid_i,
     input wire mem1_valid_i,
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] mem1_tag_i,
@@ -80,6 +82,14 @@ module edrv32_cpu2_branch #(
 );
     localparam T = ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3;
     localparam SID = ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5;
+    reg [31:0] ex0_predict_target_r;
+    always @(posedge clk_i) begin
+        if (id0_valid_i) ex0_predict_target_r <= id0_predict_target_i;
+    end
+    reg [31:0] ex1_predict_target_r;
+    always @(posedge clk_i) begin
+        if (id1_valid_i) ex1_predict_target_r <= id1_predict_target_i;
+    end
     wire [T-1:0] cancel_age_w = cancel_tag_i-age_head_i;
     wire [1:0] ex_candidate_w;
     wire ex0_control_w = ex0_instr_i[6:0] == 7'h63 ||
@@ -106,7 +116,7 @@ module edrv32_cpu2_branch #(
     wire [32-1:0] ex_src1_w = ex_pick1_w ? ex1_src1_i : ex0_src1_i;
     wire [3-1:0] ex_compare_w = ex_pick1_w ? ex1_compare_i : ex0_compare_i;
     wire ex_predict_taken_w = ex_pick1_w ? ex1_predict_taken_i : ex0_predict_taken_i;
-    wire [32-1:0] ex_predict_target_w = ex_pick1_w ? ex1_predict_target_i : ex0_predict_target_i;
+    wire [32-1:0] ex_predict_target_w = ex_pick1_w ? ex1_predict_target_r : ex0_predict_target_r;
     wire [SID-1:0] ex_sid_w = ex_pick1_w ? ex1_sid_i : ex0_sid_i;
     wire ex_control_w = ex_pick1_w ? ex1_control_w : ex0_control_w;
     wire ex_conditional_w = ex_instr_w[6:0] == 7'h63;
@@ -265,9 +275,11 @@ module edrv32_cpu2_branch #(
     wire unused_configuration_w = ^{ex_instr_w[31:20],
         clk_i, rst_n_i, age_head_i, cancel_valid_i, cancel_tag_i,
         ex0_fire_i, ex0_tag_i, ex0_pc_i, ex0_instr_i, ex0_imm_i, ex0_late_i, ex0_exception_i,
-        ex0_src1_i, ex0_compare_i, ex0_predict_taken_i, ex0_predict_target_i, ex0_sid_i,
+        ex0_src1_i, ex0_compare_i, ex0_predict_taken_i, id0_valid_i, id0_predict_target_i,
+        ex0_sid_i,
         mem0_valid_i, mem0_tag_i, mem0_branch_ready_i, mem0_branch_target_i, mem0_compare_i,
         ex1_fire_i, ex1_tag_i, ex1_pc_i, ex1_instr_i, ex1_imm_i, ex1_late_i, ex1_exception_i,
-        ex1_src1_i, ex1_compare_i, ex1_predict_taken_i, ex1_predict_target_i, ex1_sid_i,
+        ex1_src1_i, ex1_compare_i, ex1_predict_taken_i, id1_valid_i, id1_predict_target_i,
+        ex1_sid_i,
         mem1_valid_i, mem1_tag_i, mem1_branch_ready_i, mem1_branch_target_i, mem1_compare_i};
 endmodule
