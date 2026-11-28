@@ -75,7 +75,7 @@ BE1 后 RTL 与模型、估算的差距（Yosys LUT6 代理，`measure_backend.p
 ### 6.1 ID：记分牌、配对、发射条件
 
 - 整数记分牌：x1..x31 每个 1 位 pending + 1 位 stale + T 位生产 tag，共 31×(T+2) FF。FP 记分牌同构（F/FD）。发射时写（清 stale），生产者退休且 tag 仍相同时清 pending。
-- 取消（R1 提问修订）：最新生产 tag 落在被取消区间的寄存器，pending 清 0、stale 置 1；同时记一个屏障寄存器 barrier_tag=cancel_tag。存活的更老生产者全部退休时，所有 stale 同沿清 0。判断不能用 head==barrier_tag（双发射一拍退两条会跨过屏障，R1 渲染负载实测死锁），改用"头越过屏障"的模距离判断或屏障前存活项计数器，两宽同一实现。读 stale 寄存器的指令在 ID 等到 stale 清除后从 RF 取值。不从完成队列反查每个寄存器的次新生产者，不做记分牌检查点。代价只出现在"取消时同一寄存器还有更老的未退休写者、恢复后马上被读"的情形。
+- 取消（R1 提问修订）：最新生产 tag 落在被取消区间的寄存器，pending 清 0、stale 置 1；同时记一个屏障寄存器 barrier_tag=cancel_tag。存活的更老生产者全部退休时，所有 stale 同沿清 0。判断不能用 head==barrier_tag（双发射一拍退两条会跨过屏障，R1 渲染负载实测死锁），改用屏障前计数器：取消时由 completion 给出"屏障前仍存活且写 RF 的项数"（不写 RF 的分支/JAL rd0 排除自身），为 0 则不置 stale；否则每拍减 retire_count，到 0 的退休沿清 stale（RF 写旁路使同拍读到新值）。两宽同一实现（R1 branch_alternating 审计修订）。读 stale 寄存器的指令在 ID 等到 stale 清除后从 RF 取值。不从完成队列反查每个寄存器的次新生产者，不做记分牌检查点。代价只出现在"取消时同一寄存器还有更老的未退休写者、恢复后马上被读"的情形。
 - 每个源的取值位置在 ID 用寄存状态决定：
   1. 无 pending：读 RF；
   2. pending 且生产者已写入完成存储（完成存储 done 位）：按 tag 读完成存储；
