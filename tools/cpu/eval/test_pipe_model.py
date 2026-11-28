@@ -27,6 +27,46 @@ def run(instructions, variant='V0', **options):
 
 
 class Pipeline(unittest.TestCase):
+    def test_ib_bypass_no_early(self):
+        stream = [instruction(0, 'load', rd=1, sources=(2,)),
+                  instruction(4, sources=(1,)),
+                  instruction(8, 'load', rd=3, sources=(2,))]
+        options = dict(perfect_frontend=True, perfect_prediction=True,
+                       early_address='rf_wb', late_execute='alu_branch', late_pair=True)
+        for width in (1, 2):
+            for mode in (True, 'no-early', 'no-early-single'):
+                timeline = []
+                result = run(stream, 'V3s', issue_width=width, ib_bypass=mode,
+                             timeline=timeline, **options)
+                # The fresh head loses early; the queued load at PC 8 retains it.
+                self.assertEqual(result['early_loads'], 2 if mode is True else 1)
+                first = next(e for _, name, e, *_ in timeline if name == 'stages' and e)
+                # Pair scheduling must use the ordinary load latency too.
+                self.assertEqual(first, (0, 4) if width == 2 and mode is True else (0,))
+
+    def test_ib_bypass_no_early_single(self):
+        stream = [instruction(pc) for pc in range(0, 32, 4)]
+        options = dict(perfect_frontend=True, perfect_prediction=True)
+        for width in (1, 2):
+            timelines = []
+            for mode in ('no-early', 'no-early-single'):
+                timeline = []
+                run(stream, 'V3s', issue_width=width, ib_bypass=mode,
+                    timeline=timeline, **options)
+                timelines.append([e for _, name, e, *_ in timeline
+                                  if name == 'stages' and e and 32 not in e])
+            if width == 1:
+                self.assertEqual(timelines[0], timelines[1])
+            else:
+                self.assertEqual(timelines[0][0], (0, 4))
+                self.assertEqual(timelines[1][:2], [(0,), (4, 8)])
+        # A queued older item cannot pair with a newly bypassed younger item.
+        timeline = []
+        run(stream, 'V3s', issue_width=2, queue_depth=2, ib_bypass='no-early-single',
+            timeline=timeline, **options)
+        groups = [e for _, name, e, *_ in timeline if name == 'stages' and e and 32 not in e]
+        self.assertEqual(groups, [(pc,) for pc in range(0, 32, 4)])
+
     def test_ib_bypass_first_id_after_redirect(self):
         program = {pc: instruction(pc) for pc in range(0, 128, 4)}
         program[0] = instruction(0, 'branch', target=32)

@@ -576,6 +576,10 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
             return not device and stores.credit < beats
         return False
 
+    def bypass_early_allowed(record):
+        # M05: only the RAM-output-to-ID edge loses the early address path.
+        return ib_bypass not in ('no-early', 'no-early-single') or record.ib_ready_tick < tick
+
     def id_early_load(instruction, issued):
         base = instruction.sources[-1] if instruction.sources else 0
         # D1 qualifies the next cycle's D2 address. Present D2/E/M then
@@ -611,6 +615,7 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                 latency = 2 if older_late and older.kind == 'alu' else latencies.get(
                     older.kind, 1)
                 if late_pair and older.kind == 'load' and early_address == 'rf_wb' and (
+                        bypass_early_allowed(ib[0]) and
                         id_early_load(older, []) and not early_read_conflict(cursor)):
                     latency = 1
                 needs.append(0 if relax_raw else latency)
@@ -995,7 +1000,9 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                             older.pc != previous_instruction[0].pc +
                             previous_instruction[0].size else 'sequential')
                 younger_late = younger_store = younger_lcb = False
-                if id_count >= 2 and issue_width == 2:
+                if id_count >= 2 and issue_width == 2 and not (
+                        ib_bypass == 'no-early-single' and
+                        any(r.ib_ready_tick == tick for r in (ib[0], ib[1]))):
                     younger = ib[1].instruction
                     pair_kinds = older.kind + "+" + younger.kind
                     chain = serial_alu and older.kind == 'alu' and (
@@ -1159,6 +1166,8 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                             early = not base or recent is None or tick - recent > early_address
                         if isinstance(instruction, Macro):
                             # The fused ADD is itself writing the load's architectural base.
+                            early = False
+                        if not bypass_early_allowed(record):
                             early = False
                         if early and early_read_conflict(record.trace_index):
                             early = False
