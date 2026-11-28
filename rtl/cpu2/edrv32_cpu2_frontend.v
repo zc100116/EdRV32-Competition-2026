@@ -28,33 +28,7 @@ module edrv32_cpu2_frontend #(
     snapshot_cancel_keep_group_i,
     branch_redirect_sid_i,
     snapshot_ex_sid_i,
-    snapshot_ex_token_o,
-    snapshot_ex_provider_o,
-    snapshot_ex_alternate_o,
-    snapshot_ex_index0_o,
-    snapshot_ex_index1_o,
-    snapshot_ex_index2_o,
-    snapshot_ex_index3_o,
-    snapshot_ex_tag0_o,
-    snapshot_ex_tag1_o,
-    snapshot_ex_tag2_o,
-    snapshot_ex_tag3_o,
-    snapshot_ex_base_index_o,
-    snapshot_ex_fast_index_o,
     snapshot_mem_sid_i,
-    snapshot_mem_token_o,
-    snapshot_mem_provider_o,
-    snapshot_mem_alternate_o,
-    snapshot_mem_index0_o,
-    snapshot_mem_index1_o,
-    snapshot_mem_index2_o,
-    snapshot_mem_index3_o,
-    snapshot_mem_tag0_o,
-    snapshot_mem_tag1_o,
-    snapshot_mem_tag2_o,
-    snapshot_mem_tag3_o,
-    snapshot_mem_base_index_o,
-    snapshot_mem_fast_index_o,
     ib_head0_group_last_o,
     ib_head1_group_last_o,
     frontend_flush_i,
@@ -142,45 +116,20 @@ module edrv32_cpu2_frontend #(
     ex_predict_train_taken_i,
     ex_predict_train_target_i,
     ex_predict_train_type_i,
-    ex_predict_train_fast_index_i,
-    ex_predict_train_token_i,
-    ex_predict_train_provider_i,
     ex_predict_train_prediction_i,
-    ex_predict_train_alternate_i,
-    ex_predict_train_index0_i,
-    ex_predict_train_index1_i,
-    ex_predict_train_index2_i,
-    ex_predict_train_index3_i,
-    ex_predict_train_tag0_i,
-    ex_predict_train_tag1_i,
-    ex_predict_train_tag2_i,
-    ex_predict_train_tag3_i,
-    ex_predict_train_base_index_i,
     mem_predict_train_valid_i,
     mem_predict_train_tag_i,
     mem_predict_train_pc_i,
     mem_predict_train_taken_i,
     mem_predict_train_target_i,
     mem_predict_train_type_i,
-    mem_predict_train_fast_index_i,
-    mem_predict_train_token_i,
-    mem_predict_train_provider_i,
     mem_predict_train_prediction_i,
-    mem_predict_train_alternate_i,
-    mem_predict_train_index0_i,
-    mem_predict_train_index1_i,
-    mem_predict_train_index2_i,
-    mem_predict_train_index3_i,
-    mem_predict_train_tag0_i,
-    mem_predict_train_tag1_i,
-    mem_predict_train_tag2_i,
-    mem_predict_train_tag3_i,
-    mem_predict_train_base_index_i,
     age_head_i,
     cancel_valid_i,
     cancel_tag_i,
     ib_count_o,
-    frontend_active_o
+    frontend_active_o,
+    oldest_pc_o
 );
     localparam SID = (ISSUE_WIDTH == 2 || FPU_FORMAT == "FD") ? 6 : 5;
     localparam GID = SID-1;
@@ -193,6 +142,7 @@ module edrv32_cpu2_frontend #(
     // Clock and domain reset.
     output wire [$clog2((ISSUE_WIDTH == 2 ? 8 : 4)+5)-1:0] ib_count_o;
     output wire [1:0] frontend_active_o;
+    output wire [31:0] oldest_pc_o;
     assign frontend_active_o = {predict_slot_valid_r, ic_req_valid_o};
     input wire [1:0] snapshot_retire_group_count_i;
     input wire snapshot_cancel_valid_i;
@@ -201,33 +151,33 @@ module edrv32_cpu2_frontend #(
     input wire snapshot_cancel_keep_group_i;
     input wire [SID-1:0] branch_redirect_sid_i;
     input wire [SID-1:0] snapshot_ex_sid_i;
-    output wire snapshot_ex_token_o;
-    output wire [3-1:0] snapshot_ex_provider_o;
-    output wire snapshot_ex_alternate_o;
-    output wire [9-1:0] snapshot_ex_index0_o;
-    output wire [9-1:0] snapshot_ex_index1_o;
-    output wire [9-1:0] snapshot_ex_index2_o;
-    output wire [9-1:0] snapshot_ex_index3_o;
-    output wire [10-1:0] snapshot_ex_tag0_o;
-    output wire [10-1:0] snapshot_ex_tag1_o;
-    output wire [10-1:0] snapshot_ex_tag2_o;
-    output wire [10-1:0] snapshot_ex_tag3_o;
-    output wire [12-1:0] snapshot_ex_base_index_o;
-    output wire [12-1:0] snapshot_ex_fast_index_o;
+    wire snapshot_ex_token_w;
+    wire [3-1:0] snapshot_ex_provider_w;
+    wire snapshot_ex_alternate_w;
+    wire [9-1:0] snapshot_ex_index0_w;
+    wire [9-1:0] snapshot_ex_index1_w;
+    wire [9-1:0] snapshot_ex_index2_w;
+    wire [9-1:0] snapshot_ex_index3_w;
+    wire [10-1:0] snapshot_ex_tag0_w;
+    wire [10-1:0] snapshot_ex_tag1_w;
+    wire [10-1:0] snapshot_ex_tag2_w;
+    wire [10-1:0] snapshot_ex_tag3_w;
+    wire [12-1:0] snapshot_ex_base_index_w;
+    wire [12-1:0] snapshot_ex_fast_index_w;
     input wire [SID-1:0] snapshot_mem_sid_i;
-    output wire snapshot_mem_token_o;
-    output wire [3-1:0] snapshot_mem_provider_o;
-    output wire snapshot_mem_alternate_o;
-    output wire [9-1:0] snapshot_mem_index0_o;
-    output wire [9-1:0] snapshot_mem_index1_o;
-    output wire [9-1:0] snapshot_mem_index2_o;
-    output wire [9-1:0] snapshot_mem_index3_o;
-    output wire [10-1:0] snapshot_mem_tag0_o;
-    output wire [10-1:0] snapshot_mem_tag1_o;
-    output wire [10-1:0] snapshot_mem_tag2_o;
-    output wire [10-1:0] snapshot_mem_tag3_o;
-    output wire [12-1:0] snapshot_mem_base_index_o;
-    output wire [12-1:0] snapshot_mem_fast_index_o;
+    wire snapshot_mem_token_w;
+    wire [3-1:0] snapshot_mem_provider_w;
+    wire snapshot_mem_alternate_w;
+    wire [9-1:0] snapshot_mem_index0_w;
+    wire [9-1:0] snapshot_mem_index1_w;
+    wire [9-1:0] snapshot_mem_index2_w;
+    wire [9-1:0] snapshot_mem_index3_w;
+    wire [10-1:0] snapshot_mem_tag0_w;
+    wire [10-1:0] snapshot_mem_tag1_w;
+    wire [10-1:0] snapshot_mem_tag2_w;
+    wire [10-1:0] snapshot_mem_tag3_w;
+    wire [12-1:0] snapshot_mem_base_index_w;
+    wire [12-1:0] snapshot_mem_fast_index_w;
     output wire ib_head0_group_last_o;
     output wire ib_head1_group_last_o;
     output wire ib_head0_predict_token_o;
@@ -333,52 +283,122 @@ module edrv32_cpu2_frontend #(
     input wire [10-1:0] predict_read1_tag3_i;
     input wire [12-1:0] predict_read1_base_index_i;
 
-    // Registered clean EX/MEM resolutions; the original prediction snapshots remain unchanged.
+    // EX/MEM resolution fields; snapshot training data is read locally by sid.
     input wire ex_predict_train_valid_i;
     input wire [TAG_BITS-1:0] ex_predict_train_tag_i;
     input wire [32-1:0] ex_predict_train_pc_i;
     input wire ex_predict_train_taken_i;
     input wire [32-1:0] ex_predict_train_target_i;
     input wire [3-1:0] ex_predict_train_type_i;
-    input wire [12-1:0] ex_predict_train_fast_index_i;
-    input wire ex_predict_train_token_i;
-    input wire [3-1:0] ex_predict_train_provider_i;
     input wire ex_predict_train_prediction_i;
-    input wire ex_predict_train_alternate_i;
-    input wire [9-1:0] ex_predict_train_index0_i;
-    input wire [9-1:0] ex_predict_train_index1_i;
-    input wire [9-1:0] ex_predict_train_index2_i;
-    input wire [9-1:0] ex_predict_train_index3_i;
-    input wire [10-1:0] ex_predict_train_tag0_i;
-    input wire [10-1:0] ex_predict_train_tag1_i;
-    input wire [10-1:0] ex_predict_train_tag2_i;
-    input wire [10-1:0] ex_predict_train_tag3_i;
-    input wire [12-1:0] ex_predict_train_base_index_i;
     input wire mem_predict_train_valid_i;
     input wire [TAG_BITS-1:0] mem_predict_train_tag_i;
     input wire [32-1:0] mem_predict_train_pc_i;
     input wire mem_predict_train_taken_i;
     input wire [32-1:0] mem_predict_train_target_i;
     input wire [3-1:0] mem_predict_train_type_i;
-    input wire [12-1:0] mem_predict_train_fast_index_i;
-    input wire mem_predict_train_token_i;
-    input wire [3-1:0] mem_predict_train_provider_i;
     input wire mem_predict_train_prediction_i;
-    input wire mem_predict_train_alternate_i;
-    input wire [9-1:0] mem_predict_train_index0_i;
-    input wire [9-1:0] mem_predict_train_index1_i;
-    input wire [9-1:0] mem_predict_train_index2_i;
-    input wire [9-1:0] mem_predict_train_index3_i;
-    input wire [10-1:0] mem_predict_train_tag0_i;
-    input wire [10-1:0] mem_predict_train_tag1_i;
-    input wire [10-1:0] mem_predict_train_tag2_i;
-    input wire [10-1:0] mem_predict_train_tag3_i;
-    input wire [12-1:0] mem_predict_train_base_index_i;
 
     // Shared modulo-tag age and inclusive same-edge cancellation.
     input wire [TAG_BITS-1:0] age_head_i;
     input wire cancel_valid_i;
     input wire [TAG_BITS-1:0] cancel_tag_i;
+
+    // Resolution and the selected snapshot row cross one training boundary together.
+    reg ex_predict_train_valid_r;
+    reg [TAG_BITS-1:0] ex_predict_train_tag_r;
+    reg [32-1:0] ex_predict_train_pc_r;
+    reg ex_predict_train_taken_r;
+    reg [32-1:0] ex_predict_train_target_r;
+    reg [3-1:0] ex_predict_train_type_r;
+    reg ex_predict_train_prediction_r;
+    reg [12-1:0] ex_predict_train_fast_index_r;
+    reg ex_predict_train_token_r;
+    reg [3-1:0] ex_predict_train_provider_r;
+    reg ex_predict_train_alternate_r;
+    reg [9-1:0] ex_predict_train_index0_r;
+    reg [9-1:0] ex_predict_train_index1_r;
+    reg [9-1:0] ex_predict_train_index2_r;
+    reg [9-1:0] ex_predict_train_index3_r;
+    reg [10-1:0] ex_predict_train_tag0_r;
+    reg [10-1:0] ex_predict_train_tag1_r;
+    reg [10-1:0] ex_predict_train_tag2_r;
+    reg [10-1:0] ex_predict_train_tag3_r;
+    reg [12-1:0] ex_predict_train_base_index_r;
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) ex_predict_train_valid_r <= 1'b0;
+        else ex_predict_train_valid_r <= ex_predict_train_valid_i;
+    end
+    always @(posedge clk_i) begin
+        if (ex_predict_train_valid_i) begin
+            ex_predict_train_tag_r <= ex_predict_train_tag_i;
+            ex_predict_train_pc_r <= ex_predict_train_pc_i;
+            ex_predict_train_taken_r <= ex_predict_train_taken_i;
+            ex_predict_train_target_r <= ex_predict_train_target_i;
+            ex_predict_train_type_r <= ex_predict_train_type_i;
+            ex_predict_train_prediction_r <= ex_predict_train_prediction_i;
+            ex_predict_train_fast_index_r <= snapshot_ex_fast_index_w;
+            ex_predict_train_token_r <= snapshot_ex_token_w;
+            ex_predict_train_provider_r <= snapshot_ex_provider_w;
+            ex_predict_train_alternate_r <= snapshot_ex_alternate_w;
+            ex_predict_train_index0_r <= snapshot_ex_index0_w;
+            ex_predict_train_index1_r <= snapshot_ex_index1_w;
+            ex_predict_train_index2_r <= snapshot_ex_index2_w;
+            ex_predict_train_index3_r <= snapshot_ex_index3_w;
+            ex_predict_train_tag0_r <= snapshot_ex_tag0_w;
+            ex_predict_train_tag1_r <= snapshot_ex_tag1_w;
+            ex_predict_train_tag2_r <= snapshot_ex_tag2_w;
+            ex_predict_train_tag3_r <= snapshot_ex_tag3_w;
+            ex_predict_train_base_index_r <= snapshot_ex_base_index_w;
+        end
+    end
+    reg mem_predict_train_valid_r;
+    reg [TAG_BITS-1:0] mem_predict_train_tag_r;
+    reg [32-1:0] mem_predict_train_pc_r;
+    reg mem_predict_train_taken_r;
+    reg [32-1:0] mem_predict_train_target_r;
+    reg [3-1:0] mem_predict_train_type_r;
+    reg mem_predict_train_prediction_r;
+    reg [12-1:0] mem_predict_train_fast_index_r;
+    reg mem_predict_train_token_r;
+    reg [3-1:0] mem_predict_train_provider_r;
+    reg mem_predict_train_alternate_r;
+    reg [9-1:0] mem_predict_train_index0_r;
+    reg [9-1:0] mem_predict_train_index1_r;
+    reg [9-1:0] mem_predict_train_index2_r;
+    reg [9-1:0] mem_predict_train_index3_r;
+    reg [10-1:0] mem_predict_train_tag0_r;
+    reg [10-1:0] mem_predict_train_tag1_r;
+    reg [10-1:0] mem_predict_train_tag2_r;
+    reg [10-1:0] mem_predict_train_tag3_r;
+    reg [12-1:0] mem_predict_train_base_index_r;
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) mem_predict_train_valid_r <= 1'b0;
+        else mem_predict_train_valid_r <= mem_predict_train_valid_i;
+    end
+    always @(posedge clk_i) begin
+        if (mem_predict_train_valid_i) begin
+            mem_predict_train_tag_r <= mem_predict_train_tag_i;
+            mem_predict_train_pc_r <= mem_predict_train_pc_i;
+            mem_predict_train_taken_r <= mem_predict_train_taken_i;
+            mem_predict_train_target_r <= mem_predict_train_target_i;
+            mem_predict_train_type_r <= mem_predict_train_type_i;
+            mem_predict_train_prediction_r <= mem_predict_train_prediction_i;
+            mem_predict_train_fast_index_r <= snapshot_mem_fast_index_w;
+            mem_predict_train_token_r <= snapshot_mem_token_w;
+            mem_predict_train_provider_r <= snapshot_mem_provider_w;
+            mem_predict_train_alternate_r <= snapshot_mem_alternate_w;
+            mem_predict_train_index0_r <= snapshot_mem_index0_w;
+            mem_predict_train_index1_r <= snapshot_mem_index1_w;
+            mem_predict_train_index2_r <= snapshot_mem_index2_w;
+            mem_predict_train_index3_r <= snapshot_mem_index3_w;
+            mem_predict_train_tag0_r <= snapshot_mem_tag0_w;
+            mem_predict_train_tag1_r <= snapshot_mem_tag1_w;
+            mem_predict_train_tag2_r <= snapshot_mem_tag2_w;
+            mem_predict_train_tag3_r <= snapshot_mem_tag3_w;
+            mem_predict_train_base_index_r <= snapshot_mem_base_index_w;
+        end
+    end
 
     reg [31:0] pc_r;
     reg head_r;
@@ -692,6 +712,29 @@ module edrv32_cpu2_frontend #(
     assign response_w = ic_resp_valid_i && ic_resp_ready_o;
     assign fetch_response_w = ic_resp_valid_i && !flush_w && !correction_r;
     assign ic_resp_ready_o = fetch_ready_w && !flush_w && !correction_r;
+    // Program-order PC used only when completion and IB contain no instruction.
+    // Select next state here so consuming a response cannot expose its stale PC.
+    reg [31:0] oldest_pc_r;
+    wire [31:0] next_context_base_w = head_r ? saved_base_pc_w[31:0] :
+        saved_base_pc_w[63:32];
+    wire next_context_skip_w = head_r ? saved_skip_w[0] : saved_skip_w[1];
+    wire [31:0] next_context_pc_w = next_context_base_w |
+        {29'd0, next_context_skip_w, 2'd0};
+    assign oldest_pc_o = oldest_pc_r;
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i)
+            oldest_pc_r <= 32'd0;
+        else if (recovery_w)
+            oldest_pc_r <= recovery_pc_w;
+        else if (response_w && correction_needed_w)
+            oldest_pc_r <= final_next_pc_w;
+        else if (response_w && contexts_r == 2)
+            oldest_pc_r <= next_context_pc_w;
+        else if (contexts_r != 0 && !response_w)
+            oldest_pc_r <= context_base_pc_w | {29'd0, context_skip_w, 2'd0};
+        else
+            oldest_pc_r <= request_pc_w;
+    end
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             pc_r <= 32'd0;
@@ -880,20 +923,20 @@ module edrv32_cpu2_frontend #(
         .ras_restore_pop_i(ras_restore_pop_w),
         .ras_restore_push_i(ras_restore_push_w),
         .ras_restore_link_i(ras_restore_link_w),
-        .ex_predict_train_valid_i(ex_predict_train_valid_i),
-        .ex_predict_train_tag_i(ex_predict_train_tag_i),
-        .ex_predict_train_pc_i(ex_predict_train_pc_i),
-        .ex_predict_train_taken_i(ex_predict_train_taken_i),
-        .ex_predict_train_target_i(ex_predict_train_target_i),
-        .ex_predict_train_type_i(ex_predict_train_type_i),
-        .ex_predict_train_fast_index_i(ex_predict_train_fast_index_i),
-        .mem_predict_train_valid_i(mem_predict_train_valid_i),
-        .mem_predict_train_tag_i(mem_predict_train_tag_i),
-        .mem_predict_train_pc_i(mem_predict_train_pc_i),
-        .mem_predict_train_taken_i(mem_predict_train_taken_i),
-        .mem_predict_train_target_i(mem_predict_train_target_i),
-        .mem_predict_train_type_i(mem_predict_train_type_i),
-        .mem_predict_train_fast_index_i(mem_predict_train_fast_index_i),
+        .ex_predict_train_valid_i(ex_predict_train_valid_r),
+        .ex_predict_train_tag_i(ex_predict_train_tag_r),
+        .ex_predict_train_pc_i(ex_predict_train_pc_r),
+        .ex_predict_train_taken_i(ex_predict_train_taken_r),
+        .ex_predict_train_target_i(ex_predict_train_target_r),
+        .ex_predict_train_type_i(ex_predict_train_type_r),
+        .ex_predict_train_fast_index_i(ex_predict_train_fast_index_r),
+        .mem_predict_train_valid_i(mem_predict_train_valid_r),
+        .mem_predict_train_tag_i(mem_predict_train_tag_r),
+        .mem_predict_train_pc_i(mem_predict_train_pc_r),
+        .mem_predict_train_taken_i(mem_predict_train_taken_r),
+        .mem_predict_train_target_i(mem_predict_train_target_r),
+        .mem_predict_train_type_i(mem_predict_train_type_r),
+        .mem_predict_train_fast_index_i(mem_predict_train_fast_index_r),
         .age_head_i(age_head_i),
         .cancel_valid_i(cancel_valid_i),
         .cancel_tag_i(cancel_tag_i)
@@ -939,40 +982,40 @@ module edrv32_cpu2_frontend #(
                 .predict_read1_tag2_i(predict_read1_tag2_i),
                 .predict_read1_tag3_i(predict_read1_tag3_i),
                 .predict_read1_base_index_i(predict_read1_base_index_i),
-                .ex_predict_train_valid_i(ex_predict_train_valid_i &&
-                    ex_predict_train_type_i == 3'd0),
-                .ex_predict_train_tag_i(ex_predict_train_tag_i),
-                .ex_predict_train_taken_i(ex_predict_train_taken_i),
-                .ex_predict_train_token_i(ex_predict_train_token_i),
-                .ex_predict_train_provider_i(ex_predict_train_provider_i),
-                .ex_predict_train_prediction_i(ex_predict_train_prediction_i),
-                .ex_predict_train_alternate_i(ex_predict_train_alternate_i),
-                .ex_predict_train_index0_i(ex_predict_train_index0_i),
-                .ex_predict_train_index1_i(ex_predict_train_index1_i),
-                .ex_predict_train_index2_i(ex_predict_train_index2_i),
-                .ex_predict_train_index3_i(ex_predict_train_index3_i),
-                .ex_predict_train_tag0_i(ex_predict_train_tag0_i),
-                .ex_predict_train_tag1_i(ex_predict_train_tag1_i),
-                .ex_predict_train_tag2_i(ex_predict_train_tag2_i),
-                .ex_predict_train_tag3_i(ex_predict_train_tag3_i),
-                .ex_predict_train_base_index_i(ex_predict_train_base_index_i),
-                .mem_predict_train_valid_i(mem_predict_train_valid_i &&
-                    mem_predict_train_type_i == 3'd0),
-                .mem_predict_train_tag_i(mem_predict_train_tag_i),
-                .mem_predict_train_taken_i(mem_predict_train_taken_i),
-                .mem_predict_train_token_i(mem_predict_train_token_i),
-                .mem_predict_train_provider_i(mem_predict_train_provider_i),
-                .mem_predict_train_prediction_i(mem_predict_train_prediction_i),
-                .mem_predict_train_alternate_i(mem_predict_train_alternate_i),
-                .mem_predict_train_index0_i(mem_predict_train_index0_i),
-                .mem_predict_train_index1_i(mem_predict_train_index1_i),
-                .mem_predict_train_index2_i(mem_predict_train_index2_i),
-                .mem_predict_train_index3_i(mem_predict_train_index3_i),
-                .mem_predict_train_tag0_i(mem_predict_train_tag0_i),
-                .mem_predict_train_tag1_i(mem_predict_train_tag1_i),
-                .mem_predict_train_tag2_i(mem_predict_train_tag2_i),
-                .mem_predict_train_tag3_i(mem_predict_train_tag3_i),
-                .mem_predict_train_base_index_i(mem_predict_train_base_index_i),
+                .ex_predict_train_valid_i(ex_predict_train_valid_r &&
+                    ex_predict_train_type_r == 3'd0),
+                .ex_predict_train_tag_i(ex_predict_train_tag_r),
+                .ex_predict_train_taken_i(ex_predict_train_taken_r),
+                .ex_predict_train_token_i(ex_predict_train_token_r),
+                .ex_predict_train_provider_i(ex_predict_train_provider_r),
+                .ex_predict_train_prediction_i(ex_predict_train_prediction_r),
+                .ex_predict_train_alternate_i(ex_predict_train_alternate_r),
+                .ex_predict_train_index0_i(ex_predict_train_index0_r),
+                .ex_predict_train_index1_i(ex_predict_train_index1_r),
+                .ex_predict_train_index2_i(ex_predict_train_index2_r),
+                .ex_predict_train_index3_i(ex_predict_train_index3_r),
+                .ex_predict_train_tag0_i(ex_predict_train_tag0_r),
+                .ex_predict_train_tag1_i(ex_predict_train_tag1_r),
+                .ex_predict_train_tag2_i(ex_predict_train_tag2_r),
+                .ex_predict_train_tag3_i(ex_predict_train_tag3_r),
+                .ex_predict_train_base_index_i(ex_predict_train_base_index_r),
+                .mem_predict_train_valid_i(mem_predict_train_valid_r &&
+                    mem_predict_train_type_r == 3'd0),
+                .mem_predict_train_tag_i(mem_predict_train_tag_r),
+                .mem_predict_train_taken_i(mem_predict_train_taken_r),
+                .mem_predict_train_token_i(mem_predict_train_token_r),
+                .mem_predict_train_provider_i(mem_predict_train_provider_r),
+                .mem_predict_train_prediction_i(mem_predict_train_prediction_r),
+                .mem_predict_train_alternate_i(mem_predict_train_alternate_r),
+                .mem_predict_train_index0_i(mem_predict_train_index0_r),
+                .mem_predict_train_index1_i(mem_predict_train_index1_r),
+                .mem_predict_train_index2_i(mem_predict_train_index2_r),
+                .mem_predict_train_index3_i(mem_predict_train_index3_r),
+                .mem_predict_train_tag0_i(mem_predict_train_tag0_r),
+                .mem_predict_train_tag1_i(mem_predict_train_tag1_r),
+                .mem_predict_train_tag2_i(mem_predict_train_tag2_r),
+                .mem_predict_train_tag3_i(mem_predict_train_tag3_r),
+                .mem_predict_train_base_index_i(mem_predict_train_base_index_r),
                 .age_head_i(age_head_i),
                 .cancel_valid_i(cancel_valid_i),
                 .cancel_tag_i(cancel_tag_i)
@@ -1595,33 +1638,33 @@ module edrv32_cpu2_frontend #(
         .write1_base_index_i(push1_predict_base_index_w),
         .write1_fast_index_i(push1_predict_fast_index_w),
         .ex_sid_i(snapshot_ex_sid_i),
-        .ex_token_o(snapshot_ex_token_o),
-        .ex_provider_o(snapshot_ex_provider_o),
-        .ex_alternate_o(snapshot_ex_alternate_o),
-        .ex_index0_o(snapshot_ex_index0_o),
-        .ex_index1_o(snapshot_ex_index1_o),
-        .ex_index2_o(snapshot_ex_index2_o),
-        .ex_index3_o(snapshot_ex_index3_o),
-        .ex_tag0_o(snapshot_ex_tag0_o),
-        .ex_tag1_o(snapshot_ex_tag1_o),
-        .ex_tag2_o(snapshot_ex_tag2_o),
-        .ex_tag3_o(snapshot_ex_tag3_o),
-        .ex_base_index_o(snapshot_ex_base_index_o),
-        .ex_fast_index_o(snapshot_ex_fast_index_o),
+        .ex_token_o(snapshot_ex_token_w),
+        .ex_provider_o(snapshot_ex_provider_w),
+        .ex_alternate_o(snapshot_ex_alternate_w),
+        .ex_index0_o(snapshot_ex_index0_w),
+        .ex_index1_o(snapshot_ex_index1_w),
+        .ex_index2_o(snapshot_ex_index2_w),
+        .ex_index3_o(snapshot_ex_index3_w),
+        .ex_tag0_o(snapshot_ex_tag0_w),
+        .ex_tag1_o(snapshot_ex_tag1_w),
+        .ex_tag2_o(snapshot_ex_tag2_w),
+        .ex_tag3_o(snapshot_ex_tag3_w),
+        .ex_base_index_o(snapshot_ex_base_index_w),
+        .ex_fast_index_o(snapshot_ex_fast_index_w),
         .mem_sid_i(snapshot_mem_sid_i),
-        .mem_token_o(snapshot_mem_token_o),
-        .mem_provider_o(snapshot_mem_provider_o),
-        .mem_alternate_o(snapshot_mem_alternate_o),
-        .mem_index0_o(snapshot_mem_index0_o),
-        .mem_index1_o(snapshot_mem_index1_o),
-        .mem_index2_o(snapshot_mem_index2_o),
-        .mem_index3_o(snapshot_mem_index3_o),
-        .mem_tag0_o(snapshot_mem_tag0_o),
-        .mem_tag1_o(snapshot_mem_tag1_o),
-        .mem_tag2_o(snapshot_mem_tag2_o),
-        .mem_tag3_o(snapshot_mem_tag3_o),
-        .mem_base_index_o(snapshot_mem_base_index_o),
-        .mem_fast_index_o(snapshot_mem_fast_index_o)
+        .mem_token_o(snapshot_mem_token_w),
+        .mem_provider_o(snapshot_mem_provider_w),
+        .mem_alternate_o(snapshot_mem_alternate_w),
+        .mem_index0_o(snapshot_mem_index0_w),
+        .mem_index1_o(snapshot_mem_index1_w),
+        .mem_index2_o(snapshot_mem_index2_w),
+        .mem_index3_o(snapshot_mem_index3_w),
+        .mem_tag0_o(snapshot_mem_tag0_w),
+        .mem_tag1_o(snapshot_mem_tag1_w),
+        .mem_tag2_o(snapshot_mem_tag2_w),
+        .mem_tag3_o(snapshot_mem_tag3_w),
+        .mem_base_index_o(snapshot_mem_base_index_w),
+        .mem_fast_index_o(snapshot_mem_fast_index_w)
     );
     edrv32_cpu2_ib #(
         .ISSUE_WIDTH(ISSUE_WIDTH),
@@ -1714,14 +1757,14 @@ module edrv32_cpu2_frontend #(
             predict_read1_tag_i, predict_read1_index0_i, predict_read1_index1_i,
             predict_read1_index2_i, predict_read1_index3_i, predict_read1_tag0_i,
             predict_read1_tag1_i, predict_read1_tag2_i, predict_read1_tag3_i,
-            predict_read1_base_index_i, ex_predict_train_token_i, ex_predict_train_provider_i,
-            ex_predict_train_prediction_i, ex_predict_train_alternate_i,
-            ex_predict_train_index0_i, ex_predict_train_index1_i, ex_predict_train_index2_i,
-            ex_predict_train_index3_i, ex_predict_train_tag0_i, ex_predict_train_tag1_i,
-            ex_predict_train_tag2_i, ex_predict_train_tag3_i, ex_predict_train_base_index_i,
-            mem_predict_train_token_i, mem_predict_train_provider_i,
-            mem_predict_train_prediction_i, mem_predict_train_alternate_i,
-            mem_predict_train_index0_i, mem_predict_train_index1_i, mem_predict_train_index2_i,
-            mem_predict_train_index3_i, mem_predict_train_tag0_i, mem_predict_train_tag1_i,
-            mem_predict_train_tag2_i, mem_predict_train_tag3_i, mem_predict_train_base_index_i};
+            predict_read1_base_index_i, ex_predict_train_token_r, ex_predict_train_provider_r,
+            ex_predict_train_prediction_r, ex_predict_train_alternate_r,
+            ex_predict_train_index0_r, ex_predict_train_index1_r, ex_predict_train_index2_r,
+            ex_predict_train_index3_r, ex_predict_train_tag0_r, ex_predict_train_tag1_r,
+            ex_predict_train_tag2_r, ex_predict_train_tag3_r, ex_predict_train_base_index_r,
+            mem_predict_train_token_r, mem_predict_train_provider_r,
+            mem_predict_train_prediction_r, mem_predict_train_alternate_r,
+            mem_predict_train_index0_r, mem_predict_train_index1_r, mem_predict_train_index2_r,
+            mem_predict_train_index3_r, mem_predict_train_tag0_r, mem_predict_train_tag1_r,
+            mem_predict_train_tag2_r, mem_predict_train_tag3_r, mem_predict_train_base_index_r};
 endmodule

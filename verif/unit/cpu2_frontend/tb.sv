@@ -85,40 +85,14 @@ module tb #(
     reg ex_predict_train_taken_i;
     reg [32-1:0] ex_predict_train_target_i;
     reg [3-1:0] ex_predict_train_type_i;
-    reg [12-1:0] ex_predict_train_fast_index_i;
-    reg ex_predict_train_token_i;
-    reg [3-1:0] ex_predict_train_provider_i;
     reg ex_predict_train_prediction_i;
-    reg ex_predict_train_alternate_i;
-    reg [9-1:0] ex_predict_train_index0_i;
-    reg [9-1:0] ex_predict_train_index1_i;
-    reg [9-1:0] ex_predict_train_index2_i;
-    reg [9-1:0] ex_predict_train_index3_i;
-    reg [10-1:0] ex_predict_train_tag0_i;
-    reg [10-1:0] ex_predict_train_tag1_i;
-    reg [10-1:0] ex_predict_train_tag2_i;
-    reg [10-1:0] ex_predict_train_tag3_i;
-    reg [12-1:0] ex_predict_train_base_index_i;
     reg mem_predict_train_valid_i;
     reg [TAG_BITS-1:0] mem_predict_train_tag_i;
     reg [32-1:0] mem_predict_train_pc_i;
     reg mem_predict_train_taken_i;
     reg [32-1:0] mem_predict_train_target_i;
     reg [3-1:0] mem_predict_train_type_i;
-    reg [12-1:0] mem_predict_train_fast_index_i;
-    reg mem_predict_train_token_i;
-    reg [3-1:0] mem_predict_train_provider_i;
     reg mem_predict_train_prediction_i;
-    reg mem_predict_train_alternate_i;
-    reg [9-1:0] mem_predict_train_index0_i;
-    reg [9-1:0] mem_predict_train_index1_i;
-    reg [9-1:0] mem_predict_train_index2_i;
-    reg [9-1:0] mem_predict_train_index3_i;
-    reg [10-1:0] mem_predict_train_tag0_i;
-    reg [10-1:0] mem_predict_train_tag1_i;
-    reg [10-1:0] mem_predict_train_tag2_i;
-    reg [10-1:0] mem_predict_train_tag3_i;
-    reg [12-1:0] mem_predict_train_base_index_i;
     reg [TAG_BITS-1:0] age_head_i;
     reg cancel_valid_i;
     reg [TAG_BITS-1:0] cancel_tag_i;
@@ -127,35 +101,36 @@ module tb #(
     wire wb1_valid_copy_i = wb1_valid_i;
     wire [4:0] wb1_rd_copy_i = wb1_rd_i;
     wire f2_redirect_valid_o;
+    wire [31:0] oldest_pc_o;
     wire [31:0] f2_redirect_pc_o;
     wire [31:0] f2_redirect_target_o;
     wire [1:0] f2_redirect_cause_o;
-    wire unused_snapshot_ex_token_o;
-    wire [3-1:0] unused_snapshot_ex_provider_o;
-    wire unused_snapshot_ex_alternate_o;
-    wire [9-1:0] unused_snapshot_ex_index0_o;
-    wire [9-1:0] unused_snapshot_ex_index1_o;
-    wire [9-1:0] unused_snapshot_ex_index2_o;
-    wire [9-1:0] unused_snapshot_ex_index3_o;
-    wire [10-1:0] unused_snapshot_ex_tag0_o;
-    wire [10-1:0] unused_snapshot_ex_tag1_o;
-    wire [10-1:0] unused_snapshot_ex_tag2_o;
-    wire [10-1:0] unused_snapshot_ex_tag3_o;
-    wire [12-1:0] unused_snapshot_ex_base_index_o;
-    wire [12-1:0] unused_snapshot_ex_fast_index_o;
-    wire unused_snapshot_mem_token_o;
-    wire [3-1:0] unused_snapshot_mem_provider_o;
-    wire unused_snapshot_mem_alternate_o;
-    wire [9-1:0] unused_snapshot_mem_index0_o;
-    wire [9-1:0] unused_snapshot_mem_index1_o;
-    wire [9-1:0] unused_snapshot_mem_index2_o;
-    wire [9-1:0] unused_snapshot_mem_index3_o;
-    wire [10-1:0] unused_snapshot_mem_tag0_o;
-    wire [10-1:0] unused_snapshot_mem_tag1_o;
-    wire [10-1:0] unused_snapshot_mem_tag2_o;
-    wire [10-1:0] unused_snapshot_mem_tag3_o;
-    wire [12-1:0] unused_snapshot_mem_base_index_o;
-    wire [12-1:0] unused_snapshot_mem_fast_index_o;
+    wire unused_snapshot_ex_token_o = dut.snapshot_ex_token_w;
+    wire [3-1:0] unused_snapshot_ex_provider_o = dut.snapshot_ex_provider_w;
+    wire unused_snapshot_ex_alternate_o = dut.snapshot_ex_alternate_w;
+    wire [9-1:0] unused_snapshot_ex_index0_o = dut.snapshot_ex_index0_w;
+    wire [9-1:0] unused_snapshot_ex_index1_o = dut.snapshot_ex_index1_w;
+    wire [9-1:0] unused_snapshot_ex_index2_o = dut.snapshot_ex_index2_w;
+    wire [9-1:0] unused_snapshot_ex_index3_o = dut.snapshot_ex_index3_w;
+    wire [10-1:0] unused_snapshot_ex_tag0_o = dut.snapshot_ex_tag0_w;
+    wire [10-1:0] unused_snapshot_ex_tag1_o = dut.snapshot_ex_tag1_w;
+    wire [10-1:0] unused_snapshot_ex_tag2_o = dut.snapshot_ex_tag2_w;
+    wire [10-1:0] unused_snapshot_ex_tag3_o = dut.snapshot_ex_tag3_w;
+    wire [12-1:0] unused_snapshot_ex_base_index_o = dut.snapshot_ex_base_index_w;
+    wire [12-1:0] unused_snapshot_ex_fast_index_o = dut.snapshot_ex_fast_index_w;
+    wire unused_snapshot_mem_token_o = dut.snapshot_mem_token_w;
+    wire [3-1:0] unused_snapshot_mem_provider_o = dut.snapshot_mem_provider_w;
+    wire unused_snapshot_mem_alternate_o = dut.snapshot_mem_alternate_w;
+    wire [9-1:0] unused_snapshot_mem_index0_o = dut.snapshot_mem_index0_w;
+    wire [9-1:0] unused_snapshot_mem_index1_o = dut.snapshot_mem_index1_w;
+    wire [9-1:0] unused_snapshot_mem_index2_o = dut.snapshot_mem_index2_w;
+    wire [9-1:0] unused_snapshot_mem_index3_o = dut.snapshot_mem_index3_w;
+    wire [10-1:0] unused_snapshot_mem_tag0_o = dut.snapshot_mem_tag0_w;
+    wire [10-1:0] unused_snapshot_mem_tag1_o = dut.snapshot_mem_tag1_w;
+    wire [10-1:0] unused_snapshot_mem_tag2_o = dut.snapshot_mem_tag2_w;
+    wire [10-1:0] unused_snapshot_mem_tag3_o = dut.snapshot_mem_tag3_w;
+    wire [12-1:0] unused_snapshot_mem_base_index_o = dut.snapshot_mem_base_index_w;
+    wire [12-1:0] unused_snapshot_mem_fast_index_o = dut.snapshot_mem_fast_index_w;
     wire unused_ib_head0_group_last_o;
     wire unused_ib_head1_group_last_o;
     wire [SID-1:0] ib_head0_sid_o;
@@ -176,6 +151,7 @@ module tb #(
         .ISSUE_WIDTH(ISSUE_WIDTH),
         .FPU_FORMAT(FPU_FORMAT)
     ) dut (
+        .oldest_pc_o(oldest_pc_o),
         .ib_head0_predict_token_o(unused_ib_head0_predict_token_o),
         .ib_head0_predict_index0_o(unused_ib_head0_predict_index0_o),
         .ib_head0_predict_index1_o(unused_ib_head0_predict_index1_o),
@@ -199,33 +175,7 @@ module tb #(
         .snapshot_cancel_keep_group_i('0),
         .branch_redirect_sid_i(ib_head0_sid_o),
         .snapshot_ex_sid_i(ib_head0_sid_o),
-        .snapshot_ex_token_o(unused_snapshot_ex_token_o),
-        .snapshot_ex_provider_o(unused_snapshot_ex_provider_o),
-        .snapshot_ex_alternate_o(unused_snapshot_ex_alternate_o),
-        .snapshot_ex_index0_o(unused_snapshot_ex_index0_o),
-        .snapshot_ex_index1_o(unused_snapshot_ex_index1_o),
-        .snapshot_ex_index2_o(unused_snapshot_ex_index2_o),
-        .snapshot_ex_index3_o(unused_snapshot_ex_index3_o),
-        .snapshot_ex_tag0_o(unused_snapshot_ex_tag0_o),
-        .snapshot_ex_tag1_o(unused_snapshot_ex_tag1_o),
-        .snapshot_ex_tag2_o(unused_snapshot_ex_tag2_o),
-        .snapshot_ex_tag3_o(unused_snapshot_ex_tag3_o),
-        .snapshot_ex_base_index_o(unused_snapshot_ex_base_index_o),
-        .snapshot_ex_fast_index_o(unused_snapshot_ex_fast_index_o),
         .snapshot_mem_sid_i(ib_head1_sid_o),
-        .snapshot_mem_token_o(unused_snapshot_mem_token_o),
-        .snapshot_mem_provider_o(unused_snapshot_mem_provider_o),
-        .snapshot_mem_alternate_o(unused_snapshot_mem_alternate_o),
-        .snapshot_mem_index0_o(unused_snapshot_mem_index0_o),
-        .snapshot_mem_index1_o(unused_snapshot_mem_index1_o),
-        .snapshot_mem_index2_o(unused_snapshot_mem_index2_o),
-        .snapshot_mem_index3_o(unused_snapshot_mem_index3_o),
-        .snapshot_mem_tag0_o(unused_snapshot_mem_tag0_o),
-        .snapshot_mem_tag1_o(unused_snapshot_mem_tag1_o),
-        .snapshot_mem_tag2_o(unused_snapshot_mem_tag2_o),
-        .snapshot_mem_tag3_o(unused_snapshot_mem_tag3_o),
-        .snapshot_mem_base_index_o(unused_snapshot_mem_base_index_o),
-        .snapshot_mem_fast_index_o(unused_snapshot_mem_fast_index_o),
         .ib_head0_group_last_o(unused_ib_head0_group_last_o),
         .ib_head1_group_last_o(unused_ib_head1_group_last_o),
         .ib_head0_sid_o(ib_head0_sid_o),
@@ -315,40 +265,14 @@ module tb #(
         .ex_predict_train_taken_i(ex_predict_train_taken_i),
         .ex_predict_train_target_i(ex_predict_train_target_i),
         .ex_predict_train_type_i(ex_predict_train_type_i),
-        .ex_predict_train_fast_index_i(ex_predict_train_fast_index_i),
-        .ex_predict_train_token_i(ex_predict_train_token_i),
-        .ex_predict_train_provider_i(ex_predict_train_provider_i),
         .ex_predict_train_prediction_i(ex_predict_train_prediction_i),
-        .ex_predict_train_alternate_i(ex_predict_train_alternate_i),
-        .ex_predict_train_index0_i(ex_predict_train_index0_i),
-        .ex_predict_train_index1_i(ex_predict_train_index1_i),
-        .ex_predict_train_index2_i(ex_predict_train_index2_i),
-        .ex_predict_train_index3_i(ex_predict_train_index3_i),
-        .ex_predict_train_tag0_i(ex_predict_train_tag0_i),
-        .ex_predict_train_tag1_i(ex_predict_train_tag1_i),
-        .ex_predict_train_tag2_i(ex_predict_train_tag2_i),
-        .ex_predict_train_tag3_i(ex_predict_train_tag3_i),
-        .ex_predict_train_base_index_i(ex_predict_train_base_index_i),
         .mem_predict_train_valid_i(mem_predict_train_valid_i),
         .mem_predict_train_tag_i(mem_predict_train_tag_i),
         .mem_predict_train_pc_i(mem_predict_train_pc_i),
         .mem_predict_train_taken_i(mem_predict_train_taken_i),
         .mem_predict_train_target_i(mem_predict_train_target_i),
         .mem_predict_train_type_i(mem_predict_train_type_i),
-        .mem_predict_train_fast_index_i(mem_predict_train_fast_index_i),
-        .mem_predict_train_token_i(mem_predict_train_token_i),
-        .mem_predict_train_provider_i(mem_predict_train_provider_i),
         .mem_predict_train_prediction_i(mem_predict_train_prediction_i),
-        .mem_predict_train_alternate_i(mem_predict_train_alternate_i),
-        .mem_predict_train_index0_i(mem_predict_train_index0_i),
-        .mem_predict_train_index1_i(mem_predict_train_index1_i),
-        .mem_predict_train_index2_i(mem_predict_train_index2_i),
-        .mem_predict_train_index3_i(mem_predict_train_index3_i),
-        .mem_predict_train_tag0_i(mem_predict_train_tag0_i),
-        .mem_predict_train_tag1_i(mem_predict_train_tag1_i),
-        .mem_predict_train_tag2_i(mem_predict_train_tag2_i),
-        .mem_predict_train_tag3_i(mem_predict_train_tag3_i),
-        .mem_predict_train_base_index_i(mem_predict_train_base_index_i),
         .age_head_i(age_head_i),
         .cancel_valid_i(cancel_valid_i),
         .cancel_tag_i(cancel_tag_i),
@@ -420,40 +344,14 @@ module tb #(
         ex_predict_train_taken_i = '0;
         ex_predict_train_target_i = '0;
         ex_predict_train_type_i = '0;
-        ex_predict_train_fast_index_i = '0;
-        ex_predict_train_token_i = '0;
-        ex_predict_train_provider_i = '0;
         ex_predict_train_prediction_i = '0;
-        ex_predict_train_alternate_i = '0;
-        ex_predict_train_index0_i = '0;
-        ex_predict_train_index1_i = '0;
-        ex_predict_train_index2_i = '0;
-        ex_predict_train_index3_i = '0;
-        ex_predict_train_tag0_i = '0;
-        ex_predict_train_tag1_i = '0;
-        ex_predict_train_tag2_i = '0;
-        ex_predict_train_tag3_i = '0;
-        ex_predict_train_base_index_i = '0;
         mem_predict_train_valid_i = '0;
         mem_predict_train_tag_i = '0;
         mem_predict_train_pc_i = '0;
         mem_predict_train_taken_i = '0;
         mem_predict_train_target_i = '0;
         mem_predict_train_type_i = '0;
-        mem_predict_train_fast_index_i = '0;
-        mem_predict_train_token_i = '0;
-        mem_predict_train_provider_i = '0;
         mem_predict_train_prediction_i = '0;
-        mem_predict_train_alternate_i = '0;
-        mem_predict_train_index0_i = '0;
-        mem_predict_train_index1_i = '0;
-        mem_predict_train_index2_i = '0;
-        mem_predict_train_index3_i = '0;
-        mem_predict_train_tag0_i = '0;
-        mem_predict_train_tag1_i = '0;
-        mem_predict_train_tag2_i = '0;
-        mem_predict_train_tag3_i = '0;
-        mem_predict_train_base_index_i = '0;
         age_head_i = '0;
         cancel_valid_i = '0;
         cancel_tag_i = '0;
@@ -645,6 +543,9 @@ module tb #(
             for (integer j = 0; j < pending; j++)
                 if (pending_delay[j] > 0) pending_delay[j]--;
             check_head();
+            if (pending > 0 && oldest_pc_o !== 32'(pending_start[0]))
+                $fatal(1,"oldest fetch PC expected=%h actual=%h cycle=%0d",
+                    pending_start[0],oldest_pc_o,cycles);
         end
     endtask
     task train(input integer address,input integer kind,input integer target,
@@ -654,10 +555,38 @@ module tb #(
             ex_predict_train_pc_i = 32'(address);
             ex_predict_train_type_i = 3'(kind);
             ex_predict_train_target_i = 32'(target);
-            ex_predict_train_fast_index_i = 12'(fast_index);
+
             ex_predict_train_taken_i = 1;
-            ex_predict_train_token_i = token_value;
-            tick(); ex_predict_train_valid_i = 0; ex_predict_train_token_i = 0;
+            // Prime predictor state for isolated F2 correction cases.
+            // The functional snapshot/resolve path is checked above and in snapshot tests.
+            force dut.snapshot_ex_fast_index_w = 12'(fast_index);
+            force dut.snapshot_ex_token_w = token_value;
+            force dut.snapshot_ex_provider_w = 0;
+            force dut.snapshot_ex_alternate_w = 0;
+            force dut.snapshot_ex_index0_w = 0;
+            force dut.snapshot_ex_index1_w = 0;
+            force dut.snapshot_ex_index2_w = 0;
+            force dut.snapshot_ex_index3_w = 0;
+            force dut.snapshot_ex_tag0_w = 0;
+            force dut.snapshot_ex_tag1_w = 0;
+            force dut.snapshot_ex_tag2_w = 0;
+            force dut.snapshot_ex_tag3_w = 0;
+            force dut.snapshot_ex_base_index_w = 0;
+            tick(); ex_predict_train_valid_i = 0;
+            release dut.snapshot_ex_fast_index_w;
+            release dut.snapshot_ex_token_w;
+            release dut.snapshot_ex_provider_w;
+            release dut.snapshot_ex_alternate_w;
+            release dut.snapshot_ex_index0_w;
+            release dut.snapshot_ex_index1_w;
+            release dut.snapshot_ex_index2_w;
+            release dut.snapshot_ex_index3_w;
+            release dut.snapshot_ex_tag0_w;
+            release dut.snapshot_ex_tag1_w;
+            release dut.snapshot_ex_tag2_w;
+            release dut.snapshot_ex_tag3_w;
+            release dut.snapshot_ex_base_index_w;
+            tick();
         end
     endtask
     task controlled_return(input integer address);
