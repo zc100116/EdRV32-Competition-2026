@@ -1,985 +1,1215 @@
 // File: edrv32_cpu2_alu.v
-// Spec: cpu-v2-spec 3.2, 3.4, 5.2-5.3.
-// Description: Registered issue ID/EX drives the early ALU; local skid and MEM retain blocked results.
-// Registered capacity isolates ID; accepted completions capture waiting operands before reuse.
+// Spec: cpu-v2-spec 5.2/5.3; backend microarchitecture 6 (R1).
+// Description: Registered-source operand selection, early/late arithmetic and fixed MEM writes.
+// Load-data waits capture only the async and pipeline0 MEM/WB result registers.
 // Clock domain: clk_sys.
 module edrv32_cpu2_alu #(
     parameter ISSUE_WIDTH = 2,
     parameter [31:0] FPU_FORMAT = "NONE"
 ) (
-    // Execute inputs, completion snoops and per-pipeline result interfaces.
-    input wire lsu_complete_device_i,
-    // Frozen early return: data was captured locally by LSU before operand capture.
-    input wire early_resp_valid_i,
-    input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] early_resp_tag_i,
-    input wire early_resp_hit_i,
-    input wire [31:0] early_resp_data_i,
-    input wire wb0_valid_i,
-    input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] wb0_tag_i,
-    input wire [31:0] wb0_data_i,
-    input wire wb1_valid_i,
-    input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] wb1_tag_i,
-    input wire [31:0] wb1_data_i,
     input wire clk_i,
     input wire rst_n_i,
-    input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] age_head_i,
+    input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] age_head_i,
     input wire cancel_valid_i,
-    input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] cancel_tag_i,
+    input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] cancel_tag_i,
+    output wire pipeline_stall_o,
+    input wire early_resp_valid_i,
+    input wire early_resp_hit_i,
+    input wire [32-1:0] early_resp_data_i,
+    input wire mul_forward_valid_i,
+    input wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] mul_forward_data_i,
+    input wire async_forward_valid_i,
+    input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] async_forward_tag_i,
+    input wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] async_forward_data_i,
+    input wire [32-1:0] ex_branch_target_i,
+    input wire [32-1:0] ex_branch_link_i,
+    input wire ex_branch_exception_i,
+    input wire mem_branch_exception_i,
+    input wire lsu_mem_valid_i,
+    input wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] lsu_mem_data_i,
+    input wire lsu_mem_exception_i,
+    input wire [4-1:0] lsu_mem_cause_i,
+    input wire [32-1:0] lsu_mem_tval_i,
+    input wire csr_complete_valid_i,
+    input wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] csr_complete_data_i,
+    input wire csr_complete_exception_i,
+    input wire [4-1:0] csr_complete_cause_i,
+    input wire [32-1:0] csr_complete_tval_i,
     input wire execute0_valid_i,
-    output wire execute0_ready_o,
-    input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] execute0_tag_i,
+    input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] execute0_tag_i,
     input wire [32-1:0] execute0_pc_i,
     input wire [32-1:0] execute0_instr_i,
-    input wire [32-1:0] execute0_src1_i,
-    input wire [32-1:0] execute0_src2_i,
+    input wire [3-1:0] execute0_class_i,
     input wire [32-1:0] execute0_imm_i,
     input wire execute0_late_i,
-    input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] execute0_source1_tag_i,
-    input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] execute0_source2_tag_i,
-    input wire execute0_source1_wait_i,
-    input wire execute0_source2_wait_i,
+    input wire execute0_load_i,
+    input wire execute0_store_i,
+    input wire execute0_early_i,
+    input wire execute0_exception_i,
+    input wire [4-1:0] execute0_cause_i,
+    input wire [32-1:0] execute0_tval_i,
+    input wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] execute0_source1_data_i,
+    input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] execute0_source1_tag_i,
+    input wire [6-1:0] execute0_source1_select_i,
+    input wire [5-1:0] execute0_source1_mem_select_i,
+    input wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] execute0_source2_data_i,
+    input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] execute0_source2_tag_i,
+    input wire [6-1:0] execute0_source2_select_i,
+    input wire [5-1:0] execute0_source2_mem_select_i,
+    output wire ex0_fire_o,
+    output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] ex0_src1_o,
+    output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] ex0_src2_o,
+    output wire [32-1:0] ex0_addr_o,
+    output wire [2:0] ex0_compare_o,
+    output wire mem0_valid_o,
+    output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] mem0_tag_o,
+    output wire [3-1:0] mem0_class_o,
+    output wire mem0_load_o,
+    output wire mem0_memory_o,
+    output wire mem0_late_o,
+    output wire mem0_branch_ready_o,
+    output wire [32-1:0] mem0_src1_o,
+    output wire [32-1:0] mem0_src2_o,
+    output wire [32-1:0] mem0_branch_target_o,
+    output wire [2:0] mem0_compare_o,
+    output wire exmem0_forward_valid_o,
+    output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] exmem0_forward_data_o,
+    output wire memwb0_forward_valid_o,
+    output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] memwb0_forward_tag_o,
+    output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] memwb0_forward_data_o,
+    output wire pipeline0_complete_valid_o,
+    output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] pipeline0_complete_tag_o,
+    output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] pipeline0_complete_data_o,
+    output wire pipeline0_complete_exception_o,
+    output wire [4-1:0] pipeline0_complete_cause_o,
+    output wire [32-1:0] pipeline0_complete_tval_o,
     input wire execute1_valid_i,
-    output wire execute1_ready_o,
-    input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] execute1_tag_i,
+    input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] execute1_tag_i,
     input wire [32-1:0] execute1_pc_i,
     input wire [32-1:0] execute1_instr_i,
-    input wire [32-1:0] execute1_src1_i,
-    input wire [32-1:0] execute1_src2_i,
+    input wire [3-1:0] execute1_class_i,
     input wire [32-1:0] execute1_imm_i,
     input wire execute1_late_i,
-    input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] execute1_source1_tag_i,
-    input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] execute1_source2_tag_i,
-    input wire execute1_source1_wait_i,
-    input wire execute1_source2_wait_i,
-    input wire alu0_complete_valid_i,
-    input wire alu0_complete_ready_i,
-    input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] alu0_complete_tag_i,
-    input wire [((|(FPU_FORMAT ^ "FD")) ? 32 : 64)-1:0] alu0_complete_data_i,
-    input wire alu1_complete_valid_i,
-    input wire alu1_complete_ready_i,
-    input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] alu1_complete_tag_i,
-    input wire [((|(FPU_FORMAT ^ "FD")) ? 32 : 64)-1:0] alu1_complete_data_i,
-    input wire branch_complete_valid_i,
-    input wire branch_complete_ready_i,
-    input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] branch_complete_tag_i,
-    input wire [((|(FPU_FORMAT ^ "FD")) ? 32 : 64)-1:0] branch_complete_data_i,
-    input wire mul_complete_valid_i,
-    input wire mul_complete_ready_i,
-    input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] mul_complete_tag_i,
-    input wire [((|(FPU_FORMAT ^ "FD")) ? 32 : 64)-1:0] mul_complete_data_i,
-    input wire div_complete_valid_i,
-    input wire div_complete_ready_i,
-    input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] div_complete_tag_i,
-    input wire [((|(FPU_FORMAT ^ "FD")) ? 32 : 64)-1:0] div_complete_data_i,
-    input wire lsu_complete_valid_i,
-    input wire lsu_complete_ready_i,
-    input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] lsu_complete_tag_i,
-    input wire [((|(FPU_FORMAT ^ "FD")) ? 32 : 64)-1:0] lsu_complete_data_i,
-    input wire csr_complete_valid_i,
-    input wire csr_complete_ready_i,
-    input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] csr_complete_tag_i,
-    input wire [((|(FPU_FORMAT ^ "FD")) ? 32 : 64)-1:0] csr_complete_data_i,
-    input wire fp_resp_valid_i,
-    input wire fp_resp_ready_i,
-    input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] fp_resp_tag_i,
-    input wire [((|(FPU_FORMAT ^ "FD")) ? 32 : 64)-1:0] fp_resp_data_i,
-    output wire alu0_complete_valid_o,
-    output wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] alu0_complete_tag_o,
-    output wire [((|(FPU_FORMAT ^ "FD")) ? 32 : 64)-1:0] alu0_complete_data_o,
-    output wire [5-1:0] alu0_complete_flags_o,
-    output wire alu0_complete_exception_o,
-    output wire [4-1:0] alu0_complete_cause_o,
-    output wire [32-1:0] alu0_complete_tval_o,
-    output wire alu1_complete_valid_o,
-    output wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] alu1_complete_tag_o,
-    output wire [((|(FPU_FORMAT ^ "FD")) ? 32 : 64)-1:0] alu1_complete_data_o,
-    output wire [5-1:0] alu1_complete_flags_o,
-    output wire alu1_complete_exception_o,
-    output wire [4-1:0] alu1_complete_cause_o,
-    output wire [32-1:0] alu1_complete_tval_o,
-    output wire [1:0] debug_mem_valid_o
+    input wire execute1_load_i,
+    input wire execute1_store_i,
+    input wire execute1_early_i,
+    input wire execute1_exception_i,
+    input wire [4-1:0] execute1_cause_i,
+    input wire [32-1:0] execute1_tval_i,
+    input wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] execute1_source1_data_i,
+    input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] execute1_source1_tag_i,
+    input wire [6-1:0] execute1_source1_select_i,
+    input wire [5-1:0] execute1_source1_mem_select_i,
+    input wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] execute1_source2_data_i,
+    input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] execute1_source2_tag_i,
+    input wire [6-1:0] execute1_source2_select_i,
+    input wire [5-1:0] execute1_source2_mem_select_i,
+    output wire ex1_fire_o,
+    output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] ex1_src1_o,
+    output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] ex1_src2_o,
+    output wire [32-1:0] ex1_addr_o,
+    output wire [2:0] ex1_compare_o,
+    output wire mem1_valid_o,
+    output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] mem1_tag_o,
+    output wire [3-1:0] mem1_class_o,
+    output wire mem1_load_o,
+    output wire mem1_memory_o,
+    output wire mem1_late_o,
+    output wire mem1_branch_ready_o,
+    output wire [32-1:0] mem1_src1_o,
+    output wire [32-1:0] mem1_src2_o,
+    output wire [32-1:0] mem1_branch_target_o,
+    output wire [2:0] mem1_compare_o,
+    output wire exmem1_forward_valid_o,
+    output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] exmem1_forward_data_o,
+    output wire memwb1_forward_valid_o,
+    output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] memwb1_forward_tag_o,
+    output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] memwb1_forward_data_o,
+    output wire pipeline1_complete_valid_o,
+    output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] pipeline1_complete_tag_o,
+    output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] pipeline1_complete_data_o,
+    output wire pipeline1_complete_exception_o,
+    output wire [4-1:0] pipeline1_complete_cause_o,
+    output wire [32-1:0] pipeline1_complete_tval_o,
+    input wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] execute0_source3_data_i,
+    input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] execute0_source3_tag_i,
+    input wire [6-1:0] execute0_source3_select_i,
+    output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] ex0_src3_o
 );
-    localparam T = ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3;
-    localparam B = (FPU_FORMAT == "FD") ? 64 : 32;
+    localparam T = ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3;
+    localparam B = FPU_FORMAT == "FD" ? 64 : 32;
+    wire [T-1:0] cancel_age_w = cancel_tag_i-age_head_i;
+    wire [1:0] ex_block_w;
+    wire [1:0] mem_block_w;
+    wire [1:0] exmem_valid_w;
+    wire [B-1:0] exmem_data_w [0:1];
+    wire [1:0] memwb_valid_w;
+    wire [T-1:0] memwb_tag_w [0:1];
+    wire [B-1:0] memwb_data_w [0:1];
+    wire [5:0] forward_valid_w = {mul_forward_valid_i, memwb_valid_w[1],
+        memwb_valid_w[0], exmem_valid_w[1], exmem_valid_w[0], 1'b1};
+    wire [B-1:0] forward_data_w [1:5];
+    assign forward_data_w[1] = exmem_data_w[0];
+    assign forward_data_w[2] = exmem_data_w[1];
+    assign forward_data_w[3] = memwb_data_w[0];
+    assign forward_data_w[4] = memwb_data_w[1];
+    assign forward_data_w[5] = mul_forward_data_i;
+    assign pipeline_stall_o = |ex_block_w || |mem_block_w;
     generate
-        if (ISSUE_WIDTH > 0) begin : g_pipe0
-            reg skid_valid_r;
-            reg [T-1:0] skid_tag_r;
-            reg [31:0] skid_data_r;
-            reg mem_valid_r;
-            assign debug_mem_valid_o[0] = mem_valid_r;
-            reg [T-1:0] mem_tag_r;
-            reg [31:0] mem_instr_r;
-            reg [31:0] mem_src1_r;
-            reg [31:0] mem_src2_r;
-            reg [31:0] mem_imm_r;
-            reg [T-1:0] mem_source1_tag_r;
-            reg [T-1:0] mem_source2_tag_r;
-            reg mem_wait1_r;
-            reg mem_wait2_r;
-            wire ex_valid_r = execute0_valid_i && execute0_ready_o && !input_cancel_w;
-            wire ex_late_r = (ISSUE_WIDTH == 2) && execute0_late_i;
+        if (0 < ISSUE_WIDTH) begin : g_pipe0
             wire [T-1:0] ex_tag_r = execute0_tag_i;
             wire [32-1:0] ex_pc_r = execute0_pc_i;
             wire [32-1:0] ex_instr_r = execute0_instr_i;
-            wire [32-1:0] ex_src1_r = execute0_src1_i;
-            wire [32-1:0] ex_src2_r = execute0_src2_i;
+            wire unused_ex_instruction_w = ^{ex_instr_r[24:15], ex_instr_r[11:7]};
+            wire [3-1:0] ex_class_w = execute0_class_i;
             wire [32-1:0] ex_imm_r = execute0_imm_i;
-            wire [T-1:0] ex_source1_tag_r = execute0_source1_tag_i;
-            wire [T-1:0] ex_source2_tag_r = execute0_source2_tag_i;
-            wire ex_wait1_r = (ISSUE_WIDTH == 2) && execute0_source1_wait_i;
-            wire ex_wait2_r = (ISSUE_WIDTH == 2) && execute0_source2_wait_i;
-            wire [T-1:0] ex_age_w = ex_tag_r - age_head_i;
-            wire [T-1:0] cancel_age_w = cancel_tag_i - age_head_i;
-            wire ex_cancel_w = cancel_valid_i && (ex_age_w >= cancel_age_w);
-            wire [T-1:0] skid_age_w = skid_tag_r - age_head_i;
-            wire skid_cancel_w = skid_valid_r && cancel_valid_i && (skid_age_w >= cancel_age_w);
-            wire [T-1:0] mem_age_w = mem_tag_r - age_head_i;
-            wire mem_cancel_w = mem_valid_r && cancel_valid_i && (mem_age_w >= cancel_age_w);
-            wire [T-1:0] input_age_w = execute0_tag_i - age_head_i;
-            wire input_cancel_w = execute0_valid_i && cancel_valid_i &&
-                (input_age_w >= cancel_age_w);
-            wire ex_early_w = ex_valid_r && !ex_late_r;
-            // Both operand choices below come from local/LSU registers, never D$ RAM.
-            wire mem_ready_w = mem_valid_r && (!mem_wait1_r || mem_source1_early_w) &&
-                (!mem_wait2_r || mem_source2_early_w);
-            assign execute0_ready_o = ex_late_r ?
-                (!mem_valid_r || (mem_ready_w && !skid_valid_r)) : !skid_valid_r;
-            wire transfer_w = ex_valid_r && ex_late_r;
-            reg lock_valid_r;
-            reg [T-1:0] lock_tag_r;
-            wire candidate_skid_w = skid_valid_r &&
-                (!mem_ready_w || (skid_age_w < mem_age_w));
-            wire candidate_mem_w = mem_ready_w && !candidate_skid_w &&
-                (!ex_early_w || (mem_age_w < ex_age_w));
-            wire candidate_ex_w = ex_early_w && !candidate_skid_w && !candidate_mem_w;
-            wire select_skid_w = lock_valid_r ?
-                (skid_valid_r && (skid_tag_r == lock_tag_r)) : candidate_skid_w;
-            wire select_mem_w = lock_valid_r ?
-                (mem_ready_w && (mem_tag_r == lock_tag_r)) : candidate_mem_w;
-            wire select_ex_w = lock_valid_r ?
-                (ex_early_w && (ex_tag_r == lock_tag_r)) : candidate_ex_w;
+            wire ex_late_w = execute0_late_i;
+            wire ex_load_w = execute0_load_i;
+            wire ex_store_w = execute0_store_i;
+            wire ex_early_w = execute0_early_i;
+            wire ex_exception_w = execute0_exception_i;
+            wire [4-1:0] ex_cause_w = execute0_cause_i;
+            wire [32-1:0] ex_tval_w = execute0_tval_i;
+            wire ex_valid_w = execute0_valid_i;
+            wire ex_cancel_w = cancel_valid_i &&
+                (ex_tag_r-age_head_i) >= cancel_age_w;
+            wire ex_memory_w = ex_load_w || ex_store_w;
+            wire [2:0] ex_operation_w = ex_memory_w ? 3'd0 : ex_instr_r[14:12];
+            reg ex_hold_r;
+            wire [2:0] ex_ready_w;
+            wire [B-1:0] ex_data_w [1:3];
+            wire [4:0] mem_select_w [1:2];
+            wire [B-1:0] mem_base_w [1:2];
+            wire [1:0] mem_base_ready_w;
+            if (1) begin : g_operand1
+                wire [5:0] select_w = execute0_source1_select_i;
+                wire [T-1:0] tag_w = execute0_source1_tag_i;
+                wire [B-1:0] term_w [0:5];
+                assign term_w[0] = {B{select_w[0]}} & execute0_source1_data_i;
+                assign term_w[1] = {B{select_w[1]}} & forward_data_w[1];
+                assign term_w[2] = {B{select_w[2]}} & forward_data_w[2];
+                assign term_w[3] = {B{select_w[3]}} & forward_data_w[3];
+                assign term_w[4] = {B{select_w[4]}} & forward_data_w[4];
+                assign term_w[5] = {B{select_w[5]}} & forward_data_w[5];
+                wire [B-1:0] selected_w = term_w[0] | term_w[1] | term_w[2] |
+                    term_w[3] | term_w[4] | term_w[5];
+                wire selected_ready_w = |(select_w & forward_valid_w);
+                reg [B-1:0] held_data_r;
+                reg held_ready_r;
+                wire async_hit_w = async_forward_valid_i && async_forward_tag_i == tag_w;
+                wire memwb_hit_w = memwb_valid_w[0] && memwb_tag_w[0] == tag_w;
+                wire capture_w = async_hit_w || memwb_hit_w;
+                wire [B-1:0] capture_data_w =
+                    ({B{async_hit_w}} & async_forward_data_i) |
+                    ({B{memwb_hit_w}} & memwb_data_w[0]);
+                wire [4:0] late_select_w = execute0_source1_mem_select_i;
+                wire future_w = ex_late_w && |late_select_w[4:1];
+                wire ready_w = ex_hold_r ? held_ready_r :
+                    (!future_w && selected_ready_w);
+                wire [B-1:0] data_w = ex_hold_r ? held_data_r : selected_w;
+                assign mem_base_w[1] = ready_w ? data_w :
+                    capture_w ? capture_data_w : data_w;
+                assign mem_base_ready_w[0] = ready_w || capture_w;
+                assign mem_select_w[1] = future_w && (ready_w || capture_w) ?
+                    5'b00001 : late_select_w;
+                assign ex_data_w[1] = data_w;
+                assign ex_ready_w[0] = ex_hold_r ? held_ready_r : selected_ready_w;
+                always @(posedge clk_i or negedge rst_n_i) begin
+                    if (!rst_n_i)
+                        held_ready_r <= 1'b0;
+                    else if (ex_valid_w && !ex_hold_r && pipeline_stall_o)
+                        held_ready_r <= (!future_w && selected_ready_w) || capture_w;
+                    else if (ex_hold_r && !held_ready_r && capture_w)
+                        held_ready_r <= 1'b1;
+                end
+                always @(posedge clk_i) begin
+                    if (ex_valid_w && !ex_hold_r && pipeline_stall_o)
+                        held_data_r <= !future_w && selected_ready_w ? selected_w :
+                            capture_w ? capture_data_w : selected_w;
+                    else if (ex_hold_r && !held_ready_r && capture_w)
+                        held_data_r <= capture_data_w;
+                end
+            end else begin : g_no_operand1
+                assign ex_data_w[1] = {B{1'b0}};
+                assign ex_ready_w[0] = 1'b1;
+            end
+            if (1) begin : g_operand2
+                wire [5:0] select_w = execute0_source2_select_i;
+                wire [T-1:0] tag_w = execute0_source2_tag_i;
+                wire [B-1:0] term_w [0:5];
+                assign term_w[0] = {B{select_w[0]}} & execute0_source2_data_i;
+                assign term_w[1] = {B{select_w[1]}} & forward_data_w[1];
+                assign term_w[2] = {B{select_w[2]}} & forward_data_w[2];
+                assign term_w[3] = {B{select_w[3]}} & forward_data_w[3];
+                assign term_w[4] = {B{select_w[4]}} & forward_data_w[4];
+                assign term_w[5] = {B{select_w[5]}} & forward_data_w[5];
+                wire [B-1:0] selected_w = term_w[0] | term_w[1] | term_w[2] |
+                    term_w[3] | term_w[4] | term_w[5];
+                wire selected_ready_w = |(select_w & forward_valid_w);
+                reg [B-1:0] held_data_r;
+                reg held_ready_r;
+                wire async_hit_w = async_forward_valid_i && async_forward_tag_i == tag_w;
+                wire memwb_hit_w = memwb_valid_w[0] && memwb_tag_w[0] == tag_w;
+                wire capture_w = async_hit_w || memwb_hit_w;
+                wire [B-1:0] capture_data_w =
+                    ({B{async_hit_w}} & async_forward_data_i) |
+                    ({B{memwb_hit_w}} & memwb_data_w[0]);
+                wire [4:0] late_select_w = execute0_source2_mem_select_i;
+                wire future_w = ex_late_w && |late_select_w[4:1];
+                wire ready_w = ex_hold_r ? held_ready_r :
+                    (!future_w && selected_ready_w);
+                wire [B-1:0] data_w = ex_hold_r ? held_data_r : selected_w;
+                assign mem_base_w[2] = ready_w ? data_w :
+                    capture_w ? capture_data_w : data_w;
+                assign mem_base_ready_w[1] = ready_w || capture_w;
+                assign mem_select_w[2] = future_w && (ready_w || capture_w) ?
+                    5'b00001 : late_select_w;
+                assign ex_data_w[2] = data_w;
+                assign ex_ready_w[1] = ex_hold_r ? held_ready_r : selected_ready_w;
+                always @(posedge clk_i or negedge rst_n_i) begin
+                    if (!rst_n_i)
+                        held_ready_r <= 1'b0;
+                    else if (ex_valid_w && !ex_hold_r && pipeline_stall_o)
+                        held_ready_r <= (!future_w && selected_ready_w) || capture_w;
+                    else if (ex_hold_r && !held_ready_r && capture_w)
+                        held_ready_r <= 1'b1;
+                end
+                always @(posedge clk_i) begin
+                    if (ex_valid_w && !ex_hold_r && pipeline_stall_o)
+                        held_data_r <= !future_w && selected_ready_w ? selected_w :
+                            capture_w ? capture_data_w : selected_w;
+                    else if (ex_hold_r && !held_ready_r && capture_w)
+                        held_data_r <= capture_data_w;
+                end
+            end else begin : g_no_operand2
+                assign ex_data_w[2] = {B{1'b0}};
+                assign ex_ready_w[1] = 1'b1;
+            end
+            if (1 && FPU_FORMAT != "NONE") begin : g_operand3
+                wire [5:0] select_w = execute0_source3_select_i;
+                wire [T-1:0] tag_w = execute0_source3_tag_i;
+                wire [B-1:0] term_w [0:5];
+                assign term_w[0] = {B{select_w[0]}} & execute0_source3_data_i;
+                assign term_w[1] = {B{select_w[1]}} & forward_data_w[1];
+                assign term_w[2] = {B{select_w[2]}} & forward_data_w[2];
+                assign term_w[3] = {B{select_w[3]}} & forward_data_w[3];
+                assign term_w[4] = {B{select_w[4]}} & forward_data_w[4];
+                assign term_w[5] = {B{select_w[5]}} & forward_data_w[5];
+                wire [B-1:0] selected_w = term_w[0] | term_w[1] | term_w[2] |
+                    term_w[3] | term_w[4] | term_w[5];
+                wire selected_ready_w = |(select_w & forward_valid_w);
+                reg [B-1:0] held_data_r;
+                reg held_ready_r;
+                wire async_hit_w = async_forward_valid_i && async_forward_tag_i == tag_w;
+                wire memwb_hit_w = memwb_valid_w[0] && memwb_tag_w[0] == tag_w;
+                wire capture_w = async_hit_w || memwb_hit_w;
+                wire [B-1:0] capture_data_w =
+                    ({B{async_hit_w}} & async_forward_data_i) |
+                    ({B{memwb_hit_w}} & memwb_data_w[0]);
+                wire future_w = 1'b0;
+                wire ready_w = ex_hold_r ? held_ready_r : selected_ready_w;
+                assign ex_data_w[3] = ex_hold_r ? held_data_r : selected_w;
+                assign ex_ready_w[2] = ready_w;
+                always @(posedge clk_i or negedge rst_n_i) begin
+                    if (!rst_n_i)
+                        held_ready_r <= 1'b0;
+                    else if (ex_valid_w && !ex_hold_r && pipeline_stall_o)
+                        held_ready_r <= (!future_w && selected_ready_w) || capture_w;
+                    else if (ex_hold_r && !held_ready_r && capture_w)
+                        held_ready_r <= 1'b1;
+                end
+                always @(posedge clk_i) begin
+                    if (ex_valid_w && !ex_hold_r && pipeline_stall_o)
+                        held_data_r <= !future_w && selected_ready_w ? selected_w :
+                            capture_w ? capture_data_w : selected_w;
+                    else if (ex_hold_r && !held_ready_r && capture_w)
+                        held_data_r <= capture_data_w;
+                end
+            end else begin : g_no_operand3
+                assign ex_data_w[3] = {B{1'b0}};
+                assign ex_ready_w[2] = 1'b1;
+            end
+            assign ex_block_w[0] = ex_valid_w && !ex_cancel_w && !ex_late_w &&
+                !(&ex_ready_w);
+            assign ex0_fire_o = ex_valid_w && !ex_cancel_w && !pipeline_stall_o;
+            assign ex0_src1_o = ex_data_w[1];
+            assign ex0_src2_o = ex_data_w[2];
+            wire [B-1:0] ex_src1_full_w = ex_data_w[1];
+            wire [B-1:0] ex_src2_full_w = ex_data_w[2];
+            wire [31:0] ex_src1_r = ex_src1_full_w[31:0];
+            wire [31:0] ex_src2_r = ex_src2_full_w[31:0];
+            assign ex0_src3_o = ex_data_w[3];
             always @(posedge clk_i or negedge rst_n_i) begin
                 if (!rst_n_i)
-                    lock_valid_r <= 1'b0;
-                else if (alu0_complete_valid_o && alu0_complete_ready_i)
-                    lock_valid_r <= 1'b0;
-                else if (lock_valid_r && cancel_valid_i &&
-                    ((lock_tag_r-age_head_i) >= cancel_age_w))
-                    lock_valid_r <= 1'b0;
-                else if (alu0_complete_valid_o &&
-                    !(cancel_valid_i && (alu0_complete_tag_o-age_head_i) >= cancel_age_w))
-                    lock_valid_r <= 1'b1;
+                    ex_hold_r <= 1'b0;
+                else if (ex_cancel_w || ex0_fire_o)
+                    ex_hold_r <= 1'b0;
+                else if (ex_valid_w && pipeline_stall_o)
+                    ex_hold_r <= 1'b1;
+            end
+            wire [31:0] ex_b_w = (ex_memory_w || ex_instr_r[6:0] == 7'h13 ||
+                ex_instr_r[6:0] == 7'h17) ?
+                ex_imm_r : ex_src2_r;
+            wire ex_zba_w = ex_instr_r[6:0] == 7'h33 && ex_instr_r[31:25] == 7'h10;
+            wire [1:0] ex_preshift_w = !ex_zba_w ? 2'd0 :
+                ex_instr_r[14:12] == 2 ? 2'd1 : ex_instr_r[14:12] == 4 ? 2'd2 : 2'd3;
+            wire [31:0] ex_shifted_a_w = ex_src1_r << ex_preshift_w;
+            wire [31:0] ex_a_w = ex_instr_r[6:0] == 7'h17 ? ex_pc_r : ex_shifted_a_w;
+            wire ex_subtract_w = ex_instr_r[6:0] == 7'h63 || (!ex_memory_w && !ex_zba_w &&
+                ex_instr_r[6:0] != 7'h17 &&
+                (ex_operation_w == 2 || ex_operation_w == 3 ||
+                (ex_instr_r[6:0] == 7'h33 && ex_instr_r[30] && ex_operation_w == 0)));
+            wire [32:0] ex_sum_w = {1'b0, ex_a_w} +
+                {1'b0, ex_b_w ^ {32{ex_subtract_w}}} + {32'd0, ex_subtract_w};
+            wire ex_less_signed_w = ex_a_w[31] == ex_b_w[31] ?
+                ex_sum_w[31] : ex_a_w[31];
+            wire ex_less_unsigned_w = !ex_sum_w[32];
+            wire ex_left_w = ex_operation_w == 1;
+            wire ex_arithmetic_w = !ex_left_w && ex_instr_r[30];
+            wire [31:0] ex_shift_input_w;
+            wire [31:0] ex_shift_result_w;
+            wire signed [32:0] ex_shift_extended_w =
+                {ex_arithmetic_w && ex_src1_r[31], ex_shift_input_w};
+            wire signed [32:0] ex_right_w = ex_shift_extended_w >>> ex_b_w[4:0];
+            wire unused_shift_sign_w = ex_right_w[32];
+            genvar bit_index;
+            for (bit_index=0; bit_index<32; bit_index=bit_index+1) begin : g_reverse
+                assign ex_shift_input_w[bit_index] = ex_left_w ?
+                    ex_src1_r[31-bit_index] : ex_src1_r[bit_index];
+                assign ex_shift_result_w[bit_index] = ex_left_w ?
+                    ex_right_w[31-bit_index] : ex_right_w[bit_index];
+            end
+            wire [31:0] ex_logic_w =
+                ({32{ex_operation_w == 4}} & (ex_a_w ^ ex_b_w)) |
+                ({32{ex_operation_w == 6}} & (ex_a_w | ex_b_w)) |
+                ({32{ex_operation_w == 7}} & (ex_a_w & ex_b_w));
+            wire ex_add_class_w = ex_memory_w || ex_zba_w || ex_operation_w == 0 ||
+                ex_instr_r[6:0] == 7'h17;
+            wire ex_shift_class_w = !ex_add_class_w && !ex_memory_w && !ex_zba_w &&
+                (ex_operation_w == 1 || ex_operation_w == 5);
+            wire ex_compare_class_w = !ex_add_class_w && !ex_memory_w && !ex_zba_w &&
+                (ex_operation_w == 2 || ex_operation_w == 3);
+            wire ex_upper_w = ex_instr_r[6:0] == 7'h37;
+            wire [31:0] ex_result_w = ex_upper_w ? ex_imm_r :
+                ({32{ex_add_class_w}} & ex_sum_w[31:0]) |
+                ({32{ex_shift_class_w}} & ex_shift_result_w) |
+                ({32{!ex_add_class_w && !ex_shift_class_w && !ex_compare_class_w}} & ex_logic_w) |
+                {31'd0, ex_compare_class_w &&
+                    (ex_operation_w[0] ? ex_less_unsigned_w : ex_less_signed_w)};
+            assign ex0_compare_o = {ex_less_unsigned_w,
+                ex_less_signed_w, !(|(ex_src1_r ^ ex_src2_r))};
+            assign ex0_addr_o = ex_result_w;
+            reg mem_valid_r;
+            reg [T-1:0] mem_tag_r;
+            reg [2:0] mem_class_r;
+            reg mem_memory_r;
+            reg mem_load_r;
+            reg mem_early_r;
+            reg mem_late_r;
+            reg mem_exception_r;
+            reg [3:0] mem_cause_r;
+            reg [31:0] mem_result_r;
+            wire mem_cancel_w = cancel_valid_i &&
+                (mem_tag_r-age_head_i) >= cancel_age_w;
+            wire [B-1:0] mem_data_w [1:2];
+            wire [1:0] mem_ready_w;
+            wire mem_hold_r;
+            wire mem_wait_w = mem_valid_r &&
+                !mem_cancel_w && mem_late_r && !(&mem_ready_w);
+            assign mem_block_w[0] = mem_wait_w;
+            wire mem_consume_w = mem_valid_r && !mem_wait_w && !mem_cancel_w;
+            wire ex_branch_w = ex_class_w == 3'd1 || ex_class_w == 3'd2;
+            wire [31:0] ex_payload_w = ex_exception_w ? ex_tval_w :
+                ex_branch_w ? ((ex_late_w || ex_branch_exception_i) ?
+                ex_branch_target_i : ex_branch_link_i) : ex_result_w;
+            always @(posedge clk_i or negedge rst_n_i) begin
+                if (!rst_n_i)
+                    mem_valid_r <= 1'b0;
+                else if (ex0_fire_o)
+                    mem_valid_r <= 1'b1;
+                else if (mem_consume_w || mem_cancel_w)
+                    mem_valid_r <= 1'b0;
             end
             always @(posedge clk_i) begin
-                if (alu0_complete_valid_o && !alu0_complete_ready_i)
-                    lock_tag_r <= alu0_complete_tag_o;
-            end
-            wire ex_done_w = select_ex_w && alu0_complete_ready_i;
-            wire skid_done_w = select_skid_w && alu0_complete_ready_i;
-            wire mem_done_w = select_mem_w && alu0_complete_ready_i;
-            // Reuse the EX result skid when a ready MEM slot is replaced under backpressure.
-            wire stash_mem_w = transfer_w && mem_valid_r && !mem_done_w && !mem_cancel_w;
-            wire stash_w = (ex_early_w && !skid_valid_r && !ex_done_w) || stash_mem_w;
-            wire ex_hit1_w;
-            wire [31:0] ex_capture1_w;
-            wire ex_source1_early_w = early_resp_valid_i && early_resp_hit_i &&
-                (early_resp_tag_i == ex_source1_tag_r);
-            wire ex_source1_0_w = alu0_complete_valid_i && alu0_complete_ready_i &&
-                (alu0_complete_tag_i == ex_source1_tag_r);
-            wire ex_source1_1_w = alu1_complete_valid_i && alu1_complete_ready_i &&
-                (alu1_complete_tag_i == ex_source1_tag_r);
-            wire ex_source1_2_w = branch_complete_valid_i && branch_complete_ready_i &&
-                (branch_complete_tag_i == ex_source1_tag_r);
-            wire ex_source1_3_w = mul_complete_valid_i && mul_complete_ready_i &&
-                (mul_complete_tag_i == ex_source1_tag_r);
-            wire ex_source1_4_w = div_complete_valid_i && div_complete_ready_i &&
-                (div_complete_tag_i == ex_source1_tag_r);
-            wire ex_source1_5_w = lsu_complete_valid_i && lsu_complete_ready_i &&
-                !lsu_complete_device_i &&
-                (lsu_complete_tag_i == ex_source1_tag_r);
-            wire ex_source1_6_w = csr_complete_valid_i && csr_complete_ready_i &&
-                (csr_complete_tag_i == ex_source1_tag_r);
-            wire ex_source1_7_w = fp_resp_valid_i && fp_resp_ready_i &&
-                (fp_resp_tag_i == ex_source1_tag_r);
-            wire ex_source1_wb0_w = wb0_valid_i && (wb0_tag_i == ex_source1_tag_r);
-            wire ex_source1_wb1_w = (ISSUE_WIDTH == 2) && wb1_valid_i &&
-                (wb1_tag_i == ex_source1_tag_r);
-            assign ex_hit1_w = ex_source1_early_w || ex_source1_0_w ||
-                ex_source1_1_w ||
-                ex_source1_2_w ||
-                ex_source1_3_w ||
-                ex_source1_4_w ||
-                ex_source1_5_w ||
-                ex_source1_6_w ||
-                ex_source1_7_w || ex_source1_wb0_w || ex_source1_wb1_w;
-            assign ex_capture1_w = ({32{ex_source1_early_w}} & early_resp_data_i) |
-                ({32{ex_source1_0_w}} & alu0_complete_data_i[31:0]) |
-                ({32{ex_source1_1_w}} & alu1_complete_data_i[31:0]) |
-                ({32{ex_source1_2_w}} & branch_complete_data_i[31:0]) |
-                ({32{ex_source1_3_w}} & mul_complete_data_i[31:0]) |
-                ({32{ex_source1_4_w}} & div_complete_data_i[31:0]) |
-                ({32{ex_source1_5_w}} & lsu_complete_data_i[31:0]) |
-                ({32{ex_source1_6_w}} & csr_complete_data_i[31:0]) |
-                ({32{ex_source1_7_w}} & fp_resp_data_i[31:0]) |
-                ({32{ex_source1_wb0_w}} & wb0_data_i) |
-                ({32{ex_source1_wb1_w}} & wb1_data_i);
-            wire ex_hit2_w;
-            wire [31:0] ex_capture2_w;
-            wire ex_source2_early_w = early_resp_valid_i && early_resp_hit_i &&
-                (early_resp_tag_i == ex_source2_tag_r);
-            wire ex_source2_0_w = alu0_complete_valid_i && alu0_complete_ready_i &&
-                (alu0_complete_tag_i == ex_source2_tag_r);
-            wire ex_source2_1_w = alu1_complete_valid_i && alu1_complete_ready_i &&
-                (alu1_complete_tag_i == ex_source2_tag_r);
-            wire ex_source2_2_w = branch_complete_valid_i && branch_complete_ready_i &&
-                (branch_complete_tag_i == ex_source2_tag_r);
-            wire ex_source2_3_w = mul_complete_valid_i && mul_complete_ready_i &&
-                (mul_complete_tag_i == ex_source2_tag_r);
-            wire ex_source2_4_w = div_complete_valid_i && div_complete_ready_i &&
-                (div_complete_tag_i == ex_source2_tag_r);
-            wire ex_source2_5_w = lsu_complete_valid_i && lsu_complete_ready_i &&
-                !lsu_complete_device_i &&
-                (lsu_complete_tag_i == ex_source2_tag_r);
-            wire ex_source2_6_w = csr_complete_valid_i && csr_complete_ready_i &&
-                (csr_complete_tag_i == ex_source2_tag_r);
-            wire ex_source2_7_w = fp_resp_valid_i && fp_resp_ready_i &&
-                (fp_resp_tag_i == ex_source2_tag_r);
-            wire ex_source2_wb0_w = wb0_valid_i && (wb0_tag_i == ex_source2_tag_r);
-            wire ex_source2_wb1_w = (ISSUE_WIDTH == 2) && wb1_valid_i &&
-                (wb1_tag_i == ex_source2_tag_r);
-            assign ex_hit2_w = ex_source2_early_w || ex_source2_0_w ||
-                ex_source2_1_w ||
-                ex_source2_2_w ||
-                ex_source2_3_w ||
-                ex_source2_4_w ||
-                ex_source2_5_w ||
-                ex_source2_6_w ||
-                ex_source2_7_w || ex_source2_wb0_w || ex_source2_wb1_w;
-            assign ex_capture2_w = ({32{ex_source2_early_w}} & early_resp_data_i) |
-                ({32{ex_source2_0_w}} & alu0_complete_data_i[31:0]) |
-                ({32{ex_source2_1_w}} & alu1_complete_data_i[31:0]) |
-                ({32{ex_source2_2_w}} & branch_complete_data_i[31:0]) |
-                ({32{ex_source2_3_w}} & mul_complete_data_i[31:0]) |
-                ({32{ex_source2_4_w}} & div_complete_data_i[31:0]) |
-                ({32{ex_source2_5_w}} & lsu_complete_data_i[31:0]) |
-                ({32{ex_source2_6_w}} & csr_complete_data_i[31:0]) |
-                ({32{ex_source2_7_w}} & fp_resp_data_i[31:0]) |
-                ({32{ex_source2_wb0_w}} & wb0_data_i) |
-                ({32{ex_source2_wb1_w}} & wb1_data_i);
-            wire mem_hit1_w;
-            wire [31:0] mem_capture1_w;
-            wire mem_source1_early_w = early_resp_valid_i && early_resp_hit_i &&
-                (early_resp_tag_i == mem_source1_tag_r);
-            wire mem_source1_0_w = alu0_complete_valid_i && alu0_complete_ready_i &&
-                (alu0_complete_tag_i == mem_source1_tag_r);
-            wire mem_source1_1_w = alu1_complete_valid_i && alu1_complete_ready_i &&
-                (alu1_complete_tag_i == mem_source1_tag_r);
-            wire mem_source1_2_w = branch_complete_valid_i && branch_complete_ready_i &&
-                (branch_complete_tag_i == mem_source1_tag_r);
-            wire mem_source1_3_w = mul_complete_valid_i && mul_complete_ready_i &&
-                (mul_complete_tag_i == mem_source1_tag_r);
-            wire mem_source1_4_w = div_complete_valid_i && div_complete_ready_i &&
-                (div_complete_tag_i == mem_source1_tag_r);
-            wire mem_source1_5_w = lsu_complete_valid_i && lsu_complete_ready_i &&
-                !lsu_complete_device_i &&
-                (lsu_complete_tag_i == mem_source1_tag_r);
-            wire mem_source1_6_w = csr_complete_valid_i && csr_complete_ready_i &&
-                (csr_complete_tag_i == mem_source1_tag_r);
-            wire mem_source1_7_w = fp_resp_valid_i && fp_resp_ready_i &&
-                (fp_resp_tag_i == mem_source1_tag_r);
-            wire mem_source1_wb0_w = wb0_valid_i && (wb0_tag_i == mem_source1_tag_r);
-            wire mem_source1_wb1_w = (ISSUE_WIDTH == 2) && wb1_valid_i &&
-                (wb1_tag_i == mem_source1_tag_r);
-            assign mem_hit1_w = mem_source1_early_w || mem_source1_0_w ||
-                mem_source1_1_w ||
-                mem_source1_2_w ||
-                mem_source1_3_w ||
-                mem_source1_4_w ||
-                mem_source1_5_w ||
-                mem_source1_6_w ||
-                mem_source1_7_w || mem_source1_wb0_w || mem_source1_wb1_w;
-            assign mem_capture1_w = ({32{mem_source1_early_w}} & early_resp_data_i) |
-                ({32{mem_source1_0_w}} & alu0_complete_data_i[31:0]) |
-                ({32{mem_source1_1_w}} & alu1_complete_data_i[31:0]) |
-                ({32{mem_source1_2_w}} & branch_complete_data_i[31:0]) |
-                ({32{mem_source1_3_w}} & mul_complete_data_i[31:0]) |
-                ({32{mem_source1_4_w}} & div_complete_data_i[31:0]) |
-                ({32{mem_source1_5_w}} & lsu_complete_data_i[31:0]) |
-                ({32{mem_source1_6_w}} & csr_complete_data_i[31:0]) |
-                ({32{mem_source1_7_w}} & fp_resp_data_i[31:0]) |
-                ({32{mem_source1_wb0_w}} & wb0_data_i) |
-                ({32{mem_source1_wb1_w}} & wb1_data_i);
-            wire mem_hit2_w;
-            wire [31:0] mem_capture2_w;
-            wire mem_source2_early_w = early_resp_valid_i && early_resp_hit_i &&
-                (early_resp_tag_i == mem_source2_tag_r);
-            wire mem_source2_0_w = alu0_complete_valid_i && alu0_complete_ready_i &&
-                (alu0_complete_tag_i == mem_source2_tag_r);
-            wire mem_source2_1_w = alu1_complete_valid_i && alu1_complete_ready_i &&
-                (alu1_complete_tag_i == mem_source2_tag_r);
-            wire mem_source2_2_w = branch_complete_valid_i && branch_complete_ready_i &&
-                (branch_complete_tag_i == mem_source2_tag_r);
-            wire mem_source2_3_w = mul_complete_valid_i && mul_complete_ready_i &&
-                (mul_complete_tag_i == mem_source2_tag_r);
-            wire mem_source2_4_w = div_complete_valid_i && div_complete_ready_i &&
-                (div_complete_tag_i == mem_source2_tag_r);
-            wire mem_source2_5_w = lsu_complete_valid_i && lsu_complete_ready_i &&
-                !lsu_complete_device_i &&
-                (lsu_complete_tag_i == mem_source2_tag_r);
-            wire mem_source2_6_w = csr_complete_valid_i && csr_complete_ready_i &&
-                (csr_complete_tag_i == mem_source2_tag_r);
-            wire mem_source2_7_w = fp_resp_valid_i && fp_resp_ready_i &&
-                (fp_resp_tag_i == mem_source2_tag_r);
-            wire mem_source2_wb0_w = wb0_valid_i && (wb0_tag_i == mem_source2_tag_r);
-            wire mem_source2_wb1_w = (ISSUE_WIDTH == 2) && wb1_valid_i &&
-                (wb1_tag_i == mem_source2_tag_r);
-            assign mem_hit2_w = mem_source2_early_w || mem_source2_0_w ||
-                mem_source2_1_w ||
-                mem_source2_2_w ||
-                mem_source2_3_w ||
-                mem_source2_4_w ||
-                mem_source2_5_w ||
-                mem_source2_6_w ||
-                mem_source2_7_w || mem_source2_wb0_w || mem_source2_wb1_w;
-            assign mem_capture2_w = ({32{mem_source2_early_w}} & early_resp_data_i) |
-                ({32{mem_source2_0_w}} & alu0_complete_data_i[31:0]) |
-                ({32{mem_source2_1_w}} & alu1_complete_data_i[31:0]) |
-                ({32{mem_source2_2_w}} & branch_complete_data_i[31:0]) |
-                ({32{mem_source2_3_w}} & mul_complete_data_i[31:0]) |
-                ({32{mem_source2_4_w}} & div_complete_data_i[31:0]) |
-                ({32{mem_source2_5_w}} & lsu_complete_data_i[31:0]) |
-                ({32{mem_source2_6_w}} & csr_complete_data_i[31:0]) |
-                ({32{mem_source2_7_w}} & fp_resp_data_i[31:0]) |
-                ({32{mem_source2_wb0_w}} & wb0_data_i) |
-                ({32{mem_source2_wb1_w}} & wb1_data_i);
-            wire [31:0] ex_b_w = (ex_instr_r[6:0] == 7'h13) ?
-                ex_imm_r : ex_src2_r;
-            wire [31:0] ex_arithmetic_right_w = $signed(ex_src1_r) >>> ex_b_w[4:0];
-            reg [31:0] ex_a_w;
-            reg [31:0] ex_result_w;
-            always @(*) begin
-                ex_a_w = ex_src1_r;
-                ex_result_w = 32'd0;
-                if (ex_instr_r[6:0] == 7'h17)
-                    ex_a_w = ex_pc_r;
-                if ((ex_instr_r[6:0] == 7'h33) &&
-                    (ex_instr_r[31:25] == 7'h10)) begin
-                    case (ex_instr_r[14:12])
-                        3'd2: ex_a_w = ex_src1_r << 1;
-                        3'd4: ex_a_w = ex_src1_r << 2;
-                        3'd6: ex_a_w = ex_src1_r << 3;
-                        default: ex_a_w = ex_src1_r;
-                    endcase
-                end
-                case (ex_instr_r[14:12])
-                    3'd0: ex_result_w = ex_a_w + ex_b_w;
-                    3'd1: ex_result_w = ex_a_w << ex_b_w[4:0];
-                    3'd2: ex_result_w = {31'd0, $signed(ex_a_w) < $signed(ex_b_w)};
-                    3'd3: ex_result_w = {31'd0, ex_a_w < ex_b_w};
-                    3'd4: ex_result_w = ex_a_w ^ ex_b_w;
-                    3'd5: ex_result_w = ex_instr_r[30] ?
-                        ex_arithmetic_right_w :
-                        (ex_a_w >> ex_b_w[4:0]);
-                    3'd6: ex_result_w = ex_a_w | ex_b_w;
-                    3'd7: ex_result_w = ex_a_w & ex_b_w;
-                    default: ex_result_w = 32'd0;
-                endcase
-                begin
-                if ((ex_instr_r[6:0] == 7'h33) &&
-                    (ex_instr_r[31:25] == 7'h20) && (ex_instr_r[14:12] == 3'd0))
-                    ex_result_w = ex_a_w - ex_b_w;
-                if ((ex_instr_r[6:0] == 7'h33) &&
-                    (ex_instr_r[31:25] == 7'h10))
-                    ex_result_w = ex_a_w + ex_b_w;
-                if (ex_instr_r[6:0] == 7'h37)
-                    ex_result_w = ex_imm_r;
-                if (ex_instr_r[6:0] == 7'h17)
-                    ex_result_w = ex_a_w + ex_imm_r;
+                if (ex0_fire_o) begin
+                    mem_tag_r <= ex_tag_r;
+                    mem_class_r <= ex_class_w;
+                    mem_memory_r <= ex_memory_w;
+                    mem_load_r <= ex_load_w;
+                    mem_early_r <= ex_early_w;
+                    mem_late_r <= (ISSUE_WIDTH == 2) && ex_late_w;
+                    mem_exception_r <= ex_exception_w ||
+                        (ex_branch_w && !ex_late_w && ex_branch_exception_i);
+                    mem_cause_r <= ex_exception_w ? ex_cause_w : 4'd0;
+                    mem_result_r <= ex_payload_w;
                 end
             end
-            wire [31:0] mem_operand1_w = mem_wait1_r && mem_source1_early_w ?
-                early_resp_data_i : mem_src1_r;
-            wire [31:0] mem_operand2_w = mem_wait2_r && mem_source2_early_w ?
-                early_resp_data_i : mem_src2_r;
-            wire [31:0] mem_b_w = (mem_instr_r[6:0] == 7'h13) ?
-                mem_imm_r : mem_operand2_w;
-            reg [31:0] mem_a_w;
-            reg [31:0] mem_result_w;
-            always @(*) begin
-                mem_a_w = mem_operand1_w;
-                mem_result_w = 32'd0;
-                if ((mem_instr_r[6:0] == 7'h33) &&
-                    (mem_instr_r[31:25] == 7'h10)) begin
-                    case (mem_instr_r[14:12])
-                        3'd2: mem_a_w = mem_operand1_w << 1;
-                        3'd4: mem_a_w = mem_operand1_w << 2;
-                        3'd6: mem_a_w = mem_operand1_w << 3;
-                        default: mem_a_w = mem_operand1_w;
-                    endcase
-                end
-                case (mem_instr_r[14:12])
-                    3'd0: mem_result_w = mem_a_w + mem_b_w;
-                    3'd2: mem_result_w = {31'd0, $signed(mem_a_w) < $signed(mem_b_w)};
-                    3'd3: mem_result_w = {31'd0, mem_a_w < mem_b_w};
-                    3'd4: mem_result_w = mem_a_w ^ mem_b_w;
-                    3'd6: mem_result_w = mem_a_w | mem_b_w;
-                    3'd7: mem_result_w = mem_a_w & mem_b_w;
-                    default: mem_result_w = 32'd0;
-                endcase
-                begin
-                if ((mem_instr_r[6:0] == 7'h33) &&
-                    (mem_instr_r[31:25] == 7'h20) && (mem_instr_r[14:12] == 3'd0))
-                    mem_result_w = mem_a_w - mem_b_w;
-                if ((mem_instr_r[6:0] == 7'h33) &&
-                    (mem_instr_r[31:25] == 7'h10))
-                    mem_result_w = mem_a_w + mem_b_w;
-                end
-            end
-            /* verilator lint_off UNUSEDSIGNAL */
-            wire unused_instr_w = ^mem_instr_r;
-            /* verilator lint_on UNUSEDSIGNAL */
-            always @(posedge clk_i or negedge rst_n_i) begin
-                if (!rst_n_i) begin
-                    skid_valid_r <= 1'b0;
-                    mem_valid_r <= 1'b0;
-                    mem_wait1_r <= 1'b0;
-                    mem_wait2_r <= 1'b0;
-                end else begin
-                    if (skid_done_w || skid_cancel_w)
-                        skid_valid_r <= 1'b0;
-                    if (stash_w && !ex_cancel_w)
-                        skid_valid_r <= 1'b1;
-                    if (mem_done_w || mem_cancel_w)
-                        mem_valid_r <= 1'b0;
-                    if (mem_hit1_w)
-                        mem_wait1_r <= 1'b0;
-                    if (mem_hit2_w)
-                        mem_wait2_r <= 1'b0;
-                    if (transfer_w && !ex_cancel_w) begin
-                        mem_valid_r <= 1'b1;
-                        mem_wait1_r <= ex_wait1_r && !ex_hit1_w;
-                        mem_wait2_r <= ex_wait2_r && !ex_hit2_w;
+            wire [31:0] late_result_w;
+            if (ISSUE_WIDTH == 2) begin : g_late
+                reg hold_r;
+                assign mem_hold_r = hold_r;
+                reg [2:0] operation_r;
+                reg subtract_r;
+                reg [1:0] shift_r;
+                wire zba_w = ex_instr_r[6:0] == 7'h33 && ex_instr_r[31:25] == 7'h10;
+                wire [31:0] operand1_w;
+                wire [31:0] operand2_w;
+                wire [B-1:0] full1_w = mem_data_w[1];
+                wire [B-1:0] full2_w = mem_data_w[2];
+                assign operand1_w = full1_w[31:0];
+                assign operand2_w = full2_w[31:0];
+                wire [31:0] a_w = operand1_w << shift_r;
+                wire [32:0] sum_w = {1'b0, a_w} +
+                    {1'b0, operand2_w ^ {32{subtract_r}}} + {32'd0, subtract_r};
+                wire less_signed_w = a_w[31] == operand2_w[31] ? sum_w[31] : a_w[31];
+                wire less_unsigned_w = !sum_w[32];
+                wire add_w = operation_r == 0;
+                wire compare_w = operation_r == 2 || operation_r == 3;
+                wire [31:0] logic_w =
+                    ({32{operation_r == 4}} & (a_w ^ operand2_w)) |
+                    ({32{operation_r == 6}} & (a_w | operand2_w)) |
+                    ({32{operation_r == 7}} & (a_w & operand2_w));
+                wire [31:0] result_w = ({32{add_w}} & sum_w[31:0]) |
+                    ({32{!add_w && !compare_w}} & logic_w) |
+                    {31'd0, compare_w && (operation_r[0] ? less_unsigned_w : less_signed_w)};
+                assign mem0_compare_o = {less_unsigned_w,
+                    less_signed_w, !(|(operand1_w ^ operand2_w))};
+                always @(posedge clk_i) begin
+                    if (ex0_fire_o) begin
+                        operation_r <= zba_w ? 3'd0 : ex_instr_r[14:12];
+                        subtract_r <= ex_subtract_w;
+                        shift_r <= !zba_w ? 2'd0 : ex_instr_r[14:12] == 2 ? 2'd1 :
+                            ex_instr_r[14:12] == 4 ? 2'd2 : 2'd3;
                     end
                 end
+                begin : g_operand1
+                    reg [B-1:0] base_r;
+                    reg base_ready_r;
+                    reg [4:0] select_r;
+                    reg [T-1:0] tag_r;
+                    reg held_ready_r;
+                    wire [B-1:0] term_w [0:4];
+                    assign term_w[0] = {B{select_r[0]}} & base_r;
+                    assign term_w[1] = {B{select_r[1]}} & forward_data_w[1];
+                    assign term_w[2] = {B{select_r[2]}} & forward_data_w[2];
+                    assign term_w[3] = {B{select_r[3]}} & forward_data_w[3];
+                    assign term_w[4] = {B{select_r[4]}} & forward_data_w[4];
+                    wire [B-1:0] selected_w = term_w[0] | term_w[1] | term_w[2] |
+                        term_w[3] | term_w[4];
+                    wire selected_ready_w = (select_r[0] && base_ready_r) ||
+                        |(select_r[4:1] & forward_valid_w[4:1]);
+                    wire async_hit_w = async_forward_valid_i && async_forward_tag_i == tag_r;
+                    wire memwb_hit_w = memwb_valid_w[0] && memwb_tag_w[0] == tag_r;
+                    wire capture_w = async_hit_w || memwb_hit_w;
+                    wire [B-1:0] capture_data_w =
+                        ({B{async_hit_w}} & async_forward_data_i) |
+                        ({B{memwb_hit_w}} & memwb_data_w[0]);
+                    assign mem_data_w[1] = mem_hold_r ? base_r : selected_w;
+                    assign mem_ready_w[0] = mem_hold_r ? held_ready_r : selected_ready_w;
+                    always @(posedge clk_i or negedge rst_n_i) begin
+                        if (!rst_n_i)
+                            held_ready_r <= 1'b0;
+                        else if (mem_wait_w && !mem_hold_r)
+                            held_ready_r <= selected_ready_w || capture_w;
+                        else if (mem_hold_r && !held_ready_r && capture_w)
+                            held_ready_r <= 1'b1;
+                    end
+                    always @(posedge clk_i) begin
+                        if (ex0_fire_o) begin
+                            base_r <= ex_instr_r[6:0] == 7'h13 && 1 == 2 ?
+                                {{(B-32){1'b0}}, ex_imm_r} : mem_base_w[1];
+                            base_ready_r <= mem_base_ready_w[0];
+                            select_r <= mem_select_w[1];
+                            tag_r <= execute0_source1_tag_i;
+                        end else if (mem_wait_w && !mem_hold_r)
+                            base_r <= selected_ready_w ? selected_w :
+                                capture_w ? capture_data_w : selected_w;
+                        else if (mem_hold_r && !held_ready_r && capture_w)
+                            base_r <= capture_data_w;
+                    end
+                end
+                begin : g_operand2
+                    reg [B-1:0] base_r;
+                    reg base_ready_r;
+                    reg [4:0] select_r;
+                    reg [T-1:0] tag_r;
+                    reg held_ready_r;
+                    wire [B-1:0] term_w [0:4];
+                    assign term_w[0] = {B{select_r[0]}} & base_r;
+                    assign term_w[1] = {B{select_r[1]}} & forward_data_w[1];
+                    assign term_w[2] = {B{select_r[2]}} & forward_data_w[2];
+                    assign term_w[3] = {B{select_r[3]}} & forward_data_w[3];
+                    assign term_w[4] = {B{select_r[4]}} & forward_data_w[4];
+                    wire [B-1:0] selected_w = term_w[0] | term_w[1] | term_w[2] |
+                        term_w[3] | term_w[4];
+                    wire selected_ready_w = (select_r[0] && base_ready_r) ||
+                        |(select_r[4:1] & forward_valid_w[4:1]);
+                    wire async_hit_w = async_forward_valid_i && async_forward_tag_i == tag_r;
+                    wire memwb_hit_w = memwb_valid_w[0] && memwb_tag_w[0] == tag_r;
+                    wire capture_w = async_hit_w || memwb_hit_w;
+                    wire [B-1:0] capture_data_w =
+                        ({B{async_hit_w}} & async_forward_data_i) |
+                        ({B{memwb_hit_w}} & memwb_data_w[0]);
+                    assign mem_data_w[2] = mem_hold_r ? base_r : selected_w;
+                    assign mem_ready_w[1] = mem_hold_r ? held_ready_r : selected_ready_w;
+                    always @(posedge clk_i or negedge rst_n_i) begin
+                        if (!rst_n_i)
+                            held_ready_r <= 1'b0;
+                        else if (mem_wait_w && !mem_hold_r)
+                            held_ready_r <= selected_ready_w || capture_w;
+                        else if (mem_hold_r && !held_ready_r && capture_w)
+                            held_ready_r <= 1'b1;
+                    end
+                    always @(posedge clk_i) begin
+                        if (ex0_fire_o) begin
+                            base_r <= ex_instr_r[6:0] == 7'h13 && 2 == 2 ?
+                                {{(B-32){1'b0}}, ex_imm_r} : mem_base_w[2];
+                            base_ready_r <= mem_base_ready_w[1];
+                            select_r <= mem_select_w[2];
+                            tag_r <= execute0_source2_tag_i;
+                        end else if (mem_wait_w && !mem_hold_r)
+                            base_r <= selected_ready_w ? selected_w :
+                                capture_w ? capture_data_w : selected_w;
+                        else if (mem_hold_r && !held_ready_r && capture_w)
+                            base_r <= capture_data_w;
+                    end
+                end
+                always @(posedge clk_i or negedge rst_n_i) begin
+                    if (!rst_n_i)
+                        hold_r <= 1'b0;
+                    else if (ex0_fire_o || mem_consume_w || mem_cancel_w)
+                        hold_r <= 1'b0;
+                    else if (mem_wait_w)
+                        hold_r <= 1'b1;
+                end
+                assign mem0_src1_o = operand1_w;
+                assign mem0_src2_o = operand2_w;
+                assign late_result_w = result_w;
+            end else begin : g_no_late
+                wire unused_late_w = ^{mem_select_w[1], mem_select_w[2],
+                    mem_base_w[1], mem_base_w[2], mem_base_ready_w,
+                    mem_data_w[1], mem_data_w[2], mem_hold_r};
+                assign mem_ready_w = 2'b11;
+                assign mem_data_w[1] = {B{1'b0}};
+                assign mem_data_w[2] = {B{1'b0}};
+                assign mem_hold_r = 1'b0;
+                assign mem0_compare_o = 3'd0;
+                assign mem0_src1_o = 32'd0;
+                assign mem0_src2_o = 32'd0;
+                assign late_result_w = 32'd0;
+            end
+            wire branch_w = mem_class_r == 1 || mem_class_r == 2;
+            wire csr_w = mem_class_r == 7 && !mem_exception_r;
+            wire ordinary_w = mem_class_r == 0 || branch_w || mem_exception_r;
+            wire memory_complete_w = mem_memory_r && lsu_mem_valid_i;
+            wire result_valid_w = mem_consume_w &&
+                (ordinary_w || memory_complete_w || (csr_w && csr_complete_valid_i));
+            wire branch_exception_w = branch_w && mem_late_r && mem_branch_exception_i;
+            wire result_exception_w = mem_exception_r || branch_exception_w ||
+                (memory_complete_w && lsu_mem_exception_i) ||
+                (csr_w && csr_complete_exception_i);
+            wire [3:0] result_cause_w = memory_complete_w ? lsu_mem_cause_i :
+                csr_w ? csr_complete_cause_i : mem_cause_r;
+            wire [31:0] result_tval_w = memory_complete_w ? lsu_mem_tval_i :
+                csr_w ? csr_complete_tval_i : mem_result_r;
+            wire [B-1:0] result_data_w = memory_complete_w ? lsu_mem_data_i :
+                csr_w ? csr_complete_data_i :
+                {{(B-32){1'b0}}, mem_late_r && !branch_w ? late_result_w : mem_result_r};
+            reg wb_valid_r;
+            reg [T-1:0] wb_tag_r;
+            reg [B-1:0] wb_data_r;
+            always @(posedge clk_i or negedge rst_n_i) begin
+                if (!rst_n_i)
+                    wb_valid_r <= 1'b0;
+                else if (mem_consume_w)
+                    wb_valid_r <= result_valid_w;
+                else
+                    wb_valid_r <= 1'b0;
             end
             always @(posedge clk_i) begin
-                if (stash_w) begin
-                    skid_tag_r <= stash_mem_w ? mem_tag_r : ex_tag_r;
-                    skid_data_r <= stash_mem_w ? mem_result_w : ex_result_w;
-                end
-                if (transfer_w) begin
-                    mem_tag_r <= ex_tag_r;
-                    mem_instr_r <= ex_instr_r;
-                    mem_imm_r <= ex_imm_r;
-                    mem_source1_tag_r <= ex_source1_tag_r;
-                    mem_source2_tag_r <= ex_source2_tag_r;
-                    mem_src1_r <= (ex_wait1_r && ex_hit1_w) ?
-                        ex_capture1_w : ex_src1_r;
-                    mem_src2_r <= (ex_wait2_r && ex_hit2_w) ?
-                        ex_capture2_w : ex_src2_r;
-                end else begin
-                    if (mem_wait1_r && mem_hit1_w)
-                        mem_src1_r <= mem_capture1_w;
-                    if (mem_wait2_r && mem_hit2_w)
-                        mem_src2_r <= mem_capture2_w;
+                if (mem_consume_w) begin
+                    wb_tag_r <= mem_tag_r;
+                    wb_data_r <= result_data_w;
                 end
             end
-            assign alu0_complete_valid_o = select_skid_w || select_mem_w || select_ex_w;
-            assign alu0_complete_tag_o = select_skid_w ? skid_tag_r :
-                select_mem_w ? mem_tag_r : ex_tag_r;
-            assign alu0_complete_data_o = {{(B-32){1'b0}},
-                select_skid_w ? skid_data_r : select_mem_w ? mem_result_w : ex_result_w};
-            assign alu0_complete_flags_o = 5'd0;
-            assign alu0_complete_exception_o = 1'd0;
-            assign alu0_complete_cause_o = 4'd0;
-            assign alu0_complete_tval_o = 32'd0;
-        end else begin : g_inactive0
-            assign alu0_complete_valid_o = 1'd0;
-            assign alu0_complete_tag_o = {T{1'b0}};
-            assign alu0_complete_data_o = {B{1'b0}};
-            assign alu0_complete_flags_o = 5'd0;
-            assign alu0_complete_exception_o = 1'd0;
-            assign alu0_complete_cause_o = 4'd0;
-            assign alu0_complete_tval_o = 32'd0;
-            assign execute0_ready_o = 1'b0;
-            assign debug_mem_valid_o[0] = 1'b0;
+            assign memwb_valid_w[0] = wb_valid_r;
+            assign memwb_tag_w[0] = wb_tag_r;
+            assign memwb_data_w[0] = wb_data_r;
+            assign exmem_valid_w[0] = mem_valid_r && !mem_late_r &&
+                (mem_class_r == 0 || branch_w ||
+                (mem_memory_r && mem_load_r && mem_early_r &&
+                early_resp_valid_i && early_resp_hit_i));
+            assign exmem_data_w[0] = mem_memory_r ?
+                {{(B-32){1'b0}}, early_resp_data_i} : {{(B-32){1'b0}}, mem_result_r};
+            assign mem0_valid_o = mem_valid_r;
+            assign mem0_tag_o = mem_tag_r;
+            assign mem0_class_o = mem_class_r;
+            assign mem0_load_o = mem_load_r;
+            assign mem0_memory_o = mem_memory_r;
+            assign mem0_late_o = mem_late_r;
+            assign mem0_branch_ready_o = mem_consume_w && branch_w && mem_late_r;
+            assign mem0_branch_target_o = mem_result_r;
+            assign pipeline0_complete_valid_o = result_valid_w;
+            assign pipeline0_complete_tag_o = mem_tag_r;
+            assign pipeline0_complete_data_o = result_data_w;
+            assign pipeline0_complete_exception_o = result_exception_w;
+            assign pipeline0_complete_cause_o = result_cause_w;
+            assign pipeline0_complete_tval_o = result_tval_w;
+        end else begin : g_no_pipe0
+            assign ex_block_w[0] = 1'b0;
+            assign mem_block_w[0] = 1'b0;
+            assign exmem_valid_w[0] = 1'b0;
+            assign exmem_data_w[0] = {B{1'b0}};
+            assign memwb_valid_w[0] = 1'b0;
+            assign memwb_tag_w[0] = {T{1'b0}};
+            assign memwb_data_w[0] = {B{1'b0}};
+            assign ex0_fire_o = 1'b0;
+            assign ex0_src1_o = {B{1'b0}};
+            assign ex0_src2_o = {B{1'b0}};
+            assign ex0_addr_o = {32{1'b0}};
+            assign ex0_compare_o = 3'd0;
+            assign mem0_compare_o = 3'd0;
+            assign mem0_valid_o = 1'b0;
+            assign mem0_tag_o = {T{1'b0}};
+            assign mem0_class_o = {3{1'b0}};
+            assign mem0_load_o = 1'b0;
+            assign mem0_memory_o = 1'b0;
+            assign mem0_late_o = 1'b0;
+            assign mem0_branch_ready_o = 1'b0;
+            assign mem0_src1_o = {32{1'b0}};
+            assign mem0_src2_o = {32{1'b0}};
+            assign mem0_branch_target_o = {32{1'b0}};
+            assign pipeline0_complete_valid_o = 1'b0;
+            assign pipeline0_complete_tag_o = {T{1'b0}};
+            assign pipeline0_complete_data_o = {B{1'b0}};
+            assign pipeline0_complete_exception_o = 1'b0;
+            assign pipeline0_complete_cause_o = {4{1'b0}};
+            assign pipeline0_complete_tval_o = {32{1'b0}};
+            assign ex0_src3_o = {B{1'b0}};
         end
     endgenerate
+    assign exmem0_forward_valid_o = exmem_valid_w[0];
+    assign exmem0_forward_data_o = exmem_data_w[0];
+    assign memwb0_forward_valid_o = memwb_valid_w[0];
+    assign memwb0_forward_tag_o = memwb_tag_w[0];
+    assign memwb0_forward_data_o = memwb_data_w[0];
     generate
-        if (ISSUE_WIDTH > 1) begin : g_pipe1
-            reg skid_valid_r;
-            reg [T-1:0] skid_tag_r;
-            reg [31:0] skid_data_r;
-            reg mem_valid_r;
-            assign debug_mem_valid_o[1] = mem_valid_r;
-            reg [T-1:0] mem_tag_r;
-            reg [31:0] mem_instr_r;
-            reg [31:0] mem_src1_r;
-            reg [31:0] mem_src2_r;
-            reg [31:0] mem_imm_r;
-            reg [T-1:0] mem_source1_tag_r;
-            reg [T-1:0] mem_source2_tag_r;
-            reg mem_wait1_r;
-            reg mem_wait2_r;
-            wire ex_valid_r = execute1_valid_i && execute1_ready_o && !input_cancel_w;
-            wire ex_late_r = (ISSUE_WIDTH == 2) && execute1_late_i;
+        if (1 < ISSUE_WIDTH) begin : g_pipe1
             wire [T-1:0] ex_tag_r = execute1_tag_i;
             wire [32-1:0] ex_pc_r = execute1_pc_i;
             wire [32-1:0] ex_instr_r = execute1_instr_i;
-            wire [32-1:0] ex_src1_r = execute1_src1_i;
-            wire [32-1:0] ex_src2_r = execute1_src2_i;
+            wire unused_ex_instruction_w = ^{ex_instr_r[24:15], ex_instr_r[11:7]};
+            wire [3-1:0] ex_class_w = execute1_class_i;
             wire [32-1:0] ex_imm_r = execute1_imm_i;
-            wire [T-1:0] ex_source1_tag_r = execute1_source1_tag_i;
-            wire [T-1:0] ex_source2_tag_r = execute1_source2_tag_i;
-            wire ex_wait1_r = (ISSUE_WIDTH == 2) && execute1_source1_wait_i;
-            wire ex_wait2_r = (ISSUE_WIDTH == 2) && execute1_source2_wait_i;
-            wire [T-1:0] ex_age_w = ex_tag_r - age_head_i;
-            wire [T-1:0] cancel_age_w = cancel_tag_i - age_head_i;
-            wire ex_cancel_w = cancel_valid_i && (ex_age_w >= cancel_age_w);
-            wire [T-1:0] skid_age_w = skid_tag_r - age_head_i;
-            wire skid_cancel_w = skid_valid_r && cancel_valid_i && (skid_age_w >= cancel_age_w);
-            wire [T-1:0] mem_age_w = mem_tag_r - age_head_i;
-            wire mem_cancel_w = mem_valid_r && cancel_valid_i && (mem_age_w >= cancel_age_w);
-            wire [T-1:0] input_age_w = execute1_tag_i - age_head_i;
-            wire input_cancel_w = execute1_valid_i && cancel_valid_i &&
-                (input_age_w >= cancel_age_w);
-            wire ex_early_w = ex_valid_r && !ex_late_r;
-            // Both operand choices below come from local/LSU registers, never D$ RAM.
-            wire mem_ready_w = mem_valid_r && (!mem_wait1_r || mem_source1_early_w) &&
-                (!mem_wait2_r || mem_source2_early_w);
-            assign execute1_ready_o = ex_late_r ?
-                (!mem_valid_r || (mem_ready_w && !skid_valid_r)) : !skid_valid_r;
-            wire transfer_w = ex_valid_r && ex_late_r;
-            reg lock_valid_r;
-            reg [T-1:0] lock_tag_r;
-            wire candidate_skid_w = skid_valid_r &&
-                (!mem_ready_w || (skid_age_w < mem_age_w));
-            wire candidate_mem_w = mem_ready_w && !candidate_skid_w &&
-                (!ex_early_w || (mem_age_w < ex_age_w));
-            wire candidate_ex_w = ex_early_w && !candidate_skid_w && !candidate_mem_w;
-            wire select_skid_w = lock_valid_r ?
-                (skid_valid_r && (skid_tag_r == lock_tag_r)) : candidate_skid_w;
-            wire select_mem_w = lock_valid_r ?
-                (mem_ready_w && (mem_tag_r == lock_tag_r)) : candidate_mem_w;
-            wire select_ex_w = lock_valid_r ?
-                (ex_early_w && (ex_tag_r == lock_tag_r)) : candidate_ex_w;
+            wire ex_late_w = execute1_late_i;
+            wire ex_load_w = execute1_load_i;
+            wire ex_store_w = execute1_store_i;
+            wire ex_early_w = execute1_early_i;
+            wire ex_exception_w = execute1_exception_i;
+            wire [4-1:0] ex_cause_w = execute1_cause_i;
+            wire [32-1:0] ex_tval_w = execute1_tval_i;
+            wire ex_valid_w = execute1_valid_i;
+            wire ex_cancel_w = cancel_valid_i &&
+                (ex_tag_r-age_head_i) >= cancel_age_w;
+            wire ex_memory_w = ex_load_w || ex_store_w;
+            wire [2:0] ex_operation_w = ex_memory_w ? 3'd0 : ex_instr_r[14:12];
+            reg ex_hold_r;
+            wire [2:0] ex_ready_w;
+            wire [B-1:0] ex_data_w [1:3];
+            wire [4:0] mem_select_w [1:2];
+            wire [B-1:0] mem_base_w [1:2];
+            wire [1:0] mem_base_ready_w;
+            if (1) begin : g_operand1
+                wire [5:0] select_w = execute1_source1_select_i;
+                wire [T-1:0] tag_w = execute1_source1_tag_i;
+                wire [B-1:0] term_w [0:5];
+                assign term_w[0] = {B{select_w[0]}} & execute1_source1_data_i;
+                assign term_w[1] = {B{select_w[1]}} & forward_data_w[1];
+                assign term_w[2] = {B{select_w[2]}} & forward_data_w[2];
+                assign term_w[3] = {B{select_w[3]}} & forward_data_w[3];
+                assign term_w[4] = {B{select_w[4]}} & forward_data_w[4];
+                assign term_w[5] = {B{select_w[5]}} & forward_data_w[5];
+                wire [B-1:0] selected_w = term_w[0] | term_w[1] | term_w[2] |
+                    term_w[3] | term_w[4] | term_w[5];
+                wire selected_ready_w = |(select_w & forward_valid_w);
+                reg [B-1:0] held_data_r;
+                reg held_ready_r;
+                wire async_hit_w = async_forward_valid_i && async_forward_tag_i == tag_w;
+                wire memwb_hit_w = memwb_valid_w[0] && memwb_tag_w[0] == tag_w;
+                wire capture_w = async_hit_w || memwb_hit_w;
+                wire [B-1:0] capture_data_w =
+                    ({B{async_hit_w}} & async_forward_data_i) |
+                    ({B{memwb_hit_w}} & memwb_data_w[0]);
+                wire [4:0] late_select_w = execute1_source1_mem_select_i;
+                wire future_w = ex_late_w && |late_select_w[4:1];
+                wire ready_w = ex_hold_r ? held_ready_r :
+                    (!future_w && selected_ready_w);
+                wire [B-1:0] data_w = ex_hold_r ? held_data_r : selected_w;
+                assign mem_base_w[1] = ready_w ? data_w :
+                    capture_w ? capture_data_w : data_w;
+                assign mem_base_ready_w[0] = ready_w || capture_w;
+                assign mem_select_w[1] = future_w && (ready_w || capture_w) ?
+                    5'b00001 : late_select_w;
+                assign ex_data_w[1] = data_w;
+                assign ex_ready_w[0] = ex_hold_r ? held_ready_r : selected_ready_w;
+                always @(posedge clk_i or negedge rst_n_i) begin
+                    if (!rst_n_i)
+                        held_ready_r <= 1'b0;
+                    else if (ex_valid_w && !ex_hold_r && pipeline_stall_o)
+                        held_ready_r <= (!future_w && selected_ready_w) || capture_w;
+                    else if (ex_hold_r && !held_ready_r && capture_w)
+                        held_ready_r <= 1'b1;
+                end
+                always @(posedge clk_i) begin
+                    if (ex_valid_w && !ex_hold_r && pipeline_stall_o)
+                        held_data_r <= !future_w && selected_ready_w ? selected_w :
+                            capture_w ? capture_data_w : selected_w;
+                    else if (ex_hold_r && !held_ready_r && capture_w)
+                        held_data_r <= capture_data_w;
+                end
+            end else begin : g_no_operand1
+                assign ex_data_w[1] = {B{1'b0}};
+                assign ex_ready_w[0] = 1'b1;
+            end
+            if (1) begin : g_operand2
+                wire [5:0] select_w = execute1_source2_select_i;
+                wire [T-1:0] tag_w = execute1_source2_tag_i;
+                wire [B-1:0] term_w [0:5];
+                assign term_w[0] = {B{select_w[0]}} & execute1_source2_data_i;
+                assign term_w[1] = {B{select_w[1]}} & forward_data_w[1];
+                assign term_w[2] = {B{select_w[2]}} & forward_data_w[2];
+                assign term_w[3] = {B{select_w[3]}} & forward_data_w[3];
+                assign term_w[4] = {B{select_w[4]}} & forward_data_w[4];
+                assign term_w[5] = {B{select_w[5]}} & forward_data_w[5];
+                wire [B-1:0] selected_w = term_w[0] | term_w[1] | term_w[2] |
+                    term_w[3] | term_w[4] | term_w[5];
+                wire selected_ready_w = |(select_w & forward_valid_w);
+                reg [B-1:0] held_data_r;
+                reg held_ready_r;
+                wire async_hit_w = async_forward_valid_i && async_forward_tag_i == tag_w;
+                wire memwb_hit_w = memwb_valid_w[0] && memwb_tag_w[0] == tag_w;
+                wire capture_w = async_hit_w || memwb_hit_w;
+                wire [B-1:0] capture_data_w =
+                    ({B{async_hit_w}} & async_forward_data_i) |
+                    ({B{memwb_hit_w}} & memwb_data_w[0]);
+                wire [4:0] late_select_w = execute1_source2_mem_select_i;
+                wire future_w = ex_late_w && |late_select_w[4:1];
+                wire ready_w = ex_hold_r ? held_ready_r :
+                    (!future_w && selected_ready_w);
+                wire [B-1:0] data_w = ex_hold_r ? held_data_r : selected_w;
+                assign mem_base_w[2] = ready_w ? data_w :
+                    capture_w ? capture_data_w : data_w;
+                assign mem_base_ready_w[1] = ready_w || capture_w;
+                assign mem_select_w[2] = future_w && (ready_w || capture_w) ?
+                    5'b00001 : late_select_w;
+                assign ex_data_w[2] = data_w;
+                assign ex_ready_w[1] = ex_hold_r ? held_ready_r : selected_ready_w;
+                always @(posedge clk_i or negedge rst_n_i) begin
+                    if (!rst_n_i)
+                        held_ready_r <= 1'b0;
+                    else if (ex_valid_w && !ex_hold_r && pipeline_stall_o)
+                        held_ready_r <= (!future_w && selected_ready_w) || capture_w;
+                    else if (ex_hold_r && !held_ready_r && capture_w)
+                        held_ready_r <= 1'b1;
+                end
+                always @(posedge clk_i) begin
+                    if (ex_valid_w && !ex_hold_r && pipeline_stall_o)
+                        held_data_r <= !future_w && selected_ready_w ? selected_w :
+                            capture_w ? capture_data_w : selected_w;
+                    else if (ex_hold_r && !held_ready_r && capture_w)
+                        held_data_r <= capture_data_w;
+                end
+            end else begin : g_no_operand2
+                assign ex_data_w[2] = {B{1'b0}};
+                assign ex_ready_w[1] = 1'b1;
+            end
+            assign ex_ready_w[2] = 1'b1;
+            assign ex_data_w[3] = {B{1'b0}};
+            assign ex_block_w[1] = ex_valid_w && !ex_cancel_w && !ex_late_w &&
+                !(&ex_ready_w);
+            assign ex1_fire_o = ex_valid_w && !ex_cancel_w && !pipeline_stall_o;
+            assign ex1_src1_o = ex_data_w[1];
+            assign ex1_src2_o = ex_data_w[2];
+            wire [B-1:0] ex_src1_full_w = ex_data_w[1];
+            wire [B-1:0] ex_src2_full_w = ex_data_w[2];
+            wire [31:0] ex_src1_r = ex_src1_full_w[31:0];
+            wire [31:0] ex_src2_r = ex_src2_full_w[31:0];
             always @(posedge clk_i or negedge rst_n_i) begin
                 if (!rst_n_i)
-                    lock_valid_r <= 1'b0;
-                else if (alu1_complete_valid_o && alu1_complete_ready_i)
-                    lock_valid_r <= 1'b0;
-                else if (lock_valid_r && cancel_valid_i &&
-                    ((lock_tag_r-age_head_i) >= cancel_age_w))
-                    lock_valid_r <= 1'b0;
-                else if (alu1_complete_valid_o &&
-                    !(cancel_valid_i && (alu1_complete_tag_o-age_head_i) >= cancel_age_w))
-                    lock_valid_r <= 1'b1;
+                    ex_hold_r <= 1'b0;
+                else if (ex_cancel_w || ex1_fire_o)
+                    ex_hold_r <= 1'b0;
+                else if (ex_valid_w && pipeline_stall_o)
+                    ex_hold_r <= 1'b1;
+            end
+            wire [31:0] ex_b_w = (ex_memory_w || ex_instr_r[6:0] == 7'h13 ||
+                ex_instr_r[6:0] == 7'h17) ?
+                ex_imm_r : ex_src2_r;
+            wire ex_zba_w = ex_instr_r[6:0] == 7'h33 && ex_instr_r[31:25] == 7'h10;
+            wire [1:0] ex_preshift_w = !ex_zba_w ? 2'd0 :
+                ex_instr_r[14:12] == 2 ? 2'd1 : ex_instr_r[14:12] == 4 ? 2'd2 : 2'd3;
+            wire [31:0] ex_shifted_a_w = ex_src1_r << ex_preshift_w;
+            wire [31:0] ex_a_w = ex_instr_r[6:0] == 7'h17 ? ex_pc_r : ex_shifted_a_w;
+            wire ex_subtract_w = ex_instr_r[6:0] == 7'h63 || (!ex_memory_w && !ex_zba_w &&
+                ex_instr_r[6:0] != 7'h17 &&
+                (ex_operation_w == 2 || ex_operation_w == 3 ||
+                (ex_instr_r[6:0] == 7'h33 && ex_instr_r[30] && ex_operation_w == 0)));
+            wire [32:0] ex_sum_w = {1'b0, ex_a_w} +
+                {1'b0, ex_b_w ^ {32{ex_subtract_w}}} + {32'd0, ex_subtract_w};
+            wire ex_less_signed_w = ex_a_w[31] == ex_b_w[31] ?
+                ex_sum_w[31] : ex_a_w[31];
+            wire ex_less_unsigned_w = !ex_sum_w[32];
+            wire ex_left_w = ex_operation_w == 1;
+            wire ex_arithmetic_w = !ex_left_w && ex_instr_r[30];
+            wire [31:0] ex_shift_input_w;
+            wire [31:0] ex_shift_result_w;
+            wire signed [32:0] ex_shift_extended_w =
+                {ex_arithmetic_w && ex_src1_r[31], ex_shift_input_w};
+            wire signed [32:0] ex_right_w = ex_shift_extended_w >>> ex_b_w[4:0];
+            wire unused_shift_sign_w = ex_right_w[32];
+            genvar bit_index;
+            for (bit_index=0; bit_index<32; bit_index=bit_index+1) begin : g_reverse
+                assign ex_shift_input_w[bit_index] = ex_left_w ?
+                    ex_src1_r[31-bit_index] : ex_src1_r[bit_index];
+                assign ex_shift_result_w[bit_index] = ex_left_w ?
+                    ex_right_w[31-bit_index] : ex_right_w[bit_index];
+            end
+            wire [31:0] ex_logic_w =
+                ({32{ex_operation_w == 4}} & (ex_a_w ^ ex_b_w)) |
+                ({32{ex_operation_w == 6}} & (ex_a_w | ex_b_w)) |
+                ({32{ex_operation_w == 7}} & (ex_a_w & ex_b_w));
+            wire ex_add_class_w = ex_memory_w || ex_zba_w || ex_operation_w == 0 ||
+                ex_instr_r[6:0] == 7'h17;
+            wire ex_shift_class_w = !ex_add_class_w && !ex_memory_w && !ex_zba_w &&
+                (ex_operation_w == 1 || ex_operation_w == 5);
+            wire ex_compare_class_w = !ex_add_class_w && !ex_memory_w && !ex_zba_w &&
+                (ex_operation_w == 2 || ex_operation_w == 3);
+            wire ex_upper_w = ex_instr_r[6:0] == 7'h37;
+            wire [31:0] ex_result_w = ex_upper_w ? ex_imm_r :
+                ({32{ex_add_class_w}} & ex_sum_w[31:0]) |
+                ({32{ex_shift_class_w}} & ex_shift_result_w) |
+                ({32{!ex_add_class_w && !ex_shift_class_w && !ex_compare_class_w}} & ex_logic_w) |
+                {31'd0, ex_compare_class_w &&
+                    (ex_operation_w[0] ? ex_less_unsigned_w : ex_less_signed_w)};
+            assign ex1_compare_o = {ex_less_unsigned_w,
+                ex_less_signed_w, !(|(ex_src1_r ^ ex_src2_r))};
+            assign ex1_addr_o = ex_result_w;
+            reg mem_valid_r;
+            reg [T-1:0] mem_tag_r;
+            reg [2:0] mem_class_r;
+            reg mem_memory_r;
+            reg mem_load_r;
+            reg mem_early_r;
+            reg mem_late_r;
+            reg mem_exception_r;
+            reg [3:0] mem_cause_r;
+            reg [31:0] mem_result_r;
+            wire mem_cancel_w = cancel_valid_i &&
+                (mem_tag_r-age_head_i) >= cancel_age_w;
+            wire [B-1:0] mem_data_w [1:2];
+            wire [1:0] mem_ready_w;
+            wire mem_hold_r;
+            wire mem_wait_w = mem_valid_r &&
+                !mem_cancel_w && mem_late_r && !(&mem_ready_w);
+            assign mem_block_w[1] = mem_wait_w;
+            wire mem_consume_w = mem_valid_r && !mem_wait_w && !mem_cancel_w;
+            wire ex_branch_w = ex_class_w == 3'd1 || ex_class_w == 3'd2;
+            wire [31:0] ex_payload_w = ex_exception_w ? ex_tval_w :
+                ex_branch_w ? ((ex_late_w || ex_branch_exception_i) ?
+                ex_branch_target_i : ex_branch_link_i) : ex_result_w;
+            always @(posedge clk_i or negedge rst_n_i) begin
+                if (!rst_n_i)
+                    mem_valid_r <= 1'b0;
+                else if (ex1_fire_o)
+                    mem_valid_r <= 1'b1;
+                else if (mem_consume_w || mem_cancel_w)
+                    mem_valid_r <= 1'b0;
             end
             always @(posedge clk_i) begin
-                if (alu1_complete_valid_o && !alu1_complete_ready_i)
-                    lock_tag_r <= alu1_complete_tag_o;
-            end
-            wire ex_done_w = select_ex_w && alu1_complete_ready_i;
-            wire skid_done_w = select_skid_w && alu1_complete_ready_i;
-            wire mem_done_w = select_mem_w && alu1_complete_ready_i;
-            // Reuse the EX result skid when a ready MEM slot is replaced under backpressure.
-            wire stash_mem_w = transfer_w && mem_valid_r && !mem_done_w && !mem_cancel_w;
-            wire stash_w = (ex_early_w && !skid_valid_r && !ex_done_w) || stash_mem_w;
-            wire ex_hit1_w;
-            wire [31:0] ex_capture1_w;
-            wire ex_source1_early_w = early_resp_valid_i && early_resp_hit_i &&
-                (early_resp_tag_i == ex_source1_tag_r);
-            wire ex_source1_0_w = alu0_complete_valid_i && alu0_complete_ready_i &&
-                (alu0_complete_tag_i == ex_source1_tag_r);
-            wire ex_source1_1_w = alu1_complete_valid_i && alu1_complete_ready_i &&
-                (alu1_complete_tag_i == ex_source1_tag_r);
-            wire ex_source1_2_w = branch_complete_valid_i && branch_complete_ready_i &&
-                (branch_complete_tag_i == ex_source1_tag_r);
-            wire ex_source1_3_w = mul_complete_valid_i && mul_complete_ready_i &&
-                (mul_complete_tag_i == ex_source1_tag_r);
-            wire ex_source1_4_w = div_complete_valid_i && div_complete_ready_i &&
-                (div_complete_tag_i == ex_source1_tag_r);
-            wire ex_source1_5_w = lsu_complete_valid_i && lsu_complete_ready_i &&
-                !lsu_complete_device_i &&
-                (lsu_complete_tag_i == ex_source1_tag_r);
-            wire ex_source1_6_w = csr_complete_valid_i && csr_complete_ready_i &&
-                (csr_complete_tag_i == ex_source1_tag_r);
-            wire ex_source1_7_w = fp_resp_valid_i && fp_resp_ready_i &&
-                (fp_resp_tag_i == ex_source1_tag_r);
-            wire ex_source1_wb0_w = wb0_valid_i && (wb0_tag_i == ex_source1_tag_r);
-            wire ex_source1_wb1_w = (ISSUE_WIDTH == 2) && wb1_valid_i &&
-                (wb1_tag_i == ex_source1_tag_r);
-            assign ex_hit1_w = ex_source1_early_w || ex_source1_0_w ||
-                ex_source1_1_w ||
-                ex_source1_2_w ||
-                ex_source1_3_w ||
-                ex_source1_4_w ||
-                ex_source1_5_w ||
-                ex_source1_6_w ||
-                ex_source1_7_w || ex_source1_wb0_w || ex_source1_wb1_w;
-            assign ex_capture1_w = ({32{ex_source1_early_w}} & early_resp_data_i) |
-                ({32{ex_source1_0_w}} & alu0_complete_data_i[31:0]) |
-                ({32{ex_source1_1_w}} & alu1_complete_data_i[31:0]) |
-                ({32{ex_source1_2_w}} & branch_complete_data_i[31:0]) |
-                ({32{ex_source1_3_w}} & mul_complete_data_i[31:0]) |
-                ({32{ex_source1_4_w}} & div_complete_data_i[31:0]) |
-                ({32{ex_source1_5_w}} & lsu_complete_data_i[31:0]) |
-                ({32{ex_source1_6_w}} & csr_complete_data_i[31:0]) |
-                ({32{ex_source1_7_w}} & fp_resp_data_i[31:0]) |
-                ({32{ex_source1_wb0_w}} & wb0_data_i) |
-                ({32{ex_source1_wb1_w}} & wb1_data_i);
-            wire ex_hit2_w;
-            wire [31:0] ex_capture2_w;
-            wire ex_source2_early_w = early_resp_valid_i && early_resp_hit_i &&
-                (early_resp_tag_i == ex_source2_tag_r);
-            wire ex_source2_0_w = alu0_complete_valid_i && alu0_complete_ready_i &&
-                (alu0_complete_tag_i == ex_source2_tag_r);
-            wire ex_source2_1_w = alu1_complete_valid_i && alu1_complete_ready_i &&
-                (alu1_complete_tag_i == ex_source2_tag_r);
-            wire ex_source2_2_w = branch_complete_valid_i && branch_complete_ready_i &&
-                (branch_complete_tag_i == ex_source2_tag_r);
-            wire ex_source2_3_w = mul_complete_valid_i && mul_complete_ready_i &&
-                (mul_complete_tag_i == ex_source2_tag_r);
-            wire ex_source2_4_w = div_complete_valid_i && div_complete_ready_i &&
-                (div_complete_tag_i == ex_source2_tag_r);
-            wire ex_source2_5_w = lsu_complete_valid_i && lsu_complete_ready_i &&
-                !lsu_complete_device_i &&
-                (lsu_complete_tag_i == ex_source2_tag_r);
-            wire ex_source2_6_w = csr_complete_valid_i && csr_complete_ready_i &&
-                (csr_complete_tag_i == ex_source2_tag_r);
-            wire ex_source2_7_w = fp_resp_valid_i && fp_resp_ready_i &&
-                (fp_resp_tag_i == ex_source2_tag_r);
-            wire ex_source2_wb0_w = wb0_valid_i && (wb0_tag_i == ex_source2_tag_r);
-            wire ex_source2_wb1_w = (ISSUE_WIDTH == 2) && wb1_valid_i &&
-                (wb1_tag_i == ex_source2_tag_r);
-            assign ex_hit2_w = ex_source2_early_w || ex_source2_0_w ||
-                ex_source2_1_w ||
-                ex_source2_2_w ||
-                ex_source2_3_w ||
-                ex_source2_4_w ||
-                ex_source2_5_w ||
-                ex_source2_6_w ||
-                ex_source2_7_w || ex_source2_wb0_w || ex_source2_wb1_w;
-            assign ex_capture2_w = ({32{ex_source2_early_w}} & early_resp_data_i) |
-                ({32{ex_source2_0_w}} & alu0_complete_data_i[31:0]) |
-                ({32{ex_source2_1_w}} & alu1_complete_data_i[31:0]) |
-                ({32{ex_source2_2_w}} & branch_complete_data_i[31:0]) |
-                ({32{ex_source2_3_w}} & mul_complete_data_i[31:0]) |
-                ({32{ex_source2_4_w}} & div_complete_data_i[31:0]) |
-                ({32{ex_source2_5_w}} & lsu_complete_data_i[31:0]) |
-                ({32{ex_source2_6_w}} & csr_complete_data_i[31:0]) |
-                ({32{ex_source2_7_w}} & fp_resp_data_i[31:0]) |
-                ({32{ex_source2_wb0_w}} & wb0_data_i) |
-                ({32{ex_source2_wb1_w}} & wb1_data_i);
-            wire mem_hit1_w;
-            wire [31:0] mem_capture1_w;
-            wire mem_source1_early_w = early_resp_valid_i && early_resp_hit_i &&
-                (early_resp_tag_i == mem_source1_tag_r);
-            wire mem_source1_0_w = alu0_complete_valid_i && alu0_complete_ready_i &&
-                (alu0_complete_tag_i == mem_source1_tag_r);
-            wire mem_source1_1_w = alu1_complete_valid_i && alu1_complete_ready_i &&
-                (alu1_complete_tag_i == mem_source1_tag_r);
-            wire mem_source1_2_w = branch_complete_valid_i && branch_complete_ready_i &&
-                (branch_complete_tag_i == mem_source1_tag_r);
-            wire mem_source1_3_w = mul_complete_valid_i && mul_complete_ready_i &&
-                (mul_complete_tag_i == mem_source1_tag_r);
-            wire mem_source1_4_w = div_complete_valid_i && div_complete_ready_i &&
-                (div_complete_tag_i == mem_source1_tag_r);
-            wire mem_source1_5_w = lsu_complete_valid_i && lsu_complete_ready_i &&
-                !lsu_complete_device_i &&
-                (lsu_complete_tag_i == mem_source1_tag_r);
-            wire mem_source1_6_w = csr_complete_valid_i && csr_complete_ready_i &&
-                (csr_complete_tag_i == mem_source1_tag_r);
-            wire mem_source1_7_w = fp_resp_valid_i && fp_resp_ready_i &&
-                (fp_resp_tag_i == mem_source1_tag_r);
-            wire mem_source1_wb0_w = wb0_valid_i && (wb0_tag_i == mem_source1_tag_r);
-            wire mem_source1_wb1_w = (ISSUE_WIDTH == 2) && wb1_valid_i &&
-                (wb1_tag_i == mem_source1_tag_r);
-            assign mem_hit1_w = mem_source1_early_w || mem_source1_0_w ||
-                mem_source1_1_w ||
-                mem_source1_2_w ||
-                mem_source1_3_w ||
-                mem_source1_4_w ||
-                mem_source1_5_w ||
-                mem_source1_6_w ||
-                mem_source1_7_w || mem_source1_wb0_w || mem_source1_wb1_w;
-            assign mem_capture1_w = ({32{mem_source1_early_w}} & early_resp_data_i) |
-                ({32{mem_source1_0_w}} & alu0_complete_data_i[31:0]) |
-                ({32{mem_source1_1_w}} & alu1_complete_data_i[31:0]) |
-                ({32{mem_source1_2_w}} & branch_complete_data_i[31:0]) |
-                ({32{mem_source1_3_w}} & mul_complete_data_i[31:0]) |
-                ({32{mem_source1_4_w}} & div_complete_data_i[31:0]) |
-                ({32{mem_source1_5_w}} & lsu_complete_data_i[31:0]) |
-                ({32{mem_source1_6_w}} & csr_complete_data_i[31:0]) |
-                ({32{mem_source1_7_w}} & fp_resp_data_i[31:0]) |
-                ({32{mem_source1_wb0_w}} & wb0_data_i) |
-                ({32{mem_source1_wb1_w}} & wb1_data_i);
-            wire mem_hit2_w;
-            wire [31:0] mem_capture2_w;
-            wire mem_source2_early_w = early_resp_valid_i && early_resp_hit_i &&
-                (early_resp_tag_i == mem_source2_tag_r);
-            wire mem_source2_0_w = alu0_complete_valid_i && alu0_complete_ready_i &&
-                (alu0_complete_tag_i == mem_source2_tag_r);
-            wire mem_source2_1_w = alu1_complete_valid_i && alu1_complete_ready_i &&
-                (alu1_complete_tag_i == mem_source2_tag_r);
-            wire mem_source2_2_w = branch_complete_valid_i && branch_complete_ready_i &&
-                (branch_complete_tag_i == mem_source2_tag_r);
-            wire mem_source2_3_w = mul_complete_valid_i && mul_complete_ready_i &&
-                (mul_complete_tag_i == mem_source2_tag_r);
-            wire mem_source2_4_w = div_complete_valid_i && div_complete_ready_i &&
-                (div_complete_tag_i == mem_source2_tag_r);
-            wire mem_source2_5_w = lsu_complete_valid_i && lsu_complete_ready_i &&
-                !lsu_complete_device_i &&
-                (lsu_complete_tag_i == mem_source2_tag_r);
-            wire mem_source2_6_w = csr_complete_valid_i && csr_complete_ready_i &&
-                (csr_complete_tag_i == mem_source2_tag_r);
-            wire mem_source2_7_w = fp_resp_valid_i && fp_resp_ready_i &&
-                (fp_resp_tag_i == mem_source2_tag_r);
-            wire mem_source2_wb0_w = wb0_valid_i && (wb0_tag_i == mem_source2_tag_r);
-            wire mem_source2_wb1_w = (ISSUE_WIDTH == 2) && wb1_valid_i &&
-                (wb1_tag_i == mem_source2_tag_r);
-            assign mem_hit2_w = mem_source2_early_w || mem_source2_0_w ||
-                mem_source2_1_w ||
-                mem_source2_2_w ||
-                mem_source2_3_w ||
-                mem_source2_4_w ||
-                mem_source2_5_w ||
-                mem_source2_6_w ||
-                mem_source2_7_w || mem_source2_wb0_w || mem_source2_wb1_w;
-            assign mem_capture2_w = ({32{mem_source2_early_w}} & early_resp_data_i) |
-                ({32{mem_source2_0_w}} & alu0_complete_data_i[31:0]) |
-                ({32{mem_source2_1_w}} & alu1_complete_data_i[31:0]) |
-                ({32{mem_source2_2_w}} & branch_complete_data_i[31:0]) |
-                ({32{mem_source2_3_w}} & mul_complete_data_i[31:0]) |
-                ({32{mem_source2_4_w}} & div_complete_data_i[31:0]) |
-                ({32{mem_source2_5_w}} & lsu_complete_data_i[31:0]) |
-                ({32{mem_source2_6_w}} & csr_complete_data_i[31:0]) |
-                ({32{mem_source2_7_w}} & fp_resp_data_i[31:0]) |
-                ({32{mem_source2_wb0_w}} & wb0_data_i) |
-                ({32{mem_source2_wb1_w}} & wb1_data_i);
-            wire [31:0] ex_b_w = (ex_instr_r[6:0] == 7'h13) ?
-                ex_imm_r : ex_src2_r;
-            wire [31:0] ex_arithmetic_right_w = $signed(ex_src1_r) >>> ex_b_w[4:0];
-            reg [31:0] ex_a_w;
-            reg [31:0] ex_result_w;
-            always @(*) begin
-                ex_a_w = ex_src1_r;
-                ex_result_w = 32'd0;
-                if (ex_instr_r[6:0] == 7'h17)
-                    ex_a_w = ex_pc_r;
-                if ((ex_instr_r[6:0] == 7'h33) &&
-                    (ex_instr_r[31:25] == 7'h10)) begin
-                    case (ex_instr_r[14:12])
-                        3'd2: ex_a_w = ex_src1_r << 1;
-                        3'd4: ex_a_w = ex_src1_r << 2;
-                        3'd6: ex_a_w = ex_src1_r << 3;
-                        default: ex_a_w = ex_src1_r;
-                    endcase
-                end
-                case (ex_instr_r[14:12])
-                    3'd0: ex_result_w = ex_a_w + ex_b_w;
-                    3'd1: ex_result_w = ex_a_w << ex_b_w[4:0];
-                    3'd2: ex_result_w = {31'd0, $signed(ex_a_w) < $signed(ex_b_w)};
-                    3'd3: ex_result_w = {31'd0, ex_a_w < ex_b_w};
-                    3'd4: ex_result_w = ex_a_w ^ ex_b_w;
-                    3'd5: ex_result_w = ex_instr_r[30] ?
-                        ex_arithmetic_right_w :
-                        (ex_a_w >> ex_b_w[4:0]);
-                    3'd6: ex_result_w = ex_a_w | ex_b_w;
-                    3'd7: ex_result_w = ex_a_w & ex_b_w;
-                    default: ex_result_w = 32'd0;
-                endcase
-                begin
-                if ((ex_instr_r[6:0] == 7'h33) &&
-                    (ex_instr_r[31:25] == 7'h20) && (ex_instr_r[14:12] == 3'd0))
-                    ex_result_w = ex_a_w - ex_b_w;
-                if ((ex_instr_r[6:0] == 7'h33) &&
-                    (ex_instr_r[31:25] == 7'h10))
-                    ex_result_w = ex_a_w + ex_b_w;
-                if (ex_instr_r[6:0] == 7'h37)
-                    ex_result_w = ex_imm_r;
-                if (ex_instr_r[6:0] == 7'h17)
-                    ex_result_w = ex_a_w + ex_imm_r;
+                if (ex1_fire_o) begin
+                    mem_tag_r <= ex_tag_r;
+                    mem_class_r <= ex_class_w;
+                    mem_memory_r <= ex_memory_w;
+                    mem_load_r <= ex_load_w;
+                    mem_early_r <= ex_early_w;
+                    mem_late_r <= (ISSUE_WIDTH == 2) && ex_late_w;
+                    mem_exception_r <= ex_exception_w ||
+                        (ex_branch_w && !ex_late_w && ex_branch_exception_i);
+                    mem_cause_r <= ex_exception_w ? ex_cause_w : 4'd0;
+                    mem_result_r <= ex_payload_w;
                 end
             end
-            wire [31:0] mem_operand1_w = mem_wait1_r && mem_source1_early_w ?
-                early_resp_data_i : mem_src1_r;
-            wire [31:0] mem_operand2_w = mem_wait2_r && mem_source2_early_w ?
-                early_resp_data_i : mem_src2_r;
-            wire [31:0] mem_b_w = (mem_instr_r[6:0] == 7'h13) ?
-                mem_imm_r : mem_operand2_w;
-            reg [31:0] mem_a_w;
-            reg [31:0] mem_result_w;
-            always @(*) begin
-                mem_a_w = mem_operand1_w;
-                mem_result_w = 32'd0;
-                if ((mem_instr_r[6:0] == 7'h33) &&
-                    (mem_instr_r[31:25] == 7'h10)) begin
-                    case (mem_instr_r[14:12])
-                        3'd2: mem_a_w = mem_operand1_w << 1;
-                        3'd4: mem_a_w = mem_operand1_w << 2;
-                        3'd6: mem_a_w = mem_operand1_w << 3;
-                        default: mem_a_w = mem_operand1_w;
-                    endcase
-                end
-                case (mem_instr_r[14:12])
-                    3'd0: mem_result_w = mem_a_w + mem_b_w;
-                    3'd2: mem_result_w = {31'd0, $signed(mem_a_w) < $signed(mem_b_w)};
-                    3'd3: mem_result_w = {31'd0, mem_a_w < mem_b_w};
-                    3'd4: mem_result_w = mem_a_w ^ mem_b_w;
-                    3'd6: mem_result_w = mem_a_w | mem_b_w;
-                    3'd7: mem_result_w = mem_a_w & mem_b_w;
-                    default: mem_result_w = 32'd0;
-                endcase
-                begin
-                if ((mem_instr_r[6:0] == 7'h33) &&
-                    (mem_instr_r[31:25] == 7'h20) && (mem_instr_r[14:12] == 3'd0))
-                    mem_result_w = mem_a_w - mem_b_w;
-                if ((mem_instr_r[6:0] == 7'h33) &&
-                    (mem_instr_r[31:25] == 7'h10))
-                    mem_result_w = mem_a_w + mem_b_w;
-                end
-            end
-            /* verilator lint_off UNUSEDSIGNAL */
-            wire unused_instr_w = ^mem_instr_r;
-            /* verilator lint_on UNUSEDSIGNAL */
-            always @(posedge clk_i or negedge rst_n_i) begin
-                if (!rst_n_i) begin
-                    skid_valid_r <= 1'b0;
-                    mem_valid_r <= 1'b0;
-                    mem_wait1_r <= 1'b0;
-                    mem_wait2_r <= 1'b0;
-                end else begin
-                    if (skid_done_w || skid_cancel_w)
-                        skid_valid_r <= 1'b0;
-                    if (stash_w && !ex_cancel_w)
-                        skid_valid_r <= 1'b1;
-                    if (mem_done_w || mem_cancel_w)
-                        mem_valid_r <= 1'b0;
-                    if (mem_hit1_w)
-                        mem_wait1_r <= 1'b0;
-                    if (mem_hit2_w)
-                        mem_wait2_r <= 1'b0;
-                    if (transfer_w && !ex_cancel_w) begin
-                        mem_valid_r <= 1'b1;
-                        mem_wait1_r <= ex_wait1_r && !ex_hit1_w;
-                        mem_wait2_r <= ex_wait2_r && !ex_hit2_w;
+            wire [31:0] late_result_w;
+            if (ISSUE_WIDTH == 2) begin : g_late
+                reg hold_r;
+                assign mem_hold_r = hold_r;
+                reg [2:0] operation_r;
+                reg subtract_r;
+                reg [1:0] shift_r;
+                wire zba_w = ex_instr_r[6:0] == 7'h33 && ex_instr_r[31:25] == 7'h10;
+                wire [31:0] operand1_w;
+                wire [31:0] operand2_w;
+                wire [B-1:0] full1_w = mem_data_w[1];
+                wire [B-1:0] full2_w = mem_data_w[2];
+                assign operand1_w = full1_w[31:0];
+                assign operand2_w = full2_w[31:0];
+                wire [31:0] a_w = operand1_w << shift_r;
+                wire [32:0] sum_w = {1'b0, a_w} +
+                    {1'b0, operand2_w ^ {32{subtract_r}}} + {32'd0, subtract_r};
+                wire less_signed_w = a_w[31] == operand2_w[31] ? sum_w[31] : a_w[31];
+                wire less_unsigned_w = !sum_w[32];
+                wire add_w = operation_r == 0;
+                wire compare_w = operation_r == 2 || operation_r == 3;
+                wire [31:0] logic_w =
+                    ({32{operation_r == 4}} & (a_w ^ operand2_w)) |
+                    ({32{operation_r == 6}} & (a_w | operand2_w)) |
+                    ({32{operation_r == 7}} & (a_w & operand2_w));
+                wire [31:0] result_w = ({32{add_w}} & sum_w[31:0]) |
+                    ({32{!add_w && !compare_w}} & logic_w) |
+                    {31'd0, compare_w && (operation_r[0] ? less_unsigned_w : less_signed_w)};
+                assign mem1_compare_o = {less_unsigned_w,
+                    less_signed_w, !(|(operand1_w ^ operand2_w))};
+                always @(posedge clk_i) begin
+                    if (ex1_fire_o) begin
+                        operation_r <= zba_w ? 3'd0 : ex_instr_r[14:12];
+                        subtract_r <= ex_subtract_w;
+                        shift_r <= !zba_w ? 2'd0 : ex_instr_r[14:12] == 2 ? 2'd1 :
+                            ex_instr_r[14:12] == 4 ? 2'd2 : 2'd3;
                     end
                 end
+                begin : g_operand1
+                    reg [B-1:0] base_r;
+                    reg base_ready_r;
+                    reg [4:0] select_r;
+                    reg [T-1:0] tag_r;
+                    reg held_ready_r;
+                    wire [B-1:0] term_w [0:4];
+                    assign term_w[0] = {B{select_r[0]}} & base_r;
+                    assign term_w[1] = {B{select_r[1]}} & forward_data_w[1];
+                    assign term_w[2] = {B{select_r[2]}} & forward_data_w[2];
+                    assign term_w[3] = {B{select_r[3]}} & forward_data_w[3];
+                    assign term_w[4] = {B{select_r[4]}} & forward_data_w[4];
+                    wire [B-1:0] selected_w = term_w[0] | term_w[1] | term_w[2] |
+                        term_w[3] | term_w[4];
+                    wire selected_ready_w = (select_r[0] && base_ready_r) ||
+                        |(select_r[4:1] & forward_valid_w[4:1]);
+                    wire async_hit_w = async_forward_valid_i && async_forward_tag_i == tag_r;
+                    wire memwb_hit_w = memwb_valid_w[0] && memwb_tag_w[0] == tag_r;
+                    wire capture_w = async_hit_w || memwb_hit_w;
+                    wire [B-1:0] capture_data_w =
+                        ({B{async_hit_w}} & async_forward_data_i) |
+                        ({B{memwb_hit_w}} & memwb_data_w[0]);
+                    assign mem_data_w[1] = mem_hold_r ? base_r : selected_w;
+                    assign mem_ready_w[0] = mem_hold_r ? held_ready_r : selected_ready_w;
+                    always @(posedge clk_i or negedge rst_n_i) begin
+                        if (!rst_n_i)
+                            held_ready_r <= 1'b0;
+                        else if (mem_wait_w && !mem_hold_r)
+                            held_ready_r <= selected_ready_w || capture_w;
+                        else if (mem_hold_r && !held_ready_r && capture_w)
+                            held_ready_r <= 1'b1;
+                    end
+                    always @(posedge clk_i) begin
+                        if (ex1_fire_o) begin
+                            base_r <= ex_instr_r[6:0] == 7'h13 && 1 == 2 ?
+                                {{(B-32){1'b0}}, ex_imm_r} : mem_base_w[1];
+                            base_ready_r <= mem_base_ready_w[0];
+                            select_r <= mem_select_w[1];
+                            tag_r <= execute1_source1_tag_i;
+                        end else if (mem_wait_w && !mem_hold_r)
+                            base_r <= selected_ready_w ? selected_w :
+                                capture_w ? capture_data_w : selected_w;
+                        else if (mem_hold_r && !held_ready_r && capture_w)
+                            base_r <= capture_data_w;
+                    end
+                end
+                begin : g_operand2
+                    reg [B-1:0] base_r;
+                    reg base_ready_r;
+                    reg [4:0] select_r;
+                    reg [T-1:0] tag_r;
+                    reg held_ready_r;
+                    wire [B-1:0] term_w [0:4];
+                    assign term_w[0] = {B{select_r[0]}} & base_r;
+                    assign term_w[1] = {B{select_r[1]}} & forward_data_w[1];
+                    assign term_w[2] = {B{select_r[2]}} & forward_data_w[2];
+                    assign term_w[3] = {B{select_r[3]}} & forward_data_w[3];
+                    assign term_w[4] = {B{select_r[4]}} & forward_data_w[4];
+                    wire [B-1:0] selected_w = term_w[0] | term_w[1] | term_w[2] |
+                        term_w[3] | term_w[4];
+                    wire selected_ready_w = (select_r[0] && base_ready_r) ||
+                        |(select_r[4:1] & forward_valid_w[4:1]);
+                    wire async_hit_w = async_forward_valid_i && async_forward_tag_i == tag_r;
+                    wire memwb_hit_w = memwb_valid_w[0] && memwb_tag_w[0] == tag_r;
+                    wire capture_w = async_hit_w || memwb_hit_w;
+                    wire [B-1:0] capture_data_w =
+                        ({B{async_hit_w}} & async_forward_data_i) |
+                        ({B{memwb_hit_w}} & memwb_data_w[0]);
+                    assign mem_data_w[2] = mem_hold_r ? base_r : selected_w;
+                    assign mem_ready_w[1] = mem_hold_r ? held_ready_r : selected_ready_w;
+                    always @(posedge clk_i or negedge rst_n_i) begin
+                        if (!rst_n_i)
+                            held_ready_r <= 1'b0;
+                        else if (mem_wait_w && !mem_hold_r)
+                            held_ready_r <= selected_ready_w || capture_w;
+                        else if (mem_hold_r && !held_ready_r && capture_w)
+                            held_ready_r <= 1'b1;
+                    end
+                    always @(posedge clk_i) begin
+                        if (ex1_fire_o) begin
+                            base_r <= ex_instr_r[6:0] == 7'h13 && 2 == 2 ?
+                                {{(B-32){1'b0}}, ex_imm_r} : mem_base_w[2];
+                            base_ready_r <= mem_base_ready_w[1];
+                            select_r <= mem_select_w[2];
+                            tag_r <= execute1_source2_tag_i;
+                        end else if (mem_wait_w && !mem_hold_r)
+                            base_r <= selected_ready_w ? selected_w :
+                                capture_w ? capture_data_w : selected_w;
+                        else if (mem_hold_r && !held_ready_r && capture_w)
+                            base_r <= capture_data_w;
+                    end
+                end
+                always @(posedge clk_i or negedge rst_n_i) begin
+                    if (!rst_n_i)
+                        hold_r <= 1'b0;
+                    else if (ex1_fire_o || mem_consume_w || mem_cancel_w)
+                        hold_r <= 1'b0;
+                    else if (mem_wait_w)
+                        hold_r <= 1'b1;
+                end
+                assign mem1_src1_o = operand1_w;
+                assign mem1_src2_o = operand2_w;
+                assign late_result_w = result_w;
+            end else begin : g_no_late
+                wire unused_late_w = ^{mem_select_w[1], mem_select_w[2],
+                    mem_base_w[1], mem_base_w[2], mem_base_ready_w,
+                    mem_data_w[1], mem_data_w[2], mem_hold_r};
+                assign mem_ready_w = 2'b11;
+                assign mem_data_w[1] = {B{1'b0}};
+                assign mem_data_w[2] = {B{1'b0}};
+                assign mem_hold_r = 1'b0;
+                assign mem1_compare_o = 3'd0;
+                assign mem1_src1_o = 32'd0;
+                assign mem1_src2_o = 32'd0;
+                assign late_result_w = 32'd0;
+            end
+            wire branch_w = mem_class_r == 1 || mem_class_r == 2;
+            wire csr_w = mem_class_r == 7 && !mem_exception_r;
+            wire ordinary_w = mem_class_r == 0 || branch_w || mem_exception_r;
+            wire memory_complete_w = mem_memory_r && lsu_mem_valid_i;
+            wire result_valid_w = mem_consume_w &&
+                (ordinary_w || memory_complete_w || (csr_w && csr_complete_valid_i));
+            wire branch_exception_w = branch_w && mem_late_r && mem_branch_exception_i;
+            wire result_exception_w = mem_exception_r || branch_exception_w ||
+                (memory_complete_w && lsu_mem_exception_i) ||
+                (csr_w && csr_complete_exception_i);
+            wire [3:0] result_cause_w = memory_complete_w ? lsu_mem_cause_i :
+                csr_w ? csr_complete_cause_i : mem_cause_r;
+            wire [31:0] result_tval_w = memory_complete_w ? lsu_mem_tval_i :
+                csr_w ? csr_complete_tval_i : mem_result_r;
+            wire [B-1:0] result_data_w = memory_complete_w ? lsu_mem_data_i :
+                csr_w ? csr_complete_data_i :
+                {{(B-32){1'b0}}, mem_late_r && !branch_w ? late_result_w : mem_result_r};
+            reg wb_valid_r;
+            reg [T-1:0] wb_tag_r;
+            reg [B-1:0] wb_data_r;
+            always @(posedge clk_i or negedge rst_n_i) begin
+                if (!rst_n_i)
+                    wb_valid_r <= 1'b0;
+                else if (mem_consume_w)
+                    wb_valid_r <= result_valid_w;
+                else
+                    wb_valid_r <= 1'b0;
             end
             always @(posedge clk_i) begin
-                if (stash_w) begin
-                    skid_tag_r <= stash_mem_w ? mem_tag_r : ex_tag_r;
-                    skid_data_r <= stash_mem_w ? mem_result_w : ex_result_w;
-                end
-                if (transfer_w) begin
-                    mem_tag_r <= ex_tag_r;
-                    mem_instr_r <= ex_instr_r;
-                    mem_imm_r <= ex_imm_r;
-                    mem_source1_tag_r <= ex_source1_tag_r;
-                    mem_source2_tag_r <= ex_source2_tag_r;
-                    mem_src1_r <= (ex_wait1_r && ex_hit1_w) ?
-                        ex_capture1_w : ex_src1_r;
-                    mem_src2_r <= (ex_wait2_r && ex_hit2_w) ?
-                        ex_capture2_w : ex_src2_r;
-                end else begin
-                    if (mem_wait1_r && mem_hit1_w)
-                        mem_src1_r <= mem_capture1_w;
-                    if (mem_wait2_r && mem_hit2_w)
-                        mem_src2_r <= mem_capture2_w;
+                if (mem_consume_w) begin
+                    wb_tag_r <= mem_tag_r;
+                    wb_data_r <= result_data_w;
                 end
             end
-            assign alu1_complete_valid_o = select_skid_w || select_mem_w || select_ex_w;
-            assign alu1_complete_tag_o = select_skid_w ? skid_tag_r :
-                select_mem_w ? mem_tag_r : ex_tag_r;
-            assign alu1_complete_data_o = {{(B-32){1'b0}},
-                select_skid_w ? skid_data_r : select_mem_w ? mem_result_w : ex_result_w};
-            assign alu1_complete_flags_o = 5'd0;
-            assign alu1_complete_exception_o = 1'd0;
-            assign alu1_complete_cause_o = 4'd0;
-            assign alu1_complete_tval_o = 32'd0;
-        end else begin : g_inactive1
-            assign alu1_complete_valid_o = 1'd0;
-            assign alu1_complete_tag_o = {T{1'b0}};
-            assign alu1_complete_data_o = {B{1'b0}};
-            assign alu1_complete_flags_o = 5'd0;
-            assign alu1_complete_exception_o = 1'd0;
-            assign alu1_complete_cause_o = 4'd0;
-            assign alu1_complete_tval_o = 32'd0;
-            assign execute1_ready_o = 1'b0;
-            assign debug_mem_valid_o[1] = 1'b0;
+            assign memwb_valid_w[1] = wb_valid_r;
+            assign memwb_tag_w[1] = wb_tag_r;
+            assign memwb_data_w[1] = wb_data_r;
+            assign exmem_valid_w[1] = mem_valid_r && !mem_late_r &&
+                (mem_class_r == 0 || branch_w ||
+                (mem_memory_r && mem_load_r && mem_early_r &&
+                early_resp_valid_i && early_resp_hit_i));
+            assign exmem_data_w[1] = mem_memory_r ?
+                {{(B-32){1'b0}}, early_resp_data_i} : {{(B-32){1'b0}}, mem_result_r};
+            assign mem1_valid_o = mem_valid_r;
+            assign mem1_tag_o = mem_tag_r;
+            assign mem1_class_o = mem_class_r;
+            assign mem1_load_o = mem_load_r;
+            assign mem1_memory_o = mem_memory_r;
+            assign mem1_late_o = mem_late_r;
+            assign mem1_branch_ready_o = mem_consume_w && branch_w && mem_late_r;
+            assign mem1_branch_target_o = mem_result_r;
+            assign pipeline1_complete_valid_o = result_valid_w;
+            assign pipeline1_complete_tag_o = mem_tag_r;
+            assign pipeline1_complete_data_o = result_data_w;
+            assign pipeline1_complete_exception_o = result_exception_w;
+            assign pipeline1_complete_cause_o = result_cause_w;
+            assign pipeline1_complete_tval_o = result_tval_w;
+        end else begin : g_no_pipe1
+            assign ex_block_w[1] = 1'b0;
+            assign mem_block_w[1] = 1'b0;
+            assign exmem_valid_w[1] = 1'b0;
+            assign exmem_data_w[1] = {B{1'b0}};
+            assign memwb_valid_w[1] = 1'b0;
+            assign memwb_tag_w[1] = {T{1'b0}};
+            assign memwb_data_w[1] = {B{1'b0}};
+            assign ex1_fire_o = 1'b0;
+            assign ex1_src1_o = {B{1'b0}};
+            assign ex1_src2_o = {B{1'b0}};
+            assign ex1_addr_o = {32{1'b0}};
+            assign ex1_compare_o = 3'd0;
+            assign mem1_compare_o = 3'd0;
+            assign mem1_valid_o = 1'b0;
+            assign mem1_tag_o = {T{1'b0}};
+            assign mem1_class_o = {3{1'b0}};
+            assign mem1_load_o = 1'b0;
+            assign mem1_memory_o = 1'b0;
+            assign mem1_late_o = 1'b0;
+            assign mem1_branch_ready_o = 1'b0;
+            assign mem1_src1_o = {32{1'b0}};
+            assign mem1_src2_o = {32{1'b0}};
+            assign mem1_branch_target_o = {32{1'b0}};
+            assign pipeline1_complete_valid_o = 1'b0;
+            assign pipeline1_complete_tag_o = {T{1'b0}};
+            assign pipeline1_complete_data_o = {B{1'b0}};
+            assign pipeline1_complete_exception_o = 1'b0;
+            assign pipeline1_complete_cause_o = {4{1'b0}};
+            assign pipeline1_complete_tval_o = {32{1'b0}};
         end
     endgenerate
-    /* verilator lint_off UNUSEDSIGNAL */
-    wire unused_w = ^{early_resp_valid_i, early_resp_tag_i, early_resp_hit_i,
-        early_resp_data_i, lsu_complete_device_i,
-        wb0_valid_i,
-        wb0_tag_i,
-        wb0_data_i,
-        wb1_valid_i,
-        wb1_tag_i,
-        wb1_data_i,
-        clk_i,
-        rst_n_i,
-        age_head_i,
-        cancel_valid_i,
-        cancel_tag_i,
-        execute0_valid_i,
-        execute0_tag_i,
-        execute0_pc_i,
-        execute0_instr_i,
-        execute0_src1_i,
-        execute0_src2_i,
-        execute0_imm_i,
-        execute0_late_i,
-        execute0_source1_tag_i,
-        execute0_source2_tag_i,
-        execute0_source1_wait_i,
-        execute0_source2_wait_i,
-        execute1_valid_i,
-        execute1_tag_i,
-        execute1_pc_i,
-        execute1_instr_i,
-        execute1_src1_i,
-        execute1_src2_i,
-        execute1_imm_i,
-        execute1_late_i,
-        execute1_source1_tag_i,
-        execute1_source2_tag_i,
-        execute1_source1_wait_i,
-        execute1_source2_wait_i,
-        alu0_complete_valid_i,
-        alu0_complete_ready_i,
-        alu0_complete_tag_i,
-        alu0_complete_data_i,
-        alu1_complete_valid_i,
-        alu1_complete_ready_i,
-        alu1_complete_tag_i,
-        alu1_complete_data_i,
-        branch_complete_valid_i,
-        branch_complete_ready_i,
-        branch_complete_tag_i,
-        branch_complete_data_i,
-        mul_complete_valid_i,
-        mul_complete_ready_i,
-        mul_complete_tag_i,
-        mul_complete_data_i,
-        div_complete_valid_i,
-        div_complete_ready_i,
-        div_complete_tag_i,
-        div_complete_data_i,
-        lsu_complete_valid_i,
-        lsu_complete_ready_i,
-        lsu_complete_tag_i,
-        lsu_complete_data_i,
-        csr_complete_valid_i,
-        csr_complete_ready_i,
-        csr_complete_tag_i,
-        csr_complete_data_i,
-        fp_resp_valid_i,
-        fp_resp_ready_i,
-        fp_resp_tag_i,
-        fp_resp_data_i};
-    /* verilator lint_on UNUSEDSIGNAL */
+    assign exmem1_forward_valid_o = exmem_valid_w[1];
+    assign exmem1_forward_data_o = exmem_data_w[1];
+    assign memwb1_forward_valid_o = memwb_valid_w[1];
+    assign memwb1_forward_tag_o = memwb_tag_w[1];
+    assign memwb1_forward_data_o = memwb_data_w[1];
+    wire unused_configuration_w = ^{
+        rst_n_i, age_head_i, cancel_valid_i,
+        cancel_tag_i, early_resp_valid_i, early_resp_hit_i,
+        early_resp_data_i, mul_forward_valid_i, mul_forward_data_i,
+        async_forward_valid_i, async_forward_tag_i, async_forward_data_i,
+        ex_branch_target_i, ex_branch_link_i, ex_branch_exception_i,
+        mem_branch_exception_i, lsu_mem_valid_i, lsu_mem_data_i,
+        lsu_mem_exception_i, lsu_mem_cause_i, lsu_mem_tval_i,
+        csr_complete_valid_i, csr_complete_data_i, csr_complete_exception_i,
+        csr_complete_cause_i, csr_complete_tval_i, execute0_valid_i,
+        execute0_tag_i, execute0_pc_i, execute0_instr_i,
+        execute0_class_i, execute0_imm_i, execute0_late_i,
+        execute0_load_i, execute0_store_i, execute0_early_i,
+        execute0_exception_i, execute0_cause_i, execute0_tval_i,
+        execute0_source1_data_i, execute0_source1_tag_i, execute0_source1_select_i,
+        execute0_source1_mem_select_i, execute0_source2_data_i, execute0_source2_tag_i,
+        execute0_source2_select_i, execute0_source2_mem_select_i, execute1_valid_i,
+        execute1_tag_i, execute1_pc_i, execute1_instr_i,
+        execute1_class_i, execute1_imm_i, execute1_late_i,
+        execute1_load_i, execute1_store_i, execute1_early_i,
+        execute1_exception_i, execute1_cause_i, execute1_tval_i,
+        execute1_source1_data_i, execute1_source1_tag_i, execute1_source1_select_i,
+        execute1_source1_mem_select_i, execute1_source2_data_i, execute1_source2_tag_i,
+        execute1_source2_select_i, execute1_source2_mem_select_i, execute0_source3_data_i,
+        execute0_source3_tag_i, execute0_source3_select_i};
 endmodule

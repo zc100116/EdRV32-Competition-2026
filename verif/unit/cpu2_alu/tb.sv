@@ -1,351 +1,482 @@
-// CV05 arithmetic/latency/cancel oracle drives only public interfaces.
+// CPU v2 R1 registered forwarding and load-wait oracle.
 module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
     localparam T=ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3;
     localparam B=FPU_FORMAT=="FD"?64:32;
-    reg clk_i=0;
-    reg rst_n_i=0;
-    always #5 clk_i=~clk_i;
-    reg [T-1:0] age=0;
-    reg cancel=0;
-    reg [T-1:0] cancel_tag=0;
-    reg [1:0] valid=0;
-    wire [1:0] ready;
-    reg [1:0][T-1:0] tag;
-    reg [1:0][31:0] instr;
-    reg [1:0][31:0] pc;
-    reg [1:0][31:0] a;
-    reg [1:0][31:0] b;
-    reg [1:0][31:0] imm;
-    reg [1:0] late=0;
-    reg [1:0][T-1:0] source1;
-    reg [1:0][T-1:0] source2;
-    reg [1:0] wait1=0;
-    reg [1:0] wait2=0;
-    wire [1:0] done;
-    reg [1:0] accept=3;
-    wire [1:0][T-1:0] done_tag;
-    wire [1:0][B-1:0] data;
-    wire [1:0][4:0] flags;
-    wire [1:0] exception;
-    wire [1:0][3:0] cause;
-    wire [1:0][31:0] tval;
-    reg other_done=0;
-    reg [T-1:0] other_tag=1;
-    reg [B-1:0] other_data=0;
-    reg load_done=0;
-    reg [T-1:0] load_tag=0;
-    reg [B-1:0] load_data=0;
-    // Model the registered issue ID/EX boundary at the public unit interface.
-    reg [1:0] entry_valid;
-    reg [1:0] entry_late;
-    reg [1:0] entry_wait1;
-    reg [1:0] entry_wait2;
-    reg [1:0][T-1:0] entry_tag;
-    reg [1:0][T-1:0] entry_source1;
-    reg [1:0][T-1:0] entry_source2;
-    reg [1:0][31:0] entry_pc;
-    reg [1:0][31:0] entry_instr;
-    reg [1:0][31:0] entry_a;
-    reg [1:0][31:0] entry_b;
-    reg [1:0][31:0] entry_imm;
-    always @(posedge clk_i or negedge rst_n_i) begin
-        if(!rst_n_i)entry_valid<=0;
-        else entry_valid<=valid;
-    end
-    always @(posedge clk_i)begin
-        entry_late<=late;
-        entry_wait1<=wait1;
-        entry_wait2<=wait2;
-        entry_tag<=tag;
-        entry_source1<=source1;
-        entry_source2<=source2;
-        entry_pc<=pc;
-        entry_instr<=instr;
-        entry_a<=a;
-        entry_b<=b;
-        entry_imm<=imm;
-    end
-    reg lsu_complete_device_i=0;
-    reg wb0_valid_i=0;
-    reg [T-1:0] wb0_tag_i=0;
-    reg [31:0] wb0_data_i=0;
-    reg wb1_valid_i=0;
-    reg [T-1:0] wb1_tag_i=0;
-    reg [31:0] wb1_data_i=0;
-    reg early_resp_valid_i=0;
-    reg [T-1:0] early_resp_tag_i=0;
-    reg early_resp_hit_i=0;
-    reg [31:0] early_resp_data_i=0;
-    edrv32_cpu2_alu #(.ISSUE_WIDTH(ISSUE_WIDTH),.FPU_FORMAT(FPU_FORMAT)) dut (
-        .lsu_complete_device_i(lsu_complete_device_i),
-        .early_resp_valid_i(early_resp_valid_i),
-        .early_resp_tag_i(early_resp_tag_i),
-        .early_resp_hit_i(early_resp_hit_i),
-        .early_resp_data_i(early_resp_data_i),
-        .wb0_valid_i(wb0_valid_i),
-        .wb0_tag_i(wb0_tag_i),
-        .wb0_data_i(wb0_data_i),
-        .wb1_valid_i(wb1_valid_i),
-        .wb1_tag_i(wb1_tag_i),
-        .wb1_data_i(wb1_data_i),
+    logic clk_i;
+    logic rst_n_i;
+    logic [T-1:0] age_head_i;
+    logic cancel_valid_i;
+    logic [T-1:0] cancel_tag_i;
+    wire pipeline_stall_o;
+    logic early_resp_valid_i;
+    logic early_resp_hit_i;
+    logic [32-1:0] early_resp_data_i;
+    logic mul_forward_valid_i;
+    logic [B-1:0] mul_forward_data_i;
+    logic async_forward_valid_i;
+    logic [T-1:0] async_forward_tag_i;
+    logic [B-1:0] async_forward_data_i;
+    logic [32-1:0] ex_branch_target_i;
+    logic [32-1:0] ex_branch_link_i;
+    logic ex_branch_exception_i;
+    logic mem_branch_exception_i;
+    logic lsu_mem_valid_i;
+    logic [B-1:0] lsu_mem_data_i;
+    logic lsu_mem_exception_i;
+    logic [4-1:0] lsu_mem_cause_i;
+    logic [32-1:0] lsu_mem_tval_i;
+    logic csr_complete_valid_i;
+    logic [B-1:0] csr_complete_data_i;
+    logic csr_complete_exception_i;
+    logic [4-1:0] csr_complete_cause_i;
+    logic [32-1:0] csr_complete_tval_i;
+    logic execute0_valid_i;
+    logic [T-1:0] execute0_tag_i;
+    logic [32-1:0] execute0_pc_i;
+    logic [32-1:0] execute0_instr_i;
+    logic [3-1:0] execute0_class_i;
+    logic [32-1:0] execute0_imm_i;
+    logic execute0_late_i;
+    logic execute0_load_i;
+    logic execute0_store_i;
+    logic execute0_early_i;
+    logic execute0_exception_i;
+    logic [4-1:0] execute0_cause_i;
+    logic [32-1:0] execute0_tval_i;
+    logic [B-1:0] execute0_source1_data_i;
+    logic [T-1:0] execute0_source1_tag_i;
+    logic [6-1:0] execute0_source1_select_i;
+    logic [5-1:0] execute0_source1_mem_select_i;
+    logic [B-1:0] execute0_source2_data_i;
+    logic [T-1:0] execute0_source2_tag_i;
+    logic [6-1:0] execute0_source2_select_i;
+    logic [5-1:0] execute0_source2_mem_select_i;
+    wire ex0_fire_o;
+    wire [B-1:0] ex0_src1_o;
+    wire [B-1:0] ex0_src2_o;
+    wire [32-1:0] ex0_addr_o;
+    wire [2:0] ex0_compare_o;
+    wire mem0_valid_o;
+    wire [T-1:0] mem0_tag_o;
+    wire [3-1:0] mem0_class_o;
+    wire mem0_load_o;
+    wire mem0_memory_o;
+    wire mem0_late_o;
+    wire mem0_branch_ready_o;
+    wire [32-1:0] mem0_src1_o;
+    wire [32-1:0] mem0_src2_o;
+    wire [32-1:0] mem0_branch_target_o;
+    wire [2:0] mem0_compare_o;
+    wire exmem0_forward_valid_o;
+    wire [B-1:0] exmem0_forward_data_o;
+    wire memwb0_forward_valid_o;
+    wire [T-1:0] memwb0_forward_tag_o;
+    wire [B-1:0] memwb0_forward_data_o;
+    wire pipeline0_complete_valid_o;
+    wire [T-1:0] pipeline0_complete_tag_o;
+    wire [B-1:0] pipeline0_complete_data_o;
+    wire pipeline0_complete_exception_o;
+    wire [4-1:0] pipeline0_complete_cause_o;
+    wire [32-1:0] pipeline0_complete_tval_o;
+    logic execute1_valid_i;
+    logic [T-1:0] execute1_tag_i;
+    logic [32-1:0] execute1_pc_i;
+    logic [32-1:0] execute1_instr_i;
+    logic [3-1:0] execute1_class_i;
+    logic [32-1:0] execute1_imm_i;
+    logic execute1_late_i;
+    logic execute1_load_i;
+    logic execute1_store_i;
+    logic execute1_early_i;
+    logic execute1_exception_i;
+    logic [4-1:0] execute1_cause_i;
+    logic [32-1:0] execute1_tval_i;
+    logic [B-1:0] execute1_source1_data_i;
+    logic [T-1:0] execute1_source1_tag_i;
+    logic [6-1:0] execute1_source1_select_i;
+    logic [5-1:0] execute1_source1_mem_select_i;
+    logic [B-1:0] execute1_source2_data_i;
+    logic [T-1:0] execute1_source2_tag_i;
+    logic [6-1:0] execute1_source2_select_i;
+    logic [5-1:0] execute1_source2_mem_select_i;
+    wire ex1_fire_o;
+    wire [B-1:0] ex1_src1_o;
+    wire [B-1:0] ex1_src2_o;
+    wire [32-1:0] ex1_addr_o;
+    wire [2:0] ex1_compare_o;
+    wire mem1_valid_o;
+    wire [T-1:0] mem1_tag_o;
+    wire [3-1:0] mem1_class_o;
+    wire mem1_load_o;
+    wire mem1_memory_o;
+    wire mem1_late_o;
+    wire mem1_branch_ready_o;
+    wire [32-1:0] mem1_src1_o;
+    wire [32-1:0] mem1_src2_o;
+    wire [32-1:0] mem1_branch_target_o;
+    wire [2:0] mem1_compare_o;
+    wire exmem1_forward_valid_o;
+    wire [B-1:0] exmem1_forward_data_o;
+    wire memwb1_forward_valid_o;
+    wire [T-1:0] memwb1_forward_tag_o;
+    wire [B-1:0] memwb1_forward_data_o;
+    wire pipeline1_complete_valid_o;
+    wire [T-1:0] pipeline1_complete_tag_o;
+    wire [B-1:0] pipeline1_complete_data_o;
+    wire pipeline1_complete_exception_o;
+    wire [4-1:0] pipeline1_complete_cause_o;
+    wire [32-1:0] pipeline1_complete_tval_o;
+    logic [B-1:0] execute0_source3_data_i;
+    logic [T-1:0] execute0_source3_tag_i;
+    logic [6-1:0] execute0_source3_select_i;
+    wire [B-1:0] ex0_src3_o;
+    initial clk_i=0;
+    always #5 clk_i <= ~clk_i;
+    edrv32_cpu2_alu #(.ISSUE_WIDTH(ISSUE_WIDTH), .FPU_FORMAT(FPU_FORMAT)) dut (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
-        .age_head_i(age),
-        .cancel_valid_i(cancel),
-        .cancel_tag_i(cancel_tag),
-        .execute0_valid_i(entry_valid[0]),
-        .execute0_ready_o(ready[0]),
-        .execute0_tag_i(entry_tag[0]),
-        .execute0_pc_i(entry_pc[0]),
-        .execute0_instr_i(entry_instr[0]),
-        .execute0_src1_i(entry_a[0]),
-        .execute0_src2_i(entry_b[0]),
-        .execute0_imm_i(entry_imm[0]),
-        .execute0_late_i(entry_late[0]),
-        .execute0_source1_tag_i(entry_source1[0]),
-        .execute0_source2_tag_i(entry_source2[0]),
-        .execute0_source1_wait_i(entry_wait1[0]),
-        .execute0_source2_wait_i(entry_wait2[0]),
-        .execute1_valid_i(entry_valid[1]),
-        .execute1_ready_o(ready[1]),
-        .execute1_tag_i(entry_tag[1]),
-        .execute1_pc_i(entry_pc[1]),
-        .execute1_instr_i(entry_instr[1]),
-        .execute1_src1_i(entry_a[1]),
-        .execute1_src2_i(entry_b[1]),
-        .execute1_imm_i(entry_imm[1]),
-        .execute1_late_i(entry_late[1]),
-        .execute1_source1_tag_i(entry_source1[1]),
-        .execute1_source2_tag_i(entry_source2[1]),
-        .execute1_source1_wait_i(entry_wait1[1]),
-        .execute1_source2_wait_i(entry_wait2[1]),
-        .alu0_complete_valid_i(done[0]),
-        .alu0_complete_ready_i(accept[0]),
-        .alu0_complete_tag_i(done_tag[0]),
-        .alu0_complete_data_i(data[0]),
-        .alu0_complete_valid_o(done[0]),
-        .alu0_complete_tag_o(done_tag[0]),
-        .alu0_complete_data_o(data[0]),
-        .alu0_complete_flags_o(flags[0]),
-        .alu0_complete_exception_o(exception[0]),
-        .alu0_complete_cause_o(cause[0]),
-        .alu0_complete_tval_o(tval[0]),
-        .alu1_complete_valid_i(done[1]),
-        .alu1_complete_ready_i(accept[1]),
-        .alu1_complete_tag_i(done_tag[1]),
-        .alu1_complete_data_i(data[1]),
-        .alu1_complete_valid_o(done[1]),
-        .alu1_complete_tag_o(done_tag[1]),
-        .alu1_complete_data_o(data[1]),
-        .alu1_complete_flags_o(flags[1]),
-        .alu1_complete_exception_o(exception[1]),
-        .alu1_complete_cause_o(cause[1]),
-        .alu1_complete_tval_o(tval[1]),
-        .branch_complete_valid_i(1'b0),
-        .branch_complete_ready_i(1'b0),
-        .branch_complete_tag_i({T{1'b0}}),
-        .branch_complete_data_i({B{1'b0}}),
-        .mul_complete_valid_i(other_done),
-        .mul_complete_ready_i(1'b1),
-        .mul_complete_tag_i(other_tag),
-        .mul_complete_data_i(other_data),
-        .div_complete_valid_i(1'b0),
-        .div_complete_ready_i(1'b0),
-        .div_complete_tag_i({T{1'b0}}),
-        .div_complete_data_i({B{1'b0}}),
-        .lsu_complete_valid_i(load_done),
-        .lsu_complete_ready_i(1'b1),
-        .lsu_complete_tag_i(load_tag),
-        .lsu_complete_data_i(load_data),
-        .csr_complete_valid_i(1'b0),
-        .csr_complete_ready_i(1'b0),
-        .csr_complete_tag_i({T{1'b0}}),
-        .csr_complete_data_i({B{1'b0}}),
-        .fp_resp_valid_i(1'b0),
-        .fp_resp_ready_i(1'b0),
-        .fp_resp_tag_i({T{1'b0}}),
-        .fp_resp_data_i({B{1'b0}}),
-        // I06 observation-only outputs.
-        .debug_mem_valid_o()
+        .age_head_i(age_head_i),
+        .cancel_valid_i(cancel_valid_i),
+        .cancel_tag_i(cancel_tag_i),
+        .pipeline_stall_o(pipeline_stall_o),
+        .early_resp_valid_i(early_resp_valid_i),
+        .early_resp_hit_i(early_resp_hit_i),
+        .early_resp_data_i(early_resp_data_i),
+        .mul_forward_valid_i(mul_forward_valid_i),
+        .mul_forward_data_i(mul_forward_data_i),
+        .async_forward_valid_i(async_forward_valid_i),
+        .async_forward_tag_i(async_forward_tag_i),
+        .async_forward_data_i(async_forward_data_i),
+        .ex_branch_target_i(ex_branch_target_i),
+        .ex_branch_link_i(ex_branch_link_i),
+        .ex_branch_exception_i(ex_branch_exception_i),
+        .mem_branch_exception_i(mem_branch_exception_i),
+        .lsu_mem_valid_i(lsu_mem_valid_i),
+        .lsu_mem_data_i(lsu_mem_data_i),
+        .lsu_mem_exception_i(lsu_mem_exception_i),
+        .lsu_mem_cause_i(lsu_mem_cause_i),
+        .lsu_mem_tval_i(lsu_mem_tval_i),
+        .csr_complete_valid_i(csr_complete_valid_i),
+        .csr_complete_data_i(csr_complete_data_i),
+        .csr_complete_exception_i(csr_complete_exception_i),
+        .csr_complete_cause_i(csr_complete_cause_i),
+        .csr_complete_tval_i(csr_complete_tval_i),
+        .execute0_valid_i(execute0_valid_i),
+        .execute0_tag_i(execute0_tag_i),
+        .execute0_pc_i(execute0_pc_i),
+        .execute0_instr_i(execute0_instr_i),
+        .execute0_class_i(execute0_class_i),
+        .execute0_imm_i(execute0_imm_i),
+        .execute0_late_i(execute0_late_i),
+        .execute0_load_i(execute0_load_i),
+        .execute0_store_i(execute0_store_i),
+        .execute0_early_i(execute0_early_i),
+        .execute0_exception_i(execute0_exception_i),
+        .execute0_cause_i(execute0_cause_i),
+        .execute0_tval_i(execute0_tval_i),
+        .execute0_source1_data_i(execute0_source1_data_i),
+        .execute0_source1_tag_i(execute0_source1_tag_i),
+        .execute0_source1_select_i(execute0_source1_select_i),
+        .execute0_source1_mem_select_i(execute0_source1_mem_select_i),
+        .execute0_source2_data_i(execute0_source2_data_i),
+        .execute0_source2_tag_i(execute0_source2_tag_i),
+        .execute0_source2_select_i(execute0_source2_select_i),
+        .execute0_source2_mem_select_i(execute0_source2_mem_select_i),
+        .ex0_fire_o(ex0_fire_o),
+        .ex0_src1_o(ex0_src1_o),
+        .ex0_src2_o(ex0_src2_o),
+        .ex0_addr_o(ex0_addr_o),
+        .ex0_compare_o(ex0_compare_o),
+        .mem0_valid_o(mem0_valid_o),
+        .mem0_tag_o(mem0_tag_o),
+        .mem0_class_o(mem0_class_o),
+        .mem0_load_o(mem0_load_o),
+        .mem0_memory_o(mem0_memory_o),
+        .mem0_late_o(mem0_late_o),
+        .mem0_branch_ready_o(mem0_branch_ready_o),
+        .mem0_src1_o(mem0_src1_o),
+        .mem0_src2_o(mem0_src2_o),
+        .mem0_branch_target_o(mem0_branch_target_o),
+        .mem0_compare_o(mem0_compare_o),
+        .exmem0_forward_valid_o(exmem0_forward_valid_o),
+        .exmem0_forward_data_o(exmem0_forward_data_o),
+        .memwb0_forward_valid_o(memwb0_forward_valid_o),
+        .memwb0_forward_tag_o(memwb0_forward_tag_o),
+        .memwb0_forward_data_o(memwb0_forward_data_o),
+        .pipeline0_complete_valid_o(pipeline0_complete_valid_o),
+        .pipeline0_complete_tag_o(pipeline0_complete_tag_o),
+        .pipeline0_complete_data_o(pipeline0_complete_data_o),
+        .pipeline0_complete_exception_o(pipeline0_complete_exception_o),
+        .pipeline0_complete_cause_o(pipeline0_complete_cause_o),
+        .pipeline0_complete_tval_o(pipeline0_complete_tval_o),
+        .execute1_valid_i(execute1_valid_i),
+        .execute1_tag_i(execute1_tag_i),
+        .execute1_pc_i(execute1_pc_i),
+        .execute1_instr_i(execute1_instr_i),
+        .execute1_class_i(execute1_class_i),
+        .execute1_imm_i(execute1_imm_i),
+        .execute1_late_i(execute1_late_i),
+        .execute1_load_i(execute1_load_i),
+        .execute1_store_i(execute1_store_i),
+        .execute1_early_i(execute1_early_i),
+        .execute1_exception_i(execute1_exception_i),
+        .execute1_cause_i(execute1_cause_i),
+        .execute1_tval_i(execute1_tval_i),
+        .execute1_source1_data_i(execute1_source1_data_i),
+        .execute1_source1_tag_i(execute1_source1_tag_i),
+        .execute1_source1_select_i(execute1_source1_select_i),
+        .execute1_source1_mem_select_i(execute1_source1_mem_select_i),
+        .execute1_source2_data_i(execute1_source2_data_i),
+        .execute1_source2_tag_i(execute1_source2_tag_i),
+        .execute1_source2_select_i(execute1_source2_select_i),
+        .execute1_source2_mem_select_i(execute1_source2_mem_select_i),
+        .ex1_fire_o(ex1_fire_o),
+        .ex1_src1_o(ex1_src1_o),
+        .ex1_src2_o(ex1_src2_o),
+        .ex1_addr_o(ex1_addr_o),
+        .ex1_compare_o(ex1_compare_o),
+        .mem1_valid_o(mem1_valid_o),
+        .mem1_tag_o(mem1_tag_o),
+        .mem1_class_o(mem1_class_o),
+        .mem1_load_o(mem1_load_o),
+        .mem1_memory_o(mem1_memory_o),
+        .mem1_late_o(mem1_late_o),
+        .mem1_branch_ready_o(mem1_branch_ready_o),
+        .mem1_src1_o(mem1_src1_o),
+        .mem1_src2_o(mem1_src2_o),
+        .mem1_branch_target_o(mem1_branch_target_o),
+        .mem1_compare_o(mem1_compare_o),
+        .exmem1_forward_valid_o(exmem1_forward_valid_o),
+        .exmem1_forward_data_o(exmem1_forward_data_o),
+        .memwb1_forward_valid_o(memwb1_forward_valid_o),
+        .memwb1_forward_tag_o(memwb1_forward_tag_o),
+        .memwb1_forward_data_o(memwb1_forward_data_o),
+        .pipeline1_complete_valid_o(pipeline1_complete_valid_o),
+        .pipeline1_complete_tag_o(pipeline1_complete_tag_o),
+        .pipeline1_complete_data_o(pipeline1_complete_data_o),
+        .pipeline1_complete_exception_o(pipeline1_complete_exception_o),
+        .pipeline1_complete_cause_o(pipeline1_complete_cause_o),
+        .pipeline1_complete_tval_o(pipeline1_complete_tval_o),
+        .execute0_source3_data_i(execute0_source3_data_i),
+        .execute0_source3_tag_i(execute0_source3_tag_i),
+        .execute0_source3_select_i(execute0_source3_select_i),
+        .ex0_src3_o(ex0_src3_o)
     );
-    task tick; @(posedge clk_i); #1; endtask
-    function [31:0] op(input integer f7,input integer f3,input bit immediate_op);
-        op=(32'(f7)<<25)|(32'(f3)<<12)|(immediate_op?32'h13:32'h33);
-    endfunction
-    task check(input integer p,input [31:0] expected,input [T-1:0] expected_tag);
-        #1;
-        if(!done[p] || data[p]!==B'(expected) || done_tag[p]!==expected_tag ||
-            flags[p]!==0 || exception[p]!==0 || cause[p]!==0 || tval[p]!==0)
-            $fatal(1,"ALU pipe%0d expected tag%0d data%h got valid%b tag%0d data%h time%0t",
-                p,expected_tag,expected,done[p],done_tag[p],data[p],$time);
+    wire unused_outputs = ^{pipeline_stall_o, ex0_fire_o, ex0_src1_o, ex0_src2_o, ex0_addr_o, ex0_compare_o, mem0_valid_o, mem0_tag_o, mem0_class_o, mem0_load_o, mem0_memory_o, mem0_late_o, mem0_branch_ready_o, mem0_src1_o, mem0_src2_o, mem0_branch_target_o, mem0_compare_o, exmem0_forward_valid_o, exmem0_forward_data_o, memwb0_forward_valid_o, memwb0_forward_tag_o, memwb0_forward_data_o, pipeline0_complete_valid_o, pipeline0_complete_tag_o, pipeline0_complete_data_o, pipeline0_complete_exception_o, pipeline0_complete_cause_o, pipeline0_complete_tval_o, ex1_fire_o, ex1_src1_o, ex1_src2_o, ex1_addr_o, ex1_compare_o, mem1_valid_o, mem1_tag_o, mem1_class_o, mem1_load_o, mem1_memory_o, mem1_late_o, mem1_branch_ready_o, mem1_src1_o, mem1_src2_o, mem1_branch_target_o, mem1_compare_o, exmem1_forward_valid_o, exmem1_forward_data_o, memwb1_forward_valid_o, memwb1_forward_tag_o, memwb1_forward_data_o, pipeline1_complete_valid_o, pipeline1_complete_tag_o, pipeline1_complete_data_o, pipeline1_complete_exception_o, pipeline1_complete_cause_o, pipeline1_complete_tval_o, ex0_src3_o};
+    task tick;
+        @(posedge clk_i); #1;
     endtask
-    task arithmetic(input integer p,input [31:0] code,input [31:0] x,input [31:0] y,
-                    input [31:0] immediate_value,input [31:0] expected);
+    task idle;
         @(negedge clk_i);
-        if(!ready[p]) $fatal(1,"unexpected full pipe%0d",p);
-        if(p==0)begin
-            valid[0]=1;instr[0]=code;a[0]=x;b[0]=y;imm[0]=immediate_value;tag[0]=0;
-        end else begin
-            valid[1]=1;instr[1]=code;a[1]=x;b[1]=y;imm[1]=immediate_value;tag[1]=0;
-        end
-        tick();valid[p]=0;check(p,expected,0);
-        tick();if(done[p]) $fatal(1,"duplicate completion");
+        execute0_valid_i=0; execute1_valid_i=0;
+        async_forward_valid_i=0; lsu_mem_valid_i=0;
     endtask
-    task late_arithmetic(input integer p,input [31:0] code,input [31:0] x,
-        input [31:0] y,input [31:0] immediate_value,input [31:0] expected,input integer mask);
+    task arithmetic(input [31:0] instruction, input [31:0] a, input [31:0] b,
+        input [31:0] immediate, input [31:0] pc, input [31:0] expected, input late);
         @(negedge clk_i);
-        valid[p]=1;late[p]=1;wait1[p]=1'(mask&1);wait2[p]=1'((mask>>1)&1);
-        instr[p]=code;a[p]=(mask&1)!=0?0:x;b[p]=(mask&2)!=0?0:y;imm[p]=immediate_value;
-        tag[p]=2;source1[p]=0;source2[p]=1;
-        tick();valid[p]=0;
-        if(done[p])$fatal(1,"late opcode completed in EX");
-        load_done=(mask&1)!=0;load_tag=0;load_data=B'(x);
-        other_done=(mask&2)!=0;other_tag=1;other_data=B'(y);
-        tick();load_done=0;other_done=0;check(p,expected,2);
-        tick();late[p]=0;wait1[p]=0;wait2[p]=0;
-        if(done[p])$fatal(1,"late opcode completed twice");
+        execute0_valid_i=1; execute0_tag_i=1; execute0_class_i=0;
+        execute0_load_i=0; execute0_store_i=0; execute0_early_i=0;
+        execute0_late_i=late; execute0_instr_i=instruction;
+        execute0_imm_i=immediate; execute0_pc_i=pc;
+        execute0_source1_select_i=1; execute0_source2_select_i=1;
+        execute0_source1_mem_select_i=1; execute0_source2_mem_select_i=1;
+        execute0_source1_data_i=B'(a); execute0_source2_data_i=B'(b);
+        tick();
+        if (!pipeline0_complete_valid_o || pipeline0_complete_data_o!=B'(expected))
+            $fatal(1,"ALU instr=%h a=%h b=%h late=%b expected=%h actual=%h",
+                instruction,a,b,late,expected,pipeline0_complete_data_o);
+        idle(); tick();
     endtask
-    reg [31:0] x,y,expected;
-    integer f;
     initial begin
-        for(integer p=0;p<2;p++) begin
-            tag[p]=0;instr[p]=0;pc[p]=32'h100; a[p]=0;b[p]=0;imm[p]=0;
-            source1[p]=0;source2[p]=0;
+        rst_n_i='0;
+        age_head_i='0;
+        cancel_valid_i='0;
+        cancel_tag_i='0;
+        early_resp_valid_i='0;
+        early_resp_hit_i='0;
+        early_resp_data_i='0;
+        mul_forward_valid_i='0;
+        mul_forward_data_i='0;
+        async_forward_valid_i='0;
+        async_forward_tag_i='0;
+        async_forward_data_i='0;
+        ex_branch_target_i='0;
+        ex_branch_link_i='0;
+        ex_branch_exception_i='0;
+        mem_branch_exception_i='0;
+        lsu_mem_valid_i='0;
+        lsu_mem_data_i='0;
+        lsu_mem_exception_i='0;
+        lsu_mem_cause_i='0;
+        lsu_mem_tval_i='0;
+        csr_complete_valid_i='0;
+        csr_complete_data_i='0;
+        csr_complete_exception_i='0;
+        csr_complete_cause_i='0;
+        csr_complete_tval_i='0;
+        execute0_valid_i='0;
+        execute0_tag_i='0;
+        execute0_pc_i='0;
+        execute0_instr_i='0;
+        execute0_class_i='0;
+        execute0_imm_i='0;
+        execute0_late_i='0;
+        execute0_load_i='0;
+        execute0_store_i='0;
+        execute0_early_i='0;
+        execute0_exception_i='0;
+        execute0_cause_i='0;
+        execute0_tval_i='0;
+        execute0_source1_data_i='0;
+        execute0_source1_tag_i='0;
+        execute0_source1_select_i='0;
+        execute0_source1_mem_select_i='0;
+        execute0_source2_data_i='0;
+        execute0_source2_tag_i='0;
+        execute0_source2_select_i='0;
+        execute0_source2_mem_select_i='0;
+        execute1_valid_i='0;
+        execute1_tag_i='0;
+        execute1_pc_i='0;
+        execute1_instr_i='0;
+        execute1_class_i='0;
+        execute1_imm_i='0;
+        execute1_late_i='0;
+        execute1_load_i='0;
+        execute1_store_i='0;
+        execute1_early_i='0;
+        execute1_exception_i='0;
+        execute1_cause_i='0;
+        execute1_tval_i='0;
+        execute1_source1_data_i='0;
+        execute1_source1_tag_i='0;
+        execute1_source1_select_i='0;
+        execute1_source1_mem_select_i='0;
+        execute1_source2_data_i='0;
+        execute1_source2_tag_i='0;
+        execute1_source2_select_i='0;
+        execute1_source2_mem_select_i='0;
+        execute0_source3_data_i='0;
+        execute0_source3_tag_i='0;
+        execute0_source3_select_i='0;
+        execute0_source1_select_i=1; execute0_source2_select_i=1;
+        execute1_source1_select_i=1; execute1_source2_select_i=1;
+        execute0_source3_select_i=1;
+        execute0_source1_mem_select_i=1; execute0_source2_mem_select_i=1;
+        execute1_source1_mem_select_i=1; execute1_source2_mem_select_i=1;
+        repeat (2) tick();
+        @(negedge clk_i); rst_n_i=1;
+        // Early ADD with no pending source.
+        execute0_valid_i=1; execute0_tag_i=1; execute0_instr_i=32'h002081b3;
+        execute0_source1_data_i=7; execute0_source2_data_i=11;
+        tick();
+        if (!pipeline0_complete_valid_o || pipeline0_complete_data_o!=18)
+            $fatal(1,"early ADD result %h",pipeline0_complete_data_o);
+        // Next instruction selects the registered EX/MEM source.
+        @(negedge clk_i); execute0_tag_i=2;
+        execute0_source1_select_i=2; execute0_source1_tag_i=1;
+        execute0_source2_data_i=5;
+        tick();
+        if (!pipeline0_complete_valid_o || pipeline0_complete_data_o!=23)
+            $fatal(1,"EX/MEM forwarding result %h",pipeline0_complete_data_o);
+        idle(); tick(); tick();
+        if (memwb0_forward_valid_o)
+            $fatal(1,"MEM/WB valid must be a pulse");
+        // Qualified short load misses: its consumer waits in EX.
+        @(negedge clk_i); execute0_valid_i=1; execute0_tag_i=3;
+        execute0_class_i=5; execute0_load_i=1; execute0_early_i=1;
+        execute0_instr_i=32'h00002183;
+        execute0_source1_select_i=1; execute0_source1_data_i=256;
+        tick();
+        @(negedge clk_i); execute0_tag_i=4; execute0_class_i=0;
+        execute0_load_i=0; execute0_early_i=0; execute0_instr_i=32'h002081b3;
+        execute0_source1_select_i=2; execute0_source1_tag_i=3;
+        execute0_source2_data_i=9;
+        #1; if (!pipeline_stall_o || ex0_fire_o) $fatal(1,"missing EX wait");
+        tick();
+        @(negedge clk_i); execute0_source2_data_i=99;
+        async_forward_valid_i=1; async_forward_tag_i=3; async_forward_data_i=31;
+        #1; if (!pipeline_stall_o) $fatal(1,"capture bypassed wait register");
+        tick();
+        if (pipeline_stall_o || !ex0_fire_o || ex0_src2_o!=9)
+            $fatal(1,"EX capture or operand hold failed");
+        @(negedge clk_i); async_forward_valid_i=0;
+        tick();
+        if (!pipeline0_complete_valid_o || pipeline0_complete_data_o!=40)
+            $fatal(1,"EX resumed result %h",pipeline0_complete_data_o);
+        idle(); tick();
+        // Early-query failure then normal MEM hit arrives via MEM/WB0.
+        @(negedge clk_i); execute0_valid_i=1; execute0_tag_i=5;
+        execute0_class_i=5; execute0_load_i=1; execute0_early_i=1;
+        execute0_instr_i=32'h00002183; execute0_source1_select_i=1;
+        tick();
+        @(negedge clk_i); execute0_tag_i=6; execute0_class_i=0;
+        execute0_load_i=0; execute0_early_i=0; execute0_instr_i=32'h002081b3;
+        execute0_source1_select_i=2; execute0_source1_tag_i=5;
+        execute0_source2_data_i=2; lsu_mem_valid_i=1; lsu_mem_data_i=53;
+        tick();
+        @(negedge clk_i); lsu_mem_valid_i=0;
+        tick();
+        if (pipeline_stall_o) $fatal(1,"normal hit not captured");
+        tick();
+        if (!pipeline0_complete_valid_o || pipeline0_complete_data_o!=55)
+            $fatal(1,"normal hit resumed result %h",pipeline0_complete_data_o);
+        idle(); tick();
+        if (ISSUE_WIDTH==2) begin
+            // A same-group ordinary load feeds a late ALU in MEM.
+            @(negedge clk_i); execute0_valid_i=1; execute0_tag_i=1;
+            execute0_class_i=5; execute0_load_i=1; execute0_instr_i=32'h00002183;
+            execute0_source1_select_i=1;
+            execute1_valid_i=1; execute1_tag_i=2; execute1_late_i=1;
+            execute1_instr_i=32'h002081b3;
+            execute1_source1_tag_i=1; execute1_source1_mem_select_i=8;
+            execute1_source2_data_i=4;
+            tick();
+            idle(); tick();
+            if (!pipeline_stall_o || pipeline1_complete_valid_o)
+                $fatal(1,"missing late MEM wait");
+            @(negedge clk_i); async_forward_valid_i=1;
+            async_forward_tag_i=1; async_forward_data_i=67;
+            #1; if (!pipeline_stall_o) $fatal(1,"late capture bypass");
+            tick();
+            if (pipeline_stall_o || !pipeline1_complete_valid_o ||
+                pipeline1_complete_data_o!=71)
+                $fatal(1,"late resumed result %h",pipeline1_complete_data_o);
+            idle(); tick();
         end
-        tick();rst_n_i=1; tick();
-        for(integer p=0;p<ISSUE_WIDTH;p++) begin
-            arithmetic(p,op('h10,2,0),32'h80000001,7,0,9);
-            arithmetic(p,op('h10,4,0),32'h80000001,7,0,11);
-            arithmetic(p,op('h10,6,0),32'h80000001,7,0,15);
-            arithmetic(p,32'h37,0,0,32'h12345000,32'h12345000);
-            arithmetic(p,32'h17,0,0,32'h12345000,32'h12345100);
-            for(integer n=0;n<300;n++) begin
-                x=$random;y=$random;f=n%8;
-                case(f)
-                    0: expected=x+y;
-                    1: expected=x<<y[4:0];
-                    2: expected=32'($signed(x)<$signed(y));
-                    3: expected=32'(x<y);
-                    4: expected=x^y;
-                    5: expected=x>>y[4:0];
-                    6: expected=x|y;
-                    7: expected=x&y;
-                    default: expected=0;
-                endcase
-                arithmetic(p,op(0,f,0),x,y,0,expected);
-                if(f==0) arithmetic(p,op('h20,0,0),x,y,0,x-y);
-                if(f==5) arithmetic(p,op('h20,5,0),x,y,0,$signed(x)>>>y[4:0]);
-            end
+        arithmetic(32'h402081b3,3,5,0,0,32'hfffffffe,0);
+        arithmetic(32'h002091b3,32'h80000001,1,0,0,2,0);
+        arithmetic(32'h0020d1b3,32'h80000001,1,0,0,32'h40000000,0);
+        arithmetic(32'h4020d1b3,32'h80000001,1,0,0,32'hc0000000,0);
+        arithmetic(32'h0020a1b3,32'h80000000,1,0,0,1,0);
+        arithmetic(32'h0020a1b3,32'h7fffffff,32'hffffffff,0,0,0,0);
+        arithmetic(32'h0020b1b3,32'hffffffff,1,0,0,0,0);
+        arithmetic(32'h0020b1b3,0,32'hffffffff,0,0,1,0);
+        arithmetic(32'h0020c1b3,32'hf0f00ff0,32'h00ff0f0f,0,0,32'hf00f00ff,0);
+        arithmetic(32'h0020e1b3,32'hf0f00ff0,32'h00ff0f0f,0,0,32'hf0ff0fff,0);
+        arithmetic(32'h0020f1b3,32'hf0f00ff0,32'h00ff0f0f,0,0,32'h00f00f00,0);
+        arithmetic(32'h2020a1b3,3,5,0,0,11,0);
+        arithmetic(32'h2020c1b3,3,5,0,0,17,0);
+        arithmetic(32'h2020e1b3,3,5,0,0,29,0);
+        arithmetic(32'h0000b197,3,5,32'hb000,32'h1000,32'hc000,0);
+        arithmetic(32'h0000d1b7,3,5,32'hd000,32'h1000,32'hd000,0);
+        if (ISSUE_WIDTH==2) begin
+            arithmetic(32'h402081b3,3,5,0,0,32'hfffffffe,1);
+            arithmetic(32'h0020a1b3,32'h80000000,1,0,0,1,1);
+            arithmetic(32'h0020b1b3,0,32'hffffffff,0,0,1,1);
+            arithmetic(32'h2020e1b3,3,5,0,0,29,1);
+            arithmetic(32'h0020c1b3,32'hf0f00ff0,32'h00ff0f0f,0,0,32'hf00f00ff,1);
+            arithmetic(32'hfff08193,3,5,32'hffffffff,0,2,1);
         end
-        if(ISSUE_WIDTH==2) begin
-            for(integer p=0;p<2;p++)begin
-                for(integer mask=1;mask<4;mask++)begin
-                    for(integer function_code=0;function_code<8;function_code++)begin
-                        if(function_code!=1 && function_code!=5)begin
-                            x=32'h80000001;y=3;
-                            case(function_code)
-                                0:expected=x+y;
-                                2:expected=32'($signed(x)<$signed(y));
-                                3:expected=32'(x<y);
-                                4:expected=x^y;
-                                6:expected=x|y;
-                                7:expected=x&y;
-                                default:expected=0;
-                            endcase
-                            late_arithmetic(p,op(0,function_code,0),x,y,0,expected,mask);
-                            late_arithmetic(p,op(0,function_code,1),x,y,y,expected,1);
-                        end
-                    end
-                    late_arithmetic(p,op('h20,0,0),32'h80000001,3,0,32'h7ffffffe,mask);
-                    late_arithmetic(p,op('h10,2,0),32'h80000001,3,0,5,mask);
-                    late_arithmetic(p,op('h10,4,0),32'h80000001,3,0,7,mask);
-                    late_arithmetic(p,op('h10,6,0),32'h80000001,3,0,11,mask);
-                end
-            end
-            // The LSU's captured early hit alone releases a waiting operand.
-            @(negedge clk_i);valid=1;late=1;wait1=1;wait2=0;
-            tag[0]=2;instr[0]=op(0,0,0);source1[0]=1;a[0]=0;b[0]=9;
-            tick();valid=0;tick();
-            early_resp_valid_i=1;early_resp_hit_i=0;early_resp_tag_i=1;
-            early_resp_data_i=33;tick();
-            if(done[0])$fatal(1,"failed early query released ALU source");
-            early_resp_hit_i=1;#1;check(0,42,2);tick();
-            early_resp_valid_i=0;early_resp_hit_i=0;late=0;wait1=0;
-            // BE1: ready MEM replacement reuses EX skid, preserving its locked output.
-            for (int canceled=0;canceled<2;canceled++) begin
-                @(negedge clk_i);valid=1;late=1;wait1=1;wait2=0;
-                tag[0]=2;source1[0]=1;instr[0]=op(0,0,0);a[0]=0;b[0]=9;
-                tick();
-                @(negedge clk_i);tag[0]=3;source1[0]=4;accept[0]=0;tick();
-                @(negedge clk_i);valid=0;
-                early_resp_valid_i=1;early_resp_hit_i=1;early_resp_tag_i=1;
-                early_resp_data_i=33;#1;
-                if(!ready[0])$fatal(1,"registered ready MEM could not be replaced");
-                check(0,42,2);tick();valid=0;
-                early_resp_valid_i=0;early_resp_hit_i=0;check(0,42,2);
-                @(negedge clk_i);early_resp_valid_i=1;early_resp_hit_i=1;
-                early_resp_tag_i=4;early_resp_data_i=50;tick();
-                early_resp_valid_i=0;early_resp_hit_i=0;
-                if(canceled!=0)begin cancel=1;cancel_tag=3;tick();cancel=0;end
-                repeat(3)begin check(0,42,2);tick();end
-                accept[0]=1;tick();
-                if(canceled==0)begin check(0,59,3);tick();end
-                if(done[0])$fatal(1,"MEM replacement duplicate or canceled result");
-                late=0;wait1=0;
-            end
-            // Same-group early ALU -> late ALU: operands capture at the intervening edge.
-            @(negedge clk_i);valid=3;late=2;wait1=2;
-            tag[0]=0;tag[1]=1;instr[0]=op(0,0,0);instr[1]=op(0,0,0);
-            a[0]=7;b[0]=6;a[1]=0;b[1]=3;source1[1]=0;
-            tick();valid=0;check(0,13,0);if(done[1])$fatal(1,"late completed early");
-            tick();check(1,16,1);tick();late=0;wait1=0;
-            // Failed early load waits for the real accepted completion, without reissue.
-            @(negedge clk_i);valid=1;late=1;wait1=1;
-            tag[0]=2;instr[0]=op(0,0,0);source1[0]=1;a[0]=0;b[0]=9;
-            tick();valid=0;tick();
-            repeat(4) begin if(done[0])$fatal(1,"used incomplete load");tick();end
-            load_done=1;load_tag=1;load_data=B'(33);tick();load_done=0;check(0,42,2);
-            accept[0]=0; tick();check(0,42,2);tick();check(0,42,2);
-            accept[0]=1;tick();if(done[0])$fatal(1,"late duplicate");
-            late=0;wait1=0;
-            // Device preparation carries no result; retirement's tagged WB releases the waiter.
-            @(negedge clk_i);valid=1;late=1;wait1=1;tag[0]=2;
-            instr[0]=op(0,0,0);source1[0]=1;a[0]=0;b[0]=9;
-            tick();valid=0;tick();
-            load_done=1;load_tag=1;load_data=B'(32'hbad);lsu_complete_device_i=1;
-            tick();load_done=0;lsu_complete_device_i=0;
-            if(done[0])$fatal(1,"device preparation used as load data");
-            tick();if(done[0])$fatal(1,"device waiter completed before WB");
-            wb0_valid_i=1;wb0_tag_i=1;wb0_data_i=33;tick();wb0_valid_i=0;
-            check(0,42,2);tick();late=0;wait1=0;
-            // An unrelated suffix cancel must not consult an invalid stale output-lock tag.
-            // A blocked older MEM result becomes ready after a younger EX response was exposed.
-            age=3;@(negedge clk_i);valid=1;late=1;wait1=1;
-            tag[0]=0;instr[0]=op(0,0,0);source1[0]=3;a[0]=0;b[0]=10;
-            tick();valid=0;tick();
-            @(negedge clk_i);valid=1;late=0;wait1=0;
-            tag[0]=1;a[0]=5;b[0]=6;accept[0]=0;
-            tick();valid=0;check(0,11,1);
-            cancel=1;cancel_tag=2;load_done=1;load_tag=3;load_data=B'(7);
-            tick();cancel=0;load_done=0;check(0,11,1);
-            tick();check(0,11,1);accept[0]=1;
-            tick();check(0,17,0);tick();
-            // I06: cancel a newly ready MEM result before it acquires a lock.
-            age=0; @(negedge clk_i);valid=1;late=1;wait1=1;wait2=0;
-            tag[0]=2;source1[0]=0;instr[0]=op(0,0,0);a[0]=0;b[0]=1;
-            tick();valid=0;tick();
-            wb0_valid_i=1;wb0_tag_i=0;wb0_data_i=7;tick();wb0_valid_i=0;
-            accept[0]=0;cancel=1;cancel_tag=2;tick();cancel=0;
-            late=0;wait1=0;accept[0]=1;
-            arithmetic(0,op(0,0,0),9,8,0,17);
-        end
-        // Inclusive cancellation at a wrapped head leaves no old result after tag reuse.
-        @(negedge clk_i);age=T'(-1);tag[0]=0;valid=1;instr[0]=op(0,0,0);a[0]=1;b[0]=2;
-        accept[0]=0;tick();valid=0;check(0,3,0);
-        cancel=1;cancel_tag=0;tick();cancel=0;
-        if(done[0])$fatal(1,"canceled instance remained visible");
-        accept[0]=1;arithmetic(0,op(0,0,0),9,8,0,17);
-        $display("PASS CV05 ALU ISSUE_WIDTH=%0d FPU_FORMAT=%s",ISSUE_WIDTH,FPU_FORMAT);
+        // Cancellation releases a blocked consumer without completing it.
+        @(negedge clk_i); execute0_valid_i=1; execute0_tag_i=3;
+        execute0_class_i=0; execute0_load_i=0; execute0_source1_select_i=32;
+        tick();
+        @(negedge clk_i); cancel_valid_i=1; cancel_tag_i=3;
+        #1; if (pipeline_stall_o || ex0_fire_o) $fatal(1,"cancel blocked EX");
+        tick();
+        if (pipeline0_complete_valid_o) $fatal(1,"canceled completion");
+        $display("PASS CPU2 ALU width=%0d format=%h",ISSUE_WIDTH,FPU_FORMAT);
         $finish;
     end
 endmodule
