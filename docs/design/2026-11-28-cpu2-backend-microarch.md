@@ -164,6 +164,8 @@ EX 入口每个操作数是"ID 读出值 + 上表前三类源"的独热选择：
 
 参考模型配置 = 现有 C07/BE1 参考点 + 上述两项选定值。
 
+3. **early 结果单项保留 — 已定（R1 实测）**：视觉 W2 中 EX 等待 667961 操作数拍几乎全部来自"early 失败→EX 停 2 拍→下一条 early 查询脉冲过期"的自维持链。D$ 保留唯一一项最新 early 读出（字 32 + 路命中 2 + held 1 = 35 FF），沿用现有 early 元数据；同组阵列写或同字 pending store 冲突清除。规格 5.2 同步修订。
+
 ## 10. 逐模块预算（验收条件）
 
 测量：`python3 verif/block/cpu2_core/perf/measure_backend.py <1|2> --hierarchy`（Yosys LUT6 代理，含 LUTRAM），FPU NONE。级数用同一脚本的最差路径表。
