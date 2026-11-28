@@ -146,7 +146,7 @@ module tb;
         .ib_head1_sid_o(ib_head1_sid_o),
         .ib_count_o(ib_count_o)
     );
-    always #5 clk_i = ~clk_i;
+    always #5 clk_i <= ~clk_i;
     task tick; begin @(posedge clk_i); #1; @(negedge clk_i); end endtask
     task reserve; begin reserve_valid_i=1;tick();reserve_valid_i=0;end endtask
     task payload;
@@ -157,8 +157,113 @@ module tb;
             fetch_push1_predict_target_i=32'h80000200;
             fetch_push0_predict_taken_i=1;fetch_push1_predict_taken_i=0;
             fetch_push0_sid_i=SID'(32'h12345678);
-            fetch_push1_sid_i=SID'(32'h87654321);
+            fetch_push1_sid_i=SID'(32'h12345679);
             fetch_push_count_i=2;fetch_push_valid_i=1;
+        end
+    endtask
+    typedef struct packed {
+        logic [31:0] pc, instr;
+        logic error;
+        logic [4:0] candidates;
+        logic taken;
+        logic [31:0] target;
+        logic [SID-1:0] sid;
+        logic last;
+    } entry_t;
+    entry_t queue_words[$];
+    entry_t value;
+    int expected_credit;
+    int next_sequence;
+    int removes, pushes;
+    int old_count;
+    function automatic entry_t incoming(input int slot);
+        entry_t item;
+        if (slot == 0)
+            item = {fetch_push0_pc_i,fetch_push0_instr_i,fetch_push0_error_i,
+                ISSUE_WIDTH == 2 ? fetch_push0_candidates_i : 5'd0,
+                fetch_push0_predict_taken_i,fetch_push0_predict_target_i,fetch_push0_sid_i,1'b0};
+        else
+            item = {fetch_push1_pc_i,fetch_push1_instr_i,fetch_push1_error_i,
+                ISSUE_WIDTH == 2 ? fetch_push1_candidates_i : 5'd0,
+                fetch_push1_predict_taken_i,fetch_push1_predict_target_i,fetch_push1_sid_i,1'b1};
+        return item;
+    endfunction
+    function automatic logic [4:0] repair(input logic [9:0] sources,input logic [4:0] candidates);
+        logic [1:0] owner1, owner2;
+        owner1 = sources[4:0] == 0 ? 2'b00 :
+            wb1_valid_i && wb1_rd_i == sources[4:0] ? 2'b11 :
+            wb0_valid_i && wb0_rd_i == sources[4:0] ? 2'b00 :
+            {candidates[2],candidates[0]};
+        owner2 = sources[9:5] == 0 ? 2'b00 :
+            wb1_valid_i && wb1_rd_i == sources[9:5] ? 2'b11 :
+            wb0_valid_i && wb0_rd_i == sources[9:5] ? 2'b00 :
+            {candidates[3],candidates[1]};
+        return ISSUE_WIDTH == 2 ? {candidates[4],owner2[1],owner1[1],owner2[0],owner1[0]} : 5'd0;
+    endfunction
+    task automatic check_head(input int slot,input entry_t item);
+        entry_t got;
+        if (slot == 0)
+            got = {ib_head0_pc_o,ib_head0_instr_o,ib_head0_error_o,ib_head0_candidates_o,
+                ib_head0_predict_taken_o,ib_head0_predict_target_o,ib_head0_sid_o,
+                unused_ib_head0_group_last_o};
+        else
+            got = {ib_head1_pc_o,ib_head1_instr_o,ib_head1_error_o,ib_head1_candidates_o,
+                ib_head1_predict_taken_o,ib_head1_predict_target_o,ib_head1_sid_o,
+                unused_ib_head1_group_last_o};
+        if (got !== item) $fatal(1,"FAIL ring head%0d expected=%h got=%h count=%0d at %0t",slot,item,got,queue_words.size(),$time);
+    endtask
+    task automatic random_ring;
+        begin
+            frontend_flush_i=1;tick();frontend_flush_i=0;
+            expected_credit=int'(CAPACITY);next_sequence=0;
+            for (int cycle=0;cycle<2500;cycle++) begin
+                old_count=queue_words.size();
+                wb0_valid_i=($urandom_range(0,3)!=0);wb1_valid_i=($urandom_range(0,3)!=0);
+                wb0_rd_i=5'($urandom_range(0,31));wb1_rd_i=5'($urandom_range(0,31));
+                wb0_valid_copy_i=wb0_valid_i;wb1_valid_copy_i=wb1_valid_i;
+                wb0_rd_copy_i=wb0_rd_i;wb1_rd_copy_i=wb1_rd_i;
+                pushes=expected_credit>=2 && $urandom_range(0,2)!=0 ? int'($urandom_range(1,2)) : 0;
+                fetch_push_valid_i=pushes!=0;fetch_push_count_i=2'(pushes);
+                reserve_valid_i=pushes!=0;
+                fetch_push0_pc_i=32'h80000000+32'(next_sequence*4);
+                fetch_push1_pc_i=fetch_push0_pc_i+4;
+                fetch_push0_instr_i=$urandom;fetch_push1_instr_i=$urandom;
+                fetch_push0_error_i=1'($urandom);fetch_push1_error_i=1'($urandom);
+                fetch_push0_candidates_i=5'($urandom);fetch_push1_candidates_i=5'($urandom);
+                fetch_push0_predict_taken_i=1'($urandom);fetch_push1_predict_taken_i=1'($urandom);
+                fetch_push0_predict_target_i=$urandom;fetch_push1_predict_target_i=$urandom;
+                fetch_push0_sid_i=SID'(cycle*2);fetch_push1_sid_i=SID'(cycle*2+1);
+                next_sequence+=pushes;
+                removes=old_count==0 ? pushes : old_count;
+                if(removes>ISSUE_WIDTH) removes=ISSUE_WIDTH;
+                removes=int'($urandom_range(0,32'(removes)));
+                ib_remove_count_i=2'(removes);
+                frontend_flush_i=cycle%71==70;
+                #1;
+                if(!fetch_push_ready_o) $fatal(1,"FAIL reserved push blocked");
+                if(int'(ib_count_o)!=old_count || int'(ib_credit_o)!=expected_credit)
+                    $fatal(1,"FAIL ring count/credit");
+                if (ib_head0_valid_o !== (old_count!=0 || pushes!=0)) $fatal(1,"FAIL ring valid0");
+                if (ib_head1_valid_o !== (ISSUE_WIDTH==2 && (old_count==0 ? pushes==2 : old_count>=2)))
+                    $fatal(1,"FAIL ring valid1");
+                if(ib_head0_valid_o) check_head(0,old_count!=0 ? queue_words[0] : incoming(0));
+                if(ib_head1_valid_o) check_head(1,old_count>=2 ? queue_words[1] : incoming(1));
+                for(int row=0;row<old_count;row++) begin
+                    value=queue_words[row];value.candidates=repair(value.instr[24:15],value.candidates);queue_words[row]=value;
+                end
+                for(int slot=0;slot<pushes;slot++) queue_words.push_back(incoming(slot));
+                for(int slot=0;slot<removes;slot++) value=queue_words.pop_front();
+                expected_credit+=removes-pushes;
+                if(frontend_flush_i) begin queue_words.delete();expected_credit=int'(CAPACITY)-(reserve_valid_i?2:0);end
+                tick();
+                // A recovery-edge reservation remains in flight until explicitly canceled.
+                if(frontend_flush_i && reserve_valid_i) begin
+                    reserve_valid_i=0;fetch_push_valid_i=0;ib_remove_count_i=0;
+                    reserve_cancel_count_i=1;frontend_flush_i=0;tick();reserve_cancel_count_i=0;
+                    expected_credit+=2;
+                end
+            end
+            frontend_flush_i=0;fetch_push_valid_i=0;reserve_valid_i=0;ib_remove_count_i=0;
         end
     endtask
     initial begin
@@ -201,7 +306,7 @@ module tb;
             $fatal(1,"FAIL incoming head1");
         tick();fetch_push_valid_i=0;ib_remove_count_i=0;#1;
         if(!ib_head0_valid_o || ib_count_o!=1 || ib_head0_pc_o!==32'h80000064 ||
-           ib_head0_instr_o!==32'h00200593 || ib_head0_sid_o!==SID'(32'h87654321))
+           ib_head0_instr_o!==32'h00200593 || ib_head0_sid_o!==SID'(32'h12345679))
             $fatal(1,"FAIL unconsumed incoming suffix");
         ib_remove_count_i=1;tick();ib_remove_count_i=0;
         if(ib_head0_valid_o || ib_credit_o!=CAPACITY) $fatal(1,"FAIL suffix drain credit");
@@ -225,6 +330,7 @@ module tb;
         fetch_push_valid_i=0;ib_remove_count_i=0;
         if(ib_count_o!=0 || ib_credit_o!=CAPACITY)
             $fatal(1,"FAIL recovery consumed group credit");
+        random_ring();
         $display("PASS CV08 IB incoming capture width=%0d",ISSUE_WIDTH);$finish;
     end
 endmodule
