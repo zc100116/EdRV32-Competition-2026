@@ -128,6 +128,8 @@ EX 入口每个操作数是"ID 读出值 + 上表各源"的独热选择：单发
 - 数据：每个写口一组 LUTRAM（N×B），每组的读副本数 = ID 源读口 S + 提交头读口 I（单发射 NONE：2+1；双发射 NONE：4+2）。每 tag 2 位"写口号"FF，读出时 4 选 1。
 - PC、instr：分配时写，按 tag 奇偶 2 个 LUTRAM bank（双发射一拍两条连续 tag），读口为提交头 I 个。
 - 控制 FF（每 tag）：done、exception、写口号、dest、rd、store、divide、double_beat、device、sid、flags（F/FD）。
+- 访存 trace（规格 3.11）：每 tag 一个 32 位地址 LUTRAM（只有 LSU 写，提交头读副本 I 个）；trace 数据取完成 data 低位按 size 截取，store 完成时 data 写原始 store 数据（store 无 rd，该字段空闲）；mask 由 instr 与地址低位生成。不设每 tag 的 trace FF。
+- 不存每 tag 的 next_pc（R1 提问修订）：队列非空时中断/陷阱 mepc 取头项 PC；队列空时取 IB 头0 的 PC，IB 也空时取 frontend 最老在途取指上下文（重定向寄存 PC、F1/F2 上下文 PC 中最老者，frontend 输出一个寄存值）。队列空意味着没有未解析分支，这三个来源必然是程序序的下一条。
 - 异常信息：只保留**一个**"最老异常"寄存器（tag、cause、tval）。新异常比它老才覆盖（按到 age_head 的距离比较），被取消则清。删除每 tag 的 cause/tval 存储。CSR 源同理只有一个寄存器（CSR 有序，同时至多一条）。
 
 ### 7.3 提交
