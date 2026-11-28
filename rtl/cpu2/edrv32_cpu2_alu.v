@@ -167,8 +167,12 @@ module edrv32_cpu2_alu #(
             always @(posedge clk_i) begin
                 if (id0_valid_i) ex_pc_r <= id0_pc_i;
             end
+            wire [1:0] ex_operand_ready_w;
+            wire [1:0] ex_async_hit_w;
+            wire [1:0] ex_memwb_hit_w;
             wire [32-1:0] ex_instr_r = execute0_instr_i;
-            wire unused_ex_instruction_w = ^{ex_instr_r[24:15], ex_instr_r[11:7]};
+            wire unused_ex_instruction_w = ^{ex_instr_r[24:15], ex_instr_r[11:7],
+                ex_operand_ready_w,ex_async_hit_w,ex_memwb_hit_w};
             wire [3-1:0] ex_class_w = execute0_class_i;
             wire [32-1:0] ex_imm_r = execute0_imm_i;
             wire ex_late_w = execute0_late_i;
@@ -212,10 +216,10 @@ module edrv32_cpu2_alu #(
                 wire ready_w = ex_hold_r ? held_ready_r :
                     (!future_w && selected_ready_w);
                 wire [B-1:0] data_w = selected_w;
-                assign mem_base_w[1] =
-                    ({B{ready_w || !capture_w}} & data_w) |
-                    ({B{!ready_w && async_hit_w}} & async_forward_data_i) |
-                    ({B{!ready_w && memwb_hit_w}} & memwb_data_w[0]);
+                assign mem_base_w[1] = selected_w;
+                assign ex_operand_ready_w[0] = ready_w;
+                assign ex_async_hit_w[0] = async_hit_w;
+                assign ex_memwb_hit_w[0] = memwb_hit_w;
                 assign mem_base_ready_w[0] = ready_w || capture_w;
                 assign mem_select_w[1] = future_w && (ready_w || capture_w) ?
                     5'b00001 : late_select_w;
@@ -232,13 +236,18 @@ module edrv32_cpu2_alu #(
                 wire lock_w = ex_valid_w && !ex_hold_r && pipeline_stall_o;
                 wire selected_have_w = !future_w && selected_ready_w;
                 wire take_selected_w = lock_w && (selected_have_w || !capture_w);
-                wire take_capture_w = (lock_w && !selected_have_w) ||
-                    (ex_hold_r && !held_ready_r);
-                wire [B-1:0] next_operand_w =
-                    ({B{id0_valid_i}} & id0_source1_data_i) |
-                    ({B{take_selected_w}} & selected_w) |
-                    ({B{take_capture_w && async_hit_w}} & async_forward_data_i) |
-                    ({B{take_capture_w && memwb_hit_w}} & memwb_data_w[0]);
+                wire [1:0] write_source_w = id0_valid_i ? 2'd0 :
+                    take_selected_w ? 2'd1 : async_hit_w ? 2'd2 : 2'd3;
+                reg [B-1:0] next_operand_w;
+                always @(*) begin
+                    next_operand_w = id0_source1_data_i;
+                    case (write_source_w)
+                        2'd0: next_operand_w = id0_source1_data_i;
+                        2'd1: next_operand_w = selected_w;
+                        2'd2: next_operand_w = async_forward_data_i;
+                        default: next_operand_w = memwb_data_w[0];
+                    endcase
+                end
                 always @(posedge clk_i) begin
                     if (id0_valid_i || lock_w || (ex_hold_r && !held_ready_r && capture_w))
                         held_data_r <= next_operand_w;
@@ -270,10 +279,10 @@ module edrv32_cpu2_alu #(
                 wire ready_w = ex_hold_r ? held_ready_r :
                     (!future_w && selected_ready_w);
                 wire [B-1:0] data_w = selected_w;
-                assign mem_base_w[2] =
-                    ({B{ready_w || !capture_w}} & data_w) |
-                    ({B{!ready_w && async_hit_w}} & async_forward_data_i) |
-                    ({B{!ready_w && memwb_hit_w}} & memwb_data_w[0]);
+                assign mem_base_w[2] = selected_w;
+                assign ex_operand_ready_w[1] = ready_w;
+                assign ex_async_hit_w[1] = async_hit_w;
+                assign ex_memwb_hit_w[1] = memwb_hit_w;
                 assign mem_base_ready_w[1] = ready_w || capture_w;
                 assign mem_select_w[2] = future_w && (ready_w || capture_w) ?
                     5'b00001 : late_select_w;
@@ -290,13 +299,18 @@ module edrv32_cpu2_alu #(
                 wire lock_w = ex_valid_w && !ex_hold_r && pipeline_stall_o;
                 wire selected_have_w = !future_w && selected_ready_w;
                 wire take_selected_w = lock_w && (selected_have_w || !capture_w);
-                wire take_capture_w = (lock_w && !selected_have_w) ||
-                    (ex_hold_r && !held_ready_r);
-                wire [B-1:0] next_operand_w =
-                    ({B{id0_valid_i}} & id0_source2_data_i) |
-                    ({B{take_selected_w}} & selected_w) |
-                    ({B{take_capture_w && async_hit_w}} & async_forward_data_i) |
-                    ({B{take_capture_w && memwb_hit_w}} & memwb_data_w[0]);
+                wire [1:0] write_source_w = id0_valid_i ? 2'd0 :
+                    take_selected_w ? 2'd1 : async_hit_w ? 2'd2 : 2'd3;
+                reg [B-1:0] next_operand_w;
+                always @(*) begin
+                    next_operand_w = id0_source2_data_i;
+                    case (write_source_w)
+                        2'd0: next_operand_w = id0_source2_data_i;
+                        2'd1: next_operand_w = selected_w;
+                        2'd2: next_operand_w = async_forward_data_i;
+                        default: next_operand_w = memwb_data_w[0];
+                    endcase
+                end
                 always @(posedge clk_i) begin
                     if (id0_valid_i || lock_w || (ex_hold_r && !held_ready_r && capture_w))
                         held_data_r <= next_operand_w;
@@ -338,13 +352,18 @@ module edrv32_cpu2_alu #(
                 wire lock_w = ex_valid_w && !ex_hold_r && pipeline_stall_o;
                 wire selected_have_w = !future_w && selected_ready_w;
                 wire take_selected_w = lock_w && (selected_have_w || !capture_w);
-                wire take_capture_w = (lock_w && !selected_have_w) ||
-                    (ex_hold_r && !held_ready_r);
-                wire [B-1:0] next_operand_w =
-                    ({B{id0_valid_i}} & id0_source3_data_i) |
-                    ({B{take_selected_w}} & selected_w) |
-                    ({B{take_capture_w && async_hit_w}} & async_forward_data_i) |
-                    ({B{take_capture_w && memwb_hit_w}} & memwb_data_w[0]);
+                wire [1:0] write_source_w = id0_valid_i ? 2'd0 :
+                    take_selected_w ? 2'd1 : async_hit_w ? 2'd2 : 2'd3;
+                reg [B-1:0] next_operand_w;
+                always @(*) begin
+                    next_operand_w = id0_source3_data_i;
+                    case (write_source_w)
+                        2'd0: next_operand_w = id0_source3_data_i;
+                        2'd1: next_operand_w = selected_w;
+                        2'd2: next_operand_w = async_forward_data_i;
+                        default: next_operand_w = memwb_data_w[0];
+                    endcase
+                end
                 always @(posedge clk_i) begin
                     if (id0_valid_i || lock_w || (ex_hold_r && !held_ready_r && capture_w))
                         held_data_r <= next_operand_w;
@@ -545,14 +564,23 @@ module edrv32_cpu2_alu #(
                     wire lock_w = mem_wait_w && !mem_hold_r;
                     wire take_selected_w = !ex0_fire_o && lock_w &&
                         (selected_ready_w || !capture_w);
-                    wire take_capture_w = !ex0_fire_o &&
-                        ((lock_w && !selected_ready_w) || (mem_hold_r && !held_ready_r));
-                    wire [B-1:0] next_base_w =
-                        ({B{ex0_fire_o && !immediate_w}} & mem_base_w[1]) |
-                        ({B{ex0_fire_o && immediate_w}} & {{(B-32){1'b0}}, ex_imm_r}) |
-                        ({B{take_selected_w}} & selected_w) |
-                        ({B{take_capture_w && async_hit_w}} & async_forward_data_i) |
-                        ({B{take_capture_w && memwb_hit_w}} & memwb_data_w[0]);
+                    wire ex_capture_w = !ex_operand_ready_w[0] &&
+                        (ex_async_hit_w[0] || ex_memwb_hit_w[0]);
+                    wire ex_async_w = ex_async_hit_w[0];
+                    wire [2:0] write_source_w = ex0_fire_o ?
+                        (immediate_w ? 3'd1 : !ex_capture_w ? 3'd0 : ex_async_w ? 3'd3 : 3'd4) :
+                        take_selected_w ? 3'd2 : async_hit_w ? 3'd3 : 3'd4;
+                    reg [B-1:0] next_base_w;
+                    always @(*) begin
+                        next_base_w = mem_base_w[1];
+                        case (write_source_w)
+                            3'd0: next_base_w = mem_base_w[1];
+                            3'd1: next_base_w = {{(B-32){1'b0}}, ex_imm_r};
+                            3'd2: next_base_w = selected_w;
+                            3'd3: next_base_w = async_forward_data_i;
+                            default: next_base_w = memwb_data_w[0];
+                        endcase
+                    end
                     always @(posedge clk_i) begin
                         if (ex0_fire_o || lock_w || (mem_hold_r && !held_ready_r && capture_w))
                             base_r <= next_base_w;
@@ -596,14 +624,23 @@ module edrv32_cpu2_alu #(
                     wire lock_w = mem_wait_w && !mem_hold_r;
                     wire take_selected_w = !ex0_fire_o && lock_w &&
                         (selected_ready_w || !capture_w);
-                    wire take_capture_w = !ex0_fire_o &&
-                        ((lock_w && !selected_ready_w) || (mem_hold_r && !held_ready_r));
-                    wire [B-1:0] next_base_w =
-                        ({B{ex0_fire_o && !immediate_w}} & mem_base_w[2]) |
-                        ({B{ex0_fire_o && immediate_w}} & {{(B-32){1'b0}}, ex_imm_r}) |
-                        ({B{take_selected_w}} & selected_w) |
-                        ({B{take_capture_w && async_hit_w}} & async_forward_data_i) |
-                        ({B{take_capture_w && memwb_hit_w}} & memwb_data_w[0]);
+                    wire ex_capture_w = !ex_operand_ready_w[1] &&
+                        (ex_async_hit_w[1] || ex_memwb_hit_w[1]);
+                    wire ex_async_w = ex_async_hit_w[1];
+                    wire [2:0] write_source_w = ex0_fire_o ?
+                        (immediate_w ? 3'd1 : !ex_capture_w ? 3'd0 : ex_async_w ? 3'd3 : 3'd4) :
+                        take_selected_w ? 3'd2 : async_hit_w ? 3'd3 : 3'd4;
+                    reg [B-1:0] next_base_w;
+                    always @(*) begin
+                        next_base_w = mem_base_w[2];
+                        case (write_source_w)
+                            3'd0: next_base_w = mem_base_w[2];
+                            3'd1: next_base_w = {{(B-32){1'b0}}, ex_imm_r};
+                            3'd2: next_base_w = selected_w;
+                            3'd3: next_base_w = async_forward_data_i;
+                            default: next_base_w = memwb_data_w[0];
+                        endcase
+                    end
                     always @(posedge clk_i) begin
                         if (ex0_fire_o || lock_w || (mem_hold_r && !held_ready_r && capture_w))
                             base_r <= next_base_w;
@@ -743,8 +780,12 @@ module edrv32_cpu2_alu #(
             always @(posedge clk_i) begin
                 if (id1_valid_i) ex_pc_r <= id1_pc_i;
             end
+            wire [1:0] ex_operand_ready_w;
+            wire [1:0] ex_async_hit_w;
+            wire [1:0] ex_memwb_hit_w;
             wire [32-1:0] ex_instr_r = execute1_instr_i;
-            wire unused_ex_instruction_w = ^{ex_instr_r[24:15], ex_instr_r[11:7]};
+            wire unused_ex_instruction_w = ^{ex_instr_r[24:15], ex_instr_r[11:7],
+                ex_operand_ready_w,ex_async_hit_w,ex_memwb_hit_w};
             wire [3-1:0] ex_class_w = execute1_class_i;
             wire [32-1:0] ex_imm_r = execute1_imm_i;
             wire ex_late_w = execute1_late_i;
@@ -788,10 +829,10 @@ module edrv32_cpu2_alu #(
                 wire ready_w = ex_hold_r ? held_ready_r :
                     (!future_w && selected_ready_w);
                 wire [B-1:0] data_w = selected_w;
-                assign mem_base_w[1] =
-                    ({B{ready_w || !capture_w}} & data_w) |
-                    ({B{!ready_w && async_hit_w}} & async_forward_data_i) |
-                    ({B{!ready_w && memwb_hit_w}} & memwb_data_w[0]);
+                assign mem_base_w[1] = selected_w;
+                assign ex_operand_ready_w[0] = ready_w;
+                assign ex_async_hit_w[0] = async_hit_w;
+                assign ex_memwb_hit_w[0] = memwb_hit_w;
                 assign mem_base_ready_w[0] = ready_w || capture_w;
                 assign mem_select_w[1] = future_w && (ready_w || capture_w) ?
                     5'b00001 : late_select_w;
@@ -808,13 +849,18 @@ module edrv32_cpu2_alu #(
                 wire lock_w = ex_valid_w && !ex_hold_r && pipeline_stall_o;
                 wire selected_have_w = !future_w && selected_ready_w;
                 wire take_selected_w = lock_w && (selected_have_w || !capture_w);
-                wire take_capture_w = (lock_w && !selected_have_w) ||
-                    (ex_hold_r && !held_ready_r);
-                wire [B-1:0] next_operand_w =
-                    ({B{id1_valid_i}} & id1_source1_data_i) |
-                    ({B{take_selected_w}} & selected_w) |
-                    ({B{take_capture_w && async_hit_w}} & async_forward_data_i) |
-                    ({B{take_capture_w && memwb_hit_w}} & memwb_data_w[0]);
+                wire [1:0] write_source_w = id1_valid_i ? 2'd0 :
+                    take_selected_w ? 2'd1 : async_hit_w ? 2'd2 : 2'd3;
+                reg [B-1:0] next_operand_w;
+                always @(*) begin
+                    next_operand_w = id1_source1_data_i;
+                    case (write_source_w)
+                        2'd0: next_operand_w = id1_source1_data_i;
+                        2'd1: next_operand_w = selected_w;
+                        2'd2: next_operand_w = async_forward_data_i;
+                        default: next_operand_w = memwb_data_w[0];
+                    endcase
+                end
                 always @(posedge clk_i) begin
                     if (id1_valid_i || lock_w || (ex_hold_r && !held_ready_r && capture_w))
                         held_data_r <= next_operand_w;
@@ -846,10 +892,10 @@ module edrv32_cpu2_alu #(
                 wire ready_w = ex_hold_r ? held_ready_r :
                     (!future_w && selected_ready_w);
                 wire [B-1:0] data_w = selected_w;
-                assign mem_base_w[2] =
-                    ({B{ready_w || !capture_w}} & data_w) |
-                    ({B{!ready_w && async_hit_w}} & async_forward_data_i) |
-                    ({B{!ready_w && memwb_hit_w}} & memwb_data_w[0]);
+                assign mem_base_w[2] = selected_w;
+                assign ex_operand_ready_w[1] = ready_w;
+                assign ex_async_hit_w[1] = async_hit_w;
+                assign ex_memwb_hit_w[1] = memwb_hit_w;
                 assign mem_base_ready_w[1] = ready_w || capture_w;
                 assign mem_select_w[2] = future_w && (ready_w || capture_w) ?
                     5'b00001 : late_select_w;
@@ -866,13 +912,18 @@ module edrv32_cpu2_alu #(
                 wire lock_w = ex_valid_w && !ex_hold_r && pipeline_stall_o;
                 wire selected_have_w = !future_w && selected_ready_w;
                 wire take_selected_w = lock_w && (selected_have_w || !capture_w);
-                wire take_capture_w = (lock_w && !selected_have_w) ||
-                    (ex_hold_r && !held_ready_r);
-                wire [B-1:0] next_operand_w =
-                    ({B{id1_valid_i}} & id1_source2_data_i) |
-                    ({B{take_selected_w}} & selected_w) |
-                    ({B{take_capture_w && async_hit_w}} & async_forward_data_i) |
-                    ({B{take_capture_w && memwb_hit_w}} & memwb_data_w[0]);
+                wire [1:0] write_source_w = id1_valid_i ? 2'd0 :
+                    take_selected_w ? 2'd1 : async_hit_w ? 2'd2 : 2'd3;
+                reg [B-1:0] next_operand_w;
+                always @(*) begin
+                    next_operand_w = id1_source2_data_i;
+                    case (write_source_w)
+                        2'd0: next_operand_w = id1_source2_data_i;
+                        2'd1: next_operand_w = selected_w;
+                        2'd2: next_operand_w = async_forward_data_i;
+                        default: next_operand_w = memwb_data_w[0];
+                    endcase
+                end
                 always @(posedge clk_i) begin
                     if (id1_valid_i || lock_w || (ex_hold_r && !held_ready_r && capture_w))
                         held_data_r <= next_operand_w;
@@ -1074,14 +1125,23 @@ module edrv32_cpu2_alu #(
                     wire lock_w = mem_wait_w && !mem_hold_r;
                     wire take_selected_w = !ex1_fire_o && lock_w &&
                         (selected_ready_w || !capture_w);
-                    wire take_capture_w = !ex1_fire_o &&
-                        ((lock_w && !selected_ready_w) || (mem_hold_r && !held_ready_r));
-                    wire [B-1:0] next_base_w =
-                        ({B{ex1_fire_o && !immediate_w}} & mem_base_w[1]) |
-                        ({B{ex1_fire_o && immediate_w}} & {{(B-32){1'b0}}, ex_imm_r}) |
-                        ({B{take_selected_w}} & selected_w) |
-                        ({B{take_capture_w && async_hit_w}} & async_forward_data_i) |
-                        ({B{take_capture_w && memwb_hit_w}} & memwb_data_w[0]);
+                    wire ex_capture_w = !ex_operand_ready_w[0] &&
+                        (ex_async_hit_w[0] || ex_memwb_hit_w[0]);
+                    wire ex_async_w = ex_async_hit_w[0];
+                    wire [2:0] write_source_w = ex1_fire_o ?
+                        (immediate_w ? 3'd1 : !ex_capture_w ? 3'd0 : ex_async_w ? 3'd3 : 3'd4) :
+                        take_selected_w ? 3'd2 : async_hit_w ? 3'd3 : 3'd4;
+                    reg [B-1:0] next_base_w;
+                    always @(*) begin
+                        next_base_w = mem_base_w[1];
+                        case (write_source_w)
+                            3'd0: next_base_w = mem_base_w[1];
+                            3'd1: next_base_w = {{(B-32){1'b0}}, ex_imm_r};
+                            3'd2: next_base_w = selected_w;
+                            3'd3: next_base_w = async_forward_data_i;
+                            default: next_base_w = memwb_data_w[0];
+                        endcase
+                    end
                     always @(posedge clk_i) begin
                         if (ex1_fire_o || lock_w || (mem_hold_r && !held_ready_r && capture_w))
                             base_r <= next_base_w;
@@ -1125,14 +1185,23 @@ module edrv32_cpu2_alu #(
                     wire lock_w = mem_wait_w && !mem_hold_r;
                     wire take_selected_w = !ex1_fire_o && lock_w &&
                         (selected_ready_w || !capture_w);
-                    wire take_capture_w = !ex1_fire_o &&
-                        ((lock_w && !selected_ready_w) || (mem_hold_r && !held_ready_r));
-                    wire [B-1:0] next_base_w =
-                        ({B{ex1_fire_o && !immediate_w}} & mem_base_w[2]) |
-                        ({B{ex1_fire_o && immediate_w}} & {{(B-32){1'b0}}, ex_imm_r}) |
-                        ({B{take_selected_w}} & selected_w) |
-                        ({B{take_capture_w && async_hit_w}} & async_forward_data_i) |
-                        ({B{take_capture_w && memwb_hit_w}} & memwb_data_w[0]);
+                    wire ex_capture_w = !ex_operand_ready_w[1] &&
+                        (ex_async_hit_w[1] || ex_memwb_hit_w[1]);
+                    wire ex_async_w = ex_async_hit_w[1];
+                    wire [2:0] write_source_w = ex1_fire_o ?
+                        (immediate_w ? 3'd1 : !ex_capture_w ? 3'd0 : ex_async_w ? 3'd3 : 3'd4) :
+                        take_selected_w ? 3'd2 : async_hit_w ? 3'd3 : 3'd4;
+                    reg [B-1:0] next_base_w;
+                    always @(*) begin
+                        next_base_w = mem_base_w[2];
+                        case (write_source_w)
+                            3'd0: next_base_w = mem_base_w[2];
+                            3'd1: next_base_w = {{(B-32){1'b0}}, ex_imm_r};
+                            3'd2: next_base_w = selected_w;
+                            3'd3: next_base_w = async_forward_data_i;
+                            default: next_base_w = memwb_data_w[0];
+                        endcase
+                    end
                     always @(posedge clk_i) begin
                         if (ex1_fire_o || lock_w || (mem_hold_r && !held_ready_r && capture_w))
                             base_r <= next_base_w;
