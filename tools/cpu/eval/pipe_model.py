@@ -59,6 +59,7 @@ class Record:
     memory_checked: bool = False
     completion_order: int = -1
     issue_tick: int = 0
+    ib_ready_tick: int = 0
     lsu_ready: object = None
     lsu_waited: bool = False
 
@@ -461,7 +462,7 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
              fixed_predictions=None, unaligned_fetch=False, load_merge=None,
              completion_entries=None, completion_addresses=None, completion_same_cycle_credit=False,
              completion_head_authorization=False, store_queue_model=False, store_queue_entries=0,
-             dcache_read_port='ideal'):
+             dcache_read_port='ideal', ib_bypass=True):
     if fusion:
         program, trace = fuse_program(program, trace, fusion, begin, end)
     changes = INORDER_VARIANTS.get(variant, {})
@@ -501,6 +502,8 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
     stores = StoreQueue(store_queue_entries, load_latency) if store_queue_model else None
     read_banks = {'ideal': 0, 'single': 1, 'banked2': 2, 'banked4': 4}[dcache_read_port]
     early_read_blocks = 0
+    ib_wait_redirect = 0
+    ib_wait_empty = 0
     window_stalls = 0
     retired_instructions = 0
     store_load_waits = 0
@@ -694,6 +697,7 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
             saved = getattr(history, 'direction', None)
             if saved and saved[0] == prediction_pc:
                 ib[-1].direction_meta = saved[1]
+            ib[-1].ib_ready_tick = tick + int(not ib_bypass)
             front_cursor += 1
             if next_pc != pc + instruction.size or (hit and taken):
                 ideal_group = None
@@ -752,6 +756,7 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                     saved = getattr(history, 'direction', None)
                     if saved and saved[0] == instruction.pc:
                         rec.direction_meta = saved[1]
+                    rec.ib_ready_tick = tick + int(not ib_bypass)
                     ib.append(rec)
                     if taken:
                         predictor.action(instruction)
@@ -887,11 +892,20 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
         window_stalls += active and window_blocked
         available = not (window_blocked or m_redirect or redirect or applied_redirect or div_wait or
                          blocked_ideal or e_stall or registered_redirect)
-        events[12] = int(not ib and available)
-        if ib and e:
+        # Normal F2 fill is at the end of the preceding iteration; registration
+        # adds one ID eligibility edge to every appended item, including a pair tail.
+        id_count = len(ib) if ib_bypass else sum(r.ib_ready_tick <= tick for r in ib)
+        events[12] = int(not id_count and available)
+        if id_count and e:
             inst = ib[0].instruction
             events[9] = int(any(r.instruction.kind == 'load' and r.instruction.rd and
                                r.instruction.rd in inst.sources for r in e))
+
+        if active and available and ib and not id_count:
+            if recovery:
+                ib_wait_redirect += 1
+            else:
+                ib_wait_empty += 1
 
         issued = []
         d_redirect = None
@@ -938,23 +952,23 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                     wait_kind[destination] = int(left > 0)
                     ready_in[destination] = left
                     producer_kind[destination] = 'load'
-        front_empty = not ib
+        front_empty = not id_count
         trace_exhausted = cursor >= len(trace)
-        older_waits = hazard(ib[0].instruction) if ib else 0
+        older_waits = hazard(ib[0].instruction) if id_count else 0
         older_late = older_store = False
-        if ib and late_backend:
+        if id_count and late_backend:
             allowed, older_late, older_store = schedule(ib[0].instruction, 0)
             if allowed:
                 older_waits = 0
         lcb_control_block = lcb == 'v017' and any(r.lcb for r in e)
-        if ib and lcb_control_block and ib[0].instruction.kind in CONTROL:
+        if id_count and lcb_control_block and ib[0].instruction.kind in CONTROL:
             older_waits |= 2
         older_lcb = False
-        if lcb == 'v017' and ib:
+        if lcb == 'v017' and id_count:
             older_lcb = not lcb_control_block and lcb_allowed(ib[0].instruction, e, wait_kind)
             if older_lcb:
                 older_waits = 0
-        if (lcb and lcb != 'v017' and ib and
+        if (lcb and lcb != 'v017' and id_count and
                 ib[0].instruction.kind == 'branch' and previous_instruction):
             inst = ib[0].instruction
             preceding, issue_cycle = previous_instruction
@@ -965,12 +979,13 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                 if issue_cycle == tick - 1 and not hazard(inst, (preceding.rd,)):
                     older_waits = 0
                     older_lcb = True
-        csr_wait = bool(ib and ib[0].instruction.kind == 'csr' and (decode_pending or e or m1 or m))
-        if ib and memory_blocked(ib[0].instruction, cursor):
+        csr_wait = bool(id_count and ib[0].instruction.kind == 'csr' and
+                        (decode_pending or e or m1 or m))
+        if id_count and memory_blocked(ib[0].instruction, cursor):
             csr_wait = True
             if stores and ib[0].instruction.kind == 'store' and not stores.loads:
                 stores.full_cycles += active
-        if ib and available and cursor < len(trace):
+        if id_count and available and cursor < len(trace):
             older = ib[0].instruction
             if not older_waits and not csr_wait:
                 count = 1
@@ -980,7 +995,7 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                             older.pc != previous_instruction[0].pc +
                             previous_instruction[0].size else 'sequential')
                 younger_late = younger_store = younger_lcb = False
-                if len(ib) >= 2 and issue_width == 2:
+                if id_count >= 2 and issue_width == 2:
                     younger = ib[1].instruction
                     pair_kinds = older.kind + "+" + younger.kind
                     chain = serial_alu and older.kind == 'alu' and (
@@ -1265,7 +1280,10 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                         experimental['f2_corrections'] += 1
             halfwords.extend(pending)
             pending = []
+            previous_count = len(ib)
             fill_ib(program, ib, halfwords, depth, pht, gshare_pc_shift)
+            for index in range(previous_count, len(ib)):
+                ib[index].ib_ready_tick = tick + 1 + int(not ib_bypass)
             if correction:
                 pass
             elif fetch_delay:
@@ -1499,6 +1517,8 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
     result.update(experimental)
     if read_banks:
         result['early_read_blocks'] = early_read_blocks
+    if not ib_bypass:
+        result.update(ib_wait_redirect=ib_wait_redirect, ib_wait_empty=ib_wait_empty)
     result['predictor_bits'] = predictor.direction.bits if predictor.direction else 2 * pht
     result['ipc'] = result['instructions'] / result['cycles']
     result.update({f'slots_{cause}': count for cause, count in slots.items()})

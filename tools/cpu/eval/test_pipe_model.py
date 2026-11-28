@@ -27,6 +27,28 @@ def run(instructions, variant='V0', **options):
 
 
 class Pipeline(unittest.TestCase):
+    def test_ib_bypass_first_id_after_redirect(self):
+        program = {pc: instruction(pc) for pc in range(0, 128, 4)}
+        program[0] = instruction(0, 'branch', target=32)
+        program[36] = instruction(36, 'serial')
+        baseline_timeline = []
+        baseline = simulate(program, [0, 32, 36], 0, 36, 'V3s', issue_width=1,
+                            timeline=baseline_timeline)
+        delays = []
+        for bypass in (True, False):
+            timeline = []
+            result = simulate(program, [0, 32, 36], 0, 36, 'V3s', issue_width=1,
+                              ib_bypass=bypass, timeline=timeline)
+            if bypass:
+                self.assertEqual(result, baseline)
+                self.assertEqual(timeline, baseline_timeline)
+            redirect = next(t for t, name, *data in timeline if name == 'redirect')
+            # E entry is the edge immediately after ID issue.
+            entry = next(t for t, name, *data in timeline
+                         if name == 'stages' and 32 in data[0])
+            delays.append(entry - 1 - redirect)
+        self.assertEqual(delays[1], delays[0] + 1)
+
     def test_dcache_read_port_age_and_word_banks(self):
         stream = [instruction(0, rd=10),
                   instruction(4, 'load', rd=11, sources=(10,)),
