@@ -797,6 +797,40 @@ module tb # (parameter ISSUE_WIDTH=2, parameter FORMAT = 0);
         dc_req_early_i = 0;
         dc_early_valid_i = 0;
         drain();
+        // Two simultaneous reads select independent tag rows and word banks.
+        // Older ordinary traffic wins a shared bank; W1 has only one data read port.
+        load(32'h10000040);
+        for (int normal_bank=0;normal_bank<4;normal_bank++) begin
+            for (int early_bank=0;early_bank<4;early_bank++) begin
+                step();
+                while (!dc_req_ready_o) begin tick();step();end
+                dc_req_valid_i=1;
+                dc_req_early_i=0;
+                dc_req_addr_i=32'h10000020+32'(normal_bank*4);
+                dc_req_tag_i=T'(2);
+                dc_early_valid_i=1;
+                dc_early_addr_i=32'h10000040+32'(early_bank*4);
+                dc_early_tag_i=T'(3);
+                expected_addr[push % 128]=dc_req_addr_i;
+                expected_tag[push % 128]=T'(2);
+                expected_beat[push % 128]=0;
+                expected_store[push % 128]=0;
+                expected_device[push % 128]=0;
+                expected_error[push % 128]=0;
+                push++;
+                tick();
+                if (!dc_resp_valid_o || !dc_early_resp_valid_o || dc_early_resp_tag_o!=T'(3))
+                    $fatal(1,"simultaneous ordinary/early response");
+                if (ISSUE_WIDTH==2 && normal_bank!=early_bank) begin
+                    if (dc_early_hit_o==0 ||
+                        (dc_early_hit_o[1] ? dc_early_way1_data_o : dc_early_way0_data_o)!==
+                        expected_word(dc_early_addr_i))
+                        $fatal(1,"independent word banks normal=%0d early=%0d",normal_bank,early_bank);
+                end else if (dc_early_hit_o!=0)
+                    $fatal(1,"ordinary read did not win bank conflict");
+                step();dc_req_valid_i=0;dc_early_valid_i=0;drain();
+            end
+        end
         // Both reserved contexts retain hit responses during backpressure.
         dc_resp_ready_i = 0;
         send(32'h10000020, 0, 2, 0, T'(0), 0, 0);

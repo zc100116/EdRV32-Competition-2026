@@ -272,6 +272,8 @@ module edrv32_cpu2_dcache #(
     wire unused_observation_w = miss_store_wait_w;
     wire [2*N-1:0] early_conflict_w;
     wire [1:0] early_hit_w;
+    wire [19:0] early_tag_way_w [0:1];
+    wire [63:0] early_data_way_w [0:1];
     wire [1:0] hit_w;
     wire pipe_use_w;
     wire pipe_ordered_w;
@@ -379,8 +381,9 @@ module edrv32_cpu2_dcache #(
     assign promote_w = accept_w && !refresh_start_w && dc_req_early_i && early_valid_r &&
         early_tag_r == dc_req_tag_i && |dc_early_hit_o;
     assign read_array_w = query_w && array_free_w && !promote_w;
-    assign early_read_w = dc_early_valid_i && array_free_w && !read_array_w;
-    assign port_addr_w = early_read_w ? dc_early_addr_i : query_addr_w;
+    assign early_read_w = dc_early_valid_i && array_free_w &&
+        (!read_array_w || (ISSUE_WIDTH == 2 && dc_early_addr_i[3:2] != query_addr_w[3:2]));
+    assign port_addr_w = ISSUE_WIDTH == 1 && early_read_w ? dc_early_addr_i : query_addr_w;
     assign pipe_use_w = pipe_valid_r && (pipe_refresh_r || !resolved_r[pipe_slot_r]);
     assign hit_w = pipe_early_r ? pipe_early_hit_r :
         {tag1_w[19] && tag1_w[17:0] == pipe_addr_r[31:14],
@@ -463,14 +466,17 @@ module edrv32_cpu2_dcache #(
     assign dc_done_data_o = done_data_r;
     assign dc_early_resp_valid_o = early_valid_r;
     assign dc_early_resp_tag_o = early_tag_r;
-    assign early_hit_w = {tag1_w[19] && tag1_w[17:0] == early_addr_r[31:14],
-                        tag0_w[19] && tag0_w[17:0] == early_addr_r[31:14]};
+    assign early_hit_w = {
+        early_tag_way_w[1][19] && early_tag_way_w[1][17:0] == early_addr_r[31:14],
+        early_tag_way_w[0][19] && early_tag_way_w[0][17:0] == early_addr_r[31:14]};
     assign dc_early_hit_o = early_grant_r && early_cached_r && array_free_w &&
         !maint_accept_w && !fence_accept_w &&
         !(buffer_valid_r && buffer_addr_r[31:2] == early_addr_r[31:2]) ? early_hit_w : 2'b00;
-    assign early_shift0_w = data0_w >> {early_addr_r[2:0], 3'd0};
+    assign early_shift0_w = early_data_way_w[0] >>
+        {(ISSUE_WIDTH == 1 && early_addr_r[2]),early_addr_r[1:0],3'd0};
     assign dc_early_way0_data_o = early_shift0_w[31:0];
-    assign early_shift1_w = data1_w >> {early_addr_r[2:0], 3'd0};
+    assign early_shift1_w = early_data_way_w[1] >>
+        {(ISSUE_WIDTH == 1 && early_addr_r[2]),early_addr_r[1:0],3'd0};
     assign dc_early_way1_data_o = early_shift1_w[31:0];
     assign device_shift_w = axi_rdata_i >> {device_addr_r[2:0], 3'd0};
     assign maint_req_ready_o = !scan_r && maint_state_r == M_IDLE &&
@@ -561,6 +567,7 @@ module edrv32_cpu2_dcache #(
     assign release_w = pop_w || drop_w;
     assign range_count_w = range_lines_w - {7'd0, maint_addr_i[31:5]};
     genvar way;
+    genvar word_bank;
     genvar record;
     generate
         for (record = 0; record < 2*N; record = record + 1) begin : g_conflict
@@ -610,21 +617,74 @@ module edrv32_cpu2_dcache #(
                 .wr_en_i(tag_write_w),
                 .wr_addr_i(tag_addr_w),
                 .wr_data_i(tag_data_w),
-                .rd_en_i(read_enable_w),
+                .rd_en_i(ISSUE_WIDTH == 1 ? read_enable_w :
+                    read_array_w || maint_read_w || state_r == S_WB_READ),
                 .rd_addr_i(read_set_w),
                 .rd_data_o(tag_way_w[way])
             );
-            edrv32_ram_cpu2_cache_data64 u_data (
-                .clk_i(clk_i),
-                .wr_en_i(data_write_w &&
-                    (buffer_valid_r ? buffer_way_r == WAY : victim_r == WAY)),
-                .wr_addr_i(data_write_addr_w),
-                .wr_data_i(data_write_data_w),
-                .wr_mask_i(data_write_mask_w),
-                .rd_en_i(read_enable_w),
-                .rd_addr_i(read_data_addr_w),
-                .rd_data_o(data_way_w[way])
-            );
+            if (ISSUE_WIDTH == 1) begin : g_single_read
+                edrv32_ram_cpu2_cache_data64 u_data (
+                    .clk_i(clk_i),
+                    .wr_en_i(data_write_w &&
+                        (buffer_valid_r ? buffer_way_r == WAY : victim_r == WAY)),
+                    .wr_addr_i(data_write_addr_w),
+                    .wr_data_i(data_write_data_w),
+                    .wr_mask_i(data_write_mask_w),
+                    .rd_en_i(read_enable_w),
+                    .rd_addr_i(read_data_addr_w),
+                    .rd_data_o(data_way_w[way])
+                );
+                assign early_tag_way_w[way] = tag_way_w[way];
+                assign early_data_way_w[way] = data_way_w[way];
+            end else begin : g_word_banks
+                wire [31:0] bank_data_w [0:3];
+                wire [31:0] low_word_w;
+                wire [31:0] high_word_w;
+                wire [31:0] early_word_w;
+                edrv32_ram_cpu2_cache_dtag u_early_tag (
+                    .clk_i(clk_i),
+                    .wr_en_i(tag_write_w),
+                    .wr_addr_i(tag_addr_w),
+                    .wr_data_i(tag_data_w),
+                    .rd_en_i(early_read_w),
+                    .rd_addr_i(dc_early_addr_i[13:5]),
+                    .rd_data_o(early_tag_way_w[way])
+                );
+                for (word_bank = 0; word_bank < 4; word_bank = word_bank+1) begin : g_bank
+                    localparam [1:0] BANK = word_bank;
+                    wire normal_read_w = (read_array_w && query_addr_w[3:2] == BANK) ||
+                        (state_r == S_WB_READ && read_data_addr_w[0] == BANK[1]);
+                    wire early_bank_read_w = early_read_w && dc_early_addr_i[3:2] == BANK;
+                    wire [9:0] normal_row_w = {read_data_addr_w[10:2],read_data_addr_w[1]};
+                    wire [9:0] early_row_w = {dc_early_addr_i[13:5],dc_early_addr_i[4]};
+                    edrv32_ram_cpu2_cache_word_bank u_data (
+                        .clk_i(clk_i),
+                        .wr_en_i(data_write_w &&
+                            (buffer_valid_r ? buffer_way_r == WAY : victim_r == WAY) &&
+                            data_write_addr_w[0] == BANK[1]),
+                        .wr_addr_i({data_write_addr_w[10:2],data_write_addr_w[1]}),
+                        .wr_data_i(data_write_data_w[32*(word_bank%2) +: 32]),
+                        .wr_mask_i(data_write_mask_w[4*(word_bank%2) +: 4]),
+                        .rd_en_i(normal_read_w || early_bank_read_w),
+                        .rd_addr_i(normal_read_w ? normal_row_w : early_row_w),
+                        .rd_data_o(bank_data_w[word_bank])
+                    );
+                end
+                // Normal requests need one word; eviction reads both words of a bus beat.
+                assign low_word_w = state_r == S_WB_DATA ?
+                    (bus_beat_r[0] ? bank_data_w[2] : bank_data_w[0]) :
+                    (pipe_addr_r[3] ? bank_data_w[2] : bank_data_w[0]);
+                assign high_word_w = state_r == S_WB_DATA ?
+                    (bus_beat_r[0] ? bank_data_w[3] : bank_data_w[1]) :
+                    (pipe_addr_r[3] ? bank_data_w[3] : bank_data_w[1]);
+                assign data_way_w[way] = {high_word_w,low_word_w};
+                assign early_word_w =
+                    ({32{early_addr_r[3:2] == 2'd0}} & bank_data_w[0]) |
+                    ({32{early_addr_r[3:2] == 2'd1}} & bank_data_w[1]) |
+                    ({32{early_addr_r[3:2] == 2'd2}} & bank_data_w[2]) |
+                    ({32{early_addr_r[3:2] == 2'd3}} & bank_data_w[3]);
+                assign early_data_way_w[way] = {32'd0,early_word_w};
+            end
         end
     endgenerate
     edrv32_ram_cpu2_cache_lru u_lru (
