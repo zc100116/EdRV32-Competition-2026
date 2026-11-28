@@ -63,6 +63,7 @@
 | I06 | top：单发射精简/双发射满配的NONE核连线集成与独立核级验证 | V | I01/I02/I03/I04/I05/V02/V03 | 单发射+NONE、双发射+NONE均完整CPU smoke/full，固定Zba必测，Spike零不一致 | zc100116/gpu-dev 共用工作树 | [~] 两宽 NONE 55 程序全过；I05b 后 CoreMark 2.957/3.467 CM/MHz（模型 3.740/6.254）；A00 定位 8 项缺陷（263c13b79），规格 v0.3（01177676b）定完成记录 8/16 与可缓存 store 退休沿生效；修复：FE1 完成 6532c3553（D02/D03；冻结后端下 CoreMark 3.071/3.506，frontend+I$ LUT −2985/+1934）、BE1 完成 6cd8b9296/5565f2dad/ec13b1f38/3e08673b5（CoreMark 3.739/5.691，模型 3.740/6.254；W1 DIV 配对比模型快 70 拍接受为模型全局 div_wait 差异；Yosys LUT W1 25075、W2 80383 超预算），PPA-1 完成 f4f4bd7e7（快照三重存储+IB 移位为资源主因，跨级组合链 54/91 级；零增拍候选 A–E，结构选项待用户）、M02 完成（C11=4 项，a2db83def） |
 | R1 | 后端按寄存器级微架构重写：snapshot/completion/commit/issue/alu入口/branch/ib/lsu适配，六配置 | D | 3042a97e2 微架构、规格 v0.4 | 微架构第10节逐模块LUT/FF上限、≤7级、三负载与38微基准RTL≤模型、六配置回归 | zc100116/gpu-dev 共用工作树 | [~] ctx_5f7efd3bc500 派发；D$读口待 M03（ctx_3b7b8076356e），IB直通待 M04 |
 | R2 | 保留模块面积收缩：predictor/tage/frontend/fetch/icache/dcache/csr 按协调者结构与预算 | D | R1 | 单/双发射整核回到估算量级（各模块上限另定） | — | [ ] |
+| F07 | FPU top 集成：请求路由、结果经异步口、FD 第三源 collector 与物理 FP RF 读口绑定，F/FD 整核回归 | D | R1 | 协调者结构说明；F/FD 两宽 full、FPU 测试计划档位 | — | [ ] |
 
 ### 3.4 FPU 单元、验证与整数核集成
 
