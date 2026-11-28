@@ -27,6 +27,7 @@
 ../cpu2/edrv32_cpu2_mul.v
 ../cpu2/edrv32_cpu2_div.v
 ../cpu2/edrv32_cpu2_issue.v
+../cpu2/edrv32_cpu2_snapshot.v
 ../cpu2/edrv32_cpu2_completion.v
 ../cpu2/edrv32_cpu2_commit.v
 ../cpu2/edrv32_cpu2_csr.v
