@@ -2,9 +2,9 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | v0.3 |
+| 版本 | v0.4 |
 | 日期 | 2026-11-28 |
-| 状态 | 已确认（用户 2026-11-28 决定接口冻结与配置收敛）；C10、F03、F06 仍待实测 |
+| 状态 | 已确认（用户 2026-11-28 决定接口冻结与配置收敛；v0.4 后端结构由用户授权协调者定稿）；C10、F03、F06 仍待实测 |
 | 范围 | 独立可移植 CPU v2 IP：整数核、L1 I$/D$ 及控制器、可选 FPU 集成 |
 | 关联文档 | docs/spec/fpu-spec.md、docs/testplan/cpu-v2-testplan.md、docs/testplan/fpu-testplan.md、docs/plan/cpu-v2-plan.md；docs/design/2026-11-27-cpu-v2-architecture.md 第四轮；docs/design/2026-11-27-cpu-v2-fpu.md 第二版；docs/spec/edrv32-soc-spec.md |
 
@@ -55,7 +55,7 @@ CPU 必须只提供以下两个构建参数；其他结构必须按固定表实�
 | 单/双发射统一源端口数 S | 2 / 4 | 3 / 5 | 2 / 4 |
 | 分配信用位宽（单/双发射） | 4/5 | 4/5 | 5/5 |
 
-全部配置的完成记录都是全核共享顺序完成队列：数据和PC用LUTRAM，valid/done/异常/flags/目的/年龄控制用FF。
+全部配置的完成记录都是全核共享顺序完成队列：数据按写口分组存LUTRAM（每口一组、每组按读口复制），PC/指令按tag奇偶2个LUTRAM bank，done/写口号/目的/sid/flags等控制用FF，异常只保留一个最老异常寄存器；结构见 docs/design/2026-11-28-cpu2-backend-microarch.md 第7节。
 
 合法配置必须为2×3共6种，全部完整回归；本SoC板级必须为双发射满配+F。N/T/B/S是固定结构的局部常量，不是构建参数。
 
@@ -149,7 +149,7 @@ L为整数LSU，D为DIV，P为FP算术/转换/FP访存，S为CSR/系统/FENCE；
 | predict_train_fast_index | branch→predictor | 12 | 查询时gshare索引；单发射EX一组，双发射EX/MEM各一组，取消项不训练 |
 | predict_train_token / provider / alternate / index{p} / tag{p} / base_index（仅双发射） | branch→TAGE | 同上述token字段 | 另有predict_train_prediction 1位；EX/MEM各一组，MEM老；取消项不训练 |
 
-预测快照在发射至branch时按上述字段原样传递；BTB valid、位置、目标由predictor持有。IB候选更新直接侦听下表的提交WB，WB1覆盖WB0；新入项和移动前存活项同沿修正。单发射无LVT，候选/owner接口不实例化；单发射不实例化MEM晚执行及source_wait端口，源依赖必须在发射前等待。
+上表快照字段（除predict_taken/predict_target）在F2写入快照表edrv32_cpu2_snapshot，按程序序分配的sid索引（单发射16项4位、双发射32项5位，退休释放、取消回滚）；IB、issue、branch与completion只携带sid及predict_taken/predict_target，branch在解析拍按sid读训练字段、重定向后按寄存sid读RAS恢复字段（microarch第5节）。BTB valid、位置、目标由predictor持有。IB候选更新直接侦听下表的提交WB，WB1覆盖WB0；新入项和移动前存活项同沿修正。单发射无LVT，候选/owner接口不实例化；单发射不实例化MEM晚执行及source_wait端口，源依赖必须在发射前等待。
 
 ### 3.4 RF、分配、源转发与执行
 
@@ -171,7 +171,7 @@ L为整数LSU，D为DIV，P为FP算术/转换/FP访存，S为CSR/系统/FENCE；
 | execute{j}_tag / pc / instr | issue→单元 | T/32/32 | 原始编码作操作控制，不另造opcode宽度 |
 | execute{j}_src1 / src2 / imm | issue→单元 | 各32 | 已捕获值/译码立即数 |
 | execute{j}_late / source1_tag / source2_tag / source1_wait / source2_wait | issue→单元 | 1/T/T/1/1 | MEM晚执行与真实完成等待，非等待源tag忽略 |
-| execute{j}_各predict快照字段 | issue→branch | 同前表 | 方向/目标/RAS与训练token |
+| execute{j}_predict_taken / predict_target / sid | issue→branch | 1/32/sid宽 | 判断误预测；训练与RAS字段由branch按sid读快照表 |
 | mul_req_valid / ready / tag / instr / src1 / src2 | issue↔MUL | 1/1/T/32/32/32 | valid/tag等输出，ready输入；任一程序槽择老，共享单入口 |
 | div_req_valid / ready / tag / instr / src1 / src2 | issue↔DIV | 同上 | 单入口局部忙不冻结其他模块 |
 | lsu_req_valid / ready / tag / instr / addr / store_data / early | issue↔LSU | 1/1/T/32/32/B/1 | FP数据按B捕获；普通整数仅低32，单指令入口 |
@@ -189,7 +189,7 @@ CSR指令的源和操作编码随allocate登记，commit使用该份已捕获记
 
 | 信号词干 | 方向 | 位宽 | 语义/握手/取消 |
 |---|---|---:|---|
-| *_complete_valid / *_complete_ready | 单元→completion / 反向 | 各1 | 争用保留本地结果，年龄优先 |
+| *_complete_valid（管线0/管线1/MUL写口）；async_complete_valid / ready | 单元→completion / 反向 | 各1 | 管线口与MUL口由固定节拍保证每拍至多一个结果，completion每拍全部接收、无ready；异步口由LSU未命中/设备、DIV、FPU按年龄仲裁，输者保持本地结果（microarch第7.1节） |
 | *_complete_tag / data / flags | 单元→completion | T/B/5 | 整数高位0，非FP flags0 |
 | *_complete_exception / cause / tval | 单元→completion | 1/4/32 | 仅CPU6.1已定义同步异常，非法由decode生成同格式独立源 |
 | head{j}_valid / done / tag / pc / instr / rd / dest / data / flags | completion→commit | 1/1/T/32/32/5/2/B/5 | 按发射宽度设置头端口，data先捕获；单发射j=0，双发射j=0,1 |
@@ -552,3 +552,4 @@ FPU延迟/II和资源实测未决项必须见fpu-spec F03/F06；验证性能阈�
 | 2026-11-28 | v0.2 | 用户确认：完成队列PC改为分配沿写入，完成源不带PC，完成写仲裁与模型口径不变（I04提问，见 docs/design/2026-11-28-cpu-v2-interface-freeze.md 实现补充） |
 | 2026-11-28 | v0.2 | 用户确认：TAGE待写项占用时MEM/EX同拍训练，丢弃EX表写入（I01提问）；同规则用于fast gshare/BTB |
 | 2026-11-28 | v0.3 | 用户确认：完成记录改为单发射NONE/F 8项、FD 16项，双发射全部16项，全部LUTRAM共享队列（M01扫描，docs/reports/2026-11-28-perf-cpu2-completion-window.md）；可缓存store准备即done、退休沿生效，LSU加store队列（4项，M02定稿），设备store保持头授权（A00 D01/D06，docs/reports/2026-11-28-perf-cpu2-model-conformance.md） |
+| 2026-11-28 | v0.4 | 用户授权协调者定稿后端重写结构（docs/design/2026-11-28-cpu2-backend-microarch.md）：预测快照集中为sid索引快照表（用户选定）；完成队列按写口分组每拍全收、去掉固定延迟单元反压、单一最老异常寄存器；发射只依据寄存信用、EX/MEM只因等load真实数据停留。D$读口（3.7）与IB直通（5.1）按该记录第9节的模型数据另行定稿 |
