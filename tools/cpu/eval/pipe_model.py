@@ -53,6 +53,7 @@ class Record:
     direction_meta: object = None
     cache_group: int = -1
     early_load: bool = False
+    early_read_blocked: bool = False
     adjacent_base: bool = False
     serial_pair: bool = False
     memory_checked: bool = False
@@ -136,6 +137,7 @@ class StoreQueue:
         self.wait_cycles = 0
         self.full_cycles = 0
         self.buffer_until = 0
+        self.read_addresses = []
 
     def conflicts(self, address, beats=1):
         words = {address // 4 + beat for beat in range(beats)}
@@ -179,12 +181,14 @@ class StoreQueue:
                 remaining.append(pending)
             elif waited:
                 # Retry through the ordinary AGU/D$ path; never reuse early data.
+                self.read_addresses.append(address)
                 record.lsu_ready = tick + self.load_latency + beats - 2
                 record.result_latency = record.lsu_ready - record.issue_tick
                 entry[1] = record.lsu_ready + 1
         self.loads = remaining
 
     def edge(self, tick, active):
+        self.read_addresses = []
         self.credit = self.capacity - len(self.entries)
         if self.entries and self.entries[0][2]:
             self.entries.popleft()
@@ -456,7 +460,8 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
              fetch_bytes=None, queue_depth=None, prediction_capture=None,
              fixed_predictions=None, unaligned_fetch=False, load_merge=None,
              completion_entries=None, completion_addresses=None, completion_same_cycle_credit=False,
-             completion_head_authorization=False, store_queue_model=False, store_queue_entries=0):
+             completion_head_authorization=False, store_queue_model=False, store_queue_entries=0,
+             dcache_read_port='ideal'):
     if fusion:
         program, trace = fuse_program(program, trace, fusion, begin, end)
     changes = INORDER_VARIANTS.get(variant, {})
@@ -494,6 +499,8 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
     window = (CompletionWindow(completion_entries, issue_width, completion_same_cycle_credit)
               if completion_entries or completion_head_authorization or store_queue_model else None)
     stores = StoreQueue(store_queue_entries, load_latency) if store_queue_model else None
+    read_banks = {'ideal': 0, 'single': 1, 'banked2': 2, 'banked4': 4}[dcache_read_port]
+    early_read_blocks = 0
     window_stalls = 0
     retired_instructions = 0
     store_load_waits = 0
@@ -578,6 +585,22 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                 (r.result_latency or latencies.get(r.instruction.kind, 1)) > 3
                 for r in address_w))
 
+    def early_read_conflict(index):
+        if not read_banks or index < 0:
+            return False
+        # CPU v0.3 3.7: registered older EX reads win over ID.
+        # With split decode, reserve the next D2/EX edge.
+        ordinary = [r for r in (decode_pending if decode_split else e)
+                    if r.instruction.kind == 'load' and not r.early_load
+                    and r.trace_index >= 0]
+        ordinary += replay_reads if not decode_split else []
+        retries = stores.read_addresses if stores and not decode_split else []
+        if read_banks == 1:
+            return bool(ordinary or retries)
+        addresses = [completion_addresses[r.trace_index] for r in ordinary] + retries
+        bank = (completion_addresses[index] >> 2) % read_banks
+        return any((address >> 2) % read_banks == bank for address in addresses)
+
     def schedule(instruction, lane, older=None, older_late=False):
         needs = []
         for source in instruction.sources:
@@ -585,7 +608,7 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                 latency = 2 if older_late and older.kind == 'alu' else latencies.get(
                     older.kind, 1)
                 if late_pair and older.kind == 'load' and early_address == 'rf_wb' and (
-                        id_early_load(older, [])):
+                        id_early_load(older, []) and not early_read_conflict(cursor)):
                     latency = 1
                 needs.append(0 if relax_raw else latency)
             else:
@@ -685,11 +708,15 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
         extra_redirect = None
         # Incremental registered miss/failure repair freezes all stages before retirement.
         memory_delay = 0
+        replay_reads = []
         if memory_probe is not None:
             for record in (m1 if memory_capture else m):
                 if not record.memory_checked and record.trace_index >= 0:
                     record.memory_checked = True
-                    memory_delay += memory_probe.query(record, active, e)
+                    delay = memory_probe.query(record, active, e)
+                    memory_delay += delay
+                    if delay and record.instruction.kind == 'load':
+                        replay_reads.append(record)
         if memory_delay:
             tick += memory_delay
             cycles += memory_delay * active
@@ -755,6 +782,7 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                     experimental['loads'] += 1
                     store_load_waits += record.lsu_waited
                     experimental['early_loads'] += record.early_load
+                    early_read_blocks += record.early_read_blocked
                     experimental['adjacent_load_base'] += record.adjacent_base
                 experimental['serial_pairs'] += record.serial_pair
                 experimental['lcb_branches'] += record.lcb
@@ -1117,6 +1145,9 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                         if isinstance(instruction, Macro):
                             # The fused ADD is itself writing the load's architectural base.
                             early = False
+                        if early and early_read_conflict(record.trace_index):
+                            early = False
+                            record.early_read_blocked = True
                         record.result_latency = 1 if early else load_latency
                         record.early_load = early
                         record.adjacent_base = isinstance(instruction, Macro) or bool(
@@ -1466,6 +1497,8 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                       store_queue_load_wait_cycles=stores.wait_cycles,
                       store_queue_full_cycles=stores.full_cycles)
     result.update(experimental)
+    if read_banks:
+        result['early_read_blocks'] = early_read_blocks
     result['predictor_bits'] = predictor.direction.bits if predictor.direction else 2 * pht
     result['ipc'] = result['instructions'] / result['cycles']
     result.update({f'slots_{cause}': count for cause, count in slots.items()})

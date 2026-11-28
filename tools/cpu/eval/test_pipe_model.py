@@ -27,6 +27,30 @@ def run(instructions, variant='V0', **options):
 
 
 class Pipeline(unittest.TestCase):
+    def test_dcache_read_port_age_and_word_banks(self):
+        stream = [instruction(0, rd=10),
+                  instruction(4, 'load', rd=11, sources=(10,)),
+                  instruction(8, 'load', rd=12, sources=(2,)),
+                  instruction(12, sources=(12,))]
+        for width in (1, 2):
+            for offset in (4, 16):
+                options = dict(issue_width=width, late_pair=True,
+                               late_execute='alu_branch' if width == 2 else None,
+                               early_address='rf_wb',
+                               perfect_frontend=True, perfect_prediction=True,
+                               completion_addresses=[0, 0x80000000, 0x80000000 + offset, 0, 0])
+                ideal = run(stream, 'V3s', **options)
+                ordinary = run(stream, 'V3s', **dict(options, early_address=False))
+                self.assertEqual(ideal['early_loads'], 1)
+                for mode in ('single', 'banked2', 'banked4'):
+                    with self.subTest(width=width, mode=mode, offset=offset):
+                        result = run(stream, 'V3s', dcache_read_port=mode, **options)
+                        blocked = mode == 'single' or offset == 16
+                        self.assertEqual(result['early_read_blocks'], int(blocked))
+                        self.assertEqual(result['early_loads'], int(not blocked))
+                        self.assertEqual(result['cycles'],
+                                         ordinary['cycles'] if blocked else ideal['cycles'])
+
     def test_completion_done_retire_credit_edges(self):
         window = CompletionWindow(4, 2)
         records = [Record(instruction(pc), False, False, 0, 0, ()) for pc in range(4)]
