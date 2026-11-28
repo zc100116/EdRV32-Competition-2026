@@ -8,11 +8,11 @@ module check_commit #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE
     localparam T = ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3;
     localparam B = FPU_FORMAT == "FD" ? 64 : 32;
     reg [31:0] trace_noise;
+    reg [31:0] next_pc_i;
     reg clk_i;
     reg rst_n_i;
     reg [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] head0_tag_i;
     reg [31:0] head0_pc_i;
-    reg [31:0] head0_next_pc_i;
     reg [31:0] head0_instr_i;
     wire [3:0] head0_kind_i;
     reg [4:0] head0_rd_i;
@@ -39,7 +39,6 @@ module check_commit #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE
     wire [31:0] wb0_data_o;
     reg [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] head1_tag_i;
     reg [31:0] head1_pc_i;
-    reg [31:0] head1_next_pc_i;
     reg [31:0] head1_instr_i;
     wire [3:0] head1_kind_i;
     reg [4:0] head1_rd_i;
@@ -69,7 +68,6 @@ module check_commit #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE
     reg [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] cancel_tag_i;
     reg branch_redirect_valid_i;
     reg [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] branch_redirect_tag_i;
-    reg [31:0] branch_redirect_pc_i;
     wire [1:0] commit_store_count_o;
     wire [1:0] retire_count_o;
     wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] fp_wb_tag_o;
@@ -82,9 +80,6 @@ module check_commit #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE
     reg commit_lsu_done_valid_i;
     wire commit_lsu_done_ready_o;
     reg [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] commit_lsu_done_tag_i;
-    reg commit_lsu_done_error_i;
-    reg [31:0] commit_lsu_done_fault_addr_i;
-    reg [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] commit_lsu_done_data_i;
     wire csr_commit_valid_o;
     wire fp_commit_flags_valid_o;
     wire [4:0] fp_commit_flags_o;
@@ -114,11 +109,11 @@ module check_commit #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE
     wire [1:0] counter_retire_count_o;
     wire [1:0] hpm_branch_count_o;
     edrv32_cpu2_commit #(.ISSUE_WIDTH(ISSUE_WIDTH), .FPU_FORMAT(FPU_FORMAT)) dut (
+        .next_pc_i(next_pc_i),
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
         .head0_tag_i(head0_tag_i),
         .head0_pc_i(head0_pc_i),
-        .head0_next_pc_i(head0_next_pc_i),
         .head0_kind_i(head0_kind_i),
         .head0_trace_instr_i(head0_instr_i ^ trace_noise),
         .head0_rd_i(head0_rd_i),
@@ -145,7 +140,6 @@ module check_commit #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE
         .wb0_data_o(wb0_data_o),
         .head1_tag_i(head1_tag_i),
         .head1_pc_i(head1_pc_i),
-        .head1_next_pc_i(head1_next_pc_i),
         .head1_kind_i(head1_kind_i),
         .head1_trace_instr_i(head1_instr_i ^ trace_noise),
         .head1_rd_i(head1_rd_i),
@@ -175,7 +169,6 @@ module check_commit #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE
         .cancel_tag_i(cancel_tag_i),
         .branch_redirect_valid_i(branch_redirect_valid_i),
         .branch_redirect_tag_i(branch_redirect_tag_i),
-        .branch_redirect_pc_i(branch_redirect_pc_i),
         .commit_store_count_o(commit_store_count_o),
         .retire_count_o(retire_count_o),
         .fp_wb_tag_o(fp_wb_tag_o),
@@ -188,9 +181,6 @@ module check_commit #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE
         .commit_lsu_done_valid_i(commit_lsu_done_valid_i),
         .commit_lsu_done_ready_o(commit_lsu_done_ready_o),
         .commit_lsu_done_tag_i(commit_lsu_done_tag_i),
-        .commit_lsu_done_error_i(commit_lsu_done_error_i),
-        .commit_lsu_done_fault_addr_i(commit_lsu_done_fault_addr_i),
-        .commit_lsu_done_data_i(commit_lsu_done_data_i),
         .csr_commit_valid_o(csr_commit_valid_o),
         .fp_commit_flags_valid_o(fp_commit_flags_valid_o),
         .fp_commit_flags_o(fp_commit_flags_o),
@@ -273,11 +263,11 @@ module check_commit #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE
     end
     initial begin
         finished=0; trace_noise=0;
+        next_pc_i=0;
         clk_i='0;
         rst_n_i='0;
         head0_tag_i='0;
         head0_pc_i='0;
-        head0_next_pc_i='0;
         head0_instr_i='0;
         head0_rd_i='0;
         head0_dest_i='0;
@@ -297,7 +287,6 @@ module check_commit #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE
         head0_mem_mask_i='0;
         head1_tag_i='0;
         head1_pc_i='0;
-        head1_next_pc_i='0;
         head1_instr_i='0;
         head1_rd_i='0;
         head1_dest_i='0;
@@ -320,13 +309,9 @@ module check_commit #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE
         cancel_tag_i='0;
         branch_redirect_valid_i='0;
         branch_redirect_tag_i='0;
-        branch_redirect_pc_i='0;
         commit_lsu_ready_i='0;
         commit_lsu_done_valid_i='0;
         commit_lsu_done_tag_i='0;
-        commit_lsu_done_error_i='0;
-        commit_lsu_done_fault_addr_i='0;
-        commit_lsu_done_data_i='0;
         irq_pending_i='0;
         irq_cause_i='0;
         irq_wake_i='0;
@@ -375,25 +360,25 @@ module check_commit #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE
         head0_store_i=1; head0_instr_i=32'h23; head0_dest_i=0;
         #1;check(retire_count_o==1 && commit_store_count_o==1 && !commit_lsu_valid_o,
             "cached store retirement mark");
-        head0_device_i=1;
+        head0_device_i=1; head0_done_i=0;
         #1; check(commit_lsu_valid_o && retire_count_o==0,"store awaits authorization");
         tick(); check(commit_lsu_valid_o,"authorization backpressure");
         commit_lsu_ready_i=1; tick(); commit_lsu_ready_i=0;
         irq_pending_i=1; #1; check(!trap_valid_o && !commit_lsu_valid_o,"authorized boundary");
-        commit_lsu_done_valid_i=1; #1;
+        commit_lsu_done_valid_i=1; head0_done_i=1; #1;
         check(retire_count_o==1 && commit_lsu_done_ready_o,"store retires only on done");
         tick(); commit_lsu_done_valid_i=0; irq_pending_i=0;
         // Access fault after authorization carries the failing beat address.
         commit_lsu_ready_i=1; tick(); commit_lsu_ready_i=0;
-        commit_lsu_done_valid_i=1; commit_lsu_done_error_i=1;
-        commit_lsu_done_fault_addr_i=32'h2004; #1;
+        commit_lsu_done_valid_i=1; head0_exception_i=1; head0_cause_i=7;
+        head0_tval_i=32'h2004; #1;
         check(trap_valid_o && trap_cause_o==7 && trap_tval_o==32'h2004 && retire_count_o==0,
             "high beat store fault");
-        tick(); commit_lsu_done_valid_i=0; commit_lsu_done_error_i=0;
+        tick(); commit_lsu_done_valid_i=0; head0_exception_i=0;
         head0_store_i=0; head0_device_i=1; head0_instr_i=32'h03; head0_dest_i=1;
         commit_lsu_ready_i=1; tick(); commit_lsu_ready_i=0;
-        commit_lsu_done_valid_i=1; commit_lsu_done_data_i=B'(32'hffffff80);
-        head0_mem_mask_i=1; #1;
+        commit_lsu_done_valid_i=1; head0_data_i=B'(32'hffffff80);
+        head0_mem_mask_i=1; head0_mem_data_i=64'h80; #1;
         check(dut.trace_mem_valid_w[0] && dut.trace_mem_data_w[63:0]==64'h80,
             "device trace removes sign extension");
         check(retire_count_o==1,"device ready to retire");
@@ -403,7 +388,8 @@ module check_commit #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE
             head0_device_i=1; head0_dest_i=2; head0_rd_i=0;
             head0_instr_i=32'h2007; head0_mem_mask_i=8'h0f;
             commit_lsu_ready_i=1; tick(); commit_lsu_ready_i=0;
-            commit_lsu_done_valid_i=1; commit_lsu_done_data_i=B'(64'hffffffff7fc01234);
+            commit_lsu_done_valid_i=1; head0_data_i=B'(64'hffffffff7fc01234);
+            head0_mem_data_i=64'h7fc01234;
             #1; check(dut.trace_mem_data_w[63:0]==64'h7fc01234,
                 "device FLW trace removes NaN boxing");
             tick(); commit_lsu_done_valid_i=0;
@@ -413,7 +399,8 @@ module check_commit #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE
                 head0_instr_i=32'h3007; head0_double_beat_i=1; head0_mem_mask_i=8'hff;
                 irq_pending_i=1; #1; check(!trap_valid_o,"D transaction interrupt boundary");
                 commit_lsu_ready_i=1; tick(); commit_lsu_ready_i=0;
-                commit_lsu_done_valid_i=1; commit_lsu_done_data_i=B'(64'h89abcdef01234567);
+                commit_lsu_done_valid_i=1; head0_data_i=B'(64'h89abcdef01234567);
+                head0_mem_data_i=64'h89abcdef01234567;
                 #1; check(dut.trace_mem_data_w[63:0]==64'h89abcdef01234567,"device FLD raw trace");
                 tick(); commit_lsu_done_valid_i=0;
                 check(fp_wb_valid_o && fp_wb_data_o==B'(64'h89abcdef01234567),"device FLD WB");
@@ -464,7 +451,7 @@ module check_commit #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE
         branch_redirect_valid_i=1; branch_redirect_tag_i=0;
         #1; check(retire_count_o==1,"branch cancels younger head");
         branch_redirect_valid_i=0;
-        head1_valid_i=0; head0_instr_i=32'h6f; head0_next_pc_i=32'hb000;
+        head1_valid_i=0; head0_instr_i=32'h6f; next_pc_i=32'hb000;
         tick(); head0_valid_i=0; irq_pending_i=1;
         #1; check(trap_valid_o && trap_pc_o==32'hb000,"empty queue IRQ uses actual branch target");
         // Plain FENCE may be interrupted while draining; FENCE.I above may not.

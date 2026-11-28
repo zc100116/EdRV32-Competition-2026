@@ -7,11 +7,12 @@ module edrv32_cpu2_commit #(
     parameter ISSUE_WIDTH = 2,
     parameter [31:0] FPU_FORMAT = "NONE"
 ) (
+    // Empty completion queue: IB head PC, otherwise registered oldest fetch PC.
+    input wire [31:0] next_pc_i,
     input wire clk_i,
     input wire rst_n_i,
     input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] head0_tag_i,
     input wire [31:0] head0_pc_i,
-    input wire [31:0] head0_next_pc_i,
     input wire [3:0] head0_kind_i,
     input wire [31:0] head0_trace_instr_i,
     input wire [4:0] head0_rd_i,
@@ -38,7 +39,6 @@ module edrv32_cpu2_commit #(
     output wire [31:0] wb0_data_o,
     input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] head1_tag_i,
     input wire [31:0] head1_pc_i,
-    input wire [31:0] head1_next_pc_i,
     input wire [3:0] head1_kind_i,
     input wire [31:0] head1_trace_instr_i,
     input wire [4:0] head1_rd_i,
@@ -68,7 +68,6 @@ module edrv32_cpu2_commit #(
     input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] cancel_tag_i,
     input wire branch_redirect_valid_i,
     input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] branch_redirect_tag_i,
-    input wire [31:0] branch_redirect_pc_i,
     output wire [1:0] commit_store_count_o,
     output wire [1:0] retire_count_o,
     output wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] fp_wb_tag_o,
@@ -81,9 +80,6 @@ module edrv32_cpu2_commit #(
     input wire commit_lsu_done_valid_i,
     output wire commit_lsu_done_ready_o,
     input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] commit_lsu_done_tag_i,
-    input wire commit_lsu_done_error_i,
-    input wire [31:0] commit_lsu_done_fault_addr_i,
-    input wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] commit_lsu_done_data_i,
     output wire csr_commit_valid_o,
     output wire fp_commit_flags_valid_o,
     output wire [4:0] fp_commit_flags_o,
@@ -160,7 +156,6 @@ module edrv32_cpu2_commit #(
     wire [4:0] fp_wb_rd_w;
     wire [B-1:0] fp_wb_data_w;
     reg [2:0] state_r;
-    reg [31:0] next_pc_r;
     reg stop_r;
     reg redirect_r;
     reg [31:0] redirect_pc_r;
@@ -179,7 +174,6 @@ module edrv32_cpu2_commit #(
     wire wfi0_w;
     wire indivisible_w;
     wire lsu_done_w;
-    wire lsu_error_w;
     wire irq_take_w;
     wire fault0_w;
     wire fault1_w;
@@ -214,9 +208,8 @@ module edrv32_cpu2_commit #(
         (head0_valid_i && (head0_divide_i || head0_double_beat_i)) ||
         state_r == S_LSU || (state_r != S_IDLE && fence_i0_w);
     assign lsu_done_w = state_r == S_LSU && commit_lsu_done_valid_i;
-    assign lsu_error_w = lsu_done_w && commit_lsu_done_error_i;
     assign fault0_w = head0_valid_i && !head0_cancel_w &&
-        ((head0_done_i && head0_exception_i) || lsu_error_w);
+        head0_done_i && head0_exception_i;
     assign irq_take_w = irq_pending_i && !fault0_w && !indivisible_w;
     assign retire0_w = head0_valid_i && head0_done_i && !head0_cancel_w &&
         !fault0_w && !irq_take_w && !stop_r &&
@@ -234,7 +227,7 @@ module edrv32_cpu2_commit #(
     assign counter_retire_count_o = retire_count_o;
     assign commit_store_count_o = {1'b0,retire0_w && head0_store_i && !head0_device_i} +
         {1'b0,retire1_w && head1_store_i && !head1_device_i};
-    assign retire_data0_w = head0_device_i ? commit_lsu_done_data_i : head0_data_i;
+    assign retire_data0_w = head0_data_i;
     assign retire_data1_w = head1_data_i;
     // FP-to-integer results always occupy integer port zero, preserving port one.
     assign wb0_valid_w = (retire0_w && head0_dest_i == 2'd1 && head0_rd_i != 0) ||
@@ -256,7 +249,7 @@ module edrv32_cpu2_commit #(
     assign fp_commit_write_o = fp_wb_valid_w;
     assign csr_commit_valid_o = retire0_w && head0_kind_i == C_CSR;
     assign mret_valid_o = retire0_w && mret0_w;
-    assign commit_lsu_valid_o = state_r == S_IDLE && head0_valid_i && head0_done_i &&
+    assign commit_lsu_valid_o = state_r == S_IDLE && head0_valid_i &&
         memory0_w && !fault0_w && !irq_take_w && !head0_cancel_w;
     assign commit_lsu_tag_o = head0_tag_i;
     assign commit_lsu_done_ready_o = state_r == S_LSU;
@@ -265,12 +258,10 @@ module edrv32_cpu2_commit #(
     assign dc_fence_clean_all_o = fence_i0_w;
     assign ic_inv_valid_o = state_r == S_IC_REQ;
     assign trap_valid_o = fault0_w || irq_take_w || fault1_w;
-    assign trap_pc_o = fault1_w ? head1_pc_i : head0_valid_i ? head0_pc_i : next_pc_r;
-    assign trap_cause_o = fault0_w ? (lsu_error_w ?
-        (head0_store_i ? 32'd7 : 32'd5) : {28'b0, head0_cause_i}) :
+    assign trap_pc_o = fault1_w ? head1_pc_i : head0_valid_i ? head0_pc_i : next_pc_i;
+    assign trap_cause_o = fault0_w ? {28'b0, head0_cause_i} :
         irq_take_w ? irq_cause_i : {28'b0, head1_cause_i};
-    assign trap_tval_o = fault0_w ?
-        (lsu_error_w ? commit_lsu_done_fault_addr_i : head0_tval_i) :
+    assign trap_tval_o = fault0_w ? head0_tval_i :
         irq_take_w ? 32'b0 : head1_tval_i;
     assign commit_cancel_valid_o = redirect_request_w;
     assign commit_cancel_tag_o = trap_valid_o ?
@@ -291,21 +282,12 @@ module edrv32_cpu2_commit #(
             state_r <= S_IDLE;
             stop_r <= 1'b0;
             redirect_r <= 1'b0;
-            next_pc_r <= 32'b0;
         end else begin
             redirect_r <= redirect_request_w;
             if (irq_wake_i)
                 stop_r <= 1'b0;
             if (retire0_w && wfi0_w)
                 stop_r <= !irq_wake_i;
-            if (retire0_w)
-                next_pc_r <= control0_w ? head0_next_pc_i : head0_pc_i + 32'd4;
-            if (retire1_w)
-                next_pc_r <= control1_w ? head1_next_pc_i : head1_pc_i + 32'd4;
-            if (branch_redirect_valid_i)
-                next_pc_r <= branch_redirect_pc_i;
-            if (redirect_request_w)
-                next_pc_r <= redirect_target_w;
             case (state_r)
                 S_IDLE: begin
                     if (commit_lsu_valid_o && commit_lsu_ready_i)
@@ -444,16 +426,6 @@ module edrv32_cpu2_commit #(
             assign fp_wb_tag_o = {T{1'b0}};
         end
     endgenerate
-    wire [63:0] device_trace_data_w;
-    wire [63:0] device_done_data_w;
-    assign device_done_data_w = {{(64-B){1'b0}}, commit_lsu_done_data_i};
-    genvar trace_byte;
-    generate
-        for (trace_byte = 0; trace_byte < 8; trace_byte = trace_byte + 1) begin : g_trace_byte
-            assign device_trace_data_w[trace_byte*8 +: 8] =
-                {8{head0_mem_mask_i[trace_byte]}} & device_done_data_w[trace_byte*8 +: 8];
-        end
-    endgenerate
     wire [ISSUE_WIDTH-1:0] trace_valid_w;
     wire [32*ISSUE_WIDTH-1:0] trace_pc_w;
     wire [32*ISSUE_WIDTH-1:0] trace_instr_w;
@@ -484,8 +456,7 @@ module edrv32_cpu2_commit #(
         head0_trace_instr_i[6:0] == 7'h27);
     assign trace_mem_store_w[0] = head0_store_i;
     assign trace_mem_addr_w[31:0] = head0_mem_addr_i;
-    assign trace_mem_data_w[63:0] = head0_device_i && !head0_store_i ?
-        device_trace_data_w : head0_mem_data_i;
+    assign trace_mem_data_w[63:0] = head0_mem_data_i;
     assign trace_mem_mask_w[7:0] = head0_mem_mask_i;
     generate
         if (ISSUE_WIDTH == 2) begin : g_trace1
