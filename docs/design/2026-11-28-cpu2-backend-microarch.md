@@ -141,6 +141,7 @@ EX 入口每个操作数是"ID 读出值 + 上表前三类源"的独热选择：
 
 - 头项控制从 N 选 1 读出（两级），退休判断、RF 写、commit_store_count、记分牌清除都由头指针寄存器起步，不进入 ID 的发射判断路径；ID 只看寄存的完成信用。
 - 取消：cancel_tag 广播，各级用"到 age_head 的距离"比较，T 位减法 + 比较。
+- 取消时序（R1 提问修订，消除 head→ID 组合反馈）：提交级陷阱/中断/MRET/FENCE 的取消用已寄存的 redirect_r 发出，与 commit 重定向同拍，cancel_tag 取该拍已更新的 age_head；分支取消直接用已寄存的 branch_redirect_valid，不再组合判断"是否有年轻项"（取消空集自然无效）。redirect_r 那一拍抑制重复陷阱、退休和设备授权。前端恢复拍数不变；判定拍内 ID 发出的指令都在下一拍被取消。
 
 ## 8. 分支（`edrv32_cpu2_branch`）
 
