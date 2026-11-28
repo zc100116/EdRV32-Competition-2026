@@ -23,6 +23,7 @@ GEOMETRY = {
     'ip_lutram_cpu2_fast': (10, 2),
     'ip_ram_cpu2_cache_data': (11, 32),
     'ip_ram_cpu2_cache_data64': (11, 64),
+    'ip_ram_cpu2_cache_word_bank': (10, 32),
     'ip_ram_cpu2_cache_tag': (9, 19),
     'ip_ram_cpu2_cache_dtag': (9, 20),
     'ip_ram_cpu2_cache_lru': (9, 1),
