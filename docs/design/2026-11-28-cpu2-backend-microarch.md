@@ -42,7 +42,7 @@ BE1 后 RTL 与模型、估算的差距（Yosys LUT6 代理，`measure_backend.p
 |---|---|---|
 | 主体 | 2 个 LUTRAM bank，每 bank 4 项 | 2 个 LUTRAM bank，每 bank 6 项 |
 | 头寄存器 | 1 项（FF） | 2 项（FF） |
-| 每项字段 | pc32、instr32、error1、sid4、pred_taken1、pred_target32 | 同左，sid5；另 candidates5（FF 阵列，见下） |
+| 每项字段 | pc32、instr32、error1、gid（4 位，FD 5 位）+slot1、pred_taken1、pred_target32 | 同左，gid5+slot1；另 candidates5（FF 阵列，见下） |
 | 指针 | 写指针、读指针、计数（FF） | 同左 |
 
 - 按程序序位置的奇偶选 bank，所以一拍两条入队必然写两个不同 bank；每 bank 一个写口、一个异步读口。
@@ -53,17 +53,22 @@ BE1 后 RTL 与模型、估算的差距（Yosys LUT6 代理，`measure_backend.p
 
 ## 5. 预测快照表（新模块 `edrv32_cpu2_snapshot`）
 
-- 每条进入 IB 的指令在 F2 分配一个 sid，按程序序递增，**在该指令退休或被取消时释放**（与完成队列同序，退休释放计数、取消回滚到被取消首项的 sid）。
-- 深度：取不小于"IB 物理项 + 完成记录数 N"的 2 的幂——单发射 NONE/F 16（sid 4 位）、单发射 FD 32（8+16，sid 5 位）、双发射 32（sid 5 位），由 ISSUE_WIDTH/FPU_FORMAT 导出；满时由 ib_credit 体现，不另设反压。（R1 提问修订）
-- 存储：2 个 LUTRAM bank（sid 奇偶），每 bank 一个写口。字段分两组、各自的读副本：
+按**取指组**存，不按单条指令存（R1 首版实测：按指令分配需要写入换位和读出 bank 选择，W2 1244 LUT，超预算；修订如下）。
 
-| 组 | 内容（双发射位宽） | 读口 | 读时刻 |
-|---|---|---|---|
-| 训练 | token、provider、alternate、4×index、4×tag、base_index、fast_index（约 105 位；单发射只有 fast_index 12 位） | 2（EX 训练组、MEM 训练组；单发射 1） | 分支解析拍，用流水寄存器里的 sid 异步读，读出直接进入训练寄存器 |
-| 恢复 | ras_data / ras_ptr / ras_count（263 位；单发射 133 位） | 1 | 重定向寄存后的一拍，用寄存的重定向 sid 异步读，读出直接写 RAS |
+- 每个进入 IB 的取指组（1 或 2 条）在 F2 分配一个组号 gid，按程序序递增。组内指令携带 gid 和 slot（0/1）；文中其他各节的"sid"即 {gid, slot}。
+- 释放：该组最后一条指令退休时释放；取消回滚到第一条被取消指令所在组（若该组 slot0 存活、只取消 slot1，则保留该组）。
+- 深度（组数）：不小于"IB 物理项 + 完成记录数 N"的 2 的幂——单发射 NONE/F 16、单发射 FD 32、双发射 32；满时由 ib_credit 体现，不另设反压。
+- 存储：每组一行，单写口（每拍至多一组），无 bank 换位：
 
+| 字段 | 每组位数（双发射 / 单发射） | 读口 |
+|---|---|---|
+| RAS 恢复：组入口的 ras_data/ptr/count（应用本组任何 call/return 之前） | 263 / 133 | 1：重定向寄存后一拍，用寄存的 gid 异步读 |
+| slot0 的 RAS 动作类型（无/call/return/先 pop 后 push） | 2 / 2 | 随 RAS 读出 |
+| 训练字段 word0、word1 各一组（token、provider、alternate、4×index、4×tag、base_index、fast_index；单发射只有 fast_index） | 2×105 / 2×12 | 2（EX 训练组、MEM 训练组；单发射 1），每口按 slot 2 选 1 |
+
+- RAS 恢复：重定向指令为 slot1 时，frontend 用读出的组入口状态再应用 slot0 的动作（复用 F2 纠正已有的"重新应用前缀动作"逻辑），所以表里只存一份 RAS。
 - pred_taken / pred_target（判断误预测用）随指令放在 IB 项和流水寄存器中，不进表。
-- branch、issue、completion 不再保存快照字段；completion 每 tag 只多存 sid（双发射 5 位），供提交级重定向读恢复组。
+- branch、issue 不保存快照字段；completion 每 tag 只多存 gid 与 slot，供提交级重定向读恢复字段。
 
 ## 6. ID 与执行管线（`edrv32_cpu2_issue`、`edrv32_cpu2_alu`）
 
@@ -151,7 +156,7 @@ EX 入口每个操作数是"ID 读出值 + 上表各源"的独热选择：单发
 | 模块 | 单发射 LUT / FF | 双发射 LUT / FF | BE1 现值（单/双 LUT） |
 |---|---:|---:|---:|
 | ib | 500 / 250 | 1200 / 600 | 3921 / 12310 |
-| snapshot（新） | 150 / 20 | 600 / 40 | — |
+| snapshot（新） | 200 / 30 | 700 / 40 | — |
 | decode | 200 / 0 | 350 / 0 | 182 / 321 |
 | issue（ID） | 800 / 300 | 2000 / 700 | 6589 / 32196 |
 | alu（含入口选择） | 900 / 200 | 2600 / 600 | 1189 / 5175 |
@@ -159,7 +164,7 @@ EX 入口每个操作数是"ID 读出值 + 上表各源"的独热选择：单发
 | completion | 900 / 250 | 2000 / 450 | 2445 / 4861 |
 | commit | 500 / 120 | 600 / 160 | 498 / 572 |
 | lsu | 1000 / 560 | 1100 / 570 | 1164 / 1224 |
-| 合计 | 5350 | 11450 | 21327 / 80731 |
+| 合计 | 5400 | 11550 | 21327 / 80731 |
 
 其余模块（frontend、fetch、predictor、tage、icache、dcache、csr、rf、mul、div、id_agu）本阶段保留，单/双发射合计约 10.5K / 19.9K LUT，仍高于原估算；它们在 R2 阶段按同样方法收缩（预测器单发射 2225 LUT 对估算 300、D$ 4128/5669 对 1500 是重点）。
 
