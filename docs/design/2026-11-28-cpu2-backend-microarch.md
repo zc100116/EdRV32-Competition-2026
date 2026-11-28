@@ -42,13 +42,13 @@ BE1 后 RTL 与模型、估算的差距（Yosys LUT6 代理，`measure_backend.p
 |---|---|---|
 | 主体 | 2 个 LUTRAM bank，每 bank 4 项 | 2 个 LUTRAM bank，每 bank 6 项 |
 | 头寄存器 | 1 项（FF） | 2 项（FF） |
-| 每项字段 | pc32、instr32、error1、gid（4 位，FD 5 位）+slot1、pred_taken1、pred_target32 | 同左，gid5+slot1；另 candidates5（FF 阵列，见下） |
+| 每项字段 | pc32、instr32、error1、gid（4 位，FD 5 位）+slot1、group_last1、pred_taken1、pred_target32 | 同左，gid5+slot1；另 TAGE/base 预读索引 48 位（4×index9 + base_index12）；candidates5（FF 阵列，见下） |
 | 指针 | 写指针、读指针、计数（FF） | 同左 |
 
 - 按程序序位置的奇偶选 bank，所以一拍两条入队必然写两个不同 bank；每 bank 一个写口、一个异步读口。
 - 头寄存器每拍从三处之一装载：保持、bank 读出（读指针后的下一/二项）、本拍入队字（队列空或只剩头时）。ID 只看头寄存器，不看 bank 读出和入队线。
 - candidates（双发射 LVT owner 候选 5 位）因 WB 要原位修改，单独放 12×5 FF，与主体同指针；头寄存器里的副本同沿修改。
-- 不保存任何 RAS、TAGE 训练字段，只存 sid（第 5 节）。删除现有移位阵列和区域 empty 副本。
+- 不保存 RAS 和其余 TAGE 训练字段（第 5 节）。双发射的 TAGE/base 预读索引放在 IB 项里：ID 照旧在发射拍用 IB 头的索引向 TAGE 训练副本发 D 预读（每组至多一个控制转移，单读口无冲突；R1 提问修订），不给 TAGE 加第二读副本，不给快照表加 ID 读口。删除现有移位阵列和区域 empty 副本。
 - 信用：ib_credit 仍为物理项数减驻留与在途预留，寄存输出。
 
 ## 5. 预测快照表（新模块 `edrv32_cpu2_snapshot`）
