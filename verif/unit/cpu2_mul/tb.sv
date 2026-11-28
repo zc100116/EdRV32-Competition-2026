@@ -1,6 +1,6 @@
 // File: tb.sv
 // Spec: CPU v2 CV06 / C05 / C07.
-// Description: Independent arithmetic scoreboard, latency, backpressure and age cancellation.
+// Description: Independent arithmetic scoreboard, fixed latency, registered forwarding, II1 and age cancellation.
 // Clock: simulated clk_sys.
 module tb;
     parameter ISSUE_WIDTH = 2;
@@ -18,13 +18,16 @@ module tb;
     reg [31:0] src1 = 0;
     reg [31:0] src2 = 0;
     wire complete_valid;
-    reg complete_ready = 1;
     wire [T-1:0] complete_tag;
     wire [B-1:0] complete_data;
-    wire [4:0] flags;
-    wire exception;
-    wire [3:0] cause;
-    wire [31:0] tval;
+    wire due_valid;
+    wire [T-1:0] due_tag;
+    wire forward_valid;
+    wire [T-1:0] forward_tag;
+    wire [B-1:0] forward_data;
+    reg expected_forward_valid;
+    reg [T-1:0] expected_forward_tag;
+    reg [B-1:0] expected_forward_data;
     reg [T-1:0] age_head = 0;
     reg cancel_valid = 0;
     reg [T-1:0] cancel_tag = 0;
@@ -41,13 +44,13 @@ module tb;
         .mul_req_src1_i(src1),
         .mul_req_src2_i(src2),
         .mul_complete_valid_o(complete_valid),
-        .mul_complete_ready_i(complete_ready),
         .mul_complete_tag_o(complete_tag),
         .mul_complete_data_o(complete_data),
-        .mul_complete_flags_o(flags),
-        .mul_complete_exception_o(exception),
-        .mul_complete_cause_o(cause),
-        .mul_complete_tval_o(tval),
+        .mul_due_valid_o(due_valid),
+        .mul_due_tag_o(due_tag),
+        .mul_forward_valid_o(forward_valid),
+        .mul_forward_tag_o(forward_tag),
+        .mul_forward_data_o(forward_data),
         .age_head_i(age_head),
         .cancel_valid_i(cancel_valid),
         .cancel_tag_i(cancel_tag)
@@ -60,9 +63,6 @@ module tb;
     integer delivered = 0;
     integer accepted = 0;
     reg exact_latency = 1;
-    reg held = 0;
-    reg [B-1:0] held_data;
-    reg [T-1:0] held_tag;
     reg [31:0] rng = 32'h7294ace1;
     function automatic [31:0] random_word;
         input [31:0] old;
@@ -127,9 +127,11 @@ module tb;
     always @(posedge clk) begin
         cycle = cycle + 1;
         if (rst_n) begin
-            if (held && (!complete_valid || complete_tag != held_tag || complete_data != held_data))
-                $fatal(1, "FAIL held result changed cycle=%0d", cycle);
-            if (complete_valid && complete_ready) begin
+            if (!req_ready) $fatal(1,"fixed multiplier must always accept");
+            expected_forward_valid = complete_valid;
+            expected_forward_tag = complete_tag;
+            expected_forward_data = complete_data;
+            if (complete_valid) begin
                 live[complete_tag] = 0;
                 delivered = delivered + 1;
             end
@@ -153,6 +155,11 @@ module tb;
                 end
             end
             #1;
+            if (forward_valid != expected_forward_valid || (forward_valid &&
+                (forward_tag != expected_forward_tag || forward_data != expected_forward_data)))
+                $fatal(1,"registered MUL forwarding mismatch");
+            if (complete_valid && (!due_valid || due_tag != complete_tag))
+                $fatal(1,"projected MUL tag mismatch");
             if (complete_valid) begin
                 if (!live[complete_tag] || complete_data != B'(expected[complete_tag]))
                     $fatal(1, "FAIL result tag=%0d expected=%h actual=%h cycle=%0d",
@@ -160,12 +167,7 @@ module tb;
                 if (exact_latency && cycle - accepted_cycle[complete_tag] != latency[complete_tag])
                     $fatal(1, "FAIL latency expected=%0d actual=%0d cycle=%0d",
                         latency[complete_tag], cycle-accepted_cycle[complete_tag], cycle);
-                if (flags != 0 || exception || cause != 0 || tval != 0)
-                    $fatal(1, "FAIL nonzero completion metadata");
             end
-            held = complete_valid && !complete_ready && !cancel_valid;
-            held_data = complete_data;
-            held_tag = complete_tag;
         end
     end
     task automatic tick;
@@ -175,7 +177,6 @@ module tb;
         integer any_live;
         begin
             req_valid = 0;
-            complete_ready = 1;
             any_live = 1;
             while (any_live != 0) begin
                 tick();
@@ -236,34 +237,11 @@ module tb;
             if (cycle - before_accept != 4) $fatal(1, "FAIL MUL II1");
             drain();
         end
-        exact_latency = 0;
-        // Fill the local pipeline under backpressure, preserving older tags across wrap.
+        // Cancellation preserves older in-flight products across tag wrap.
         age_head = T'(N-2);
-        complete_ready = 0;
-        for (k = 0; k < 4; k=k+1)
+        for (k=0; k<4; k=k+1)
             send(32'hffff1234 + 32'(k), 32'd17, 3'(k), T'(N-2+k));
-        repeat (12) tick();
-        if (req_ready) $fatal(1, "FAIL multiplier failed to apply local backpressure");
-        cancel_tag = 0;
-        cancel_valid = 1;
-        held = 0;
-        tick();
-        cancel_valid = 0;
-        drain();
-        // Hold a completed result, cancel inclusively, then reuse its tag immediately.
-        complete_ready = 0;
-        send(32'h87654321, 32'd7, 3'd0, T'(N-1));
-        repeat (42) tick();
-        if (!complete_valid) $fatal(1, "FAIL missing held completion");
-        cancel_tag = T'(N-1);
-        age_head = T'(N-2);
-        cancel_valid = 1;
-        held = 0;
-        tick();
-        cancel_valid = 0;
-        if (complete_valid) $fatal(1, "FAIL cancelled completion returned");
-        complete_ready = 1;
-        send(32'hfedcba98, 32'd3, 3'd1, T'(N-1)); drain();
+        cancel_tag=0; cancel_valid=1; tick(); cancel_valid=0; drain();
         // Cancel on every in-flight phase, including the normal/special completion edge.
         for (i = 0; i < 5; i=i+1) begin
             age_head = T'(N-1);
@@ -271,7 +249,6 @@ module tb;
             repeat (i) tick();
             cancel_valid = 1;
             cancel_tag = 0;
-            held = 0;
             tick();
             cancel_valid = 0;
             drain();
