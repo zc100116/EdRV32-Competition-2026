@@ -45,8 +45,8 @@ def ip_models():
             ports.append('input rst')
         else:
             ports += ['input wr_rst', 'input rd_rst', 'input rd_clk_en']
-        if name.endswith('data64'):
-            ports.append('input [7:0] wr_byte_en')
+        if name.endswith(('data64', 'word_bank')):
+            ports.append(f'input [{width//8-1}:0] wr_byte_en')
         lines.append(('' if asynchronous else '(* blackbox *) ') +
                      f'module {name} (\n' + ',\n'.join(ports) + '\n);')
         if asynchronous:
