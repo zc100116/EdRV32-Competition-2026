@@ -16,6 +16,8 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
     logic clk_i;
     logic rst_n_i;
     logic [T-1:0] age_head_i;
+    logic [1:0] retire_count_i;
+    wire [T:0] cancel_stale_count_i = {1'b0, T'(cancel_tag_i-age_head_i)};
     logic cancel_valid_i;
     logic [T-1:0] cancel_tag_i;
     logic redirect_valid_i;
@@ -25,7 +27,6 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
     logic [T+1-1:0] allocate_credit_i;
     logic div_credit_i;
     logic lsu_credit_i;
-    logic [2:0] lsu_store_credit_i;
     logic fp_credit_i;
     wire allocate_valid_o;
     wire [2-1:0] allocate_count_o;
@@ -247,6 +248,8 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         .age_head_i(age_head_i),
         .cancel_valid_i(cancel_valid_i),
         .cancel_tag_i(cancel_tag_i),
+        .cancel_stale_count_i(cancel_stale_count_i),
+        .retire_count_i(retire_count_i),
         .redirect_valid_i(redirect_valid_i),
         .pipeline_stall_i(pipeline_stall_i),
         .csr_fs_i(csr_fs_i),
@@ -254,7 +257,6 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         .allocate_credit_i(allocate_credit_i),
         .div_credit_i(div_credit_i),
         .lsu_credit_i(lsu_credit_i),
-        .lsu_store_credit_i(lsu_store_credit_i),
         .fp_credit_i(fp_credit_i),
         .allocate_valid_o(allocate_valid_o),
         .allocate_count_o(allocate_count_o),
@@ -464,6 +466,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
     task reset;
         @(negedge clk_i); rst_n_i=0;
         age_head_i='0;
+        retire_count_i=0;
         cancel_valid_i='0;
         cancel_tag_i='0;
         redirect_valid_i='0;
@@ -559,7 +562,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         hpm_div_result_tag_i=0;
         execute0_pc_i=0;
         execute1_pc_i=0;
-        div_credit_i=1; lsu_credit_i=1; lsu_store_credit_i=4; fp_credit_i=1; csr_fs_i=3;
+        div_credit_i=1; lsu_credit_i=1; fp_credit_i=1; csr_fs_i=3;
         repeat (2) tick();
         @(negedge clk_i); rst_n_i=1;
     endtask
@@ -607,11 +610,61 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         if (allocate_valid_o || source0_valid_o) $fatal(1,"stale register read");
         tick();
         @(negedge clk_i); wb0_valid_i=1; wb0_rd_i=5; wb0_tag_i=0;
-        age_head_i=1; id_data0_i=123; tick();
+        age_head_i=1; retire_count_i=1; id_data0_i=123; tick(); retire_count_i=0;
         if (!allocate_valid_o) $fatal(1,"stale barrier did not release");
         tick();
         if (execute0_source1_select_o!=1 || id0_source1_data_o!=123)
             $fatal(1,"stale recovery must read RF");
+        reset(); head0(32'h00100293); tick();
+        @(negedge clk_i); ib_head0_valid_i=0; cancel_valid_i=1; cancel_tag_i=0;
+        tick(); @(negedge clk_i); cancel_valid_i=0; id_data0_i=45;
+        head0(32'h00028333);
+        if (!allocate_valid_o || id0_source1_data_o!=45)
+            $fatal(1,"zero older writers must not mark stale");
+        if (ISSUE_WIDTH==2) begin
+            reset();
+            // Tail wraps to tag15; the latest x5 writer at tag0 is then canceled.
+            for (int tag=0;tag<15;tag++) begin head0(32'h00000013); tick(); end
+            @(negedge clk_i); ib_head0_valid_i=0; age_head_i=T'(15); tick();
+            head0(32'h00100293); tick(); // Surviving x5 writer, tag15.
+            head0(32'h00200293); tick(); // Canceled x5 writer, tag0.
+            @(negedge clk_i); ib_head0_valid_i=0; cancel_valid_i=1; cancel_tag_i=0;
+            tick(); @(negedge clk_i); cancel_valid_i=0;
+            head0(32'h00000013); tick(); // Recovery tag0 can retire with surviving tag15.
+            head0(32'h00028333);
+            if (allocate_valid_o) $fatal(1,"stale source before crossing");
+            tick(); age_head_i=1; retire_count_i=2; wb0_valid_i=1; wb0_tag_i=T'(15); wb0_rd_i=5;
+            #1; if (allocate_valid_o) $fatal(1,"stale cleared before older WB edge");
+            tick(); retire_count_i=0; id_data0_i=123; #1;
+            if (!allocate_valid_o || id0_source1_data_o!=123)
+                $fatal(1,"dual retirement skipped canceled barrier");
+            reset();
+            // head==barrier+1 can also mean N-1 older entries still survive.
+            head0(32'h00100293); tick();
+            for (int tag=1;tag<15;tag++) begin head0(32'h00000013); tick(); end
+            head0(32'h00200293); tick();
+            @(negedge clk_i); ib_head0_valid_i=0; cancel_valid_i=1; cancel_tag_i=T'(15);
+            tick(); @(negedge clk_i); cancel_valid_i=0;
+            head0(32'h00028333);
+            repeat(3) begin tick(); if (allocate_valid_o) $fatal(1,"full-ring barrier cleared early"); end
+            for (int head=2;head<=14;head+=2) begin
+                age_head_i=T'(head); retire_count_i=2; tick(); retire_count_i=0;
+                if (allocate_valid_o) $fatal(1,"barrier still has older records");
+            end
+            age_head_i=T'(15); retire_count_i=1; tick(); retire_count_i=0; id_data0_i=321; #1;
+            if (!allocate_valid_o || id0_source1_data_o!=321)
+                $fatal(1,"full-ring barrier did not clear at retirement");
+        end
+        reset(); head0(32'h34002573); // CSR read requires a drained prior boundary.
+        allocate_credit_i=((T+1)'(1)<<T)-1; #1;
+        if (allocate_valid_o) $fatal(1,"CSR issued behind unrelated outstanding work");
+        allocate_credit_i=(T+1)'(1)<<T; tick();
+        head0(32'h340025f3); allocate_credit_i=((T+1)'(1)<<T)-1; #1;
+        if (allocate_valid_o) $fatal(1,"CSR overlap before old EX accepted");
+        mem0_valid_i=1; mem0_class_i=7; tick();
+        if (allocate_valid_o) $fatal(1,"CSR overlap before old MEM completed");
+        tick(); mem0_valid_i=0; #1;
+        if (!allocate_valid_o) $fatal(1,"registered CSR retirement credit missing");
         reset(); head0(32'h0220c1b3); // DIV must reserve its pending EX entry.
         tick(); head0(32'h0220c233);
         if (allocate_valid_o) $fatal(1,"DIV ID/EX reservation ignored");

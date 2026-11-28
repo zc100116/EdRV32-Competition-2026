@@ -15,6 +15,7 @@ module edrv32_cpu2_div #(
     // Age-selected issue request.
     input wire div_req_valid_i,
     output wire div_req_ready_o,
+    output wire div_id_credit_o,
     input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] div_req_tag_i,
     input wire [31:0] div_req_instr_i,
     input wire [31:0] div_req_src1_i,
@@ -88,6 +89,9 @@ module edrv32_cpu2_div #(
     wire [31:0] length_b_input_w;
     wire [4:0] difference_w;
     wire zero_work_w;
+    wire special_w = src2_r == 0 ||
+        (signed_r && src1_r == 32'h80000000 && src2_r == 32'hffffffff);
+    wire last_round_w = rounds_r == 1;
     wire [34:0] subtract_one_w;
     wire [34:0] subtract_two_w;
     wire [34:0] subtract_three_w;
@@ -103,6 +107,11 @@ module edrv32_cpu2_div #(
     assign final_state_w = state_r == S_CORRECT || (state_r == S_ALIGN && special_r);
     // A separate result register permits the next E0 on the preceding operation's final edge.
     assign div_req_ready_o = state_r == S_IDLE || (final_state_w && !complete_valid_r);
+    // Project one registered kernel stage for ID; EX still uses the ordinary ready.
+    assign div_id_credit_o = state_r == S_IDLE || (state_r == S_PREPARE && special_w) ||
+        (!complete_valid_r && (final_state_w ||
+        (state_r == S_ALIGN && !special_r && zero_work_r) ||
+        (state_r == S_ITERATE && last_round_w)));
     assign accept_w = div_req_valid_i && div_req_ready_o && !request_cancel_w;
     assign finish_w = final_state_w && !complete_valid_r && !run_cancel_w;
     assign div_complete_valid_o = complete_valid_r;
@@ -196,7 +205,7 @@ module edrv32_cpu2_div #(
                             state_r <= zero_work_r ? S_CORRECT : S_ITERATE;
                     end
                     S_ITERATE: begin
-                        if (rounds_r == 1)
+                        if (last_round_w)
                             state_r <= S_CORRECT;
                     end
                     S_CORRECT: begin
@@ -230,8 +239,7 @@ module edrv32_cpu2_div #(
             zero_work_r <= zero_work_w;
             alignment_r <= ISSUE_WIDTH == 1 ? difference_w : {difference_w[4:1], 1'b0};
             triple_b_r <= {3'b0, magnitude_b_r} + {2'b0, magnitude_b_r, 1'b0};
-            special_r <= src2_r == 0 ||
-                (signed_r && src1_r == 32'h80000000 && src2_r == 32'hffffffff);
+            special_r <= special_w;
             special_data_r <= remainder_select_r ?
                 (src2_r == 0 ? src1_r : 32'b0) :
                 (src2_r == 0 ? 32'hffffffff : 32'h80000000);

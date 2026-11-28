@@ -10,7 +10,6 @@ module tb #(parameter ISSUE_WIDTH=2, parameter FORMAT=2);
     logic [31:0] lsu_id_instr_i;
     logic lsu_id_early_i;
     wire lsu_id_credit_o;
-    wire [2:0] lsu_store_credit_o;
     logic lsu_ex_valid_i;
     logic [T-1:0] lsu_ex_tag_i;
     logic [31:0] lsu_ex_addr_i;
@@ -157,7 +156,6 @@ module tb #(parameter ISSUE_WIDTH=2, parameter FORMAT=2);
         .lsu_id_instr_i(lsu_id_instr_i),
         .lsu_id_early_i(lsu_id_early_i),
         .lsu_id_credit_o(lsu_id_credit_o),
-        .lsu_store_credit_o(lsu_store_credit_o),
         .lsu_ex_valid_i(lsu_ex_valid_i),
         .lsu_ex_tag_i(lsu_ex_tag_i),
         .lsu_ex_addr_i(lsu_ex_addr_i),
@@ -241,7 +239,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter FORMAT=2);
         .dc_cancel_tag_o(dc_cancel_tag_o),
         .dc_age_head_o(dc_age_head_o)
     );
-    wire unused_outputs = ^{current_instr, lsu_id_credit_o, lsu_store_credit_o, lsu_mem_valid_o, lsu_mem_data_o, lsu_mem_exception_o, lsu_mem_cause_o, lsu_mem_tval_o, early_resp_valid_o, early_resp_tag_o, early_resp_hit_o, early_resp_data_o, lsu_async_complete_valid_o, lsu_async_complete_tag_o, lsu_async_complete_data_o, lsu_async_complete_exception_o, lsu_async_complete_cause_o, lsu_async_complete_tval_o, lsu_async_complete_device_o, lsu_trace_valid_o, lsu_trace_tag_o, lsu_trace_addr_o, lsu_store_drained_o, commit_lsu_ready_o, commit_lsu_done_valid_o, commit_lsu_done_tag_o, dc_req_valid_o, dc_req_tag_o, dc_req_beat_o, dc_req_addr_o, dc_req_store_o, dc_req_size_o, dc_req_data_o, dc_req_mask_o, dc_req_early_o, dc_resp_ready_o, dc_commit_valid_o, dc_commit_tag_o, dc_commit_beat_o, dc_commit_data_o, dc_commit_mask_o, dc_done_ready_o, dc_early_valid_o, dc_early_addr_o, dc_early_tag_o, dc_cancel_valid_o, dc_cancel_tag_o, dc_age_head_o};
+    wire unused_outputs = ^{current_instr, lsu_id_credit_o, lsu_mem_valid_o, lsu_mem_data_o, lsu_mem_exception_o, lsu_mem_cause_o, lsu_mem_tval_o, early_resp_valid_o, early_resp_tag_o, early_resp_hit_o, early_resp_data_o, lsu_async_complete_valid_o, lsu_async_complete_tag_o, lsu_async_complete_data_o, lsu_async_complete_exception_o, lsu_async_complete_cause_o, lsu_async_complete_tval_o, lsu_async_complete_device_o, lsu_trace_valid_o, lsu_trace_tag_o, lsu_trace_addr_o, lsu_store_drained_o, commit_lsu_ready_o, commit_lsu_done_valid_o, commit_lsu_done_tag_o, dc_req_valid_o, dc_req_tag_o, dc_req_beat_o, dc_req_addr_o, dc_req_store_o, dc_req_size_o, dc_req_data_o, dc_req_mask_o, dc_req_early_o, dc_resp_ready_o, dc_commit_valid_o, dc_commit_tag_o, dc_commit_beat_o, dc_commit_data_o, dc_commit_mask_o, dc_done_ready_o, dc_early_valid_o, dc_early_addr_o, dc_early_tag_o, dc_cancel_valid_o, dc_cancel_tag_o, dc_age_head_o};
     int requests, served, commits, commit_served, fixed_seen, async_seen, cycle;
     int fixed_first, fixed_last;
     logic [31:0] req_addr [0:255]; logic [T-1:0] req_tag [0:255]; logic req_beat [0:255];
@@ -322,8 +320,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter FORMAT=2);
     endtask
     task issue(input [31:0] instruction, input [31:0] address,
         input [63:0] data, input [T-1:0] tag, input early=0);
-        step(); if (!lsu_id_credit_o || (instruction[5] &&
-            lsu_store_credit_o<(FORMAT==2 && instruction[2] && instruction[14:12]==3 ? 2 : 1)))
+        step(); if (!lsu_id_credit_o)
             $fatal(1,"missing ID credit");
         current_instr=instruction; current_addr=address; current_store=B'(data); current_tag=tag;
         lsu_id_valid_i=1; lsu_id_tag_i=tag; lsu_id_instr_i=instruction; lsu_id_early_i=early;
@@ -340,11 +337,13 @@ module tb #(parameter ISSUE_WIDTH=2, parameter FORMAT=2);
         manual_way_hit=2; manual_way1_data=data; manual_way0_data=~data;
         manual_device=device; manual_error=error; #1;
         if (!dc_resp_ready_o) $fatal(1,"response blocked");
+        if (lsu_async_complete_valid_o) $fatal(1,"unregistered Dcache return reached async port");
+        tick();
         if ((error || FORMAT!=2 || current_instr[14:12]!=3 || beat) &&
-            !lsu_async_complete_valid_o) $fatal(1,"prepare packet missing");
+            !lsu_async_complete_valid_o) $fatal(1,"registered prepare packet missing");
         if (!error && FORMAT==2 && current_instr[14:12]==3 && !beat &&
             lsu_async_complete_valid_o) $fatal(1,"double load completed at low beat");
-        tick(); step(); manual_valid=0; manual_device=0; manual_error=0;
+        step(); manual_valid=0; manual_device=0; manual_error=0;
     endtask
     task complete(input [63:0] data, input bit device=0, input bit error=0,
         input [3:0] cause=0, input [31:0] fault=0);
@@ -410,6 +409,27 @@ module tb #(parameter ISSUE_WIDTH=2, parameter FORMAT=2);
         if(fixed_seen!=32 || async_seen!=0 || fixed_last-fixed_first!=31 || requests!=32)
             $fatal(1,"fixed stream count/II fixed=%0d async=%0d span=%0d",fixed_seen,async_seen,fixed_last-fixed_first);
         reset();
+        // An accepted async packet is replaced by an already returned lookahead
+        // on the same edge, while the old payload stays stable under backpressure.
+        issue(32'h2003,32'h10000000,0,0);
+        issue(32'h2003,32'h10000004,0,1);
+        while(requests!=2) begin tick(); step(); end
+        manual_valid=1; manual_tag=0; manual_way_hit=2; manual_way1_data=11;
+        tick(); step(); manual_tag=1; manual_way1_data=22;
+        repeat(2) begin
+            #1; if(dc_resp_ready_o || !lsu_async_complete_valid_o ||
+                lsu_async_complete_tag_o!=0 || lsu_async_complete_data_o!=11)
+                $fatal(1,"async replacement overwrote held packet");
+            tick(); step();
+        end
+        lsu_async_complete_ready_i=1; #1;
+        if(!dc_resp_ready_o) $fatal(1,"lookahead response did not replace accepted async packet");
+        tick(); step(); manual_valid=0;
+        if(!lsu_async_complete_valid_o || lsu_async_complete_tag_o!=1 ||
+            lsu_async_complete_data_o!=22) $fatal(1,"async replacement bubble/data");
+        tick(); step(); lsu_async_complete_ready_i=0;
+        if(lsu_async_complete_valid_o || async_seen!=2) $fatal(1,"async replacement drain");
+        reset();
         // A miss fills all three entries: active, cache lookahead and EX reservation.
         issue(32'h2003,32'h10000000,0,0);
         issue(32'h2003,32'h10000004,0,1);
@@ -432,7 +452,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter FORMAT=2);
             int old_count; old_count=requests;
             issue(st!=0 ? 32'h2023 : 32'h2003,32'h10000002,0,1);
             complete(0,0,1,4'(st!=0 ? 6 : 4),32'h10000002);
-            if(requests!=old_count || lsu_store_credit_o!=4) $fatal(1,"alignment request/reservation");
+            if(requests!=old_count) $fatal(1,"alignment request/reservation");
         end
         issue(32'h2003,32'h10000000,0,1); prep(0,32'h10000000,0,0,1);
         complete(0,0,1,5,32'h10000000);
@@ -501,11 +521,15 @@ module tb #(parameter ISSUE_WIDTH=2, parameter FORMAT=2);
             issue(32'h2023,32'h10000100+4*32'(n),64'(32'(n+1)),T'(n));
             prep(0,current_addr,0); complete(0);
         end
-        if(lsu_store_credit_o!=0 || !lsu_id_credit_o || dc_commit_valid_o)
+        if(!lsu_id_credit_o || dc_commit_valid_o)
             $fatal(1,"uncommitted four-beat capacity");
-        issue(32'h2003,32'h10000200,0,4); tick(); step();
-        cancel_valid_i=1; cancel_tag_i=0; tick(); step(); cancel_valid_i=0;
-        if(lsu_store_credit_o!=4 || dc_commit_valid_o) $fatal(1,"store cancellation credit");
+        begin int before_count; before_count=requests;
+            issue(32'h2023,32'h10000200,64'h55,4);
+            repeat(3) begin tick(); if (requests!=before_count || lsu_id_credit_o)
+                $fatal(1,"full SQ must hold fifth store in the existing entry"); end
+        end
+        step(); cancel_valid_i=1; cancel_tag_i=0; tick(); step(); cancel_valid_i=0;
+        if(!lsu_id_credit_o || dc_commit_valid_o) $fatal(1,"store cancellation credit");
         // A committed cached beat remains irrevocable under cancellation/backpressure.
         reset(); dc_commit_ready_i=0;
         issue(32'h2023,32'h10000000,64'h11223344,0);
@@ -515,7 +539,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter FORMAT=2);
         if(!dc_commit_valid_o || dc_commit_data_o!=32'h11223344)
             $fatal(1,"cancellation revoked committed store");
         dc_commit_ready_i=1; tick(); step();
-        if(!lsu_store_drained_o || lsu_store_credit_o!=4) $fatal(1,"committed store drain");
+        if(!lsu_store_drained_o || !lsu_id_credit_o) $fatal(1,"committed store drain");
         // Cancellation owns active, lookahead, third entry and uncommitted stores.
         reset(); issue(32'h2003,32'h10000000,0,0);
         issue(32'h2003,32'h10000004,0,1); issue(32'h2003,32'h10000008,0,2);

@@ -80,7 +80,7 @@ def rtl_audit(directory, csv_path):
         int(r[f'trace{j}_valid'], 16) and
         int(r[f'trace{j}_pc'], 16) == symbols['stop_time'] for j in (0, 1)))
     start = max(int(r['cycle']) for r in rows if int(r['cycle']) < end and
-                int(r['allocate_valid'], 16) and int(r['allocate_ready'], 16) and any(
+                int(r['allocate_valid'], 16) and any(
                     int(r[f'allocate{j}_pc'], 16) == symbols['start_time']
                     for j in range(int(r['allocate_count'], 16))))
     owners, allocated, visible, executed, redirects = {}, {}, {}, {}, {}
@@ -104,12 +104,8 @@ def rtl_audit(directory, csv_path):
         for lane in (0, 1):
             prefix = f'execute{lane}'
             if (start <= cycle <= end and int(row[prefix+'_valid'], 16) and
-                    int(row[prefix+'_ready'], 16)):
-                waits = []
-                for source in (1, 2):
-                    if int(row[f'{prefix}_source{source}_wait'], 16):
-                        tag = int(row[f'{prefix}_source{source}_tag'], 16)
-                        waits.append(f'rs{source}:tag{tag}@{owners[tag]:08x}')
+                    int(row[f'ex{lane}_fire'], 16)):
+                waits = ['operand-hold'] if int(row[f'ex{lane}_block'], 16) else []
                 executed[int(row[prefix+'_pc'], 16)] = {
                     'cycle': cycle, 'late': bool(int(row[prefix+'_late'], 16)),
                     'waits': ';'.join(waits) or '-',
@@ -117,7 +113,7 @@ def rtl_audit(directory, csv_path):
         if start <= cycle <= end and int(row['branch_redirect_valid'], 16):
             redirects[int(row['branch_source_pc'], 16)] = (
                 'E' if int(row['branch_stage'], 16) == 2 else 'M')
-        if int(row['allocate_valid'], 16) and int(row['allocate_ready'], 16):
+        if int(row['allocate_valid'], 16):
             for lane in range(int(row['allocate_count'], 16)):
                 tag = int(row[f'allocate{lane}_tag'], 16)
                 pc = int(row[f'allocate{lane}_pc'], 16)
@@ -133,7 +129,7 @@ def rtl_audit(directory, csv_path):
                 int(r[f'ib_head{j}_valid'], 16) and
                 int(r[f'ib_head{j}_pc'], 16) == target for j in (0, 1)))
             accepted = next(r for r in rows if int(r['cycle']) > cycle and
-                int(r['allocate_valid'], 16) and int(r['allocate_ready'], 16) and any(
+                int(r['allocate_valid'], 16) and any(
                     int(r[f'allocate{j}_pc'], 16) == target
                     for j in range(int(r['allocate_count'], 16))))
             recovery[pc] = (int(visible['cycle'])-cycle,

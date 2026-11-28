@@ -13,6 +13,7 @@ module edrv32_cpu2_alu #(
     input wire cancel_valid_i,
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] cancel_tag_i,
     output wire pipeline_stall_o,
+    input wire div_req_ready_i,
     input wire early_resp_valid_i,
     input wire early_resp_hit_i,
     input wire [32-1:0] early_resp_data_i,
@@ -372,13 +373,13 @@ module edrv32_cpu2_alu #(
                 assign ex_data_w[3] = {B{1'b0}};
                 assign ex_ready_w[2] = 1'b1;
             end
-            assign ex_block_w[0] = ex_valid_w && !ex_cancel_w && !ex_late_w &&
-                !(&ex_ready_w);
+            assign ex_block_w[0] = ex_valid_w &&
+                ((!ex_late_w && !(&ex_ready_w)) || (ex_class_w == 5 && !div_req_ready_i));
             assign ex0_fire_o = ex_valid_w && !ex_cancel_w && !pipeline_stall_o;
-            assign ex0_src1_o = ex_data_w[1];
-            assign ex0_src2_o = ex_data_w[2];
             wire [B-1:0] ex_src1_full_w = ex_data_w[1];
             wire [B-1:0] ex_src2_full_w = ex_data_w[2];
+            assign ex0_src1_o = ex_src1_full_w;
+            assign ex0_src2_o = ex_src2_full_w;
             wire [31:0] ex_src1_r = ex_src1_full_w[31:0];
             wire [31:0] ex_src2_r = ex_src2_full_w[31:0];
             assign ex0_src3_o = ex_data_w[3];
@@ -461,7 +462,7 @@ module edrv32_cpu2_alu #(
             wire [1:0] mem_ready_w;
             wire mem_hold_r;
             wire mem_wait_w = mem_valid_r &&
-                !mem_cancel_w && mem_late_r && !(&mem_ready_w);
+                mem_late_r && !(&mem_ready_w);
             assign mem_block_w[0] = mem_wait_w;
             wire mem_consume_w = mem_valid_r && !mem_wait_w && !mem_cancel_w;
             wire ex_branch_w = ex_class_w == 3'd1 || ex_class_w == 3'd2;
@@ -505,6 +506,7 @@ module edrv32_cpu2_alu #(
                 wire [31:0] operand2_w;
                 wire [B-1:0] full1_w = mem_data_w[1];
                 wire [B-1:0] full2_w = mem_data_w[2];
+                wire unused_integer_upper_w = ^{full1_w,full2_w};
                 assign operand1_w = full1_w[31:0];
                 assign operand2_w = full2_w[31:0];
                 wire [31:0] a_w = operand1_w << shift_r;
@@ -934,13 +936,13 @@ module edrv32_cpu2_alu #(
             end
             assign ex_ready_w[2] = 1'b1;
             assign ex_data_w[3] = {B{1'b0}};
-            assign ex_block_w[1] = ex_valid_w && !ex_cancel_w && !ex_late_w &&
+            assign ex_block_w[1] = ex_valid_w && !ex_late_w &&
                 !(&ex_ready_w);
             assign ex1_fire_o = ex_valid_w && !ex_cancel_w && !pipeline_stall_o;
-            assign ex1_src1_o = ex_data_w[1];
-            assign ex1_src2_o = ex_data_w[2];
             wire [B-1:0] ex_src1_full_w = ex_data_w[1];
             wire [B-1:0] ex_src2_full_w = ex_data_w[2];
+            assign ex1_src1_o = ex_src1_full_w;
+            assign ex1_src2_o = ex_src2_full_w;
             wire [31:0] ex_src1_r = ex_src1_full_w[31:0];
             wire [31:0] ex_src2_r = ex_src2_full_w[31:0];
             always @(posedge clk_i or negedge rst_n_i) begin
@@ -1022,7 +1024,7 @@ module edrv32_cpu2_alu #(
             wire [1:0] mem_ready_w;
             wire mem_hold_r;
             wire mem_wait_w = mem_valid_r &&
-                !mem_cancel_w && mem_late_r && !(&mem_ready_w);
+                mem_late_r && !(&mem_ready_w);
             assign mem_block_w[1] = mem_wait_w;
             wire mem_consume_w = mem_valid_r && !mem_wait_w && !mem_cancel_w;
             wire ex_branch_w = ex_class_w == 3'd1 || ex_class_w == 3'd2;
@@ -1066,6 +1068,7 @@ module edrv32_cpu2_alu #(
                 wire [31:0] operand2_w;
                 wire [B-1:0] full1_w = mem_data_w[1];
                 wire [B-1:0] full2_w = mem_data_w[2];
+                wire unused_integer_upper_w = ^{full1_w,full2_w};
                 assign operand1_w = full1_w[31:0];
                 assign operand2_w = full2_w[31:0];
                 wire [31:0] a_w = operand1_w << shift_r;

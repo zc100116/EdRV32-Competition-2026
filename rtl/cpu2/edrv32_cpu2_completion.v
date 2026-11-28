@@ -31,7 +31,6 @@ module edrv32_cpu2_completion #(
     output reg [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] async_forward_data_o,
     input wire allocate_valid_i,
     input wire [2-1:0] allocate_count_i,
-    output wire allocate_ready_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)+1-1:0] allocate_credit_o,
     input wire [2-1:0] retire_count_i,
     input wire commit_cancel_valid_i,
@@ -42,6 +41,7 @@ module edrv32_cpu2_completion #(
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] age_head_o,
     output wire cancel_valid_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] cancel_tag_o,
+    output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3):0] cancel_stale_count_o,
     output wire [2-1:0] snapshot_retire_group_count_o,
     output wire snapshot_cancel_valid_o,
     output wire snapshot_cancel_all_o,
@@ -165,15 +165,15 @@ module edrv32_cpu2_completion #(
     reg [T-1:0] head_r;
     reg [T:0] credit_r;
     wire [T:0] count_w = DEPTH-credit_r;
-    wire [T-1:0] branch_distance_w = branch_redirect_tag_i-head_r;
     wire [T-1:0] cancel_distance_w = cancel_tag_o-head_r;
+    // allocate0_tag is the registered issue tail, including cycles without allocation.
+    // Suppress an empty interval even when a full ring makes tail equal head.
     wire branch_cancel_w = branch_redirect_valid_i &&
-        ({1'b0, branch_distance_w}+1'b1 < count_w);
-    wire allocate_w = allocate_valid_i && allocate_ready_o &&
-        !commit_cancel_valid_i && !branch_redirect_valid_i;
+        allocate0_tag_i != branch_redirect_tag_i+1'b1;
+    // ID guarantees credit and suppresses allocation on registered cancellation.
+    wire allocate_w = allocate_valid_i;
     wire [1:0] add_count_w = allocate_w ? allocate_count_i : 2'd0;
     assign allocate_credit_o = credit_r;
-    assign allocate_ready_o = {{(T-1){1'b0}}, allocate_count_i} <= credit_r;
     assign age_head_o = head_r;
     assign cancel_valid_o = commit_cancel_valid_i || branch_cancel_w;
     assign cancel_tag_o = commit_cancel_valid_i ? commit_cancel_tag_i :
@@ -342,10 +342,9 @@ module edrv32_cpu2_completion #(
     generate
         for (entry = 0; entry < N; entry = entry+1) begin : g_entry
             localparam [T-1:0] TAG = entry;
-            wire allocate0_w = allocate_w && allocate_count_i != 0 &&
-                allocate0_tag_i == TAG;
-            wire allocate1_w = allocate_w && allocate_count_i == 2 &&
-                allocate1_tag_i == TAG;
+            wire slot1_w = allocate1_tag_i == TAG;
+            wire allocate0_w = allocate_w && allocate0_tag_i == TAG;
+            wire allocate1_w = allocate_w && allocate_count_i[1] && slot1_w;
             wire allocated_w = allocate0_w || allocate1_w;
             wire [3:0] accept_w;
             for (writer = 0; writer < 4; writer = writer+1) begin : g_accept
@@ -396,24 +395,26 @@ module edrv32_cpu2_completion #(
                 end
             end
             always @(posedge clk_i) begin
-                if (branch_redirect_valid_i && branch_redirect_tag_i == TAG)
-                    group_last_r <= 1'b1;
                 if (allocated_w) begin
-                    rd_r <= allocate1_w ? allocate1_rd_i : allocate0_rd_i;
+                    rd_r <= slot1_w ? allocate1_rd_i : allocate0_rd_i;
                     dest_r <= FPU_FORMAT == "NONE" ?
-                        {1'b0, allocate1_w ? allocate1_dest_i[0] : allocate0_dest_i[0]} :
-                        allocate1_w ? allocate1_dest_i : allocate0_dest_i;
-                    kind_r <= allocate1_w ? allocate_kind_w[1] : allocate_kind_w[0];
-                    store_r <= allocate1_w ? allocate1_store_i : allocate0_store_i;
-                    divide_r <= allocate1_w ? allocate1_divide_i : allocate0_divide_i;
+                        {1'b0, slot1_w ? allocate1_dest_i[0] : allocate0_dest_i[0]} :
+                        slot1_w ? allocate1_dest_i : allocate0_dest_i;
+                    kind_r <= slot1_w ? allocate_kind_w[1] : allocate_kind_w[0];
+                    store_r <= slot1_w ? allocate1_store_i : allocate0_store_i;
+                    divide_r <= slot1_w ? allocate1_divide_i : allocate0_divide_i;
                     double_beat_r <= FPU_FORMAT == "FD" &&
-                        (allocate1_w ? allocate1_double_beat_i : allocate0_double_beat_i);
-                    sid_r <= allocate1_w ? allocate1_sid_i : allocate0_sid_i;
-                    group_last_r <= allocate1_w ? allocate1_group_last_i :
-                        allocate0_group_last_i;
+                        (slot1_w ? allocate1_double_beat_i : allocate0_double_beat_i);
+                    sid_r <= slot1_w ? allocate1_sid_i : allocate0_sid_i;
                 end
                 if (|accept_w)
                     owner_r <= write_owner_w;
+            end
+            wire close_group_w = branch_redirect_valid_i && branch_redirect_tag_i == TAG;
+            always @(posedge clk_i) begin
+                if (allocated_w || close_group_w)
+                    group_last_r <= close_group_w || (slot1_w ?
+                        allocate1_group_last_i : allocate0_group_last_i);
             end
             if (FPU_FORMAT != "NONE") begin : g_flags
                 reg [4:0] flags_r;
@@ -740,6 +741,9 @@ module edrv32_cpu2_completion #(
             assign head1_mem_mask_o = {8{1'b0}};
         end
     endgenerate
+    // A non-writing redirect itself cannot delay recovery of an older RF value.
+    assign cancel_stale_count_o = {1'b0, cancel_distance_w}-
+        {{T{1'b0}}, !commit_cancel_valid_i && dest_w[branch_redirect_tag_i] == 0};
     wire [SID-1:0] unused_cancel_sid_w = sid_w[commit_cancel_tag_i];
     wire [SID-1:0] unused_serial_sid_w = sid_w[head_r];
     wire [T-1:0] commit_cancel_distance_w = commit_cancel_tag_i-head_r;

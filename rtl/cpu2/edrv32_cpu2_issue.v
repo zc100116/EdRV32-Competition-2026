@@ -21,6 +21,8 @@ module edrv32_cpu2_issue #(
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] age_head_i,
     input wire cancel_valid_i,
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] cancel_tag_i,
+    input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3):0] cancel_stale_count_i,
+    input wire [1:0] retire_count_i,
     input wire redirect_valid_i,
     input wire pipeline_stall_i,
     input wire [2-1:0] csr_fs_i,
@@ -28,7 +30,6 @@ module edrv32_cpu2_issue #(
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)+1-1:0] allocate_credit_i,
     input wire div_credit_i,
     input wire lsu_credit_i,
-    input wire [2:0] lsu_store_credit_i,
     input wire fp_credit_i,
     output wire allocate_valid_o,
     output wire [2-1:0] allocate_count_o,
@@ -241,9 +242,12 @@ module edrv32_cpu2_issue #(
     reg [T-1:0] tail_r;
     reg serial_r;
     reg barrier_valid_r;
-    reg [T-1:0] barrier_tag_r;
+    reg [T:0] barrier_remaining_r;
     wire [T-1:0] cancel_age_w = cancel_tag_i-age_head_i;
-    wire clear_stale_w = barrier_valid_r && age_head_i == barrier_tag_r;
+    wire [T:0] retiring_w = {{(T-1){1'b0}}, retire_count_i};
+    wire cancel_drained_w = cancel_stale_count_i <= retiring_w;
+    wire clear_stale_w = (barrier_valid_r && barrier_remaining_r <= retiring_w) ||
+        (cancel_valid_i && cancel_drained_w);
     wire fire_w;
     wire pair_w;
     wire swap_w;
@@ -363,6 +367,19 @@ module edrv32_cpu2_issue #(
     wire [31:1] x_pending_w;
     wire [31:1] x_stale_w;
     wire [T-1:0] x_tag_w [1:31];
+    // The latest sole fixed-pipeline item has left MEM and retires on the next
+    // edge. A serial ID may overlap that edge; its EX sees the updated CSR state.
+    wire fixed0_w = ex_class_w[0] <= 2 || (ex_class_w[0] == 7 &&
+        execute0_instr_o[6:0] == 7'h73 && execute0_instr_o[14:12] != 0);
+    wire latest0_w = ex_tag_w[0] == tail_r-1'b1;
+    wire latest1_w = ISSUE_WIDTH == 2 && ex_tag_w[1] == tail_r-1'b1;
+    wire fixed_exit_w = !ex_valid_w[0] && !mem0_valid_i && !ex_valid_w[1] && !mem1_valid_i;
+    wire sole_retire_credit_w = fixed_exit_w &&
+        ((allocate_credit_i == N_COUNT-1'b1 &&
+        ((latest0_w && fixed0_w) || (latest1_w && ex_class_w[1] <= 2))) ||
+        (ISSUE_WIDTH == 2 && allocate_credit_i == N_COUNT-{{(T-1){1'b0}},2'd2} &&
+        ex_tag_w[0] == tail_r-{{(T-2){1'b0}},2'd2} && latest1_w &&
+        ex_class_w[0] <= 2 && ex_class_w[1] <= 2));
     generate
         genvar x_row;
         for (x_row=1; x_row<32; x_row=x_row+1) begin : g_x_row
@@ -390,7 +407,7 @@ module edrv32_cpu2_issue #(
                     stale_r <= 1'b0;
                 end else if (cancel_w) begin
                     pending_r <= 1'b0;
-                    stale_r <= 1'b1;
+                    stale_r <= !cancel_drained_w;
                 end else begin
                     if (retire_w) pending_r <= 1'b0;
                     if (clear_stale_w) stale_r <= 1'b0;
@@ -432,7 +449,7 @@ module edrv32_cpu2_issue #(
                         stale_r <= 1'b0;
                     end else if (cancel_w) begin
                         pending_r <= 1'b0;
-                        stale_r <= 1'b1;
+                        stale_r <= !cancel_drained_w;
                     end else begin
                         if (retire_w) pending_r <= 1'b0;
                         if (clear_stale_w) stale_r <= 1'b0;
@@ -459,7 +476,7 @@ module edrv32_cpu2_issue #(
             barrier_valid_r <= 1'b0;
         end else begin
             if (clear_stale_w) barrier_valid_r <= 1'b0;
-            if (allocate_credit_i == N_COUNT) serial_r <= 1'b0;
+            if (allocate_credit_i == N_COUNT || sole_retire_credit_w) serial_r <= 1'b0;
             if (fire_w) begin
                 tail_r <= tail_r+{{(T-2){1'b0}}, allocate_count_o};
                 if (d_class_w[0] == 7) serial_r <= 1'b1;
@@ -467,12 +484,17 @@ module edrv32_cpu2_issue #(
             if (cancel_valid_i) begin
                 tail_r <= cancel_tag_i;
                 serial_r <= 1'b0;
-                barrier_valid_r <= 1'b1;
+                barrier_valid_r <= !cancel_drained_w;
             end
         end
     end
     always @(posedge clk_i) begin
-        if (cancel_valid_i) barrier_tag_r <= cancel_tag_i;
+        if (cancel_valid_i)
+            barrier_remaining_r <= cancel_drained_w ? {(T+1){1'b0}} :
+                cancel_stale_count_i-retiring_w;
+        else if (barrier_valid_r)
+            barrier_remaining_r <= clear_stale_w ? {(T+1){1'b0}} :
+                barrier_remaining_r-retiring_w;
     end
     wire [4:0] operand_rs_w [0:4];
     wire [4:0] operand_domain_w;
@@ -807,7 +829,7 @@ module edrv32_cpu2_issue #(
         d_dest_w[0] == 1 && !late0_w &&
         (d_class_w[0] == 0 || (d_class_w[0] == 3 && eligible_early_w[0]));
     wire raw_pair_w = !(|raw_w) || group_late_w;
-    wire serial_ready_w = !serial_r || allocate_credit_i == N_COUNT;
+    wire serial_ready_w = !serial_r || allocate_credit_i == N_COUNT || sole_retire_credit_w;
     assign late0_w = ISSUE_WIDTH == 2 && d_late_supported_w[0] &&
         (!ready_w[0] || !ready_w[1]) &&
         (defer_w[0]) && (defer_w[1]);
@@ -816,9 +838,8 @@ module edrv32_cpu2_issue #(
     assign units_ready_w[0] = d_exception_w[0] ||
         ((d_class_w[0] != 5 || div_available_w) &&
         (!(d_load_w[0] || d_store_w[0]) || lsu_credit_i) &&
-        (!d_store_w[0] || lsu_store_credit_i >= (d_double_beat_w[0] ? 3'd2 : 3'd1)) &&
         (d_class_w[0] != 6 || d_load_w[0] || d_store_w[0] || fp_available_w) &&
-        (d_class_w[0] != 7 || allocate_credit_i == N_COUNT));
+        (d_class_w[0] != 7 || allocate_credit_i == N_COUNT || sole_retire_credit_w));
     wire unused_early0_valid_w;
     wire [31:0] unused_early0_addr_w;
     wire [T-1:0] unused_early0_tag_w;
@@ -857,9 +878,8 @@ module edrv32_cpu2_issue #(
     assign units_ready_w[1] = d_exception_w[1] ||
         ((d_class_w[1] != 5 || div_available_w) &&
         (!(d_load_w[1] || d_store_w[1]) || lsu_credit_i) &&
-        (!d_store_w[1] || lsu_store_credit_i >= (d_double_beat_w[1] ? 3'd2 : 3'd1)) &&
         (d_class_w[1] != 6 || d_load_w[1] || d_store_w[1] || fp_available_w) &&
-        (d_class_w[1] != 7 || allocate_credit_i == N_COUNT));
+        (d_class_w[1] != 7 || allocate_credit_i == N_COUNT || sole_retire_credit_w));
     wire unused_early1_valid_w;
     wire [31:0] unused_early1_addr_w;
     wire [T-1:0] unused_early1_tag_w;

@@ -13,6 +13,8 @@ module tb;
     reg rst_n = 0;
     reg req_valid = 0;
     wire req_ready;
+    wire id_credit;
+    bit credit_promise;
     reg [T-1:0] req_tag = 0;
     reg [31:0] instr = 0;
     reg [31:0] src1 = 0;
@@ -28,6 +30,11 @@ module tb;
     reg [T-1:0] age_head = 0;
     reg cancel_valid = 0;
     reg [T-1:0] cancel_tag = 0;
+    always @(posedge clk) begin
+        credit_promise = rst_n && id_credit && !req_valid && !cancel_valid && !complete_valid;
+        #1;
+        if (credit_promise && !req_ready) $fatal(1,"DIV registered ID credit did not project EX ready");
+    end
     wire unused_hpm_run_valid;
     wire [T-1:0] unused_hpm_run_tag;
     edrv32_cpu2_div #(
@@ -40,6 +47,7 @@ module tb;
         .rst_n_i(rst_n),
         .div_req_valid_i(req_valid),
         .div_req_ready_o(req_ready),
+        .div_id_credit_o(id_credit),
         .div_req_tag_i(req_tag),
         .div_req_instr_i(instr),
         .div_req_src1_i(src1),
@@ -252,6 +260,8 @@ module tb;
         send(32'd99, 32'd7, 3'd4, T'(N-1));
         repeat (40) tick();
         send(32'd7, 0, 3'd7, 0);
+        if (!id_credit || req_ready)
+            $fatal(1,"FAIL projected special DIV must rely on EX wait while result is held");
         repeat (4) tick();
         cancel_tag = 0;
         cancel_valid = 1;

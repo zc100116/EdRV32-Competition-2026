@@ -23,7 +23,6 @@ module edrv32_cpu2_lsu #(
     input wire [31:0] lsu_id_instr_i,
     input wire lsu_id_early_i,
     output wire lsu_id_credit_o,
-    output wire [2:0] lsu_store_credit_o,
     // EX delivers the shared ALU operands/address for that reservation.
     input wire lsu_ex_valid_i,
     input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] lsu_ex_tag_i,
@@ -134,7 +133,6 @@ module edrv32_cpu2_lsu #(
     wire entry_cancel_w;
     wire entry_ex_w;
     wire entry_double_w;
-    wire id_double_w;
     wire lsu_req_ready_o;
     wire lsu_req_valid_i;
     wire [T-1:0] lsu_req_tag_i;
@@ -143,8 +141,6 @@ module edrv32_cpu2_lsu #(
     wire [B-1:0] lsu_req_store_data_i;
     wire lsu_req_early_i;
     wire entry_transfer_w;
-    wire [1:0] entry_release_w;
-    wire lsu_complete_valid_o;
     wire [B-1:0] lsu_complete_data_o;
     wire lsu_complete_exception_o;
     wire [3:0] lsu_complete_cause_o;
@@ -175,7 +171,6 @@ module edrv32_cpu2_lsu #(
     reg device_r;
     reg exception_r;
     reg done_error_r;
-    reg [31:0] fault_addr_r;
     reg [31:0] low_r;
     reg [31:0] high_r;
     reg early_valid_r;
@@ -257,6 +252,10 @@ module edrv32_cpu2_lsu #(
     wire cancel_w;
     wire req_store_w;
     wire response_complete_w;
+    wire replace_response_w;
+    wire prepared_response_w;
+    wire prepared_response_store_w;
+    wire [1:0] prepared_response_left_w;
     wire done_fallthrough_w;
     wire complete_device_w;
     wire complete_exception_w;
@@ -288,7 +287,6 @@ module edrv32_cpu2_lsu #(
         (entry_tag_r-age_head_i) >= (cancel_tag_i-age_head_i);
     assign entry_ex_w = lsu_ex_valid_i && entry_tag_r == lsu_ex_tag_i;
     assign entry_double_w = FPU_FORMAT == "FD" && entry_fp_r && entry_funct3_r == 3;
-    assign id_double_w = FPU_FORMAT == "FD" && lsu_id_instr_i[2] && lsu_id_instr_i[14:12] == 3;
     assign lsu_req_valid_i = entry_valid_r && !entry_cancel_w &&
         (entry_data_valid_r || entry_ex_w);
     assign lsu_req_tag_i = entry_tag_r;
@@ -298,12 +296,9 @@ module edrv32_cpu2_lsu #(
     assign lsu_req_store_data_i = entry_data_valid_r ? entry_data_r : lsu_ex_store_data_i;
     assign lsu_req_early_i = entry_early_r;
     assign entry_transfer_w = lsu_req_valid_i && lsu_req_ready_o;
-    assign entry_release_w = entry_store_r && (entry_cancel_w ||
-        (entry_transfer_w && misaligned_w)) ? (entry_double_w ? 2'd2 : 2'd1) : 2'd0;
     // A ready core slot accepts the current EX reservation on this edge. If it
     // cannot, the empty third entry still accepts one ID reservation.
     assign lsu_id_credit_o = !entry_valid_r || lsu_req_ready_o;
-    assign lsu_store_credit_o = 3'd4-sq_reserved_r;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             entry_valid_r <= 1'b0;
@@ -343,13 +338,14 @@ module edrv32_cpu2_lsu #(
     assign lsu_mem_exception_o = lsu_complete_exception_o;
     assign lsu_mem_cause_o = lsu_complete_cause_o;
     assign lsu_mem_tval_o = lsu_complete_tval_o;
-    assign lsu_async_complete_valid_o = final_w || (lsu_complete_valid_o && !fixed_w);
+    // Late results use the existing S_COMPLETE payload hold before age arbitration.
+    assign lsu_async_complete_valid_o = final_w || state_r == S_COMPLETE;
     assign lsu_async_complete_tag_o = tag_r;
     assign lsu_async_complete_data_o = lsu_complete_data_o;
     assign lsu_async_complete_exception_o = final_w ? done_error_r : lsu_complete_exception_o;
     assign lsu_async_complete_cause_o = final_w ?
         (store_r ? 4'd7 : 4'd5) : lsu_complete_cause_o;
-    assign lsu_async_complete_tval_o = final_w ? fault_addr_r : lsu_complete_tval_o;
+    assign lsu_async_complete_tval_o = beat_addr_w;
     assign lsu_async_complete_device_o = !final_w && lsu_complete_device_o &&
         !lsu_complete_exception_o;
     assign lsu_complete_ready_i = fixed_w || lsu_async_complete_ready_i;
@@ -357,8 +353,12 @@ module edrv32_cpu2_lsu #(
     assign lsu_trace_tag_o = lsu_req_tag_i;
     assign lsu_trace_addr_o = lsu_req_addr_i;
     // Four beat records separate cache preparation from irrevocable draining.
-    assign sq_payload_next_w = {tag_r,beat_r,(!double_r || beat_r),beat_addr_w,
-        selected_store_w,mask_w};
+    wire [3:0] queue_mask_w = queue_fp_r || queue_funct3_r[1] ? 4'hf :
+        queue_funct3_r[0] ? 4'h3 : 4'h1;
+    wire [31:0] queue_data_low_w = queue_data_r[31:0];
+    assign sq_payload_next_w = replace_response_w ?
+        {queue_tag_r,1'b0,1'b1,queue_addr_r,queue_data_low_w,queue_mask_w} :
+        {tag_r,beat_r,(!double_r || beat_r),beat_addr_w,selected_store_w,mask_w};
 
     assign age_w = tag_r - age_head_i;
     assign cancel_age_w = cancel_tag_i - age_head_i;
@@ -425,8 +425,21 @@ module edrv32_cpu2_lsu #(
     assign complete_access_w = response_complete_w ? dc_resp_error_i : done_error_r;
     assign req_mask_w = req_double_w || req_fp_w || lsu_req_instr_i[13] ? 4'hf :
         lsu_req_instr_i[12] ? 4'h3 : 4'h1;
-    assign overlap_w = state_r == S_RESPONSE && !double_r && !device_r;
-    assign lsu_req_ready_o = state_r == S_IDLE || (overlap_w && !queue_valid_r);
+    assign overlap_w = (state_r == S_RESPONSE || state_r == S_COMPLETE) &&
+        !double_r && !device_r && !exception_r;
+    // The accepted async payload leaves its existing hold on this edge. An already
+    // queried single-beat lookahead response can replace it in that same hold.
+    assign replace_response_w = state_r == S_COMPLETE && lsu_async_complete_ready_i &&
+        !device_r && !exception_r && queue_valid_r && queue_sent_r &&
+        !queue_double_r && !queue_misaligned_r && dc_resp_valid_i &&
+        !cancel_w && !queue_cancel_w;
+    assign prepared_response_w = (state_r == S_RESPONSE && dc_resp_valid_i) || replace_response_w;
+    assign prepared_response_store_w = replace_response_w ? queue_store_r : store_r;
+    assign prepared_response_left_w = replace_response_w ? queue_store_left_r : active_store_left_r;
+    // The existing ID/EX entry may hold a store until its registered beat credit is free.
+    wire store_space_w = !entry_store_r || sq_reserved_r <= (entry_double_w ? 3'd2 : 3'd3);
+    assign lsu_req_ready_o = store_space_w &&
+        (state_r == S_IDLE || (overlap_w && !queue_valid_r));
     assign input_fire_w = lsu_req_valid_i && lsu_req_ready_o;
     assign input_cancel_w = cancel_valid_i &&
         ((lsu_req_tag_i - age_head_i) >= cancel_age_w);
@@ -460,12 +473,10 @@ module edrv32_cpu2_lsu #(
     assign early_funct3_w = entry_valid_r && entry_tag_r == dc_early_resp_tag_i ?
         lsu_req_instr_i[14:12] :
         queue_valid_r && queue_tag_r == dc_early_resp_tag_i ? queue_funct3_r : funct3_r;
-    assign lsu_complete_valid_o = state_r == S_COMPLETE || response_complete_w;
     assign lsu_complete_exception_o = complete_exception_w;
     assign lsu_complete_cause_o = store_r ?
         (complete_access_w ? 4'd7 : 4'd6) : (complete_access_w ? 4'd5 : 4'd4);
-    assign lsu_complete_tval_o = response_complete_w && dc_resp_error_i ?
-        beat_addr_w : fault_addr_r;
+    assign lsu_complete_tval_o = beat_addr_w;
     assign lsu_complete_device_o = complete_device_w;
     assign commit_lsu_ready_o = state_r == S_AUTHORIZE && lsu_store_drained_o;
     assign commit_lsu_done_valid_o = state_r == S_NOTIFY;
@@ -488,7 +499,7 @@ module edrv32_cpu2_lsu #(
         queue_funct3_r[0] ? 4'h3 : 4'h1) : req_mask_w;
     assign dc_req_early_o = state_r == S_REQUEST ? early_r && !beat_r :
         queue_request_w ? queue_early_r : lsu_req_early_i;
-    assign dc_resp_ready_o = state_r == S_RESPONSE;
+    assign dc_resp_ready_o = state_r == S_RESPONSE || replace_response_w;
     // I06P: the registered authorization state can forward its granted first beat.
     assign serial_store_w = state_r == S_COMMIT ||
         (state_r == S_AUTHORIZE && commit_lsu_valid_i && commit_lsu_ready_o &&
@@ -523,11 +534,11 @@ module edrv32_cpu2_lsu #(
     assign lsu_store_drained_o = sq_committed_count_r == 0;
     assign front_age_w = dc_req_tag_o - age_head_i;
     assign query_age_w = early_req_tag_i - age_head_i;
-    assign store_input_w = lsu_id_valid_i && lsu_id_instr_i[5];
-    assign prepared_store_w = state_r == S_RESPONSE && dc_resp_valid_i && store_r && !cancel_w;
+    assign store_input_w = input_fire_w && req_store_w && !misaligned_w && !input_cancel_w;
+    assign prepared_store_w = prepared_response_w && prepared_response_store_w && !cancel_w;
     assign sq_enqueue_w = prepared_store_w && !dc_resp_device_i && !dc_resp_error_i;
     assign prepared_release_w = !prepared_store_w ? 2'd0 :
-        dc_resp_error_i ? active_store_left_r : dc_resp_device_i ? 2'd1 : 2'd0;
+        dc_resp_error_i ? prepared_response_left_w : dc_resp_device_i ? 2'd1 : 2'd0;
     assign active_release_w = cancel_w && state_r != S_IDLE ? active_store_left_r : 2'd0;
     assign queued_release_w = queue_valid_r && queue_cancel_w ? queue_store_left_r : 2'd0;
     assign sq_drain_w = sq_output_w && dc_commit_ready_i;
@@ -604,9 +615,9 @@ module edrv32_cpu2_lsu #(
         end else begin
             sq_count_r <= sq_keep_count_w + {2'd0,sq_enqueue_w} - {2'd0,sq_drain_w};
             sq_reserved_r <= sq_reserved_r + (store_input_w ?
-                (id_double_w ? 3'd2 : 3'd1) : 3'd0) - {2'd0,sq_drain_w} -
+                (req_double_w ? 3'd2 : 3'd1) : 3'd0) - {2'd0,sq_drain_w} -
                 sq_cancel_count_w - {1'b0,prepared_release_w} -
-                {1'b0,active_release_w} - {1'b0,queued_release_w} - {1'b0,entry_release_w};
+                {1'b0,active_release_w} - {1'b0,queued_release_w};
             sq_committed_count_r <= sq_committed_count_r + sq_mark_count_w - {2'd0,sq_drain_w};
             for (sq_i = 0; sq_i < SQ_DEPTH; sq_i = sq_i + 1) begin
                 if (sq_cancel_w[sq_i]) sq_valid_r[sq_i] <= 1'b0;
@@ -732,14 +743,17 @@ module edrv32_cpu2_lsu #(
                 // Replace an outgoing response on its capture edge; no ready feedback.
                 begin
                     if (queue_promote_w || input_active_w) begin
-                        active_store_left_r <= queue_promote_w ? queue_store_left_r :
+                        active_store_left_r <= queue_promote_w ?
+                            (replace_response_w && queue_store_r ?
+                            2'd0 : queue_store_left_r) :
                             req_store_w && !misaligned_w ? (req_double_w ? 2'd2 : 2'd1) : 2'd0;
                         beat_r <= 1'b0;
-                        device_r <= 1'b0;
-                        exception_r <= queue_promote_w ? queue_misaligned_r : misaligned_w;
-                        done_error_r <= 1'b0;
+                        device_r <= replace_response_w && dc_resp_device_i;
+                        exception_r <= replace_response_w ? dc_resp_error_i :
+                            queue_promote_w ? queue_misaligned_r : misaligned_w;
+                        done_error_r <= replace_response_w && dc_resp_error_i;
                         if (queue_promote_w)
-                            state_r <= queue_misaligned_r ? S_COMPLETE :
+                            state_r <= queue_misaligned_r || replace_response_w ? S_COMPLETE :
                                 queue_sent_r || front_accept_w ? S_RESPONSE : S_REQUEST;
                         else
                             state_r <= misaligned_w ? S_COMPLETE :
@@ -770,7 +784,6 @@ module edrv32_cpu2_lsu #(
             fp_r <= queue_fp_r;
             double_r <= queue_double_r;
             early_r <= queue_early_r;
-            fault_addr_r <= queue_addr_r;
         end else if (input_active_w) begin
             tag_r <= lsu_req_tag_i;
             addr_r <= lsu_req_addr_i;
@@ -780,23 +793,18 @@ module edrv32_cpu2_lsu #(
             fp_r <= req_fp_w;
             double_r <= req_double_w;
             early_r <= lsu_req_early_i;
-            fault_addr_r <= lsu_req_addr_i;
         end
-        if (state_r == S_RESPONSE && dc_resp_valid_i) begin
-            if (beat_r)
+        if (prepared_response_w) begin
+            if (beat_r && !replace_response_w)
                 high_r <= response_data_w;
             else
                 low_r <= response_data_w;
-            if (dc_resp_error_i && !(queue_promote_w || input_active_w))
-                fault_addr_r <= beat_addr_w;
         end
         if (state_r == S_BEAT_DONE && dc_done_valid_i) begin
             if (beat_r)
                 high_r <= dc_done_data_i;
             else
                 low_r <= dc_done_data_i;
-            if (dc_done_error_i && !(queue_promote_w || input_active_w))
-                fault_addr_r <= beat_addr_w;
         end
         early_blocked_tag_r <= early_req_tag_i;
         early_tag_r <= early_result_tag_w;

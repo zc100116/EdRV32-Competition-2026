@@ -32,7 +32,6 @@ module check_completion #(
     wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] unused_async_forward_data_o;
     logic allocate_valid_i;
     logic [2-1:0] allocate_count_i;
-    wire unused_allocate_ready_o;
     wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)+1-1:0] unused_allocate_credit_o;
     logic [2-1:0] retire_count_i;
     logic commit_cancel_valid_i;
@@ -52,6 +51,7 @@ module check_completion #(
     logic [32-1:0] allocate0_pc_i;
     logic [32-1:0] allocate0_instr_i;
     logic [5-1:0] allocate0_rd_i;
+    wire [T:0] cancel_stale_count_o;
     logic [2-1:0] allocate0_dest_i;
     logic allocate0_store_i;
     logic allocate0_divide_i;
@@ -176,7 +176,6 @@ module check_completion #(
         .async_forward_data_o(unused_async_forward_data_o),
         .allocate_valid_i(allocate_valid_i),
         .allocate_count_i(allocate_count_i),
-        .allocate_ready_o(unused_allocate_ready_o),
         .allocate_credit_o(unused_allocate_credit_o),
         .retire_count_i(retire_count_i),
         .commit_cancel_valid_i(commit_cancel_valid_i),
@@ -187,6 +186,7 @@ module check_completion #(
         .age_head_o(unused_age_head_o),
         .cancel_valid_o(unused_cancel_valid_o),
         .cancel_tag_o(unused_cancel_tag_o),
+        .cancel_stale_count_o(cancel_stale_count_o),
         .snapshot_retire_group_count_o(unused_snapshot_retire_group_count_o),
         .snapshot_cancel_valid_o(unused_snapshot_cancel_valid_o),
         .snapshot_cancel_all_o(unused_snapshot_cancel_all_o),
@@ -301,21 +301,23 @@ module check_completion #(
                 message, $time);
     endtask
     task allocate_one(input integer tag_value, input integer sid_value,
-        input bit last_word, input bit device_load);
+        input bit last_word, input bit device_load, input bit writes_rf = 1);
         @(negedge clk_i);
         allocate_valid_i = 1;
         allocate_count_i = 1;
         allocate0_tag_i = T'(tag_value);
+        allocate1_tag_i = T'(tag_value+1);
         allocate0_pc_i = 32'h80000000+32'(tag_value*4);
         allocate0_instr_i = device_load ? 32'h00000083 : 32'h00100093;
         allocate0_rd_i = 5'(tag_value+1);
-        allocate0_dest_i = 1;
+        allocate0_dest_i = writes_rf ? 1 : 0;
         allocate0_sid_i = SID'(sid_value);
         allocate0_group_last_i = last_word;
         #1;
-        check(unused_allocate_ready_o, "allocation credit");
         tick();
         allocate_valid_i = 0;
+        allocate0_tag_i = T'(tag_value+1);
+        allocate1_tag_i = T'(tag_value+2);
     endtask
     task clear_results;
         pipeline0_complete_valid_i = 0;
@@ -559,6 +561,28 @@ module check_completion #(
         end
         if (FPU_FORMAT != "NONE")
             check(unused_head0_flags_o == 5'h1a, "FP result flags preserved");
+        @(negedge clk_i); clear_results(); rst_n_i=0; tick();
+        @(negedge clk_i); rst_n_i=1;
+        for (n=0;n<N;n=n+1) allocate_one(n,n*2,1,0);
+        check(unused_allocate_credit_o==0,"full ring before last branch redirect");
+        @(negedge clk_i); branch_redirect_valid_i=1;
+        branch_redirect_tag_i=T'(N-1); branch_redirect_sid_i=SID'((N-1)*2);
+        #1; check(!unused_cancel_valid_o && unused_snapshot_cancel_valid_o,
+            "full-ring last branch cancels no completion entries");
+        tick(); branch_redirect_valid_i=0;
+        check(unused_allocate_credit_o==0 && unused_head0_valid_o && unused_age_head_o==0,
+            "full-ring empty cancellation preserved all older entries");
+        // A conditional redirect does not hold stale behind its own retirement.
+        for (int writer=0;writer<2;writer++) begin
+            @(negedge clk_i); rst_n_i=0; tick();
+            @(negedge clk_i); rst_n_i=1;
+            allocate_one(0,0,1,0,writer!=0);
+            allocate_one(1,2,1,0);
+            @(negedge clk_i); branch_redirect_valid_i=1; branch_redirect_tag_i=0;
+            #1; check(unused_cancel_valid_o && cancel_stale_count_o == (T+1)'(writer),
+                "cancel stale count excludes only non-writing redirect itself");
+            tick(); branch_redirect_valid_i=0;
+        end
         finished = 1;
     end
 endmodule

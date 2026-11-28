@@ -344,7 +344,7 @@ module check_commit #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE
         if(ISSUE_WIDTH==2) begin
             check(retire_count_o==1 && trap_valid_o && trap_pc_o==32'h1004,
                 "younger trap preserves old retirement");
-            check(commit_cancel_tag_o==1 && trap_tval_o==32'hbad,"precise young fault");
+            check(!commit_cancel_valid_o && trap_tval_o==32'hbad,"precise young fault");
         end
         head0_exception_i=1; head0_cause_i=5; head0_tval_i=32'hffff;
         irq_pending_i=1; irq_cause_i=32'h8000000b;
@@ -374,7 +374,11 @@ module check_commit #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE
         head0_tval_i=32'h2004; #1;
         check(trap_valid_o && trap_cause_o==7 && trap_tval_o==32'h2004 && retire_count_o==0,
             "high beat store fault");
-        tick(); commit_lsu_done_valid_i=0; head0_exception_i=0;
+        tick();
+        check(commit_cancel_valid_o && commit_redirect_valid_o && !trap_valid_o &&
+            retire_count_o==0 && !commit_lsu_valid_o,"registered fault cancellation bubble");
+        commit_lsu_done_valid_i=0; head0_exception_i=0; head0_valid_i=0;
+        tick(); head0_valid_i=1;
         head0_store_i=0; head0_device_i=1; head0_instr_i=32'h03; head0_dest_i=1;
         commit_lsu_ready_i=1; tick(); commit_lsu_ready_i=0;
         commit_lsu_done_valid_i=1; head0_data_i=B'(32'hffffff80);
@@ -430,7 +434,7 @@ module check_commit #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE
         ic_inv_ready_i=1; tick(); ic_inv_ready_i=0;
         ic_inv_done_i=1; tick(); ic_inv_done_i=0;
         #1; check(retire_count_o==1,"fence retires after I done");
-        tick(); head0_valid_i=0; irq_pending_i=0;
+        tick(); head0_valid_i=0; irq_pending_i=0; tick();
         // Single FP write and FP-to-integer port-zero contention keep a prefix.
         if(FPU_FORMAT!="NONE") begin
             head0_valid_i=1; head1_valid_i=1;

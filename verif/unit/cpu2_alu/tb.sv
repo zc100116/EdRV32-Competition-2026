@@ -8,6 +8,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
     logic cancel_valid_i;
     logic [T-1:0] cancel_tag_i;
     wire pipeline_stall_o;
+    logic div_req_ready_i = 1;
     logic early_resp_valid_i;
     logic early_resp_hit_i;
     logic [32-1:0] early_resp_data_i;
@@ -143,6 +144,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         .cancel_valid_i(cancel_valid_i),
         .cancel_tag_i(cancel_tag_i),
         .pipeline_stall_o(pipeline_stall_o),
+        .div_req_ready_i(div_req_ready_i),
         .early_resp_valid_i(early_resp_valid_i),
         .early_resp_hit_i(early_resp_hit_i),
         .early_resp_data_i(early_resp_data_i),
@@ -491,13 +493,25 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
             arithmetic(32'h0020c1b3,32'hf0f00ff0,32'h00ff0f0f,0,0,32'hf00f00ff,1);
             arithmetic(32'hfff08193,3,5,32'hffffffff,0,2,1);
         end
+        // A projected special DIV can wait in the existing EX when an older
+        // asynchronous result still occupies the kernel completion register.
+        @(negedge clk_i); id0_valid_i=1; id0_source1_data_i=89; id0_source2_data_i=0;
+        execute0_valid_i=0; execute0_source1_select_i=1; execute0_source2_select_i=1;
+        tick(); @(negedge clk_i); id0_valid_i=0; execute0_valid_i=1;
+        execute0_class_i=5; execute0_late_i=0; div_req_ready_i=0;
+        #1; if (!pipeline_stall_o || ex0_fire_o) $fatal(1,"DIV entry wait missing");
+        tick(); @(negedge clk_i); div_req_ready_i=1;
+        #1; if (pipeline_stall_o || !ex0_fire_o || ex0_src1_o!=89)
+            $fatal(1,"DIV entry wait lost operands");
+        tick(); @(negedge clk_i); execute0_valid_i=0; tick();
         // Cancellation releases a blocked consumer without completing it.
         @(negedge clk_i); execute0_valid_i=1; execute0_tag_i=3;
         execute0_class_i=0; execute0_load_i=0; execute0_source1_select_i=32;
         tick();
         @(negedge clk_i); cancel_valid_i=1; cancel_tag_i=3;
-        #1; if (pipeline_stall_o || ex0_fire_o) $fatal(1,"cancel blocked EX");
-        tick();
+        #1; if (ex0_fire_o) $fatal(1,"canceled EX executed");
+        tick(); execute0_valid_i=0; #1;
+        if (pipeline_stall_o) $fatal(1,"canceled ID/EX did not release after its edge");
         if (pipeline0_complete_valid_o) $fatal(1,"canceled completion");
         $display("PASS CPU2 ALU width=%0d format=%h",ISSUE_WIDTH,FPU_FORMAT);
         $finish;

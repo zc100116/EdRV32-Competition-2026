@@ -7,6 +7,8 @@
 /* verilator lint_off SYNCASYNCNET */
 module tb;
     parameter ISSUE_WIDTH = 2;
+    localparam CQ_T = ISSUE_WIDTH == 2 ? 4 : 3;
+    localparam [CQ_T:0] CQ_CAPACITY = {1'b1, {CQ_T{1'b0}}};
     import edrv32_axi64_memory_pkg::*;
     bit clk;
     initial clk = 0;
@@ -18,6 +20,42 @@ module tb;
     edrv32_axi64_memory u_dc (.clk_i(clk), .rst_n_i(rst_n), .bus(dc));
     wire [63:0] debug;
     wire cache_irq;
+    bit cancel_id_enabled;
+    bit test_irq;
+    bit [31:0] cancel_id_pc;
+    bit [(ISSUE_WIDTH==2?4:3)-1:0] cancel_id_tag;
+    integer cancel_id_state;
+    initial cancel_id_enabled = $value$plusargs("CANCEL_ID_PC=%h", cancel_id_pc);
+    // Drive the public interrupt input at the ID decision boundary; no DUT state is forced.
+    always @(negedge clk) begin
+        if (!rst_n) begin
+            test_irq = 0;
+            cancel_id_state = 0;
+            cancel_id_tag = 0;
+        end else if (cancel_id_enabled) begin
+            if (cancel_id_state == 0 && dut.ib_head0_valid_w &&
+                dut.ib_head0_pc_w == cancel_id_pc && dut.allocate_valid_w &&
+                dut.allocate_credit_w == CQ_CAPACITY) begin
+                test_irq = 1;
+                cancel_id_tag = dut.allocate0_tag_w;
+                cancel_id_state = 1;
+            end else if (cancel_id_state == 1) begin
+                if (!dut.commit_redirect_valid_w || !dut.cancel_valid_w ||
+                    dut.cancel_tag_w != cancel_id_tag || dut.ex0_fire_w || dut.ex1_fire_w ||
+                    dut.lsu_ex_valid_w || dut.csr_req_valid_w)
+                    $fatal(1,"FAIL next-cycle ID cancellation/side effect");
+                test_irq = 0;
+                cancel_id_state = 2;
+            end
+        end
+    end
+    always @(posedge clk) begin
+        if (rst_n && test_irq && (!dut.trap_valid_w || !dut.allocate_valid_w ||
+            dut.allocate0_pc_w != cancel_id_pc || dut.commit_cancel_valid_w))
+            $fatal(1,"FAIL IRQ decision must accept ID before registered cancellation");
+        if (rst_n && cancel_id_enabled && dc.awvalid && dc.awaddr == 32'h20001000)
+            $fatal(1,"FAIL canceled device store reached AXI");
+    end
     wire apb_ready;
     wire [31:0] apb_data;
     wire apb_error;
@@ -76,7 +114,7 @@ module tb;
         .apb_prdata_o(apb_data),
         .apb_pslverr_o(apb_error),
         .cache_irq_o(cache_irq),
-        .irq_meip_i('0),
+        .irq_meip_i(test_irq),
         .irq_msip_i('0),
         .irq_mtip_i('0),
         .mtime_i('0),
@@ -106,6 +144,7 @@ module tb;
     longint unsigned perf_early_port_block;
     longint unsigned perf_early_word_block;
     longint unsigned perf_early_expired;
+    longint unsigned perf_early_reason [0:6];
     longint unsigned perf_pair_load_wait;
     longint unsigned perf_pair_alu_wait;
     longint unsigned perf_pair_mul_wait;
@@ -181,6 +220,7 @@ module tb;
             for(int k=0;k<3;k++)perf_async_wait[k]=0;
             perf_ex_wait=0;perf_mem_wait=0;perf_branch_mem_wait=0;
             perf_early_port_block=0;perf_early_word_block=0;perf_early_expired=0;
+            for(int n=0;n<7;n++) perf_early_reason[n]=0;
             perf_pair_load_wait=0;perf_pair_alu_wait=0;perf_pair_mul_wait=0;
             for(int k=0;k<36;k++)perf_pair_types[k]=0;
             perf_miss_store_waits=0;perf_miss_store_cycles=0;perf_miss_store_active=0;
@@ -247,7 +287,7 @@ module tb;
             if (cycles >= cycle_limit)
                 $fatal(1, "FAIL timeout width=%0d cycles=%0d retired=%0d pc=%08x",
                     ISSUE_WIDTH, cycles, retired, debug[63:32]);
-            if (dut.allocate_valid_w && dut.allocate_ready_w) begin
+            if (dut.allocate_valid_w) begin
                 allocated_at[dut.allocate0_tag_w]=cycles;
                 record_kind[dut.allocate0_tag_w]=instruction_kind(dut.allocate0_instr_w);
                 if(dut.allocate_count_w==2) begin
@@ -296,7 +336,16 @@ module tb;
                 end
                 if(dut.dc_req_valid_w && dut.dc_req_ready_w && dut.dc_req_early_w &&
                     !(dut.dc_early_resp_valid_w && |dut.dc_early_hit_w &&
-                      dut.dc_req_tag_w==dut.dc_early_resp_tag_w))perf_early_expired++;
+                      dut.dc_req_tag_w==dut.dc_early_resp_tag_w)) begin
+                    perf_early_expired++;
+                    if(!dut.dc_early_resp_valid_w) perf_early_reason[0]++;
+                    else if(dut.dc_req_tag_w!=dut.dc_early_resp_tag_w) perf_early_reason[1]++;
+                    else if(!dut.u_dcache.early_grant_r) perf_early_reason[2]++;
+                    else if(!dut.u_dcache.early_cached_r) perf_early_reason[3]++;
+                    else if(!dut.u_dcache.array_free_w) perf_early_reason[4]++;
+                    else if(!( |dut.u_dcache.early_hit_w)) perf_early_reason[5]++;
+                    else perf_early_reason[6]++;
+                end
                 if(dut.issue_hpm_w[1]) begin
                     bit [5:0] pair_kind;
                     pair_kind=6'(6*instruction_kind(dut.ib_head0_instr_w)+
@@ -325,7 +374,7 @@ module tb;
                     recovery_start[int'(dut.trace_redirect_stage_w)-1]=cycles;
                 end
                 for(int k=0;k<3;k++) begin
-                    if(recovery_valid[k] && dut.allocate_valid_w && dut.allocate_ready_w &&
+                    if(recovery_valid[k] && dut.allocate_valid_w &&
                         (dut.allocate0_pc_w==recovery_target[k] ||
                         (dut.allocate_count_w==2 && dut.allocate1_pc_w==recovery_target[k]))) begin
                         recovery_count[k]++;
@@ -376,6 +425,9 @@ module tb;
                             perf_ex_wait,perf_mem_wait,perf_branch_mem_wait);
                         $display("EARLY_DETAIL port_block=%0d word_block=%0d expired=%0d",
                             perf_early_port_block,perf_early_word_block,perf_early_expired);
+                        $display("EARLY_EXPIRED absent=%0d tag=%0d port=%0d uncached=%0d busy=%0d miss=%0d store=%0d",
+                            perf_early_reason[0],perf_early_reason[1],perf_early_reason[2],
+                            perf_early_reason[3],perf_early_reason[4],perf_early_reason[5],perf_early_reason[6]);
                         $display("PAIR_OPERAND load=%0d alu=%0d mul=%0d",
                             perf_pair_load_wait,perf_pair_alu_wait,perf_pair_mul_wait);
                         for(int k=0;k<36;k++)if(perf_pair_types[k]!=0)
@@ -421,6 +473,8 @@ module tb;
                     if (!$test$plusargs("PERF_ONLY") && dut.trace_mem_valid_w[j] &&
                         dut.trace_mem_store_w[j] && dut.trace_mem_addr_w[j*32 +: 32] == tohost_addr &&
                         dut.trace_mem_data_w[j*64 +: 32] != 0) begin
+                        if (cancel_id_enabled && cancel_id_state != 2)
+                            $fatal(1,"FAIL missing ID cancellation coverage");
                         if (dut.trace_mem_data_w[j*64 +: 32] != 1)
                             $fatal(1, "FAIL tohost=%08x pc=%08x cycle=%0d",
                                 dut.trace_mem_data_w[j*64 +: 32],

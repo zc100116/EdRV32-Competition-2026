@@ -212,8 +212,8 @@ module edrv32_cpu2_top #(
     wire [3-1:0] csr_frm_w;
     wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?5:4)-1:0] allocate_credit_w;
     wire div_req_ready_w;
+    wire div_id_credit_w;
     wire lsu_id_credit_w;
-    wire [2:0] lsu_store_credit_w;
     wire fp_req_ready_w;
     wire allocate_valid_w;
     wire [2-1:0] allocate_count_w;
@@ -468,7 +468,7 @@ module edrv32_cpu2_top #(
     wire [32-1:0] lsu_async_complete_tval_w;
     wire lsu_async_complete_device_w;
     wire [4:0] fp_resp_flags_w;
-    wire allocate_ready_w;
+    wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3):0] cancel_stale_count_w;
     wire [1:0] retire_count_w;
     wire commit_cancel_valid_w;
     wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] commit_cancel_tag_w;
@@ -950,14 +950,15 @@ module edrv32_cpu2_top #(
         .age_head_i(age_head_w),
         .cancel_valid_i(cancel_valid_w),
         .cancel_tag_i(cancel_tag_w),
+        .cancel_stale_count_i(cancel_stale_count_w),
+        .retire_count_i(retire_count_w),
         .redirect_valid_i(backend_redirect_valid_w),
         .pipeline_stall_i(pipeline_stall_w),
         .csr_fs_i(csr_fs_w),
         .csr_frm_i(csr_frm_w),
         .allocate_credit_i(allocate_credit_w),
-        .div_credit_i(div_req_ready_w),
+        .div_credit_i(div_id_credit_w),
         .lsu_credit_i(lsu_id_credit_w),
-        .lsu_store_credit_i(lsu_store_credit_w),
         .fp_credit_i(fp_req_ready_w),
         .allocate_valid_o(allocate_valid_w),
         .allocate_count_o(allocate_count_w),
@@ -1197,6 +1198,7 @@ module edrv32_cpu2_top #(
         .cancel_valid_i(cancel_valid_w),
         .cancel_tag_i(cancel_tag_w),
         .pipeline_stall_o(pipeline_stall_w),
+        .div_req_ready_i(div_req_ready_w),
         .early_resp_valid_i(early_resp_valid_w),
         .early_resp_hit_i(early_resp_hit_w),
         .early_resp_data_i(early_resp_data_w),
@@ -1435,6 +1437,7 @@ module edrv32_cpu2_top #(
         .rst_n_i(rst_execute_n_w),
         .div_req_valid_i(div_req_valid_w),
         .div_req_ready_o(div_req_ready_w),
+        .div_id_credit_o(div_id_credit_w),
         .div_req_tag_i(div_req_tag_w),
         .div_req_instr_i(div_req_instr_w),
         .div_req_src1_i(div_req_src1_w),
@@ -1479,7 +1482,6 @@ module edrv32_cpu2_top #(
         .async_forward_data_o(async_forward_data_w),
         .allocate_valid_i(allocate_valid_w),
         .allocate_count_i(allocate_count_w),
-        .allocate_ready_o(allocate_ready_w),
         .allocate_credit_o(allocate_credit_w),
         .retire_count_i(retire_count_w),
         .commit_cancel_valid_i(commit_cancel_valid_w),
@@ -1490,6 +1492,7 @@ module edrv32_cpu2_top #(
         .age_head_o(age_head_w),
         .cancel_valid_o(cancel_valid_w),
         .cancel_tag_o(cancel_tag_w),
+        .cancel_stale_count_o(cancel_stale_count_w),
         .snapshot_retire_group_count_o(snapshot_retire_group_count_w),
         .snapshot_cancel_valid_o(snapshot_cancel_valid_w),
         .snapshot_cancel_all_o(snapshot_cancel_all_w),
@@ -1786,7 +1789,6 @@ module edrv32_cpu2_top #(
         .lsu_id_instr_i(lsu_id_instr_w),
         .lsu_id_early_i(lsu_id_early_w),
         .lsu_id_credit_o(lsu_id_credit_w),
-        .lsu_store_credit_o(lsu_store_credit_w),
         .lsu_ex_valid_i(lsu_ex_valid_w),
         .lsu_ex_tag_i(execute0_tag_w),
         .lsu_ex_addr_i(ex0_addr_w),
@@ -2159,7 +2161,6 @@ module edrv32_cpu2_top #(
         allocate_credit_w,
         div_req_ready_w,
         lsu_id_credit_w,
-        lsu_store_credit_w,
         fp_req_ready_w,
         allocate_valid_w,
         allocate_count_w,
@@ -2414,7 +2415,6 @@ module edrv32_cpu2_top #(
         lsu_async_complete_tval_w,
         lsu_async_complete_device_w,
         fp_resp_flags_w,
-        allocate_ready_w,
         retire_count_w,
         commit_cancel_valid_w,
         commit_cancel_tag_w,

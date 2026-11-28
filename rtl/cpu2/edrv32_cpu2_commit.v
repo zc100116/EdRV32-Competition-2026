@@ -158,6 +158,7 @@ module edrv32_cpu2_commit #(
     reg [2:0] state_r;
     reg stop_r;
     reg redirect_r;
+    wire commit_active_w = !redirect_r;
     reg [31:0] redirect_pc_r;
     wire [T-1:0] cancel_distance_w;
     wire [T-1:0] head0_distance_w;
@@ -208,10 +209,10 @@ module edrv32_cpu2_commit #(
         (head0_valid_i && (head0_divide_i || head0_double_beat_i)) ||
         state_r == S_LSU || (state_r != S_IDLE && fence_i0_w);
     assign lsu_done_w = state_r == S_LSU && commit_lsu_done_valid_i;
-    assign fault0_w = head0_valid_i && !head0_cancel_w &&
+    assign fault0_w = commit_active_w && head0_valid_i && !head0_cancel_w &&
         head0_done_i && head0_exception_i;
-    assign irq_take_w = irq_pending_i && !fault0_w && !indivisible_w;
-    assign retire0_w = head0_valid_i && head0_done_i && !head0_cancel_w &&
+    assign irq_take_w = commit_active_w && irq_pending_i && !fault0_w && !indivisible_w;
+    assign retire0_w = commit_active_w && head0_valid_i && head0_done_i && !head0_cancel_w &&
         !fault0_w && !irq_take_w && !stop_r &&
         (memory0_w ? lsu_done_w : fence0_w ? state_r == S_FENCE_DONE : 1'b1);
     assign fault1_w = ISSUE_WIDTH == 2 && retire0_w && !system0_w && head1_valid_i &&
@@ -249,11 +250,12 @@ module edrv32_cpu2_commit #(
     assign fp_commit_write_o = fp_wb_valid_w;
     assign csr_commit_valid_o = retire0_w && head0_kind_i == C_CSR;
     assign mret_valid_o = retire0_w && mret0_w;
-    assign commit_lsu_valid_o = state_r == S_IDLE && head0_valid_i &&
+    assign commit_lsu_valid_o = commit_active_w && state_r == S_IDLE && head0_valid_i &&
         memory0_w && !fault0_w && !irq_take_w && !head0_cancel_w;
     assign commit_lsu_tag_o = head0_tag_i;
     assign commit_lsu_done_ready_o = state_r == S_LSU;
-    assign dc_fence_valid_o = state_r == S_IDLE && head0_valid_i && head0_done_i &&
+    assign dc_fence_valid_o = commit_active_w && state_r == S_IDLE &&
+        head0_valid_i && head0_done_i &&
         fence0_w && !fault0_w && !irq_take_w && !head0_cancel_w;
     assign dc_fence_clean_all_o = fence_i0_w;
     assign ic_inv_valid_o = state_r == S_IC_REQ;
@@ -263,9 +265,10 @@ module edrv32_cpu2_commit #(
         irq_take_w ? irq_cause_i : {28'b0, head1_cause_i};
     assign trap_tval_o = fault0_w ? head0_tval_i :
         irq_take_w ? 32'b0 : head1_tval_i;
-    assign commit_cancel_valid_o = redirect_request_w;
-    assign commit_cancel_tag_o = trap_valid_o ?
-        (fault1_w ? head1_tag_i : age_head_i) : head0_tag_i + 1'b1;
+    // Cancellation and recovery share the existing registered redirect boundary.
+    // Retirement has already advanced head to the first instruction being canceled.
+    assign commit_cancel_valid_o = redirect_r;
+    assign commit_cancel_tag_o = age_head_i;
     assign redirect_request_w = trap_valid_o || mret_valid_o ||
         (retire0_w && (fence_i0_w || wfi0_w));
     assign redirect_target_w = trap_valid_o ? trap_target_i :
