@@ -2,6 +2,7 @@
 module tb #(parameter ISSUE_WIDTH=2,parameter [31:0] FPU_FORMAT="NONE");
     localparam T=(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD") ? 4 : 3;
     localparam B=FPU_FORMAT=="FD"?64:32;
+    localparam SID = ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5;
     reg clk_i=0;
     reg rst_n_i=0;
     reg [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] age_head_i=0;
@@ -21,22 +22,7 @@ module tb #(parameter ISSUE_WIDTH=2,parameter [31:0] FPU_FORMAT="NONE");
     reg execute0_source2_wait_i=0;
     reg execute0_predict_taken_i=0;
     reg [32-1:0] execute0_predict_target_i=0;
-    reg execute0_predict_token_i=0;
-    reg [3-1:0] execute0_predict_provider_i=0;
-    reg execute0_predict_alternate_i=0;
-    reg [9-1:0] execute0_predict_index0_i=0;
-    reg [9-1:0] execute0_predict_index1_i=0;
-    reg [9-1:0] execute0_predict_index2_i=0;
-    reg [9-1:0] execute0_predict_index3_i=0;
-    reg [10-1:0] execute0_predict_tag0_i=0;
-    reg [10-1:0] execute0_predict_tag1_i=0;
-    reg [10-1:0] execute0_predict_tag2_i=0;
-    reg [10-1:0] execute0_predict_tag3_i=0;
-    reg [12-1:0] execute0_predict_base_index_i=0;
-    reg [12-1:0] execute0_predict_fast_index_i=0;
-    reg [(128*ISSUE_WIDTH)-1:0] execute0_ras_data_i=0;
-    reg [(ISSUE_WIDTH+1)-1:0] execute0_ras_ptr_i=0;
-    reg [(ISSUE_WIDTH+2)-1:0] execute0_ras_count_i=0;
+    reg [SID-1:0] execute0_sid_i=0;
     wire execute0_ready_o;
     reg execute1_valid_i=0;
     reg [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] execute1_tag_i=0;
@@ -52,22 +38,7 @@ module tb #(parameter ISSUE_WIDTH=2,parameter [31:0] FPU_FORMAT="NONE");
     reg execute1_source2_wait_i=0;
     reg execute1_predict_taken_i=0;
     reg [32-1:0] execute1_predict_target_i=0;
-    reg execute1_predict_token_i=0;
-    reg [3-1:0] execute1_predict_provider_i=0;
-    reg execute1_predict_alternate_i=0;
-    reg [9-1:0] execute1_predict_index0_i=0;
-    reg [9-1:0] execute1_predict_index1_i=0;
-    reg [9-1:0] execute1_predict_index2_i=0;
-    reg [9-1:0] execute1_predict_index3_i=0;
-    reg [10-1:0] execute1_predict_tag0_i=0;
-    reg [10-1:0] execute1_predict_tag1_i=0;
-    reg [10-1:0] execute1_predict_tag2_i=0;
-    reg [10-1:0] execute1_predict_tag3_i=0;
-    reg [12-1:0] execute1_predict_base_index_i=0;
-    reg [12-1:0] execute1_predict_fast_index_i=0;
-    reg [(128*ISSUE_WIDTH)-1:0] execute1_ras_data_i=0;
-    reg [(ISSUE_WIDTH+1)-1:0] execute1_ras_ptr_i=0;
-    reg [(ISSUE_WIDTH+2)-1:0] execute1_ras_count_i=0;
+    reg [SID-1:0] execute1_sid_i=0;
     wire execute1_ready_o;
     reg alu0_complete_valid_i=0;
     reg alu0_complete_ready_i=0;
@@ -152,9 +123,7 @@ module tb #(parameter ISSUE_WIDTH=2,parameter [31:0] FPU_FORMAT="NONE");
     wire branch_redirect_valid_o;
     wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] branch_redirect_tag_o;
     wire [32-1:0] branch_redirect_pc_o;
-    wire [(128*ISSUE_WIDTH)-1:0] branch_redirect_ras_data_o;
-    wire [(ISSUE_WIDTH+1)-1:0] branch_redirect_ras_ptr_o;
-    wire [(ISSUE_WIDTH+2)-1:0] branch_redirect_ras_count_o;
+    wire [SID-1:0] branch_redirect_sid_o;
     wire branch_redirect_ras_pop_o;
     wire branch_redirect_ras_push_o;
     wire [32-1:0] branch_redirect_link_o;
@@ -170,10 +139,40 @@ module tb #(parameter ISSUE_WIDTH=2,parameter [31:0] FPU_FORMAT="NONE");
     reg [T-1:0] early_resp_tag_i=0;
     reg early_resp_hit_i=0;
     reg [31:0] early_resp_data_i=0;
+    wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] unused_snapshot_ex_sid_o;
+    wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] unused_snapshot_mem_sid_o;
     edrv32_cpu2_branch #(
         .ISSUE_WIDTH(ISSUE_WIDTH),
         .FPU_FORMAT(FPU_FORMAT)
     ) dut (
+        .snapshot_ex_sid_o(unused_snapshot_ex_sid_o),
+        .snapshot_ex_token_i('0),
+        .snapshot_ex_provider_i('0),
+        .snapshot_ex_alternate_i('0),
+        .snapshot_ex_index0_i('0),
+        .snapshot_ex_index1_i('0),
+        .snapshot_ex_index2_i('0),
+        .snapshot_ex_index3_i('0),
+        .snapshot_ex_tag0_i('0),
+        .snapshot_ex_tag1_i('0),
+        .snapshot_ex_tag2_i('0),
+        .snapshot_ex_tag3_i('0),
+        .snapshot_ex_base_index_i('0),
+        .snapshot_ex_fast_index_i('0),
+        .snapshot_mem_sid_o(unused_snapshot_mem_sid_o),
+        .snapshot_mem_token_i('0),
+        .snapshot_mem_provider_i('0),
+        .snapshot_mem_alternate_i('0),
+        .snapshot_mem_index0_i('0),
+        .snapshot_mem_index1_i('0),
+        .snapshot_mem_index2_i('0),
+        .snapshot_mem_index3_i('0),
+        .snapshot_mem_tag0_i('0),
+        .snapshot_mem_tag1_i('0),
+        .snapshot_mem_tag2_i('0),
+        .snapshot_mem_tag3_i('0),
+        .snapshot_mem_base_index_i('0),
+        .snapshot_mem_fast_index_i('0),
         .lsu_complete_device_i(lsu_complete_device_i),
         .early_resp_valid_i(early_resp_valid_i),
         .early_resp_tag_i(early_resp_tag_i),
@@ -204,22 +203,7 @@ module tb #(parameter ISSUE_WIDTH=2,parameter [31:0] FPU_FORMAT="NONE");
         .execute0_source2_wait_i(execute0_source2_wait_i),
         .execute0_predict_taken_i(execute0_predict_taken_i),
         .execute0_predict_target_i(execute0_predict_target_i),
-        .execute0_predict_token_i(execute0_predict_token_i),
-        .execute0_predict_provider_i(execute0_predict_provider_i),
-        .execute0_predict_alternate_i(execute0_predict_alternate_i),
-        .execute0_predict_index0_i(execute0_predict_index0_i),
-        .execute0_predict_index1_i(execute0_predict_index1_i),
-        .execute0_predict_index2_i(execute0_predict_index2_i),
-        .execute0_predict_index3_i(execute0_predict_index3_i),
-        .execute0_predict_tag0_i(execute0_predict_tag0_i),
-        .execute0_predict_tag1_i(execute0_predict_tag1_i),
-        .execute0_predict_tag2_i(execute0_predict_tag2_i),
-        .execute0_predict_tag3_i(execute0_predict_tag3_i),
-        .execute0_predict_base_index_i(execute0_predict_base_index_i),
-        .execute0_predict_fast_index_i(execute0_predict_fast_index_i),
-        .execute0_ras_data_i(execute0_ras_data_i),
-        .execute0_ras_ptr_i(execute0_ras_ptr_i),
-        .execute0_ras_count_i(execute0_ras_count_i),
+        .execute0_sid_i(execute0_sid_i),
         .execute0_ready_o(execute0_ready_o),
         .execute1_valid_i(execute1_valid_i),
         .execute1_tag_i(execute1_tag_i),
@@ -235,22 +219,7 @@ module tb #(parameter ISSUE_WIDTH=2,parameter [31:0] FPU_FORMAT="NONE");
         .execute1_source2_wait_i(execute1_source2_wait_i),
         .execute1_predict_taken_i(execute1_predict_taken_i),
         .execute1_predict_target_i(execute1_predict_target_i),
-        .execute1_predict_token_i(execute1_predict_token_i),
-        .execute1_predict_provider_i(execute1_predict_provider_i),
-        .execute1_predict_alternate_i(execute1_predict_alternate_i),
-        .execute1_predict_index0_i(execute1_predict_index0_i),
-        .execute1_predict_index1_i(execute1_predict_index1_i),
-        .execute1_predict_index2_i(execute1_predict_index2_i),
-        .execute1_predict_index3_i(execute1_predict_index3_i),
-        .execute1_predict_tag0_i(execute1_predict_tag0_i),
-        .execute1_predict_tag1_i(execute1_predict_tag1_i),
-        .execute1_predict_tag2_i(execute1_predict_tag2_i),
-        .execute1_predict_tag3_i(execute1_predict_tag3_i),
-        .execute1_predict_base_index_i(execute1_predict_base_index_i),
-        .execute1_predict_fast_index_i(execute1_predict_fast_index_i),
-        .execute1_ras_data_i(execute1_ras_data_i),
-        .execute1_ras_ptr_i(execute1_ras_ptr_i),
-        .execute1_ras_count_i(execute1_ras_count_i),
+        .execute1_sid_i(execute1_sid_i),
         .execute1_ready_o(execute1_ready_o),
         .alu0_complete_valid_i(alu0_complete_valid_i),
         .alu0_complete_ready_i(alu0_complete_ready_i),
@@ -335,9 +304,7 @@ module tb #(parameter ISSUE_WIDTH=2,parameter [31:0] FPU_FORMAT="NONE");
         .branch_redirect_valid_o(branch_redirect_valid_o),
         .branch_redirect_tag_o(branch_redirect_tag_o),
         .branch_redirect_pc_o(branch_redirect_pc_o),
-        .branch_redirect_ras_data_o(branch_redirect_ras_data_o),
-        .branch_redirect_ras_ptr_o(branch_redirect_ras_ptr_o),
-        .branch_redirect_ras_count_o(branch_redirect_ras_count_o),
+        .branch_redirect_sid_o(branch_redirect_sid_o),
         .branch_redirect_ras_pop_o(branch_redirect_ras_pop_o),
         .branch_redirect_ras_push_o(branch_redirect_ras_push_o),
         .branch_redirect_link_o(branch_redirect_link_o),
@@ -356,12 +323,12 @@ module tb #(parameter ISSUE_WIDTH=2,parameter [31:0] FPU_FORMAT="NONE");
             if(!execute0_ready_o)$fatal(1,"branch input full");
             execute0_valid_i=1;execute0_instr_i=code;execute0_src1_i=x;execute0_src2_i=y;
             execute0_pc_i=32'h100;execute0_imm_i=displacement;execute0_tag_i=0;
-            execute0_predict_taken_i=0;execute0_ras_data_i=(128*ISSUE_WIDTH)'(32'hdeadbeef);
+            execute0_predict_taken_i=0;execute0_sid_i=SID'(32'hdeadbeef);
         end else begin
             if(!execute1_ready_o)$fatal(1,"branch input1 full");
             execute1_valid_i=1;execute1_instr_i=code;execute1_src1_i=x;execute1_src2_i=y;
             execute1_pc_i=32'h100;execute1_imm_i=displacement;execute1_tag_i=0;
-            execute1_predict_taken_i=0;execute1_ras_data_i=(128*ISSUE_WIDTH)'(32'hdeadbeef);
+            execute1_predict_taken_i=0;execute1_sid_i=SID'(32'hdeadbeef);
         end
         #1;
         if(!branch_complete_valid_o || branch_complete_tag_o!==0 ||
@@ -379,7 +346,7 @@ module tb #(parameter ISSUE_WIDTH=2,parameter [31:0] FPU_FORMAT="NONE");
                 type_value,ex_predict_train_type_o,ex_predict_train_target_o,$time);
         if(branch_redirect_valid_o!==(taken&&!fault) ||
             ((taken&&!fault) && (branch_redirect_pc_o!==target ||
-                branch_redirect_ras_data_o!==(128*ISSUE_WIDTH)'(32'hdeadbeef))))
+                branch_redirect_sid_o!==SID'(32'hdeadbeef))))
             $fatal(1,"branch redirect/RAS at%0t",$time);
         tick();if(ex_predict_train_valid_o || branch_redirect_valid_o)
             $fatal(1,"duplicate training/redirect");

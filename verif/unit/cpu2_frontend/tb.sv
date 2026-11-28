@@ -4,6 +4,7 @@ module tb #(
     parameter [31:0] FPU_FORMAT = "NONE"
 );
     localparam TAG_BITS = (ISSUE_WIDTH == 2 || FPU_FORMAT == "FD") ? 4 : 3;
+    localparam SID = TAG_BITS+2;
     localparam RAS_BITS = ISSUE_WIDTH == 2 ? 256 : 128;
     localparam RAS_PTR_BITS = ISSUE_WIDTH == 2 ? 3 : 2;
     localparam RAS_COUNT_BITS = RAS_PTR_BITS+1;
@@ -18,9 +19,6 @@ module tb #(
     reg commit_redirect_valid_i;
     reg [32-1:0] commit_redirect_pc_i;
     reg fetch_stop_i;
-    reg [RAS_BITS-1:0] branch_redirect_ras_data_i;
-    reg [RAS_PTR_BITS-1:0] branch_redirect_ras_ptr_i;
-    reg [RAS_COUNT_BITS-1:0] branch_redirect_ras_count_i;
     reg branch_redirect_ras_pop_i;
     reg branch_redirect_ras_push_i;
     reg [32-1:0] branch_redirect_link_i;
@@ -39,44 +37,12 @@ module tb #(
     wire [5-1:0] ib_head0_candidates_o;
     wire ib_head0_predict_taken_o;
     wire [32-1:0] ib_head0_predict_target_o;
-    wire ib_head0_predict_token_o;
-    wire [3-1:0] ib_head0_predict_provider_o;
-    wire ib_head0_predict_alternate_o;
-    wire [9-1:0] ib_head0_predict_index0_o;
-    wire [9-1:0] ib_head0_predict_index1_o;
-    wire [9-1:0] ib_head0_predict_index2_o;
-    wire [9-1:0] ib_head0_predict_index3_o;
-    wire [10-1:0] ib_head0_predict_tag0_o;
-    wire [10-1:0] ib_head0_predict_tag1_o;
-    wire [10-1:0] ib_head0_predict_tag2_o;
-    wire [10-1:0] ib_head0_predict_tag3_o;
-    wire [12-1:0] ib_head0_predict_base_index_o;
-    wire [12-1:0] ib_head0_predict_fast_index_o;
-    wire [RAS_BITS-1:0] ib_head0_ras_data_o;
-    wire [RAS_PTR_BITS-1:0] ib_head0_ras_ptr_o;
-    wire [RAS_COUNT_BITS-1:0] ib_head0_ras_count_o;
     wire [32-1:0] ib_head1_pc_o;
     wire [32-1:0] ib_head1_instr_o;
     wire ib_head1_error_o;
     wire [5-1:0] ib_head1_candidates_o;
     wire ib_head1_predict_taken_o;
     wire [32-1:0] ib_head1_predict_target_o;
-    wire ib_head1_predict_token_o;
-    wire [3-1:0] ib_head1_predict_provider_o;
-    wire ib_head1_predict_alternate_o;
-    wire [9-1:0] ib_head1_predict_index0_o;
-    wire [9-1:0] ib_head1_predict_index1_o;
-    wire [9-1:0] ib_head1_predict_index2_o;
-    wire [9-1:0] ib_head1_predict_index3_o;
-    wire [10-1:0] ib_head1_predict_tag0_o;
-    wire [10-1:0] ib_head1_predict_tag1_o;
-    wire [10-1:0] ib_head1_predict_tag2_o;
-    wire [10-1:0] ib_head1_predict_tag3_o;
-    wire [12-1:0] ib_head1_predict_base_index_o;
-    wire [12-1:0] ib_head1_predict_fast_index_o;
-    wire [RAS_BITS-1:0] ib_head1_ras_data_o;
-    wire [RAS_PTR_BITS-1:0] ib_head1_ras_ptr_o;
-    wire [RAS_COUNT_BITS-1:0] ib_head1_ras_count_o;
     wire ic_req_valid_o;
     reg ic_req_ready_i;
     wire [32-1:0] ic_req_addr_o;
@@ -164,10 +130,106 @@ module tb #(
     wire [31:0] f2_redirect_pc_o;
     wire [31:0] f2_redirect_target_o;
     wire [1:0] f2_redirect_cause_o;
+    wire unused_snapshot_ex_token_o;
+    wire [3-1:0] unused_snapshot_ex_provider_o;
+    wire unused_snapshot_ex_alternate_o;
+    wire [9-1:0] unused_snapshot_ex_index0_o;
+    wire [9-1:0] unused_snapshot_ex_index1_o;
+    wire [9-1:0] unused_snapshot_ex_index2_o;
+    wire [9-1:0] unused_snapshot_ex_index3_o;
+    wire [10-1:0] unused_snapshot_ex_tag0_o;
+    wire [10-1:0] unused_snapshot_ex_tag1_o;
+    wire [10-1:0] unused_snapshot_ex_tag2_o;
+    wire [10-1:0] unused_snapshot_ex_tag3_o;
+    wire [12-1:0] unused_snapshot_ex_base_index_o;
+    wire [12-1:0] unused_snapshot_ex_fast_index_o;
+    wire unused_snapshot_mem_token_o;
+    wire [3-1:0] unused_snapshot_mem_provider_o;
+    wire unused_snapshot_mem_alternate_o;
+    wire [9-1:0] unused_snapshot_mem_index0_o;
+    wire [9-1:0] unused_snapshot_mem_index1_o;
+    wire [9-1:0] unused_snapshot_mem_index2_o;
+    wire [9-1:0] unused_snapshot_mem_index3_o;
+    wire [10-1:0] unused_snapshot_mem_tag0_o;
+    wire [10-1:0] unused_snapshot_mem_tag1_o;
+    wire [10-1:0] unused_snapshot_mem_tag2_o;
+    wire [10-1:0] unused_snapshot_mem_tag3_o;
+    wire [12-1:0] unused_snapshot_mem_base_index_o;
+    wire [12-1:0] unused_snapshot_mem_fast_index_o;
+    wire unused_ib_head0_group_last_o;
+    wire unused_ib_head1_group_last_o;
+    wire [SID-1:0] ib_head0_sid_o;
+    wire [SID-1:0] ib_head1_sid_o;
+    wire unused_ib_head0_predict_token_o;
+    wire [9-1:0] unused_ib_head0_predict_index0_o;
+    wire [9-1:0] unused_ib_head0_predict_index1_o;
+    wire [9-1:0] unused_ib_head0_predict_index2_o;
+    wire [9-1:0] unused_ib_head0_predict_index3_o;
+    wire [12-1:0] unused_ib_head0_predict_base_index_o;
+    wire unused_ib_head1_predict_token_o;
+    wire [9-1:0] unused_ib_head1_predict_index0_o;
+    wire [9-1:0] unused_ib_head1_predict_index1_o;
+    wire [9-1:0] unused_ib_head1_predict_index2_o;
+    wire [9-1:0] unused_ib_head1_predict_index3_o;
+    wire [12-1:0] unused_ib_head1_predict_base_index_o;
     edrv32_cpu2_frontend #(
         .ISSUE_WIDTH(ISSUE_WIDTH),
         .FPU_FORMAT(FPU_FORMAT)
     ) dut (
+        .ib_head0_predict_token_o(unused_ib_head0_predict_token_o),
+        .ib_head0_predict_index0_o(unused_ib_head0_predict_index0_o),
+        .ib_head0_predict_index1_o(unused_ib_head0_predict_index1_o),
+        .ib_head0_predict_index2_o(unused_ib_head0_predict_index2_o),
+        .ib_head0_predict_index3_o(unused_ib_head0_predict_index3_o),
+        .ib_head0_predict_base_index_o(unused_ib_head0_predict_base_index_o),
+        .ib_head1_predict_token_o(unused_ib_head1_predict_token_o),
+        .ib_head1_predict_index0_o(unused_ib_head1_predict_index0_o),
+        .ib_head1_predict_index1_o(unused_ib_head1_predict_index1_o),
+        .ib_head1_predict_index2_o(unused_ib_head1_predict_index2_o),
+        .ib_head1_predict_index3_o(unused_ib_head1_predict_index3_o),
+        .ib_head1_predict_base_index_o(unused_ib_head1_predict_base_index_o),
+        .snapshot_retire_group_count_i(
+            (frontend_flush_i || redirect_valid_i || commit_redirect_valid_i) ? 2'd0 :
+            ({1'b0, ib_remove_count_i != 0 && unused_ib_head0_group_last_o} +
+             {1'b0, ib_remove_count_i == 2 && unused_ib_head1_group_last_o})),
+        .snapshot_cancel_valid_i(frontend_flush_i || redirect_valid_i ||
+            commit_redirect_valid_i),
+        .snapshot_cancel_all_i(1'b1),
+        .snapshot_cancel_gid_i('0),
+        .snapshot_cancel_keep_group_i('0),
+        .branch_redirect_sid_i(ib_head0_sid_o),
+        .snapshot_ex_sid_i(ib_head0_sid_o),
+        .snapshot_ex_token_o(unused_snapshot_ex_token_o),
+        .snapshot_ex_provider_o(unused_snapshot_ex_provider_o),
+        .snapshot_ex_alternate_o(unused_snapshot_ex_alternate_o),
+        .snapshot_ex_index0_o(unused_snapshot_ex_index0_o),
+        .snapshot_ex_index1_o(unused_snapshot_ex_index1_o),
+        .snapshot_ex_index2_o(unused_snapshot_ex_index2_o),
+        .snapshot_ex_index3_o(unused_snapshot_ex_index3_o),
+        .snapshot_ex_tag0_o(unused_snapshot_ex_tag0_o),
+        .snapshot_ex_tag1_o(unused_snapshot_ex_tag1_o),
+        .snapshot_ex_tag2_o(unused_snapshot_ex_tag2_o),
+        .snapshot_ex_tag3_o(unused_snapshot_ex_tag3_o),
+        .snapshot_ex_base_index_o(unused_snapshot_ex_base_index_o),
+        .snapshot_ex_fast_index_o(unused_snapshot_ex_fast_index_o),
+        .snapshot_mem_sid_i(ib_head1_sid_o),
+        .snapshot_mem_token_o(unused_snapshot_mem_token_o),
+        .snapshot_mem_provider_o(unused_snapshot_mem_provider_o),
+        .snapshot_mem_alternate_o(unused_snapshot_mem_alternate_o),
+        .snapshot_mem_index0_o(unused_snapshot_mem_index0_o),
+        .snapshot_mem_index1_o(unused_snapshot_mem_index1_o),
+        .snapshot_mem_index2_o(unused_snapshot_mem_index2_o),
+        .snapshot_mem_index3_o(unused_snapshot_mem_index3_o),
+        .snapshot_mem_tag0_o(unused_snapshot_mem_tag0_o),
+        .snapshot_mem_tag1_o(unused_snapshot_mem_tag1_o),
+        .snapshot_mem_tag2_o(unused_snapshot_mem_tag2_o),
+        .snapshot_mem_tag3_o(unused_snapshot_mem_tag3_o),
+        .snapshot_mem_base_index_o(unused_snapshot_mem_base_index_o),
+        .snapshot_mem_fast_index_o(unused_snapshot_mem_fast_index_o),
+        .ib_head0_group_last_o(unused_ib_head0_group_last_o),
+        .ib_head1_group_last_o(unused_ib_head1_group_last_o),
+        .ib_head0_sid_o(ib_head0_sid_o),
+        .ib_head1_sid_o(ib_head1_sid_o),
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
         .frontend_flush_i(frontend_flush_i),
@@ -179,9 +241,6 @@ module tb #(
         .commit_redirect_valid_i(commit_redirect_valid_i),
         .commit_redirect_pc_i(commit_redirect_pc_i),
         .fetch_stop_i(fetch_stop_i),
-        .branch_redirect_ras_data_i(branch_redirect_ras_data_i),
-        .branch_redirect_ras_ptr_i(branch_redirect_ras_ptr_i),
-        .branch_redirect_ras_count_i(branch_redirect_ras_count_i),
         .branch_redirect_ras_pop_i(branch_redirect_ras_pop_i),
         .branch_redirect_ras_push_i(branch_redirect_ras_push_i),
         .branch_redirect_link_i(branch_redirect_link_i),
@@ -204,44 +263,12 @@ module tb #(
         .ib_head0_candidates_o(ib_head0_candidates_o),
         .ib_head0_predict_taken_o(ib_head0_predict_taken_o),
         .ib_head0_predict_target_o(ib_head0_predict_target_o),
-        .ib_head0_predict_token_o(ib_head0_predict_token_o),
-        .ib_head0_predict_provider_o(ib_head0_predict_provider_o),
-        .ib_head0_predict_alternate_o(ib_head0_predict_alternate_o),
-        .ib_head0_predict_index0_o(ib_head0_predict_index0_o),
-        .ib_head0_predict_index1_o(ib_head0_predict_index1_o),
-        .ib_head0_predict_index2_o(ib_head0_predict_index2_o),
-        .ib_head0_predict_index3_o(ib_head0_predict_index3_o),
-        .ib_head0_predict_tag0_o(ib_head0_predict_tag0_o),
-        .ib_head0_predict_tag1_o(ib_head0_predict_tag1_o),
-        .ib_head0_predict_tag2_o(ib_head0_predict_tag2_o),
-        .ib_head0_predict_tag3_o(ib_head0_predict_tag3_o),
-        .ib_head0_predict_base_index_o(ib_head0_predict_base_index_o),
-        .ib_head0_predict_fast_index_o(ib_head0_predict_fast_index_o),
-        .ib_head0_ras_data_o(ib_head0_ras_data_o),
-        .ib_head0_ras_ptr_o(ib_head0_ras_ptr_o),
-        .ib_head0_ras_count_o(ib_head0_ras_count_o),
         .ib_head1_pc_o(ib_head1_pc_o),
         .ib_head1_instr_o(ib_head1_instr_o),
         .ib_head1_error_o(ib_head1_error_o),
         .ib_head1_candidates_o(ib_head1_candidates_o),
         .ib_head1_predict_taken_o(ib_head1_predict_taken_o),
         .ib_head1_predict_target_o(ib_head1_predict_target_o),
-        .ib_head1_predict_token_o(ib_head1_predict_token_o),
-        .ib_head1_predict_provider_o(ib_head1_predict_provider_o),
-        .ib_head1_predict_alternate_o(ib_head1_predict_alternate_o),
-        .ib_head1_predict_index0_o(ib_head1_predict_index0_o),
-        .ib_head1_predict_index1_o(ib_head1_predict_index1_o),
-        .ib_head1_predict_index2_o(ib_head1_predict_index2_o),
-        .ib_head1_predict_index3_o(ib_head1_predict_index3_o),
-        .ib_head1_predict_tag0_o(ib_head1_predict_tag0_o),
-        .ib_head1_predict_tag1_o(ib_head1_predict_tag1_o),
-        .ib_head1_predict_tag2_o(ib_head1_predict_tag2_o),
-        .ib_head1_predict_tag3_o(ib_head1_predict_tag3_o),
-        .ib_head1_predict_base_index_o(ib_head1_predict_base_index_o),
-        .ib_head1_predict_fast_index_o(ib_head1_predict_fast_index_o),
-        .ib_head1_ras_data_o(ib_head1_ras_data_o),
-        .ib_head1_ras_ptr_o(ib_head1_ras_ptr_o),
-        .ib_head1_ras_count_o(ib_head1_ras_count_o),
         .ic_req_valid_o(ic_req_valid_o),
         .ic_req_ready_i(ic_req_ready_i),
         .ic_req_addr_o(ic_req_addr_o),
@@ -343,9 +370,9 @@ module tb #(
         commit_redirect_valid_i = '0;
         commit_redirect_pc_i = '0;
         fetch_stop_i = '0;
-        branch_redirect_ras_data_i = '0;
-        branch_redirect_ras_ptr_i = '0;
-        branch_redirect_ras_count_i = '0;
+
+
+
         branch_redirect_ras_pop_i = '0;
         branch_redirect_ras_push_i = '0;
         branch_redirect_link_i = '0;
@@ -475,26 +502,27 @@ module tb #(
                     $fatal(1,"head0 cycle=%0d PC expected=%h actual=%h instr=%h/%h error=%b/%b",
                            cycles,resident_pc[0],ib_head0_pc_o,resident_instr[0],ib_head0_instr_o,
                            resident_error[0],ib_head0_error_o);
-                if (ib_head0_predict_token_o !== 0 || ib_head0_predict_taken_o !== 0 ||
-                    ib_head0_predict_fast_index_o !== 12'(resident_pc[0] >> 2))
+                if (unused_snapshot_ex_token_o !== 0 || ib_head0_predict_taken_o !== 0 ||
+                    unused_snapshot_ex_fast_index_o !== 12'(resident_pc[0] >> 2))
                     $fatal(1,"cold prediction snapshot cycle=%0d",cycles);
-                if (ib_head0_ras_count_o != 0 || ib_head0_ras_ptr_o != 0)
-                    $fatal(1,"cold RAS snapshot cycle=%0d",cycles);
+                if (dut.u_snapshot.restore_ras_count_o != 0 ||
+                    dut.u_snapshot.restore_ras_ptr_o != 0)
+                    $fatal(1,"cold RAS group snapshot cycle=%0d", cycles);
                 if (ISSUE_WIDTH == 2) begin
-                    if (ib_head0_predict_provider_o != 0 || ib_head0_predict_alternate_o != 0 ||
-                        ib_head0_predict_base_index_o != 12'(resident_pc[0] >> 2))
+                    if (unused_snapshot_ex_provider_o != 0 || unused_snapshot_ex_alternate_o != 0 ||
+                        unused_snapshot_ex_base_index_o != 12'(resident_pc[0] >> 2))
                         $fatal(1,"cold TAGE metadata cycle=%0d",cycles);
-                    if (ib_head0_predict_index0_o != 9'(resident_pc[0] >> 2) ||
-                        ib_head0_predict_tag0_o != 10'(resident_pc[0] >> 11))
+                    if (unused_snapshot_ex_index0_o != 9'(resident_pc[0] >> 2) ||
+                        unused_snapshot_ex_tag0_o != 10'(resident_pc[0] >> 11))
                         $fatal(1,"IB TAGE table0 snapshot cycle=%0d",cycles);
-                    if (ib_head0_predict_index1_o != 9'(resident_pc[0] >> 2) ||
-                        ib_head0_predict_tag1_o != 10'(resident_pc[0] >> 11))
+                    if (unused_snapshot_ex_index1_o != 9'(resident_pc[0] >> 2) ||
+                        unused_snapshot_ex_tag1_o != 10'(resident_pc[0] >> 11))
                         $fatal(1,"IB TAGE table1 snapshot cycle=%0d",cycles);
-                    if (ib_head0_predict_index2_o != 9'(resident_pc[0] >> 2) ||
-                        ib_head0_predict_tag2_o != 10'(resident_pc[0] >> 11))
+                    if (unused_snapshot_ex_index2_o != 9'(resident_pc[0] >> 2) ||
+                        unused_snapshot_ex_tag2_o != 10'(resident_pc[0] >> 11))
                         $fatal(1,"IB TAGE table2 snapshot cycle=%0d",cycles);
-                    if (ib_head0_predict_index3_o != 9'(resident_pc[0] >> 2) ||
-                        ib_head0_predict_tag3_o != 10'(resident_pc[0] >> 11))
+                    if (unused_snapshot_ex_index3_o != 9'(resident_pc[0] >> 2) ||
+                        unused_snapshot_ex_tag3_o != 10'(resident_pc[0] >> 11))
                         $fatal(1,"IB TAGE table3 snapshot cycle=%0d",cycles);
                 end
                 if (ISSUE_WIDTH == 2) begin
@@ -662,12 +690,8 @@ module tb #(
             redirect_pc_i = 0; ic_resp_valid_i = 0; ib_remove_count_i = 0;tick();
             redirect_valid_i = 0; frontend_flush_i = 0;
             wb0_valid_i = 0; wb1_valid_i = 0;
-            branch_redirect_valid_i = 1;
-            branch_redirect_pc_i = 0;
-            branch_redirect_ras_data_i = 0;
-            branch_redirect_ras_ptr_i = 0;
-            branch_redirect_ras_count_i = 0;
-            tick();branch_redirect_valid_i = 0;
+            commit_redirect_valid_i = 1; commit_redirect_pc_i = 0;
+            tick();commit_redirect_valid_i = 0;
             train(4,3,512,0,0);
             predict_read0_valid_i = 1;
             predict_read0_tag_i = 0;
@@ -679,7 +703,7 @@ module tb #(
             tick();
             controlled_return(0);fetch_stop_i = 1;
             if (!ic_cancel_o || !ib_head0_valid_o || ib_head1_valid_o ||
-                !ib_head0_predict_taken_o || !ib_head0_predict_token_o)
+                !ib_head0_predict_taken_o || !unused_snapshot_ex_token_o)
                 $fatal(1,"F2 older taken must cancel younger call");
             tick();
             if (ib_credit_o != CAPACITY-1) $fatal(1,"F2 cancel must return younger reservation");
@@ -687,13 +711,11 @@ module tb #(
             if (ic_req_addr_o != 100) $fatal(1,"older corrected PC");
             tick();fetch_stop_i = 1;ib_remove_count_i = 1;
             controlled_return(100);ib_remove_count_i = 0;
-            if (ib_head0_ras_count_o != 0) $fatal(1,"canceled call must not remain in RAS");
             // Expose the younger call when fast is taken and TAGE base is not taken.
             rst_n_i = 0;tick();rst_n_i = 1;
             redirect_valid_i = 1; redirect_pc_i = 8192;tick();redirect_valid_i = 0;
-            branch_redirect_valid_i = 1; branch_redirect_pc_i = 8192;
-            branch_redirect_ras_data_i = 0;branch_redirect_ras_ptr_i = 0;
-            branch_redirect_ras_count_i = 0;tick();branch_redirect_valid_i = 0;
+            commit_redirect_valid_i = 1; commit_redirect_pc_i = 8192;
+            tick();commit_redirect_valid_i = 0;
             train(8196,3,8712,0,0);
             train(8712,4,777,0,0);
             train(8192,0,8712,2049,0);
@@ -701,16 +723,16 @@ module tb #(
             if (ic_req_addr_o != 8192) $fatal(1,"directed request8192");
             tick();
             controlled_return(8192);fetch_stop_i = 1;
-            if (ib_head0_predict_provider_o != 0 || ib_head0_predict_alternate_o != 0 ||
-                ib_head0_predict_base_index_o != 2048 || ib_head0_predict_fast_index_o != 2049)
+            if (unused_snapshot_ex_provider_o != 0 || unused_snapshot_ex_alternate_o != 0 ||
+                unused_snapshot_ex_base_index_o != 2048 || unused_snapshot_ex_fast_index_o != 2049)
                 $fatal(1,"live conditional prediction token metadata");
-            if (ib_head0_predict_index0_o != 0 || ib_head0_predict_tag0_o != 4)
+            if (unused_snapshot_ex_index0_o != 0 || unused_snapshot_ex_tag0_o != 4)
                 $fatal(1,"live TAGE table0 snapshot");
-            if (ib_head0_predict_index1_o != 0 || ib_head0_predict_tag1_o != 4)
+            if (unused_snapshot_ex_index1_o != 0 || unused_snapshot_ex_tag1_o != 4)
                 $fatal(1,"live TAGE table1 snapshot");
-            if (ib_head0_predict_index2_o != 0 || ib_head0_predict_tag2_o != 4)
+            if (unused_snapshot_ex_index2_o != 0 || unused_snapshot_ex_tag2_o != 4)
                 $fatal(1,"live TAGE table2 snapshot");
-            if (ib_head0_predict_index3_o != 0 || ib_head0_predict_tag3_o != 4)
+            if (unused_snapshot_ex_index3_o != 0 || unused_snapshot_ex_tag3_o != 4)
                 $fatal(1,"live TAGE table3 snapshot");
 
             if (!ic_cancel_o || !ib_head1_valid_o || ib_head0_predict_taken_o ||
@@ -723,8 +745,9 @@ module tb #(
             tick();fetch_stop_i = 1;ib_remove_count_i = 2;
             controlled_return(8712);ib_remove_count_i = 0;
             if (!ib_head0_valid_o || ib_head0_predict_target_o != 8200 ||
-                ib_head0_ras_count_o != 1)
-                $fatal(1,"exposed call RAS restore count=%0d target=%h",ib_head0_ras_count_o,
+                dut.u_snapshot.restore_ras_count_o != 1)
+                $fatal(1,"exposed call RAS restore count=%0d target=%h",
+                       dut.u_snapshot.restore_ras_count_o,
                        ib_head0_predict_target_o);
         end
         // A stale call BTB entry now names an ordinary ALU after FENCE.I.
@@ -733,9 +756,8 @@ module tb #(
         fetch_stop_i=1;ic_resp_valid_i=0;ib_remove_count_i=0;
         rst_n_i=0;tick();rst_n_i=1;
         redirect_valid_i=1;redirect_pc_i='h3000;tick();redirect_valid_i=0;
-        branch_redirect_valid_i=1;branch_redirect_pc_i='h3000;
-        branch_redirect_ras_data_i=0;branch_redirect_ras_ptr_i=0;
-        branch_redirect_ras_count_i=0;tick();branch_redirect_valid_i=0;
+        commit_redirect_valid_i = 1; commit_redirect_pc_i = 'h3000;
+            tick();commit_redirect_valid_i = 0;
         train('h3000,3,'h3100,0,0);tick();fetch_stop_i=0;ic_req_ready_i=1;
         tick();
         ic_resp_bank0_way0_instr_i=instruction('h3000);
@@ -745,23 +767,23 @@ module tb #(
         ic_resp_valid_i=1;tick();ic_resp_valid_i=0;fetch_stop_i=1;
         if(!f2_redirect_valid_o || f2_redirect_cause_o!=3 ||
            f2_redirect_pc_o!='h3000 || f2_redirect_target_o!='h3008 ||
-           !ib_head0_valid_o || ib_head0_predict_taken_o || ib_head0_predict_token_o)
+           !ib_head0_valid_o || ib_head0_predict_taken_o || unused_snapshot_ex_token_o)
             $fatal(1,"noncontrol F2 correction event cause=%0d target=%h",f2_redirect_cause_o,
                    f2_redirect_target_o);
-        if(ISSUE_WIDTH==2 && (!ib_head1_valid_o || ib_head1_ras_count_o!=0))
+        if(ISSUE_WIDTH==2 && (!ib_head1_valid_o || dut.u_snapshot.restore_ras_count_o!=0))
             $fatal(1,"F2 corrected second-word RAS snapshot");
         tick();
         if(ib_credit_o!=CAPACITY-2) $fatal(1,"noncontrol cancellation credit");
         redirect_valid_i=1;redirect_pc_i='h3000;tick();redirect_valid_i=0;
         fetch_stop_i=0;tick();fetch_stop_i=1;
         ic_resp_valid_i=1;tick();ic_resp_valid_i=0;
-        if(ib_head0_predict_taken_o || f2_redirect_valid_o || ib_head0_ras_count_o!=0)
+        if(ib_head0_predict_taken_o || f2_redirect_valid_o || dut.u_snapshot.restore_ras_count_o!=0)
             $fatal(1,"noncontrol BTB invalidation / RAS restore");
         // Commit recovery wins over a simultaneous younger branch restoration.
         fetch_stop_i=1;commit_redirect_valid_i=1;commit_redirect_pc_i='h7004;
         redirect_valid_i=1;redirect_pc_i='h8000;
         branch_redirect_valid_i=1;branch_redirect_pc_i='h9000;
-        branch_redirect_ras_ptr_i=0;branch_redirect_ras_count_i=3;
+
         tick();commit_redirect_valid_i=0;redirect_valid_i=0;branch_redirect_valid_i=0;
         fetch_stop_i=0;#1;
         if(ic_req_addr_o !== (ISSUE_WIDTH==2 ? 32'h7004 : 32'h7000))
@@ -770,7 +792,7 @@ module tb #(
         ic_resp_bank0_way0_instr_i=instruction(ISSUE_WIDTH==2 ? 'h7008 : 'h7000);
         ic_resp_bank1_way0_instr_i=instruction('h7004);
         ic_resp_valid_i=1;tick();ic_resp_valid_i=0;
-        if(ib_head0_pc_o!='h7004 || ib_head0_ras_count_o!=0 || f2_redirect_valid_o)
+        if(ib_head0_pc_o!='h7004 || dut.u_snapshot.restore_ras_count_o!=0 || f2_redirect_valid_o)
             $fatal(1,"commit must not apply younger RAS restore");
         // A cold direct call resolves in F2, and its recovery edge accepts F1.
         fetch_stop_i=1;ic_resp_valid_i=0;ib_remove_count_i=0;

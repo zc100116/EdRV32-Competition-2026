@@ -4,10 +4,35 @@
 // Private interfaces carry frontend context and explicit credit reservation events.
 // Clock domain: clk_sys.
 module edrv32_cpu2_ib #(
-    parameter ISSUE_WIDTH = 2
+    parameter ISSUE_WIDTH = 2,
+    parameter [31:0] FPU_FORMAT = "NONE"
 ) (
     clk_i,
     rst_n_i,
+    fetch_push0_predict_token_i,
+    fetch_push0_predict_index0_i,
+    fetch_push0_predict_index1_i,
+    fetch_push0_predict_index2_i,
+    fetch_push0_predict_index3_i,
+    fetch_push0_predict_base_index_i,
+    fetch_push1_predict_token_i,
+    fetch_push1_predict_index0_i,
+    fetch_push1_predict_index1_i,
+    fetch_push1_predict_index2_i,
+    fetch_push1_predict_index3_i,
+    fetch_push1_predict_base_index_i,
+    ib_head0_predict_token_o,
+    ib_head0_predict_index0_o,
+    ib_head0_predict_index1_o,
+    ib_head0_predict_index2_o,
+    ib_head0_predict_index3_o,
+    ib_head0_predict_base_index_o,
+    ib_head1_predict_token_o,
+    ib_head1_predict_index0_o,
+    ib_head1_predict_index1_o,
+    ib_head1_predict_index2_o,
+    ib_head1_predict_index3_o,
+    ib_head1_predict_base_index_o,
     fetch_push_valid_i,
     fetch_push_ready_o,
     fetch_push_count_i,
@@ -17,44 +42,16 @@ module edrv32_cpu2_ib #(
     fetch_push0_candidates_i,
     fetch_push0_predict_taken_i,
     fetch_push0_predict_target_i,
-    fetch_push0_predict_token_i,
-    fetch_push0_predict_provider_i,
-    fetch_push0_predict_alternate_i,
-    fetch_push0_predict_index0_i,
-    fetch_push0_predict_index1_i,
-    fetch_push0_predict_index2_i,
-    fetch_push0_predict_index3_i,
-    fetch_push0_predict_tag0_i,
-    fetch_push0_predict_tag1_i,
-    fetch_push0_predict_tag2_i,
-    fetch_push0_predict_tag3_i,
-    fetch_push0_predict_base_index_i,
-    fetch_push0_predict_fast_index_i,
-    fetch_push0_ras_data_i,
-    fetch_push0_ras_ptr_i,
-    fetch_push0_ras_count_i,
+    fetch_push0_sid_i,
+    fetch_push0_group_last_i,
     fetch_push1_pc_i,
     fetch_push1_instr_i,
     fetch_push1_error_i,
     fetch_push1_candidates_i,
     fetch_push1_predict_taken_i,
     fetch_push1_predict_target_i,
-    fetch_push1_predict_token_i,
-    fetch_push1_predict_provider_i,
-    fetch_push1_predict_alternate_i,
-    fetch_push1_predict_index0_i,
-    fetch_push1_predict_index1_i,
-    fetch_push1_predict_index2_i,
-    fetch_push1_predict_index3_i,
-    fetch_push1_predict_tag0_i,
-    fetch_push1_predict_tag1_i,
-    fetch_push1_predict_tag2_i,
-    fetch_push1_predict_tag3_i,
-    fetch_push1_predict_base_index_i,
-    fetch_push1_predict_fast_index_i,
-    fetch_push1_ras_data_i,
-    fetch_push1_ras_ptr_i,
-    fetch_push1_ras_count_i,
+    fetch_push1_sid_i,
+    fetch_push1_group_last_i,
     ib_remove_count_i,
     ib_credit_o,
     frontend_flush_i,
@@ -76,51 +73,51 @@ module edrv32_cpu2_ib #(
     ib_head0_candidates_o,
     ib_head0_predict_taken_o,
     ib_head0_predict_target_o,
-    ib_head0_predict_token_o,
-    ib_head0_predict_provider_o,
-    ib_head0_predict_alternate_o,
-    ib_head0_predict_index0_o,
-    ib_head0_predict_index1_o,
-    ib_head0_predict_index2_o,
-    ib_head0_predict_index3_o,
-    ib_head0_predict_tag0_o,
-    ib_head0_predict_tag1_o,
-    ib_head0_predict_tag2_o,
-    ib_head0_predict_tag3_o,
-    ib_head0_predict_base_index_o,
-    ib_head0_predict_fast_index_o,
-    ib_head0_ras_data_o,
-    ib_head0_ras_ptr_o,
-    ib_head0_ras_count_o,
+    ib_head0_sid_o,
+    ib_head0_group_last_o,
     ib_head1_pc_o,
     ib_head1_instr_o,
     ib_head1_error_o,
     ib_head1_candidates_o,
     ib_head1_predict_taken_o,
     ib_head1_predict_target_o,
-    ib_head1_predict_token_o,
-    ib_head1_predict_provider_o,
-    ib_head1_predict_alternate_o,
-    ib_head1_predict_index0_o,
-    ib_head1_predict_index1_o,
-    ib_head1_predict_index2_o,
-    ib_head1_predict_index3_o,
-    ib_head1_predict_tag0_o,
-    ib_head1_predict_tag1_o,
-    ib_head1_predict_tag2_o,
-    ib_head1_predict_tag3_o,
-    ib_head1_predict_base_index_o,
-    ib_head1_predict_fast_index_o,
-    ib_head1_ras_data_o,
-    ib_head1_ras_ptr_o,
-    ib_head1_ras_count_o,
+    ib_head1_sid_o,
+    ib_head1_group_last_o,
     ib_count_o
 );
-    localparam RAS_BITS = (ISSUE_WIDTH == 2) ? 256 : 128;
-    localparam RAS_PTR_BITS = (ISSUE_WIDTH == 2) ? 3 : 2;
-    localparam RAS_COUNT_BITS = RAS_PTR_BITS+1;
+    localparam SID = (ISSUE_WIDTH == 2 || FPU_FORMAT == "FD") ? 6 : 5;
     localparam PHYSICAL = (ISSUE_WIDTH == 2) ? 12 : 8;
     localparam [3:0] CAPACITY = (ISSUE_WIDTH == 2) ? 4'd12 : 4'd8;
+    input wire fetch_push0_predict_token_i;
+    input wire [9-1:0] fetch_push0_predict_index0_i;
+    input wire [9-1:0] fetch_push0_predict_index1_i;
+    input wire [9-1:0] fetch_push0_predict_index2_i;
+    input wire [9-1:0] fetch_push0_predict_index3_i;
+    input wire [12-1:0] fetch_push0_predict_base_index_i;
+    input wire fetch_push1_predict_token_i;
+    input wire [9-1:0] fetch_push1_predict_index0_i;
+    input wire [9-1:0] fetch_push1_predict_index1_i;
+    input wire [9-1:0] fetch_push1_predict_index2_i;
+    input wire [9-1:0] fetch_push1_predict_index3_i;
+    input wire [12-1:0] fetch_push1_predict_base_index_i;
+    output wire ib_head0_predict_token_o;
+    output wire [9-1:0] ib_head0_predict_index0_o;
+    output wire [9-1:0] ib_head0_predict_index1_o;
+    output wire [9-1:0] ib_head0_predict_index2_o;
+    output wire [9-1:0] ib_head0_predict_index3_o;
+    output wire [12-1:0] ib_head0_predict_base_index_o;
+    output wire ib_head1_predict_token_o;
+    output wire [9-1:0] ib_head1_predict_index0_o;
+    output wire [9-1:0] ib_head1_predict_index1_o;
+    output wire [9-1:0] ib_head1_predict_index2_o;
+    output wire [9-1:0] ib_head1_predict_index3_o;
+    output wire [12-1:0] ib_head1_predict_base_index_o;
+    wire [PHYSICAL*1-1:0] predict_token_flat_w;
+    wire [PHYSICAL*9-1:0] predict_index0_flat_w;
+    wire [PHYSICAL*9-1:0] predict_index1_flat_w;
+    wire [PHYSICAL*9-1:0] predict_index2_flat_w;
+    wire [PHYSICAL*9-1:0] predict_index3_flat_w;
+    wire [PHYSICAL*12-1:0] predict_base_index_flat_w;
     input wire clk_i;
     input wire rst_n_i;
 
@@ -134,44 +131,16 @@ module edrv32_cpu2_ib #(
     input wire [5-1:0] fetch_push0_candidates_i;
     input wire fetch_push0_predict_taken_i;
     input wire [32-1:0] fetch_push0_predict_target_i;
-    input wire fetch_push0_predict_token_i;
-    input wire [3-1:0] fetch_push0_predict_provider_i;
-    input wire fetch_push0_predict_alternate_i;
-    input wire [9-1:0] fetch_push0_predict_index0_i;
-    input wire [9-1:0] fetch_push0_predict_index1_i;
-    input wire [9-1:0] fetch_push0_predict_index2_i;
-    input wire [9-1:0] fetch_push0_predict_index3_i;
-    input wire [10-1:0] fetch_push0_predict_tag0_i;
-    input wire [10-1:0] fetch_push0_predict_tag1_i;
-    input wire [10-1:0] fetch_push0_predict_tag2_i;
-    input wire [10-1:0] fetch_push0_predict_tag3_i;
-    input wire [12-1:0] fetch_push0_predict_base_index_i;
-    input wire [12-1:0] fetch_push0_predict_fast_index_i;
-    input wire [RAS_BITS-1:0] fetch_push0_ras_data_i;
-    input wire [RAS_PTR_BITS-1:0] fetch_push0_ras_ptr_i;
-    input wire [RAS_COUNT_BITS-1:0] fetch_push0_ras_count_i;
+    input wire [SID-1:0] fetch_push0_sid_i;
+    input wire [1-1:0] fetch_push0_group_last_i;
     input wire [32-1:0] fetch_push1_pc_i;
     input wire [32-1:0] fetch_push1_instr_i;
     input wire fetch_push1_error_i;
     input wire [5-1:0] fetch_push1_candidates_i;
     input wire fetch_push1_predict_taken_i;
     input wire [32-1:0] fetch_push1_predict_target_i;
-    input wire fetch_push1_predict_token_i;
-    input wire [3-1:0] fetch_push1_predict_provider_i;
-    input wire fetch_push1_predict_alternate_i;
-    input wire [9-1:0] fetch_push1_predict_index0_i;
-    input wire [9-1:0] fetch_push1_predict_index1_i;
-    input wire [9-1:0] fetch_push1_predict_index2_i;
-    input wire [9-1:0] fetch_push1_predict_index3_i;
-    input wire [10-1:0] fetch_push1_predict_tag0_i;
-    input wire [10-1:0] fetch_push1_predict_tag1_i;
-    input wire [10-1:0] fetch_push1_predict_tag2_i;
-    input wire [10-1:0] fetch_push1_predict_tag3_i;
-    input wire [12-1:0] fetch_push1_predict_base_index_i;
-    input wire [12-1:0] fetch_push1_predict_fast_index_i;
-    input wire [RAS_BITS-1:0] fetch_push1_ras_data_i;
-    input wire [RAS_PTR_BITS-1:0] fetch_push1_ras_ptr_i;
-    input wire [RAS_COUNT_BITS-1:0] fetch_push1_ras_count_i;
+    input wire [SID-1:0] fetch_push1_sid_i;
+    input wire [1-1:0] fetch_push1_group_last_i;
     input wire [2-1:0] ib_remove_count_i;
     output wire [4-1:0] ib_credit_o;
     input wire frontend_flush_i;
@@ -198,44 +167,16 @@ module edrv32_cpu2_ib #(
     output wire [5-1:0] ib_head0_candidates_o;
     output wire ib_head0_predict_taken_o;
     output wire [32-1:0] ib_head0_predict_target_o;
-    output wire ib_head0_predict_token_o;
-    output wire [3-1:0] ib_head0_predict_provider_o;
-    output wire ib_head0_predict_alternate_o;
-    output wire [9-1:0] ib_head0_predict_index0_o;
-    output wire [9-1:0] ib_head0_predict_index1_o;
-    output wire [9-1:0] ib_head0_predict_index2_o;
-    output wire [9-1:0] ib_head0_predict_index3_o;
-    output wire [10-1:0] ib_head0_predict_tag0_o;
-    output wire [10-1:0] ib_head0_predict_tag1_o;
-    output wire [10-1:0] ib_head0_predict_tag2_o;
-    output wire [10-1:0] ib_head0_predict_tag3_o;
-    output wire [12-1:0] ib_head0_predict_base_index_o;
-    output wire [12-1:0] ib_head0_predict_fast_index_o;
-    output wire [RAS_BITS-1:0] ib_head0_ras_data_o;
-    output wire [RAS_PTR_BITS-1:0] ib_head0_ras_ptr_o;
-    output wire [RAS_COUNT_BITS-1:0] ib_head0_ras_count_o;
+    output wire [SID-1:0] ib_head0_sid_o;
+    output wire [1-1:0] ib_head0_group_last_o;
     output wire [32-1:0] ib_head1_pc_o;
     output wire [32-1:0] ib_head1_instr_o;
     output wire ib_head1_error_o;
     output wire [5-1:0] ib_head1_candidates_o;
     output wire ib_head1_predict_taken_o;
     output wire [32-1:0] ib_head1_predict_target_o;
-    output wire ib_head1_predict_token_o;
-    output wire [3-1:0] ib_head1_predict_provider_o;
-    output wire ib_head1_predict_alternate_o;
-    output wire [9-1:0] ib_head1_predict_index0_o;
-    output wire [9-1:0] ib_head1_predict_index1_o;
-    output wire [9-1:0] ib_head1_predict_index2_o;
-    output wire [9-1:0] ib_head1_predict_index3_o;
-    output wire [10-1:0] ib_head1_predict_tag0_o;
-    output wire [10-1:0] ib_head1_predict_tag1_o;
-    output wire [10-1:0] ib_head1_predict_tag2_o;
-    output wire [10-1:0] ib_head1_predict_tag3_o;
-    output wire [12-1:0] ib_head1_predict_base_index_o;
-    output wire [12-1:0] ib_head1_predict_fast_index_o;
-    output wire [RAS_BITS-1:0] ib_head1_ras_data_o;
-    output wire [RAS_PTR_BITS-1:0] ib_head1_ras_ptr_o;
-    output wire [RAS_COUNT_BITS-1:0] ib_head1_ras_count_o;
+    output wire [SID-1:0] ib_head1_sid_o;
+    output wire [1-1:0] ib_head1_group_last_o;
 
     // I06: expose existing occupancy without another counter.
     output wire [$clog2((ISSUE_WIDTH == 2 ? 8 : 4)+5)-1:0] ib_count_o;
@@ -252,29 +193,11 @@ module edrv32_cpu2_ib #(
     wire [PHYSICAL*5-1:0] candidates_flat_w;
     wire [PHYSICAL*1-1:0] predict_taken_flat_w;
     wire [PHYSICAL*32-1:0] predict_target_flat_w;
-    wire [PHYSICAL*1-1:0] predict_token_flat_w;
-    wire [PHYSICAL*3-1:0] predict_provider_flat_w;
-    wire [PHYSICAL*1-1:0] predict_alternate_flat_w;
-    wire [PHYSICAL*9-1:0] predict_index0_flat_w;
-    wire [PHYSICAL*9-1:0] predict_index1_flat_w;
-    wire [PHYSICAL*9-1:0] predict_index2_flat_w;
-    wire [PHYSICAL*9-1:0] predict_index3_flat_w;
-    wire [PHYSICAL*10-1:0] predict_tag0_flat_w;
-    wire [PHYSICAL*10-1:0] predict_tag1_flat_w;
-    wire [PHYSICAL*10-1:0] predict_tag2_flat_w;
-    wire [PHYSICAL*10-1:0] predict_tag3_flat_w;
-    wire [PHYSICAL*12-1:0] predict_base_index_flat_w;
-    wire [PHYSICAL*12-1:0] predict_fast_index_flat_w;
-    wire [PHYSICAL*RAS_BITS-1:0] ras_data_flat_w;
-    wire [PHYSICAL*RAS_PTR_BITS-1:0] ras_ptr_flat_w;
-    wire [PHYSICAL*RAS_COUNT_BITS-1:0] ras_count_flat_w;
+    wire [PHYSICAL*SID-1:0] sid_flat_w;
+    wire [PHYSICAL*1-1:0] group_last_flat_w;
     wire [PHYSICAL*5-1:0] corrected_candidates_w;
     genvar slot;
     wire unused_w;
-
-
-
-
 
     // CPU5.1: an empty IB lets the synchronous F2 result enter ID directly.
     // Only the unconsumed prefix is stored; IF ready and credit remain registered-capacity paths.
@@ -503,51 +426,6 @@ module edrv32_cpu2_ib #(
             always @(posedge clk_i) begin
                 predict_token_r <= (ISSUE_WIDTH == 2) ? predict_token_selected_w : {1{1'b0}};
             end
-            reg [3-1:0] predict_provider_r;
-            wire [3-1:0] predict_provider_next1_w;
-            wire [3-1:0] predict_provider_next2_w;
-            wire [3-1:0] predict_provider_selected_w;
-            assign predict_provider_flat_w[3*slot +: 3] = predict_provider_r;
-            if (slot < PHYSICAL-1) begin : g_predict_provider_next1
-                assign predict_provider_next1_w = predict_provider_flat_w[3*(slot+1) +: 3];
-            end else begin : g_predict_provider_end1
-                assign predict_provider_next1_w = {3{1'b0}};
-            end
-            if (slot < PHYSICAL-2) begin : g_predict_provider_next2
-                assign predict_provider_next2_w = predict_provider_flat_w[3*(slot+2) +: 3];
-            end else begin : g_predict_provider_end2
-                assign predict_provider_next2_w = {3{1'b0}};
-            end
-            assign predict_provider_selected_w = insert0_w ? fetch_push0_predict_provider_i :
-                insert1_w ? fetch_push1_predict_provider_i :
-                ib_remove_count_i == 2'd2 ? predict_provider_next2_w :
-                ib_remove_count_i == 2'd1 ? predict_provider_next1_w : predict_provider_r;
-            always @(posedge clk_i) begin
-                predict_provider_r <= (ISSUE_WIDTH == 2) ? predict_provider_selected_w : {3{1'b0}};
-            end
-            reg [1-1:0] predict_alternate_r;
-            wire [1-1:0] predict_alternate_next1_w;
-            wire [1-1:0] predict_alternate_next2_w;
-            wire [1-1:0] predict_alternate_selected_w;
-            assign predict_alternate_flat_w[1*slot +: 1] = predict_alternate_r;
-            if (slot < PHYSICAL-1) begin : g_predict_alternate_next1
-                assign predict_alternate_next1_w = predict_alternate_flat_w[1*(slot+1) +: 1];
-            end else begin : g_predict_alternate_end1
-                assign predict_alternate_next1_w = {1{1'b0}};
-            end
-            if (slot < PHYSICAL-2) begin : g_predict_alternate_next2
-                assign predict_alternate_next2_w = predict_alternate_flat_w[1*(slot+2) +: 1];
-            end else begin : g_predict_alternate_end2
-                assign predict_alternate_next2_w = {1{1'b0}};
-            end
-            assign predict_alternate_selected_w = insert0_w ? fetch_push0_predict_alternate_i :
-                insert1_w ? fetch_push1_predict_alternate_i :
-                ib_remove_count_i == 2'd2 ? predict_alternate_next2_w :
-                ib_remove_count_i == 2'd1 ? predict_alternate_next1_w : predict_alternate_r;
-            always @(posedge clk_i) begin
-                predict_alternate_r <= (ISSUE_WIDTH == 2) ? predict_alternate_selected_w :
-                    {1{1'b0}};
-            end
             reg [9-1:0] predict_index0_r;
             wire [9-1:0] predict_index0_next1_w;
             wire [9-1:0] predict_index0_next2_w;
@@ -636,94 +514,6 @@ module edrv32_cpu2_ib #(
             always @(posedge clk_i) begin
                 predict_index3_r <= (ISSUE_WIDTH == 2) ? predict_index3_selected_w : {9{1'b0}};
             end
-            reg [10-1:0] predict_tag0_r;
-            wire [10-1:0] predict_tag0_next1_w;
-            wire [10-1:0] predict_tag0_next2_w;
-            wire [10-1:0] predict_tag0_selected_w;
-            assign predict_tag0_flat_w[10*slot +: 10] = predict_tag0_r;
-            if (slot < PHYSICAL-1) begin : g_predict_tag0_next1
-                assign predict_tag0_next1_w = predict_tag0_flat_w[10*(slot+1) +: 10];
-            end else begin : g_predict_tag0_end1
-                assign predict_tag0_next1_w = {10{1'b0}};
-            end
-            if (slot < PHYSICAL-2) begin : g_predict_tag0_next2
-                assign predict_tag0_next2_w = predict_tag0_flat_w[10*(slot+2) +: 10];
-            end else begin : g_predict_tag0_end2
-                assign predict_tag0_next2_w = {10{1'b0}};
-            end
-            assign predict_tag0_selected_w = insert0_w ? fetch_push0_predict_tag0_i :
-                insert1_w ? fetch_push1_predict_tag0_i :
-                ib_remove_count_i == 2'd2 ? predict_tag0_next2_w :
-                ib_remove_count_i == 2'd1 ? predict_tag0_next1_w : predict_tag0_r;
-            always @(posedge clk_i) begin
-                predict_tag0_r <= (ISSUE_WIDTH == 2) ? predict_tag0_selected_w : {10{1'b0}};
-            end
-            reg [10-1:0] predict_tag1_r;
-            wire [10-1:0] predict_tag1_next1_w;
-            wire [10-1:0] predict_tag1_next2_w;
-            wire [10-1:0] predict_tag1_selected_w;
-            assign predict_tag1_flat_w[10*slot +: 10] = predict_tag1_r;
-            if (slot < PHYSICAL-1) begin : g_predict_tag1_next1
-                assign predict_tag1_next1_w = predict_tag1_flat_w[10*(slot+1) +: 10];
-            end else begin : g_predict_tag1_end1
-                assign predict_tag1_next1_w = {10{1'b0}};
-            end
-            if (slot < PHYSICAL-2) begin : g_predict_tag1_next2
-                assign predict_tag1_next2_w = predict_tag1_flat_w[10*(slot+2) +: 10];
-            end else begin : g_predict_tag1_end2
-                assign predict_tag1_next2_w = {10{1'b0}};
-            end
-            assign predict_tag1_selected_w = insert0_w ? fetch_push0_predict_tag1_i :
-                insert1_w ? fetch_push1_predict_tag1_i :
-                ib_remove_count_i == 2'd2 ? predict_tag1_next2_w :
-                ib_remove_count_i == 2'd1 ? predict_tag1_next1_w : predict_tag1_r;
-            always @(posedge clk_i) begin
-                predict_tag1_r <= (ISSUE_WIDTH == 2) ? predict_tag1_selected_w : {10{1'b0}};
-            end
-            reg [10-1:0] predict_tag2_r;
-            wire [10-1:0] predict_tag2_next1_w;
-            wire [10-1:0] predict_tag2_next2_w;
-            wire [10-1:0] predict_tag2_selected_w;
-            assign predict_tag2_flat_w[10*slot +: 10] = predict_tag2_r;
-            if (slot < PHYSICAL-1) begin : g_predict_tag2_next1
-                assign predict_tag2_next1_w = predict_tag2_flat_w[10*(slot+1) +: 10];
-            end else begin : g_predict_tag2_end1
-                assign predict_tag2_next1_w = {10{1'b0}};
-            end
-            if (slot < PHYSICAL-2) begin : g_predict_tag2_next2
-                assign predict_tag2_next2_w = predict_tag2_flat_w[10*(slot+2) +: 10];
-            end else begin : g_predict_tag2_end2
-                assign predict_tag2_next2_w = {10{1'b0}};
-            end
-            assign predict_tag2_selected_w = insert0_w ? fetch_push0_predict_tag2_i :
-                insert1_w ? fetch_push1_predict_tag2_i :
-                ib_remove_count_i == 2'd2 ? predict_tag2_next2_w :
-                ib_remove_count_i == 2'd1 ? predict_tag2_next1_w : predict_tag2_r;
-            always @(posedge clk_i) begin
-                predict_tag2_r <= (ISSUE_WIDTH == 2) ? predict_tag2_selected_w : {10{1'b0}};
-            end
-            reg [10-1:0] predict_tag3_r;
-            wire [10-1:0] predict_tag3_next1_w;
-            wire [10-1:0] predict_tag3_next2_w;
-            wire [10-1:0] predict_tag3_selected_w;
-            assign predict_tag3_flat_w[10*slot +: 10] = predict_tag3_r;
-            if (slot < PHYSICAL-1) begin : g_predict_tag3_next1
-                assign predict_tag3_next1_w = predict_tag3_flat_w[10*(slot+1) +: 10];
-            end else begin : g_predict_tag3_end1
-                assign predict_tag3_next1_w = {10{1'b0}};
-            end
-            if (slot < PHYSICAL-2) begin : g_predict_tag3_next2
-                assign predict_tag3_next2_w = predict_tag3_flat_w[10*(slot+2) +: 10];
-            end else begin : g_predict_tag3_end2
-                assign predict_tag3_next2_w = {10{1'b0}};
-            end
-            assign predict_tag3_selected_w = insert0_w ? fetch_push0_predict_tag3_i :
-                insert1_w ? fetch_push1_predict_tag3_i :
-                ib_remove_count_i == 2'd2 ? predict_tag3_next2_w :
-                ib_remove_count_i == 2'd1 ? predict_tag3_next1_w : predict_tag3_r;
-            always @(posedge clk_i) begin
-                predict_tag3_r <= (ISSUE_WIDTH == 2) ? predict_tag3_selected_w : {10{1'b0}};
-            end
             reg [12-1:0] predict_base_index_r;
             wire [12-1:0] predict_base_index_next1_w;
             wire [12-1:0] predict_base_index_next2_w;
@@ -747,95 +537,49 @@ module edrv32_cpu2_ib #(
                 predict_base_index_r <= (ISSUE_WIDTH == 2) ? predict_base_index_selected_w :
                     {12{1'b0}};
             end
-            reg [12-1:0] predict_fast_index_r;
-            wire [12-1:0] predict_fast_index_next1_w;
-            wire [12-1:0] predict_fast_index_next2_w;
-            wire [12-1:0] predict_fast_index_selected_w;
-            assign predict_fast_index_flat_w[12*slot +: 12] = predict_fast_index_r;
-            if (slot < PHYSICAL-1) begin : g_predict_fast_index_next1
-                assign predict_fast_index_next1_w = predict_fast_index_flat_w[12*(slot+1) +: 12];
-            end else begin : g_predict_fast_index_end1
-                assign predict_fast_index_next1_w = {12{1'b0}};
+            reg [SID-1:0] sid_r;
+            wire [SID-1:0] sid_next1_w;
+            wire [SID-1:0] sid_next2_w;
+            wire [SID-1:0] sid_selected_w;
+            assign sid_flat_w[SID*slot +: SID] = sid_r;
+            if (slot < PHYSICAL-1) begin : g_sid_next1
+                assign sid_next1_w = sid_flat_w[SID*(slot+1) +: SID];
+            end else begin : g_sid_end1
+                assign sid_next1_w = {SID{1'b0}};
             end
-            if (slot < PHYSICAL-2) begin : g_predict_fast_index_next2
-                assign predict_fast_index_next2_w = predict_fast_index_flat_w[12*(slot+2) +: 12];
-            end else begin : g_predict_fast_index_end2
-                assign predict_fast_index_next2_w = {12{1'b0}};
+            if (slot < PHYSICAL-2) begin : g_sid_next2
+                assign sid_next2_w = sid_flat_w[SID*(slot+2) +: SID];
+            end else begin : g_sid_end2
+                assign sid_next2_w = {SID{1'b0}};
             end
-            assign predict_fast_index_selected_w = insert0_w ? fetch_push0_predict_fast_index_i :
-                insert1_w ? fetch_push1_predict_fast_index_i :
-                ib_remove_count_i == 2'd2 ? predict_fast_index_next2_w :
-                ib_remove_count_i == 2'd1 ? predict_fast_index_next1_w : predict_fast_index_r;
+            assign sid_selected_w = insert0_w ? fetch_push0_sid_i :
+                insert1_w ? fetch_push1_sid_i :
+                ib_remove_count_i == 2'd2 ? sid_next2_w :
+                ib_remove_count_i == 2'd1 ? sid_next1_w : sid_r;
             always @(posedge clk_i) begin
-                predict_fast_index_r <= predict_fast_index_selected_w;
+                sid_r <= sid_selected_w;
             end
-            reg [RAS_BITS-1:0] ras_data_r;
-            wire [RAS_BITS-1:0] ras_data_next1_w;
-            wire [RAS_BITS-1:0] ras_data_next2_w;
-            wire [RAS_BITS-1:0] ras_data_selected_w;
-            assign ras_data_flat_w[RAS_BITS*slot +: RAS_BITS] = ras_data_r;
-            if (slot < PHYSICAL-1) begin : g_ras_data_next1
-                assign ras_data_next1_w = ras_data_flat_w[RAS_BITS*(slot+1) +: RAS_BITS];
-            end else begin : g_ras_data_end1
-                assign ras_data_next1_w = {RAS_BITS{1'b0}};
+            reg [1-1:0] group_last_r;
+            wire [1-1:0] group_last_next1_w;
+            wire [1-1:0] group_last_next2_w;
+            wire [1-1:0] group_last_selected_w;
+            assign group_last_flat_w[1*slot +: 1] = group_last_r;
+            if (slot < PHYSICAL-1) begin : g_group_last_next1
+                assign group_last_next1_w = group_last_flat_w[1*(slot+1) +: 1];
+            end else begin : g_group_last_end1
+                assign group_last_next1_w = {1{1'b0}};
             end
-            if (slot < PHYSICAL-2) begin : g_ras_data_next2
-                assign ras_data_next2_w = ras_data_flat_w[RAS_BITS*(slot+2) +: RAS_BITS];
-            end else begin : g_ras_data_end2
-                assign ras_data_next2_w = {RAS_BITS{1'b0}};
+            if (slot < PHYSICAL-2) begin : g_group_last_next2
+                assign group_last_next2_w = group_last_flat_w[1*(slot+2) +: 1];
+            end else begin : g_group_last_end2
+                assign group_last_next2_w = {1{1'b0}};
             end
-            assign ras_data_selected_w = insert0_w ? fetch_push0_ras_data_i :
-                insert1_w ? fetch_push1_ras_data_i :
-                ib_remove_count_i == 2'd2 ? ras_data_next2_w :
-                ib_remove_count_i == 2'd1 ? ras_data_next1_w : ras_data_r;
+            assign group_last_selected_w = insert0_w ? fetch_push0_group_last_i :
+                insert1_w ? fetch_push1_group_last_i :
+                ib_remove_count_i == 2'd2 ? group_last_next2_w :
+                ib_remove_count_i == 2'd1 ? group_last_next1_w : group_last_r;
             always @(posedge clk_i) begin
-                ras_data_r <= ras_data_selected_w;
-            end
-            reg [RAS_PTR_BITS-1:0] ras_ptr_r;
-            wire [RAS_PTR_BITS-1:0] ras_ptr_next1_w;
-            wire [RAS_PTR_BITS-1:0] ras_ptr_next2_w;
-            wire [RAS_PTR_BITS-1:0] ras_ptr_selected_w;
-            assign ras_ptr_flat_w[RAS_PTR_BITS*slot +: RAS_PTR_BITS] = ras_ptr_r;
-            if (slot < PHYSICAL-1) begin : g_ras_ptr_next1
-                assign ras_ptr_next1_w = ras_ptr_flat_w[RAS_PTR_BITS*(slot+1) +: RAS_PTR_BITS];
-            end else begin : g_ras_ptr_end1
-                assign ras_ptr_next1_w = {RAS_PTR_BITS{1'b0}};
-            end
-            if (slot < PHYSICAL-2) begin : g_ras_ptr_next2
-                assign ras_ptr_next2_w = ras_ptr_flat_w[RAS_PTR_BITS*(slot+2) +: RAS_PTR_BITS];
-            end else begin : g_ras_ptr_end2
-                assign ras_ptr_next2_w = {RAS_PTR_BITS{1'b0}};
-            end
-            assign ras_ptr_selected_w = insert0_w ? fetch_push0_ras_ptr_i :
-                insert1_w ? fetch_push1_ras_ptr_i :
-                ib_remove_count_i == 2'd2 ? ras_ptr_next2_w :
-                ib_remove_count_i == 2'd1 ? ras_ptr_next1_w : ras_ptr_r;
-            always @(posedge clk_i) begin
-                ras_ptr_r <= ras_ptr_selected_w;
-            end
-            reg [RAS_COUNT_BITS-1:0] ras_count_r;
-            wire [RAS_COUNT_BITS-1:0] ras_count_next1_w;
-            wire [RAS_COUNT_BITS-1:0] ras_count_next2_w;
-            wire [RAS_COUNT_BITS-1:0] ras_count_selected_w;
-            assign ras_count_flat_w[RAS_COUNT_BITS*slot +: RAS_COUNT_BITS] = ras_count_r;
-            if (slot < PHYSICAL-1) begin : g_ras_count_next1
-                assign ras_count_next1_w = ras_count_flat_w[RAS_COUNT_BITS*(slot+1) +:
-                    RAS_COUNT_BITS];
-            end else begin : g_ras_count_end1
-                assign ras_count_next1_w = {RAS_COUNT_BITS{1'b0}};
-            end
-            if (slot < PHYSICAL-2) begin : g_ras_count_next2
-                assign ras_count_next2_w = ras_count_flat_w[RAS_COUNT_BITS*(slot+2) +:
-                    RAS_COUNT_BITS];
-            end else begin : g_ras_count_end2
-                assign ras_count_next2_w = {RAS_COUNT_BITS{1'b0}};
-            end
-            assign ras_count_selected_w = insert0_w ? fetch_push0_ras_count_i :
-                insert1_w ? fetch_push1_ras_count_i :
-                ib_remove_count_i == 2'd2 ? ras_count_next2_w :
-                ib_remove_count_i == 2'd1 ? ras_count_next1_w : ras_count_r;
-            always @(posedge clk_i) begin
-                ras_count_r <= ras_count_selected_w;
+                group_last_r <= group_last_selected_w;
             end
         end
     endgenerate
@@ -863,9 +607,7 @@ module edrv32_cpu2_ib #(
                 region_count_w[area] - {2'b0, ib_remove_count_i} + {2'b0, push_count_w};
         end
     endgenerate
-    localparam HEAD_BITS = 32 + 32 + 1 + 5 + 1 + 32 +
-        1 + 3 + 1 + 9 + 9 + 9 + 9 + 10 +
-        10 + 10 + 10 + 12 + 12 + RAS_BITS + RAS_PTR_BITS + RAS_COUNT_BITS;
+    localparam HEAD_BITS = 32 + 32 + 1 + 5 + 1 + 32 + SID + 1 + 49;
     wire [2*HEAD_BITS-1:0] stored_head_w;
     wire [2*HEAD_BITS-1:0] incoming_head_w;
     wire [2*HEAD_BITS-1:0] selected_head_w;
@@ -877,21 +619,14 @@ module edrv32_cpu2_ib #(
         predict_taken_flat_w[1*0 +: 1],
         predict_target_flat_w[32*0 +: 32],
         predict_token_flat_w[1*0 +: 1],
-        predict_provider_flat_w[3*0 +: 3],
-        predict_alternate_flat_w[1*0 +: 1],
         predict_index0_flat_w[9*0 +: 9],
         predict_index1_flat_w[9*0 +: 9],
         predict_index2_flat_w[9*0 +: 9],
         predict_index3_flat_w[9*0 +: 9],
-        predict_tag0_flat_w[10*0 +: 10],
-        predict_tag1_flat_w[10*0 +: 10],
-        predict_tag2_flat_w[10*0 +: 10],
-        predict_tag3_flat_w[10*0 +: 10],
         predict_base_index_flat_w[12*0 +: 12],
-        predict_fast_index_flat_w[12*0 +: 12],
-        ras_data_flat_w[RAS_BITS*0 +: RAS_BITS],
-        ras_ptr_flat_w[RAS_PTR_BITS*0 +: RAS_PTR_BITS],
-        ras_count_flat_w[RAS_COUNT_BITS*0 +: RAS_COUNT_BITS]};
+        sid_flat_w[SID*0 +: SID],
+        group_last_flat_w[1*0 +: 1]
+    };
     assign incoming_head_w[HEAD_BITS*0 +: HEAD_BITS] = {
         fetch_push0_pc_i,
         fetch_push0_instr_i,
@@ -900,21 +635,14 @@ module edrv32_cpu2_ib #(
         fetch_push0_predict_taken_i,
         fetch_push0_predict_target_i,
         fetch_push0_predict_token_i,
-        fetch_push0_predict_provider_i,
-        fetch_push0_predict_alternate_i,
         fetch_push0_predict_index0_i,
         fetch_push0_predict_index1_i,
         fetch_push0_predict_index2_i,
         fetch_push0_predict_index3_i,
-        fetch_push0_predict_tag0_i,
-        fetch_push0_predict_tag1_i,
-        fetch_push0_predict_tag2_i,
-        fetch_push0_predict_tag3_i,
         fetch_push0_predict_base_index_i,
-        fetch_push0_predict_fast_index_i,
-        fetch_push0_ras_data_i,
-        fetch_push0_ras_ptr_i,
-        fetch_push0_ras_count_i};
+        fetch_push0_sid_i,
+        fetch_push0_group_last_i
+    };
     assign {
         ib_head0_pc_o,
         ib_head0_instr_o,
@@ -923,21 +651,14 @@ module edrv32_cpu2_ib #(
         ib_head0_predict_taken_o,
         ib_head0_predict_target_o,
         ib_head0_predict_token_o,
-        ib_head0_predict_provider_o,
-        ib_head0_predict_alternate_o,
         ib_head0_predict_index0_o,
         ib_head0_predict_index1_o,
         ib_head0_predict_index2_o,
         ib_head0_predict_index3_o,
-        ib_head0_predict_tag0_o,
-        ib_head0_predict_tag1_o,
-        ib_head0_predict_tag2_o,
-        ib_head0_predict_tag3_o,
         ib_head0_predict_base_index_o,
-        ib_head0_predict_fast_index_o,
-        ib_head0_ras_data_o,
-        ib_head0_ras_ptr_o,
-        ib_head0_ras_count_o} = selected_head_w[HEAD_BITS*0 +: HEAD_BITS];
+        ib_head0_sid_o,
+        ib_head0_group_last_o
+    } = selected_head_w[HEAD_BITS*0 +: HEAD_BITS];
     assign stored_head_w[HEAD_BITS*1 +: HEAD_BITS] = {
         pc_flat_w[32*1 +: 32],
         instr_flat_w[32*1 +: 32],
@@ -946,21 +667,14 @@ module edrv32_cpu2_ib #(
         predict_taken_flat_w[1*1 +: 1],
         predict_target_flat_w[32*1 +: 32],
         predict_token_flat_w[1*1 +: 1],
-        predict_provider_flat_w[3*1 +: 3],
-        predict_alternate_flat_w[1*1 +: 1],
         predict_index0_flat_w[9*1 +: 9],
         predict_index1_flat_w[9*1 +: 9],
         predict_index2_flat_w[9*1 +: 9],
         predict_index3_flat_w[9*1 +: 9],
-        predict_tag0_flat_w[10*1 +: 10],
-        predict_tag1_flat_w[10*1 +: 10],
-        predict_tag2_flat_w[10*1 +: 10],
-        predict_tag3_flat_w[10*1 +: 10],
         predict_base_index_flat_w[12*1 +: 12],
-        predict_fast_index_flat_w[12*1 +: 12],
-        ras_data_flat_w[RAS_BITS*1 +: RAS_BITS],
-        ras_ptr_flat_w[RAS_PTR_BITS*1 +: RAS_PTR_BITS],
-        ras_count_flat_w[RAS_COUNT_BITS*1 +: RAS_COUNT_BITS]};
+        sid_flat_w[SID*1 +: SID],
+        group_last_flat_w[1*1 +: 1]
+    };
     assign incoming_head_w[HEAD_BITS*1 +: HEAD_BITS] = {
         fetch_push1_pc_i,
         fetch_push1_instr_i,
@@ -969,21 +683,14 @@ module edrv32_cpu2_ib #(
         fetch_push1_predict_taken_i,
         fetch_push1_predict_target_i,
         fetch_push1_predict_token_i,
-        fetch_push1_predict_provider_i,
-        fetch_push1_predict_alternate_i,
         fetch_push1_predict_index0_i,
         fetch_push1_predict_index1_i,
         fetch_push1_predict_index2_i,
         fetch_push1_predict_index3_i,
-        fetch_push1_predict_tag0_i,
-        fetch_push1_predict_tag1_i,
-        fetch_push1_predict_tag2_i,
-        fetch_push1_predict_tag3_i,
         fetch_push1_predict_base_index_i,
-        fetch_push1_predict_fast_index_i,
-        fetch_push1_ras_data_i,
-        fetch_push1_ras_ptr_i,
-        fetch_push1_ras_count_i};
+        fetch_push1_sid_i,
+        fetch_push1_group_last_i
+    };
     assign {
         ib_head1_pc_o,
         ib_head1_instr_o,
@@ -992,21 +699,14 @@ module edrv32_cpu2_ib #(
         ib_head1_predict_taken_o,
         ib_head1_predict_target_o,
         ib_head1_predict_token_o,
-        ib_head1_predict_provider_o,
-        ib_head1_predict_alternate_o,
         ib_head1_predict_index0_o,
         ib_head1_predict_index1_o,
         ib_head1_predict_index2_o,
         ib_head1_predict_index3_o,
-        ib_head1_predict_tag0_o,
-        ib_head1_predict_tag1_o,
-        ib_head1_predict_tag2_o,
-        ib_head1_predict_tag3_o,
         ib_head1_predict_base_index_o,
-        ib_head1_predict_fast_index_o,
-        ib_head1_ras_data_o,
-        ib_head1_ras_ptr_o,
-        ib_head1_ras_count_o} = selected_head_w[HEAD_BITS*1 +: HEAD_BITS];
+        ib_head1_sid_o,
+        ib_head1_group_last_o
+    } = selected_head_w[HEAD_BITS*1 +: HEAD_BITS];
     genvar head;
     genvar chunk;
     generate

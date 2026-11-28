@@ -9,6 +9,16 @@ module edrv32_cpu2_completion #(
 ) (
     input wire clk_i,
     input wire rst_n_i,
+    input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] allocate0_sid_i,
+    input wire allocate0_group_last_i,
+    input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] allocate1_sid_i,
+    input wire allocate1_group_last_i,
+    input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] branch_redirect_sid_i,
+    output wire [1:0] snapshot_retire_group_count_o,
+    output wire snapshot_cancel_valid_o,
+    output wire snapshot_cancel_all_o,
+    output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 5 : 4)-1:0] snapshot_cancel_gid_o,
+    output wire snapshot_cancel_keep_group_o,
     input wire allocate_valid_i,
     input wire [1:0] allocate_count_i,
     output wire allocate_ready_o,
@@ -191,11 +201,14 @@ module edrv32_cpu2_completion #(
     localparam [3:0] C_CSR = 4'd6;
     localparam [3:0] C_CONTROL = 4'd7;
     localparam [3:0] C_FP = 4'd8;
+    localparam SID = (ISSUE_WIDTH == 2 || FPU_FORMAT == "FD") ? 6 : 5;
     localparam N = ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 16 : 8;
     localparam T = ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3;
     localparam B = FPU_FORMAT == "FD" ? 64 : 32;
     localparam S = FPU_FORMAT == "F" ? (ISSUE_WIDTH == 1 ? 3 : 5) : 2*ISSUE_WIDTH;
     localparam [T:0] DEPTH = {1'b1, {T{1'b0}}};
+    wire [SID-1:0] sid_w [0:N-1];
+    wire [N-1:0] group_last_w;
     reg [T-1:0] head_r;
     reg [T-1:0] tail_r;
     reg [T:0] count_r;
@@ -457,6 +470,19 @@ module edrv32_cpu2_completion #(
                     selected_exception_w = selected_exception_w |
                         (accept_w[k] && result_exception_w[k]);
                     selected_cause_w = selected_cause_w | ({4{accept_w[k]}} & result_cause_w[k]);
+                end
+            end
+            reg [SID-1:0] sid_r;
+            reg group_last_r;
+            assign sid_w[q] = sid_r;
+            assign group_last_w[q] = group_last_r;
+            always @(posedge clk_i) begin
+                if (branch_redirect_valid_i && branch_redirect_tag_i == q)
+                    group_last_r <= 1'b1;
+                if (allocate0_w || allocate1_w) begin
+                    sid_r <= allocate1_w ? allocate1_sid_i : allocate0_sid_i;
+                    group_last_r <= allocate1_w ? allocate1_group_last_i :
+                        allocate0_group_last_i;
                 end
             end
             assign valid_w[q] = valid_r;
@@ -836,4 +862,23 @@ module edrv32_cpu2_completion #(
         bank_high_w[5]
     };
     /* verilator lint_on UNUSEDSIGNAL */
+    wire unused_redirect_slot_w = branch_redirect_sid_i[0];
+    wire [SID-1:0] unused_cancel_sid_w = sid_w[commit_cancel_tag_i];
+    wire [SID-1:0] unused_serial_sid_w = sid_w[head_r];
+    wire [T-1:0] commit_cancel_distance_w = commit_cancel_tag_i - head_r;
+    wire commit_cancel_record_w = {1'b0, commit_cancel_distance_w} < count_r;
+    wire [SID-2:0] after_serial_gid_w = unused_serial_sid_w[SID-1:1] +
+        {{(SID-2){1'b0}}, group_last_w[head_r]};
+    assign snapshot_retire_group_count_o =
+        {1'b0, (retire_count_i != 0) && (group_last_w[head_tag_w[0]] ||
+            (branch_redirect_valid_i && branch_redirect_tag_i == head_tag_w[0]))} +
+        {1'b0, (retire_count_i == 2) && (group_last_w[head_tag_w[1]] ||
+            (branch_redirect_valid_i && branch_redirect_tag_i == head_tag_w[1]))};
+    assign snapshot_cancel_valid_o = commit_cancel_valid_i || branch_redirect_valid_i;
+    assign snapshot_cancel_all_o = commit_cancel_valid_i && count_r == 0;
+    assign snapshot_cancel_gid_o = commit_cancel_valid_i ?
+        (commit_cancel_record_w ? unused_cancel_sid_w[SID-1:1] : after_serial_gid_w) :
+        branch_redirect_sid_i[SID-1:1];
+    assign snapshot_cancel_keep_group_o = !commit_cancel_valid_i &&
+        branch_redirect_valid_i;
 endmodule

@@ -7,6 +7,34 @@ module edrv32_cpu2_issue #(
     parameter ISSUE_WIDTH = 2,
     parameter [31:0] FPU_FORMAT = "NONE"
 ) (
+    input wire clk_i,
+    input wire rst_n_i,
+    input wire ib_head0_predict_token_i,
+    input wire [9-1:0] ib_head0_predict_index0_i,
+    input wire [9-1:0] ib_head0_predict_index1_i,
+    input wire [9-1:0] ib_head0_predict_index2_i,
+    input wire [9-1:0] ib_head0_predict_index3_i,
+    input wire [12-1:0] ib_head0_predict_base_index_i,
+    output wire predict_read0_valid_o,
+    output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] predict_read0_tag_o,
+    output wire [9-1:0] predict_read0_index0_o,
+    output wire [9-1:0] predict_read0_index1_o,
+    output wire [9-1:0] predict_read0_index2_o,
+    output wire [9-1:0] predict_read0_index3_o,
+    output wire [12-1:0] predict_read0_base_index_o,
+    input wire ib_head1_predict_token_i,
+    input wire [9-1:0] ib_head1_predict_index0_i,
+    input wire [9-1:0] ib_head1_predict_index1_i,
+    input wire [9-1:0] ib_head1_predict_index2_i,
+    input wire [9-1:0] ib_head1_predict_index3_i,
+    input wire [12-1:0] ib_head1_predict_base_index_i,
+    output wire predict_read1_valid_o,
+    output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] predict_read1_tag_o,
+    output wire [9-1:0] predict_read1_index0_o,
+    output wire [9-1:0] predict_read1_index1_o,
+    output wire [9-1:0] predict_read1_index2_o,
+    output wire [9-1:0] predict_read1_index3_o,
+    output wire [12-1:0] predict_read1_base_index_o,
     // Accepted results also capture sources at the ID/EX allocation edge.
     input wire alu0_complete_valid_i,
     input wire alu0_complete_ready_i,
@@ -47,8 +75,10 @@ module edrv32_cpu2_issue #(
     input wire [((|(FPU_FORMAT ^ "FD")) ? 32 : 64)-1:0] fp_resp_data_i,
     // IB heads, architectural RF, shared completion sources, and registered execution entries.
     input wire lsu_complete_device_i,
-    input wire clk_i,
-    input wire rst_n_i,
+    output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] allocate0_sid_o,
+    output wire allocate0_group_last_o,
+    output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] allocate1_sid_o,
+    output wire allocate1_group_last_o,
     input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] age_head_i,
     input wire cancel_valid_i,
     input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] cancel_tag_i,
@@ -61,22 +91,8 @@ module edrv32_cpu2_issue #(
     input wire [5-1:0] ib_head0_candidates_i,
     input wire ib_head0_predict_taken_i,
     input wire [32-1:0] ib_head0_predict_target_i,
-    input wire ib_head0_predict_token_i,
-    input wire [3-1:0] ib_head0_predict_provider_i,
-    input wire ib_head0_predict_alternate_i,
-    input wire [9-1:0] ib_head0_predict_index0_i,
-    input wire [9-1:0] ib_head0_predict_index1_i,
-    input wire [9-1:0] ib_head0_predict_index2_i,
-    input wire [9-1:0] ib_head0_predict_index3_i,
-    input wire [10-1:0] ib_head0_predict_tag0_i,
-    input wire [10-1:0] ib_head0_predict_tag1_i,
-    input wire [10-1:0] ib_head0_predict_tag2_i,
-    input wire [10-1:0] ib_head0_predict_tag3_i,
-    input wire [12-1:0] ib_head0_predict_base_index_i,
-    input wire [12-1:0] ib_head0_predict_fast_index_i,
-    input wire [(128*ISSUE_WIDTH)-1:0] ib_head0_ras_data_i,
-    input wire [(ISSUE_WIDTH+1)-1:0] ib_head0_ras_ptr_i,
-    input wire [(ISSUE_WIDTH+2)-1:0] ib_head0_ras_count_i,
+    input wire [SID-1:0] ib_head0_sid_i,
+    input wire [1-1:0] ib_head0_group_last_i,
     input wire ib_head1_valid_i,
     input wire [32-1:0] ib_head1_pc_i,
     input wire [32-1:0] ib_head1_instr_i,
@@ -84,22 +100,8 @@ module edrv32_cpu2_issue #(
     input wire [5-1:0] ib_head1_candidates_i,
     input wire ib_head1_predict_taken_i,
     input wire [32-1:0] ib_head1_predict_target_i,
-    input wire ib_head1_predict_token_i,
-    input wire [3-1:0] ib_head1_predict_provider_i,
-    input wire ib_head1_predict_alternate_i,
-    input wire [9-1:0] ib_head1_predict_index0_i,
-    input wire [9-1:0] ib_head1_predict_index1_i,
-    input wire [9-1:0] ib_head1_predict_index2_i,
-    input wire [9-1:0] ib_head1_predict_index3_i,
-    input wire [10-1:0] ib_head1_predict_tag0_i,
-    input wire [10-1:0] ib_head1_predict_tag1_i,
-    input wire [10-1:0] ib_head1_predict_tag2_i,
-    input wire [10-1:0] ib_head1_predict_tag3_i,
-    input wire [12-1:0] ib_head1_predict_base_index_i,
-    input wire [12-1:0] ib_head1_predict_fast_index_i,
-    input wire [(128*ISSUE_WIDTH)-1:0] ib_head1_ras_data_i,
-    input wire [(ISSUE_WIDTH+1)-1:0] ib_head1_ras_ptr_i,
-    input wire [(ISSUE_WIDTH+2)-1:0] ib_head1_ras_count_i,
+    input wire [SID-1:0] ib_head1_sid_i,
+    input wire [1-1:0] ib_head1_group_last_i,
     output wire [2-1:0] ib_remove_count_o,
     output wire [5-1:0] id_rs0_o,
     output wire id_owner0_o,
@@ -193,22 +195,7 @@ module edrv32_cpu2_issue #(
     output wire execute0_source2_wait_o,
     output wire execute0_predict_taken_o,
     output wire [32-1:0] execute0_predict_target_o,
-    output wire execute0_predict_token_o,
-    output wire [3-1:0] execute0_predict_provider_o,
-    output wire execute0_predict_alternate_o,
-    output wire [9-1:0] execute0_predict_index0_o,
-    output wire [9-1:0] execute0_predict_index1_o,
-    output wire [9-1:0] execute0_predict_index2_o,
-    output wire [9-1:0] execute0_predict_index3_o,
-    output wire [10-1:0] execute0_predict_tag0_o,
-    output wire [10-1:0] execute0_predict_tag1_o,
-    output wire [10-1:0] execute0_predict_tag2_o,
-    output wire [10-1:0] execute0_predict_tag3_o,
-    output wire [12-1:0] execute0_predict_base_index_o,
-    output wire [12-1:0] execute0_predict_fast_index_o,
-    output wire [(128*ISSUE_WIDTH)-1:0] execute0_ras_data_o,
-    output wire [(ISSUE_WIDTH+1)-1:0] execute0_ras_ptr_o,
-    output wire [(ISSUE_WIDTH+2)-1:0] execute0_ras_count_o,
+    output wire [SID-1:0] execute0_sid_o,
     input wire execute1_ready_i,
     output wire execute1_valid_o,
     output wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] execute1_tag_o,
@@ -224,22 +211,7 @@ module edrv32_cpu2_issue #(
     output wire execute1_source2_wait_o,
     output wire execute1_predict_taken_o,
     output wire [32-1:0] execute1_predict_target_o,
-    output wire execute1_predict_token_o,
-    output wire [3-1:0] execute1_predict_provider_o,
-    output wire execute1_predict_alternate_o,
-    output wire [9-1:0] execute1_predict_index0_o,
-    output wire [9-1:0] execute1_predict_index1_o,
-    output wire [9-1:0] execute1_predict_index2_o,
-    output wire [9-1:0] execute1_predict_index3_o,
-    output wire [10-1:0] execute1_predict_tag0_o,
-    output wire [10-1:0] execute1_predict_tag1_o,
-    output wire [10-1:0] execute1_predict_tag2_o,
-    output wire [10-1:0] execute1_predict_tag3_o,
-    output wire [12-1:0] execute1_predict_base_index_o,
-    output wire [12-1:0] execute1_predict_fast_index_o,
-    output wire [(128*ISSUE_WIDTH)-1:0] execute1_ras_data_o,
-    output wire [(ISSUE_WIDTH+1)-1:0] execute1_ras_ptr_o,
-    output wire [(ISSUE_WIDTH+2)-1:0] execute1_ras_count_o,
+    output wire [SID-1:0] execute1_sid_o,
     input wire mul_req_ready_i,
     output wire mul_req_valid_o,
     output wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] mul_req_tag_o,
@@ -282,34 +254,13 @@ module edrv32_cpu2_issue #(
     output wire decode_complete_exception_o,
     output wire [4-1:0] decode_complete_cause_o,
     output wire [32-1:0] decode_complete_tval_o,
-    output wire predict_read0_valid_o,
-    output wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] predict_read0_tag_o,
-    output wire [9-1:0] predict_read0_index0_o,
-    output wire [9-1:0] predict_read0_index1_o,
-    output wire [9-1:0] predict_read0_index2_o,
-    output wire [9-1:0] predict_read0_index3_o,
-    output wire [10-1:0] predict_read0_tag0_o,
-    output wire [10-1:0] predict_read0_tag1_o,
-    output wire [10-1:0] predict_read0_tag2_o,
-    output wire [10-1:0] predict_read0_tag3_o,
-    output wire [12-1:0] predict_read0_base_index_o,
-    output wire predict_read1_valid_o,
-    output wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] predict_read1_tag_o,
-    output wire [9-1:0] predict_read1_index0_o,
-    output wire [9-1:0] predict_read1_index1_o,
-    output wire [9-1:0] predict_read1_index2_o,
-    output wire [9-1:0] predict_read1_index3_o,
-    output wire [10-1:0] predict_read1_tag0_o,
-    output wire [10-1:0] predict_read1_tag1_o,
-    output wire [10-1:0] predict_read1_tag2_o,
-    output wire [10-1:0] predict_read1_tag3_o,
-    output wire [12-1:0] predict_read1_base_index_o,
     // I06: frozen HPM/debug observation.
     output wire [7:0] issue_hpm_o,
     output reg [2:0] issue_pair_cause_o,
     output reg issue_wait_o
 );
     localparam T = ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3;
+    localparam SID = (ISSUE_WIDTH == 2 || FPU_FORMAT == "FD") ? 6 : 5;
     localparam N = 2**T;
     localparam [T:0] N_COUNT = N;
     localparam B = FPU_FORMAT=="FD" ? 64 : 32;
@@ -487,22 +438,7 @@ module edrv32_cpu2_issue #(
     wire [32-1:0] entry_tval_w [0:N-1];
     wire entry_predict_taken_w [0:N-1];
     wire [32-1:0] entry_predict_target_w [0:N-1];
-    wire entry_predict_token_w [0:N-1];
-    wire [3-1:0] entry_predict_provider_w [0:N-1];
-    wire entry_predict_alternate_w [0:N-1];
-    wire [9-1:0] entry_predict_index0_w [0:N-1];
-    wire [9-1:0] entry_predict_index1_w [0:N-1];
-    wire [9-1:0] entry_predict_index2_w [0:N-1];
-    wire [9-1:0] entry_predict_index3_w [0:N-1];
-    wire [10-1:0] entry_predict_tag0_w [0:N-1];
-    wire [10-1:0] entry_predict_tag1_w [0:N-1];
-    wire [10-1:0] entry_predict_tag2_w [0:N-1];
-    wire [10-1:0] entry_predict_tag3_w [0:N-1];
-    wire [12-1:0] entry_predict_base_index_w [0:N-1];
-    wire [12-1:0] entry_predict_fast_index_w [0:N-1];
-    wire [(128*ISSUE_WIDTH)-1:0] entry_ras_data_w [0:N-1];
-    wire [(ISSUE_WIDTH+1)-1:0] entry_ras_ptr_w [0:N-1];
-    wire [(ISSUE_WIDTH+2)-1:0] entry_ras_count_w [0:N-1];
+    wire [SID-1:0] entry_sid_w [0:N-1];
     wire entry_valid_w [0:N-1];
     wire entry_pending_w [0:N-1];
     wire entry_third_w [0:N-1];
@@ -1479,27 +1415,6 @@ module edrv32_cpu2_issue #(
     assign allocate0_store_o = d0_store_w;
     assign allocate0_divide_o = d0_class_w == 3'd5;
     assign allocate0_double_beat_o = d0_double_beat_w;
-    assign predict_read0_valid_o = (ISSUE_WIDTH == 2) && allocate0_w &&
-        ib_head0_predict_token_i && (ib_head0_instr_i[6:0] == 7'h63);
-    assign predict_read0_tag_o = (ISSUE_WIDTH == 2) ? tag0_w : {T{1'b0}};
-    assign predict_read0_index0_o = (ISSUE_WIDTH == 2) ?
-        ib_head0_predict_index0_i : 9'd0;
-    assign predict_read0_index1_o = (ISSUE_WIDTH == 2) ?
-        ib_head0_predict_index1_i : 9'd0;
-    assign predict_read0_index2_o = (ISSUE_WIDTH == 2) ?
-        ib_head0_predict_index2_i : 9'd0;
-    assign predict_read0_index3_o = (ISSUE_WIDTH == 2) ?
-        ib_head0_predict_index3_i : 9'd0;
-    assign predict_read0_tag0_o = (ISSUE_WIDTH == 2) ?
-        ib_head0_predict_tag0_i : 10'd0;
-    assign predict_read0_tag1_o = (ISSUE_WIDTH == 2) ?
-        ib_head0_predict_tag1_i : 10'd0;
-    assign predict_read0_tag2_o = (ISSUE_WIDTH == 2) ?
-        ib_head0_predict_tag2_i : 10'd0;
-    assign predict_read0_tag3_o = (ISSUE_WIDTH == 2) ?
-        ib_head0_predict_tag3_i : 10'd0;
-    assign predict_read0_base_index_o = (ISSUE_WIDTH == 2) ?
-        ib_head0_predict_base_index_i : 12'd0;
     assign allocate1_tag_o = (ISSUE_WIDTH == 2) ? (tag1_w) : 0;
     assign allocate1_pc_o = (ISSUE_WIDTH == 2) ? (ib_head1_pc_i) : 0;
     assign allocate1_instr_o = (ISSUE_WIDTH == 2) ? (ib_head1_instr_i) : 0;
@@ -1510,27 +1425,6 @@ module edrv32_cpu2_issue #(
     assign allocate1_store_o = (ISSUE_WIDTH == 2) ? (d1_store_w) : 0;
     assign allocate1_divide_o = (ISSUE_WIDTH == 2) ? (d1_class_w == 3'd5) : 0;
     assign allocate1_double_beat_o = (ISSUE_WIDTH == 2) ? (d1_double_beat_w) : 0;
-    assign predict_read1_valid_o = (ISSUE_WIDTH == 2) && allocate1_w &&
-        ib_head1_predict_token_i && (ib_head1_instr_i[6:0] == 7'h63);
-    assign predict_read1_tag_o = (ISSUE_WIDTH == 2) ? tag1_w : {T{1'b0}};
-    assign predict_read1_index0_o = (ISSUE_WIDTH == 2) ?
-        ib_head1_predict_index0_i : 9'd0;
-    assign predict_read1_index1_o = (ISSUE_WIDTH == 2) ?
-        ib_head1_predict_index1_i : 9'd0;
-    assign predict_read1_index2_o = (ISSUE_WIDTH == 2) ?
-        ib_head1_predict_index2_i : 9'd0;
-    assign predict_read1_index3_o = (ISSUE_WIDTH == 2) ?
-        ib_head1_predict_index3_i : 9'd0;
-    assign predict_read1_tag0_o = (ISSUE_WIDTH == 2) ?
-        ib_head1_predict_tag0_i : 10'd0;
-    assign predict_read1_tag1_o = (ISSUE_WIDTH == 2) ?
-        ib_head1_predict_tag1_i : 10'd0;
-    assign predict_read1_tag2_o = (ISSUE_WIDTH == 2) ?
-        ib_head1_predict_tag2_i : 10'd0;
-    assign predict_read1_tag3_o = (ISSUE_WIDTH == 2) ?
-        ib_head1_predict_tag3_i : 10'd0;
-    assign predict_read1_base_index_o = (ISSUE_WIDTH == 2) ?
-        ib_head1_predict_base_index_i : 12'd0;
     wire third_start0_w = allocate0_w && d0_rs3_used_w && (FPU_FORMAT == "FD");
     wire third_start1_w = allocate1_w && d1_rs3_used_w && (FPU_FORMAT == "FD");
     wire third_start_w = third_start0_w || third_start1_w;
@@ -1637,38 +1531,8 @@ module edrv32_cpu2_issue #(
             assign entry_predict_taken_w[entry] = predict_taken_r;
             reg [32-1:0] predict_target_r;
             assign entry_predict_target_w[entry] = predict_target_r;
-            reg predict_token_r;
-            assign entry_predict_token_w[entry] = predict_token_r;
-            reg [3-1:0] predict_provider_r;
-            assign entry_predict_provider_w[entry] = predict_provider_r;
-            reg predict_alternate_r;
-            assign entry_predict_alternate_w[entry] = predict_alternate_r;
-            reg [9-1:0] predict_index0_r;
-            assign entry_predict_index0_w[entry] = predict_index0_r;
-            reg [9-1:0] predict_index1_r;
-            assign entry_predict_index1_w[entry] = predict_index1_r;
-            reg [9-1:0] predict_index2_r;
-            assign entry_predict_index2_w[entry] = predict_index2_r;
-            reg [9-1:0] predict_index3_r;
-            assign entry_predict_index3_w[entry] = predict_index3_r;
-            reg [10-1:0] predict_tag0_r;
-            assign entry_predict_tag0_w[entry] = predict_tag0_r;
-            reg [10-1:0] predict_tag1_r;
-            assign entry_predict_tag1_w[entry] = predict_tag1_r;
-            reg [10-1:0] predict_tag2_r;
-            assign entry_predict_tag2_w[entry] = predict_tag2_r;
-            reg [10-1:0] predict_tag3_r;
-            assign entry_predict_tag3_w[entry] = predict_tag3_r;
-            reg [12-1:0] predict_base_index_r;
-            assign entry_predict_base_index_w[entry] = predict_base_index_r;
-            reg [12-1:0] predict_fast_index_r;
-            assign entry_predict_fast_index_w[entry] = predict_fast_index_r;
-            reg [(128*ISSUE_WIDTH)-1:0] ras_data_r;
-            assign entry_ras_data_w[entry] = ras_data_r;
-            reg [(ISSUE_WIDTH+1)-1:0] ras_ptr_r;
-            assign entry_ras_ptr_w[entry] = ras_ptr_r;
-            reg [(ISSUE_WIDTH+2)-1:0] ras_count_r;
-            assign entry_ras_count_w[entry] = ras_count_r;
+            reg [SID-1:0] sid_r;
+            assign entry_sid_w[entry] = sid_r;
             reg valid_r;
             wire [T-1:0] age_w = ENTRY-age_head_i;
             wire [T:0] occupied_w = N_COUNT-allocate_credit_i;
@@ -1756,38 +1620,7 @@ module edrv32_cpu2_issue #(
                         predict_taken_r <= ib_head0_predict_taken_i;
                     if ((d0_class_w == 3'd1) || (d0_class_w == 3'd2))
                         predict_target_r <= ib_head0_predict_target_i;
-                    if ((d0_class_w == 3'd1) || (d0_class_w == 3'd2))
-                        predict_token_r <= ib_head0_predict_token_i;
-                    if ((d0_class_w == 3'd1) || (d0_class_w == 3'd2))
-                        predict_provider_r <= ib_head0_predict_provider_i;
-                    if ((d0_class_w == 3'd1) || (d0_class_w == 3'd2))
-                        predict_alternate_r <= ib_head0_predict_alternate_i;
-                    if ((d0_class_w == 3'd1) || (d0_class_w == 3'd2))
-                        predict_index0_r <= ib_head0_predict_index0_i;
-                    if ((d0_class_w == 3'd1) || (d0_class_w == 3'd2))
-                        predict_index1_r <= ib_head0_predict_index1_i;
-                    if ((d0_class_w == 3'd1) || (d0_class_w == 3'd2))
-                        predict_index2_r <= ib_head0_predict_index2_i;
-                    if ((d0_class_w == 3'd1) || (d0_class_w == 3'd2))
-                        predict_index3_r <= ib_head0_predict_index3_i;
-                    if ((d0_class_w == 3'd1) || (d0_class_w == 3'd2))
-                        predict_tag0_r <= ib_head0_predict_tag0_i;
-                    if ((d0_class_w == 3'd1) || (d0_class_w == 3'd2))
-                        predict_tag1_r <= ib_head0_predict_tag1_i;
-                    if ((d0_class_w == 3'd1) || (d0_class_w == 3'd2))
-                        predict_tag2_r <= ib_head0_predict_tag2_i;
-                    if ((d0_class_w == 3'd1) || (d0_class_w == 3'd2))
-                        predict_tag3_r <= ib_head0_predict_tag3_i;
-                    if ((d0_class_w == 3'd1) || (d0_class_w == 3'd2))
-                        predict_base_index_r <= ib_head0_predict_base_index_i;
-                    if ((d0_class_w == 3'd1) || (d0_class_w == 3'd2))
-                        predict_fast_index_r <= ib_head0_predict_fast_index_i;
-                    if ((d0_class_w == 3'd1) || (d0_class_w == 3'd2))
-                        ras_data_r <= ib_head0_ras_data_i;
-                    if ((d0_class_w == 3'd1) || (d0_class_w == 3'd2))
-                        ras_ptr_r <= ib_head0_ras_ptr_i;
-                    if ((d0_class_w == 3'd1) || (d0_class_w == 3'd2))
-                        ras_count_r <= ib_head0_ras_count_i;
+                        sid_r <= ib_head0_sid_i;
                     if (d0_class_w == 3'd7)
                         src1_r <= {{(B-32){1'b0}}, allocate0_csr_src_o};
                 end else if (capture1_w) begin
@@ -1814,38 +1647,7 @@ module edrv32_cpu2_issue #(
                         predict_taken_r <= ib_head1_predict_taken_i;
                     if ((d1_class_w == 3'd1) || (d1_class_w == 3'd2))
                         predict_target_r <= ib_head1_predict_target_i;
-                    if ((d1_class_w == 3'd1) || (d1_class_w == 3'd2))
-                        predict_token_r <= ib_head1_predict_token_i;
-                    if ((d1_class_w == 3'd1) || (d1_class_w == 3'd2))
-                        predict_provider_r <= ib_head1_predict_provider_i;
-                    if ((d1_class_w == 3'd1) || (d1_class_w == 3'd2))
-                        predict_alternate_r <= ib_head1_predict_alternate_i;
-                    if ((d1_class_w == 3'd1) || (d1_class_w == 3'd2))
-                        predict_index0_r <= ib_head1_predict_index0_i;
-                    if ((d1_class_w == 3'd1) || (d1_class_w == 3'd2))
-                        predict_index1_r <= ib_head1_predict_index1_i;
-                    if ((d1_class_w == 3'd1) || (d1_class_w == 3'd2))
-                        predict_index2_r <= ib_head1_predict_index2_i;
-                    if ((d1_class_w == 3'd1) || (d1_class_w == 3'd2))
-                        predict_index3_r <= ib_head1_predict_index3_i;
-                    if ((d1_class_w == 3'd1) || (d1_class_w == 3'd2))
-                        predict_tag0_r <= ib_head1_predict_tag0_i;
-                    if ((d1_class_w == 3'd1) || (d1_class_w == 3'd2))
-                        predict_tag1_r <= ib_head1_predict_tag1_i;
-                    if ((d1_class_w == 3'd1) || (d1_class_w == 3'd2))
-                        predict_tag2_r <= ib_head1_predict_tag2_i;
-                    if ((d1_class_w == 3'd1) || (d1_class_w == 3'd2))
-                        predict_tag3_r <= ib_head1_predict_tag3_i;
-                    if ((d1_class_w == 3'd1) || (d1_class_w == 3'd2))
-                        predict_base_index_r <= ib_head1_predict_base_index_i;
-                    if ((d1_class_w == 3'd1) || (d1_class_w == 3'd2))
-                        predict_fast_index_r <= ib_head1_predict_fast_index_i;
-                    if ((d1_class_w == 3'd1) || (d1_class_w == 3'd2))
-                        ras_data_r <= ib_head1_ras_data_i;
-                    if ((d1_class_w == 3'd1) || (d1_class_w == 3'd2))
-                        ras_ptr_r <= ib_head1_ras_ptr_i;
-                    if ((d1_class_w == 3'd1) || (d1_class_w == 3'd2))
-                        ras_count_r <= ib_head1_ras_count_i;
+                        sid_r <= ib_head1_sid_i;
                     if (d1_class_w == 3'd7)
                         src1_r <= {{(B-32){1'b0}}, allocate1_csr_src_o};
                 end
@@ -1879,38 +1681,8 @@ module edrv32_cpu2_issue #(
         entry_predict_taken_w[channel_tag_w[0]] : 1'b0;
     assign execute0_predict_target_o = (ISSUE_WIDTH > 0) ?
         entry_predict_target_w[channel_tag_w[0]] : {32{1'b0}};
-    assign execute0_predict_token_o = (ISSUE_WIDTH > 0) ?
-        entry_predict_token_w[channel_tag_w[0]] : 1'b0;
-    assign execute0_predict_provider_o = (ISSUE_WIDTH > 0) ?
-        entry_predict_provider_w[channel_tag_w[0]] : {3{1'b0}};
-    assign execute0_predict_alternate_o = (ISSUE_WIDTH > 0) ?
-        entry_predict_alternate_w[channel_tag_w[0]] : 1'b0;
-    assign execute0_predict_index0_o = (ISSUE_WIDTH > 0) ?
-        entry_predict_index0_w[channel_tag_w[0]] : {9{1'b0}};
-    assign execute0_predict_index1_o = (ISSUE_WIDTH > 0) ?
-        entry_predict_index1_w[channel_tag_w[0]] : {9{1'b0}};
-    assign execute0_predict_index2_o = (ISSUE_WIDTH > 0) ?
-        entry_predict_index2_w[channel_tag_w[0]] : {9{1'b0}};
-    assign execute0_predict_index3_o = (ISSUE_WIDTH > 0) ?
-        entry_predict_index3_w[channel_tag_w[0]] : {9{1'b0}};
-    assign execute0_predict_tag0_o = (ISSUE_WIDTH > 0) ?
-        entry_predict_tag0_w[channel_tag_w[0]] : {10{1'b0}};
-    assign execute0_predict_tag1_o = (ISSUE_WIDTH > 0) ?
-        entry_predict_tag1_w[channel_tag_w[0]] : {10{1'b0}};
-    assign execute0_predict_tag2_o = (ISSUE_WIDTH > 0) ?
-        entry_predict_tag2_w[channel_tag_w[0]] : {10{1'b0}};
-    assign execute0_predict_tag3_o = (ISSUE_WIDTH > 0) ?
-        entry_predict_tag3_w[channel_tag_w[0]] : {10{1'b0}};
-    assign execute0_predict_base_index_o = (ISSUE_WIDTH > 0) ?
-        entry_predict_base_index_w[channel_tag_w[0]] : {12{1'b0}};
-    assign execute0_predict_fast_index_o = (ISSUE_WIDTH > 0) ?
-        entry_predict_fast_index_w[channel_tag_w[0]] : {12{1'b0}};
-    assign execute0_ras_data_o = (ISSUE_WIDTH > 0) ?
-        entry_ras_data_w[channel_tag_w[0]] : {(128*ISSUE_WIDTH){1'b0}};
-    assign execute0_ras_ptr_o = (ISSUE_WIDTH > 0) ?
-        entry_ras_ptr_w[channel_tag_w[0]] : {(ISSUE_WIDTH+1){1'b0}};
-    assign execute0_ras_count_o = (ISSUE_WIDTH > 0) ?
-        entry_ras_count_w[channel_tag_w[0]] : {(ISSUE_WIDTH+2){1'b0}};
+    assign execute0_sid_o = (ISSUE_WIDTH > 0) ?
+        entry_sid_w[channel_tag_w[0]] : {SID{1'b0}};
     assign execute1_valid_o = (ISSUE_WIDTH > 1) && channel_valid_w[1];
     assign execute1_tag_o = (ISSUE_WIDTH > 1) ?
         channel_tag_w[1] : {(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3){1'b0}};
@@ -1938,38 +1710,8 @@ module edrv32_cpu2_issue #(
         entry_predict_taken_w[channel_tag_w[1]] : 1'b0;
     assign execute1_predict_target_o = (ISSUE_WIDTH > 1) ?
         entry_predict_target_w[channel_tag_w[1]] : {32{1'b0}};
-    assign execute1_predict_token_o = (ISSUE_WIDTH > 1) ?
-        entry_predict_token_w[channel_tag_w[1]] : 1'b0;
-    assign execute1_predict_provider_o = (ISSUE_WIDTH > 1) ?
-        entry_predict_provider_w[channel_tag_w[1]] : {3{1'b0}};
-    assign execute1_predict_alternate_o = (ISSUE_WIDTH > 1) ?
-        entry_predict_alternate_w[channel_tag_w[1]] : 1'b0;
-    assign execute1_predict_index0_o = (ISSUE_WIDTH > 1) ?
-        entry_predict_index0_w[channel_tag_w[1]] : {9{1'b0}};
-    assign execute1_predict_index1_o = (ISSUE_WIDTH > 1) ?
-        entry_predict_index1_w[channel_tag_w[1]] : {9{1'b0}};
-    assign execute1_predict_index2_o = (ISSUE_WIDTH > 1) ?
-        entry_predict_index2_w[channel_tag_w[1]] : {9{1'b0}};
-    assign execute1_predict_index3_o = (ISSUE_WIDTH > 1) ?
-        entry_predict_index3_w[channel_tag_w[1]] : {9{1'b0}};
-    assign execute1_predict_tag0_o = (ISSUE_WIDTH > 1) ?
-        entry_predict_tag0_w[channel_tag_w[1]] : {10{1'b0}};
-    assign execute1_predict_tag1_o = (ISSUE_WIDTH > 1) ?
-        entry_predict_tag1_w[channel_tag_w[1]] : {10{1'b0}};
-    assign execute1_predict_tag2_o = (ISSUE_WIDTH > 1) ?
-        entry_predict_tag2_w[channel_tag_w[1]] : {10{1'b0}};
-    assign execute1_predict_tag3_o = (ISSUE_WIDTH > 1) ?
-        entry_predict_tag3_w[channel_tag_w[1]] : {10{1'b0}};
-    assign execute1_predict_base_index_o = (ISSUE_WIDTH > 1) ?
-        entry_predict_base_index_w[channel_tag_w[1]] : {12{1'b0}};
-    assign execute1_predict_fast_index_o = (ISSUE_WIDTH > 1) ?
-        entry_predict_fast_index_w[channel_tag_w[1]] : {12{1'b0}};
-    assign execute1_ras_data_o = (ISSUE_WIDTH > 1) ?
-        entry_ras_data_w[channel_tag_w[1]] : {(128*ISSUE_WIDTH){1'b0}};
-    assign execute1_ras_ptr_o = (ISSUE_WIDTH > 1) ?
-        entry_ras_ptr_w[channel_tag_w[1]] : {(ISSUE_WIDTH+1){1'b0}};
-    assign execute1_ras_count_o = (ISSUE_WIDTH > 1) ?
-        entry_ras_count_w[channel_tag_w[1]] : {(ISSUE_WIDTH+2){1'b0}};
+    assign execute1_sid_o = (ISSUE_WIDTH > 1) ?
+        entry_sid_w[channel_tag_w[1]] : {SID{1'b0}};
     assign mul_req_valid_o = channel_valid_w[2];
     assign mul_req_tag_o = channel_tag_w[2];
     assign mul_req_instr_o = entry_instr_w[channel_tag_w[2]];
@@ -2029,22 +1771,7 @@ module edrv32_cpu2_issue #(
         ib_head0_candidates_i,
         ib_head0_predict_taken_i,
         ib_head0_predict_target_i,
-        ib_head0_predict_token_i,
-        ib_head0_predict_provider_i,
-        ib_head0_predict_alternate_i,
-        ib_head0_predict_index0_i,
-        ib_head0_predict_index1_i,
-        ib_head0_predict_index2_i,
-        ib_head0_predict_index3_i,
-        ib_head0_predict_tag0_i,
-        ib_head0_predict_tag1_i,
-        ib_head0_predict_tag2_i,
-        ib_head0_predict_tag3_i,
-        ib_head0_predict_base_index_i,
-        ib_head0_predict_fast_index_i,
-        ib_head0_ras_data_i,
-        ib_head0_ras_ptr_i,
-        ib_head0_ras_count_i,
+        ib_head0_sid_i,
         ib_head1_valid_i,
         ib_head1_pc_i,
         ib_head1_instr_i,
@@ -2052,22 +1779,7 @@ module edrv32_cpu2_issue #(
         ib_head1_candidates_i,
         ib_head1_predict_taken_i,
         ib_head1_predict_target_i,
-        ib_head1_predict_token_i,
-        ib_head1_predict_provider_i,
-        ib_head1_predict_alternate_i,
-        ib_head1_predict_index0_i,
-        ib_head1_predict_index1_i,
-        ib_head1_predict_index2_i,
-        ib_head1_predict_index3_i,
-        ib_head1_predict_tag0_i,
-        ib_head1_predict_tag1_i,
-        ib_head1_predict_tag2_i,
-        ib_head1_predict_tag3_i,
-        ib_head1_predict_base_index_i,
-        ib_head1_predict_fast_index_i,
-        ib_head1_ras_data_i,
-        ib_head1_ras_ptr_i,
-        ib_head1_ras_count_i,
+        ib_head1_sid_i,
         id_data0_i,
         id_data1_i,
         id_data2_i,
@@ -2138,4 +1850,34 @@ module edrv32_cpu2_issue #(
             issue_wait_o <= ib_head0_valid_i && !fire_w;
         end
     end
+    assign allocate0_sid_o = ib_head0_sid_i;
+    assign allocate0_group_last_o = ib_head0_group_last_i;
+    assign allocate1_sid_o = ib_head1_sid_i;
+    assign allocate1_group_last_o = ib_head1_group_last_i;
+    assign predict_read0_valid_o = (ISSUE_WIDTH == 2) && allocate0_w &&
+        ib_head0_predict_token_i && (ib_head0_instr_i[6:0] == 7'h63);
+    assign predict_read0_tag_o = (ISSUE_WIDTH == 2) ? tag0_w : {T{1'b0}};
+    assign predict_read0_index0_o = (ISSUE_WIDTH == 2) ?
+        ib_head0_predict_index0_i : 9'd0;
+    assign predict_read0_index1_o = (ISSUE_WIDTH == 2) ?
+        ib_head0_predict_index1_i : 9'd0;
+    assign predict_read0_index2_o = (ISSUE_WIDTH == 2) ?
+        ib_head0_predict_index2_i : 9'd0;
+    assign predict_read0_index3_o = (ISSUE_WIDTH == 2) ?
+        ib_head0_predict_index3_i : 9'd0;
+    assign predict_read0_base_index_o = (ISSUE_WIDTH == 2) ?
+        ib_head0_predict_base_index_i : 12'd0;
+    assign predict_read1_valid_o = (ISSUE_WIDTH == 2) && allocate1_w &&
+        ib_head1_predict_token_i && (ib_head1_instr_i[6:0] == 7'h63);
+    assign predict_read1_tag_o = (ISSUE_WIDTH == 2) ? tag1_w : {T{1'b0}};
+    assign predict_read1_index0_o = (ISSUE_WIDTH == 2) ?
+        ib_head1_predict_index0_i : 9'd0;
+    assign predict_read1_index1_o = (ISSUE_WIDTH == 2) ?
+        ib_head1_predict_index1_i : 9'd0;
+    assign predict_read1_index2_o = (ISSUE_WIDTH == 2) ?
+        ib_head1_predict_index2_i : 9'd0;
+    assign predict_read1_index3_o = (ISSUE_WIDTH == 2) ?
+        ib_head1_predict_index3_i : 9'd0;
+    assign predict_read1_base_index_o = (ISSUE_WIDTH == 2) ?
+        ib_head1_predict_base_index_i : 12'd0;
 endmodule

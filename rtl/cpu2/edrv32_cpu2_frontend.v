@@ -9,6 +9,54 @@ module edrv32_cpu2_frontend #(
 ) (
     clk_i,
     rst_n_i,
+    ib_head0_predict_token_o,
+    ib_head0_predict_index0_o,
+    ib_head0_predict_index1_o,
+    ib_head0_predict_index2_o,
+    ib_head0_predict_index3_o,
+    ib_head0_predict_base_index_o,
+    ib_head1_predict_token_o,
+    ib_head1_predict_index0_o,
+    ib_head1_predict_index1_o,
+    ib_head1_predict_index2_o,
+    ib_head1_predict_index3_o,
+    ib_head1_predict_base_index_o,
+    snapshot_retire_group_count_i,
+    snapshot_cancel_valid_i,
+    snapshot_cancel_all_i,
+    snapshot_cancel_gid_i,
+    snapshot_cancel_keep_group_i,
+    branch_redirect_sid_i,
+    snapshot_ex_sid_i,
+    snapshot_ex_token_o,
+    snapshot_ex_provider_o,
+    snapshot_ex_alternate_o,
+    snapshot_ex_index0_o,
+    snapshot_ex_index1_o,
+    snapshot_ex_index2_o,
+    snapshot_ex_index3_o,
+    snapshot_ex_tag0_o,
+    snapshot_ex_tag1_o,
+    snapshot_ex_tag2_o,
+    snapshot_ex_tag3_o,
+    snapshot_ex_base_index_o,
+    snapshot_ex_fast_index_o,
+    snapshot_mem_sid_i,
+    snapshot_mem_token_o,
+    snapshot_mem_provider_o,
+    snapshot_mem_alternate_o,
+    snapshot_mem_index0_o,
+    snapshot_mem_index1_o,
+    snapshot_mem_index2_o,
+    snapshot_mem_index3_o,
+    snapshot_mem_tag0_o,
+    snapshot_mem_tag1_o,
+    snapshot_mem_tag2_o,
+    snapshot_mem_tag3_o,
+    snapshot_mem_base_index_o,
+    snapshot_mem_fast_index_o,
+    ib_head0_group_last_o,
+    ib_head1_group_last_o,
     frontend_flush_i,
     redirect_valid_i,
     redirect_pc_i,
@@ -18,9 +66,6 @@ module edrv32_cpu2_frontend #(
     commit_redirect_valid_i,
     commit_redirect_pc_i,
     fetch_stop_i,
-    branch_redirect_ras_data_i,
-    branch_redirect_ras_ptr_i,
-    branch_redirect_ras_count_i,
     branch_redirect_ras_pop_i,
     branch_redirect_ras_push_i,
     branch_redirect_link_i,
@@ -43,44 +88,14 @@ module edrv32_cpu2_frontend #(
     ib_head0_candidates_o,
     ib_head0_predict_taken_o,
     ib_head0_predict_target_o,
-    ib_head0_predict_token_o,
-    ib_head0_predict_provider_o,
-    ib_head0_predict_alternate_o,
-    ib_head0_predict_index0_o,
-    ib_head0_predict_index1_o,
-    ib_head0_predict_index2_o,
-    ib_head0_predict_index3_o,
-    ib_head0_predict_tag0_o,
-    ib_head0_predict_tag1_o,
-    ib_head0_predict_tag2_o,
-    ib_head0_predict_tag3_o,
-    ib_head0_predict_base_index_o,
-    ib_head0_predict_fast_index_o,
-    ib_head0_ras_data_o,
-    ib_head0_ras_ptr_o,
-    ib_head0_ras_count_o,
+    ib_head0_sid_o,
     ib_head1_pc_o,
     ib_head1_instr_o,
     ib_head1_error_o,
     ib_head1_candidates_o,
     ib_head1_predict_taken_o,
     ib_head1_predict_target_o,
-    ib_head1_predict_token_o,
-    ib_head1_predict_provider_o,
-    ib_head1_predict_alternate_o,
-    ib_head1_predict_index0_o,
-    ib_head1_predict_index1_o,
-    ib_head1_predict_index2_o,
-    ib_head1_predict_index3_o,
-    ib_head1_predict_tag0_o,
-    ib_head1_predict_tag1_o,
-    ib_head1_predict_tag2_o,
-    ib_head1_predict_tag3_o,
-    ib_head1_predict_base_index_o,
-    ib_head1_predict_fast_index_o,
-    ib_head1_ras_data_o,
-    ib_head1_ras_ptr_o,
-    ib_head1_ras_count_o,
+    ib_head1_sid_o,
     ic_req_valid_o,
     ic_req_ready_i,
     ic_req_addr_o,
@@ -167,15 +182,66 @@ module edrv32_cpu2_frontend #(
     ib_count_o,
     frontend_active_o
 );
+    localparam SID = (ISSUE_WIDTH == 2 || FPU_FORMAT == "FD") ? 6 : 5;
+    localparam GID = SID-1;
     localparam TAG_BITS = (ISSUE_WIDTH == 2 || FPU_FORMAT == "FD") ? 4 : 3;
     localparam RAS_BITS = (ISSUE_WIDTH == 2) ? 256 : 128;
     localparam RAS_PTR_BITS = (ISSUE_WIDTH == 2) ? 3 : 2;
     localparam RAS_COUNT_BITS = RAS_PTR_BITS+1;
+    localparam [RAS_COUNT_BITS-1:0] RAS_LIMIT = {1'b1, {RAS_PTR_BITS{1'b0}}};
 
     // Clock and domain reset.
     output wire [$clog2((ISSUE_WIDTH == 2 ? 8 : 4)+5)-1:0] ib_count_o;
     output wire [1:0] frontend_active_o;
     assign frontend_active_o = {predict_slot_valid_r, ic_req_valid_o};
+    input wire [1:0] snapshot_retire_group_count_i;
+    input wire snapshot_cancel_valid_i;
+    input wire snapshot_cancel_all_i;
+    input wire [GID-1:0] snapshot_cancel_gid_i;
+    input wire snapshot_cancel_keep_group_i;
+    input wire [SID-1:0] branch_redirect_sid_i;
+    input wire [SID-1:0] snapshot_ex_sid_i;
+    output wire snapshot_ex_token_o;
+    output wire [3-1:0] snapshot_ex_provider_o;
+    output wire snapshot_ex_alternate_o;
+    output wire [9-1:0] snapshot_ex_index0_o;
+    output wire [9-1:0] snapshot_ex_index1_o;
+    output wire [9-1:0] snapshot_ex_index2_o;
+    output wire [9-1:0] snapshot_ex_index3_o;
+    output wire [10-1:0] snapshot_ex_tag0_o;
+    output wire [10-1:0] snapshot_ex_tag1_o;
+    output wire [10-1:0] snapshot_ex_tag2_o;
+    output wire [10-1:0] snapshot_ex_tag3_o;
+    output wire [12-1:0] snapshot_ex_base_index_o;
+    output wire [12-1:0] snapshot_ex_fast_index_o;
+    input wire [SID-1:0] snapshot_mem_sid_i;
+    output wire snapshot_mem_token_o;
+    output wire [3-1:0] snapshot_mem_provider_o;
+    output wire snapshot_mem_alternate_o;
+    output wire [9-1:0] snapshot_mem_index0_o;
+    output wire [9-1:0] snapshot_mem_index1_o;
+    output wire [9-1:0] snapshot_mem_index2_o;
+    output wire [9-1:0] snapshot_mem_index3_o;
+    output wire [10-1:0] snapshot_mem_tag0_o;
+    output wire [10-1:0] snapshot_mem_tag1_o;
+    output wire [10-1:0] snapshot_mem_tag2_o;
+    output wire [10-1:0] snapshot_mem_tag3_o;
+    output wire [12-1:0] snapshot_mem_base_index_o;
+    output wire [12-1:0] snapshot_mem_fast_index_o;
+    output wire ib_head0_group_last_o;
+    output wire ib_head1_group_last_o;
+    output wire ib_head0_predict_token_o;
+    output wire [9-1:0] ib_head0_predict_index0_o;
+    output wire [9-1:0] ib_head0_predict_index1_o;
+    output wire [9-1:0] ib_head0_predict_index2_o;
+    output wire [9-1:0] ib_head0_predict_index3_o;
+    output wire [12-1:0] ib_head0_predict_base_index_o;
+    output wire ib_head1_predict_token_o;
+    output wire [9-1:0] ib_head1_predict_index0_o;
+    output wire [9-1:0] ib_head1_predict_index1_o;
+    output wire [9-1:0] ib_head1_predict_index2_o;
+    output wire [9-1:0] ib_head1_predict_index3_o;
+    output wire [12-1:0] ib_head1_predict_base_index_o;
     input wire clk_i;
     input wire rst_n_i;
 
@@ -189,9 +255,6 @@ module edrv32_cpu2_frontend #(
     input wire commit_redirect_valid_i;
     input wire [32-1:0] commit_redirect_pc_i;
     input wire fetch_stop_i;
-    input wire [RAS_BITS-1:0] branch_redirect_ras_data_i;
-    input wire [RAS_PTR_BITS-1:0] branch_redirect_ras_ptr_i;
-    input wire [RAS_COUNT_BITS-1:0] branch_redirect_ras_count_i;
     input wire branch_redirect_ras_pop_i;
     input wire branch_redirect_ras_push_i;
     input wire [32-1:0] branch_redirect_link_i;
@@ -216,44 +279,14 @@ module edrv32_cpu2_frontend #(
     output wire [5-1:0] ib_head0_candidates_o;
     output wire ib_head0_predict_taken_o;
     output wire [32-1:0] ib_head0_predict_target_o;
-    output wire ib_head0_predict_token_o;
-    output wire [3-1:0] ib_head0_predict_provider_o;
-    output wire ib_head0_predict_alternate_o;
-    output wire [9-1:0] ib_head0_predict_index0_o;
-    output wire [9-1:0] ib_head0_predict_index1_o;
-    output wire [9-1:0] ib_head0_predict_index2_o;
-    output wire [9-1:0] ib_head0_predict_index3_o;
-    output wire [10-1:0] ib_head0_predict_tag0_o;
-    output wire [10-1:0] ib_head0_predict_tag1_o;
-    output wire [10-1:0] ib_head0_predict_tag2_o;
-    output wire [10-1:0] ib_head0_predict_tag3_o;
-    output wire [12-1:0] ib_head0_predict_base_index_o;
-    output wire [12-1:0] ib_head0_predict_fast_index_o;
-    output wire [RAS_BITS-1:0] ib_head0_ras_data_o;
-    output wire [RAS_PTR_BITS-1:0] ib_head0_ras_ptr_o;
-    output wire [RAS_COUNT_BITS-1:0] ib_head0_ras_count_o;
+    output wire [SID-1:0] ib_head0_sid_o;
     output wire [32-1:0] ib_head1_pc_o;
     output wire [32-1:0] ib_head1_instr_o;
     output wire ib_head1_error_o;
     output wire [5-1:0] ib_head1_candidates_o;
     output wire ib_head1_predict_taken_o;
     output wire [32-1:0] ib_head1_predict_target_o;
-    output wire ib_head1_predict_token_o;
-    output wire [3-1:0] ib_head1_predict_provider_o;
-    output wire ib_head1_predict_alternate_o;
-    output wire [9-1:0] ib_head1_predict_index0_o;
-    output wire [9-1:0] ib_head1_predict_index1_o;
-    output wire [9-1:0] ib_head1_predict_index2_o;
-    output wire [9-1:0] ib_head1_predict_index3_o;
-    output wire [10-1:0] ib_head1_predict_tag0_o;
-    output wire [10-1:0] ib_head1_predict_tag1_o;
-    output wire [10-1:0] ib_head1_predict_tag2_o;
-    output wire [10-1:0] ib_head1_predict_tag3_o;
-    output wire [12-1:0] ib_head1_predict_base_index_o;
-    output wire [12-1:0] ib_head1_predict_fast_index_o;
-    output wire [RAS_BITS-1:0] ib_head1_ras_data_o;
-    output wire [RAS_PTR_BITS-1:0] ib_head1_ras_ptr_o;
-    output wire [RAS_COUNT_BITS-1:0] ib_head1_ras_count_o;
+    output wire [SID-1:0] ib_head1_sid_o;
 
     // Ordered I$ groups: bank0 even, bank1 odd, before instruction parity selection.
     output wire ic_req_valid_o;
@@ -514,9 +547,6 @@ module edrv32_cpu2_frontend #(
     wire [10-1:0] context1_predict_tag3_w;
     wire [12-1:0] context1_predict_base_index_w;
     wire [12-1:0] context1_predict_fast_index_w;
-    wire [RAS_BITS-1:0] context1_ras_data_w;
-    wire [RAS_PTR_BITS-1:0] context1_ras_ptr_w;
-    wire [RAS_COUNT_BITS-1:0] context1_ras_count_w;
     wire [1-1:0] current1_prediction_w;
     wire [1-1:0] current1_alternate_w;
     wire [3-1:0] current1_provider_w;
@@ -554,9 +584,6 @@ module edrv32_cpu2_frontend #(
     wire [10-1:0] push0_predict_tag3_w;
     wire [12-1:0] push0_predict_base_index_w;
     wire [12-1:0] push0_predict_fast_index_w;
-    wire [RAS_BITS-1:0] push0_ras_data_w;
-    wire [RAS_PTR_BITS-1:0] push0_ras_ptr_w;
-    wire [RAS_COUNT_BITS-1:0] push0_ras_count_w;
     wire [32-1:0] push1_pc_w;
     wire [32-1:0] push1_instr_w;
     wire [1-1:0] push1_error_w;
@@ -576,9 +603,6 @@ module edrv32_cpu2_frontend #(
     wire [10-1:0] push1_predict_tag3_w;
     wire [12-1:0] push1_predict_base_index_w;
     wire [12-1:0] push1_predict_fast_index_w;
-    wire [RAS_BITS-1:0] push1_ras_data_w;
-    wire [RAS_PTR_BITS-1:0] push1_ras_ptr_w;
-    wire [RAS_COUNT_BITS-1:0] push1_ras_count_w;
     wire unused_w;
     wire [32-1:0] correction_source_pc_capture_w;
     genvar correction_source_pc_part;
@@ -593,10 +617,45 @@ module edrv32_cpu2_frontend #(
     wire [32-1:0] correction_link_capture_w;
     genvar correction_link_part;
 
-
-
-
-
+    wire [SID-1:0] snapshot_write0_sid_w;
+    wire [SID-1:0] snapshot_write1_sid_w;
+    wire [GID:0] unused_snapshot_credit_w;
+    wire [RAS_BITS-1:0] snapshot_ras_data_w;
+    wire [RAS_PTR_BITS-1:0] snapshot_ras_ptr_w;
+    wire [RAS_COUNT_BITS-1:0] snapshot_ras_count_w;
+    wire [1:0] snapshot_slot0_action_w;
+    wire [RAS_BITS-1:0] branch_restore_ras_data_w;
+    wire [RAS_PTR_BITS-1:0] branch_restore_ras_ptr_w;
+    wire [RAS_COUNT_BITS-1:0] branch_restore_ras_count_w;
+    wire prefix_pop_w = branch_redirect_sid_i[0] && snapshot_slot0_action_w[1] &&
+        snapshot_ras_count_w != 0;
+    wire prefix_push_w = branch_redirect_sid_i[0] && snapshot_slot0_action_w[0];
+    wire [RAS_PTR_BITS-1:0] prefix_write_ptr_w = snapshot_ras_ptr_w -
+        {{(RAS_PTR_BITS-1){1'b0}}, prefix_pop_w};
+    wire [31:0] prefix_link_w = branch_redirect_link_i - 32'd4;
+    assign branch_restore_ras_ptr_w = prefix_write_ptr_w +
+        {{(RAS_PTR_BITS-1){1'b0}}, prefix_push_w};
+    assign branch_restore_ras_count_w = prefix_push_w ?
+        ((prefix_pop_w || snapshot_ras_count_w == RAS_LIMIT) ? snapshot_ras_count_w :
+        snapshot_ras_count_w + 1'b1) : snapshot_ras_count_w -
+        {{(RAS_COUNT_BITS-1){1'b0}}, prefix_pop_w};
+    genvar prefix_entry;
+    generate
+        for (prefix_entry = 0; prefix_entry < 4*ISSUE_WIDTH;
+            prefix_entry = prefix_entry+1) begin : g_snapshot_prefix
+            assign branch_restore_ras_data_w[32*prefix_entry +: 32] =
+                prefix_push_w && prefix_write_ptr_w == prefix_entry ? prefix_link_w :
+                snapshot_ras_data_w[32*prefix_entry +: 32];
+        end
+    endgenerate
+    wire slot0_control_w = push0_instr_w[6:0] == 7'h6f ||
+        push0_instr_w[6:0] == 7'h67;
+    wire slot0_rd_link_w = push0_instr_w[11:7] == 5'd1 || push0_instr_w[11:7] == 5'd5;
+    wire slot0_rs1_link_w = push0_instr_w[19:15] == 5'd1 ||
+        push0_instr_w[19:15] == 5'd5;
+    wire slot0_pop_w = push0_instr_w[6:0] == 7'h67 && slot0_rs1_link_w &&
+        (!slot0_rd_link_w || push0_instr_w[19:15] != push0_instr_w[11:7]);
+    wire slot0_push_w = slot0_control_w && slot0_rd_link_w;
     assign flush_w = frontend_flush_i || redirect_valid_i ||
         commit_redirect_valid_i || branch_redirect_valid_i;
     // Registered recovery targets can start F1 while old contexts are canceled.
@@ -773,11 +832,11 @@ module edrv32_cpu2_frontend #(
     assign ras_restore_valid_w = branch_redirect_valid_i && !commit_redirect_valid_i ||
         correction_r && !flush_w;
     assign ras_restore_data_w = branch_redirect_valid_i ?
-        branch_redirect_ras_data_i : correction_ras_data_r;
+        branch_restore_ras_data_w : correction_ras_data_r;
     assign ras_restore_ptr_w = branch_redirect_valid_i ?
-        branch_redirect_ras_ptr_i : correction_ras_ptr_r;
+        branch_restore_ras_ptr_w : correction_ras_ptr_r;
     assign ras_restore_count_w = branch_redirect_valid_i ?
-        branch_redirect_ras_count_i : correction_ras_count_r;
+        branch_restore_ras_count_w : correction_ras_count_r;
     assign ras_restore_pop_w = branch_redirect_valid_i ?
         branch_redirect_ras_pop_i : correction_pop_r;
     assign ras_restore_push_w = branch_redirect_valid_i ?
@@ -1354,9 +1413,6 @@ module edrv32_cpu2_frontend #(
     assign context1_predict_tag3_w = current1_tags_w[30 +: 10];
     assign context1_predict_base_index_w = current1_base_w;
     assign context1_predict_fast_index_w = context_1_fast_index_w;
-    assign context1_ras_data_w = context_0_ras_data_w;
-    assign context1_ras_ptr_w = context_0_ras_ptr_w;
-    assign context1_ras_count_w = context_0_ras_count_w;
     assign current1_prediction_w = predict_slot_valid_r && predict_slot_r == head_r ?
         tage_prediction_w[1*1 +: 1] : context_1_tage_prediction_w;
     assign current1_alternate_w = predict_slot_valid_r && predict_slot_r == head_r ?
@@ -1421,9 +1477,6 @@ module edrv32_cpu2_frontend #(
         .context0_predict_tag3_i(context0_predict_tag3_w),
         .context0_predict_base_index_i(context0_predict_base_index_w),
         .context0_predict_fast_index_i(context0_predict_fast_index_w),
-        .context0_ras_data_i(context0_ras_data_w),
-        .context0_ras_ptr_i(context0_ras_ptr_w),
-        .context0_ras_count_i(context0_ras_count_w),
         .context1_pc_i(context1_pc_w),
         .context1_predict_taken_i(context1_predict_taken_w),
         .context1_predict_target_i(context1_predict_target_w),
@@ -1440,9 +1493,6 @@ module edrv32_cpu2_frontend #(
         .context1_predict_tag3_i(context1_predict_tag3_w),
         .context1_predict_base_index_i(context1_predict_base_index_w),
         .context1_predict_fast_index_i(context1_predict_fast_index_w),
-        .context1_ras_data_i(context1_ras_data_w),
-        .context1_ras_ptr_i(context1_ras_ptr_w),
-        .context1_ras_count_i(context1_ras_count_w),
         .lvt_i(lvt_i),
         .wb0_valid_i(wb0_valid_i),
         .wb0_rd_i(wb0_rd_i),
@@ -1474,9 +1524,6 @@ module edrv32_cpu2_frontend #(
         .fetch_push0_predict_tag3_o(push0_predict_tag3_w),
         .fetch_push0_predict_base_index_o(push0_predict_base_index_w),
         .fetch_push0_predict_fast_index_o(push0_predict_fast_index_w),
-        .fetch_push0_ras_data_o(push0_ras_data_w),
-        .fetch_push0_ras_ptr_o(push0_ras_ptr_w),
-        .fetch_push0_ras_count_o(push0_ras_count_w),
         .fetch_push1_pc_o(push1_pc_w),
         .fetch_push1_instr_o(push1_instr_w),
         .fetch_push1_error_o(push1_error_w),
@@ -1495,14 +1542,115 @@ module edrv32_cpu2_frontend #(
         .fetch_push1_predict_tag2_o(push1_predict_tag2_w),
         .fetch_push1_predict_tag3_o(push1_predict_tag3_w),
         .fetch_push1_predict_base_index_o(push1_predict_base_index_w),
-        .fetch_push1_predict_fast_index_o(push1_predict_fast_index_w),
-        .fetch_push1_ras_data_o(push1_ras_data_w),
-        .fetch_push1_ras_ptr_o(push1_ras_ptr_w),
-        .fetch_push1_ras_count_o(push1_ras_count_w)
+        .fetch_push1_predict_fast_index_o(push1_predict_fast_index_w)
+    );
+    edrv32_cpu2_snapshot #(
+        .ISSUE_WIDTH(ISSUE_WIDTH),
+        .FPU_FORMAT(FPU_FORMAT)
+    ) u_snapshot (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .write_valid_i(push_valid_w && push_ready_w),
+        .retire_group_count_i(snapshot_retire_group_count_i),
+        .cancel_valid_i(snapshot_cancel_valid_i),
+        .cancel_all_i(snapshot_cancel_all_i),
+        .cancel_gid_i(snapshot_cancel_gid_i),
+        .cancel_keep_group_i(snapshot_cancel_keep_group_i),
+        .write0_sid_o(snapshot_write0_sid_w),
+        .write1_sid_o(snapshot_write1_sid_w),
+        .credit_o(unused_snapshot_credit_w),
+        .write_slot0_action_i({slot0_pop_w, slot0_push_w}),
+        .write_ras_data_i(context0_ras_data_w),
+        .write_ras_ptr_i(context0_ras_ptr_w),
+        .write_ras_count_i(context0_ras_count_w),
+        .restore_sid_i(branch_redirect_sid_i),
+        .restore_ras_data_o(snapshot_ras_data_w),
+        .restore_ras_ptr_o(snapshot_ras_ptr_w),
+        .restore_ras_count_o(snapshot_ras_count_w),
+        .restore_slot0_action_o(snapshot_slot0_action_w),
+        .write0_token_i(push0_predict_token_w),
+        .write0_provider_i(push0_predict_provider_w),
+        .write0_alternate_i(push0_predict_alternate_w),
+        .write0_index0_i(push0_predict_index0_w),
+        .write0_index1_i(push0_predict_index1_w),
+        .write0_index2_i(push0_predict_index2_w),
+        .write0_index3_i(push0_predict_index3_w),
+        .write0_tag0_i(push0_predict_tag0_w),
+        .write0_tag1_i(push0_predict_tag1_w),
+        .write0_tag2_i(push0_predict_tag2_w),
+        .write0_tag3_i(push0_predict_tag3_w),
+        .write0_base_index_i(push0_predict_base_index_w),
+        .write0_fast_index_i(push0_predict_fast_index_w),
+        .write1_token_i(push1_predict_token_w),
+        .write1_provider_i(push1_predict_provider_w),
+        .write1_alternate_i(push1_predict_alternate_w),
+        .write1_index0_i(push1_predict_index0_w),
+        .write1_index1_i(push1_predict_index1_w),
+        .write1_index2_i(push1_predict_index2_w),
+        .write1_index3_i(push1_predict_index3_w),
+        .write1_tag0_i(push1_predict_tag0_w),
+        .write1_tag1_i(push1_predict_tag1_w),
+        .write1_tag2_i(push1_predict_tag2_w),
+        .write1_tag3_i(push1_predict_tag3_w),
+        .write1_base_index_i(push1_predict_base_index_w),
+        .write1_fast_index_i(push1_predict_fast_index_w),
+        .ex_sid_i(snapshot_ex_sid_i),
+        .ex_token_o(snapshot_ex_token_o),
+        .ex_provider_o(snapshot_ex_provider_o),
+        .ex_alternate_o(snapshot_ex_alternate_o),
+        .ex_index0_o(snapshot_ex_index0_o),
+        .ex_index1_o(snapshot_ex_index1_o),
+        .ex_index2_o(snapshot_ex_index2_o),
+        .ex_index3_o(snapshot_ex_index3_o),
+        .ex_tag0_o(snapshot_ex_tag0_o),
+        .ex_tag1_o(snapshot_ex_tag1_o),
+        .ex_tag2_o(snapshot_ex_tag2_o),
+        .ex_tag3_o(snapshot_ex_tag3_o),
+        .ex_base_index_o(snapshot_ex_base_index_o),
+        .ex_fast_index_o(snapshot_ex_fast_index_o),
+        .mem_sid_i(snapshot_mem_sid_i),
+        .mem_token_o(snapshot_mem_token_o),
+        .mem_provider_o(snapshot_mem_provider_o),
+        .mem_alternate_o(snapshot_mem_alternate_o),
+        .mem_index0_o(snapshot_mem_index0_o),
+        .mem_index1_o(snapshot_mem_index1_o),
+        .mem_index2_o(snapshot_mem_index2_o),
+        .mem_index3_o(snapshot_mem_index3_o),
+        .mem_tag0_o(snapshot_mem_tag0_o),
+        .mem_tag1_o(snapshot_mem_tag1_o),
+        .mem_tag2_o(snapshot_mem_tag2_o),
+        .mem_tag3_o(snapshot_mem_tag3_o),
+        .mem_base_index_o(snapshot_mem_base_index_o),
+        .mem_fast_index_o(snapshot_mem_fast_index_o)
     );
     edrv32_cpu2_ib #(
-        .ISSUE_WIDTH(ISSUE_WIDTH)
+        .ISSUE_WIDTH(ISSUE_WIDTH),
+        .FPU_FORMAT(FPU_FORMAT)
     ) u_ib (
+        .fetch_push0_predict_token_i(push0_predict_token_w),
+        .ib_head0_predict_token_o(ib_head0_predict_token_o),
+        .fetch_push0_predict_index0_i(push0_predict_index0_w),
+        .ib_head0_predict_index0_o(ib_head0_predict_index0_o),
+        .fetch_push0_predict_index1_i(push0_predict_index1_w),
+        .ib_head0_predict_index1_o(ib_head0_predict_index1_o),
+        .fetch_push0_predict_index2_i(push0_predict_index2_w),
+        .ib_head0_predict_index2_o(ib_head0_predict_index2_o),
+        .fetch_push0_predict_index3_i(push0_predict_index3_w),
+        .ib_head0_predict_index3_o(ib_head0_predict_index3_o),
+        .fetch_push0_predict_base_index_i(push0_predict_base_index_w),
+        .ib_head0_predict_base_index_o(ib_head0_predict_base_index_o),
+        .fetch_push1_predict_token_i(push1_predict_token_w),
+        .ib_head1_predict_token_o(ib_head1_predict_token_o),
+        .fetch_push1_predict_index0_i(push1_predict_index0_w),
+        .ib_head1_predict_index0_o(ib_head1_predict_index0_o),
+        .fetch_push1_predict_index1_i(push1_predict_index1_w),
+        .ib_head1_predict_index1_o(ib_head1_predict_index1_o),
+        .fetch_push1_predict_index2_i(push1_predict_index2_w),
+        .ib_head1_predict_index2_o(ib_head1_predict_index2_o),
+        .fetch_push1_predict_index3_i(push1_predict_index3_w),
+        .ib_head1_predict_index3_o(ib_head1_predict_index3_o),
+        .fetch_push1_predict_base_index_i(push1_predict_base_index_w),
+        .ib_head1_predict_base_index_o(ib_head1_predict_base_index_o),
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
         .fetch_push_valid_i(push_valid_w),
@@ -1514,44 +1662,16 @@ module edrv32_cpu2_frontend #(
         .fetch_push0_candidates_i(push0_candidates_w),
         .fetch_push0_predict_taken_i(push0_predict_taken_w),
         .fetch_push0_predict_target_i(push0_predict_target_w),
-        .fetch_push0_predict_token_i(push0_predict_token_w),
-        .fetch_push0_predict_provider_i(push0_predict_provider_w),
-        .fetch_push0_predict_alternate_i(push0_predict_alternate_w),
-        .fetch_push0_predict_index0_i(push0_predict_index0_w),
-        .fetch_push0_predict_index1_i(push0_predict_index1_w),
-        .fetch_push0_predict_index2_i(push0_predict_index2_w),
-        .fetch_push0_predict_index3_i(push0_predict_index3_w),
-        .fetch_push0_predict_tag0_i(push0_predict_tag0_w),
-        .fetch_push0_predict_tag1_i(push0_predict_tag1_w),
-        .fetch_push0_predict_tag2_i(push0_predict_tag2_w),
-        .fetch_push0_predict_tag3_i(push0_predict_tag3_w),
-        .fetch_push0_predict_base_index_i(push0_predict_base_index_w),
-        .fetch_push0_predict_fast_index_i(push0_predict_fast_index_w),
-        .fetch_push0_ras_data_i(push0_ras_data_w),
-        .fetch_push0_ras_ptr_i(push0_ras_ptr_w),
-        .fetch_push0_ras_count_i(push0_ras_count_w),
+        .fetch_push0_sid_i(snapshot_write0_sid_w),
+        .fetch_push0_group_last_i(push_count_w == 2'd1),
         .fetch_push1_pc_i(push1_pc_w),
         .fetch_push1_instr_i(push1_instr_w),
         .fetch_push1_error_i(push1_error_w),
         .fetch_push1_candidates_i(push1_candidates_w),
         .fetch_push1_predict_taken_i(push1_predict_taken_w),
         .fetch_push1_predict_target_i(push1_predict_target_w),
-        .fetch_push1_predict_token_i(push1_predict_token_w),
-        .fetch_push1_predict_provider_i(push1_predict_provider_w),
-        .fetch_push1_predict_alternate_i(push1_predict_alternate_w),
-        .fetch_push1_predict_index0_i(push1_predict_index0_w),
-        .fetch_push1_predict_index1_i(push1_predict_index1_w),
-        .fetch_push1_predict_index2_i(push1_predict_index2_w),
-        .fetch_push1_predict_index3_i(push1_predict_index3_w),
-        .fetch_push1_predict_tag0_i(push1_predict_tag0_w),
-        .fetch_push1_predict_tag1_i(push1_predict_tag1_w),
-        .fetch_push1_predict_tag2_i(push1_predict_tag2_w),
-        .fetch_push1_predict_tag3_i(push1_predict_tag3_w),
-        .fetch_push1_predict_base_index_i(push1_predict_base_index_w),
-        .fetch_push1_predict_fast_index_i(push1_predict_fast_index_w),
-        .fetch_push1_ras_data_i(push1_ras_data_w),
-        .fetch_push1_ras_ptr_i(push1_ras_ptr_w),
-        .fetch_push1_ras_count_i(push1_ras_count_w),
+        .fetch_push1_sid_i(snapshot_write1_sid_w),
+        .fetch_push1_group_last_i(1'b1),
         .ib_remove_count_i(ib_remove_count_i),
         .ib_credit_o(credit_w),
         .frontend_flush_i(flush_w),
@@ -1573,44 +1693,16 @@ module edrv32_cpu2_frontend #(
         .ib_head0_candidates_o(ib_head0_candidates_o),
         .ib_head0_predict_taken_o(ib_head0_predict_taken_o),
         .ib_head0_predict_target_o(ib_head0_predict_target_o),
-        .ib_head0_predict_token_o(ib_head0_predict_token_o),
-        .ib_head0_predict_provider_o(ib_head0_predict_provider_o),
-        .ib_head0_predict_alternate_o(ib_head0_predict_alternate_o),
-        .ib_head0_predict_index0_o(ib_head0_predict_index0_o),
-        .ib_head0_predict_index1_o(ib_head0_predict_index1_o),
-        .ib_head0_predict_index2_o(ib_head0_predict_index2_o),
-        .ib_head0_predict_index3_o(ib_head0_predict_index3_o),
-        .ib_head0_predict_tag0_o(ib_head0_predict_tag0_o),
-        .ib_head0_predict_tag1_o(ib_head0_predict_tag1_o),
-        .ib_head0_predict_tag2_o(ib_head0_predict_tag2_o),
-        .ib_head0_predict_tag3_o(ib_head0_predict_tag3_o),
-        .ib_head0_predict_base_index_o(ib_head0_predict_base_index_o),
-        .ib_head0_predict_fast_index_o(ib_head0_predict_fast_index_o),
-        .ib_head0_ras_data_o(ib_head0_ras_data_o),
-        .ib_head0_ras_ptr_o(ib_head0_ras_ptr_o),
-        .ib_head0_ras_count_o(ib_head0_ras_count_o),
+        .ib_head0_sid_o(ib_head0_sid_o),
+        .ib_head0_group_last_o(ib_head0_group_last_o),
         .ib_head1_pc_o(ib_head1_pc_o),
         .ib_head1_instr_o(ib_head1_instr_o),
         .ib_head1_error_o(ib_head1_error_o),
         .ib_head1_candidates_o(ib_head1_candidates_o),
         .ib_head1_predict_taken_o(ib_head1_predict_taken_o),
         .ib_head1_predict_target_o(ib_head1_predict_target_o),
-        .ib_head1_predict_token_o(ib_head1_predict_token_o),
-        .ib_head1_predict_provider_o(ib_head1_predict_provider_o),
-        .ib_head1_predict_alternate_o(ib_head1_predict_alternate_o),
-        .ib_head1_predict_index0_o(ib_head1_predict_index0_o),
-        .ib_head1_predict_index1_o(ib_head1_predict_index1_o),
-        .ib_head1_predict_index2_o(ib_head1_predict_index2_o),
-        .ib_head1_predict_index3_o(ib_head1_predict_index3_o),
-        .ib_head1_predict_tag0_o(ib_head1_predict_tag0_o),
-        .ib_head1_predict_tag1_o(ib_head1_predict_tag1_o),
-        .ib_head1_predict_tag2_o(ib_head1_predict_tag2_o),
-        .ib_head1_predict_tag3_o(ib_head1_predict_tag3_o),
-        .ib_head1_predict_base_index_o(ib_head1_predict_base_index_o),
-        .ib_head1_predict_fast_index_o(ib_head1_predict_fast_index_o),
-        .ib_head1_ras_data_o(ib_head1_ras_data_o),
-        .ib_head1_ras_ptr_o(ib_head1_ras_ptr_o),
-        .ib_head1_ras_count_o(ib_head1_ras_count_o),
+        .ib_head1_sid_o(ib_head1_sid_o),
+        .ib_head1_group_last_o(ib_head1_group_last_o),
         .ib_count_o(ib_count_o)
     );
     assign unused_w = ^{branch_redirect_tag_i, tage_valid_w, correction_cause_r,

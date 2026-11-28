@@ -7,6 +7,8 @@ module edrv32_cpu2_branch #(
     parameter ISSUE_WIDTH = 2,
     parameter [31:0] FPU_FORMAT = "NONE"
 ) (
+    input wire clk_i,
+    input wire rst_n_i,
     // Program-tag metadata follows execute acceptance through local operand waiting.
     input wire lsu_complete_device_i,
     // Frozen early return: data was captured locally by LSU before operand capture.
@@ -20,8 +22,35 @@ module edrv32_cpu2_branch #(
     input wire wb1_valid_i,
     input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] wb1_tag_i,
     input wire [31:0] wb1_data_i,
-    input wire clk_i,
-    input wire rst_n_i,
+    output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] snapshot_ex_sid_o,
+    input wire snapshot_ex_token_i,
+    input wire [3-1:0] snapshot_ex_provider_i,
+    input wire snapshot_ex_alternate_i,
+    input wire [9-1:0] snapshot_ex_index0_i,
+    input wire [9-1:0] snapshot_ex_index1_i,
+    input wire [9-1:0] snapshot_ex_index2_i,
+    input wire [9-1:0] snapshot_ex_index3_i,
+    input wire [10-1:0] snapshot_ex_tag0_i,
+    input wire [10-1:0] snapshot_ex_tag1_i,
+    input wire [10-1:0] snapshot_ex_tag2_i,
+    input wire [10-1:0] snapshot_ex_tag3_i,
+    input wire [12-1:0] snapshot_ex_base_index_i,
+    input wire [12-1:0] snapshot_ex_fast_index_i,
+    output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] snapshot_mem_sid_o,
+    input wire snapshot_mem_token_i,
+    input wire [3-1:0] snapshot_mem_provider_i,
+    input wire snapshot_mem_alternate_i,
+    input wire [9-1:0] snapshot_mem_index0_i,
+    input wire [9-1:0] snapshot_mem_index1_i,
+    input wire [9-1:0] snapshot_mem_index2_i,
+    input wire [9-1:0] snapshot_mem_index3_i,
+    input wire [10-1:0] snapshot_mem_tag0_i,
+    input wire [10-1:0] snapshot_mem_tag1_i,
+    input wire [10-1:0] snapshot_mem_tag2_i,
+    input wire [10-1:0] snapshot_mem_tag3_i,
+    input wire [12-1:0] snapshot_mem_base_index_i,
+    input wire [12-1:0] snapshot_mem_fast_index_i,
+    output reg [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] branch_redirect_sid_o,
     input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] age_head_i,
     input wire cancel_valid_i,
     input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] cancel_tag_i,
@@ -39,22 +68,7 @@ module edrv32_cpu2_branch #(
     input wire execute0_source2_wait_i,
     input wire execute0_predict_taken_i,
     input wire [32-1:0] execute0_predict_target_i,
-    input wire execute0_predict_token_i,
-    input wire [3-1:0] execute0_predict_provider_i,
-    input wire execute0_predict_alternate_i,
-    input wire [9-1:0] execute0_predict_index0_i,
-    input wire [9-1:0] execute0_predict_index1_i,
-    input wire [9-1:0] execute0_predict_index2_i,
-    input wire [9-1:0] execute0_predict_index3_i,
-    input wire [10-1:0] execute0_predict_tag0_i,
-    input wire [10-1:0] execute0_predict_tag1_i,
-    input wire [10-1:0] execute0_predict_tag2_i,
-    input wire [10-1:0] execute0_predict_tag3_i,
-    input wire [12-1:0] execute0_predict_base_index_i,
-    input wire [12-1:0] execute0_predict_fast_index_i,
-    input wire [(128*ISSUE_WIDTH)-1:0] execute0_ras_data_i,
-    input wire [(ISSUE_WIDTH+1)-1:0] execute0_ras_ptr_i,
-    input wire [(ISSUE_WIDTH+2)-1:0] execute0_ras_count_i,
+    input wire [SID-1:0] execute0_sid_i,
     output wire execute0_ready_o,
     input wire execute1_valid_i,
     input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] execute1_tag_i,
@@ -70,22 +84,7 @@ module edrv32_cpu2_branch #(
     input wire execute1_source2_wait_i,
     input wire execute1_predict_taken_i,
     input wire [32-1:0] execute1_predict_target_i,
-    input wire execute1_predict_token_i,
-    input wire [3-1:0] execute1_predict_provider_i,
-    input wire execute1_predict_alternate_i,
-    input wire [9-1:0] execute1_predict_index0_i,
-    input wire [9-1:0] execute1_predict_index1_i,
-    input wire [9-1:0] execute1_predict_index2_i,
-    input wire [9-1:0] execute1_predict_index3_i,
-    input wire [10-1:0] execute1_predict_tag0_i,
-    input wire [10-1:0] execute1_predict_tag1_i,
-    input wire [10-1:0] execute1_predict_tag2_i,
-    input wire [10-1:0] execute1_predict_tag3_i,
-    input wire [12-1:0] execute1_predict_base_index_i,
-    input wire [12-1:0] execute1_predict_fast_index_i,
-    input wire [(128*ISSUE_WIDTH)-1:0] execute1_ras_data_i,
-    input wire [(ISSUE_WIDTH+1)-1:0] execute1_ras_ptr_i,
-    input wire [(ISSUE_WIDTH+2)-1:0] execute1_ras_count_i,
+    input wire [SID-1:0] execute1_sid_i,
     output wire execute1_ready_o,
     input wire alu0_complete_valid_i,
     input wire alu0_complete_ready_i,
@@ -170,9 +169,6 @@ module edrv32_cpu2_branch #(
     output reg branch_redirect_valid_o,
     output reg [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] branch_redirect_tag_o,
     output reg [32-1:0] branch_redirect_pc_o,
-    output reg [(128*ISSUE_WIDTH)-1:0] branch_redirect_ras_data_o,
-    output reg [(ISSUE_WIDTH+1)-1:0] branch_redirect_ras_ptr_o,
-    output reg [(ISSUE_WIDTH+2)-1:0] branch_redirect_ras_count_o,
     output reg branch_redirect_ras_pop_o,
     output reg branch_redirect_ras_push_o,
     output reg [32-1:0] branch_redirect_link_o,
@@ -184,6 +180,7 @@ module edrv32_cpu2_branch #(
 );
     localparam T = (ISSUE_WIDTH == 2 || FPU_FORMAT == "FD") ? 4 : 3;
     localparam B = FPU_FORMAT=="FD" ? 64 : 32;
+    localparam SID = (ISSUE_WIDTH == 2 || FPU_FORMAT == "FD") ? 6 : 5;
     localparam N = 2**T;
     reg ex_predict_train_token_r;
     assign ex_predict_train_token_o = (ISSUE_WIDTH == 2) ? ex_predict_train_token_r : 1'b0;
@@ -268,22 +265,7 @@ module edrv32_cpu2_branch #(
     wire meta_late_w [0:N-1];
     wire meta_predict_taken_w [0:N-1];
     wire [32-1:0] meta_predict_target_w [0:N-1];
-    wire meta_predict_token_w [0:N-1];
-    wire [3-1:0] meta_predict_provider_w [0:N-1];
-    wire meta_predict_alternate_w [0:N-1];
-    wire [9-1:0] meta_predict_index0_w [0:N-1];
-    wire [9-1:0] meta_predict_index1_w [0:N-1];
-    wire [9-1:0] meta_predict_index2_w [0:N-1];
-    wire [9-1:0] meta_predict_index3_w [0:N-1];
-    wire [10-1:0] meta_predict_tag0_w [0:N-1];
-    wire [10-1:0] meta_predict_tag1_w [0:N-1];
-    wire [10-1:0] meta_predict_tag2_w [0:N-1];
-    wire [10-1:0] meta_predict_tag3_w [0:N-1];
-    wire [12-1:0] meta_predict_base_index_w [0:N-1];
-    wire [12-1:0] meta_predict_fast_index_w [0:N-1];
-    wire [(128*ISSUE_WIDTH)-1:0] meta_ras_data_w [0:N-1];
-    wire [(ISSUE_WIDTH+1)-1:0] meta_ras_ptr_w [0:N-1];
-    wire [(ISSUE_WIDTH+2)-1:0] meta_ras_count_w [0:N-1];
+    wire [SID-1:0] meta_sid_w [0:N-1];
     wire meta_seen_w [0:N-1];
     wire [32-1:0] meta_resolved_target_w [0:N-1];
     wire [32-1:0] meta_resolved_next_w [0:N-1];
@@ -367,102 +349,12 @@ module edrv32_cpu2_branch #(
                 execute0_predict_target_i :
                 (execute1_valid_i && execute1_ready_o && (execute1_tag_i == ENTRY)) ?
                 execute1_predict_target_i : predict_target_r;
-            reg predict_token_r;
-            assign meta_predict_token_w[entry] =
+            reg [SID-1:0] sid_r;
+            assign meta_sid_w[entry] =
                 (execute0_valid_i && execute0_ready_o && (execute0_tag_i == ENTRY)) ?
-                execute0_predict_token_i :
+                execute0_sid_i :
                 (execute1_valid_i && execute1_ready_o && (execute1_tag_i == ENTRY)) ?
-                execute1_predict_token_i : predict_token_r;
-            reg [3-1:0] predict_provider_r;
-            assign meta_predict_provider_w[entry] =
-                (execute0_valid_i && execute0_ready_o && (execute0_tag_i == ENTRY)) ?
-                execute0_predict_provider_i :
-                (execute1_valid_i && execute1_ready_o && (execute1_tag_i == ENTRY)) ?
-                execute1_predict_provider_i : predict_provider_r;
-            reg predict_alternate_r;
-            assign meta_predict_alternate_w[entry] =
-                (execute0_valid_i && execute0_ready_o && (execute0_tag_i == ENTRY)) ?
-                execute0_predict_alternate_i :
-                (execute1_valid_i && execute1_ready_o && (execute1_tag_i == ENTRY)) ?
-                execute1_predict_alternate_i : predict_alternate_r;
-            reg [9-1:0] predict_index0_r;
-            assign meta_predict_index0_w[entry] =
-                (execute0_valid_i && execute0_ready_o && (execute0_tag_i == ENTRY)) ?
-                execute0_predict_index0_i :
-                (execute1_valid_i && execute1_ready_o && (execute1_tag_i == ENTRY)) ?
-                execute1_predict_index0_i : predict_index0_r;
-            reg [9-1:0] predict_index1_r;
-            assign meta_predict_index1_w[entry] =
-                (execute0_valid_i && execute0_ready_o && (execute0_tag_i == ENTRY)) ?
-                execute0_predict_index1_i :
-                (execute1_valid_i && execute1_ready_o && (execute1_tag_i == ENTRY)) ?
-                execute1_predict_index1_i : predict_index1_r;
-            reg [9-1:0] predict_index2_r;
-            assign meta_predict_index2_w[entry] =
-                (execute0_valid_i && execute0_ready_o && (execute0_tag_i == ENTRY)) ?
-                execute0_predict_index2_i :
-                (execute1_valid_i && execute1_ready_o && (execute1_tag_i == ENTRY)) ?
-                execute1_predict_index2_i : predict_index2_r;
-            reg [9-1:0] predict_index3_r;
-            assign meta_predict_index3_w[entry] =
-                (execute0_valid_i && execute0_ready_o && (execute0_tag_i == ENTRY)) ?
-                execute0_predict_index3_i :
-                (execute1_valid_i && execute1_ready_o && (execute1_tag_i == ENTRY)) ?
-                execute1_predict_index3_i : predict_index3_r;
-            reg [10-1:0] predict_tag0_r;
-            assign meta_predict_tag0_w[entry] =
-                (execute0_valid_i && execute0_ready_o && (execute0_tag_i == ENTRY)) ?
-                execute0_predict_tag0_i :
-                (execute1_valid_i && execute1_ready_o && (execute1_tag_i == ENTRY)) ?
-                execute1_predict_tag0_i : predict_tag0_r;
-            reg [10-1:0] predict_tag1_r;
-            assign meta_predict_tag1_w[entry] =
-                (execute0_valid_i && execute0_ready_o && (execute0_tag_i == ENTRY)) ?
-                execute0_predict_tag1_i :
-                (execute1_valid_i && execute1_ready_o && (execute1_tag_i == ENTRY)) ?
-                execute1_predict_tag1_i : predict_tag1_r;
-            reg [10-1:0] predict_tag2_r;
-            assign meta_predict_tag2_w[entry] =
-                (execute0_valid_i && execute0_ready_o && (execute0_tag_i == ENTRY)) ?
-                execute0_predict_tag2_i :
-                (execute1_valid_i && execute1_ready_o && (execute1_tag_i == ENTRY)) ?
-                execute1_predict_tag2_i : predict_tag2_r;
-            reg [10-1:0] predict_tag3_r;
-            assign meta_predict_tag3_w[entry] =
-                (execute0_valid_i && execute0_ready_o && (execute0_tag_i == ENTRY)) ?
-                execute0_predict_tag3_i :
-                (execute1_valid_i && execute1_ready_o && (execute1_tag_i == ENTRY)) ?
-                execute1_predict_tag3_i : predict_tag3_r;
-            reg [12-1:0] predict_base_index_r;
-            assign meta_predict_base_index_w[entry] =
-                (execute0_valid_i && execute0_ready_o && (execute0_tag_i == ENTRY)) ?
-                execute0_predict_base_index_i :
-                (execute1_valid_i && execute1_ready_o && (execute1_tag_i == ENTRY)) ?
-                execute1_predict_base_index_i : predict_base_index_r;
-            reg [12-1:0] predict_fast_index_r;
-            assign meta_predict_fast_index_w[entry] =
-                (execute0_valid_i && execute0_ready_o && (execute0_tag_i == ENTRY)) ?
-                execute0_predict_fast_index_i :
-                (execute1_valid_i && execute1_ready_o && (execute1_tag_i == ENTRY)) ?
-                execute1_predict_fast_index_i : predict_fast_index_r;
-            reg [(128*ISSUE_WIDTH)-1:0] ras_data_r;
-            assign meta_ras_data_w[entry] =
-                (execute0_valid_i && execute0_ready_o && (execute0_tag_i == ENTRY)) ?
-                execute0_ras_data_i :
-                (execute1_valid_i && execute1_ready_o && (execute1_tag_i == ENTRY)) ?
-                execute1_ras_data_i : ras_data_r;
-            reg [(ISSUE_WIDTH+1)-1:0] ras_ptr_r;
-            assign meta_ras_ptr_w[entry] =
-                (execute0_valid_i && execute0_ready_o && (execute0_tag_i == ENTRY)) ?
-                execute0_ras_ptr_i :
-                (execute1_valid_i && execute1_ready_o && (execute1_tag_i == ENTRY)) ?
-                execute1_ras_ptr_i : ras_ptr_r;
-            reg [(ISSUE_WIDTH+2)-1:0] ras_count_r;
-            assign meta_ras_count_w[entry] =
-                (execute0_valid_i && execute0_ready_o && (execute0_tag_i == ENTRY)) ?
-                execute0_ras_count_i :
-                (execute1_valid_i && execute1_ready_o && (execute1_tag_i == ENTRY)) ?
-                execute1_ras_count_i : ras_count_r;
+                execute1_sid_i : sid_r;
             reg [32-1:0] resolved_target_r;
             assign meta_resolved_target_w[entry] = resolved_target_r;
             reg [32-1:0] resolved_next_r;
@@ -507,22 +399,7 @@ module edrv32_cpu2_branch #(
                     late_r <= execute0_late_i;
                     predict_taken_r <= execute0_predict_taken_i;
                     predict_target_r <= execute0_predict_target_i;
-                    predict_token_r <= execute0_predict_token_i;
-                    predict_provider_r <= execute0_predict_provider_i;
-                    predict_alternate_r <= execute0_predict_alternate_i;
-                    predict_index0_r <= execute0_predict_index0_i;
-                    predict_index1_r <= execute0_predict_index1_i;
-                    predict_index2_r <= execute0_predict_index2_i;
-                    predict_index3_r <= execute0_predict_index3_i;
-                    predict_tag0_r <= execute0_predict_tag0_i;
-                    predict_tag1_r <= execute0_predict_tag1_i;
-                    predict_tag2_r <= execute0_predict_tag2_i;
-                    predict_tag3_r <= execute0_predict_tag3_i;
-                    predict_base_index_r <= execute0_predict_base_index_i;
-                    predict_fast_index_r <= execute0_predict_fast_index_i;
-                    ras_data_r <= execute0_ras_data_i;
-                    ras_ptr_r <= execute0_ras_ptr_i;
-                    ras_count_r <= execute0_ras_count_i;
+                    sid_r <= execute0_sid_i;
                 end else if (execute1_valid_i && execute1_ready_o &&
                     (execute1_tag_i == ENTRY)) begin
                     pc_r <= execute1_pc_i;
@@ -532,22 +409,7 @@ module edrv32_cpu2_branch #(
                     late_r <= execute1_late_i;
                     predict_taken_r <= execute1_predict_taken_i;
                     predict_target_r <= execute1_predict_target_i;
-                    predict_token_r <= execute1_predict_token_i;
-                    predict_provider_r <= execute1_predict_provider_i;
-                    predict_alternate_r <= execute1_predict_alternate_i;
-                    predict_index0_r <= execute1_predict_index0_i;
-                    predict_index1_r <= execute1_predict_index1_i;
-                    predict_index2_r <= execute1_predict_index2_i;
-                    predict_index3_r <= execute1_predict_index3_i;
-                    predict_tag0_r <= execute1_predict_tag0_i;
-                    predict_tag1_r <= execute1_predict_tag1_i;
-                    predict_tag2_r <= execute1_predict_tag2_i;
-                    predict_tag3_r <= execute1_predict_tag3_i;
-                    predict_base_index_r <= execute1_predict_base_index_i;
-                    predict_fast_index_r <= execute1_predict_fast_index_i;
-                    ras_data_r <= execute1_ras_data_i;
-                    ras_ptr_r <= execute1_ras_ptr_i;
-                    ras_count_r <= execute1_ras_count_i;
+                    sid_r <= execute1_sid_i;
                 end
             end
         end
@@ -1490,27 +1352,27 @@ module edrv32_cpu2_branch #(
             ex_predict_train_taken_o <= ex_taken_w;
             ex_predict_train_target_o <= ex_target_w;
             ex_predict_train_type_o <= ex_type_w;
-            ex_predict_train_token_r <= (ISSUE_WIDTH == 2) ? meta_predict_token_w[ex_tag_w] : 1'b0;
+            ex_predict_train_token_r <= (ISSUE_WIDTH == 2) ? snapshot_ex_token_i : 1'b0;
             ex_predict_train_provider_r <=
-                (ISSUE_WIDTH == 2) ? meta_predict_provider_w[ex_tag_w] : 3'd0;
+                (ISSUE_WIDTH == 2) ? snapshot_ex_provider_i : 3'd0;
             ex_predict_train_alternate_r <=
-                (ISSUE_WIDTH == 2) ? meta_predict_alternate_w[ex_tag_w] : 1'b0;
+                (ISSUE_WIDTH == 2) ? snapshot_ex_alternate_i : 1'b0;
             ex_predict_train_prediction_r <= meta_predict_taken_w[ex_tag_w];
             ex_predict_train_index0_r <=
-                (ISSUE_WIDTH == 2) ? meta_predict_index0_w[ex_tag_w] : 9'd0;
+                (ISSUE_WIDTH == 2) ? snapshot_ex_index0_i : 9'd0;
             ex_predict_train_index1_r <=
-                (ISSUE_WIDTH == 2) ? meta_predict_index1_w[ex_tag_w] : 9'd0;
+                (ISSUE_WIDTH == 2) ? snapshot_ex_index1_i : 9'd0;
             ex_predict_train_index2_r <=
-                (ISSUE_WIDTH == 2) ? meta_predict_index2_w[ex_tag_w] : 9'd0;
+                (ISSUE_WIDTH == 2) ? snapshot_ex_index2_i : 9'd0;
             ex_predict_train_index3_r <=
-                (ISSUE_WIDTH == 2) ? meta_predict_index3_w[ex_tag_w] : 9'd0;
-            ex_predict_train_tag0_r <= (ISSUE_WIDTH == 2) ? meta_predict_tag0_w[ex_tag_w] : 10'd0;
-            ex_predict_train_tag1_r <= (ISSUE_WIDTH == 2) ? meta_predict_tag1_w[ex_tag_w] : 10'd0;
-            ex_predict_train_tag2_r <= (ISSUE_WIDTH == 2) ? meta_predict_tag2_w[ex_tag_w] : 10'd0;
-            ex_predict_train_tag3_r <= (ISSUE_WIDTH == 2) ? meta_predict_tag3_w[ex_tag_w] : 10'd0;
+                (ISSUE_WIDTH == 2) ? snapshot_ex_index3_i : 9'd0;
+            ex_predict_train_tag0_r <= (ISSUE_WIDTH == 2) ? snapshot_ex_tag0_i : 10'd0;
+            ex_predict_train_tag1_r <= (ISSUE_WIDTH == 2) ? snapshot_ex_tag1_i : 10'd0;
+            ex_predict_train_tag2_r <= (ISSUE_WIDTH == 2) ? snapshot_ex_tag2_i : 10'd0;
+            ex_predict_train_tag3_r <= (ISSUE_WIDTH == 2) ? snapshot_ex_tag3_i : 10'd0;
             ex_predict_train_base_index_r <=
-                (ISSUE_WIDTH == 2) ? meta_predict_base_index_w[ex_tag_w] : 12'd0;
-            ex_predict_train_fast_index_o <= meta_predict_fast_index_w[ex_tag_w];
+                (ISSUE_WIDTH == 2) ? snapshot_ex_base_index_i : 12'd0;
+            ex_predict_train_fast_index_o <= snapshot_ex_fast_index_i;
         end
         if (mem_resolve_w) begin
             mem_predict_train_tag_r <= mem_tag_w;
@@ -1519,27 +1381,27 @@ module edrv32_cpu2_branch #(
             mem_predict_train_target_r <= mem_target_w;
             mem_predict_train_type_r <= mem_type_w;
             mem_predict_train_token_r <=
-                (ISSUE_WIDTH == 2) ? meta_predict_token_w[mem_tag_w] : 1'b0;
+                (ISSUE_WIDTH == 2) ? snapshot_mem_token_i : 1'b0;
             mem_predict_train_provider_r <=
-                (ISSUE_WIDTH == 2) ? meta_predict_provider_w[mem_tag_w] : 3'd0;
+                (ISSUE_WIDTH == 2) ? snapshot_mem_provider_i : 3'd0;
             mem_predict_train_alternate_r <=
-                (ISSUE_WIDTH == 2) ? meta_predict_alternate_w[mem_tag_w] : 1'b0;
+                (ISSUE_WIDTH == 2) ? snapshot_mem_alternate_i : 1'b0;
             mem_predict_train_prediction_r <= meta_predict_taken_w[mem_tag_w];
             mem_predict_train_index0_r <=
-                (ISSUE_WIDTH == 2) ? meta_predict_index0_w[mem_tag_w] : 9'd0;
+                (ISSUE_WIDTH == 2) ? snapshot_mem_index0_i : 9'd0;
             mem_predict_train_index1_r <=
-                (ISSUE_WIDTH == 2) ? meta_predict_index1_w[mem_tag_w] : 9'd0;
+                (ISSUE_WIDTH == 2) ? snapshot_mem_index1_i : 9'd0;
             mem_predict_train_index2_r <=
-                (ISSUE_WIDTH == 2) ? meta_predict_index2_w[mem_tag_w] : 9'd0;
+                (ISSUE_WIDTH == 2) ? snapshot_mem_index2_i : 9'd0;
             mem_predict_train_index3_r <=
-                (ISSUE_WIDTH == 2) ? meta_predict_index3_w[mem_tag_w] : 9'd0;
-            mem_predict_train_tag0_r <= (ISSUE_WIDTH == 2) ? meta_predict_tag0_w[mem_tag_w] : 10'd0;
-            mem_predict_train_tag1_r <= (ISSUE_WIDTH == 2) ? meta_predict_tag1_w[mem_tag_w] : 10'd0;
-            mem_predict_train_tag2_r <= (ISSUE_WIDTH == 2) ? meta_predict_tag2_w[mem_tag_w] : 10'd0;
-            mem_predict_train_tag3_r <= (ISSUE_WIDTH == 2) ? meta_predict_tag3_w[mem_tag_w] : 10'd0;
+                (ISSUE_WIDTH == 2) ? snapshot_mem_index3_i : 9'd0;
+            mem_predict_train_tag0_r <= (ISSUE_WIDTH == 2) ? snapshot_mem_tag0_i : 10'd0;
+            mem_predict_train_tag1_r <= (ISSUE_WIDTH == 2) ? snapshot_mem_tag1_i : 10'd0;
+            mem_predict_train_tag2_r <= (ISSUE_WIDTH == 2) ? snapshot_mem_tag2_i : 10'd0;
+            mem_predict_train_tag3_r <= (ISSUE_WIDTH == 2) ? snapshot_mem_tag3_i : 10'd0;
             mem_predict_train_base_index_r <=
-                (ISSUE_WIDTH == 2) ? meta_predict_base_index_w[mem_tag_w] : 12'd0;
-            mem_predict_train_fast_index_r <= meta_predict_fast_index_w[mem_tag_w];
+                (ISSUE_WIDTH == 2) ? snapshot_mem_base_index_i : 12'd0;
+            mem_predict_train_fast_index_r <= snapshot_mem_fast_index_i;
         end
         if (ex_mispredict_w || mem_mispredict_w) begin
             trace_branch_pc_o <= redirect_mem_w ? mem_pc_w : ex_pc_w;
@@ -1548,10 +1410,8 @@ module edrv32_cpu2_branch #(
                 (meta_predict_taken_w[mem_tag_w] != mem_taken_w ? 2'd1 : 2'd2) :
                 (meta_predict_taken_w[ex_tag_w] != ex_taken_w ? 2'd1 : 2'd2);
             branch_redirect_tag_o <= redirect_tag_w;
+            branch_redirect_sid_o <= meta_sid_w[redirect_tag_w];
             branch_redirect_pc_o <= redirect_mem_w ? mem_next_w : ex_next_w;
-            branch_redirect_ras_data_o <= meta_ras_data_w[redirect_tag_w];
-            branch_redirect_ras_ptr_o <= meta_ras_ptr_w[redirect_tag_w];
-            branch_redirect_ras_count_o <= meta_ras_count_w[redirect_tag_w];
             branch_redirect_ras_pop_o <= redirect_mem_w ? mem_pop_w : ex_pop_w;
             branch_redirect_ras_push_o <= redirect_mem_w ? mem_push_w : ex_push_w;
             branch_redirect_link_o <= redirect_mem_w ? mem_link_w : ex_link_w;
@@ -1585,22 +1445,7 @@ module edrv32_cpu2_branch #(
         execute0_source2_wait_i,
         execute0_predict_taken_i,
         execute0_predict_target_i,
-        execute0_predict_token_i,
-        execute0_predict_provider_i,
-        execute0_predict_alternate_i,
-        execute0_predict_index0_i,
-        execute0_predict_index1_i,
-        execute0_predict_index2_i,
-        execute0_predict_index3_i,
-        execute0_predict_tag0_i,
-        execute0_predict_tag1_i,
-        execute0_predict_tag2_i,
-        execute0_predict_tag3_i,
-        execute0_predict_base_index_i,
-        execute0_predict_fast_index_i,
-        execute0_ras_data_i,
-        execute0_ras_ptr_i,
-        execute0_ras_count_i,
+        execute0_sid_i,
         execute1_valid_i,
         execute1_tag_i,
         execute1_pc_i,
@@ -1615,22 +1460,7 @@ module edrv32_cpu2_branch #(
         execute1_source2_wait_i,
         execute1_predict_taken_i,
         execute1_predict_target_i,
-        execute1_predict_token_i,
-        execute1_predict_provider_i,
-        execute1_predict_alternate_i,
-        execute1_predict_index0_i,
-        execute1_predict_index1_i,
-        execute1_predict_index2_i,
-        execute1_predict_index3_i,
-        execute1_predict_tag0_i,
-        execute1_predict_tag1_i,
-        execute1_predict_tag2_i,
-        execute1_predict_tag3_i,
-        execute1_predict_base_index_i,
-        execute1_predict_fast_index_i,
-        execute1_ras_data_i,
-        execute1_ras_ptr_i,
-        execute1_ras_count_i,
+        execute1_sid_i,
         alu0_complete_valid_i,
         alu0_complete_ready_i,
         alu0_complete_tag_i,
@@ -1715,4 +1545,6 @@ module edrv32_cpu2_branch #(
         compare1_cause_w,
         compare1_tval_w};
     /* verilator lint_on UNUSEDSIGNAL */
+    assign snapshot_ex_sid_o = meta_sid_w[ex_tag_w];
+    assign snapshot_mem_sid_o = meta_sid_w[mem_tag_w];
 endmodule

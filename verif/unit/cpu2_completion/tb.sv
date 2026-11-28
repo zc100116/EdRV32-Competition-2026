@@ -4,6 +4,7 @@
 // Public-interface CV09/CV10 checks for all six fixed configurations.
 module check_completion #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE")
     (output reg finished);
+    localparam SID = ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5;
     localparam N = ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 16 : 8;
     localparam T = ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3;
     localparam B = FPU_FORMAT == "FD" ? 64 : 32;
@@ -180,7 +181,22 @@ module check_completion #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="
     reg [31:0] lsu_complete_mem_addr_i;
     reg [63:0] lsu_complete_mem_data_i;
     reg [7:0] lsu_complete_mem_mask_i;
+    wire [1:0] unused_snapshot_retire_group_count_o;
+    wire unused_snapshot_cancel_valid_o;
+    wire unused_snapshot_cancel_all_o;
+    wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 5 : 4)-1:0] unused_snapshot_cancel_gid_o;
+    wire unused_snapshot_cancel_keep_group_o;
     edrv32_cpu2_completion #(.ISSUE_WIDTH(ISSUE_WIDTH), .FPU_FORMAT(FPU_FORMAT)) dut (
+        .allocate0_sid_i('0),
+        .allocate0_group_last_i(1'b1),
+        .allocate1_sid_i('0),
+        .allocate1_group_last_i(1'b1),
+        .branch_redirect_sid_i('0),
+        .snapshot_retire_group_count_o(unused_snapshot_retire_group_count_o),
+        .snapshot_cancel_valid_o(unused_snapshot_cancel_valid_o),
+        .snapshot_cancel_all_o(unused_snapshot_cancel_all_o),
+        .snapshot_cancel_gid_o(unused_snapshot_cancel_gid_o),
+        .snapshot_cancel_keep_group_o(unused_snapshot_cancel_keep_group_o),
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
         .allocate_valid_i(allocate_valid_i),
@@ -500,7 +516,7 @@ module check_completion #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="
                     candidate=(model_tail+scan)%N;
                     model_valid[candidate]=1; model_done[candidate]=0;
                     model_pc[candidate]=32'h8000+32'(serial+scan)*4;
-                    model_data[candidate]=B'(32'h20000+32'(serial+scan));
+                    model_data[candidate]=B'(32'(32'h20000+32'(serial+scan)));
                     model_dest[candidate]=(scan==0) ? allocate0_dest_i:allocate1_dest_i;
                 end
                 serial=serial+added; model_tail=(model_tail+added)%N;
@@ -707,7 +723,7 @@ module check_completion #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="
             old_head=(q+1)%N;
             allocate_one(old_head,1);
             alu0_complete_valid_i=1; alu0_complete_tag_i=T'(old_head);
-            alu0_complete_data_i=B'(q+100); tick(); alu0_complete_valid_i=0;
+            alu0_complete_data_i=B'(32'(q+100)); tick(); alu0_complete_valid_i=0;
             check(head0_valid_o && head0_done_o && head0_tag_o==T'(old_head),"wrapped head");
             retire_count_i=1; tick(); retire_count_i=0;
         end
@@ -767,31 +783,31 @@ module check_completion #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="
             allocate_one(q%N,1);
             case(q%9)
                 0: begin alu0_complete_valid_i=1; alu0_complete_tag_i=T'(q%N);
-                    alu0_complete_data_i=B'(q+1); end
+                    alu0_complete_data_i=B'(32'(q+1)); end
                 1: begin mul_complete_valid_i=1; mul_complete_tag_i=T'(q%N);
-                    mul_complete_data_i=B'(q+1); end
+                    mul_complete_data_i=B'(32'(q+1)); end
                 2: begin branch_complete_valid_i=1; branch_complete_tag_i=T'(q%N);
-                    branch_complete_data_i=B'(q+1); branch_complete_next_pc_i=32'h8888; end
+                    branch_complete_data_i=B'(32'(q+1)); branch_complete_next_pc_i=32'h8888; end
                 3: begin div_complete_valid_i=1; div_complete_tag_i=T'(q%N);
-                    div_complete_data_i=B'(q+1); end
+                    div_complete_data_i=B'(32'(q+1)); end
                 4: begin csr_complete_valid_i=1; csr_complete_tag_i=T'(q%N);
-                    csr_complete_data_i=B'(q+1); end
+                    csr_complete_data_i=B'(32'(q+1)); end
                 5: begin lsu_complete_valid_i=1; lsu_complete_tag_i=T'(q%N);
-                    lsu_complete_device_i=0; lsu_complete_data_i=B'(q+1); end
+                    lsu_complete_device_i=0; lsu_complete_data_i=B'(32'(q+1)); end
                 6: begin decode_complete_valid_i=1; decode_complete_tag_i=T'(q%N);
                     decode_complete_exception_i=1; decode_complete_cause_i=2;
                     decode_complete_tval_i=32'hbad; end
                 7: begin
                     if(FPU_FORMAT!="NONE") begin fp_resp_valid_i=1; fp_resp_tag_i=T'(q%N);
-                        fp_resp_data_i=B'(q+1); fp_resp_int_dest_i=1; fp_resp_flags_i=1; end
+                        fp_resp_data_i=B'(32'(q+1)); fp_resp_int_dest_i=1; fp_resp_flags_i=1; end
                     else begin alu0_complete_valid_i=1; alu0_complete_tag_i=T'(q%N);
-                        alu0_complete_data_i=B'(q+1); end
+                        alu0_complete_data_i=B'(32'(q+1)); end
                 end
                 8: begin
                     if(ISSUE_WIDTH==2) begin alu1_complete_valid_i=1; alu1_complete_tag_i=T'(q%N);
-                        alu1_complete_data_i=B'(q+1); end
+                        alu1_complete_data_i=B'(32'(q+1)); end
                     else begin alu0_complete_valid_i=1; alu0_complete_tag_i=T'(q%N);
-                        alu0_complete_data_i=B'(q+1); end
+                        alu0_complete_data_i=B'(32'(q+1)); end
                 end
             endcase
             tick();
@@ -801,7 +817,7 @@ module check_completion #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="
             check(head0_done_o && head0_tag_o==T'(q%N),"all completion sources");
             if(q%9==6) check(head0_exception_o && head0_cause_o==2 && head0_tval_o==32'hbad,
                 "decode exception completion payload");
-            else check(head0_data_o==B'(q+1),"completion source payload");
+            else check(head0_data_o==B'(32'(q+1)),"completion source payload");
             if(q%9==2) check(head0_next_pc_o==32'h8888,"actual next PC storage");
             retire_count_i=1; tick(); retire_count_i=0;
         end

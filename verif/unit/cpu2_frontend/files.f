@@ -12,3 +12,5 @@ tb.sv
 ../../../rtl/tech/edrv32_ram_cpu2_tage_train.v
 ../../../rtl/tech/edrv32_ram_cpu2_base.v
 ../../../rtl/tech/edrv32_ram_cpu2_base_train.v
+../../../rtl/cpu2/edrv32_cpu2_snapshot.v
+../../../rtl/tech/edrv32_ram_cpu2_rf.v

@@ -40,9 +40,6 @@ module edrv32_cpu2_fetch #(
     context0_predict_tag3_i,
     context0_predict_base_index_i,
     context0_predict_fast_index_i,
-    context0_ras_data_i,
-    context0_ras_ptr_i,
-    context0_ras_count_i,
     context1_pc_i,
     context1_predict_taken_i,
     context1_predict_target_i,
@@ -59,9 +56,6 @@ module edrv32_cpu2_fetch #(
     context1_predict_tag3_i,
     context1_predict_base_index_i,
     context1_predict_fast_index_i,
-    context1_ras_data_i,
-    context1_ras_ptr_i,
-    context1_ras_count_i,
     lvt_i,
     wb0_valid_i,
     wb0_rd_i,
@@ -93,9 +87,6 @@ module edrv32_cpu2_fetch #(
     fetch_push0_predict_tag3_o,
     fetch_push0_predict_base_index_o,
     fetch_push0_predict_fast_index_o,
-    fetch_push0_ras_data_o,
-    fetch_push0_ras_ptr_o,
-    fetch_push0_ras_count_o,
     fetch_push1_pc_o,
     fetch_push1_instr_o,
     fetch_push1_error_o,
@@ -114,14 +105,8 @@ module edrv32_cpu2_fetch #(
     fetch_push1_predict_tag2_o,
     fetch_push1_predict_tag3_o,
     fetch_push1_predict_base_index_o,
-    fetch_push1_predict_fast_index_o,
-    fetch_push1_ras_data_o,
-    fetch_push1_ras_ptr_o,
-    fetch_push1_ras_count_o
+    fetch_push1_predict_fast_index_o
 );
-    localparam RAS_BITS = (ISSUE_WIDTH == 2) ? 256 : 128;
-    localparam RAS_PTR_BITS = (ISSUE_WIDTH == 2) ? 3 : 2;
-    localparam RAS_COUNT_BITS = RAS_PTR_BITS+1;
     input wire clk_i;
     input wire rst_n_i;
 
@@ -171,9 +156,6 @@ module edrv32_cpu2_fetch #(
     input wire [10-1:0] context0_predict_tag3_i;
     input wire [12-1:0] context0_predict_base_index_i;
     input wire [12-1:0] context0_predict_fast_index_i;
-    input wire [RAS_BITS-1:0] context0_ras_data_i;
-    input wire [RAS_PTR_BITS-1:0] context0_ras_ptr_i;
-    input wire [RAS_COUNT_BITS-1:0] context0_ras_count_i;
     input wire [32-1:0] context1_pc_i;
     input wire context1_predict_taken_i;
     input wire [32-1:0] context1_predict_target_i;
@@ -190,9 +172,6 @@ module edrv32_cpu2_fetch #(
     input wire [10-1:0] context1_predict_tag3_i;
     input wire [12-1:0] context1_predict_base_index_i;
     input wire [12-1:0] context1_predict_fast_index_i;
-    input wire [RAS_BITS-1:0] context1_ras_data_i;
-    input wire [RAS_PTR_BITS-1:0] context1_ras_ptr_i;
-    input wire [RAS_COUNT_BITS-1:0] context1_ras_count_i;
     input wire [31:1] lvt_i;
     input wire wb0_valid_i;
     input wire [5-1:0] wb0_rd_i;
@@ -224,9 +203,6 @@ module edrv32_cpu2_fetch #(
     output wire [10-1:0] fetch_push0_predict_tag3_o;
     output wire [12-1:0] fetch_push0_predict_base_index_o;
     output wire [12-1:0] fetch_push0_predict_fast_index_o;
-    output wire [RAS_BITS-1:0] fetch_push0_ras_data_o;
-    output wire [RAS_PTR_BITS-1:0] fetch_push0_ras_ptr_o;
-    output wire [RAS_COUNT_BITS-1:0] fetch_push0_ras_count_o;
     output wire [32-1:0] fetch_push1_pc_o;
     output wire [32-1:0] fetch_push1_instr_o;
     output wire fetch_push1_error_o;
@@ -246,9 +222,6 @@ module edrv32_cpu2_fetch #(
     output wire [10-1:0] fetch_push1_predict_tag3_o;
     output wire [12-1:0] fetch_push1_predict_base_index_o;
     output wire [12-1:0] fetch_push1_predict_fast_index_o;
-    output wire [RAS_BITS-1:0] fetch_push1_ras_data_o;
-    output wire [RAS_PTR_BITS-1:0] fetch_push1_ras_ptr_o;
-    output wire [RAS_COUNT_BITS-1:0] fetch_push1_ras_count_o;
 
     wire [63:0] selected_instr_w;
     wire [9:0] selected_candidates_w;
@@ -383,9 +356,6 @@ module edrv32_cpu2_fetch #(
         context0_predict_base_index_i;
     assign fetch_push0_predict_fast_index_o = context_skip0_i ? context1_predict_fast_index_i :
         context0_predict_fast_index_i;
-    assign fetch_push0_ras_data_o = context_skip0_i ? context1_ras_data_i : context0_ras_data_i;
-    assign fetch_push0_ras_ptr_o = context_skip0_i ? context1_ras_ptr_i : context0_ras_ptr_i;
-    assign fetch_push0_ras_count_o = context_skip0_i ? context1_ras_count_i : context0_ras_count_i;
     assign fetch_push1_pc_o = context1_pc_i;
     assign fetch_push1_instr_o = selected_instr_w[32 +: 32];
     assign fetch_push1_error_o = selected_error_w[1];
@@ -405,9 +375,6 @@ module edrv32_cpu2_fetch #(
     assign fetch_push1_predict_tag3_o = context1_predict_tag3_i;
     assign fetch_push1_predict_base_index_o = context1_predict_base_index_i;
     assign fetch_push1_predict_fast_index_o = context1_predict_fast_index_i;
-    assign fetch_push1_ras_data_o = context1_ras_data_i;
-    assign fetch_push1_ras_ptr_o = context1_ras_ptr_i;
-    assign fetch_push1_ras_count_o = context1_ras_count_i;
     assign unused_w = ^{clk_i, rst_n_i, lvt_i, wb0_valid_i, wb0_rd_i, wb1_valid_i,
         wb1_rd_i, wb0_valid_copy_i, wb0_rd_copy_i, wb1_valid_copy_i, wb1_rd_copy_i};
 endmodule
