@@ -72,7 +72,7 @@ def write_paths(paths, destination):
         writer = csv.writer(stream)
         writer.writerow(['rank','levels','LUT','MUX','carry','INV','start','end',
                          'known_modules','source_chain'])
-        for rank, path in enumerate(paths[:20], 1):
+        for rank, path in enumerate(paths, 1):
             modules = []
             for signal in (path['start']['signal'], path['end']['signal']):
                 match = re.search(r'u_core\.(u_[^.]+)', signal)
@@ -199,12 +199,6 @@ def lut_paths(design, scoped=False):
         'icache_output': {bit: info for bit, info in memory_outputs.items()
                           if '.u_icache.' in info['pin']},
     }
-    bypass_outputs = {bit for name, net in module['netnames'].items()
-                      if '.u_ib.selected_w' in name for bit in net['bits'] if isinstance(bit, int)}
-    if scoped:
-        # The coordinator excludes the complete I$ bypass cone, including FF
-        # starts through its selection. Keep the uncut table alongside this one.
-        sets['register_after_bypass_cut'] = sets['register']
     if scoped:
         sets['exception_register'] = sets['register']
     results = {}
@@ -213,7 +207,7 @@ def lut_paths(design, scoped=False):
         for bit in order:
             if bit in starts:
                 depth[bit] = (0, 0)
-            elif bit in roots or (label == 'register_after_bypass_cut' and bit in bypass_outputs):
+            elif bit in roots:
                 depth[bit] = None
             else:
                 choices = [source for source in graph[bit] if depth[source] is not None]
@@ -228,7 +222,16 @@ def lut_paths(design, scoped=False):
                         (label != 'exception_register' or '.exception_tval_r' in end['signal'])),
                         key=lambda end: (depth[end['bit']], end['pin']), reverse=True)
         paths = []
-        for end in ranked[:20]:
+        # All violating endpoints, deduplicated by storage signal and input port.
+        # Preserve the worst twenty even if they meet the budget.
+        seen = set()
+        for rank, end in enumerate(ranked):
+            limit = 7 if label in ('register', 'exception_register') else 2
+            key = (re.sub(r'\[\d+\]', '[]', end['signal']),
+                   end['pin'].rsplit('.', 1)[-1].split('[')[0])
+            if key in seen or (rank >= 20 and depth[end['bit']][0] <= limit):
+                continue
+            seen.add(key)
             bit, steps = end['bit'], []
             while bit in previous:
                 name, kind, src = logic[bit]
@@ -296,7 +299,6 @@ def main():
             ('fetch','predictor','tage','tage_update','icache','dcache','csr',
              'rf','mul','div','id_agu','cache_ctrl')),
            'setattr -set keep 1 w:*_r*',
-           'setattr -set keep 1 edrv32_cpu2_ib*/w:selected_w*',
            'setattr -set keep 1 edrv32_cpu2_alu*/w:*async_hit_w*']) if args.r1_scope else []),
         f'synth_xilinx -top {top} -family xc7 '+('' if args.hierarchy else '-flatten ')+
         '-noiopad -noclkbuf -nobram',
@@ -310,6 +312,24 @@ def main():
     if args.hierarchy:
         result = hierarchy_counts(design, top)
         (out/'modules.json').write_text(json.dumps(result,indent=2)+'\n')
+        # Flatten only the mapped hierarchy, retaining the module mapping used
+        # for resource budgets while exposing every cross-module timing path.
+        timing_script = out/'timing.ys'
+        timing_script.write_text(f'read_json {out}/xc7.json\n'
+                                 f'hierarchy -top {top}\nflatten\n'
+                                 f'write_json {out}/timing.json\n')
+        with (out/'timing.log').open('w') as log:
+            subprocess.run(['yosys', '-Q', '-T', '-s', str(timing_script)], cwd=ROOT,
+                           stdout=log, stderr=subprocess.STDOUT, check=True)
+        timing = json.loads((out/'timing.json').read_text())
+        timing['modules']['ip_dsp48e1'] = {'attributes': {'blackbox': '1'}}
+        for cell in timing['modules'][top]['cells'].values():
+            if cell['type'] == 'DSP48E1':
+                cell['type'] = 'ip_dsp48e1'
+        by_lut = lut_paths(timing)
+        (out/'paths-by-lut.json').write_text(json.dumps(by_lut, indent=2)+'\n')
+        for label, paths in by_lut.items():
+            write_paths(paths, out/(label+'-endpoints.csv'))
     else:
         design['modules']['ip_dsp48e1'] = {'attributes': {'blackbox': '1'}}
         for cell in design['modules'][top]['cells'].values():

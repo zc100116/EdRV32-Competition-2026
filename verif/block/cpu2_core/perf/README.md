@@ -86,8 +86,11 @@ end in the rewritten backend, with LSU restricted to the ID/EX entry registers.
 Full flattening retains whole-core paths for R2. Each flattened directory contains
 `paths-by-lut.json` and separate `register-worst20.csv`, `ram_output-worst20.csv`,
 and `icache_output-worst20.csv`; ordinary LUT, carry, MUX and inverter levels are
-reported separately. The I$ bypass cone and D$ return control have the exceptions
-recorded in the R1 microarchitecture; their full-core paths remain visible.
+reported separately. No IB bypass exception is applied. `--hierarchy` also flattens
+the mapped hierarchy for `paths-by-lut.json` and `*-endpoints.csv`: the worst path
+per endpoint class and input port, retaining all violations of the 7-LUT register
+and 2-LUT RAM-output budgets. Hierarchy mapping and flat mapping remain distinct
+measurements; the hierarchy resource table uses the same mapping as its path table.
 
 R1 adds `python3 verif/block/cpu2_core/perf/audit_early_bank.py` after building
 the conformance cores. CASE=38 repeats a pending-base ordinary load, an RF-base
