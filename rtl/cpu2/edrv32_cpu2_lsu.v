@@ -249,7 +249,6 @@ module edrv32_cpu2_lsu #(
     wire early_conflict_w;
     wire serial_store_w;
     wire [T-1:0] front_age_w;
-    wire [T-1:0] query_age_w;
     wire [T-1:0] age_w;
     wire [T-1:0] cancel_age_w;
     wire cancel_w;
@@ -548,7 +547,6 @@ module edrv32_cpu2_lsu #(
 
     assign lsu_store_drained_o = sq_committed_count_r == 0;
     assign front_age_w = dc_req_tag_o - age_head_i;
-    assign query_age_w = early_req_tag_i - age_head_i;
     assign store_input_w = input_fire_w && req_store_w && !misaligned_w && !input_cancel_w;
     assign prepared_store_w = prepared_response_w && prepared_response_store_w && !cancel_w;
     assign sq_enqueue_w = prepared_store_w && !dc_resp_device_i && !dc_resp_error_i;
@@ -565,9 +563,10 @@ module edrv32_cpu2_lsu #(
     assign front_conflict_w = |sq_index_conflict_w || (!dc_req_store_o &&
         ((|sq_load_conflict_w) || (state_r != S_IDLE && store_r &&
         addr_r[31:2] == dc_req_addr_o[31:2] && dc_req_tag_o != tag_r)));
+    // CPU 3.7: an early query belongs to the new in-order ID load. Every
+    // resident store is older; tag selection must not precede word comparison.
     assign early_conflict_w = |sq_early_conflict_w ||
-        (state_r != S_IDLE && store_r && addr_r[31:2] == early_req_addr_i[31:2] &&
-        early_req_tag_i != tag_r);
+        (state_r != S_IDLE && store_r && addr_r[31:2] == early_req_addr_i[31:2]);
     generate
         for (sq = 0; sq < SQ_DEPTH; sq = sq + 1) begin : g_store_queue
             localparam [1:0] SQ_INDEX = sq;
@@ -601,7 +600,6 @@ module edrv32_cpu2_lsu #(
                 (sq_committed_r[sq] || sq_age_w[sq] < front_age_w) &&
                 sq_addr_w[sq][31:2] == dc_req_addr_o[31:2];
             assign sq_early_conflict_w[sq] = sq_valid_r[sq] &&
-                (sq_committed_r[sq] || sq_age_w[sq] < query_age_w) &&
                 sq_addr_w[sq][31:2] == early_req_addr_i[31:2];
             assign sq_index_conflict_w[sq] = sq_valid_r[sq] &&
                 sq_tag_w[sq] == dc_req_tag_o && sq_beat_w[sq] == dc_req_beat_o;

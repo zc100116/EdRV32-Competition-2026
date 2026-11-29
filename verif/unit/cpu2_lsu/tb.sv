@@ -321,13 +321,16 @@ module tb #(parameter ISSUE_WIDTH=2, parameter FORMAT=2);
         repeat(2) tick(); step(); rst_n_i=1;
     endtask
     task issue(input [31:0] instruction, input [31:0] address,
-        input [63:0] data, input [T-1:0] tag, input early=0);
+        input [63:0] data, input [T-1:0] tag, input early=0, input blocked=0);
         step(); if (!lsu_id_credit_o)
             $fatal(1,"missing ID credit");
         current_instr=instruction; current_addr=address; current_store=B'(data); current_tag=tag;
         lsu_id_valid_i=1; lsu_id_tag_i=tag; lsu_id_instr_i=instruction; lsu_id_early_i=early;
         id_addr=address; id_store_data=B'(data);
         early_req_valid_i=early; early_req_tag_i=tag; early_req_addr_i=address;
+        #1;
+        if (blocked && dc_early_valid_o)
+            $fatal(1,"same-word older store allowed an early array query");
         tick(); step(); lsu_id_valid_i=0; early_req_valid_i=0;
     endtask
     task prep(input bit beat, input [31:0] address, input [31:0] data,
@@ -514,7 +517,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter FORMAT=2);
         issue(32'h2023,32'h10000000,64'h01020304,0);
         prep(0,32'h10000000,0); complete(0);
         begin int before_count; before_count=requests;
-            issue(32'h2003,32'h10000000,0,1,1); tick();
+            issue(32'h2003,32'h10000000,0,1,1,1); tick();
             if(requests!=before_count || dc_req_valid_o) $fatal(1,"store-word load escaped");
             step(); commit_store_count_i=1; tick(); step(); commit_store_count_i=0;
             prep(0,32'h10000000,32'h01020304); complete(64'h01020304);
