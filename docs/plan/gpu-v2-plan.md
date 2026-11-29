@@ -4,7 +4,7 @@
 |---|---|
 | 版本 / 日期 | v0.1 / 2026-11-27 |
 | 状态 | 草案；探针G-P01～P04已有PDS数据，G-P05并行度已由用户确认；G-M02a/G-M03a已派发；完整RTL尚未开始 |
-| 对应文档 | docs/spec/gpu-v2-spec.md、docs/testplan/gpu-v2-testplan.md v0.5 |
+| 对应文档 | docs/spec/gpu-v2-spec.md、docs/testplan/gpu-v2-testplan.md v0.6 |
 | 决策依据 | 用户批准进入规格阶段；GPU v2架构M-9最终推荐及M-8/M-6单元结论 |
 
 ## 1. 目标和完成标准

@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | v0.5 |
+| 版本 | v0.6 |
 | 日期 | 2026-11-29 |
 | 状态 | 草案；供协调者审核，不替代正在上板的 gpu-spec v0.6 |
 | 范围 | GPU v2 IP、原生命令、ES 1.1 驱动及桌面 GL 1.x 兼容层的边界 |
@@ -187,7 +187,7 @@ setup 必须为4乘法池、10三角形在途、每三角形最多4活动属性�
 
 ### 2.8 纹理、cache 与 LOD
 
-内部纹理格式必须支持 A8、L8、LA88、RGB565、RGBA4444、RGBA5551、RGB8、RGBA8；base format 必须独立保留。A 展开为 (1,1,1,A)，L 为 (L,L,L,1)，LA 为 (L,L,L,A)，RGB 无 alpha 时为1。低位宽颜色必须按位复制展开到8位，过滤必须作用于未预乘 RGBA。
+内部纹理格式必须支持 A8、L8、LA88、RGB565、RGBA4444、RGBA5551、RGB8、RGBA8；base format 必须独立保留。按 ES 1.1.12 表 3.14，A 展开为 (0,0,0,A)，L 为 (L,L,L,1)，LA 为 (L,L,L,A)，RGB 为 (R,G,B,1)，RGBA 保持不变。低位宽颜色必须按位复制展开到8位，过滤必须作用于未预乘 RGBA。
 
 每 mip 必须支持1×1起 POT 图像和完整级链；每级尺寸 max(1,base>>level)，border=0。REPEAT 必须在每一级按尺寸取模，CLAMP_TO_EDGE 必须在过滤 tap 寻址时夹边。MIN 六模式为 NEAREST、LINEAR 及其 NEAREST_MIPMAP_NEAREST、LINEAR_MIPMAP_NEAREST、NEAREST_MIPMAP_LINEAR、LINEAR_MIPMAP_LINEAR；MAG 为 NEAREST/LINEAR。
 
@@ -362,3 +362,4 @@ ABORT 必须停止取新命令，等已发 AXI 事务完成后回 IDLE；目标�
 | 2026-11-29 | v0.3 | 变换后顶点定为64 B主记录，需要时按draw状态增加32 B扩展记录，全部使用FP32；字节布局和存放方式仍待定。用户2026-11-29确认，依据 docs/design/2026-11-29-gpu-v2-contracts.md |
 | 2026-11-29 | v0.4 | tile列表改为12 B项直接存三个顶点地址，每个64 B块存5项，取消源三角形编号、索引表和段头；定稿主记录和扩展记录的布局，一般q进入主记录，只有双面光照使用扩展；cache身份、BIN_SEAL、flat裁剪以及第7节的流量和帧时间同步更新。用户2026-11-29确认，依据 docs/design/2026-11-29-gpu-v2-contracts.md |
 | 2026-11-29 | v0.5 | 2.6 第3～5条写明零值的处理：选择公共指数时不看零值，全部为零时指数取0；一个加数为零时，加法结果等于另一个加数。此前 N48 的 (0,0) 会抬高公共指数，使含零属性的插值出错。用户2026-11-29确认，依据 docs/debug/2026-11-29-gpu2-setup-zero-exponent.md |
+| 2026-11-29 | v0.6 | 2.8 的 A 纹理展开由 (1,1,1,A) 改为 ES 1.1.12 表 3.14 规定的 (0,0,0,A)；只影响 COMBINE 读取 A 纹理的颜色，传统环境模式不变。用户2026-11-29确认 |

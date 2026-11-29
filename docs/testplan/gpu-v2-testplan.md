@@ -2,9 +2,9 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 / 日期 | v0.5 / 2026-11-29 |
+| 版本 / 日期 | v0.6 / 2026-11-29 |
 | 状态 | 草案；仅为验证工作设计，未声称已运行或通过 |
-| 对应规格 | docs/spec/gpu-v2-spec.md v0.5 |
+| 对应规格 | docs/spec/gpu-v2-spec.md v0.6 |
 | 依据 | GPU v2 架构 M-5/M-6/M-8 数值语料、M-9 流量模型；gpu-spec v0.6 §2.13；ES 1.1.12 |
 
 ## 1. 验证对象和范围
@@ -70,9 +70,9 @@ Mesa应使用明确启用gles1的构建、EGL_OPENGL_ES_API、client version1、
 | VT09 | §2.6 1–7 | source48规格化/倒数/分子抵消/整数重定位、4池10在途/80bank | M5/M6的39三角形、area1/细长/大平移/64边界±1；FP32属性含一个0、两个0、全0、零梯度和很小的非零常数 | 每节点逐位；780原始整数边界恒等式；含零用例另与 Fraction 精确平面比较，期望值不得来自被测算法或同一公式；银行端口预约 | s/f/p |
 | VT10 | §2.6 8–10 | 两套projective分母、负/零与近零、Q8输出、四helper、目标/scissor外helper | 原7918探针及一般q/双面新增状态 | UV/Z/RGBA/LOD max/RMS、mip分歧，逐位 | f |
 | VT11 | §2.7、§2.1 F02/F06/F07 | top-left共享边/顶点、退化/屏外、lane尾部、diamond-exit、strip/loop端点、smooth点线、sprite | 定向旋转/平移/八象限+API程序 | coverage逐位/A；重复blend/stencil计数；M分类容差 | s/f |
-| VT12 | §2.8、§2.1 F08–F12 | 八内部格式/五base format、1/2/4/最大尺寸、所有mip、六MIN/两MAG/两wrap、半纹素、阈值/tie | 定向棋盘/边缘/渐变、随机纹理 | tap地址/权重/输出逐位，M | s/f |
+| VT12 | §2.8、§2.1 F08–F12 | 八内部格式/五base format、1/2/4/最大尺寸、所有mip、六MIN/两MAG/两wrap、半纹素、阈值/tie | 定向棋盘/边缘/渐变、随机纹理 | tap地址/权重/输出逐位，M；五种base format的展开直接对照 ES 1.1.12 表3.14 | s/f |
 | VT13 | §2.8、§2.5 | cache hit/miss/refill/evict/合并、四bank、跨line、两对象同地址不同版本、更新失效 | 定向冲突流+随机合法背压 | 冷/热cache最终输出相同；miss/字节/顺序逐项检查 | s/f/p |
-| VT14 | §2.9、§2.1 F13/F14 | 两stage反馈、disabled stage、base format、所有env/COMBINE合法source/operand/scale、DOT3、三种雾 | 定向真值/边值+API组合 | 各stage逐位，M/A | s/f |
+| VT14 | §2.9、§2.1 F13/F14 | 两stage反馈、disabled stage、base format、所有env/COMBINE合法source/operand/scale、DOT3、三种雾 | 定向真值/边值+API组合，含 COMBINE 读取 A 纹理的颜色及反相 operand | 各stage逐位，M/A | s/f |
 | VT15 | §2.9、§2.1 F15–F17 | alpha/depth/stencil八函数、六操作、全部mask、blend合法因子、16logic、Da=1、alpha0、dither、offset | 全枚举定向+同字连续RMW | 内部事件及最终C/D/S逐位，M/A | s/f |
 | VT16 | §2.10、§2.1 F11/F18 | 全/部分clear、保留C/D/S、load/store、masked clear、Read/Copy跨tile、RGBA/565、pack1/2/4/8与行序 | 多物化区间API序列 | DDR与读回逐字节，M；完成必须等B | s/f |
 | VT17 | §5、§2.1 F19 | 双槽N/N+1、ready/退休、资源复用、纹理更新/删除、数组快照、Flush/Finish、依赖帧 | 交错序列+随机合法AXI等待 | 与全串行Python相同、槽状态与资源最后引用时刻 | s/f |
@@ -181,3 +181,4 @@ PDS必须分别给200/150MHz时序、资源向量和CLMA/CLMS占用；只有实�
 | 2026-11-29 | v0.3 | 跟随规格v0.3：VT08增加扩展记录和普通draw不读写扩展的检查 |
 | 2026-11-29 | v0.4 | 跟随规格v0.4：VT08改为检查12 B列表项、64 B块和定稿后的顶点记录；性能统计改为计入状态项和未填满的列表块 |
 | 2026-11-29 | v0.5 | 跟随规格v0.5：VT09增加含零的FP32属性，并与 Fraction 精确平面独立比较 |
+| 2026-11-29 | v0.6 | 跟随规格v0.6：VT12直接对照ES 1.1.12表3.14检查五种base format；VT14增加COMBINE读取A纹理的颜色和反相operand |
