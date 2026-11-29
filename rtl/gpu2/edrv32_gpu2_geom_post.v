@@ -137,14 +137,16 @@ module edrv32_gpu2_geom_post (
     wire [3:0] raw_phase_w;
     wire raw_rcp_w;
     wire raw_user_w;
-    wire raw_reciprocal_read_w;
     wire prepare_w;
     wire prepare_rcp_w;
     wire [3:0] prepare_context_w;
     wire [3:0] prepare_phase_w;
     reg memory_operand_r;
     wire [31:0] reciprocal_w;
-    wire [4:0] reciprocal_address_w;
+    wire [31:0] pack_reciprocal_w;
+    reg user_classify_valid_r;
+    reg [31:0] user_distance_r;
+    reg [3:0] user_context_r;
     reg [1:0] read_kind_w;
     reg [3:0] read_context_w;
     reg [2:0] read_field_w;
@@ -347,6 +349,19 @@ module edrv32_gpu2_geom_post (
         && (!raw_operand_w || raw_user_w || (raw_rcp_w ? rcp_space_w
             : operand_space_w && !memory_operand_r));
     assign raw_fire_w = raw_grant_i && raw_return_ready_o;
+    // The signed-zero classification follows RAM capture, rather than extending
+    // the cache/clip RAM exit through a 31-bit reduction into fourteen contexts.
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) user_classify_valid_r <= 1'b0;
+        else if (start_i && ready_o) user_classify_valid_r <= 1'b0;
+        else user_classify_valid_r <= raw_fire_w && raw_user_w;
+    end
+    always @(posedge clk_i) begin
+        if (raw_fire_w && raw_user_w) begin
+            user_distance_r <= raw_data_i[31:0];
+            user_context_r <= raw_context_w;
+        end
+    end
     // One accepted read descriptor accompanies the native RAM output. Consume
     // its old payload and accept its successor on the same edge.
     always @(posedge clk_i or negedge rst_n_i) begin
@@ -389,20 +404,37 @@ module edrv32_gpu2_geom_post (
     assign rcp_request_valid_o = rcp_operand_valid_r;
     assign rcp_request_data_o = rcp_operand_data_r;
     assign rcp_request_tag_o = {7'b0, 3'd2, rcp_operand_context_r};
-    assign raw_reciprocal_read_w = raw_fire_w && raw_operand_w && !raw_rcp_w
-        && !raw_user_w && raw_phase_w >= 3;
-    assign reciprocal_address_w = raw_reciprocal_read_w ? {1'b0, raw_context_w}
-        : pack_write_w && pack_row_r == 0 ? pack_context_r : {1'b0, selected_context_r};
     genvar half;
     generate
         for (half = 0; half < 2; half = half + 1) begin : g_reciprocal
+            // Separate native/pack readers remove the return-ready/address mux.
+            // Each preserved address copy terminates at eight physical LUTRAMs.
+            (* keep = "true", syn_preserve = 1 *) reg [3:0] operand_address_r;
+            (* keep = "true", syn_preserve = 1 *) reg [3:0] pack_address_r;
+            always @(posedge clk_i) begin
+                if (start_i && ready_o) begin
+                    operand_address_r <= 4'd0;
+                    pack_address_r <= 4'd0;
+                end else begin
+                    if (raw_capture_i) operand_address_r <= raw_request_descriptor_w[3:0];
+                    if (pack_finished_w) pack_address_r <= pack_context_r[3:0] + 4'd1;
+                end
+            end
             edrv32_ram_gpu2_sfu_word16 u_word (
                 .clk_i(clk_i),
                 .wr_en_i(rcp_valid_i),
                 .wr_addr_i({1'b0, rcp_tag_i[3:0]}),
                 .wr_data_i(rcp_data_i[half*16 +: 16]),
-                .rd_addr_i(reciprocal_address_w),
+                .rd_addr_i({1'b0, operand_address_r}),
                 .rd_data_o(reciprocal_w[half*16 +: 16])
+            );
+            edrv32_ram_gpu2_sfu_word16 u_pack_word (
+                .clk_i(clk_i),
+                .wr_en_i(rcp_valid_i),
+                .wr_addr_i({1'b0, rcp_tag_i[3:0]}),
+                .wr_data_i(rcp_data_i[half*16 +: 16]),
+                .rd_addr_i({1'b0, pack_address_r}),
+                .rd_data_o(pack_reciprocal_w[half*16 +: 16])
             );
         end
     endgenerate
@@ -458,8 +490,7 @@ module edrv32_gpu2_geom_post (
             stage_read_addr_o = 9'h190 + {2'b0, selected_context_r, 3'b0};
         end
     end
-    assign pack_write_w = active_r && pack_state_r == P_WRITE && !vector_write_w
-        && !(pack_row_r == 0 && raw_reciprocal_read_w);
+    assign pack_write_w = active_r && pack_state_r == P_WRITE && !vector_write_w;
     assign pack_finished_w = active_r && pack_context_r < count_r
         && ((pack_state_r == P_WAIT && packing_w[3:0] == 4'd7 && !packing_w[5]
                 && !packing_w[6])
@@ -467,7 +498,7 @@ module edrv32_gpu2_geom_post (
     always @(*) begin
         pack_data_w = 128'b0;
         case (pack_row_r)
-            3'd0: pack_data_w = {reciprocal_w, pack_screen_r};
+            3'd0: pack_data_w = {pack_reciprocal_w, pack_screen_r};
             3'd1: pack_data_w = {pack_tex1_r[31:0], pack_tex0_r};
             3'd2: pack_data_w = {pack_color_r[63:0], pack_tex1_r[95:32]};
             3'd3: pack_data_w = {32'b0, pack_fog_r, pack_color_r[127:64]};
@@ -541,7 +572,7 @@ module edrv32_gpu2_geom_post (
                     end
                     if (prepare_rcp_w && raw_context_w == INDEX)
                         rcp_eligible_r <= 1'b0;
-                    if (raw_fire_w && raw_user_w && raw_context_w == INDEX)
+                    if (user_classify_valid_r && user_context_r == INDEX)
                         native_eligible_r <= 1'b1;
                     if (prepare_w && prepare_context_w == INDEX) begin
                         native_eligible_r <= (prepare_phase_w == 3
@@ -619,8 +650,8 @@ module edrv32_gpu2_geom_post (
                     outcode_r <= 6'b0;
                     user_good_r <= !user_plane_i;
                 end
-                if (raw_fire_w && raw_user_w && raw_context_w == INDEX)
-                    user_good_r <= !raw_data_i[31] || raw_data_i[30:0] == 0;
+                if (user_classify_valid_r && user_context_r == INDEX)
+                    user_good_r <= !user_distance_r[31] || user_distance_r[30:0] == 0;
                 if (operand_valid_r && math_ready_i && operand_phase_r == 0
                     && operand_context_r == INDEX)
                     positive_w_r <= !operand_a_r[127] && operand_a_r[126:96] != 0;

@@ -67,14 +67,16 @@ module edrv32_gpu2_geom_draw (
     output wire quiet_o,
     output reg [19:0] perf_o
 );
-    localparam G_IDLE = 3'd0;
-    localparam G_CFG_ADD = 3'd1;
-    localparam G_CFG_ADD_WAIT = 3'd2;
-    localparam G_CFG_MUL = 3'd3;
-    localparam G_CFG_MUL_WAIT = 3'd4;
-    localparam G_SCAN_ADDR = 3'd5;
-    localparam G_SCAN_CAPTURE = 3'd6;
-    localparam G_RUN = 3'd7;
+    localparam G_IDLE = 4'd0;
+    localparam G_CFG_ADD = 4'd1;
+    localparam G_CFG_ADD_WAIT = 4'd2;
+    localparam G_CFG_MUL = 4'd3;
+    localparam G_CFG_MUL_WAIT = 4'd4;
+    localparam G_SCAN_ADDR = 4'd5;
+    localparam G_SCAN_CAPTURE = 4'd6;
+    localparam G_RUN = 4'd7;
+    localparam G_START = 4'd8;
+    localparam G_SCAN_DECODE = 4'd9;
     localparam B_WAIT = 6'd0;
     localparam B_QREAD = 6'd1;
     localparam B_QWAIT = 6'd2;
@@ -100,7 +102,7 @@ module edrv32_gpu2_geom_draw (
     localparam S_BIN = 6'd49;
     localparam S_BIN_WAIT = 6'd50;
     localparam S_TRI_NEXT = 6'd51;
-    reg [2:0] state_r;
+    reg [3:0] state_r;
     reg [5:0] backend_state_r;
     reg [31:0] geometry_r [0:31];
     reg [31:0] pixel_r;
@@ -113,6 +115,9 @@ module edrv32_gpu2_geom_draw (
     reg [95:0] offset_r;
     reg [127:0] depth_temporary_r;
     reg [9:0] scan_pc_r;
+    // Terminate PROGRAM RAM at eight data FF before mask decode and front start.
+    reg [4:0] scan_opcode_r;
+    reg [2:0] scan_index_r;
     reg [5:0] used_attributes_r;
     reg [6:0] output_mask_r;
     reg [2:0] kind_r;
@@ -397,7 +402,7 @@ module edrv32_gpu2_geom_draw (
     assign draw_ready_o = state_r == G_IDLE && !gpu_stop_i;
     assign draw_start_w = draw_valid_i && draw_ready_o;
     assign frame_start_w = frame_valid_i && !gpu_stop_i;
-    assign front_start_w = state_r == G_SCAN_CAPTURE && scan_data_w[4:0] == 0;
+    assign front_start_w = state_r == G_START;
     always @(*) begin
         vertex_batch_w = batch_words_w[0 +: 18];
         case (vertex_capture_pointer_w)
@@ -1202,13 +1207,15 @@ module edrv32_gpu2_geom_draw (
                         state_r <= G_IDLE;
                     end
                     G_SCAN_ADDR: state_r <= G_SCAN_CAPTURE;
-                    G_SCAN_CAPTURE: begin
-                        if (scan_data_w[4:0] == 14) used_attributes_r[scan_data_w[32:30]] <= 1'b1;
-                        if (scan_data_w[4:0] == 15) output_mask_r[scan_data_w[7:5]] <= 1'b1;
+                    G_SCAN_CAPTURE: state_r <= G_SCAN_DECODE;
+                    G_SCAN_DECODE: begin
+                        if (scan_opcode_r == 14) used_attributes_r[scan_index_r] <= 1'b1;
+                        if (scan_opcode_r == 15) output_mask_r[scan_index_r] <= 1'b1;
                         scan_pc_r <= scan_pc_r + 10'd1;
-                        if (scan_data_w[4:0] == 0) state_r <= G_RUN;
+                        if (scan_opcode_r == 0) state_r <= G_START;
                         else state_r <= G_SCAN_ADDR;
                     end
+                    G_START: state_r <= G_RUN;
                     G_RUN: if (front_finished_w && batch_live_w == 0 && !vertex_running_r
                         && !post_active_w && !write_active_o) begin
                         state_r <= G_IDLE;
@@ -1332,6 +1339,10 @@ module edrv32_gpu2_geom_draw (
     end
     integer cfg_word;
     always @(posedge clk_i) begin
+        if (state_r == G_SCAN_CAPTURE) begin
+            scan_opcode_r <= scan_data_w[4:0];
+            scan_index_r <= scan_data_w[4:0] == 14 ? scan_data_w[32:30] : scan_data_w[7:5];
+        end
         if (cfg_valid_i) begin
             for (cfg_word = 0; cfg_word < 8; cfg_word = cfg_word + 1)
                 geometry_r[{cfg_beat_i, cfg_word[2:0]}] <= cfg_data_i[cfg_word*32 +: 32];
