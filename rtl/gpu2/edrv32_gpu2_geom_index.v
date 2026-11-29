@@ -1,6 +1,6 @@
 // File: edrv32_gpu2_geom_index.v
 // Spec: gpu-v2-spec 2.5; G2-05 64-entry fully associative FIFO index cache.
-// Description: 64 parallel LUTRAM tags; four byte comparisons end at regional match FF.
+// Description: 64 parallel LUTRAM tags; bounded equality chunks end at match FF.
 // Clock domain: clk_gpu. Lookup does not alter FIFO order; insert only after a miss.
 module edrv32_gpu2_geom_index (
     input wire clk_i,
@@ -23,12 +23,8 @@ module edrv32_gpu2_geom_index (
     reg [5:0] replace_r;
     wire [63:0] compare0_w;
     wire [63:0] compare1_w;
-    wire [63:0] compare2_w;
-    wire [63:0] compare3_w;
     reg [63:0] matches0_r;
     reg [63:0] matches1_r;
-    reg [63:0] matches2_r;
-    reg [63:0] matches3_r;
     wire [7:0] group_hit_w;
     wire [23:0] group_slot_w;
     reg [7:0] group_hit_r;
@@ -65,8 +61,6 @@ module edrv32_gpu2_geom_index (
     always @(posedge clk_i) begin
         matches0_r <= compare0_w;
         matches1_r <= compare1_w;
-        matches2_r <= compare2_w;
-        matches3_r <= compare3_w;
         group_hit_r <= group_hit_w;
         group_slot_r <= group_slot_w;
         if (valid_pipe_r[2]) begin
@@ -76,6 +70,7 @@ module edrv32_gpu2_geom_index (
     end
     genvar group;
     genvar entry;
+    genvar compare_chunk;
     generate
         for (group = 0; group < 8; group = group + 1) begin : g_group
             // Query copies terminate eight 32-bit comparators per regional group.
@@ -108,6 +103,7 @@ module edrv32_gpu2_geom_index (
             for (entry = 0; entry < 8; entry = entry + 1) begin : g_entry
                 localparam [2:0] ENTRY = entry;
                 wire [31:0] tag_w;
+                (* keep = "true" *) wire [11:0] equality_chunks_w;
                 edrv32_ram_gpu2_queue u_tag (
                     .clk_i(clk_i),
                     .wr_en_i(insert_enable_r && insert_slot_r == ENTRY),
@@ -116,15 +112,22 @@ module edrv32_gpu2_geom_index (
                     .rd_addr_i(4'b0),
                     .rd_data_o(tag_w)
                 );
-                // Byte equality fits two LUT6 levels. The four regional FF
-                // terminate RAM data before validity and priority selection.
-                assign compare0_w[group*8+entry] = tag_w[7:0] == query_r[7:0];
-                assign compare1_w[group*8+entry] = tag_w[15:8] == query_r[15:8];
-                assign compare2_w[group*8+entry] = tag_w[23:16] == query_r[23:16];
-                assign compare3_w[group*8+entry] = tag_w[31:24] == query_r[31:24];
+                // Keep six <=6-input equality terms per half word. This
+                // prevents global query predecode from lengthening RAM exits;
+                // each term and the six-way AND use one ordinary LUT level.
+                for (compare_chunk = 0; compare_chunk < 5; compare_chunk = compare_chunk+1)
+                    begin : g_compare
+                    assign equality_chunks_w[compare_chunk] =
+                        tag_w[compare_chunk*3 +: 3] == query_r[compare_chunk*3 +: 3];
+                    assign equality_chunks_w[compare_chunk+6] =
+                        tag_w[16+compare_chunk*3 +: 3] == query_r[16+compare_chunk*3 +: 3];
+                end
+                assign equality_chunks_w[5] = tag_w[15] == query_r[15];
+                assign equality_chunks_w[11] = tag_w[31] == query_r[31];
+                assign compare0_w[group*8+entry] = &equality_chunks_w[5:0];
+                assign compare1_w[group*8+entry] = &equality_chunks_w[11:6];
             end
             assign match_w = matches0_r[group*8 +: 8] & matches1_r[group*8 +: 8]
-                & matches2_r[group*8 +: 8] & matches3_r[group*8 +: 8]
                 & valid_w[group*8 +: 8];
             always @(*) begin
                 slot_w = 3'd0;
