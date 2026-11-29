@@ -13,3 +13,7 @@ subprocess.run(['verilator','--binary','--timing','-j','2','-DSIM_MODE','--top-m
                 '--Mdir',str(output/'obj'),'-o','sim','-F','rtl/filelists/gpu2_tile.f',
                 'verif/block/gpu2_tile/package/tb.sv'],check=True,cwd=ROOT)
 subprocess.run([str(output/'obj/sim')],check=True,cwd=ROOT)
+generate(output,aligned=True)
+subprocess.run([str(output/'obj/sim')],check=True,cwd=ROOT)
+generate(output,aligned=True,native_layout=False)
+subprocess.run([str(output/'obj/sim')],check=True,cwd=ROOT)

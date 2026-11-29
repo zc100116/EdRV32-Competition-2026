@@ -78,7 +78,7 @@ def triangle_packets(memory,addresses,provoking,state,origin,width,height,bits):
                        fogs[0]|fogs[1]<<13,65535)
 
 
-def generate(output):
+def generate(output,aligned=False,native_layout=True):
     rng=random.Random(0x7061636b)
     memory=ddr.Ddr()
     memory.write(0x20000,rng.getrandbits(131072*8).to_bytes(131072,'little'))
@@ -145,7 +145,7 @@ def generate(output):
     bins=0x4000
     lists=[[(3,(sa,0,0),0),(0,a,0),(4,(clear,0,0),0),(0,b,0),(0,zero,0),
             (3,(sb,0,0),0),(0,c,0),(0,d,0),(3,(sc,0,0),0),(0,cross0,2),(0,cross1,1),
-            (3,(sd,0,0),0),(0,e,0)]+combinations,
+            (3,(sd,0,0),0),(0,e,0)]+([] if aligned else combinations),
            [(3,(sc,0,0),0),(0,cross0,2),(0,cross1,1)],[],[(4,(clear,0,0),0)]]
     extra=bins+len(lists)*64
     for tile_index,entries in enumerate(lists):
@@ -166,11 +166,16 @@ def generate(output):
     dense=vertices(((0,0),(2048,0),(0,2048)),True,True,True,True)
     for address in dense:
         words=list(tile.words(memory,address,16))
-        words[4:10]=[f(.25),f(.5),f(2)]*2
+        words[4:10]=[f(.25),f(.25 if aligned else .5),f(2)]*2
         memory.write(address,struct.pack('<16I',*words))
     for unit_count in (1,2):
         state_address=state(0xb000+(unit_count-1)*128,0,tex(0,4,4,4,4,1,1),
                             tex(0,4,4,4,4,1,1) if unit_count==2 else 0)
+        if aligned and native_layout:
+            # Fresh addresses ensure native RGBA8 layout, without a prior L8 residency.
+            words=list(tile.words(memory,state_address,32))
+            words[9]=0x24000;words[13]=0x34000
+            memory.write(state_address,struct.pack('<32I',*words))
         list_address=0x6000+(unit_count-1)*64
         words=[0]*16
         words[0]=(state_address>>5)|(3<<27)
