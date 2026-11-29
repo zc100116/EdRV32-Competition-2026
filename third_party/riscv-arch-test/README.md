@@ -5,7 +5,7 @@ Release: **3.10.0**, commit `fc32e41d49480fd99ba0a192dfff9c3319b44873` (2024-11-
 This is the last 3.x signature-based release, replacing the inherited ACT4 copy
 with coordinator approval. Copied unchanged: `riscv-test-suite/env`,
 `riscv-test-suite/rv32i_m/{I,M,C,Zifencei,privilege}`, suite README/Makefile.include,
-and upstream licenses. Other architectures/extensions and framework dependencies
+and upstream licenses. V02 adds rv32i_m/F, rv32i_m/D and B/src/sh{1,2,3}add-01.S from the same commit fc32e41d49480fd99ba0a192dfff9c3319b44873; upstream has no separate Zicsr directory. Other architectures/extensions and framework dependencies
 are omitted. B1 adaptation and the standard-library build driver live outside
 this source copy; see `tools/cpu/README.md`.
 
