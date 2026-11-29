@@ -18,6 +18,18 @@ edges = [0, 0x80000000, 1, 3, 0x7fffff, 0x800000, 0x3f800000,
          0x3f800001, 0x3f7ffffe, 0xbf800000, 0x7f7fffff, 0x7f800000,
          0xff800000, 0x7fc00000]
 rows = [(0, 0x3f800001, 0x3f7ffffe, 0xbf800000)]
+directed = []
+for delta in (0, 26, 27, 28, 253, 254):
+    for mantissa_a, mantissa_b in ((0, 0), (1, 1), (0x7fffff, 0), (0, 0x7fffff)):
+        big_exp = 255 if delta == 254 else 254
+        a = (big_exp << 23) | mantissa_a
+        b = ((big_exp-delta) << 23) | mantissa_b
+        directed.extend(((a, b), (b, a), (a, b ^ 0x80000000), (b, a ^ 0x80000000)))
+for a in (0, 1, 0x7fffff, 0x800000, 0x800001):
+    for b in (0, 1, 0x7fffff, 0x800000, 0x800001, 0x7f7fffff):
+        directed.extend(((a, b), (b, a)))
+rows.extend((0, a, b, 0) for a, b in directed)
+print(f'GP-C4 DP directed samples: {len(directed)}', flush=True)
 for idx in range(count):
     args = [rng.choice(edges) if idx < 1000 else rng.getrandbits(32) for _ in range(3)]
     rows.append((idx & 1, *args))

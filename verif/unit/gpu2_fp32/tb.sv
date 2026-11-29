@@ -43,6 +43,10 @@ module tb;
     reg [9:0] valid = 0;
     reg [31:0] next_expected;
     string vector_path;
+    reg [31:0] original_big;
+    reg [31:0] original_small;
+    integer original_exp;
+    integer original_delta;
     initial begin
         if (!$value$plusargs("VECTORS=%s", vector_path)) $fatal(1, "missing VECTORS");
         stream = $fopen(vector_path, "r");
@@ -66,7 +70,19 @@ module tb;
             product_expected[0] = next_product;
             add_expected[0] = next_add;
             expected[0] = next_expected;
+            // GP-C4: compare E1 against the original select/normalize/subtract order.
+            original_big = a[30:0] >= b[30:0] ? a : b;
+            original_small = a[30:0] >= b[30:0] ? b : a;
+            original_exp = original_big[30:23] == 0 ? 1 : int'(original_big[30:23]);
+            original_delta = original_exp
+                - (original_small[30:23] == 0 ? 1 : int'(original_small[30:23]));
+            if (original_delta > 27) original_delta = 27;
             #1;
+            if (idx < count && (u_add.s1_shift_r !== {4{5'(original_delta)}}
+                || u_add.s1_exp_r !== 8'(original_exp)))
+                $fatal(1, "add E1 vector %0d expected shift/exp %0d/%0d got %0d/%0d time %t",
+                    idx, original_delta, original_exp,
+                    u_add.s1_shift_r[4:0], u_add.s1_exp_r, $time);
             if (valid[7] && product !== product_expected[7])
                 $fatal(1, "product vector %0d expected %h got %h", idx-7,
                        product_expected[7], product);
