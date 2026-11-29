@@ -68,6 +68,8 @@ module edrv32_gpu2_geom_vertex (
     reg [3:0] loop_count_r;
     reg [2:0] lamp_r;
     reg [63:0] instruction_r;
+    reg next_end_r;
+    reg next_loop_r;
     reg [8*VERTEX_CONTEXTS-1:0] controls_r;
     wire [36*PROGRAM_BANKS-1:0] program_read_w;
     wire [36*PROGRAM_BANKS-1:0] program_write_w;
@@ -321,9 +323,8 @@ module edrv32_gpu2_geom_vertex (
                             context_r <= 4'b0;
                             wait_r <= program_read_w[71:64];
                             pc_r <= pc_r + 10'd1;
-                            if (program_read_w[4:0] == 5'd0) state_r <= S_END;
-                            else if (program_read_w[4:0] == 5'd16
-                                || program_read_w[4:0] == 5'd17) state_r <= S_ADVANCE;
+                            if (next_end_r) state_r <= S_END;
+                            else if (next_loop_r) state_r <= S_ADVANCE;
                         end
                     end
                 end
@@ -345,6 +346,12 @@ module edrv32_gpu2_geom_vertex (
         instruction_r[63],
         store_tag_r[13], store_tag_r[8:7]};
     always @(posedge clk_i) begin
+        // The next program row is stable throughout this fourteen-context sweep.
+        // Classify on context12, before context13 may finish the current row.
+        if (enqueue_w && context_r == LAST_CONTEXT - 4'd1) begin
+            next_end_r <= program_read_w[4:0] == 5'd0;
+            next_loop_r <= program_read_w[4:1] == 4'd8;
+        end
         if (state_r == S_CAPTURE || (enqueue_w && context_r == LAST_CONTEXT)) begin
             instruction_r <= program_read_w[63:0];
             controls_r <= program_read_w[PROGRAM_BITS-1:64];

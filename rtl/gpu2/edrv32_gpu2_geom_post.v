@@ -144,6 +144,7 @@ module edrv32_gpu2_geom_post (
     reg memory_operand_r;
     wire [31:0] reciprocal_w;
     wire [31:0] pack_reciprocal_w;
+    reg [31:0] pack_reciprocal_r;
     reg user_classify_valid_r;
     reg [31:0] user_distance_r;
     reg [3:0] user_context_r;
@@ -405,6 +406,11 @@ module edrv32_gpu2_geom_post (
     assign rcp_request_data_o = rcp_operand_data_r;
     assign rcp_request_tag_o = {7'b0, 3'd2, rcp_operand_context_r};
     genvar half;
+    // Packing already spans stage/attribute reads after selecting its context;
+    // capture this coefficient there, before the shared stage-write muxes.
+    always @(posedge clk_i) begin
+        pack_reciprocal_r <= pack_reciprocal_w;
+    end
     generate
         for (half = 0; half < 2; half = half + 1) begin : g_reciprocal
             // Separate native/pack readers remove the return-ready/address mux.
@@ -498,7 +504,7 @@ module edrv32_gpu2_geom_post (
     always @(*) begin
         pack_data_w = 128'b0;
         case (pack_row_r)
-            3'd0: pack_data_w = {pack_reciprocal_w, pack_screen_r};
+            3'd0: pack_data_w = {pack_reciprocal_r, pack_screen_r};
             3'd1: pack_data_w = {pack_tex1_r[31:0], pack_tex0_r};
             3'd2: pack_data_w = {pack_color_r[63:0], pack_tex1_r[95:32]};
             3'd3: pack_data_w = {32'b0, pack_fog_r, pack_color_r[127:64]};
