@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 # File: generate_regress.py; Spec: cpu-testplan 2-6; Clock: host.
 # Materialize test.yaml cases for the real-core B1 regression.
-"""Generate CPU regression descriptors under verif/block/cpu/."""
+"""Generate B1 descriptors, or CPU2 six-configuration descriptors with --cpu2."""
 import json
 from pathlib import Path
 import re
+import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 DEST = ROOT / 'verif/block/cpu'
@@ -70,5 +71,72 @@ def main():
     print(f'Generated {count} CPU B1 regression cases')
 
 
+def cpu2():
+    """V02/V03 descriptors reuse the standard regression entry and shared builds."""
+    dest = ROOT / 'verif/block/cpu2_matrix'
+    arch = ROOT / 'third_party/riscv-arch-test/riscv-test-suite/rv32i_m'
+
+    def emit(case, tier, coverage, pending=False):
+        directory = dest / f'w{case["width"]}-{case["format"].lower()}' / case['name']
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / 'case.json').write_text(json.dumps(case, indent=2) + '\n')
+        (directory / 'files.f').write_text('-f ../../files.f\n')
+        runner = f'python3 tools/cpu/run_cpu2_matrix.py {directory.relative_to(ROOT)}/case.json'
+        (directory / 'test.yaml').write_text(
+            'top: tb\nfiles: files.f\ndefines: SIM_MODE\n'
+            f'parameters: ISSUE_WIDTH={case["width"]} FPU_FORMAT={case["format"]}\n'
+            f'software: {case.get("source", "generated:" + case["kind"])}\n'
+            f'timeout: {60 if tier == "smoke" else 600}\npass: PASS\nsimulator: runner\n'
+            f'tier: {"pending-F07" if pending else tier}\nplanned_tier: {tier}\n'
+            f'status: {"待 F07" if pending else "active"}\ncoverage: {coverage}\n'
+            f'group: cpu2-matrix-w{case["width"]}-{case["format"].lower()}\n'
+            f'seed: {case.get("seed", "n/a")}\n'
+            f'generator: blocks={case.get("blocks", 0)} delay={case.get("delay", 0)} '
+            f'retire_budget={case.get("retire_budget", 0)}\nrunner: {runner}\n')
+
+    for width in (1, 2):
+        for fmt in ('NONE', 'F', 'FD'):
+            base = dict(width=width, format=fmt)
+            pending = fmt != 'NONE'
+            for kind in ('build', 'lint'):
+                emit(dict(base, kind=kind, name=kind), 'full', 'CV16 FV18', pending)
+            groups = ['I', 'M', 'B', 'Zifencei']
+            if fmt != 'NONE':
+                groups += ['F']
+            if fmt == 'FD':
+                groups += ['D']
+            for group in groups:
+                for index, source in enumerate(sorted((arch / group / 'src').rglob('*.S'))):
+                    name = group + '-' + str(source.relative_to(arch / group / 'src'))[:-2]
+                    name = name.replace('/', '-')
+                    case = dict(base, kind='arch', name='arch-' + name,
+                                extension='Zba' if group == 'B' else group,
+                                source=str(source.relative_to(ROOT)))
+                    emit(case, 'smoke' if index == 0 else 'full', 'CV01 FV01', pending)
+            for seed in range(10):
+                # Full has >=10000 always-retired body instructions, even across traps.
+                emit(dict(base, kind='random', name=f'random-full-{seed}', seed=seed,
+                          blocks=1024, delay=7, retire_budget=10000), 'full',
+                     'CV01 CV02 CV03 CV04 CV05 CV06 CV07 CV08 CV09 CV10 CV14', pending)
+            emit(dict(base, kind='random', name='random-smoke', seed=0, blocks=160,
+                      delay=3, retire_budget=0), 'smoke',
+                 'CV01 CV02 CV03 CV04 CV05 CV06 CV07 CV08 CV09 CV14', pending)
+            emit(dict(base, kind='csr', name='zicsr'), 'smoke', 'CV01 CV10', pending)
+            if fmt == 'NONE':
+                emit(dict(base, kind='illegal-fp', name='illegal-fp'), 'smoke',
+                     'CV01 CV13 FV01 FV13')
+            if fmt == 'F':
+                emit(dict(base, kind='illegal-d', name='illegal-d'), 'smoke',
+                     'CV01 CV13 FV01', True)
+            for workload in ('coremark', 'vision', 'render'):
+                begin, end = (('100049c0', '10004a4c') if workload == 'coremark' else
+                              ('80000018', '8000001c'))
+                emit(dict(base, kind='perf', name='perf-' + workload,
+                          image=f'build/coord/r1-b-observe/{workload}/mem.hex',
+                          begin=begin, end=end, input_commit='1a26a7924'),
+                     'perf', 'CV15 CV16 FV17 FV18', pending)
+    print('PASS generated CPU2 six-configuration descriptors')
+
+
 if __name__ == '__main__':
-    main()
+    cpu2() if '--cpu2' in sys.argv else main()

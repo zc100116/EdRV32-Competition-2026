@@ -1,0 +1,16 @@
+top: tb
+files: files.f
+defines: SIM_MODE
+parameters: ISSUE_WIDTH=1 FPU_FORMAT=NONE
+software: generated:csr
+timeout: 60
+pass: PASS
+simulator: runner
+tier: smoke
+planned_tier: smoke
+status: active
+coverage: CV01 CV10
+group: cpu2-matrix-w1-none
+seed: n/a
+generator: blocks=0 delay=0 retire_budget=0
+runner: python3 tools/cpu/run_cpu2_matrix.py verif/block/cpu2_matrix/w1-none/zicsr/case.json

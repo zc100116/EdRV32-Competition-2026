@@ -1,0 +1,16 @@
+top: tb
+files: files.f
+defines: SIM_MODE
+parameters: ISSUE_WIDTH=1 FPU_FORMAT=F
+software: generated:random
+timeout: 60
+pass: PASS
+simulator: runner
+tier: pending-F07
+planned_tier: smoke
+status: 待 F07
+coverage: CV01 CV02 CV03 CV04 CV05 CV06 CV07 CV08 CV09 CV14
+group: cpu2-matrix-w1-f
+seed: 0
+generator: blocks=160 delay=3 retire_budget=0
+runner: python3 tools/cpu/run_cpu2_matrix.py verif/block/cpu2_matrix/w1-f/random-smoke/case.json
