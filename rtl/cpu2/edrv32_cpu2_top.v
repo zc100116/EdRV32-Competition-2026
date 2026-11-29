@@ -217,6 +217,10 @@ module edrv32_cpu2_top #(
     wire fp_req_ready_w;
     wire allocate_valid_w;
     wire [2-1:0] allocate_count_w;
+    wire lsu_early_read_busy_w;
+    wire [1:0] lsu_early_read_bank_w;
+    wire dc_early_read_busy_w;
+    wire [1:0] dc_early_read_bank_w;
     wire early_req_valid_w;
     wire [32-1:0] early_req_addr_w;
     wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] early_req_tag_w;
@@ -963,6 +967,8 @@ module edrv32_cpu2_top #(
         .allocate_valid_o(allocate_valid_w),
         .allocate_count_o(allocate_count_w),
         .ib_remove_count_o(ib_remove_count_w),
+        .early_read_busy_i(dc_early_read_busy_w),
+        .early_read_bank_i(dc_early_read_bank_w),
         .early_req_valid_o(early_req_valid_w),
         .early_req_addr_o(early_req_addr_w),
         .early_req_tag_o(early_req_tag_w),
@@ -1826,6 +1832,8 @@ module edrv32_cpu2_top #(
         .commit_lsu_done_valid_o(commit_lsu_done_valid_w),
         .commit_lsu_done_ready_i(commit_lsu_done_ready_w),
         .commit_lsu_done_tag_o(commit_lsu_done_tag_w),
+        .early_read_busy_o(lsu_early_read_busy_w),
+        .early_read_bank_o(lsu_early_read_bank_w),
         .dc_req_valid_o(dc_req_valid_w),
         .dc_req_ready_i(dc_req_ready_w),
         .dc_req_tag_o(dc_req_tag_w),
@@ -1916,6 +1924,10 @@ module edrv32_cpu2_top #(
     ) u_dcache (
         .clk_i(clk_i),
         .rst_n_i(rst_commit_cache_n_w),
+        .early_read_busy_i(lsu_early_read_busy_w),
+        .early_read_bank_i(lsu_early_read_bank_w),
+        .early_read_busy_o(dc_early_read_busy_w),
+        .early_read_bank_o(dc_early_read_bank_w),
         .dc_req_valid_i(dc_req_valid_w),
         .dc_req_ready_o(dc_req_ready_w),
         .dc_req_tag_i(dc_req_tag_w),

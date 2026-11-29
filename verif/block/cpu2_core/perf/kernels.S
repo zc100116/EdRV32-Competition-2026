@@ -163,6 +163,16 @@ kernel:
     add a1, a0, s4
 #elif CASE == 37
     divu a0, s4, zero
+#elif CASE == 38
+    # Additional directed audit, outside the 38 standard streams.
+    addi t0, s0, 0
+    lw a0, 0(t0)
+#if EARLY_BANK_DIFFERENT
+    lw a1, 20(s0)
+#else
+    lw a1, 16(s0)
+#endif
+    add a2, a1, s4
 #endif
     .endr
     ret
@@ -192,3 +202,6 @@ fromhost: .dword 0
 .section .data,"aw",@progbits
 .balign 32
 data: .word data, 7, 0, 0
+#if CASE == 38
+    .word 13, 17
+#endif

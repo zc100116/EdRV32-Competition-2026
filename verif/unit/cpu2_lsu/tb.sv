@@ -193,6 +193,8 @@ module tb #(parameter ISSUE_WIDTH=2, parameter FORMAT=2);
         .commit_lsu_done_valid_o(commit_lsu_done_valid_o),
         .commit_lsu_done_ready_i(commit_lsu_done_ready_i),
         .commit_lsu_done_tag_o(commit_lsu_done_tag_o),
+        .early_read_busy_o(),
+        .early_read_bank_o(),
         .dc_req_valid_o(dc_req_valid_o),
         .dc_req_ready_i(dc_req_ready_i),
         .dc_req_tag_o(dc_req_tag_o),

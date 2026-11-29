@@ -31,7 +31,9 @@ cached store values in software after stop_time.
 
 Model W1 uses `BASES['small']`; W2 uses `BASES['full']` plus `EXPERIMENTS['combo4-zba']`,
 including the fresh RAM TAGE predictor. Both preserve `IcacheProbe(1)`, the registered frontend
-margin and C07's operand-dependent DIV schedule. Primary columns use original defaults
+margin and C07's operand-dependent DIV schedule. R1 sets `dcache_read_port='single_tag'`
+for W1 (M06 includes store preparation on its shared tag port), `'banked4'` for W2, and `ib_bypass=True` for both widths, matching the
+coordinator's M03/M04 configuration without modifying model defaults. Primary columns use original defaults
 `completion_entries=0`, as confirmed by the coordinator; extra N4 columns diagnose the frozen
 four-entry completion window. Existing model files and defaults are never edited by this runner.
 N4 is a diagnostic approximation and is not expected to match every RTL retirement edge.
@@ -65,3 +67,31 @@ waits on tag 7 produced at 0x8000006c and selects MEM. Both RTL configurations e
 and allocate the recovery target one cycle after the registered recovery pulse.
 These are observed differences in source readiness/capacity, without assigning a
 root cause to a frontend or backend scheduling rule.
+
+
+R1 resource and timing measurements run locally with the EDRV32 environment sourced:
+
+```sh
+python3 verif/block/cpu2_core/perf/measure_backend.py 1 --hierarchy
+python3 verif/block/cpu2_core/perf/measure_backend.py 2 --hierarchy
+python3 verif/block/cpu2_core/perf/measure_backend.py 1 --r1-scope
+python3 verif/block/cpu2_core/perf/measure_backend.py 2 --r1-scope
+python3 verif/block/cpu2_core/perf/measure_backend.py 1
+python3 verif/block/cpu2_core/perf/measure_backend.py 2
+```
+
+Hierarchy reports count each module including LUTRAM. `--r1-scope` groups and blackboxes retained frontend logic while preserving its
+rewritten snapshot child, then cuts retained cache/RF/CSR/MUL/DIV blocks before flattening; its register paths start and
+end in the rewritten backend, with LSU restricted to the ID/EX entry registers.
+Full flattening retains whole-core paths for R2. Each flattened directory contains
+`paths-by-lut.json` and separate `register-worst20.csv`, `ram_output-worst20.csv`,
+and `icache_output-worst20.csv`; ordinary LUT, carry, MUX and inverter levels are
+reported separately. The I$ bypass cone and D$ return control have the exceptions
+recorded in the R1 microarchitecture; their full-core paths remain visible.
+
+R1 adds `python3 verif/block/cpu2_core/perf/audit_early_bank.py` after building
+the conformance cores. CASE=38 repeats a pending-base ordinary load, an RF-base
+load and its dependent ALU, with the second load on the same or a different word
+bank. Both images check Spike traces, zero timed cache misses, and model+2 cycles;
+`build/cpu2-early-bank/results.json` records cycles and EX/MEM operand waits.
+The standard 38 conformance streams and model defaults are unchanged.

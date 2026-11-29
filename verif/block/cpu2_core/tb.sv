@@ -158,6 +158,20 @@ module tb;
     bit record_cache_miss [0:(1<<CQ_T)-1];
     longint unsigned perf_store_tag_blocks, perf_store_tag_wait, perf_store_tag_useful;
     bit observed_store_tag_wait;
+    longint unsigned perf_ex_load_miss, perf_ex_load_hit, perf_ex_other;
+    longint unsigned perf_ex_own_bus, perf_ex_other_bus;
+    longint unsigned perf_dc_bus_load, perf_dc_bus_store, perf_dc_bus_maint;
+    longint unsigned perf_full_cause [0:8];
+    longint unsigned perf_lsu_busy_cause [0:5];
+    longint unsigned perf_store_head_pending_miss, perf_store_head_pending_hit;
+    longint unsigned perf_store_head_prepared;
+    bit observed_load_miss_wait, observed_load_hit_wait, observed_own_bus_wait;
+    wire audit_dc_bus = dut.u_dcache.state_r!=0;
+    wire audit_dc_maint = dut.u_dcache.wb_maint_r && dut.u_dcache.state_r!=0;
+    wire audit_dc_store = dut.u_dcache.miss_refresh_r ||
+        dut.u_dcache.store_r[dut.u_dcache.miss_slot_r];
+    wire [CQ_T-1:0] audit_dc_tag = dut.u_dcache.miss_refresh_r ?
+        dut.u_dcache.refresh_index_r[CQ_T:1] : dut.u_dcache.tag_r[dut.u_dcache.miss_slot_r];
     wire [3:0] audit_source_ready;
     wire [3:0] audit_source_wait;
     wire [CQ_T-1:0] audit_producer [0:3];
@@ -255,6 +269,13 @@ module tb;
             for(int n=0;n<4;n++) perf_wait_run[n]=0;
             perf_wait_early_failed=0;perf_wait_div_entry=0;
             perf_store_tag_blocks=0;perf_store_tag_wait=0;perf_store_tag_useful=0;
+            perf_ex_load_miss=0;perf_ex_load_hit=0;perf_ex_other=0;
+            perf_ex_own_bus=0;perf_ex_other_bus=0;
+            perf_dc_bus_load=0;perf_dc_bus_store=0;perf_dc_bus_maint=0;
+            perf_store_head_pending_miss=0;perf_store_head_pending_hit=0;
+            perf_store_head_prepared=0;
+            for(int n=0;n<9;n++)perf_full_cause[n]=0;
+            for(int n=0;n<6;n++)perf_lsu_busy_cause[n]=0;
             perf_pair_load_wait=0;perf_pair_alu_wait=0;perf_pair_mul_wait=0;
             for(int k=0;k<36;k++)perf_pair_types[k]=0;
             perf_miss_store_waits=0;perf_miss_store_cycles=0;perf_miss_store_active=0;
@@ -344,7 +365,7 @@ module tb;
                 if(perf_started) perf_store_tag_blocks++;
             end
             if(dut.u_dcache.pipe_use_w && dut.u_dcache.pipe_cached_r &&
-                !dut.u_dcache.pipe_store_r && dut.u_dcache.pipe_miss_w)
+                !dut.u_dcache.pipe_refresh_r && dut.u_dcache.pipe_miss_w)
                 record_cache_miss[dut.u_dcache.pipe_tag_r]=1;
             if(perf_begin_event_w) begin
                 perf_started=1;
@@ -353,6 +374,44 @@ module tb;
             end
             if(perf_started && !perf_end_event_w) begin
                 perf_full += 64'((dut.allocate_credit_w==0));
+                if(dut.allocate_credit_w==0) begin
+                    bit [3:0] cause;
+                    // 0/1 load miss/hit, 2/3 store miss/hit, 4 long, 5 serial/device,
+                    // 6 ALU/control, 7 retiring head credit edge, 8 done head held.
+                    if(dut.retire_count_w!=0) cause=7;
+                    else if(dut.head0_done_w) cause=8;
+                    else if(dut.head0_device_w) cause=5;
+                    else case(record_wait_kind[dut.head0_tag_w])
+                        1:cause=record_cache_miss[dut.head0_tag_w]?0:1;
+                        2:cause=record_cache_miss[dut.head0_tag_w]?2:3;
+                        4,5:cause=4;
+                        6:cause=5;
+                        default:cause=6;
+                    endcase
+                    perf_full_cause[cause]++;
+                end
+                if(audit_dc_bus) begin
+                    if(audit_dc_maint) perf_dc_bus_maint++;
+                    else if(audit_dc_store) perf_dc_bus_store++;
+                    else perf_dc_bus_load++;
+                end
+                if(!dut.lsu_id_credit_w) begin
+                    // 0 SQ capacity, 1 cache transaction, 2 async hold,
+                    // 3 alias/index conflict, 4 lookahead occupied, 5 other.
+                    bit [2:0] cause;
+                    if(dut.u_lsu.entry_store_r && dut.u_lsu.sq_reserved_r==4) cause=0;
+                    else if(audit_dc_bus || dut.u_dcache.refresh_busy_r) cause=1;
+                    else if(dut.u_lsu.state_r==3) cause=2;
+                    else if(dut.u_lsu.front_conflict_w) cause=3;
+                    else if(dut.u_lsu.queue_valid_r) cause=4;
+                    else cause=5;
+                    perf_lsu_busy_cause[cause]++;
+                end
+                if(dut.head0_valid_w && dut.head0_store_w && !dut.head0_device_w) begin
+                    if(dut.head0_done_w) perf_store_head_prepared++;
+                    else if(record_cache_miss[dut.head0_tag_w]) perf_store_head_pending_miss++;
+                    else perf_store_head_pending_hit++;
+                end
                 perf_ib_empty += 64'(!dut.ib_head0_valid_w);
                 perf_lsu_busy += 64'(!dut.lsu_id_credit_w);
                 if(dut.head0_valid_w && dut.head0_store_w && !dut.head0_device_w) begin
@@ -407,10 +466,17 @@ module tb;
                     else perf_early_reason[6]++;
                 end
                 observed_store_tag_wait=0;
+                observed_load_miss_wait=0;observed_load_hit_wait=0;observed_own_bus_wait=0;
                 for(int op=0;op<4;op++) begin
                     if(audit_source_wait[op]) begin
                         if(record_store_tag_block[audit_producer[op]] &&
                             !record_cache_miss[audit_producer[op]]) observed_store_tag_wait=1;
+                        if(record_wait_kind[audit_producer[op]]==1) begin
+                            if(record_cache_miss[audit_producer[op]]) observed_load_miss_wait=1;
+                            else observed_load_hit_wait=1;
+                            if(audit_dc_bus && !audit_dc_maint && !audit_dc_store &&
+                                audit_producer[op]==audit_dc_tag) observed_own_bus_wait=1;
+                        end
                         perf_wait_kind[record_wait_kind[audit_producer[op]]]++;
                         perf_wait_early_failed+=64'(record_early_failed[audit_producer[op]]);
                         perf_wait_run[op]++;
@@ -419,6 +485,12 @@ module tb;
                         perf_wait_run[op]=0;
                     end
                 end
+                if(observed_load_miss_wait) perf_ex_load_miss++;
+                else if(observed_load_hit_wait) perf_ex_load_hit++;
+                else if(|dut.u_alu.ex_block_w) perf_ex_other++;
+                if(observed_own_bus_wait) perf_ex_own_bus++;
+                else if(audit_dc_bus && (observed_load_miss_wait || observed_load_hit_wait))
+                    perf_ex_other_bus++;
                 if(observed_store_tag_wait) begin
                     perf_store_tag_wait++;
                     if(dut.ib_head0_valid_w && dut.allocate_credit_w!=0 &&
@@ -524,6 +596,17 @@ module tb;
                             perf_wait_early_failed,perf_wait_div_entry);
                         $display("STORE_TAG blocks=%0d hit_ex_wait_cycles=%0d useful_id_cycles=%0d",
                             perf_store_tag_blocks,perf_store_tag_wait,perf_store_tag_useful);
+                        $display("EX_WAIT_DATA miss=%0d hit=%0d other=%0d own_load_bus=%0d other_bus=%0d",
+                            perf_ex_load_miss,perf_ex_load_hit,perf_ex_other,
+                            perf_ex_own_bus,perf_ex_other_bus);
+                        $display("DC_BUS load=%0d store=%0d maintenance=%0d",
+                            perf_dc_bus_load,perf_dc_bus_store,perf_dc_bus_maint);
+                        $display("STORE_HEAD pending_miss=%0d pending_hit=%0d prepared=%0d",
+                            perf_store_head_pending_miss,perf_store_head_pending_hit,perf_store_head_prepared);
+                        for(int n=0;n<9;n++) if(perf_full_cause[n]!=0)
+                            $display("CQ_FULL_CAUSE kind=%0d cycles=%0d",n,perf_full_cause[n]);
+                        for(int n=0;n<6;n++) if(perf_lsu_busy_cause[n]!=0)
+                            $display("LSU_BUSY_CAUSE kind=%0d cycles=%0d",n,perf_lsu_busy_cause[n]);
                         $display("PAIR_OPERAND load=%0d alu=%0d mul=%0d",
                             perf_pair_load_wait,perf_pair_alu_wait,perf_pair_mul_wait);
                         for(int k=0;k<36;k++)if(perf_pair_types[k]!=0)
@@ -578,6 +661,9 @@ module tb;
                         $display("PASS width=%0d cycles=%0d retired=%0d",
                             ISSUE_WIDTH, cycles, retired);
                         $finish;
+                        // $finish may return until the end of this evaluation.
+                        // The architectural trace ends at the tohost store.
+                        break;
                     end
                 end
             end

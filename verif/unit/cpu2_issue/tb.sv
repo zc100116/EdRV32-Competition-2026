@@ -28,6 +28,8 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
     logic div_credit_i;
     logic lsu_credit_i;
     logic fp_credit_i;
+    logic early_read_busy_i;
+    logic [1:0] early_read_bank_i;
     wire allocate_valid_o;
     wire [2-1:0] allocate_count_o;
     wire [2-1:0] ib_remove_count_o;
@@ -261,6 +263,8 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         .allocate_valid_o(allocate_valid_o),
         .allocate_count_o(allocate_count_o),
         .ib_remove_count_o(ib_remove_count_o),
+        .early_read_busy_i(early_read_busy_i),
+        .early_read_bank_i(early_read_bank_i),
         .early_req_valid_o(early_req_valid_o),
         .early_req_addr_o(early_req_addr_o),
         .early_req_tag_o(early_req_tag_o),
@@ -477,6 +481,8 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         div_credit_i='0;
         lsu_credit_i='0;
         fp_credit_i='0;
+        early_read_busy_i=0;
+        early_read_bank_i=0;
         ib_head0_valid_i='0;
         ib_head0_pc_i='0;
         ib_head0_instr_i='0;
@@ -596,6 +602,17 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         if (allocate_valid_o || early_req_valid_o) $fatal(1,"LSU credit ignored");
         lsu_credit_i=1; #1;
         if (!early_req_valid_o || !lsu_id_valid_o) $fatal(1,"actual early allocation");
+        if (ISSUE_WIDTH == 2) begin
+            ib_head1_valid_i=1; ib_head1_instr_i=32'h00028333; #1;
+            if (allocate_count_o!=2) $fatal(1,"available bank load/ALU pair");
+            early_read_busy_i=1; early_read_bank_i=0; #1;
+            if (early_req_valid_o || allocate_count_o!=1)
+                $fatal(1,"reserved same bank must suppress early load/ALU pair");
+            early_read_bank_i=1; #1;
+            if (!early_req_valid_o || allocate_count_o!=2)
+                $fatal(1,"independent bank must preserve early load/ALU pair");
+            early_read_busy_i=0; ib_head1_valid_i=0; #1;
+        end
         tick();
         head0(32'h00028333); tick();
         if (execute0_source1_select_o!=2) $fatal(1,"early-load projection");
