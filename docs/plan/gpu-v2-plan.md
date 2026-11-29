@@ -45,7 +45,7 @@
 
 | 编号 | 内容 | 执行者（角色/模型） | 依赖 | 验收标准 | 分支或任务卡初值 | 状态 |
 |---|---|---|---|---|---|---|
-| G-M01 | 冻结原生命令、状态包、全属性顶点/bin/目标格式与单元接口 | 协调者Claude，模型/驱动接口评审Codex Sol/medium | G-P05 | 逐字段编码可生成，一般q/双面完整性明确；列表流量更新；G2-02..06关闭到可实现版本 | task-gpu-v2-contracts | [~] 2026-11-29 协调者开始（docs/design/2026-11-29-gpu-v2-contracts.md）：用户已确认64 B主记录加按draw状态的32 B扩展（规格v0.3）；tile列表直接存顶点地址，顶点布局同时确定（规格v0.4）；尾块缓冲和cache组织仍待逐拍核对，下一项是命令、状态包和寄存器（G2-03） |
+| G-M01 | 冻结原生命令、状态包、全属性顶点/bin/目标格式与单元接口 | 协调者Claude，模型/驱动接口评审Codex Sol/medium | G-P05 | 逐字段编码可生成，一般q/双面完整性明确；列表流量更新；G2-02..06关闭到可实现版本 | task-gpu-v2-contracts | [~] 2026-11-29 协调者开始（docs/design/2026-11-29-gpu-v2-contracts.md）：用户已确认64 B主记录加按draw状态的32 B扩展（规格v0.3）；tile列表直接存顶点地址，顶点布局同时确定（规格v0.4）；尾块缓冲和cache组织仍待逐拍核对，命令、状态和寄存器（G2-03）的结构草案已写完，四项结构等用户逐项确认 |
 | G-M02 | Python v2逐位模型：顶点/SFU/clip/source48与完整图元覆盖 | 模型Codex Sol/medium | G-M01 | VT04–11的逐位向量、M5/M6全部原语料与780恒等式；特殊值/负分母按定稿契约 | task-gpu-v2-model-geometry | [ ] |
 | G-M02a | G-M02中不依赖命令/顶点格式的部分：FP32、SFU、顶点指令执行、source48 setup/重定位、三角形覆盖；裁剪/投影/特殊值只比较候选 | 模型Codex Sol/medium | 规格已唯一确定的算法，不依赖G-M01 | selftest_geometry通过；M5/M6/M8语料零差异；docs/reports/2026-11-29-precision-gpu2-geometry.md | 共用gpu-dev，只改归属文件 | [x] 模型和报告已提交（dd68c62aa，ctx_12030af2b059 已释放），自检零差异；评审发现规格2.6把0的指数也算进公共指数，属性含0时插值错误（docs/debug/2026-11-29-gpu2-setup-zero-exponent.md）。用户2026-11-29确认规格v0.5；G-M02b已修正模型并补独立精度测试（f8ebfa6b9、66c7e71e2，已评审，ctx_d66852545caf已释放）：旧模型在新测试中失败12008项，修正后全部通过；原有624条记录和7918个探针不变。裁剪、投影和特殊值的候选仍归G2-07 |
 | G-M03 | Python v2逐位模型：cache语义、双纹理/env/fog/像素/目标/双槽 | 模型Codex Sol/medium | G-M02 | VT12–18定向期望、所有枚举/顺序、ReadPixels布局；模型自检通过 | task-gpu-v2-model-pixel | [ ] |
