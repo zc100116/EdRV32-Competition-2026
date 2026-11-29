@@ -258,6 +258,7 @@ module edrv32_cpu2_dcache #(
     wire accept_w;
     wire pop_w;
     wire replay_w;
+    wire pipe_early_miss_w;
     wire query_w;
     wire read_array_w;
     wire [31:0] query_addr_w;
@@ -280,6 +281,7 @@ module edrv32_cpu2_dcache #(
     wire [1:0] early_hit_w;
     wire early_array_write_w;
     wire early_buffer_write_w;
+    wire early_reuse_w;
     wire [1:0] early_tag_write_conflict_w;
     wire [29:0] early_conflict_word_w;
     wire early_cancel_w;
@@ -367,12 +369,16 @@ module edrv32_cpu2_dcache #(
     assign data1_w = data_way_w[1];
     assign array_free_w = !scan_r && state_r == S_IDLE && maint_state_r == M_IDLE &&
         device_state_r == D_IDLE;
-    assign dc_req_ready_o = !scan_r && !refresh_busy_r && count_r < 2 && state_r == S_IDLE &&
+    assign dc_req_ready_o = !scan_r && !refresh_busy_r && !pipe_early_miss_w &&
+        count_r < 2 && state_r == S_IDLE &&
         (!valid_r[head_r] || pipe_valid_r || resolved_r[head_r]);
     assign accept_w = dc_req_valid_i && dc_req_ready_o;
     assign pop_w = dc_resp_valid_o && dc_resp_ready_i;
-    assign replay_w = !refresh_busy_r && !pipe_valid_r && array_free_w && valid_r[head_r] &&
-        !resolved_r[head_r];
+    // A failed early lookup is registered before the ordinary array retry.
+    // Port arbitration therefore never depends on the current RAM hit.
+    assign pipe_early_miss_w = pipe_valid_r && pipe_early_r && !(|pipe_early_hit_r);
+    assign replay_w = !refresh_busy_r && (!pipe_valid_r || pipe_early_miss_w) &&
+        array_free_w && valid_r[head_r] && !resolved_r[head_r];
     assign early_tag_match_w = early_valid_r && early_tag_r == dc_req_tag_i;
     assign refresh_needed_w = pending_stale_r[commit_index_w] &&
         pending_store_r[commit_index_w] && !pending_device_r[commit_index_w];
@@ -398,7 +404,7 @@ module edrv32_cpu2_dcache #(
     assign query_device_w = query_device_region_w || (query_rom_w && !query_store_w);
     assign query_error_w = !(query_cached_w || query_device_w);
     assign promote_w = accept_w && !refresh_start_w && dc_req_early_i &&
-        early_tag_match_w && |dc_early_hit_o;
+        early_tag_match_w && early_reuse_w;
     assign read_array_w = query_w && array_free_w && !promote_w;
     assign early_read_w = dc_early_valid_i && array_free_w &&
         (!read_array_w || (ISSUE_WIDTH == 2 &&
@@ -419,7 +425,7 @@ module edrv32_cpu2_dcache #(
         (pipe_cached_r && pipe_array_r && |hit_w &&
         (!pipe_store_r || (state_r == S_IDLE && maint_state_r == M_IDLE &&
         pipe_ordered_w)));
-    assign pipe_miss_w = pipe_use_w && pipe_ordered_w && pipe_cached_r &&
+    assign pipe_miss_w = pipe_use_w && !pipe_early_r && pipe_ordered_w && pipe_cached_r &&
         pipe_array_r && !(|hit_w) && state_r == S_IDLE && maint_state_r == M_IDLE &&
         device_state_r == D_IDLE && !commit_device_w;
     assign store_drain_wait_w = |pending_cached_store_w || !lsu_store_drained_i;
@@ -522,9 +528,10 @@ module edrv32_cpu2_dcache #(
         (early_tag_r-dc_age_head_i) >= cancel_age_w;
     assign early_consume_w = accept_w && dc_req_early_i && early_valid_r &&
         early_tag_r == dc_req_tag_i;
-    assign dc_early_hit_o = early_valid_r && early_grant_r && early_cached_r &&
+    assign early_reuse_w = early_valid_r && early_grant_r && early_cached_r &&
         !(|early_conflict_w) && array_free_w && !maint_accept_w && !fence_accept_w &&
-        !early_buffer_write_w ?
+        !early_buffer_write_w;
+    assign dc_early_hit_o = early_reuse_w ?
         (early_held_r ? early_held_hit_r : early_hit_w) : 2'b00;
     assign early_shift0_w = early_data_way_w[0] >>
         {(ISSUE_WIDTH == 1 && early_addr_r[2]),early_addr_r[1:0],3'd0};
