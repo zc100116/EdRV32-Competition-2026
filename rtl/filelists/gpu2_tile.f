@@ -58,3 +58,5 @@
 ../gpu2/edrv32_gpu2_tile_geometry.v
 ../gpu2/edrv32_gpu2_tile_planes.v
 ../gpu2/edrv32_gpu2_tile_setup.v
+../gpu2/edrv32_gpu2_tile_vertex_rows.v
+../gpu2/edrv32_gpu2_tile_vertices.v
