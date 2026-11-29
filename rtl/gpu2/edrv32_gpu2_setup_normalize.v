@@ -21,7 +21,9 @@ module edrv32_gpu2_setup_normalize (
     // The original registered outputs remain available to the timing probe.
     output wire write_valid_o,
     output wire [47:0] write_mantissa_o,
-    output wire [9:0] write_exponent_o
+    output wire [9:0] write_exponent_o,
+    // Source key e+bit_length(abs(m)), including an unnormalized passthrough value.
+    output wire [9:0] write_key_o
 );
     reg [3:0] valid_r;
     always @(posedge clk_i or negedge rst_n_i) begin
@@ -622,12 +624,14 @@ module edrv32_gpu2_setup_normalize (
     reg [81:0] s2_magnitude_r;
     (* keep = "true", syn_preserve = 1 *) reg [55:0] s2_shift_r;
     reg [9:0] s2_exponent_r;
+    reg [9:0] s2_canonical_exponent_r;
     reg s2_sign_r;
     reg s2_zero_r;
     always @(posedge clk_i) begin
         s2_magnitude_r <= s1_magnitude_r;
         s2_shift_r <= {8{effective_count_w}};
         s2_exponent_r <= s1_exponent_r - {3'b0, effective_count_w};
+        s2_canonical_exponent_r <= s1_exponent_r - {3'b0, count_128_0_w};
         s2_sign_r <= s1_sign_r;
         s2_zero_r <= !hit_128_0_w;
     end
@@ -655,11 +659,13 @@ module edrv32_gpu2_setup_normalize (
     assign shift7_w = shift_w[7];
     reg [47:0] truncated_r;
     reg [9:0] shifted_exponent_r;
+    reg [9:0] shifted_canonical_exponent_r;
     reg shifted_sign_r;
     reg shifted_zero_r;
     always @(posedge clk_i) begin
         truncated_r <= shift7_w[127:80];
         shifted_exponent_r <= s2_exponent_r;
+        shifted_canonical_exponent_r <= s2_canonical_exponent_r;
         shifted_sign_r <= s2_sign_r;
         shifted_zero_r <= s2_zero_r;
     end
@@ -673,6 +679,8 @@ module edrv32_gpu2_setup_normalize (
     assign write_mantissa_o = shifted_sign_r ? -normalized_w : normalized_w;
     assign write_exponent_o = shifted_zero_r ? 10'b0 :
         shifted_exponent_r + {9'b0, rounded_w[47]};
+    assign write_key_o = shifted_zero_r ? 10'b0 : shifted_canonical_exponent_r +
+        (rounded_w[47] ? 10'd48 : 10'd47);
     always @(posedge clk_i) begin
         mantissa_r <= write_mantissa_o;
         result_exponent_r <= write_exponent_o;

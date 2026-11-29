@@ -13,6 +13,7 @@ module tb;
     wire write_valid_o;
     wire [47:0] write_mantissa_o;
     wire [9:0] write_exponent_o;
+    wire [9:0] write_key_o;
     edrv32_gpu2_tile_normalize48 u_dut (.*);
     reg [3:0] addr_i;
     reg [3:0] addr0_r;
@@ -37,6 +38,7 @@ module tb;
     end
     reg [57:0] expected_r [0:8191];
     integer issue_cycle_r [0:8191];
+    reg [9:0] expected_key_r [0:8191];
     reg [57:0] expected_memory_r [0:15];
     reg [15:0] known_r = 16'b0;
     reg expected_known_r;
@@ -65,6 +67,9 @@ module tb;
                 if (write_data_w !== {34'b0, expected_r[written_r]})
                     $fatal(1, "N48 write index=%0d got=%h expected=%h t=%0t",
                         written_r, write_data_w, expected_r[written_r], $time);
+                if (write_key_o !== expected_key_r[written_r])
+                    $fatal(1,"source key index=%0d got=%h expected=%h",written_r,
+                        write_key_o,expected_key_r[written_r]);
                 if (expected_known_r) collisions_r = collisions_r+1;
                 expected_memory_r[addr2_r] = expected_r[written_r];
                 known_r[addr2_r] = 1'b1;
@@ -84,9 +89,9 @@ module tb;
         fields = $fscanf(fd, "%d", count);
         if (fields != 1) $fatal(1, "missing N48 scratch count");
         for (integer k = 0; k < count; k = k+1) begin
-            fields = $fscanf(fd, "%h %h %h %h", mantissa_i, exponent_i,
-                passthrough_i, expected_r[loaded_r]);
-            if (fields != 4) $fatal(1, "missing N48 scratch vector index=%0d", k);
+            fields = $fscanf(fd, "%h %h %h %h %h", mantissa_i, exponent_i,
+                passthrough_i, expected_r[loaded_r],expected_key_r[loaded_r]);
+            if (fields != 5) $fatal(1, "missing N48 scratch vector index=%0d", k);
             addr_i = loaded_r[3:0];
             valid_i = 1'b1;
             loaded_r = loaded_r+1;

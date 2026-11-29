@@ -30,5 +30,6 @@ def generate(path):
             value = ((setup.BF(mantissa, exponent) if mantissa else setup.BF(0, 0))
                      if passthrough else setup.normal(mantissa, exponent))
             expected = ((value.e & 1023) << 48) | (value.m & ((1 << 48)-1))
+            key = (value.e + abs(value.m).bit_length()) & 1023 if value.m else 0
             output.write(f'{mantissa & ((1 << 82)-1):x} {exponent & 1023:x} '
-                         f'{passthrough:x} {expected:x}\n')
+                         f'{passthrough:x} {expected:x} {key:x}\n')

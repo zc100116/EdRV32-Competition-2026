@@ -17,7 +17,8 @@ module edrv32_gpu2_tile_normalize48 (
     // Direct RAM write, no intervening result register or same-address forwarding.
     output wire write_valid_o,
     output wire [47:0] write_mantissa_o,
-    output wire [9:0] write_exponent_o
+    output wire [9:0] write_exponent_o,
+    output wire [9:0] write_key_o
 );
     wire unused_valid_w;
     wire [47:0] unused_mantissa_w;
@@ -34,6 +35,7 @@ module edrv32_gpu2_tile_normalize48 (
         .exponent_o(unused_exponent_w),
         .write_valid_o(write_valid_o),
         .write_mantissa_o(write_mantissa_o),
-        .write_exponent_o(write_exponent_o)
+        .write_exponent_o(write_exponent_o),
+        .write_key_o(write_key_o)
     );
 endmodule
