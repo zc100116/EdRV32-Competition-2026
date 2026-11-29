@@ -59,7 +59,7 @@ def main():
                       completion_entries=args.completion_entries, completion_addresses=addresses,
                       completion_same_cycle_credit=args.completion_same_cycle_credit,
                       completion_head_authorization=args.completion_head_authorization,
-                      dcache_read_port='single_tag', ib_bypass=True,
+                      dcache_read_port='single_tag',
                       frontend_probe=IcacheProbe(1), frontend_registered_margin=True)
     instructions = trace.index(symbols['stop_time']) - trace.index(symbols['start_time'])
     result.update(workload=args.workload, name='single-full-zba', instructions=instructions,

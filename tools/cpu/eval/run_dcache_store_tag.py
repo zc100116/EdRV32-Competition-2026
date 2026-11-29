@@ -16,9 +16,9 @@ def replay(workload):
     directory = ROOT / 'build/cpu-v2/isa/zba' / workload
     rows = []
     for port in ('single', 'single_tag'):
-        result = model(directory, 1, None, dcache_read_port=port, ib_bypass=True)
+        result = model(directory, 1, None, dcache_read_port=port)
         rows.append(dict(result, workload=workload, width=1,
-                         dcache_read_port=port, ib_bypass=True))
+                         dcache_read_port=port))
         print(workload, port, result['cycles'], flush=True)
     return rows
 

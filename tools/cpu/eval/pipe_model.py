@@ -62,10 +62,70 @@ class Record:
     ib_ready_tick: int = 0
     lsu_ready: object = None
     lsu_waited: bool = False
+    # BE6.1: ID credit is independent of the eventual D$ outcome.
+    load_credit: int = 0
+    operands: tuple = ()
+    operand_waits: tuple = ()
+    execution_tick: object = None
+    response_tick: object = None
+    asynchronous: bool = False
+    ordinary_request_tick: object = None
+    completion_entry: object = None
+    address: int = 0
+    early_attempted: bool = False
+    early_failed: bool = False
+    lane: int = 0
+    async_tick: object = None
+    completion_tick: object = None
 
 
 # M01 / CPU5.6: provisional I06P minimum, grant -> done capture -> retirement.
 STORE_HEAD_CYCLES = 2
+
+
+class Divider:
+    """CPU5.4/BE6.1: registered kernel credit and a held local result."""
+
+    def __init__(self, port):
+        self.port = port
+        self.run = None
+        self.result = None
+        self.accept_tick = 0
+        self.latency = 0
+
+    def output_busy(self):
+        return self.result is not None and self.result.async_tick is None
+
+    def id_ready(self, tick):
+        if self.run is None:
+            return True
+        elapsed = tick - self.accept_tick
+        # PREPARE/special, ALIGN/zero_work, ITERATE/last_round, CORRECT:
+        # these are the current registered states exposing div_id_credit.
+        return (elapsed >= 1 and self.latency - elapsed <= 1 and
+                not self.output_busy())
+
+    def ready(self, tick):
+        return self.run is None or (tick - self.accept_tick == self.latency and
+                                    not self.output_busy())
+
+    def accept(self, record, tick, latency):
+        self.run = record
+        self.accept_tick = tick
+        self.latency = latency
+
+    def edge(self, tick):
+        if (self.run is not None and tick - self.accept_tick >= self.latency and
+                not self.output_busy()):
+            self.result = self.run
+            self.run = None
+            self.port.submit(self.result, tick + 1, self.result.completion_entry)
+
+    def cancel_after(self, record):
+        if self.run and self.run.completion_order > record.completion_order:
+            self.run = None
+        if self.result and self.result.completion_order > record.completion_order:
+            self.result = None
 
 
 class CompletionWindow:
@@ -148,6 +208,10 @@ class StoreQueue:
     def allocate(self, record, address, beats):
         for beat in range(beats):
             self.entries.append([record, address // 4 + beat, False])
+        if self.memory_system is not None:
+            early = self.memory_system.early_result
+            if early and early[1] // 4 in range(address // 4, address // 4 + beats):
+                self.memory_system.early_result = None
         self.credit -= beats
 
     def commit(self, records):
@@ -158,7 +222,8 @@ class StoreQueue:
                     entry[2] = True
 
     def load(self, record, address, tick, entry, decode_delay, active):
-        request = tick + decode_delay + int(not record.early_load)
+        request = (tick if record.load_credit else
+                   tick + decode_delay + int(not record.early_load))
         self.loads.append([record, address, request, entry, False])
         if request == tick:
             self.advance_loads(tick, active)
@@ -200,6 +265,7 @@ class StoreQueue:
             _, word, _ = self.entries.popleft()
             if self.memory_system is not None:
                 self.memory_system.dcache.commit(word * 4)
+                self.memory_system.array_write(word * 4)
             self.buffer_until = tick + 1
         self.advance_loads(tick, active)
 
@@ -470,7 +536,7 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
              fixed_predictions=None, unaligned_fetch=False, load_merge=None,
              completion_entries=None, completion_addresses=None, completion_same_cycle_credit=False,
              completion_head_authorization=False, store_queue_model=False, store_queue_entries=0,
-             dcache_read_port='ideal', ib_bypass=True, memory_system=None,
+             dcache_read_port='ideal', memory_system=None,
              btb_word_index=False):
     if memory_system is not None:
         store_queue_model = True
@@ -515,6 +581,7 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
               if completion_entries or completion_head_authorization or store_queue_model else None)
     stores = (StoreQueue(store_queue_entries, load_latency, memory_system)
               if store_queue_model else None)
+    divider = Divider(memory_system.async_port) if memory_system is not None else None
     read_banks = {'ideal': 0, 'single': 1, 'single_tag': 1,
                   'banked2': 2, 'banked4': 4}[dcache_read_port]
     early_read_blocks = 0
@@ -566,6 +633,8 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
     front_cursor = 0
     ideal_group = None
     ideal_query = None
+    hold_cycles = hold_ex_cycles = hold_mem_cycles = 0
+    early_failures = branch_mispredicts = jalr_mispredicts = 0
     tail_pc = end + program[end].size
     latencies = {'load': load_latency, 'mul': mul_latency, 'csr': csr_latency if csr_latency is not None else 3 if memory_capture else 2}
     long_results = max(load_latency, mul_latency) > 3
@@ -579,7 +648,83 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                 waits |= wait_kind.get(source, 0)
         return waits
 
+    def execute_group(records, stage, prior=()):
+        # BE6.1 / R2-P: only this lane's MEM occupancy backpressures EX.
+        advanced, held = [], []
+        for record in records:
+            inst = record.instruction
+            execute_here = ((record.late if stage == 'm' else not record.late) and
+                            record.execution_tick is None)
+            waiting = list(record.operand_waits)
+            blocked = stage == 'e' and any(r.lane == record.lane for r in prior)
+            if execute_here and not blocked:
+                for index, producer in enumerate(record.operands):
+                    if producer is None:
+                        continue
+                    if producer.instruction.kind == 'load':
+                        response = producer.response_tick
+                        if producer.asynchronous:
+                            ready = producer.lsu_ready
+                        elif response is None:
+                            ready = float('inf')
+                        else:
+                            ready = response + (2 if waiting[index] else 1)
+                        if ready is None or tick < ready:
+                            blocked = True
+                            waiting[index] = True
+                    else:
+                        latency = (latencies.get(producer.instruction.kind, 1)
+                                   if producer.instruction.kind in {'mul', 'div', 'csr'} else 1)
+                        ready = (producer.completion_entry[1] if
+                                 producer.instruction.kind == 'div' else
+                                 float('inf') if producer.execution_tick is None else
+                                 producer.execution_tick + latency)
+                        if waiting[index] and producer.execution_tick is not None:
+                            # A late consumer whose early ALU source was held
+                            # must capture MEMWB0, rather than reselect EXMEM.
+                            ready = producer.execution_tick + 3
+                        if tick < ready:
+                            waiting[index] = True
+                        blocked |= tick < ready
+            if execute_here and inst.kind == 'div':
+                blocked |= not divider.ready(tick)
+            record.operand_waits = tuple(waiting)
+            if blocked:
+                held.append(record)
+                if record.completion_entry is not None and record.execution_tick is None:
+                    record.completion_entry[1] = float('inf')
+                if timeline is not None:
+                    timeline.append((tick, 'hold_' + stage, inst.pc))
+                continue
+            if execute_here:
+                record.execution_tick = tick
+                if timeline is not None:
+                    timeline.append((tick, 'execute_' + stage, inst.pc))
+                entry = record.completion_entry
+                if entry is not None:
+                    device, beats = memory_info(inst, record.address)
+                    if inst.kind == 'load' and not device:
+                        record.ordinary_request_tick = tick
+                        stores.load(record, record.address, tick, entry, 0, active)
+                    elif inst.kind == 'store' and not device:
+                        record.ordinary_request_tick = tick
+                        memory_system.submit(record, record.address, tick, entry, tick + 1)
+                    elif inst.kind == 'div':
+                        # Input schedule stores L-1; E0 is this execution edge.
+                        latency = (division_cycles[record.trace_index] + 1 if
+                                   division_cycles is not None and record.trace_index >= 0 else 19)
+                        divider.accept(record, tick, latency)
+                    else:
+                        latency = latencies.get(inst.kind, 1)
+                        if record.late:
+                            latency = 1
+                        entry[1] = tick + latency
+            advanced.append(record)
+        return advanced, held
+
     def memory_blocked(instruction, index):
+        if divider is not None and instruction.kind == 'div':
+            return not divider.id_ready(tick)
         if stores is None:
             return False
         if instruction.bits & 0x7f == 0x0f:
@@ -594,10 +739,6 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
             device, beats = memory_info(instruction, completion_addresses[index])
             return not device and stores.credit < beats
         return False
-
-    def bypass_early_allowed(record):
-        # M05: only the RAM-output-to-ID edge loses the early address path.
-        return ib_bypass not in ('no-early', 'no-early-single') or record.ib_ready_tick < tick
 
     def id_early_load(instruction, issued):
         base = instruction.sources[-1] if instruction.sources else 0
@@ -626,7 +767,8 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
         ordinary = [r for r in (decode_pending if decode_split else e)
                     if ((r.instruction.kind == 'load' and not r.early_load) or
                         (dcache_read_port == 'single_tag' and r.instruction.kind == 'store'))
-                    and r.trace_index >= 0]
+                    and r.trace_index >= 0 and (memory_system is None or
+                        r.ordinary_request_tick == tick)]
         ordinary += replay_reads if not decode_split else []
         retries = stores.read_addresses if stores and not decode_split else []
         if read_banks == 1:
@@ -642,8 +784,8 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                 latency = 2 if older_late and older.kind == 'alu' else latencies.get(
                     older.kind, 1)
                 if late_pair and older.kind == 'load' and early_address == 'rf_wb' and (
-                        bypass_early_allowed(ib[0]) and
-                        id_early_load(older, []) and not early_read_conflict(cursor)):
+                        id_early_load(older, []) and (memory_system is not None or
+                            not early_read_conflict(cursor))):
                     latency = 1
                 needs.append(0 if relax_raw else latency)
             else:
@@ -733,7 +875,7 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
             saved = getattr(history, 'direction', None)
             if saved and saved[0] == prediction_pc:
                 ib[-1].direction_meta = saved[1]
-            ib[-1].ib_ready_tick = tick + int(not ib_bypass)
+            ib[-1].ib_ready_tick = tick + 1
             front_cursor += 1
             if next_pc != pc + instruction.size or (hit and taken):
                 ideal_group = None
@@ -746,6 +888,10 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
         applied_redirect = registered_redirect
         registered_redirect = extra_redirect
         extra_redirect = None
+        if memory_system is not None and applied_redirect:
+            cutoff = applied_redirect[1].completion_order
+            e = [r for r in e if r.completion_order <= cutoff]
+            m = [r for r in m if r.completion_order <= cutoff]
         # Incremental registered miss/failure repair freezes all stages before retirement.
         memory_delay = 0
         replay_reads = []
@@ -792,7 +938,7 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                     saved = getattr(history, 'direction', None)
                     if saved and saved[0] == instruction.pc:
                         rec.direction_meta = saved[1]
-                    rec.ib_ready_tick = tick + int(not ib_bypass)
+                    rec.ib_ready_tick = tick + 1
                     ib.append(rec)
                     if taken:
                         predictor.action(instruction)
@@ -802,6 +948,8 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
         retired_late = [0, 0, 0]
         if stores:
             stores.edge(tick, active)
+        if divider is not None:
+            divider.edge(tick)
         if memory_system is not None:
             memory_system.edge(tick, stores)
         retirement = window.edge(tick) if window else w2 if registered_control else w
@@ -824,6 +972,7 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                 retired_instructions += len(inst.members) if isinstance(inst, Macro) else 1
                 experimental['fused'] += isinstance(inst, Macro)
                 if inst.kind == 'load':
+                    early_failures += record.early_failed
                     experimental['loads'] += 1
                     store_load_waits += record.lsu_waited
                     experimental['early_loads'] += record.early_load
@@ -834,6 +983,8 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                 taken = record.next_pc != pc + inst.size
                 wrong = record.taken != taken or (taken and record.target != record.next_pc)
                 experimental['control_misses'] += inst.kind in CONTROL and wrong
+                branch_mispredicts += inst.kind == 'branch' and wrong
+                jalr_mispredicts += inst.kind == 'jalr' and wrong
                 experimental['lcb_misses'] += record.lcb and wrong
                 if inst.kind == 'branch':
                     experimental['branches'] += 1
@@ -862,6 +1013,9 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
         events[4] = retired_controls
 
         # A deferred M branch is older than every E record and resolves first.
+        held_m, held_e = [], []
+        if memory_system is not None:
+            m, held_m = execute_group(m, 'm')
         m_redirect = None
         m_surviving = m
         if (late_branch or lcb or registered_control) and not applied_redirect:
@@ -890,7 +1044,13 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
         redirect = None
         surviving = []
         resolving_e = e
-        if applied_redirect:
+        if memory_system is not None and not (m_redirect or m_stall):
+            resolving_e, held_e = execute_group(e, 'e', held_m)
+        operand_hold = bool(held_m or held_e)
+        hold_cycles += active and operand_hold
+        hold_ex_cycles += active and bool(held_e)
+        hold_mem_cycles += active and bool(held_m)
+        if applied_redirect and memory_system is None:
             resolving_e = e[:e.index(applied_redirect[1]) + 1] if (
                 applied_redirect[0] == 'd') else []
         for record in (() if m_redirect or m_stall else resolving_e):
@@ -921,7 +1081,7 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
             tick += extra
             cycles += extra * active
             slots['other_result'] += 2 * extra * active
-        div_wait = bool(not m_redirect and not e_stall and division_left and
+        div_wait = bool(divider is None and not m_redirect and not e_stall and division_left and
                         any(r.instruction.kind == 'div' for r in surviving))
         events[10] = int(div_wait)
         if div_wait:
@@ -931,10 +1091,10 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
         window_blocked = bool(window and window.credit < issue_width)
         window_stalls += active and window_blocked
         available = not (window_blocked or m_redirect or redirect or applied_redirect or div_wait or
-                         blocked_ideal or e_stall or registered_redirect)
+                         blocked_ideal or e_stall or registered_redirect or operand_hold)
         # Normal F2 fill is at the end of the preceding iteration; registration
         # adds one ID eligibility edge to every appended item, including a pair tail.
-        id_count = len(ib) if ib_bypass else sum(r.ib_ready_tick <= tick for r in ib)
+        id_count = sum(r.ib_ready_tick <= tick for r in ib)
         events[12] = int(not id_count and available)
         if id_count and e:
             inst = ib[0].instruction
@@ -971,8 +1131,10 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                     if not destination:
                         continue
                     code = 1 if producer.kind == 'load' else 2
-                    latency = record.result_latency or (2 if record.late and producer.kind == 'alu'
-                                                       else latencies.get(producer.kind, 1))
+                    latency = (record.load_credit if memory_system is not None and
+                               producer.kind == 'load' else record.result_latency)
+                    latency = latency or (2 if record.late and producer.kind == 'alu'
+                                          else latencies.get(producer.kind, 1))
                     if isinstance(producer, Macro) and destination != producer.rd:
                         latency = 1
                     producer_kind[destination] = producer.kind
@@ -995,7 +1157,18 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                     if destination:
                         youngest[destination] = record
             for destination, record in youngest.items():
-                if record.lsu_ready is not None:
+                if memory_system is not None:
+                    kind = record.instruction.kind
+                    if kind not in {'load', 'div'}:
+                        continue
+                    in_pipe = any(record is r for r in e + m + held_e + held_m + w)
+                    left = (max(0, record.issue_tick + record.load_credit - tick)
+                            if kind == 'load' and in_pipe else
+                            float('inf') if record.completion_entry[1] > tick + 1 else 0)
+                    wait_kind[destination] = (1 if kind == 'load' else 2) if left else 0
+                    ready_in[destination] = left
+                    producer_kind[destination] = kind
+                elif record.lsu_ready is not None:
                     left = max(0, record.lsu_ready - tick)
                     wait_kind[destination] = int(left > 0)
                     ready_in[destination] = left
@@ -1033,6 +1206,15 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
             csr_wait = True
             if stores and ib[0].instruction.kind == 'store' and not stores.loads:
                 stores.full_cycles += active
+        if divider is not None:
+            head_div = bool(window.entries and
+                            window.entries[0][0].instruction.kind == 'div' and
+                            window.entries[0][1] > tick)
+            id_div = bool(id_count and (
+                (ib[0].instruction.kind == 'div' and not divider.id_ready(tick)) or
+                any(producer_kind.get(s) == 'div' and wait_kind.get(s)
+                    for s in ib[0].instruction.sources)))
+            events[10] = int(head_div or id_div)
         if id_count and available and cursor < len(trace):
             older = ib[0].instruction
             if not older_waits and not csr_wait:
@@ -1043,9 +1225,7 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                             older.pc != previous_instruction[0].pc +
                             previous_instruction[0].size else 'sequential')
                 younger_late = younger_store = younger_lcb = False
-                if id_count >= 2 and issue_width == 2 and not (
-                        ib_bypass == 'no-early-single' and
-                        any(r.ib_ready_tick == tick for r in (ib[0], ib[1]))):
+                if id_count >= 2 and issue_width == 2:
                     younger = ib[1].instruction
                     pair_kinds = older.kind + "+" + younger.kind
                     chain = serial_alu and older.kind == 'alu' and (
@@ -1143,6 +1323,7 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                     record = ib.popleft()
                     instruction = record.instruction
                     record.lcb = older_lcb if slot == 0 else younger_lcb
+                    record.lane = (1 - slot if count == 2 and exchanged else slot)
                     record.trace_index = cursor
                     record.issue_tick = tick
                     record.counted_issue = active
@@ -1210,13 +1391,14 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                         if isinstance(instruction, Macro):
                             # The fused ADD is itself writing the load's architectural base.
                             early = False
-                        if not bypass_early_allowed(record):
-                            early = False
                         if early and early_read_conflict(record.trace_index):
-                            early = False
+                            if memory_system is None:
+                                early = False
                             record.early_read_blocked = True
                         record.result_latency = 1 if early else load_latency
                         record.early_load = early
+                        if memory_system is not None:
+                            record.load_credit = record.result_latency
                         record.adjacent_base = isinstance(instruction, Macro) or bool(
                             record.trace_index > 0 and base and
                             base in destinations(program[trace[record.trace_index - 1]]))
@@ -1233,7 +1415,7 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                             # read may serve it only after EX confirms a match.
                             record.early_load = False
                             record.result_latency = load_latency
-                if any(r.instruction.kind == 'div' for r in issued):
+                if divider is None and any(r.instruction.kind == 'div' for r in issued):
                     record = next(r for r in issued if r.instruction.kind == 'div')
                     division_left = (division_cycles[record.trace_index] if
                                      division_cycles is not None and record.trace_index >= 0
@@ -1257,13 +1439,28 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                     inst.kind == 'store' or device or beats == 2))
                 window.allocate(record, tick, latency + int(decode_split),
                                 side_effect, beats)
+                if memory_system is not None:
+                    if inst.kind == 'load' and not record.load_credit:
+                        record.load_credit = load_latency
+                    record.completion_entry = window.entries[-1]
+                    record.address = address
+                    # Select producer tags at ID; never re-read architectural
+                    # register names after cancellation or younger WAW.
+                    sources = {}
+                    for producer, done, _, _ in list(window.entries)[:-1]:
+                        for destination in destinations(producer.instruction):
+                            if destination:
+                                sources[destination] = producer if done > tick + 1 else None
+                    record.operands = tuple(sources.get(s) for s in inst.sources)
+                    record.operand_waits = tuple(False for _ in inst.sources)
+                    record.completion_entry[1] = float('inf')
+                    if inst.kind == 'load' and record.early_load:
+                        memory_system.probe(record, address, tick,
+                                            record.early_read_blocked, stores)
                 if stores and not device and record.trace_index >= 0:
                     if inst.kind == 'store':
                         stores.allocate(record, address, beats)
-                        if memory_system is not None:
-                            memory_system.submit(record, address, tick + int(decode_split) + 1,
-                                                 window.entries[-1], tick + latency)
-                    elif inst.kind == 'load':
+                    elif inst.kind == 'load' and memory_system is None:
                         stores.load(record, address, tick, window.entries[-1],
                                     int(decode_split), active)
         if memory_system is not None:
@@ -1278,8 +1475,10 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                 stores.cancel_after(applied_redirect[1] if applied_redirect else
                                     m_redirect or redirect or d_redirect)
             if memory_system is not None:
-                memory_system.cancel_after(applied_redirect[1] if applied_redirect else
-                                           m_redirect or redirect or d_redirect)
+                canceled = (applied_redirect[1] if applied_redirect else
+                            m_redirect or redirect or d_redirect)
+                memory_system.cancel_after(canceled)
+                divider.cancel_after(canceled)
         decision_stage = 'm' if m_redirect else 'e' if redirect else 'd'
         if decode_split and decision_stage in {'e', 'm'} and decision:
             decode_pending = []
@@ -1345,7 +1544,7 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
             previous_count = len(ib)
             fill_ib(program, ib, halfwords, depth, pht, gshare_pc_shift)
             for index in range(previous_count, len(ib)):
-                ib[index].ib_ready_tick = tick + 1 + int(not ib_bypass)
+                ib[index].ib_ready_tick = tick + 2
             if correction:
                 pass
             elif fetch_delay:
@@ -1472,7 +1671,18 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
             elif not (div_wait or e_stall or m_stall):
                 decode_pending = issued
         killed = 0
-        if memory_capture:
+        if memory_system is not None and not (e_stall or m_stall):
+            w = m_surviving
+            m = sorted(held_m + surviving, key=lambda r: r.completion_order)
+            e = sorted(held_e + entering_e, key=lambda r: r.completion_order)
+            if flush:
+                # A younger independent branch may resolve while the older
+                # lane waits. Cancellation preserves every older held record.
+                cutoff = flush.completion_order
+                w = [r for r in w if r.completion_order <= cutoff]
+                m = [r for r in m if r.completion_order <= cutoff]
+                e = [r for r in e if r.completion_order <= cutoff]
+        elif memory_capture:
             if applied_redirect:
                 if flush_stage == 'd':
                     surviving = e[:e.index(flush) + 1]
@@ -1525,6 +1735,8 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
             if empty:
                 if e_stall:
                     cause = 'training_structural'
+                elif operand_hold:
+                    cause = 'load_use'
                 elif window_blocked:
                     cause = 'other_result'
                 elif recovery:
@@ -1547,7 +1759,7 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                     pair_breakdown[key] = pair_breakdown.get(key, 0) + empty
                 if cause == 'pair_one':
                     one_breakdown[one_kind] = one_breakdown.get(one_kind, 0) + empty
-                if cause == 'load_use' and statistics is not None:
+                if cause == 'load_use' and statistics is not None and ib:
                     consumer = ib[0].instruction
                     if consumer.kind in {'load', 'store'} and (
                             wait_kind.get(consumer.sources[-1], 0) & 1):
@@ -1579,10 +1791,12 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
     result.update(experimental)
     if memory_system is not None:
         result.update(memory_system.statistics())
+        result.update(load_hold_cycles=hold_cycles, load_hold_ex_cycles=hold_ex_cycles,
+                      load_hold_mem_cycles=hold_mem_cycles, early_failures=early_failures,
+                      branch_mispredicts=branch_mispredicts, jalr_mispredicts=jalr_mispredicts)
     if read_banks:
         result['early_read_blocks'] = early_read_blocks
-    if not ib_bypass:
-        result.update(ib_wait_redirect=ib_wait_redirect, ib_wait_empty=ib_wait_empty)
+    result.update(ib_wait_redirect=ib_wait_redirect, ib_wait_empty=ib_wait_empty)
     result['predictor_bits'] = predictor.direction.bits if predictor.direction else 2 * pht
     result['ipc'] = result['instructions'] / result['cycles']
     result.update({f'slots_{cause}': count for cause, count in slots.items()})
