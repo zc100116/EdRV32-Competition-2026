@@ -175,7 +175,7 @@ module edrv32_cpu2_alu #(
                 ex_async_hit_w,ex_memwb_hit_w};
             wire [3-1:0] ex_class_w = execute0_class_i;
             wire [32-1:0] ex_imm_r = execute0_imm_i;
-            wire ex_late_w = execute0_late_i;
+    wire ex_late_w = ISSUE_WIDTH == 2 && execute0_late_i;
             wire ex_load_w = execute0_load_i;
             wire ex_store_w = execute0_store_i;
             wire ex_early_w = execute0_early_i;
