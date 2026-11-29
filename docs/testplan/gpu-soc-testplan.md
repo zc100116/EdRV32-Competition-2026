@@ -31,7 +31,7 @@
 | ST-05 | DISP | `L0_X2` = 1：640 × 360 测试图，SCROLL 非零（16 的倍数） | 接收模型恢复的 1280 × 720 画面与放大后的源图逐像素一致；L0 读事务的地址和长度 | smoke |
 | ST-06 | DISP | 帧间切换 `L0_X2`；`L0_X2` = 1 时读空和欠账 | 逐像素；ERR_CODE | full |
 | ST-07 | DISP | `L0_X2` = 1 时的 `urgent_o` 阈值（40 beat） | 定向检查 | full |
-| ST-08 | SoC | 启动：bootloader 打印启动信息，CHIP_ID = 0xED32_0002；监控程序菜单 | UART 日志 | smoke |
+| ST-08 | SoC | 启动：各时钟按规格 5.1 的板级频率产生（clk_sys、clk_gpu 100 MHz），UART 模型固定 115200，ETH 时钟在 PHY 复位释放后才开始；bootloader 打印启动信息，CHIP_ID = 0xED32_0002，CLK_SYS_HZ = 100000000；监控程序菜单 | UART 日志逐行比对，帧错误为 0 | smoke |
 | ST-09 | SoC | 寄存器连通：媒体 APB 槽 1、5–8 的 ID；预留槽回 SLVERR；PLIC 源 8、12–15 | 软件自检 | smoke |
 | ST-10 | SoC | GPU 端到端：软件生成一帧 3D + 四边形 + 对象场景，GPU 分 2 条 640 × 180 渲染并 RESOLVE，DISP `L0_X2` = 1 显示 | HDMI 接收模型画面与 GPU 参考模型结果逐像素一致 | smoke |
 | ST-11 | SoC | GPU 中断、DONE 计数、命中列表，按视觉规格 7.4 做 cache 维护后由 CPU 读取 | 软件自检 | smoke |
@@ -58,6 +58,7 @@
 
 | 日期 | 版本 | 内容 |
 |---|---|---|
+| 2026-11-29 | v0.4 | ST-08 改用板级真实时钟，检查 CLK_SYS_HZ 和 UART 帧错误（docs/debug/2026-11-29-gpu-soc-clk-sys-constant.md） |
 | 2026-11-26 | v0.3 | 对应规格 v0.3：ST-01–03 按简化调度改写，ST-04、06 删除 L1 |
 | 2026-11-23 | v0.2 | ST-10 按 2 条渲染 |
 | 2026-11-23 | v0.1 | 初稿 |
