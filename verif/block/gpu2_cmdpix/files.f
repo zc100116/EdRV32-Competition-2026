@@ -31,3 +31,6 @@ dma_tb.sv
 ../../../rtl/gpu2/edrv32_gpu2_pix_stream.v
 ../../../rtl/gpu2/edrv32_gpu2_pix_backend.v
 backend_tb.sv
+../../../rtl/common/edrv32_reset_copy.v
+../../../rtl/gpu2/edrv32_gpu2_cmdpix.v
+package_tb.sv

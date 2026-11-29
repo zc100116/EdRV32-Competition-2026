@@ -100,6 +100,8 @@ module bus_tb;
     logic [1:0] m_axi_bresp_i;
     logic m_axi_bvalid_i;
     logic m_axi_bready_o;
+    logic read_wait_o;
+    logic write_wait_o;
     logic fault_o;
     logic quiet_o;
     always #5 clk_i=~clk_i;
@@ -205,6 +207,8 @@ module bus_tb;
         .m_axi_bresp_i(m_axi_bresp_i),
         .m_axi_bvalid_i(m_axi_bvalid_i),
         .m_axi_bready_o(m_axi_bready_o),
+        .read_wait_o(read_wait_o),
+        .write_wait_o(write_wait_o),
         .fault_o(fault_o),
         .quiet_o(quiet_o)
     );

@@ -106,6 +106,8 @@ module edrv32_gpu2_bus_arb (
     input wire [1:0] m_axi_bresp_i,
     input wire m_axi_bvalid_i,
     output wire m_axi_bready_o,
+    output wire read_wait_o,
+    output wire write_wait_o,
     output reg fault_o,
     output wire quiet_o
 );
@@ -251,6 +253,11 @@ module edrv32_gpu2_bus_arb (
     assign write_push_w = write_data_room_w && write_data_valid_w[write_owner_r];
     assign write_take_w = m_axi_wvalid_o && m_axi_wready_i;
     assign unused_bid_w = m_axi_bid_i;
+    // Statistics observe bus waits and never feed arbitration or functional state.
+    assign read_wait_o = (m_axi_arvalid_o && !m_axi_arready_i) ||
+        (id_busy_r != 2'b0 && m_axi_rready_o && !m_axi_rvalid_i);
+    assign write_wait_o = (m_axi_awvalid_o && !m_axi_awready_i) ||
+        (m_axi_wvalid_o && !m_axi_wready_i) || (m_axi_bready_o && !m_axi_bvalid_i);
     assign quiet_o = id_busy_r == 2'b00 && !ar_valid_r && response_count_r == 2'd0 &&
         read_state_r[0] == S_FREE && read_state_r[1] == S_FREE &&
         read_state_r[2] == S_FREE && read_state_r[3] == S_FREE &&
