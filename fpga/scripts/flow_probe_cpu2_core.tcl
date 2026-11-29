@@ -70,8 +70,8 @@ edrv32_stage compile {
     # The existing import script adds RTL/FDC and runs compile (PDS 9.8;
     # ADS Synthesis User Guide 4.2: -compiler_directives FPGA_MODE).
     source [file join $edrv32_repo fpga scripts import_probe_cpu2_core${edrv32_probe}_top.tcl]
-    # Windows pds_shell help: save_project (no arguments).
-    save_project
+    # Batch -file mode has no open project (card 115 run 2: save_project ->
+    # Flow-4055 "Please new or open a project"); no save in this flow.
 }
 edrv32_stage synthesize {
     # PDS User Guide 5.2 and ADS Synthesis User Guide 4.1-4.2.
@@ -105,5 +105,4 @@ edrv32_stage report_timing {
     # timing, detailed map and P&R reports. Neither a resource-export command
     # nor an unverified parser is substituted; missing fields stay "未取得".
 }
-save_project
 puts "edrv32: probe $edrv32_probe completed through timing; native reports in $edrv32_project_dir"
