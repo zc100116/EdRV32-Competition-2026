@@ -134,16 +134,28 @@ module edrv32_gpu2_tile_draw #(
     wire [15:0] perspective_tag_w;
     reg [5:0] replay_tag_r;
     wire [24:0] perspective_config_w;
-    wire [24:0] texture_config_w [0:1];
-    wire [123:0] s_w [0:1];
-    wire [123:0] t_w [0:1];
-    wire [123:0] q_w [0:1];
-    wire [9:0] se_w [0:1];
-    wire [9:0] te_w [0:1];
-    wire [9:0] qe_w [0:1];
+    wire [25*(1+1)-1:0] texture_config_w;
+    wire [124*(1+1)-1:0] s_w;
+    wire [124*(1+1)-1:0] t_w;
+    wire [124*(1+1)-1:0] q_w;
+    wire [10*(1+1)-1:0] se_w;
+    wire [10*(1+1)-1:0] te_w;
+    wire [10*(1+1)-1:0] qe_w;
     reg [123:0] hold_s_r [0:1];
+    // Packed read aliases avoid PDS wire-array RAM inference.
+    wire [247:0] hold_s_r_mux_w;
+    assign hold_s_r_mux_w[0 +: 124] = hold_s_r[0];
+    assign hold_s_r_mux_w[124 +: 124] = hold_s_r[1];
     reg [123:0] hold_t_r [0:1];
+    // Packed read aliases avoid PDS wire-array RAM inference.
+    wire [247:0] hold_t_r_mux_w;
+    assign hold_t_r_mux_w[0 +: 124] = hold_t_r[0];
+    assign hold_t_r_mux_w[124 +: 124] = hold_t_r[1];
     reg [123:0] hold_q_r [0:1];
+    // Packed read aliases avoid PDS wire-array RAM inference.
+    wire [247:0] hold_q_r_mux_w;
+    assign hold_q_r_mux_w[0 +: 124] = hold_q_r[0];
+    assign hold_q_r_mux_w[124 +: 124] = hold_q_r[1];
     wire [123:0] perspective_s_w;
     wire [123:0] perspective_t_w;
     wire [123:0] perspective_q_w;
@@ -226,8 +238,8 @@ module edrv32_gpu2_tile_draw #(
     assign relocated_exponent_w = metadata_read_w[3][9:0];
     assign relocated_gx_w = {metadata_read_w[1][15:0],metadata_read_w[0]};
     assign relocated_gy_w = {metadata_read_w[2],metadata_read_w[1][31:16]};
-    assign texture_config_w[0] = state_texture0_i;
-    assign texture_config_w[1] = state_texture1_i;
+    assign texture_config_w[(0)*25 +: 25] = state_texture0_i;
+    assign texture_config_w[(1)*25 +: 25] = state_texture1_i;
     assign has_texture_w = state_texture0_i[0] || state_texture1_i[0];
     assign dual_texture_w = state_texture0_i[0] && state_texture1_i[0];
     assign first_unit_w = !state_texture0_i[0];
@@ -235,15 +247,18 @@ module edrv32_gpu2_tile_draw #(
     assign perspective_row_w = replay_w ? replay_r == 2'd2 : raster_y_w[0];
     assign perspective_unit_w = replay_w ? 1'b1 : first_unit_w;
     assign perspective_tag_w = {10'b0,replay_w ? replay_tag_r : queue_token_w[6:1]};
-    assign perspective_config_w = texture_config_w[perspective_unit_w];
+    assign perspective_config_w = texture_config_w[(perspective_unit_w)*25 +: 25];
     assign perspective_valid_w = has_texture_w && !gpu_stop_i &&
         (replay_w || (state_r == S_RUN && raster_valid_w && queue_ready_w));
     assign raster_ready_w = state_r == S_RUN && !replay_w && queue_ready_w &&
         (!has_texture_w || perspective_ready_w) && !gpu_stop_i;
     assign pair_fire_w = raster_valid_w && raster_ready_w;
-    assign perspective_s_w = replay_w ? hold_s_r[perspective_row_w] : s_w[first_unit_w];
-    assign perspective_t_w = replay_w ? hold_t_r[perspective_row_w] : t_w[first_unit_w];
-    assign perspective_q_w = replay_w ? hold_q_r[perspective_row_w] : q_w[first_unit_w];
+    assign perspective_s_w = replay_w ? hold_s_r_mux_w[(perspective_row_w)*124 +: 124] :
+        s_w[(first_unit_w)*124 +: 124];
+    assign perspective_t_w = replay_w ? hold_t_r_mux_w[(perspective_row_w)*124 +: 124] :
+        t_w[(first_unit_w)*124 +: 124];
+    assign perspective_q_w = replay_w ? hold_q_r_mux_w[(perspective_row_w)*124 +: 124] :
+        q_w[(first_unit_w)*124 +: 124];
     assign raster_busy_o = state_r != S_IDLE;
     assign texture_busy_o = !perspective_idle_w || !sampler_idle_w;
     always @(posedge clk_i or negedge rst_n_i) begin
@@ -283,9 +298,9 @@ module edrv32_gpu2_tile_draw #(
                 pending_mask_r <= pending_mask_r & ~(16'b1 << relocated_attribute_w);
         end
         if (pair_fire_w && dual_texture_w) begin
-            hold_s_r[raster_y_w[0]] <= s_w[1];
-            hold_t_r[raster_y_w[0]] <= t_w[1];
-            hold_q_r[raster_y_w[0]] <= q_w[1];
+            hold_s_r[raster_y_w[0]] <= s_w[(1)*124 +: 124];
+            hold_t_r[raster_y_w[0]] <= t_w[(1)*124 +: 124];
+            hold_q_r[raster_y_w[0]] <= q_w[(1)*124 +: 124];
             replay_tag_r <= queue_token_w[6:1];
         end
     end
@@ -352,18 +367,18 @@ module edrv32_gpu2_tile_draw #(
         .fog_value_o(fog_value_w),
         .fog_exponent_o(fog_exponent_w)
     );
-    assign s_w[0] = texture0_s_value_w;
-    assign se_w[0] = texture0_s_exponent_w;
-    assign t_w[0] = texture0_t_value_w;
-    assign te_w[0] = texture0_t_exponent_w;
-    assign q_w[0] = texture0_q_value_w;
-    assign qe_w[0] = texture0_q_exponent_w;
-    assign s_w[1] = texture1_s_value_w;
-    assign se_w[1] = texture1_s_exponent_w;
-    assign t_w[1] = texture1_t_value_w;
-    assign te_w[1] = texture1_t_exponent_w;
-    assign q_w[1] = texture1_q_value_w;
-    assign qe_w[1] = texture1_q_exponent_w;
+    assign s_w[(0)*124 +: 124] = texture0_s_value_w;
+    assign se_w[(0)*10 +: 10] = texture0_s_exponent_w;
+    assign t_w[(0)*124 +: 124] = texture0_t_value_w;
+    assign te_w[(0)*10 +: 10] = texture0_t_exponent_w;
+    assign q_w[(0)*124 +: 124] = texture0_q_value_w;
+    assign qe_w[(0)*10 +: 10] = texture0_q_exponent_w;
+    assign s_w[(1)*124 +: 124] = texture1_s_value_w;
+    assign se_w[(1)*10 +: 10] = texture1_s_exponent_w;
+    assign t_w[(1)*124 +: 124] = texture1_t_value_w;
+    assign te_w[(1)*10 +: 10] = texture1_t_exponent_w;
+    assign q_w[(1)*124 +: 124] = texture1_q_value_w;
+    assign qe_w[(1)*10 +: 10] = texture1_q_exponent_w;
     edrv32_gpu2_tile_raster u_raster (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
@@ -464,17 +479,17 @@ module edrv32_gpu2_tile_draw #(
         .log_width_i(perspective_config_w[10:7]),
         .log_height_i(perspective_config_w[14:11]),
         .s0_i(perspective_s_w[0 +: 62]),
-        .s0_exponent_i(se_w[perspective_unit_w]),
+        .s0_exponent_i(se_w[(perspective_unit_w)*10 +: 10]),
         .t0_i(perspective_t_w[0 +: 62]),
-        .t0_exponent_i(te_w[perspective_unit_w]),
+        .t0_exponent_i(te_w[(perspective_unit_w)*10 +: 10]),
         .q0_i(perspective_q_w[0 +: 62]),
-        .q0_exponent_i(qe_w[perspective_unit_w]),
+        .q0_exponent_i(qe_w[(perspective_unit_w)*10 +: 10]),
         .s1_i(perspective_s_w[62 +: 62]),
-        .s1_exponent_i(se_w[perspective_unit_w]),
+        .s1_exponent_i(se_w[(perspective_unit_w)*10 +: 10]),
         .t1_i(perspective_t_w[62 +: 62]),
-        .t1_exponent_i(te_w[perspective_unit_w]),
+        .t1_exponent_i(te_w[(perspective_unit_w)*10 +: 10]),
         .q1_i(perspective_q_w[62 +: 62]),
-        .q1_exponent_i(qe_w[perspective_unit_w]),
+        .q1_exponent_i(qe_w[(perspective_unit_w)*10 +: 10]),
         .sample_valid_o(sample_valid_w),
         .sample_ready_i(sample_ready_w),
         .sample_row_o(sample_row_w),

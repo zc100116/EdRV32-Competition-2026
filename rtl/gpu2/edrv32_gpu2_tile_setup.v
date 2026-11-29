@@ -90,9 +90,9 @@ module edrv32_gpu2_tile_setup (
     wire [23:0] request_pick_w;
     wire [5:0] request_selected_slot_w;
     wire [3:0] request_selected_context_w;
-    wire [3:0] next_attribute_w [0:9];
-    wire [15:0] work_w [0:9];
-    wire [15:0] remaining_w [0:9];
+    wire [4*(9+1)-1:0] next_attribute_w;
+    wire [16*(9+1)-1:0] work_w;
+    wire [16*(9+1)-1:0] remaining_w;
     wire [9:0] record_ready_w;
     wire [9:0] context_valid_w;
     wire [39:0] pending_source_w;
@@ -110,8 +110,8 @@ module edrv32_gpu2_tile_setup (
     reg [47:0] finish_start_r;
     reg [47:0] finish_gy_r;
     reg [9:0] finish_exponent_r;
-    wire [3:0] attribute_w [0:39];
-    wire [13:0] tile_relative_w [0:9];
+    wire [4*(39+1)-1:0] attribute_w;
+    wire [14*(9+1)-1:0] tile_relative_w;
     wire reserve_mul_w;
     wire geometry_mul_valid_w;
     wire [3:0] geometry_mul_context_w;
@@ -323,8 +323,8 @@ module edrv32_gpu2_tile_setup (
     assign head_valid_o = count_r != 4'b0;
     assign head_degenerate_o = degenerate_w[head_r];
     assign head_ready_o = head_valid_o && (degenerate_w[head_r] ||
-        (remaining_w[head_r] == 16'b0 && raster_ready_w[head_r]));
-    assign head_tile_relative_o = tile_relative_w[head_r];
+        (remaining_w[(head_r)*16 +: 16] == 16'b0 && raster_ready_w[head_r]));
+    assign head_tile_relative_o = tile_relative_w[(head_r)*14 +: 14];
     assign busy_o = |active_w || |pending_source_w ||
         |(context_valid_w & ~(inverse_ready_w | degenerate_w));
     assign request_valid_o = request_valid_r && !gpu_stop_i;
@@ -367,9 +367,9 @@ module edrv32_gpu2_tile_setup (
     always @(posedge clk_i) begin
         if (create_request_w) begin
             request_slot_r <= request_selected_slot_w;
-            request_attribute_r <= next_attribute_w[request_selected_context_w];
-            request_last_r <= work_w[request_selected_context_w] ==
-                (16'b1 << next_attribute_w[request_selected_context_w]);
+            request_attribute_r <= next_attribute_w[(request_selected_context_w)*4 +: 4];
+            request_last_r <= work_w[(request_selected_context_w)*16 +: 16] ==
+                (16'b1 << next_attribute_w[(request_selected_context_w)*4 +: 4]);
         end
     end
     always @(posedge clk_i or negedge rst_n_i) begin
@@ -386,7 +386,7 @@ module edrv32_gpu2_tile_setup (
         if (start_drain_w) drain_slot_r <= packed_selected_slot_w;
         if (drain_phase_r == 2'd2) begin
             finish_slot_r <= drain_slot_r;
-            finish_attribute_r <= attribute_w[drain_slot_r];
+            finish_attribute_r <= attribute_w[(drain_slot_r)*4 +: 4];
             finish_start_r <= capture_even_w[47:0];
             finish_gy_r <= capture_odd_w[47:0];
             finish_exponent_r <= capture_even_w[91:82];
@@ -410,12 +410,13 @@ module edrv32_gpu2_tile_setup (
             assign finish_w = finish_valid_r && finish_slot_r[5:2] == context_index;
             assign next_attribute_local_w = |work_r[7:0] ?
                 {1'b0,first_eight(work_r[7:0])} : {1'b1,first_eight(work_r[15:8])};
-            assign next_attribute_w[context_index] = next_attribute_local_w;
-            assign work_w[context_index] = work_r;
-            assign remaining_w[context_index] = remaining_r;
+            assign next_attribute_w[(context_index)*4 +: 4] = next_attribute_local_w;
+            assign work_w[(context_index)*16 +: 16] = work_r;
+            assign remaining_w[(context_index)*16 +: 16] = remaining_r;
             assign record_ready_w[context_index] = valid_r && orientation_r;
             assign context_valid_w[context_index] = valid_r;
-            assign tile_relative_w[context_index] = tile_relative_bus_w[context_index*14 +: 14];
+            assign tile_relative_w[(context_index)*14 +: 14] =
+                tile_relative_bus_w[context_index*14 +: 14];
             always @(posedge clk_i or negedge rst_n_i) begin
                 if (!rst_n_i) begin valid_r <= 1'b0; orientation_r <= 1'b0; end
                 else if (gpu_stop_i) begin valid_r <= 1'b0; orientation_r <= 1'b0; end
@@ -444,9 +445,10 @@ module edrv32_gpu2_tile_setup (
             reg reserved_r;
             assign pending_source_w[slot] = pending_r;
             assign reserved_w[slot] = reserved_r;
-            assign attribute_w[slot] = attribute_bus_w[slot*4 +: 4];
+            assign attribute_w[(slot)*4 +: 4] = attribute_bus_w[slot*4 +: 4];
             assign request_eligible_w[slot] = context_valid_w[slot/4] &&
-                record_ready_w[slot/4] && !degenerate_w[slot/4] && work_w[slot/4] != 16'b0 &&
+                record_ready_w[slot/4] && !degenerate_w[slot/4] && work_w[(slot/4)*16 +: 16] !=
+                    16'b0 &&
                 !active_w[slot] && !pending_r;
             always @(posedge clk_i or negedge rst_n_i) begin
                 if (!rst_n_i) pending_r <= 1'b0;

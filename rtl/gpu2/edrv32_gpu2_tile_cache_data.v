@@ -51,8 +51,8 @@ module edrv32_gpu2_tile_cache_data #(
             assign unused_set_w = ^{a_set_w[9:8],b_set_w[9:8]};
             wire [31:0] fill_a_w;
             wire [31:0] fill_b_w;
-            wire [31:0] a_data_w [0:4*SEGMENTS-1];
-            wire [31:0] b_data_w [0:4*SEGMENTS-1];
+            wire [32*(4*SEGMENTS-1+1)-1:0] a_data_w;
+            wire [32*(4*SEGMENTS-1+1)-1:0] b_data_w;
             reg [SELECT_WIDTH-1:0] a_selected_r;
             reg [SELECT_WIDTH-1:0] b_selected_r;
             assign a_set_w = read_set_i[bank*20 +: 10];
@@ -105,8 +105,8 @@ module edrv32_gpu2_tile_cache_data #(
                     b_selected_r <= b_base_w + {2'b0, b_set_w[9:8]};
                 end
             end
-            assign read_data_o[bank*64 +: 32] = a_data_w[a_selected_r];
-            assign read_data_o[bank*64+32 +: 32] = b_data_w[b_selected_r];
+            assign read_data_o[bank*64 +: 32] = a_data_w[(a_selected_r)*32 +: 32];
+            assign read_data_o[bank*64+32 +: 32] = b_data_w[(b_selected_r)*32 +: 32];
             for (way = 0; way < 4; way = way+1) begin : g_way
                 localparam [1:0] WAY = way;
                 for (segment = 0; segment < SEGMENTS; segment = segment+1) begin : g_segment
@@ -128,13 +128,13 @@ module edrv32_gpu2_tile_cache_data #(
                         .a_addr_i(fill_valid_i ? {fill_set_i[7:0], fill_beat_i, 1'b0} :
                             {a_set_w[7:0], a_word_w}),
                         .a_data_i(fill_a_w),
-                        .a_data_o(a_data_w[INDEX]),
+                        .a_data_o(a_data_w[(INDEX)*32 +: 32]),
                         .b_en_i(fill_w || b_read_w),
                         .b_write_i(fill_w),
                         .b_addr_i(fill_valid_i ? {fill_set_i[7:0], fill_beat_i, 1'b1} :
                             {b_set_w[7:0], b_word_w}),
                         .b_data_i(fill_b_w),
-                        .b_data_o(b_data_w[INDEX])
+                        .b_data_o(b_data_w[(INDEX)*32 +: 32])
                     );
                 end
             end

@@ -128,7 +128,8 @@ module edrv32_gpu2_tile_setup_issue (
             endcase
         end
     endfunction
-    wire [4:0] operation_w [0:39];
+    // PDS: packed word selection keeps this combinational bus out of RAM inference.
+    wire [5*(39+1)-1:0] operation_w;
     wire [12:0] mapping_w [0:39];
     wire [1:0] family_w [0:39];
     wire [1:0] physical_vertex_w [0:39];
@@ -145,9 +146,9 @@ module edrv32_gpu2_tile_setup_issue (
     wire [23:0] wide_ranks_w;
     wire [23:0] add_ranks_w;
     wire [23:0] free_ranks_w;
-    wire [5:0] wide_rank_w [0:3];
-    wire [5:0] add_rank_w [0:3];
-    wire [5:0] free_rank_w [0:3];
+    wire [6*(3+1)-1:0] wide_rank_w;
+    wire [6*(3+1)-1:0] add_rank_w;
+    wire [6*(3+1)-1:0] free_rank_w;
     wire [2:0] input_valid_w;
     wire [5:0] input_slot_w [0:2];
     wire [5:0] selected_slot_w [0:12];
@@ -213,9 +214,9 @@ module edrv32_gpu2_tile_setup_issue (
     assign input_slot_w[2] = unused_input_ranks2_w[5:0];
     generate
         for (rank = 0; rank < 4; rank = rank+1) begin : g_rank
-            assign wide_rank_w[rank] = wide_ranks_w[rank*6 +: 6];
-            assign add_rank_w[rank] = add_ranks_w[rank*6 +: 6];
-            assign free_rank_w[rank] = free_ranks_w[rank*6 +: 6];
+            assign wide_rank_w[(rank)*6 +: 6] = wide_ranks_w[rank*6 +: 6];
+            assign add_rank_w[(rank)*6 +: 6] = add_ranks_w[rank*6 +: 6];
+            assign free_rank_w[(rank)*6 +: 6] = free_ranks_w[rank*6 +: 6];
         end
         for (port = 0; port < 3; port = port+1) begin : g_wide
             localparam [1:0] PORT = port;
@@ -224,7 +225,7 @@ module edrv32_gpu2_tile_setup_issue (
             assign available_w = PORT != 2'd0 || !geometry_wide_i;
             assign index_w = PORT - {1'b0,geometry_wide_i};
             assign selected_valid_w[port+0] = available_w && wide_rank_valid_w[index_w];
-            assign selected_slot_w[port+0] = wide_rank_w[index_w];
+            assign selected_slot_w[port+0] = wide_rank_w[(index_w)*6 +: 6];
         end
         for (port = 0; port < 3; port = port+1) begin : g_add
             localparam [1:0] PORT = port;
@@ -233,7 +234,7 @@ module edrv32_gpu2_tile_setup_issue (
             assign available_w = PORT != 2'd0 || !geometry_add_i;
             assign index_w = PORT - {1'b0,geometry_add_i};
             assign selected_valid_w[port+7] = available_w && add_rank_valid_w[index_w];
-            assign selected_slot_w[port+7] = add_rank_w[index_w];
+            assign selected_slot_w[port+7] = add_rank_w[(index_w)*6 +: 6];
         end
         for (port = 0; port < 4; port = port+1) begin : g_mul
             localparam [1:0] PORT = port;
@@ -267,8 +268,8 @@ module edrv32_gpu2_tile_setup_issue (
                 (free_rank_valid_w[port] || input_valid_w[port]) :
                 (input_valid_w[port] || free_rank_valid_w[free_index_w]);
             assign selected_slot_w[port+10] = prefer_free_r ?
-                (free_rank_valid_w[port] ? free_rank_w[port] : input_slot_w[port]) :
-                (input_valid_w[port] ? input_slot_w[port] : free_rank_w[free_index_w]);
+                (free_rank_valid_w[port] ? free_rank_w[(port)*6 +: 6] : input_slot_w[port]) :
+                (input_valid_w[port] ? input_slot_w[port] : free_rank_w[(free_index_w)*6 +: 6]);
         end
         for (port = 0; port < 13; port = port+1) begin : g_issue
             reg [5:0] slot_r;
@@ -277,10 +278,10 @@ module edrv32_gpu2_tile_setup_issue (
             wire [12:0] issue_mapping_w;
             wire unused_map_w;
             assign unused_map_w = ^issue_mapping_w[7:0];
-            assign issue_mapping_w = field_map(operation_w[selected_slot_w[port]]);
+            assign issue_mapping_w = field_map(operation_w[(selected_slot_w[port])*5 +: 5]);
             always @(posedge clk_i) begin
                 slot_r <= selected_slot_w[port];
-                operation_r <= operation_w[selected_slot_w[port]];
+                operation_r <= operation_w[(selected_slot_w[port])*5 +: 5];
                 destination_r <= issue_mapping_w[12:8];
             end
             assign issue_slot_o[port*6 +: 6] = slot_r;
@@ -429,22 +430,23 @@ module edrv32_gpu2_tile_setup_issue (
                 (|add_w) ? 2'd2 : 2'd3;
             assign candidate_w = (|wide_w) ? wide_w : (|mul_w) ? mul_w :
                 (|add_w) ? add_w : narrow_w;
-            assign operation_w[slot] = operation_map(family_w[slot],first_eight(candidate_w));
-            assign mapping_w[slot] = field_map(operation_w[slot]);
-            assign physical_vertex_w[slot] = operation_w[slot] == 5'd0 ? 2'd0 :
-                operation_w[slot] == 5'd1 ? (swapped_i[CONTEXT] ? 2'd2 : 2'd1) :
+            assign operation_w[(slot)*5 +: 5] = operation_map(family_w[slot],
+                first_eight(candidate_w));
+            assign mapping_w[slot] = field_map(operation_w[(slot)*5 +: 5]);
+            assign physical_vertex_w[slot] = operation_w[(slot)*5 +: 5] == 5'd0 ? 2'd0 :
+                operation_w[(slot)*5 +: 5] == 5'd1 ? (swapped_i[CONTEXT] ? 2'd2 : 2'd1) :
                 (swapped_i[CONTEXT] ? 2'd1 : 2'd2);
             assign wide_eligible_w[slot] = (|candidate_w) && family_w[slot] == 2'd0;
             assign mul_eligible_w[slot] = (|candidate_w) && family_w[slot] == 2'd1;
             assign add_eligible_w[slot] = (|candidate_w) && family_w[slot] == 2'd2;
             assign free_eligible_w[slot] = (|candidate_w) && family_w[slot] == 2'd3 &&
-                operation_w[slot] >= 5'd3;
+                operation_w[(slot)*5 +: 5] >= 5'd3;
             assign input_eligible0_w[slot] = (|candidate_w) && family_w[slot] == 2'd3 &&
-                operation_w[slot] < 5'd3 && physical_vertex_w[slot] == 2'd0;
+                operation_w[(slot)*5 +: 5] < 5'd3 && physical_vertex_w[slot] == 2'd0;
             assign input_eligible1_w[slot] = (|candidate_w) && family_w[slot] == 2'd3 &&
-                operation_w[slot] < 5'd3 && physical_vertex_w[slot] == 2'd1;
+                operation_w[(slot)*5 +: 5] < 5'd3 && physical_vertex_w[slot] == 2'd1;
             assign input_eligible2_w[slot] = (|candidate_w) && family_w[slot] == 2'd3 &&
-                operation_w[slot] < 5'd3 && physical_vertex_w[slot] == 2'd2;
+                operation_w[(slot)*5 +: 5] < 5'd3 && physical_vertex_w[slot] == 2'd2;
             assign reservation_w = family_w[slot] == 2'd1 ? 4'b1000 :
                 family_w[slot] == 2'd2 ? 4'b0000 : 4'b0010;
             assign read_map_w = field_map(read_operation_r);
@@ -469,10 +471,11 @@ module edrv32_gpu2_tile_setup_issue (
                     issued_r <= 29'b0; done_r <= 29'b0;
                     attribute_r <= activate_attribute_i;
                 end else begin
-                    issued_r <= issued_r | (selected_w ? 29'b1 << operation_w[slot] : 29'b0);
+                    issued_r <= issued_r | (selected_w ? 29'b1 << operation_w[(slot)*5 +: 5] :
+                        29'b0);
                     done_r <= done_r | finished_w;
                 end
-                if (selected_w) read_operation_r <= operation_w[slot];
+                if (selected_w) read_operation_r <= operation_w[(slot)*5 +: 5];
             end
             wire unused_w;
             assign unused_w = ^read_map_w[12:8];

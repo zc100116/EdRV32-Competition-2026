@@ -87,15 +87,33 @@ module edrv32_gpu2_tile_cache #(
     wire allocate_w;
     wire [3:0] allocate_slot_w;
     wire [15:0] complete_w;
-    wire [7:0] unknown_masks_w [0:15];
-    wire [7:0] ready_masks_w [0:15];
-    wire [7:0] miss_masks_w [0:15];
-    wire [39:0] locations_w [0:15];
+    wire [8*(15+1)-1:0] unknown_masks_w;
+    wire [8*(15+1)-1:0] ready_masks_w;
+    wire [8*(15+1)-1:0] miss_masks_w;
+    wire [40*(15+1)-1:0] locations_w;
     wire [15:0] unknown_slots_w;
     wire [15:0] ready_slots_w;
     wire [15:0] miss_slots_w;
     wire [15:0] busy_slots_w;
     reg layouts_r [0:15];
+    // Packed read aliases avoid PDS wire-array RAM inference.
+    wire [15:0] layouts_r_mux_w;
+    assign layouts_r_mux_w[0 +: 1] = layouts_r[0];
+    assign layouts_r_mux_w[1 +: 1] = layouts_r[1];
+    assign layouts_r_mux_w[2 +: 1] = layouts_r[2];
+    assign layouts_r_mux_w[3 +: 1] = layouts_r[3];
+    assign layouts_r_mux_w[4 +: 1] = layouts_r[4];
+    assign layouts_r_mux_w[5 +: 1] = layouts_r[5];
+    assign layouts_r_mux_w[6 +: 1] = layouts_r[6];
+    assign layouts_r_mux_w[7 +: 1] = layouts_r[7];
+    assign layouts_r_mux_w[8 +: 1] = layouts_r[8];
+    assign layouts_r_mux_w[9 +: 1] = layouts_r[9];
+    assign layouts_r_mux_w[10 +: 1] = layouts_r[10];
+    assign layouts_r_mux_w[11 +: 1] = layouts_r[11];
+    assign layouts_r_mux_w[12 +: 1] = layouts_r[12];
+    assign layouts_r_mux_w[13 +: 1] = layouts_r[13];
+    assign layouts_r_mux_w[14 +: 1] = layouts_r[14];
+    assign layouts_r_mux_w[15 +: 1] = layouts_r[15];
     wire tag_enable_w;
     wire data_enable_w;
     wire tag_select_valid_w;
@@ -161,7 +179,7 @@ module edrv32_gpu2_tile_cache #(
     wire scan_issue_w;
     wire drained_w;
     wire miss_address_w;
-    wire [31:0] miss_addresses_w [0:7];
+    wire [32*(7+1)-1:0] miss_addresses_w;
     reg [3:0] miss_slot_r;
     reg [7:0] miss_mask_r;
     wire [2:0] first_miss_w;
@@ -188,7 +206,7 @@ module edrv32_gpu2_tile_cache #(
     assign first_miss_w = miss_mask_r[0] ? 3'd0 : miss_mask_r[1] ? 3'd1 :
         miss_mask_r[2] ? 3'd2 : miss_mask_r[3] ? 3'd3 : miss_mask_r[4] ? 3'd4 :
         miss_mask_r[5] ? 3'd5 : miss_mask_r[6] ? 3'd6 : 3'd7;
-    assign miss_address_data_w = miss_addresses_w[first_miss_w];
+    assign miss_address_data_w = miss_addresses_w[(first_miss_w)*32 +: 32];
     assign active_location_w = {active_set_w[9:8],active_way_r,active_layout_r};
     assign invalidate_ready_o = invalidate_ready_r;
     assign invalidate_done_o = invalidate_done_r;
@@ -303,11 +321,11 @@ module edrv32_gpu2_tile_cache #(
         if (allocate_w) layouts_r[allocate_slot_w] <= request_layout_i;
         if (miss_address_w) begin
             miss_slot_r <= miss_select_slot_w;
-            miss_mask_r <= miss_masks_w[miss_select_slot_w];
+            miss_mask_r <= miss_masks_w[(miss_select_slot_w)*8 +: 8];
         end
         if (state_r == S_MISS_ADDR) begin
             active_line_r <= miss_address_data_w[31:6];
-            active_layout_r <= layouts_r[miss_slot_r];
+            active_layout_r <= layouts_r_mux_w[(miss_slot_r)*1];
         end
         if (victim_valid_w) begin
             active_way_r <= victim_way_w;
@@ -340,10 +358,10 @@ module edrv32_gpu2_tile_cache #(
     end
     always @(posedge clk_i) begin
         tag_slot_r <= tag_select_slot_w;
-        tag_mask_r <= unknown_masks_w[tag_select_slot_w];
+        tag_mask_r <= unknown_masks_w[(tag_select_slot_w)*8 +: 8];
         data_slot_r <= data_select_slot_w;
-        data_mask_r <= ready_masks_w[data_select_slot_w];
-        data_locations_r <= locations_w[data_select_slot_w];
+        data_mask_r <= ready_masks_w[(data_select_slot_w)*8 +: 8];
+        data_locations_r <= locations_w[(data_select_slot_w)*40 +: 40];
         scan_slot_r <= scan_counter_r;
         // The arbiter's seven-level select ends here. Native RAM input muxing and
         // output way selection are in the next clock interval; II remains one.
@@ -495,7 +513,7 @@ module edrv32_gpu2_tile_cache #(
                 ({32{selected_w[5]}} & return_ports_w[5]) |
                 ({32{selected_w[6]}} & return_ports_w[6]) |
                 ({32{selected_w[7]}} & return_ports_w[7]);
-            assign miss_addresses_w[tap] = data_addresses_w[tap*32 +: 32];
+            assign miss_addresses_w[(tap)*32 +: 32] = data_addresses_w[tap*32 +: 32];
         end
         for (slot = 0; slot < 16; slot = slot+1) begin : g_slot
             localparam [3:0] SLOT = slot;
@@ -504,11 +522,11 @@ module edrv32_gpu2_tile_cache #(
             wire [7:0] busy_w;
             wire allocate_slot_event_w;
             assign allocate_slot_event_w = allocate_w && allocate_slot_w == SLOT;
-            assign locations_w[slot] = location_row_w;
+            assign locations_w[(slot)*40 +: 40] = location_row_w;
             assign complete_w[slot] = &done_w;
-            assign unknown_slots_w[slot] = occupied_w[slot] && (|unknown_masks_w[slot]);
-            assign ready_slots_w[slot] = occupied_w[slot] && (|ready_masks_w[slot]);
-            assign miss_slots_w[slot] = occupied_w[slot] && (|miss_masks_w[slot]);
+            assign unknown_slots_w[slot] = occupied_w[slot] && (|unknown_masks_w[(slot)*8 +: 8]);
+            assign ready_slots_w[slot] = occupied_w[slot] && (|ready_masks_w[(slot)*8 +: 8]);
+            assign miss_slots_w[slot] = occupied_w[slot] && (|miss_masks_w[(slot)*8 +: 8]);
             assign busy_slots_w[slot] = occupied_w[slot] && (|busy_w);
             for (tap = 0; tap < 8; tap = tap+1) begin : g_tap
                 reg [2:0] tap_state_r;
@@ -537,9 +555,9 @@ module edrv32_gpu2_tile_cache #(
                 assign location_row_w[tap*5 +: 5] = location_r;
                 assign incoming_line_w = request_addresses_i[tap*32+6 +: 26];
                 assign scanned_line_w = data_addresses_w[tap*32+6 +: 26];
-                assign unknown_masks_w[slot][tap] = state_w == T_UNKNOWN;
-                assign ready_masks_w[slot][tap] = state_w == T_READY;
-                assign miss_masks_w[slot][tap] = state_w == T_MISS;
+                assign unknown_masks_w[(slot)*8+(tap)] = state_w == T_UNKNOWN;
+                assign ready_masks_w[(slot)*8+(tap)] = state_w == T_READY;
+                assign miss_masks_w[(slot)*8+(tap)] = state_w == T_MISS;
                 assign done_w[tap] = state_w == T_DONE;
                 assign busy_w[tap] = state_w == T_TAG_PENDING || state_w == T_DATA_PENDING;
                 assign tag0_w = tag_response_valid_w[0] &&

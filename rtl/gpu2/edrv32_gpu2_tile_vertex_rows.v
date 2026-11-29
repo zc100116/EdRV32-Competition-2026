@@ -39,17 +39,17 @@ module edrv32_gpu2_tile_vertex_rows (
     wire emit_w;
     wire advance_issue_w;
     wire [3:0] occupied_w;
-    wire [2:0] pending_w [0:3];
-    wire [2:0] complete_w [0:3];
+    wire [3*(3+1)-1:0] pending_w;
+    wire [3*(3+1)-1:0] complete_w;
     wire [2:0] current_pending_w;
     wire [2:0] granted_w;
     wire [10:0] request_key_w [0:2];
     wire [10:0] current_key_w [0:2];
     wire [5:0] handles_w [0:2];
-    wire [5:0] handle0_w [0:9];
-    wire [5:0] handle1_w [0:9];
-    wire [5:0] handle2_w [0:9];
-    wire [1:0] provoking_w [0:9];
+    wire [6*(9+1)-1:0] handle0_w;
+    wire [6*(9+1)-1:0] handle1_w;
+    wire [6*(9+1)-1:0] handle2_w;
+    wire [2*(9+1)-1:0] provoking_w;
     wire [3:0] request_context_w;
     wire color_w;
     wire [4:0] record_word_w;
@@ -71,21 +71,24 @@ module edrv32_gpu2_tile_vertex_rows (
     assign color_w = request_attribute_i >= 4'd10 && request_attribute_i <= 4'd13;
     assign record_word_w = color_w && double_i && back_i[request_context_w] ?
         {1'b0,request_attribute_i} + 5'd6 : {1'b0,request_attribute_i};
-    assign provoking_handle_w = provoking_w[request_context_w] == 2'd0 ?
-        handle0_w[request_context_w] : provoking_w[request_context_w] == 2'd1 ?
-        handle1_w[request_context_w] : handle2_w[request_context_w];
-    assign handles_w[0] = flat_i && color_w ? provoking_handle_w : handle0_w[request_context_w];
-    assign handles_w[1] = flat_i && color_w ? provoking_handle_w : handle1_w[request_context_w];
-    assign handles_w[2] = flat_i && color_w ? provoking_handle_w : handle2_w[request_context_w];
+    assign provoking_handle_w = provoking_w[(request_context_w)*2 +: 2] == 2'd0 ?
+        handle0_w[(request_context_w)*6 +: 6] : provoking_w[(request_context_w)*2 +: 2] == 2'd1 ?
+        handle1_w[(request_context_w)*6 +: 6] : handle2_w[(request_context_w)*6 +: 6];
+    assign handles_w[0] = flat_i && color_w ? provoking_handle_w : handle0_w[(request_context_w)*6
+        +: 6];
+    assign handles_w[1] = flat_i && color_w ? provoking_handle_w : handle1_w[(request_context_w)*6
+        +: 6];
+    assign handles_w[2] = flat_i && color_w ? provoking_handle_w : handle2_w[(request_context_w)*6
+        +: 6];
     assign request_ready_o = count_r < 3'd4;
     assign accept_w = request_valid_i && request_ready_o && !gpu_stop_i;
-    assign emit_w = occupied_w[output_ptr_r] && (&complete_w[output_ptr_r]) && !gpu_stop_i;
+    assign emit_w = occupied_w[output_ptr_r] && (&complete_w[(output_ptr_r)*3 +: 3]) && !gpu_stop_i;
     assign source_valid_o = source_valid_r;
     assign source_slot_o = metadata_w[13:8];
     assign source_attribute_o = metadata_w[7:4];
     assign source_last_o = metadata_w[0];
     assign source_values_o = {tuple_w[2],tuple_w[1],tuple_w[0]};
-    assign current_pending_w = occupied_w[issue_ptr_r] ? pending_w[issue_ptr_r] : 3'b0;
+    assign current_pending_w = occupied_w[issue_ptr_r] ? pending_w[(issue_ptr_r)*3 +: 3] : 3'b0;
     assign advance_issue_w = |granted_w && (current_pending_w & ~granted_w) == 3'b0;
     assign granted_w = masks_w[0] | masks_w[1] | masks_w[2] | masks_w[3];
     assign issue_bank_o[0] = |read_valid_o[1:0];
@@ -136,20 +139,26 @@ module edrv32_gpu2_tile_vertex_rows (
     generate
         for (context_index = 0; context_index < 10; context_index = context_index+1) begin
             : g_context
-            assign handle0_w[context_index] = handles0_i[context_index*6 +: 6];
-            assign handle1_w[context_index] = handles1_i[context_index*6 +: 6];
-            assign handle2_w[context_index] = handles2_i[context_index*6 +: 6];
-            assign provoking_w[context_index] = provoking_i[context_index*2 +: 2];
+            assign handle0_w[(context_index)*6 +: 6] = handles0_i[context_index*6 +: 6];
+            assign handle1_w[(context_index)*6 +: 6] = handles1_i[context_index*6 +: 6];
+            assign handle2_w[(context_index)*6 +: 6] = handles2_i[context_index*6 +: 6];
+            assign provoking_w[(context_index)*2 +: 2] = provoking_i[context_index*2 +: 2];
         end
         for (vertex = 0; vertex < 3; vertex = vertex+1) begin : g_vertex
             reg [10:0] keys_r [0:3];
+            // Packed read aliases avoid PDS wire-array RAM inference.
+            wire [43:0] keys_r_mux_w;
+            assign keys_r_mux_w[0 +: 11] = keys_r[0];
+            assign keys_r_mux_w[11 +: 11] = keys_r[1];
+            assign keys_r_mux_w[22 +: 11] = keys_r[2];
+            assign keys_r_mux_w[33 +: 11] = keys_r[3];
             wire [5:0] handle_w;
             wire [2:0] earlier_w;
             wire [31:0] selected_data_w;
             wire [3:0] write_select_w;
             assign handle_w = handles_w[vertex];
             assign request_key_w[vertex] = {handle_w[0]^handle_w[2],handle_w[5:1],record_word_w};
-            assign current_key_w[vertex] = keys_r[issue_ptr_r];
+            assign current_key_w[vertex] = keys_r_mux_w[(issue_ptr_r)*11 +: 11];
             always @(posedge clk_i) begin
                 if (accept_w) keys_r[input_ptr_r] <= request_key_w[vertex];
             end
@@ -186,8 +195,8 @@ module edrv32_gpu2_tile_vertex_rows (
             reg [2:0] pending_r;
             reg [2:0] complete_r;
             assign occupied_w[row] = occupied_r;
-            assign pending_w[row] = pending_r;
-            assign complete_w[row] = complete_r;
+            assign pending_w[(row)*3 +: 3] = pending_r;
+            assign complete_w[(row)*3 +: 3] = complete_r;
             always @(posedge clk_i or negedge rst_n_i) begin
                 if (!rst_n_i) occupied_r <= 1'b0;
                 else if (gpu_stop_i) occupied_r <= 1'b0;

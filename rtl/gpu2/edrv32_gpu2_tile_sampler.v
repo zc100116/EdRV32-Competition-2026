@@ -47,7 +47,7 @@ module edrv32_gpu2_tile_sampler #(
 );
     reg [24:0] config0_r;
     reg [24:0] config1_r;
-    wire [24:0] config_w [0:1];
+    wire [25*(1+1)-1:0] config_w;
     wire config_fire_w;
     wire [1:0] base_ready_w;
     wire [1:0] base_done_w;
@@ -90,9 +90,9 @@ module edrv32_gpu2_tile_sampler #(
     reg [4:0] batch_reserved_r;
     wire [4:0] next_batch_reserved_w;
     reg batch_ready_r;
-    wire [31:0] base_w [0:1];
-    wire [3:0] width_w [0:1];
-    wire [3:0] height_w [0:1];
+    wire [32*(1+1)-1:0] base_w;
+    wire [4*(1+1)-1:0] width_w;
+    wire [4*(1+1)-1:0] height_w;
     reg query_valid_r;
     reg query_unit_r;
     reg [31:0] query_control_r;
@@ -143,8 +143,8 @@ module edrv32_gpu2_tile_sampler #(
     wire [31:0] mixed_w [0:1];
     wire [1:0] unused_mix_valid_w;
     wire write_result_w;
-    assign config_w[0] = config0_r;
-    assign config_w[1] = config1_r;
+    assign config_w[(0)*25 +: 25] = config0_r;
+    assign config_w[(1)*25 +: 25] = config1_r;
     assign config_ready_o = &base_ready_w;
     assign config_fire_w = config_valid_i && config_ready_o;
     assign sample_ready_o = ready_r;
@@ -160,17 +160,17 @@ module edrv32_gpu2_tile_sampler #(
     assign result_row_o = result_metadata_w[16];
     assign result_unit_o = result_metadata_w[17];
     assign result_rgba_o = {result_words_w[1],result_words_w[0]};
-    assign input_config_w = config_w[sample_unit_i];
+    assign input_config_w = config_w[(sample_unit_i)*25 +: 25];
     assign input_uv_w[0] = sample_u_i[28:0];
     assign input_uv_w[1] = sample_v_i[28:0];
     assign input_uv_w[2] = sample_u_i[57:29];
     assign input_uv_w[3] = sample_v_i[57:29];
     assign plan_control_w = plan_metadata_w[31:0];
-    assign plan_config_w = config_w[plan_control_w[6]];
+    assign plan_config_w = config_w[(plan_control_w[6])*25 +: 25];
     assign selected_level_w = plan_second_r ? plan_control_w[16:13] : plan_control_w[12:9];
     assign launch_w = plan_valid_w && batch_ready_r && (&tables_r) && !gpu_stop_i;
     assign plan_pop_w = launch_w && (!plan_control_w[8] || plan_second_r);
-    assign query_config_w = config_w[query_unit_r];
+    assign query_config_w = config_w[(query_unit_r)*25 +: 25];
     assign launch_control_w = {9'b0,plan_control_w[7],plan_config_w[6:4],
         plan_config_w[3:1],plan_control_w[24:17],plan_control_w[8],
         plan_second_r,plan_control_w[5:0]};
@@ -373,9 +373,9 @@ module edrv32_gpu2_tile_sampler #(
         .format_i(initial_config_w[3:1]),
         .config_done_o(base_done_w[unit_index]),
         .level_i(selected_level_w),
-        .level_base_o(base_w[unit_index]),
-        .level_log_width_o(width_w[unit_index]),
-        .level_log_height_o(height_w[unit_index]),
+        .level_base_o(base_w[(unit_index)*32 +: 32]),
+        .level_log_width_o(width_w[(unit_index)*4 +: 4]),
+        .level_log_height_o(height_w[(unit_index)*4 +: 4]),
         .gpu_stop_i(gpu_stop_i)
     );
         end
@@ -402,9 +402,9 @@ module edrv32_gpu2_tile_sampler #(
         .valid_i(1'b1),
         .u_i(query_uv_w[lane*2]),
         .v_i(query_uv_w[lane*2+1]),
-        .level_base_i(base_w[query_unit_r]),
-        .level_log_width_i(width_w[query_unit_r]),
-        .level_log_height_i(height_w[query_unit_r]),
+        .level_base_i(base_w[(query_unit_r)*32 +: 32]),
+        .level_log_width_i(width_w[(query_unit_r)*4 +: 4]),
+        .level_log_height_i(height_w[(query_unit_r)*4 +: 4]),
         .format_i(query_config_w[3:1]),
         .clamp_s_i(query_config_w[23]),
         .clamp_t_i(query_config_w[24]),

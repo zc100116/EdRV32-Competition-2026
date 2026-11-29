@@ -125,10 +125,10 @@ module edrv32_gpu2_tile_draw_queue (
         end
         for (word_index = 0; word_index < 10; word_index = word_index+1) begin : g_word
             localparam WORD = word_index;
-            wire [31:0] bank_words_w [0:1];
+            wire [32*(1+1)-1:0] bank_words_w;
             wire [6:0] token_w;
             assign token_w = write_token_w[WORD];
-            assign read_words_w[WORD] = bank_words_w[read_bank_r];
+            assign read_words_w[WORD] = bank_words_w[(read_bank_r)*32 +: 32];
             if (WORD == 0) begin : g_metadata
                 assign write_token_w[WORD] = tail_r; assign write_valid_w[WORD] = push_w;
             end else if (WORD < 3) begin : g_depth
@@ -149,7 +149,7 @@ module edrv32_gpu2_tile_draw_queue (
                     .wr_data_i(write_words_w[WORD]),
                     .rd_en_i(1'b1),
                     .rd_addr_i(read_head_w[5:0]),
-                    .rd_data_o(bank_words_w[bank])
+                    .rd_data_o(bank_words_w[(bank)*32 +: 32])
                 );
             end
         end
