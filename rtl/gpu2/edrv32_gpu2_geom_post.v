@@ -8,7 +8,7 @@ module edrv32_gpu2_geom_post (
     input wire start_i,
     output wire ready_o,
     input wire [4:0] count_i,
-    input wire [1:0] batch_i,
+    input wire [5:0] first_slot_i,
     input wire slow_i,
     input wire extended_i,
     input wire user_plane_i,
@@ -77,21 +77,27 @@ module edrv32_gpu2_geom_post (
     localparam S_SEND = 3'd4;
     localparam S_B = 3'd5;
     localparam S_META = 3'd6;
-    localparam R_DESC = 2'd0;
     localparam R_MATH = 2'd1;
     localparam R_PACK = 2'd2;
     localparam R_STREAM = 2'd3;
     reg active_r;
     reg [4:0] count_r;
-    reg [1:0] batch_r;
+    reg [5:0] first_slot_r;
+    reg [5:0] pack_slot_r;
+    reg [5:0] stream_slot_r;
     reg slow_r;
     reg extended_r;
-    reg user_plane_r;
     reg [1:0] tex_enable_r;
-    reg [4:0] init_r;
-    reg [3:0] selected_context_w;
-    reg selected_valid_w;
-    wire selected_rcp_w;
+    reg [3:0] selected_context_next_w;
+    reg [3:0] selected_context_r;
+    reg [3:0] selected_phase_r;
+    reg [5:0] selected_slot_r;
+    reg selected_valid_r;
+    reg selected_rcp_r;
+    wire selection_done_w;
+    wire [18:0] next_cursor_w;
+    reg selected_valid_next_w;
+    wire selected_rcp_next_w;
     wire [13:0] native_ready_w;
     wire [13:0] rcp_ready_w;
     wire [13:0] ready_contexts_w;
@@ -181,7 +187,7 @@ module edrv32_gpu2_geom_post (
                 assign choices_w[context_select] = selected_onehot_w[context_select]
                     && contexts_w[context_select*19+cursor_bit];
             end
-            assign cursor_w[cursor_bit] = |choices_w;
+            assign next_cursor_w[cursor_bit] = |choices_w;
         end
     endgenerate
     always @(*) begin
@@ -230,7 +236,7 @@ module edrv32_gpu2_geom_post (
     assign operand_space_w = !operand_valid_r || math_ready_i;
     assign rcp_space_w = !rcp_operand_valid_r || rcp_request_ready_i;
     assign ready_contexts_w = |rcp_ready_w ? rcp_ready_w : native_ready_w;
-    assign selected_rcp_w = |rcp_ready_w;
+    assign selected_rcp_next_w = |rcp_ready_w;
     wire [6:0] ready_pairs_w;
     assign ready_pairs_w[0] = |ready_contexts_w[0 +: 2];
     assign ready_pairs_w[1] = |ready_contexts_w[2 +: 2];
@@ -240,44 +246,65 @@ module edrv32_gpu2_geom_post (
     assign ready_pairs_w[5] = |ready_contexts_w[10 +: 2];
     assign ready_pairs_w[6] = |ready_contexts_w[12 +: 2];
     always @(*) begin
-        selected_context_w = 4'd0;
-        selected_valid_w = |ready_pairs_w;
+        selected_context_next_w = 4'd0;
+        selected_valid_next_w = |ready_pairs_w;
         if (ready_pairs_w[0])
-            selected_context_w = ready_contexts_w[0] ? 4'd0 : 4'd1;
+            selected_context_next_w = ready_contexts_w[0] ? 4'd0 : 4'd1;
         else if (ready_pairs_w[1])
-            selected_context_w = ready_contexts_w[2] ? 4'd2 : 4'd3;
+            selected_context_next_w = ready_contexts_w[2] ? 4'd2 : 4'd3;
         else if (ready_pairs_w[2])
-            selected_context_w = ready_contexts_w[4] ? 4'd4 : 4'd5;
+            selected_context_next_w = ready_contexts_w[4] ? 4'd4 : 4'd5;
         else if (ready_pairs_w[3])
-            selected_context_w = ready_contexts_w[6] ? 4'd6 : 4'd7;
+            selected_context_next_w = ready_contexts_w[6] ? 4'd6 : 4'd7;
         else if (ready_pairs_w[4])
-            selected_context_w = ready_contexts_w[8] ? 4'd8 : 4'd9;
+            selected_context_next_w = ready_contexts_w[8] ? 4'd8 : 4'd9;
         else if (ready_pairs_w[5])
-            selected_context_w = ready_contexts_w[10] ? 4'd10 : 4'd11;
+            selected_context_next_w = ready_contexts_w[10] ? 4'd10 : 4'd11;
         else if (ready_pairs_w[6])
-            selected_context_w = ready_contexts_w[12] ? 4'd12 : 4'd13;
+            selected_context_next_w = ready_contexts_w[12] ? 4'd12 : 4'd13;
     end
     // Readiness masks already contain every phase/queue/port condition.
     // Do not repeat that decode after the context mux on the operand path.
-    assign candidate_w = selected_valid_w;
-    assign candidate_user_w = candidate_w && !selected_rcp_w && cursor_w[3:0] == 4'd9;
-    assign candidate_memory_w = candidate_w && !selected_rcp_w && cursor_w[3:0] == 4'd4;
-    assign candidate_raw_w = candidate_w && !candidate_memory_w;
+    assign cursor_w = {6'b0, selected_slot_r, 3'b0, selected_phase_r};
+    assign candidate_w = selected_valid_r;
+    assign selection_done_w = raw_fire_w && raw_operand_w
+        || (read_fire_w && read_kind_w == R_MATH);
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) selected_valid_r <= 1'b0;
+        else if (start_i && ready_o) selected_valid_r <= 1'b0;
+        else if (!selected_valid_r || selection_done_w)
+            selected_valid_r <= selected_valid_next_w;
+    end
+    always @(posedge clk_i) begin
+        if (!selected_valid_r || selection_done_w) begin
+            selected_context_r <= selected_context_next_w;
+            selected_phase_r <= next_cursor_w[3:0];
+            selected_slot_r <= first_slot_r + {2'b0, selected_context_next_w};
+            selected_rcp_r <= selected_rcp_next_w;
+        end
+    end
+    assign candidate_user_w = candidate_w && !selected_rcp_r && cursor_w[3:0] == 4'd9;
+    assign candidate_memory_w = candidate_w && !selected_rcp_r && cursor_w[3:0] == 4'd4
+        && !operand_valid_r && !memory_operand_r;
+    assign candidate_raw_w = candidate_w && (selected_rcp_r ? rcp_space_w
+        : selected_phase_r != 4 && !memory_operand_r
+            && (operand_space_w || selected_phase_r == 9))
+        && !(pack_write_w && pack_row_r == 0 && selected_phase_r >= 3 && !selected_rcp_r);
     assign raw_operand_w = candidate_raw_w;
     assign raw_pack_w = active_r && !raw_operand_w
         && (pack_state_r == P_COLOR || pack_state_r == P_FOG || pack_state_r == P_BACK);
     assign raw_request_o = raw_operand_w || raw_pack_w;
-    assign raw_slot_o = raw_operand_w ? cursor_w[12:7] : packing_w[12:7];
+    assign raw_slot_o = raw_operand_w ? selected_slot_r : pack_slot_r;
     assign raw_field_o = raw_operand_w
-        ? (selected_rcp_w ? 3'd0 : candidate_user_w ? 3'd6 : cursor_w[3:0] == 4'd5 ? 3'd3
+        ? (selected_rcp_r ? 3'd0 : candidate_user_w ? 3'd6 : cursor_w[3:0] == 4'd5 ? 3'd3
             : cursor_w[3:0] == 4'd6 ? 3'd4 : 3'd0)
         : pack_state_r == P_COLOR ? 3'd1 : pack_state_r == P_FOG ? 3'd5 : 3'd2;
     assign raw_fire_w = raw_request_o && raw_grant_i;
     assign read_fire_w = stage_read_request_o && stage_read_grant_i;
-    assign prepare_rcp_w = raw_fire_w && raw_operand_w && selected_rcp_w;
-    assign prepare_w = (raw_fire_w && raw_operand_w && !candidate_user_w && !selected_rcp_w)
+    assign prepare_rcp_w = raw_fire_w && raw_operand_w && selected_rcp_r;
+    assign prepare_w = (raw_fire_w && raw_operand_w && !candidate_user_w && !selected_rcp_r)
         || (read_fire_w && read_kind_w == R_MATH);
-    assign prepare_context_w = selected_context_w;
+    assign prepare_context_w = selected_context_r;
     assign math_valid_o = operand_valid_r;
     assign math_op_o = operand_phase_r <= 3'd1 ? 5'd2 : operand_phase_r == 3'd2 ? 5'd10
         : operand_phase_r == 3'd4 ? 5'd4 : 5'd3;
@@ -289,7 +316,7 @@ module edrv32_gpu2_geom_post (
     assign rcp_request_data_o = rcp_operand_data_r;
     assign rcp_request_tag_o = {7'b0, 3'd2, rcp_operand_context_r};
     assign reciprocal_address_w = pack_write_w && pack_row_r == 0
-        ? pack_context_r : {1'b0, selected_context_w};
+        ? pack_context_r : {1'b0, selected_context_r};
     genvar half;
     generate
         for (half = 0; half < 2; half = half + 1) begin : g_reciprocal
@@ -329,12 +356,12 @@ module edrv32_gpu2_geom_post (
         || pack_state_r == P_TEX1;
     assign stream_read_w = stream_state_r == S_LOW || stream_state_r == S_HIGH;
     assign stage_read_request_o = active_r && (stream_read_w || candidate_memory_w
-        || pack_stage_read_w || init_r < count_r);
+        || pack_stage_read_w);
     always @(*) begin
-        read_kind_w = R_DESC;
-        read_context_w = init_r[3:0];
+        read_kind_w = R_MATH;
+        read_context_w = selected_context_r;
         read_field_w = 3'd0;
-        stage_read_addr_o = 9'h100 + {3'b0, batch_r, init_r[3:0]};
+        stage_read_addr_o = 9'h190 + {2'b0, selected_context_r, 3'b0};
         if (pack_stage_read_w) begin
             read_kind_w = R_PACK;
             read_context_w = pack_context_r[3:0];
@@ -342,17 +369,17 @@ module edrv32_gpu2_geom_post (
                 : pack_state_r == P_TEX0 ? 3'd2 : 3'd3;
             stage_read_addr_o = 9'h190 + {2'b0, pack_context_r[3:0], read_field_w};
         end
-        if (candidate_memory_w) begin
-            read_kind_w = R_MATH;
-            read_context_w = selected_context_w;
-            read_field_w = 3'd0;
-            stage_read_addr_o = 9'h190 + {2'b0, selected_context_w, 3'b0};
-        end
         if (stream_read_w) begin
             read_kind_w = R_STREAM;
             read_context_w = stream_context_r[3:0];
             read_field_w = stream_row_r + {2'b0, stream_state_r == S_HIGH};
             stage_read_addr_o = 9'h190 + {2'b0, stream_context_r[3:0], read_field_w};
+        end
+        if (candidate_memory_w) begin
+            read_kind_w = R_MATH;
+            read_context_w = selected_context_r;
+            read_field_w = 3'd0;
+            stage_read_addr_o = 9'h190 + {2'b0, selected_context_r, 3'b0};
         end
     end
     assign pack_write_w = active_r && pack_state_r == P_WRITE && !vector_write_w;
@@ -381,7 +408,7 @@ module edrv32_gpu2_geom_post (
     assign record_data_o = beat_r;
     assign record_last_o = stream_row_r == (extended_r ? 3'd4 : 3'd2);
     assign metadata_valid_o = active_r && stream_state_r == S_META;
-    assign metadata_slot_o = streaming_w[12:7];
+    assign metadata_slot_o = stream_slot_r;
     assign meta_fire_w = metadata_valid_o && metadata_ready_i;
     assign committed_o = meta_fire_w;
     assign allocated_o = meta_fire_w && streaming_w[6];
@@ -401,11 +428,9 @@ module edrv32_gpu2_geom_post (
             reg waiting_r;
             reg packed_r;
             reg needed_r;
-            reg [5:0] slot_r;
             reg [5:0] outcode_r;
             reg positive_w_r;
             reg user_good_r;
-            reg rcp_issued_r;
             reg rcp_done_r;
             reg div_ready_r;
             wire reciprocal_return_w;
@@ -416,46 +441,73 @@ module edrv32_gpu2_geom_post (
             assign inside_w = outcode_r[3:0] == 0 && z_inside_w && positive_w_r && user_good_r;
             assign reciprocal_return_w = rcp_valid_i && rcp_tag_i[3:0] == INDEX;
             assign contexts_w[context_idx*19 +: 19] = {
-                outcode_r, slot_r, needed_r, packed_r, waiting_r, phase_r};
-            assign rcp_ready_w[context_idx] = active_r && {1'b0, INDEX} < count_r
-                && phase_r != 8 && !rcp_issued_r && rcp_space_w && raw_grant_i;
-            assign native_ready_w[context_idx] = active_r && {1'b0, INDEX} < count_r
-                && !waiting_r && !memory_operand_r
-                && ((phase_r == 9 && raw_grant_i)
-                    || (phase_r == 4 && div_ready_r && !operand_valid_r
-                        && stage_read_grant_i && !stream_read_w)
-                    || ((phase_r == 0 || phase_r == 1 || phase_r == 3
-                            || phase_r == 5 || phase_r == 6) && operand_space_w && raw_grant_i
-                        && !(pack_write_w && pack_row_r == 0 && phase_r >= 3)));
+                outcode_r, 6'b0, needed_r, packed_r, waiting_r, phase_r};
+            reg native_eligible_r;
+            reg rcp_eligible_r;
+            assign rcp_ready_w[context_idx] = active_r && rcp_eligible_r && !rcp_operand_valid_r
+                && !(selected_valid_r && selected_context_r == INDEX);
+            assign native_ready_w[context_idx] = active_r && native_eligible_r
+                && !(selected_valid_r && selected_context_r == INDEX);
+            always @(posedge clk_i or negedge rst_n_i) begin
+                if (!rst_n_i) begin
+                    native_eligible_r <= 1'b0;
+                    rcp_eligible_r <= 1'b0;
+                end else if (start_i && ready_o) begin
+                    native_eligible_r <= !slow_i && {1'b0, INDEX} < count_i;
+                    rcp_eligible_r <= {1'b0, INDEX} < count_i;
+                end else begin
+                    if (prepare_rcp_w && selected_context_r == INDEX)
+                        rcp_eligible_r <= 1'b0;
+                    if (raw_fire_w && raw_operand_w && selected_context_r == INDEX
+                        && candidate_user_w) native_eligible_r <= 1'b1;
+                    if (prepare_w && prepare_context_w == INDEX) begin
+                        native_eligible_r <= (selected_phase_r == 3
+                                && (|tex_enable_r || div_ready_r))
+                            || (selected_phase_r == 5 && (tex_enable_r[1] || div_ready_r))
+                            || (selected_phase_r == 6 && div_ready_r);
+                    end
+                    if (reciprocal_return_w && phase_r == 2)
+                        native_eligible_r <= needed_r;
+                    if (commit_vector_w && commit_context_w == INDEX) begin
+                        if (commit_phase_w == 0) native_eligible_r <= 1'b1;
+                        if (commit_phase_w == 1)
+                            native_eligible_r <= inside_w && (rcp_done_r || reciprocal_return_w);
+                        if (commit_phase_w == 3 && (phase_r == 4
+                            || (prepare_w && prepare_context_w == INDEX
+                                && (selected_phase_r == 6
+                                    || (selected_phase_r == 5 && !tex_enable_r[1])
+                                    || (selected_phase_r == 3 && tex_enable_r == 0)))))
+                            native_eligible_r <= 1'b1;
+                        if (commit_phase_w == 4) native_eligible_r <= 1'b0;
+                    end
+                end
+            end
             always @(posedge clk_i or negedge rst_n_i) begin
                 if (!rst_n_i) begin
                     phase_r <= 4'd8;
                     waiting_r <= 1'b0;
                     packed_r <= 1'b0;
-                    rcp_issued_r <= 1'b0;
                     rcp_done_r <= 1'b0;
                     div_ready_r <= 1'b0;
                 end else begin
                     if (start_i && ready_o) begin
-                        phase_r <= slow_i && INDEX == 0 ? 4'd2 : 4'd8;
+                        phase_r <= {1'b0, INDEX} >= count_i ? 4'd8
+                            : slow_i ? 4'd2 : user_plane_i ? 4'd9 : 4'd0;
                         waiting_r <= 1'b0;
                         packed_r <= 1'b0;
-                        rcp_issued_r <= 1'b0;
                         rcp_done_r <= 1'b0;
                         div_ready_r <= 1'b0;
                     end else begin
-                        if (read_pending_r && read_kind_r == R_DESC && read_context_r == INDEX)
-                            phase_r <= user_plane_r ? 4'd9 : 4'd0;
-                        if (raw_fire_w && raw_operand_w && selected_context_w == INDEX
+                        if (raw_fire_w && raw_operand_w && selected_context_r == INDEX
                             && candidate_user_w)
                             phase_r <= 4'd0;
                         if (prepare_w && prepare_context_w == INDEX) begin
                             waiting_r <= cursor_w[3:0] <= 1 || cursor_w[3:0] == 4;
-                            if (cursor_w[3:0] == 3) phase_r <= 4'd5;
-                            if (cursor_w[3:0] == 5) phase_r <= 4'd6;
+                            if (cursor_w[3:0] == 3) phase_r <= tex_enable_r[0] ? 4'd5
+                                : tex_enable_r[1] ? 4'd6 : 4'd4;
+                            if (cursor_w[3:0] == 5) phase_r <= tex_enable_r[1] ? 4'd6 : 4'd4;
                             if (cursor_w[3:0] == 6) phase_r <= 4'd4;
                         end
-                        if (prepare_rcp_w && selected_context_w == INDEX) rcp_issued_r <= 1'b1;
                         if (reciprocal_return_w) begin
                             rcp_done_r <= 1'b1;
                             if (phase_r == 2) begin
@@ -478,16 +530,14 @@ module edrv32_gpu2_geom_post (
             end
             always @(posedge clk_i) begin
                 if (start_i && ready_o && slow_i && INDEX == 0) begin
-                    slot_r <= 6'b0;
                     outcode_r <= 6'b0;
                     needed_r <= 1'b1;
                 end
-                if (read_pending_r && read_kind_r == R_DESC && read_context_r == INDEX) begin
-                    slot_r <= stage_read_data_i[37:32];
+                if (start_i && ready_o) begin
                     outcode_r <= 6'b0;
-                    user_good_r <= !user_plane_r;
+                    user_good_r <= !user_plane_i;
                 end
-                if (raw_fire_w && raw_operand_w && selected_context_w == INDEX) begin
+                if (raw_fire_w && raw_operand_w && selected_context_r == INDEX) begin
                     if (candidate_user_w) user_good_r <= !raw_data_i[31] || raw_data_i[30:0] == 0;
                     if (cursor_w[3:0] == 0)
                         positive_w_r <= !raw_data_i[127] && raw_data_i[126:96] != 0;
@@ -517,7 +567,6 @@ module edrv32_gpu2_geom_post (
             read_pending_r <= 1'b0;
             screen_convert_valid_r <= 1'b0;
             done_o <= 1'b0;
-            init_r <= 5'd0;
             pack_context_r <= 5'd0;
             stream_context_r <= 5'd0;
             pack_state_r <= P_WAIT;
@@ -528,7 +577,7 @@ module edrv32_gpu2_geom_post (
             if (operand_valid_r && math_ready_i) operand_valid_r <= 1'b0;
             if (rcp_operand_valid_r && rcp_request_ready_i) rcp_operand_valid_r <= 1'b0;
             if (raw_fire_w && raw_operand_w && !candidate_user_w) begin
-                if (selected_rcp_w) rcp_operand_valid_r <= 1'b1;
+                if (selected_rcp_r) rcp_operand_valid_r <= 1'b1;
                 else operand_valid_r <= 1'b1;
             end
             if (read_fire_w && read_kind_w == R_MATH) memory_operand_r <= 1'b1;
@@ -536,22 +585,23 @@ module edrv32_gpu2_geom_post (
                 operand_valid_r <= 1'b1;
                 memory_operand_r <= 1'b0;
             end
-            if (read_fire_w && read_kind_w == R_DESC) init_r <= init_r + 5'd1;
             if (start_i && ready_o) begin
                 active_r <= count_i != 0;
                 count_r <= count_i;
-                batch_r <= batch_i;
+                first_slot_r <= first_slot_i;
+                pack_slot_r <= first_slot_i;
+                stream_slot_r <= first_slot_i;
                 slow_r <= slow_i;
                 extended_r <= extended_i;
-                user_plane_r <= user_plane_i;
                 tex_enable_r <= tex_enable_i;
-                init_r <= slow_i ? count_i : 5'd0;
                 pack_context_r <= 5'd0;
                 stream_context_r <= 5'd0;
                 pack_state_r <= P_WAIT;
                 stream_state_r <= S_WAIT;
             end
+            if (meta_fire_w) stream_slot_r <= stream_slot_r + 6'd1;
             if (pack_finished_w) begin
+                pack_slot_r <= pack_slot_r + 6'd1;
                 pack_context_r <= pack_context_r + 5'd1;
                 pack_state_r <= P_WAIT;
             end
@@ -609,10 +659,10 @@ module edrv32_gpu2_geom_post (
         end
         if (prepare_rcp_w) begin
             rcp_operand_data_r <= raw_data_i[127:96];
-            rcp_operand_context_r <= selected_context_w;
+            rcp_operand_context_r <= selected_context_r;
         end
         if (prepare_w && !(read_fire_w && read_kind_w == R_MATH)) begin
-            operand_context_r <= selected_context_w;
+            operand_context_r <= selected_context_r;
             operand_phase_r <= cursor_w[2:0];
             operand_a_r <= cursor_w[3:0] <= 1 ? {4{raw_data_i[127:96]}} : raw_data_i;
             case (cursor_w[3:0])
@@ -651,6 +701,7 @@ module edrv32_gpu2_geom_post (
         end
     end
     wire unused_bits_w;
-    assign unused_bits_w = ^{vec_tag_i[13:7], rcp_tag_i[13:4], cursor_w[18:13],
-        cursor_w[6:4], packing_w[18:13], packing_w[4], streaming_w[4:0]};
+    assign unused_bits_w = ^{vec_tag_i[13:7], rcp_tag_i[13:4], cursor_w[18:7],
+        cursor_w[6:4], next_cursor_w[18:7], next_cursor_w[12:4],
+        packing_w[18:7], streaming_w[12:7], packing_w[4], streaming_w[4:0]};
 endmodule

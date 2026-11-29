@@ -72,7 +72,7 @@ module projection_adapter (
         .start_i(req_valid_i),
         .ready_o(req_ready_o),
         .count_i(5'd1),
-        .batch_i(2'b0),
+        .first_slot_i(6'b0),
         .slow_i(1'b1),
         .extended_i(req_extended_i),
         .user_plane_i(1'b0),

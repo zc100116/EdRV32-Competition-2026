@@ -9,6 +9,9 @@ module edrv32_gpu2_geom_math (
     input wire req_valid_i,
     output wire req_ready_o,
     input wire [4:0] req_op_i,
+    input wire [4:0] native_op_i,
+    input wire [1:0] sfu_op_i,
+    input wire [31:0] sfu_data_i,
     input wire [127:0] req_a_i,
     input wire [127:0] req_b_i,
     input wire [127:0] req_c_i,
@@ -49,11 +52,11 @@ module edrv32_gpu2_geom_math (
     assign accept_w = req_valid_i && req_ready_o;
     assign phase_ready_o = sfu_ready_w;
     assign vector_ready_o = vector_ready_w;
-    assign vector_op_w = req_op_i == 5'd8 ? 2'd2 : req_op_i == 5'd9 ? 2'd3
-        : req_op_i == 5'd3 ? 2'd0 : 2'd1;
-    assign vector_a_w = req_op_i == 5'd2 ? {4{32'h3f800000}} : req_a_i;
-    assign vector_b_w = req_op_i == 5'd2 ? req_a_i : req_b_i;
-    assign vector_c_w = req_op_i == 5'd2 ? req_b_i : req_c_i;
+    assign vector_op_w = native_op_i == 5'd8 ? 2'd2 : native_op_i == 5'd9 ? 2'd3
+        : native_op_i == 5'd3 ? 2'd0 : 2'd1;
+    assign vector_a_w = native_op_i == 5'd2 ? {4{32'h3f800000}} : req_a_i;
+    assign vector_b_w = native_op_i == 5'd2 ? req_a_i : req_b_i;
+    assign vector_c_w = native_op_i == 5'd2 ? req_b_i : req_c_i;
     edrv32_gpu2_fp32 u_vector (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
@@ -84,10 +87,8 @@ module edrv32_gpu2_geom_math (
     wire [31:0] sfu1_data_w;
     wire [4:0] sfu0_id_w;
     wire [4:0] sfu1_id_w;
-    wire [1:0] sfu_op_w;
     wire [31:0] unused_seed_w;
     reg [4:0] sfu_allocate_r;
-    assign sfu_op_w = req_op_i[1:0] - 2'd2;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) sfu_allocate_r <= 5'b0;
         else if (accept_w && is_sfu_w) sfu_allocate_r <= sfu_allocate_r + 5'd1;
@@ -97,8 +98,8 @@ module edrv32_gpu2_geom_math (
         .rst_n_i(rst_n_i),
         .req_valid_i(req_valid_i && is_sfu_w),
         .req_ready_o(sfu_ready_w),
-        .req_op_i(sfu_op_w),
-        .req_data_i(req_b_i[31:0]),
+        .req_op_i(sfu_op_i),
+        .req_data_i(sfu_data_i),
         .req_tag_i(sfu_allocate_r),
         .resp0_valid_o(sfu0_valid_w),
         .resp0_ready_i(1'b1),
@@ -144,7 +145,7 @@ module edrv32_gpu2_geom_math (
     end
     integer short_lane;
     always @(posedge clk_i) begin
-        short_minmax_r <= req_op_i == 5'd5 || req_op_i == 5'd6;
+        short_minmax_r <= native_op_i == 5'd5 || native_op_i == 5'd6;
         short_s2_r <= short_data_w;
         for (short_lane = 0; short_lane < 4; short_lane = short_lane + 1) begin
             // Classify after total-order selection, then terminate each flag at 16 bits.
@@ -171,7 +172,7 @@ module edrv32_gpu2_geom_math (
             assign key_a_w = a_w[31] ? ~a_w : {1'b1, a_w[30:0]};
             assign key_b_w = b_w[31] ? ~b_w : {1'b1, b_w[30:0]};
             always @(posedge clk_i) begin
-                case (req_op_i)
+                case (native_op_i)
                     5'd5: s1_data_r <= key_a_w < key_b_w ? a_w : b_w;
                     5'd6: s1_data_r <= key_a_w > key_b_w ? a_w : b_w;
                     5'd7: s1_data_r <= a_w[31] ? c_w : b_w;

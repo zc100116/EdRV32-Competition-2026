@@ -36,6 +36,7 @@ module edrv32_gpu2_geom_vertex (
     output wire math_valid_o,
     input wire math_ready_i,
     output wire [4:0] math_op_o,
+    output wire math_sfu_o,
     output wire [127:0] math_a_o,
     output wire [127:0] math_b_o,
     output wire [127:0] math_c_o,
@@ -77,6 +78,7 @@ module edrv32_gpu2_geom_vertex (
     wire issue_w;
     reg operand_valid_r;
     reg [4:0] operand_op_r;
+    reg operand_sfu_r;
     reg [127:0] operand_a_r;
     reg [127:0] operand_b_r;
     reg [127:0] operand_c_r;
@@ -152,6 +154,7 @@ module edrv32_gpu2_geom_vertex (
     assign store_index_o = store_tag_r[6:4];
     assign math_valid_o = operand_valid_r;
     assign math_op_o = operand_op_r;
+    assign math_sfu_o = operand_sfu_r;
     assign math_a_o = operand_a_r;
     assign math_b_o = operand_b_r;
     assign math_c_o = operand_c_r;
@@ -368,6 +371,7 @@ module edrv32_gpu2_geom_vertex (
             store_tag_r <= source_tag_r;
             store_data_r <= source1_w;
             operand_op_r <= source_op_r;
+            operand_sfu_r <= source_op_r >= 5'd10 && source_op_r <= 5'd13;
             operand_a_r <= source0_w;
             operand_b_r <= source1_w;
             operand_c_r <= source2_w;

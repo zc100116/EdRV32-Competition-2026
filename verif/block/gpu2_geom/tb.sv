@@ -175,7 +175,7 @@ module tb;
                          u_dut.u_draw.front_pointer_r, u_dut.u_draw.vertex_pointer_r,
                          u_dut.u_draw.backend_pointer_r, u_dut.u_draw.vertex_running_r,
                          u_dut.u_draw.backend_state_r, u_dut.u_draw.post_active_w,
-                         u_dut.u_draw.u_post.selected_context_w, u_dut.u_draw.u_post.pack_context_r,
+                         u_dut.u_draw.u_post.selected_context_r, u_dut.u_draw.u_post.pack_context_r,
                          u_dut.u_draw.u_post.pack_state_r, u_dut.u_draw.u_post.stream_context_r,
                          u_dut.u_draw.u_post.stream_state_r, writes);
                 $fflush();

@@ -156,14 +156,13 @@ module edrv32_gpu2_geom_front (
     wire [5:0] vector_bytes_w;
     wire [5:0] next_offset_w;
     wire [8:0] read_span_w;
-    wire [511:0] window_w;
-    reg [127:0] attribute_data_w;
-    wire [31:0] selected_base_w;
-    wire [7:0] selected_stride_w;
-    wire [2:0] selected_components_w;
+    wire [31:0] window_words_w [0:15];
+    wire [127:0] attribute_data_w;
+    reg [31:0] selected_base_w;
+    reg [7:0] selected_stride_w;
+    reg [2:0] selected_components_w;
     wire eligible_burst_w;
     wire [24:0] primitive_word_w;
-    integer component_index;
     assign unit_rst_n_w = rst_n_i && !gpu_stop_i;
     assign position_w = vertex_r == 0 ? position0_r
         : vertex_r == 1 ? position1_r : position2_r;
@@ -188,9 +187,44 @@ module edrv32_gpu2_geom_front (
     assign stage_write_valid_o = !gpu_stop_i && (state_r == S_DESCRIPTOR
         || state_r == S_QUEUE || attribute_write_w);
     assign stage_write_fire_w = stage_write_valid_o && stage_write_ready_i;
-    assign selected_base_w = attribute_base_i[attribute_r*32 +: 32];
-    assign selected_stride_w = attribute_stride_i[attribute_r*8 +: 8];
-    assign selected_components_w = attribute_components_i[attribute_r*3 +: 3];
+    always @(*) begin
+        selected_base_w = 32'b0;
+        selected_stride_w = 8'b0;
+        selected_components_w = 3'b0;
+        case (attribute_r)
+            3'd0: begin
+                selected_base_w = attribute_base_i[0 +: 32];
+                selected_stride_w = attribute_stride_i[0 +: 8];
+                selected_components_w = attribute_components_i[0 +: 3];
+            end
+            3'd1: begin
+                selected_base_w = attribute_base_i[32 +: 32];
+                selected_stride_w = attribute_stride_i[8 +: 8];
+                selected_components_w = attribute_components_i[3 +: 3];
+            end
+            3'd2: begin
+                selected_base_w = attribute_base_i[64 +: 32];
+                selected_stride_w = attribute_stride_i[16 +: 8];
+                selected_components_w = attribute_components_i[6 +: 3];
+            end
+            3'd3: begin
+                selected_base_w = attribute_base_i[96 +: 32];
+                selected_stride_w = attribute_stride_i[24 +: 8];
+                selected_components_w = attribute_components_i[9 +: 3];
+            end
+            3'd4: begin
+                selected_base_w = attribute_base_i[128 +: 32];
+                selected_stride_w = attribute_stride_i[32 +: 8];
+                selected_components_w = attribute_components_i[12 +: 3];
+            end
+            3'd5: begin
+                selected_base_w = attribute_base_i[160 +: 32];
+                selected_stride_w = attribute_stride_i[40 +: 8];
+                selected_components_w = attribute_components_i[15 +: 3];
+            end
+            default: begin end
+        endcase
+    end
     assign eligible_burst_w = contiguous_r && selected_stride_w == 16
         && selected_components_w == 4;
     assign stage_read_request_o = state_r == S_DESC_READ && !gpu_stop_i;
@@ -208,7 +242,21 @@ module edrv32_gpu2_geom_front (
     assign next_offset_w = {1'b0, offset_r} + vector_bytes_w;
     assign read_span_w = {4'b0, address_r[4:0]}
         + (burst_r ? {vertices_r, 4'b0} : {3'b0, vector_bytes_w}) - 9'd1;
-    assign window_w = {grd_rdata_i, buffer_r};
+    genvar window_word;
+    genvar component;
+    generate
+        for (window_word = 0; window_word < 8; window_word = window_word + 1) begin : g_window
+            assign window_words_w[window_word] = buffer_r[window_word*32 +: 32];
+            assign window_words_w[window_word+8] = grd_rdata_i[window_word*32 +: 32];
+        end
+        for (component = 0; component < 4; component = component + 1) begin : g_component
+            localparam [3:0] COMPONENT = component;
+            wire [3:0] address_w;
+            assign address_w = {1'b0, offset_r[4:2]} + COMPONENT;
+            assign attribute_data_w[component*32 +: 32] = COMPONENT < {1'b0, components_r}
+                ? window_words_w[address_w] : component == 3 ? 32'h3f800000 : 32'b0;
+        end
+    endgenerate
     assign attribute_write_w = state_r == S_ATTR_STREAM && buffer_valid_r
         && (next_offset_w <= 32 || grd_rvalid_i);
     assign grd_arvalid_o = (state_r == S_INDEX_AR || state_r == S_ATTR_AR) && !gpu_stop_i;
@@ -220,12 +268,6 @@ module edrv32_gpu2_geom_front (
             || (stage_write_fire_w && next_offset_w >= 32)));
     assign receive_w = grd_rvalid_i && grd_rready_o;
     always @(*) begin
-        attribute_data_w = {32'h3f800000, 96'b0};
-        for (component_index = 0; component_index < 4; component_index = component_index + 1) begin
-            if (component_index < components_r)
-                attribute_data_w[component_index*32 +: 32] =
-                    window_w[({29'b0, offset_r[4:2]} + component_index)*32 +: 32];
-        end
         stage_write_addr_o = {1'b0, bank_r, fetch_context_r[3:0], attribute_r};
         stage_write_data_o = attribute_data_w;
         if (state_r == S_DESCRIPTOR) begin
