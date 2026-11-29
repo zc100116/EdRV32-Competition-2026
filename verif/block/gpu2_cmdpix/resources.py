@@ -1,6 +1,7 @@
 """LUT6 reference counts/depth, with native multiplier and memory boundaries retained."""
 import json
 import subprocess
+import sys
 from collections import Counter
 from pathlib import Path
 
@@ -11,14 +12,18 @@ TECH = ('edrv32_apm_gpu2_setup_head', 'edrv32_ram_gpu2_queue',
         'edrv32_ram_gpu2_pixel32', 'edrv32_ram_gpu2_tile18')
 NAMES = ('pix_compare', 'pix_stencil', 'pix_logic', 'pix_tests', 'pix_env_args',
          'pix_env_config', 'pix_env_pick', 'pix_env_math', 'pix_env', 'pix_fog', 'pix_blend', 'pix_buffer', 'pix_rmw',
-         'pix_color', 'pix_path', 'pix_address', 'pix_row', 'pix_dma', 'cmd_regs', 'cmd_control', 'bus_arb')
+         'pix_color', 'pix_path', 'pix_address', 'pix_row', 'pix_dma', 'pix_stream', 'pix_backend',
+         'cmd_regs', 'cmd_control', 'bus_arb', 'cmdpix')
 LIB = ' '.join('rtl/tech/' + n + '.v' for n in TECH)
 PIXEL_RTL = ' '.join('rtl/gpu2/edrv32_gpu2_' + n + '.v'
                      for n in NAMES if n.startswith('pix_'))
 results = []
-for name in NAMES:
+for name in (sys.argv[1:] or NAMES):
     top = 'edrv32_gpu2_' + name
     rtl = PIXEL_RTL if name.startswith('pix_') else f'rtl/gpu2/{top}.v'
+    if name == 'cmdpix':
+        rtl = PIXEL_RTL + ' rtl/common/edrv32_reset_copy.v ' + ' '.join(
+            f'rtl/gpu2/edrv32_gpu2_{n}.v' for n in ('cmd_regs', 'cmd_control', 'bus_arb', 'cmdpix'))
     script = (f'read_verilog -lib -D SIM_MODE -Irtl/include {LIB}; '
               f'read_verilog {rtl}; synth -top {top} -flatten -noabc; '
               f'abc -lut 6; stat; write_json {OUT}/{name}.json')
