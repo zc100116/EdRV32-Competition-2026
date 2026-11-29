@@ -775,7 +775,7 @@ module tb # (parameter ISSUE_WIDTH=2, parameter FORMAT = 0);
         dc_req_valid_i = 0;
         dc_req_early_i = 0;
         drain();
-        // A granted early miss waits for its registered decision before retry.
+        // A granted early miss reuses its victim without another array lookup.
         maintain(2,32'h100001a0,32);
         step();dc_early_valid_i=1;dc_early_addr_i=32'h100001a0;dc_early_tag_i=T'(3);
         tick();
@@ -790,12 +790,12 @@ module tb # (parameter ISSUE_WIDTH=2, parameter FORMAT = 0);
         expected_store[push % 128]=0;expected_device[push % 128]=0;
         expected_error[push % 128]=0;push++;
         tick();
-        if(dc_resp_valid_o || !dut.pipe_early_miss_w || !dut.replay_w ||
-            !dut.read_array_w || dut.pipe_miss_w)
-            $fatal(1,"registered early miss retry edge");
-        step();dc_req_valid_i=0;dc_req_early_i=0;tick();
-        if(dut.pipe_early_r || !dut.pipe_valid_r || !dut.pipe_miss_w)
-            $fatal(1,"early miss ordinary lookup after one edge");
+        if(dc_resp_valid_o || !dut.pipe_early_r || !dut.pipe_miss_w)
+            $fatal(1,"early miss did not use captured victim");
+        step();dc_req_valid_i=0;dc_req_early_i=0;#1;
+        if(dut.read_array_w)$fatal(1,"early miss repeated its array lookup");
+        tick();
+        if(dut.state_r==dut.S_IDLE)$fatal(1,"early miss did not begin fill/writeback");
         step();drain();
         // Successful early promotion and the following query share the port each cycle.
         step();
@@ -933,8 +933,8 @@ module tb # (parameter ISSUE_WIDTH=2, parameter FORMAT = 0);
         step();
         dc_resp_ready_i = 1;
         drain();
-        // An early miss behind a held older response retries its own context
-        // after one edge, without waiting for the already resolved head to pop.
+        // An early miss behind a held response uses its captured victim
+        // immediately, without waiting for the resolved head to pop.
         maintain(2,32'h100001c0,32);
         step();dc_resp_ready_i=0;
         send(32'h10000020,0,2,0,T'(0),0,0);repeat(2)tick();
@@ -944,12 +944,11 @@ module tb # (parameter ISSUE_WIDTH=2, parameter FORMAT = 0);
             $fatal(1,"held-head early miss setup");
         step();dc_early_valid_i=0;dc_req_early_i=1;
         send(32'h100001c0,0,2,0,T'(1),0,0);dc_req_early_i=0;#1;
-        if(!dut.pipe_early_miss_w || !dut.replay_w ||
-            dut.query_addr_w!==32'h100001c0 || dut.replay_slot_w==dut.head_r)
-            $fatal(1,"early miss replay selected older held head");
+        if(!dut.pipe_early_r || !dut.pipe_miss_w || dut.pipe_slot_r==dut.head_r)
+            $fatal(1,"held-head early miss metadata not used immediately");
+        if(dut.read_array_w)$fatal(1,"held-head early miss repeated its lookup");
         tick();
-        if(dut.pipe_early_r || dut.pipe_addr_r!==32'h100001c0 || !dut.pipe_miss_w)
-            $fatal(1,"held-head early miss lost the one-edge retry");
+        if(dut.state_r==dut.S_IDLE)$fatal(1,"held-head early miss waited for old response");
         step();dc_resp_ready_i=1;drain();
         // A cached request waits locally while a range scan owns the read port.
         step();
@@ -1031,6 +1030,28 @@ module tb # (parameter ISSUE_WIDTH=2, parameter FORMAT = 0);
         for (int i = 0; i < 512; i++) load(32'h80000000 + 32'(i*32));
         maintain(4, 0, 0);
         maintain(4, 0, 0);
+        // Start a fresh context after the completed clean-all, so tags used
+        // by earlier uncommitted preparation tests are not reused here.
+        begin : dirty_early_victim
+            int before_eviction;
+            step();rst_n_i=0;repeat(2)tick();step();rst_n_i=1;
+            repeat(520)tick();step();
+            store_word(32'h10000200,32'hcafef00d,4'hf);
+            store_word(32'h10004200,32'h12345678,4'hf);
+            before_eviction=aw_count;
+            step();dc_early_valid_i=1;dc_early_addr_i=32'h10008200;dc_early_tag_i=T'(3);
+            tick();
+            if(dc_early_hit_o!=0 || !dut.early_grant_r)
+                $fatal(1,"dirty victim early miss setup");
+            step();dc_early_valid_i=0;dc_req_early_i=1;
+            send(32'h10008200,0,2,0,T'(3),0,0);#1;
+            if(!dut.pipe_early_r || !dut.pipe_miss_w || !dut.victim_dirty_w)
+                $fatal(1,"early lookup lost dirty victim metadata");
+            if(dut.read_array_w)$fatal(1,"dirty victim early lookup repeated");
+            tick();step();dc_req_early_i=0;drain();
+            if(aw_count!=before_eviction+1)$fatal(1,"dirty early victim writeback count");
+            load(32'h10000200);load(32'h10004200);
+        end
         $display("PASS cpu2_dcache FORMAT=%0d responses=%0d AR=%0d AW=%0d WB=%0d miss=%0d",
                  FORMAT, responses, ar_count, aw_count, wb_count, miss_count);
         $finish;
