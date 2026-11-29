@@ -23,8 +23,8 @@ module edrv32_gpu2_fp32_add (
     wire [4:0] a_shift_w;
     wire [4:0] b_shift_w;
     wire [4:0] shift_w;
+    (* keep = "true" *) wire [8:0] raw_exponent_delta_w;
     wire [26:0] small_mantissa_w;
-    wire [26:0] early_aligned_w [0:3] /* verilator split_var */;
     assign a_big_w = a_i[30:0] >= b_i[30:0];
     assign big_w = a_big_w ? a_i : b_i;
     assign small_w = a_big_w ? b_i[30:0] : a_i[30:0];
@@ -36,11 +36,13 @@ module edrv32_gpu2_fp32_add (
     assign a_shift_w = a_delta_w > 8'd27 ? 5'd27 : a_delta_w[4:0];
     assign b_shift_w = b_delta_w > 8'd27 ? 5'd27 : b_delta_w[4:0];
     assign shift_w = a_big_w ? a_shift_w : b_shift_w;
+    assign raw_exponent_delta_w = {1'b0, a_i[30:23]} - {1'b0, b_i[30:23]};
     assign big_exp_w = a_big_w ? a_exp_w : b_exp_w;
     assign small_mantissa_w = {|small_w[30:23], small_w[22:0], 3'b0};
     reg [26:0] s1_big_r;
     reg [26:0] s1_small_r;
-    (* keep = "true", syn_preserve = 1 *) reg [7:0] s1_shift_r;
+    (* keep = "true", syn_preserve = 1 *) reg [19:0] s1_shift_r;
+    reg s1_near_r;
     reg s1_opposite_r;
     reg s1_sign_r;
     reg [7:0] s1_exp_r;
@@ -52,8 +54,12 @@ module edrv32_gpu2_fp32_add (
             && a_i[31] != b_i[31]);
     always @(posedge clk_i) begin
         s1_big_r <= {|big_w[30:23], big_w[22:0], 3'b0};
-        s1_small_r <= early_aligned_w[3];
-        s1_shift_r <= {4{shift_w[4:3]}};
+        s1_small_r <= small_mantissa_w;
+        s1_shift_r <= {4{shift_w}};
+        s1_near_r <= raw_exponent_delta_w == 9'd0 || raw_exponent_delta_w == 9'd1
+            || raw_exponent_delta_w == 9'h1ff
+            || (a_i[30:23] == 0 && b_i[30:23] == 2)
+            || (b_i[30:23] == 0 && a_i[30:23] == 2);
         s1_opposite_r <= a_i[31] != b_i[31];
         s1_sign_r <= big_w[31];
         s1_exp_r <= big_exp_w;
@@ -68,34 +74,15 @@ module edrv32_gpu2_fp32_add (
     reg s2_special_r;
     reg [31:0] s2_special_data_r;
     wire [26:0] aligned_w;
-    wire [26:0] aligned_stage_w [0:2] /* verilator split_var */;
-    assign early_aligned_w[0] = small_mantissa_w;
+    wire [26:0] aligned_stage_w [0:5] /* verilator split_var */;
     assign aligned_stage_w[0] = s1_small_r;
     genvar stage;
     genvar bit_idx;
     generate
-        for (stage = 0; stage < 3; stage = stage+1) begin : g_early_align
+        for (stage = 0; stage < 5; stage = stage+1) begin : g_align
             localparam STEP = 1 << stage;
             for (bit_idx = 0; bit_idx < 27; bit_idx = bit_idx+1) begin : g_bit
-                localparam CONTROL = stage;
-                if (bit_idx == 0) begin : g_jam
-                    assign early_aligned_w[stage+1][bit_idx] = shift_w[CONTROL]
-                        ? (|early_aligned_w[stage][STEP:0]) : early_aligned_w[stage][0];
-                end else if (bit_idx+STEP < 27) begin : g_data
-                    assign early_aligned_w[stage+1][bit_idx] = shift_w[CONTROL]
-                        ? early_aligned_w[stage][bit_idx+STEP] : early_aligned_w[stage][bit_idx];
-                end else begin : g_zero
-                    assign early_aligned_w[stage+1][bit_idx] = !shift_w[CONTROL]
-                        && early_aligned_w[stage][bit_idx];
-                end
-            end
-        end
-    endgenerate
-    generate
-        for (stage = 0; stage < 2; stage = stage+1) begin : g_align
-            localparam STEP = 1 << (stage+3);
-            for (bit_idx = 0; bit_idx < 27; bit_idx = bit_idx+1) begin : g_bit
-                localparam CONTROL = (bit_idx/7)*2 + stage;
+                localparam CONTROL = (bit_idx/7)*5 + stage;
                 if (bit_idx == 0) begin : g_jam
                     assign aligned_stage_w[stage+1][bit_idx] = s1_shift_r[CONTROL]
                         ? (|aligned_stage_w[stage][STEP:0]) : aligned_stage_w[stage][0];
@@ -109,16 +96,31 @@ module edrv32_gpu2_fp32_add (
             end
         end
     endgenerate
-    assign aligned_w = aligned_stage_w[2];
+    assign aligned_w = aligned_stage_w[5];
     wire [27:0] sum_w;
+    wire [26:0] near_aligned_w;
+    wire [27:0] near_sum_w;
     wire [6:0] sum_lz_w;
+    wire [6:0] near_lz_w;
     assign sum_w = s1_opposite_r ? {1'b0, s1_big_r} - {1'b0, aligned_w}
         : {1'b0, s1_big_r} + {1'b0, aligned_w};
+    // Cancellation beyond one bit is possible only for exponent gaps zero/one.
+    // Its parallel sum therefore needs one alignment mux, independent of the
+    // full barrel. Far sums have a leading one in one of their top three bits.
+    assign near_aligned_w = s1_shift_r[0]
+        ? {1'b0, s1_small_r[26:2], (|s1_small_r[1:0])} : s1_small_r;
+    assign near_sum_w = s1_opposite_r ? {1'b0, s1_big_r} - {1'b0, near_aligned_w}
+        : {1'b0, s1_big_r} + {1'b0, near_aligned_w};
     edrv32_gpu2_fp32_lz77 u_lz_sum (
-        .data_i({sum_w, 49'b0}),
-        .count_o(sum_lz_w)
+        .data_i({near_sum_w, 49'b0}),
+        .count_o(near_lz_w)
     );
-    // E1 handles the three low alignment shifts; E2 adds and captures normalization.
+    assign sum_lz_w[6:2] = {5{s1_near_r}} & near_lz_w[6:2];
+    assign sum_lz_w[1] = (s1_near_r && near_lz_w[1])
+        || (!s1_near_r && !sum_w[27] && !sum_w[26]);
+    assign sum_lz_w[0] = (s1_near_r && near_lz_w[0])
+        || (!s1_near_r && !sum_w[27] && sum_w[26]);
+    // E2 captures the exact sum and its normalization count in parallel.
     always @(posedge clk_i) begin
         s2_sum_r <= sum_w;
         s2_lz_r <= sum_lz_w;

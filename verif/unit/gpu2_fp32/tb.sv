@@ -78,11 +78,11 @@ module tb;
                 - (original_small[30:23] == 0 ? 1 : int'(original_small[30:23]));
             if (original_delta > 27) original_delta = 27;
             #1;
-            if (idx < count && (u_add.s1_shift_r !== {4{2'(original_delta >> 3)}}
+            if (idx < count && (u_add.s1_shift_r !== {4{5'(original_delta)}}
                 || u_add.s1_exp_r !== 8'(original_exp)))
                 $fatal(1, "add E1 vector %0d expected shift/exp %0d/%0d got %0d/%0d time %t",
-                    idx, original_delta >> 3, original_exp,
-                    u_add.s1_shift_r[1:0], u_add.s1_exp_r, $time);
+                    idx, original_delta, original_exp,
+                    u_add.s1_shift_r[4:0], u_add.s1_exp_r, $time);
             if (valid[7] && product !== product_expected[7])
                 $fatal(1, "product vector %0d expected %h got %h", idx-7,
                        product_expected[7], product);
