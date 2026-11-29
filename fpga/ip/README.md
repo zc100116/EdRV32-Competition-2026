@@ -40,6 +40,9 @@ completion包装复用RF IP，RAS用寄存器，整数乘法由综合推断，�
 | `ip_rom_gpu_recip_q30` | DRM ROM | 1024 × 18，高位种子 | `edrv32_rom_gpu_recip_q30` | GPU project、setup 各 1 份 | [ip_rom_gpu_recip_q30.md](ip_rom_gpu_recip_q30.md) | 待生成 |
 | —（原语 `GTP_APM_E2`） | APM 原语级联 | 25×18 + 48 位后加，移位级联；12 种固定宽乘法 | `edrv32_apm_gpu_*` | GPU geometry、setup | [apm_gpu_cascade.md](apm_gpu_cascade.md) | 原语，不需要生成 |
 | —（原语 `GTP_APM_E2`） | CPU v2 FP32 完整 24×24 乘法，两级移位级联 | fpu-spec 5.2，2 APM / 4 拍 | `edrv32_apm_cpu2_*` | CPU v2 FMA | [apm_cpu2_fpu.md](apm_cpu2_fpu.md) | 原语，不需要生成 |
+| `ip_lutram_gpu2_tile_16x32` | 分布式SDP RAM，组合读 | 16×32，包装一级读寄存 | `edrv32_ram_gpu2_tile_16x32` | T透视/队列 | [ip_lutram_gpu2_tile_16x32.md](ip_lutram_gpu2_tile_16x32.md) | 待生成 |
+| `ip_lutram_gpu2_tile_32x32` | 分布式SDP RAM，组合读 | 32×32，包装一级读寄存 | `edrv32_ram_gpu2_tile_32x32` | T透视/队列 | [ip_lutram_gpu2_tile_32x32.md](ip_lutram_gpu2_tile_32x32.md) | 待生成 |
+| `ip_lutram_gpu2_tile_64x32` | 分布式SDP RAM，组合读 | 64×32，包装一级读寄存 | `edrv32_ram_gpu2_tile_64x32` | T透视/队列 | [ip_lutram_gpu2_tile_64x32.md](ip_lutram_gpu2_tile_64x32.md) | 待生成 |
 | `ip_rom_gpu2_tile_p18` | True Dual Port DRM ROM | 1024×18，两个独立读口 | `edrv32_rom_gpu2_tile_p18` | GPU v2 tile双lane倒数，共1份 | [ip_rom_gpu2_tile_p18.md](ip_rom_gpu2_tile_p18.md) | 待生成 |
 | `ip_rom_gpu_recip_p18` | DRM ROM | 1024 × 18，P18 完整种子 | `edrv32_rom_gpu_recip_p18` | GPU perspective ×4 | [ip_rom_gpu_recip_p18.md](ip_rom_gpu_recip_p18.md) | 待生成 |
 | `ip_rom_boot` | DRM ROM，带初始化 | 2048 × 64 | `edrv32_rom_boot` | Boot ROM | [ip_rom_boot.md](ip_rom_boot.md) | 已生成（20261025-01） |
