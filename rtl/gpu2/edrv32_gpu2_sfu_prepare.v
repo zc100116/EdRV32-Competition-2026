@@ -76,10 +76,72 @@ module edrv32_gpu2_sfu_prepare (
     assign normalized_w = normalized_r;
     assign exponent_w = exponent_r;
     wire [7:0] rsq_numerator_w;
-    wire [7:0] unused_rsq_index_w;
+    wire [5:0] rsq_index_w;
+    wire [1:0] rsq_remainder_w;
     assign rsq_numerator_w = (exponent_w[0] ? normalized_w[23:16]
         : {1'b0, normalized_w[23:17]}) - 8'd64;
-    assign unused_rsq_index_w = rsq_numerator_w / 8'd3;
+    // Base16 division: n=16*h+l; q=16*floor(h/3)+floor((16*(h%3)+l)/3).
+    // Only the low six quotient bits address the64-entry RSQ table.
+    // Each case below has at most six input bits and maps to one LUT level.
+    function [1:0] quotient_high;
+        input [3:0] high_i;
+        begin
+            quotient_high = 2'b0;
+            case (high_i)
+                4'd0, 4'd1, 4'd2, 4'd12, 4'd13, 4'd14: quotient_high = 2'd0;
+                4'd3, 4'd4, 4'd5, 4'd15: quotient_high = 2'd1;
+                4'd6, 4'd7, 4'd8: quotient_high = 2'd2;
+                4'd9, 4'd10, 4'd11: quotient_high = 2'd3;
+                default: quotient_high = 2'd0;
+            endcase
+        end
+    endfunction
+    function [1:0] remainder_high;
+        input [3:0] high_i;
+        begin
+            remainder_high = 2'b0;
+            case (high_i)
+                4'd0, 4'd3, 4'd6, 4'd9, 4'd12, 4'd15: remainder_high = 2'd0;
+                4'd1, 4'd4, 4'd7, 4'd10, 4'd13: remainder_high = 2'd1;
+                4'd2, 4'd5, 4'd8, 4'd11, 4'd14: remainder_high = 2'd2;
+                default: remainder_high = 2'd0;
+            endcase
+        end
+    endfunction
+    function [3:0] quotient_low;
+        input [5:0] residual_i;
+        begin
+            quotient_low = 4'b0;
+            case (residual_i)
+                6'd0, 6'd1, 6'd2: quotient_low = 4'd0;
+                6'd3, 6'd4, 6'd5: quotient_low = 4'd1;
+                6'd6, 6'd7, 6'd8: quotient_low = 4'd2;
+                6'd9, 6'd10, 6'd11: quotient_low = 4'd3;
+                6'd12, 6'd13, 6'd14: quotient_low = 4'd4;
+                6'd15, 6'd16, 6'd17: quotient_low = 4'd5;
+                6'd18, 6'd19, 6'd20: quotient_low = 4'd6;
+                6'd21, 6'd22, 6'd23: quotient_low = 4'd7;
+                6'd24, 6'd25, 6'd26: quotient_low = 4'd8;
+                6'd27, 6'd28, 6'd29: quotient_low = 4'd9;
+                6'd30, 6'd31, 6'd32: quotient_low = 4'd10;
+                6'd33, 6'd34, 6'd35: quotient_low = 4'd11;
+                6'd36, 6'd37, 6'd38: quotient_low = 4'd12;
+                6'd39, 6'd40, 6'd41: quotient_low = 4'd13;
+                6'd42, 6'd43, 6'd44: quotient_low = 4'd14;
+                6'd45, 6'd46, 6'd47: quotient_low = 4'd15;
+                6'd48, 6'd49, 6'd50: quotient_low = 4'd0;
+                6'd51, 6'd52, 6'd53: quotient_low = 4'd1;
+                6'd54, 6'd55, 6'd56: quotient_low = 4'd2;
+                6'd57, 6'd58, 6'd59: quotient_low = 4'd3;
+                6'd60, 6'd61, 6'd62: quotient_low = 4'd4;
+                6'd63: quotient_low = 4'd5;
+                default: quotient_low = 4'b0;
+            endcase
+        end
+    endfunction
+    assign rsq_remainder_w = remainder_high(rsq_numerator_w[7:4]);
+    assign rsq_index_w = {quotient_high(rsq_numerator_w[7:4]),
+        quotient_low({rsq_remainder_w, rsq_numerator_w[3:0]})};
     wire log_high_w;
     wire [24:0] log_fixed_w;
     wire [23:0] log_distance_w;
@@ -108,7 +170,7 @@ module edrv32_gpu2_sfu_prepare (
     assign exp_residual_w = normalized_x_r[31] && exp_remainder_w != 0
         ? (-exp_remainder_w & normalized_exp_mask_r) : exp_remainder_w;
     assign index_o = normalized_op_r == 2'd0 ? normalized_w[22:17]
-        : normalized_op_r == 2'd1 ? unused_rsq_index_w[5:0]
+        : normalized_op_r == 2'd1 ? rsq_index_w
         : normalized_op_r == 2'd2 ? log_index_w[5:0] : exp_fixed_w[5:0];
     reg [1:0] s1_op_r;
     reg [31:0] s1_norm_r;
