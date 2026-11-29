@@ -304,16 +304,26 @@ module edrv32_cpu2_fetch #(
                     end
                     wire [4:0] rs1_w;
                     wire [4:0] rs2_w;
+                    wire [31:0] owner_table_w = {lvt_i,1'b0};
+                    wire write0_w = region_wb0_valid_w && |region_wb0_rd_w;
+                    wire write1_w = region_wb1_valid_w && |region_wb1_rd_w;
+                    wire wb0_source1_w;
+                    wire wb0_source2_w;
+                    wire wb1_source1_w;
+                    wire wb1_source2_w;
                     assign rs1_w = word_w[19:15];
                     assign rs2_w = word_w[24:20];
-
-                    // Parallel per-way LVT and WB compares precede the hit selection.
-                    assign owners_w[2*way] = rs1_w == 5'd0 ? 1'b0 :
-                        region_wb1_valid_w && region_wb1_rd_w == rs1_w ? 1'b1 :
-                        region_wb0_valid_w && region_wb0_rd_w == rs1_w ? 1'b0 : lvt_i[rs1_w];
-                    assign owners_w[2*way+1] = rs2_w == 5'd0 ? 1'b0 :
-                        region_wb1_valid_w && region_wb1_rd_w == rs2_w ? 1'b1 :
-                        region_wb0_valid_w && region_wb0_rd_w == rs2_w ? 1'b0 : lvt_i[rs2_w];
+                    assign wb0_source1_w = write0_w && region_wb0_rd_w == rs1_w;
+                    assign wb0_source2_w = write0_w && region_wb0_rd_w == rs2_w;
+                    assign wb1_source1_w = write1_w && region_wb1_rd_w == rs1_w;
+                    assign wb1_source2_w = write1_w && region_wb1_rd_w == rs2_w;
+                    // Decode WB validity from registered rd, independently of RAM
+                    // output rs. The same two compares run beside the LVT lookup;
+                    // one final gate applies WB1 priority, with table entry x0=0.
+                    assign owners_w[2*way] = wb1_source1_w ||
+                        (!wb0_source1_w && owner_table_w[rs1_w]);
+                    assign owners_w[2*way+1] = wb1_source2_w ||
+                        (!wb0_source2_w && owner_table_w[rs2_w]);
                 end else begin : g_no_owners
                     assign owners_w[2*way +: 2] = 2'd0;
                 end
