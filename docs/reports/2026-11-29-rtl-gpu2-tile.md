@@ -9,7 +9,7 @@
 `4df3ce32b` Q31；`7c8adb5e1` pack48；`849b09ea0` 透视；`7d80ad2a1`/`672ff7526` 寻址；
 `b20721cf5` mip混合；`47af9ae3f` 索引；`40eed5fc9` cache RAM；`4554c0922` 读调度；`fb1f90b58` 共享地址；`4522c7337` 完整cache子块。
 `d8facfae5` N48源key；`6b6317c62` 4池/80bank；`580c808b2` 几何；`88c4c68b6` 系数RAM；`9ac62231e` FP32行；`25becf0ff` 顶点cache；`fc467f33f` 插值。
-`ced5a2c77` 步进；`f55833853` 采样；`81cd04f0c` 偏移；`ff0fe3ac5` T包；`5d85a5f32` 参数；`fea62e4a6` 写树；`02bb2b898` 扩展包测。
+`ced5a2c77` 步进；`f55833853` 采样；`81cd04f0c` 偏移；`ff0fe3ac5` T包；`5d85a5f32` 参数；`fea62e4a6` 写树；`02bb2b898`/`00dbb793f` 包测；`09c74a22d` 连续setup。
 | 包内单元 | 内部接口/结构 | 已测时序 |
 |---|---|---|
 | list | tile任务→按序(kind,provoking,3地址)；64B列表读，1在途 | 块链接/顺序/stop通过 |
@@ -28,8 +28,8 @@
 | decode/filter/mip / sampler | 8格式/5base；16计划、16地址批、64输出token、双lane过滤/mip混合 | 双线性2、三线性1 pixel/拍 |
 G2-08 A已批准：80bank一级读7360 FF，算术首级承担捕获，末级寄存吸收入RAM写沿。
 原读+捕获14720 FF；FF硬额待7360加完整核/控制实测后重定，LUT按3680 LUTRAM加逻辑核对。
-RTL无DDR setup：11/16属性稳态3485/92、4977/92拍，约3.960/2.773M/s@150，11属性未达5M目标。
-首个系数336/493拍、最大退休间隔183/316拍；包首片元冷启动349/停止后348拍；`setup-offset-hook-block.log`/`tile-package-flat.log`。
+RTL无DDR/无外部停顿512引用，中间256次：11/16属性9463/13735拍=4.058/2.796M/s@150；首系数335/490拍，仍未达5M；`setup-dense512.log`。
+退休间隔平均36.965/53.652拍，P95=64/114、P99=85/116、max=89/120；超过30拍的正气泡平均10.094/30.305拍（155/107个间隔），未作周期模型。
 | 数据通路/前端测试 | 结果（均逐位模型比对） |
 |---|---|
 | raster / filter | PASS，42×2048对/4401过滤+10240解码+2160 MIN/MAG/mip |
@@ -42,13 +42,13 @@ RTL无DDR setup：11/16属性稳态3485/92、4977/92拍，约3.960/2.773M/s@150�
 | texture_address / mip_mix | PASS，8776地址流水+92520 mip/tap地址+9984轴/13312 mip混合；读调度20000批 |
 | cache_index / cache_memory | PASS，262155地址×3容量；64/128/192KiB分别36864/69632/102400读word |
 | block/gpu2_tile/cache | PASS，3容量各932接收/908比对/24停止丢弃；FIFO定向回填计数、背压、失效、4阶段stop |
-| 原gpu2_setup / setup_math / geometry / setup | PASS，3458/39三角形/780边界；112×11/16属性、1232/1792系数；3零面积、2偏移乘积 |
+| 原gpu2_setup / setup_math / geometry / setup | PASS，3458/39三角形/780边界；math/geometry112×11/16；setup512×11/16、5632/8192系数；3零面积、2偏移乘积 |
 | vertex_rows / vertices | PASS，1280行；512引用/5456行、8种flat/双面/CW、同set pin冲突、升级96B、stop排空；721AR/1802R |
 | depth / offset | PASS，1760包/14080深度；1942偏移包/15536最终深度/1812原生乘积，含极值/抵消 |
 | sampler | PASS，482状态/8768对；8格式/5base/全部MIN-MAG、门限、失效、4阶段stop重启；双线性II1/三线性II2 |
-| package | PASS，7任务/4975项同DDR逐字段；96格式/MIN/MAG组合、同地址改写后失效、4阶段stop；1106837拍、211列表AR/29纹理AR |
+| package | PASS，4975/4303/4303项同DDR逐字段；96格式/MIN/MAG、改写后失效、4阶段stop；主fixture1106837拍/211列表AR/29纹理AR，首片元冷349/停止后348 |
 复现：各`verif/unit/gpu2_tile_*/run.py`、`verif/block/gpu2_tile/*/run.py`及`tools/gpu2/run_probe.py setup`；风格/lint均0告警。
-完整T恒定UV跨64B line双线性1792对：单/双纹理3584/7168拍=1/0.5pixel/拍，未达2/1；无冲突整包率待测。
+完整T双线性1792对：原生RGBA8同line单/双1792/3584拍=2/1pixel/拍；跨line3584/7168拍=1/.5，未达目标；日志`tile-package-throughput.log`/`tile-package-aligned-native.log`。
 | 单元 | Yosys LUT6/FF/APM/DRM | 泛用LUT6 ltp级 |
 |---|---|---:|
 | list / raster / interpolate / vertices | 333/658/0/0；819/538/0/0；4742/3348/0/0；2923+128估算LR/1531/0/2 | 8 / 16 / 26 / 11 |
@@ -71,10 +71,10 @@ perspective5500/6000/12/1、texture7500/6200/76/1、texture_ram600/450/0/16仍�
 协调者批准保留12路II1插值/4导数，T顶层后先通知P冒烟，再整T包PDS统一裁定raster/perspective/cache/setup额。
 G2-10：默认64KiB/4bank/64B/4way FIFO；同线在途合并；标签含存储布局位，身份只取DDR地址。
 3容量正常命中均512批/512拍=2pixel/拍；格式重解释的bank冲突约2拍/批，结果不变；此非完整采样率。
-fixture普通tag miss：64/128为313/2285=13.6980%，192为313/2287=13.6861%；不含victim复读。
-各容量75分配/74 AR（1次未接受AR被stop取消）；日志`build/grt/cache-block-registered.log`。
+fixture普通tag miss：64/128为313/2285=13.6980%，192为313/2287=13.6861%；各75分配/74AR，排除victim；`cache-block-registered.log`。
+跨line每单纹理1792批需7168次tag查询、3584个服务拍，tag部分授权1792、bank部分授权0：瓶颈为按lane重复查line；格式重解释另使双纹理5376拍（bank部分授权1792），`tile-package-aligned-reinterpret.log`。
 全局bank请求寄存边界增加1拍首命中延迟，保持II1；RAM后另捕获256bit，分开way选择与8tap返回路由。
 资源复现`python3 verif/block/gpu2_tile/{cache/resources,package/probe_resources}.py`；整T日志`build/grt/tile_probe_counts/yosys.log`。
 cache代理8009LUT含1696估算LR，扣data500后7509，尚未计寻址/过滤；ltp10为选槽→tap掩码，未达到≤7。
 卡119探针86c4e13f5：6670LUT/2533FF/16DRM/1014分布式RAM，WNS−2.026ns=152.2MHz，未达220MHz。
-142条tap_state→队列地址7–8级、57条lookup→tag地址6级；整T卡120（896bd33a8）报wire数组误推RAM；`f2aacb061` 全T动态读改写，4975项/周期/计数不变，待PDS。
+142条tap_state→队列地址7–8级、57条lookup→tag地址6级；整T卡120在`f2aacb061`后仍报case→ROM→DPRAM浮空DIA；协调者试fdc syn_romstyle=logic/syn_ramstyle=registers，暂缓case改写。
