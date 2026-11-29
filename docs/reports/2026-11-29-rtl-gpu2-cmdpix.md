@@ -4,7 +4,7 @@
 - 依据：gpu-v2-spec 的像素/目标格式条款、冻结包接口 4.1–4.7、gpu2_common。
 - 算术：`8e10e46ad`；env 单写点 `687149b0a`；blend 输入寄存 `2baca224c`。
 - 回归文件列表修正 `68bc6fa70`；tile/RMW `d8210e462`；完整像素路径 `9ae7acc4b`。
-- 完整 PDS 探针 `778724c47`；本报告后的完整包提交和新实测结果将在完成时补入。
+- 完整 PDS 探针 `778724c47`；本次将 env 参数选择提前到已有 metadata 捕获沿，不加采样拍。
 
 ## 已实现结构与包内接口
 
@@ -21,6 +21,8 @@
 
 - pair 地址为 `{y[5:0],x[5:1]}`；无效 lane 的 C/D/S 保留，重复同字等待最后 RAM 写沿。
 - 前端 env/header/result 分组独立读 RAM，共10份32×32，无完整 metadata 读副本。
+- env_args/math 拆分：捕获192位反馈参数代替128位 PRIMARY/TEX1，增加64数据FF；24个分散选择FF。
+- 运算状态预译码为通道 one-hot；参数字节三输入分组保留两级数据选择；原有吞吐/延迟不变。
 - env/fog 的 ABORT flush 清 valid；数据、RAM 和算术寄存器不复位。
 - C/D=16/16、16/24、32/16、32/24 分别使用5/6/7/8个 tile DRM 列。
 - 32信用是片元在途数据存储；FRAME_END/TEX_INVALIDATE 的4项命令队列尚未集成。
@@ -32,13 +34,13 @@
 - `python3 verif/unit/gpu2_pix_env/run.py env`：10432项 env/COMBINE PASS。
 - 同一 runner 的 `fog`/`blend`/`ops`：3584/9728/24576项 PASS，覆盖全部合法因子/函数。
 - `python3 verif/unit/gpu2_pix_rmw/run.py`：四种物理构建、九种运行时组合，检查13824对 C/D/S。
-- `python3 verif/unit/gpu2_pix_path/run.py`：四构建/九运行时组合，98595条记录、30528对 C/D/S PASS。
+- `python3 verif/unit/gpu2_pix_path/run.py`：本次四构建/九运行时组合，98595条记录、30528对 C/D/S PASS。
 - 完整路径覆盖双 env PRIMARY/PREVIOUS、单 lane、同字连写、mask、ABORT 后重启及地址2047。
 - 512对不同地址且双槽有效：RMW 写回跨度512拍，2 pixel/拍，首次输入到写回12拍。
 - 完整路径单纹理/无纹理：跨度512拍，2 pixel/拍，首次28拍。
 - 双纹理共享池：跨度1022拍，1024/1022=1.001957 pixel/拍，首次38拍。
 - 吞吐来自 RTL 事件计数；目标 DDR load/store 和 G/T 采样服务时间尚未包含。
-- 原始日志：`build/grp/rmw_regression.log`、`path_16_16.log`、`path_16_24.log`、`path_32_16.log`、`path_32_24.log`。
+- 原始日志：`build/grp/rmw_regression.log`、`env_onehot.log`、`path_onehot.log`。
 - `python3 verif/unit/gpu2_pix_env/check_loops.py`：完整探针含 RAM/APM 行为，check 0问题、SCC=0。
 
 ## 资源、时序与分配额
@@ -54,9 +56,12 @@
 
 - 裸代理包含进位链映射；旧两 lane 合计7162 LUT4，不等同 PDS 普通 LUT 级数。
 - 卡116旧算术探针：4329 LUT/3559 FF/32 APM/0 DRM（含激励/观察），WNS−0.707ns@220MHz，估算190.4MHz。
-- 旧最差 blend 因子→APM 路径已按 `2baca224c` 增加一级寄存；当前完整链 PDS 结果待回传。
+- 旧最差 blend 因子→APM 路径已按 `2baca224c` 增加一级寄存；本次未改变 blend。
 - 分配额：pixel 4400 LUT/4600 FF/32 APM（批准值）；target 500 LUT/650 FF/默认5 DRM。
-- 当前完整链的实际资源、普通 LUT/进位级数与上述硬上限的对照待卡116第二轮；不据旧数宣告达标。
+- 卡116第二轮：3679ca1bb，4247 LUT/4246 FF/28 APM/5 DRM，WNS−1.053ns@220，估算178.6MHz。
+- 扣激励约4081 LUT/3301 FF；28=env8+fog/coverage8+565 blend12，已批准32上限内，不以LUT替代。
+- lane0/1 env 的1333/924 LUT包含跨lane合并的公共状态/常量；最差路径原文直接跨两lane节点。
+- 第二轮 feedback 扇出323、最差6–9级；本次提前选择/复制控制后需第三轮PDS核对普通LUT≤4及额度。
 - 窄目标可剪去未存储的 blend alpha 乘积；32 APM 为完整 RGBA8 功能上限，实际按 PDS。
 
 ## 尚未完成

@@ -10,6 +10,8 @@
 ../../../rtl/gpu2/edrv32_gpu2_pix_blend.v
 ../../../rtl/gpu2/edrv32_gpu2_pix_logic.v
 ../../../rtl/gpu2/edrv32_gpu2_pix_rmw.v
+../../../rtl/gpu2/edrv32_gpu2_pix_env_args.v
+../../../rtl/gpu2/edrv32_gpu2_pix_env_math.v
 ../../../rtl/gpu2/edrv32_gpu2_pix_env.v
 ../../../rtl/gpu2/edrv32_gpu2_pix_fog.v
 ../../../rtl/gpu2/edrv32_gpu2_pix_color.v

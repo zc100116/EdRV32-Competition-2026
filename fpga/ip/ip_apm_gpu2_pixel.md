@@ -46,7 +46,15 @@ SIM_MODE 行为模型同样为三沿有符号完整积；不把 APM 内部寄存
 | 合计 | 16 | 32 | 各路径 II1 |
 
 上表为完整 RGBA8 路径的逻辑例化数。默认 RGB565 构建不存目标 alpha，综合可剪去
-blend alpha 的两乘积（每 lane 2 APM）；实际 APM 数按 PDS 报告，32 是完整功能上限。
+blend alpha 的两乘积（每 lane 2 APM）；实际 APM 数按 PDS 报告。协调者确认完整功能分配上限32；
+默认格式卡116第二轮实测28，在额度内。
+
+env 的参数选择与九沿算术拆为 `pix_env_args` / `pix_env_math`，原 `pix_env` 是单 lane 包装。
+双阶段反馈在原 metadata 捕获沿提前形成三个 UNORM8 参数，捕获192位参数替代128位
+PRIMARY/TEX1（增加64个数据FF）；每个通道三个选择FF（共24个）控制参数字节的末级选择。
+每个选择FF驱动8个数据位，arg0另驱动8个预译码运算选择位；三路decode叶各驱动8个选择FF。
+两级保留的三输入分组保证 metadata RAM 数据→捕获不穿过格式/模式译码。
+不加采样沿、不改变II；原有metadata存储容量、APM数和tile DRM数不变。
 
 ## 观察边界和报告
 
