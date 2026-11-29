@@ -124,44 +124,65 @@ module edrv32_gpu2_fp32_scalar (
     // This replaces the 77-bit alignment without changing the ten-edge arithmetic contract.
     reg signed [9:0] s2_product_exp_r;
     reg signed [9:0] s2_c_exp_r;
+    reg signed [9:0] s2_c_exp_m1_r;
     reg s2_product_zero_r;
     reg s2_c_zero_r;
     always @(posedge clk_i) begin
         s2_product_exp_r <= s2_product_exp_w;
         s2_c_exp_r <= s1_c_exp_r;
+        s2_c_exp_m1_r <= s1_c_exp_r - 10'sd1;
         s2_product_zero_r <= product_zero_r[0];
         s2_c_zero_r <= addend_zero_r[0];
     end
     wire signed [9:0] s3_product_top_w;
     wire signed [9:0] s3_base_w;
-    wire [9:0] s3_product_delta_w;
-    wire [9:0] s3_c_delta_w;
+    wire signed [10:0] s3_d_w;
+    wire signed [10:0] unused_s3_n_w;
+    wire [5:0] s3_d_shift_w;
+    wire [5:0] s3_n_shift_w;
+    // Parallel differences keep base selection off the E3 alignment-control path.
+    assign s3_d_w = $signed({s2_product_exp_r[9], s2_product_exp_r})
+        - $signed({s2_c_exp_m1_r[9], s2_c_exp_m1_r});
+    assign unused_s3_n_w = $signed({s2_c_exp_m1_r[9], s2_c_exp_m1_r})
+        - $signed({s2_product_exp_r[9], s2_product_exp_r});
+    assign s3_d_shift_w = (|s3_d_w[9:6]) || (&s3_d_w[5:3]) ? 6'd56 : s3_d_w[5:0];
+    assign s3_n_shift_w = (|unused_s3_n_w[9:6]) || (&unused_s3_n_w[5:3])
+        ? 6'd56 : unused_s3_n_w[5:0];
     assign s3_product_top_w = s2_product_exp_r + 10'sd1;
     assign s3_base_w = s2_product_zero_r ? s2_c_exp_r
-        : s2_c_zero_r || s3_product_top_w >= s2_c_exp_r
+        : s2_c_zero_r || !s3_d_w[10]
             ? s3_product_top_w : s2_c_exp_r;
-    assign s3_product_delta_w = s3_base_w - s3_product_top_w;
-    assign s3_c_delta_w = s3_base_w - s2_c_exp_r;
     reg [23:0] s2_c_r;
     reg [23:0] s3_c_mantissa_r;
     (* keep = "true", syn_preserve = 1 *) reg [47:0] s3_c_shift_r;
     reg [5:0] product_shift_r [3:4];
     (* keep = "true", syn_preserve = 1 *) reg [47:0] s5_product_shift_r;
+    reg [47:0] s5_sticky_mask_r;
+    wire [47:0] s5_sticky_mask_w;
     reg signed [9:0] base_exp_r [3:7];
     integer align_idx;
     always @(posedge clk_i) begin
         s2_c_r <= s2_c_w;
         s3_c_mantissa_r <= s2_c_r;
-        s3_c_shift_r <= {8{s3_c_delta_w > 10'd55 ? 6'd56 : s3_c_delta_w[5:0]}};
-        product_shift_r[3] <= s2_product_zero_r || s3_product_delta_w > 10'd55
-            ? 6'd56 : s3_product_delta_w[5:0];
+        s3_c_shift_r <= {8{s2_product_zero_r || s3_d_w[10] ? 6'd0 : s3_d_shift_w}};
+        product_shift_r[3] <= s2_product_zero_r ? 6'd56
+            : s2_c_zero_r || !s3_d_w[10] ? 6'd0 : s3_n_shift_w;
         base_exp_r[3] <= s3_base_w;
         s5_product_shift_r <= {8{product_shift_r[4]}};
+        s5_sticky_mask_r <= s5_sticky_mask_w;
         for (align_idx = 4; align_idx < 5; align_idx = align_idx + 1)
             product_shift_r[align_idx] <= product_shift_r[align_idx-1];
         for (align_idx = 4; align_idx < 8; align_idx = align_idx + 1)
             base_exp_r[align_idx] <= base_exp_r[align_idx-1];
     end
+    // E5: each threshold depends only on the existing E4 six-bit shift register.
+    genvar sticky_bit;
+    generate
+        for (sticky_bit = 0; sticky_bit < 48; sticky_bit = sticky_bit+1) begin : g_sticky_mask
+            localparam [5:0] THRESHOLD = sticky_bit + 7;
+            assign s5_sticky_mask_w[sticky_bit] = product_shift_r[4] >= THRESHOLD;
+        end
+    endgenerate
     wire [55:0] s4_c_input_w;
     assign s4_c_input_w = {1'b0, s3_c_mantissa_r, 31'b0};
     wire [55:0] c_low_w [0:3];
@@ -214,6 +235,17 @@ module edrv32_gpu2_fp32_scalar (
     wire [55:0] s6_low_w [0:3];
     assign s6_low_w[0] = s6_product_input_w;
     reg [55:0] s6_product_partial_r;
+    reg [2:0] s6_sticky_groups_r;
+    // E6 reduces 16 three-term AND-OR leaves into 6/6/4 groups; E7 finishes the OR.
+    wire [15:0] s6_jam_groups_w;
+    genvar sticky_group;
+    generate
+        for (sticky_group = 0; sticky_group < 16; sticky_group = sticky_group+1)
+            begin : g_sticky_reduce
+            assign s6_jam_groups_w[sticky_group] =
+                |(s5_product_w[sticky_group*3 +: 3] & s5_sticky_mask_r[sticky_group*3 +: 3]);
+        end
+    endgenerate
     (* keep = "true", syn_preserve = 1 *) reg [23:0] s6_product_high_r;
     // E6 consumes only three muxes after the APM. The input has seven exact low zeros.
     genvar product_stage;
@@ -237,6 +269,8 @@ module edrv32_gpu2_fp32_scalar (
     endgenerate
     always @(posedge clk_i) begin
         s6_product_partial_r <= s6_low_w[3];
+        s6_sticky_groups_r <= {|s6_jam_groups_w[15:12], |s6_jam_groups_w[11:6],
+            |s6_jam_groups_w[5:0]};
         s6_product_high_r <= {s5_product_shift_r[47:45], s5_product_shift_r[41:39],
             s5_product_shift_r[35:33], s5_product_shift_r[29:27], s5_product_shift_r[23:21],
             s5_product_shift_r[17:15], s5_product_shift_r[11:9], s5_product_shift_r[5:3]};
@@ -252,8 +286,7 @@ module edrv32_gpu2_fp32_scalar (
             for (high_bit = 0; high_bit < 56; high_bit = high_bit+1) begin : g_bit
                 localparam CONTROL = (high_bit/7)*3 + high_stage;
                 if (high_bit == 0) begin : g_jam
-                    assign s7_high_w[high_stage+1][high_bit] = s6_product_high_r[CONTROL]
-                        ? (|s7_high_w[high_stage][STEP:0]) : s7_high_w[high_stage][0];
+                    assign s7_high_w[high_stage+1][high_bit] = |s6_sticky_groups_r;
                 end else if (high_bit+STEP < 56) begin : g_data
                     assign s7_high_w[high_stage+1][high_bit] = s6_product_high_r[CONTROL]
                         ? s7_high_w[high_stage][high_bit+STEP] : s7_high_w[high_stage][high_bit];

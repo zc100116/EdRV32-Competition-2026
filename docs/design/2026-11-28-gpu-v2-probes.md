@@ -135,3 +135,27 @@ GP-C2续接已将获批的SFU预约与FP32双bank候选搬入正式路径，并�
 续接仿真用Verilator5.051、独立目录串行 `-j 1`；三组smoke/full按上列入口，SFU另跑 `python3 verif/unit/gpu2_sfu/run_prepare.py`（512输入）及 `run_scale.py`（2048向量）。
 正式路径回归日志回收至 `build/gpc/c2-regress/`，汇总 `build/gpc/c2-regress.log`；首次FP32冷编译超过smoke的60秒预算，完整构建结束后full/smoke通过，setup首次因同步目录缺少model依赖报错、补齐源目录后重跑，未修改timeout或屏蔽错误。
 本次风格14文件、三个FPGA探针顶层 `--lint-only --timing -Wall +define+SIM_MODE`、PDS单always写入/禁止generate层次引用/禁止generate局部数组切片均0告警，日志 `build/gpc/c2-style.log`、`c2-lint-remote.log`、`c2-pds.log`；未更改共享文件列表/FPGA文件或增加RTL文件。
+
+## GP-C3
+
+背景：卡113的E3指数选择/相减和E7粘滞位串行归约分别出现−0.339/−0.284ns；目标仍为220MHz、4.545ns，PDS由协调者复测。
+决策：E2寄存`c_exp-1`；E3并行计算符号扩展后的11bit `d=p-(c-1)`及`n=(c-1)-p`，以d符号选方向，位逻辑将非负差>55饱和至56；base指数另选，不参与移位量计算。
+粘滞位推导：输入`I={1'b0,product[47:0],7'b0}`，低三级右移最多7位且低7位恒零，故不会丢非零位；总移位S的jam位为`|I[S:0]`，等于所有`j<=S-7`的`product[j]`之或，S<7时为0。
+E5由E4移位量寄存48bit掩码`mask[j]=(S>=j+7)`；E6先将48对积/掩码按3对分16组与或，再按6/6/4归约寄存3bit；E7以三组之或直接形成位0，位1～55及三条加减法保持原结构。
+协调者续令明确采用E6/E7分担归约，替代单bit jam方案；只比单bit方案多2FF，不给组合网加keep/syn_keep，不增加延迟或II。
+测量复现：`. ~/.local/opt/edrv32/env.sh; python3 verif/unit/gpu2_fp32/measure_timing.py --baseline e65a81306996b6078a3aee5d5ed17d75f3f18d5e`；脚本同测改前/改后，原始日志、netlist及summary在`build/gpc3/`。
+Yosys0.70+219/ABC LUT6每scalar：2102→2176 LUT6（+74≤80）、1026→1086外部FF（+60≤70）；LUT4参考2894→2994（+100），APM/DRM/LR=2/0/0不变，APM内部/对齐FF不含在表内且增量0。
+
+| 同脚本XC7代理路径（L=普通LUT，C=CARRY4级） | 改前→改后 |
+|---|---|
+| E3差/方向/移位量 | 6L+4C→4L+3C |
+| E7高对齐/加减法整体最差 | 6L+14C→5L+14C（位1～55移位路径最差） |
+| E7粘滞组/位1～55移位到进位链入口 | 新2L+0C / 4L+0C（含算术入口LUT；纯对齐为1级OR/3级移位） |
+| E7粘滞组到加减法寄存器 | 新3L+14C |
+| E5掩码 / E6 APM输出到粘滞组寄存器 | 新4L+0C / 4L+0C |
+
+E6结构为两级6输入归约，但自由映射实测XC7及generic LUT6均4L，超原3L上限；协调者续令允许如实报告并完成，留PDS复测，不以keep强制映射。generic LUT4该段3L，仅参考。
+最终Verilator5.051逐位通过：FP32 smoke=10001标量+2048向量、full=200001+100000；SFU smoke/full=768/448892请求，full发射3119259次；FP32每档另跑2850个对齐样本（S=0..56各含零、全1及全部48个one-hot积），推导与实测一致。
+复现`python3 tools/regress.py smoke|full --path verif/unit/gpu2_fp32 -j 1`及SFU对应路径（full用`gpu2_sfu/full`）；12/16拍II1、56/79/102/91拍II4和8拍乘积tap/10拍标量均按原TB逐拍检查，无变化；G2-07特殊值仍只作开发核对。
+风格、三个探针`--lint-only --timing -Wall +define+SIM_MODE`及PDS三类限制扫描均0告警；日志`build/gpc3/{style.log,pds.log,regress/}`；实现commit用`git log -1 --format=%H -- rtl/gpu2/edrv32_gpu2_fp32_scalar.v`定位，本节随实现提交。
+状态：Linux功能和资源验证完成，E6映射4L按续令提交供复测；XC7/LUT映射均是结构参考，不能代替PG2L200H-6的PDS时序结论。
