@@ -1,5 +1,5 @@
 // File: tb.sv
-// Spec: gpu-v2-testplan VT10, signed60 to P18 normalization.
+// Spec: gpu-v2-testplan VT10, signed62 to P18 normalization.
 // Description: Directed ties, zeros, signs and random bitwise comparisons.
 // Clock domain: simulated clk_gpu.
 module tb;
@@ -7,7 +7,7 @@ module tb;
     always #5 clk_i = !clk_i;
     reg rst_n_i = 1'b0;
     reg valid_i = 1'b0;
-    reg [59:0] mantissa_i;
+    reg [61:0] mantissa_i;
     reg [9:0] exponent_i;
     wire valid_o;
     wire [28:0] normal_o;

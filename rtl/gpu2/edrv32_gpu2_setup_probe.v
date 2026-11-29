@@ -60,6 +60,9 @@ module edrv32_gpu2_setup_probe (
         else product_valid_r <= {product_valid_r[4:0], valid_i};
     end
     assign product_valid_o = product_valid_r[5];
+    // Original probe pins exercise the original in-range subset; v0.30 is
+    // checked directly by gpu2_tile_relocate with full seven-bit relative deltas.
+    wire [61:0] relocate_start_w;
     edrv32_gpu2_setup_relocate u_relocate (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
@@ -67,9 +70,12 @@ module edrv32_gpu2_setup_probe (
         .start_i(start_i),
         .gx_i(gx_i),
         .gy_i(gy_i),
-        .tile_x_i(tile_x_i),
-        .tile_y_i(tile_y_i),
+        .tile_x_i({2'b0, tile_x_i}),
+        .tile_y_i({3'b0, tile_y_i}),
         .valid_o(relocate_valid_o),
-        .start_o(start_o)
+        .start_o(relocate_start_w)
     );
+    assign start_o = relocate_start_w[59:0];
+    wire unused_relocate_w;
+    assign unused_relocate_w = ^relocate_start_w[61:60];
 endmodule
