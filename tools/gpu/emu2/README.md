@@ -83,19 +83,3 @@ are encoded using physical registers/constants. Complete command fixtures also
 cover all texture formats/MIN/MAG pairs, both units, COMBINE functions, all vertex
 opcodes, segmented readback, queued lists, ABORT and opcode/coverage failures.
 Expected results always come from the unmodified Python v2 model.
-
-Optional G-M06 observation (default targets and public API are unchanged):
-
-```sh
-make -j1 -f tools/gpu/emu2/Makefile trace
-build/gpu-emu2/gpu2-trace DDR.segments ACTIONS.bin RESULT.bin TRACE.bin
-```
-
-`TRACE.bin` contains ordered little-endian `(event,a,b,c,d)` uint32 records.
-Events 1/2 observe every actual logical DDR read/write, with address, byte count,
-value and phase; phase names and semantic events are decoded by
-`tools/gpu/perf2/model.py`. Events 10–20 observe commands, draws, transforms,
-record allocation, list items/blocks, setup references, covered fragments, emitted
-triangles, tile boundaries and clears. Event 99 contains independent 64-bit read
-and write byte totals. The observer models no cache and changes no result;
-`perf2` separately derives cache-filtered DDR service from these logical accesses.
