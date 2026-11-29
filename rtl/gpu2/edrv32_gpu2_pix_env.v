@@ -22,14 +22,14 @@ module edrv32_gpu2_pix_env (
     output wire [31:0] color_o
 );
     reg [8:0] valid_r;
-    reg [1:0] dot_r [0:5];
-    reg [3:0] scale_r [0:5];
+    reg [9:0] dot_r;
+    reg dot_alpha_r;
+    reg [23:0] scale_r;
     wire [3:0] scale_w;
     wire dot_w;
     wire [19:0] value_w [0:3];
     wire [7:0] result_w [0:3];
     genvar c;
-    genvar d;
     function [7:0] source;
         input [1:0] selector_i;
         input [7:0] tex_i;
@@ -57,14 +57,12 @@ module edrv32_gpu2_pix_env (
         else valid_r <= {valid_r[7:0], valid_i};
     end
     always @(posedge clk_i) begin
-        dot_r[0] <= {dot_w && combine_i[0], dot_w};
-        scale_r[0] <= scale_w;
+        // Fixed packed shifts have one writer and one whole-vector write point.
+        dot_r <= {dot_r[7:0], dot_w && combine_i[0], dot_w};
+        dot_alpha_r <= dot_r[9];
+        scale_r <= {scale_r[19:0], scale_w};
     end
     generate
-        for (d = 1; d < 6; d = d + 1) begin : g_control
-            always @(posedge clk_i) scale_r[d] <= scale_r[d-1];
-            always @(posedge clk_i) dot_r[d] <= dot_r[d-1];
-        end
         // Four native APMs; traditional modes normalize into the same expression engine.
         for (c = 0; c < 4; c = c + 1) begin : g_channel
             wire [7:0] combine_arg_w [0:2];
@@ -106,7 +104,7 @@ module edrv32_gpu2_pix_env (
                         constant_i[31:24], primary_i[31:24], previous_i[31:24]);
                     assign combine_arg_w[a] = combine_i[24+a] ? ~source_w : source_w;
                 end
-                assign selected_w = dot_r[4][1] ?
+                assign selected_w = dot_r[9] ?
                     ($signed({{3{value_w[0][19]}}, value_w[0]}) +
                         $signed({{3{value_w[1][19]}}, value_w[1]}) +
                         $signed({{3{value_w[2][19]}}, value_w[2]})) : value_extended_w;
@@ -125,7 +123,7 @@ module edrv32_gpu2_pix_env (
                     assign operand_w = combine_i[19+a*2] ? alpha_w : source_w;
                     assign combine_arg_w[a] = combine_i[18+a*2] ? ~operand_w : operand_w;
                 end
-                assign selected_w = dot_r[4][0] ?
+                assign selected_w = dot_r[8] ?
                     ($signed({{3{value_w[0][19]}}, value_w[0]}) +
                         $signed({{3{value_w[1][19]}}, value_w[1]}) +
                         $signed({{3{value_w[2][19]}}, value_w[2]})) : value_extended_w;
@@ -220,10 +218,10 @@ module edrv32_gpu2_pix_env (
                 product_r <= unused_product_w[17:0];
                 value_r <= $signed({base_product_r[18], base_product_r}) +
                     $signed({{2{product_r[17]}}, product_r});
-                numerator_r <= (selected_w <<< 1) + (half_r[4] && !(c == 3 && dot_r[4][1]) ?
+                numerator_r <= (selected_w <<< 1) + (half_r[4] && !(c == 3 && dot_r[9]) ?
                     23'sd255 : 23'sd0);
                 scaled_r <= numerator_r <<<
-                    (c == 3 && !dot_r[5][1] ? scale_r[5][3:2] : scale_r[5][1:0]);
+                    (c == 3 && !dot_alpha_r ? scale_r[23:22] : scale_r[21:20]);
                 rounded_r <= (unused_clipped_w[16:0] + 17'd255) >> 1;
                 result_r <= unused_quotient_w[15:8];
             end
