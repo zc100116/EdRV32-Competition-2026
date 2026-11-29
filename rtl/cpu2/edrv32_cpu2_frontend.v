@@ -513,6 +513,7 @@ module edrv32_cpu2_frontend #(
     wire [31:0] final_link_w;
     wire [32-1:0] push0_pc_w;
     wire [32-1:0] push0_instr_w;
+    wire [21:0] push0_control_w;
     wire [1-1:0] push0_error_w;
     wire [5-1:0] push0_candidates_w;
     wire [1-1:0] push0_predict_taken_w;
@@ -532,6 +533,7 @@ module edrv32_cpu2_frontend #(
     wire [12-1:0] push0_predict_fast_index_w;
     wire [32-1:0] push1_pc_w;
     wire [32-1:0] push1_instr_w;
+    wire [21:0] push1_control_w;
     wire [1-1:0] push1_error_w;
     wire [5-1:0] push1_candidates_w;
     wire [1-1:0] push1_predict_taken_w;
@@ -1322,7 +1324,8 @@ module edrv32_cpu2_frontend #(
     assign final_push_w = final_taken_w && (final_type_w == 3'd3 || final_type_w == 3'd5);
     assign final_link_w = final_pc_w + 32'd4;
     edrv32_cpu2_fetch #(
-        .ISSUE_WIDTH(ISSUE_WIDTH)
+        .ISSUE_WIDTH(ISSUE_WIDTH),
+        .FPU_FORMAT(FPU_FORMAT)
     ) u_fetch (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
@@ -1388,6 +1391,7 @@ module edrv32_cpu2_frontend #(
         .fetch_push_count_o(push_count_w),
         .fetch_push0_pc_o(push0_pc_w),
         .fetch_push0_instr_o(push0_instr_w),
+        .fetch_push0_control_o(push0_control_w),
         .fetch_push0_error_o(push0_error_w),
         .fetch_push0_candidates_o(push0_candidates_w),
         .fetch_push0_predict_taken_o(push0_predict_taken_w),
@@ -1407,6 +1411,7 @@ module edrv32_cpu2_frontend #(
         .fetch_push0_predict_fast_index_o(push0_predict_fast_index_w),
         .fetch_push1_pc_o(push1_pc_w),
         .fetch_push1_instr_o(push1_instr_w),
+        .fetch_push1_control_o(push1_control_w),
         .fetch_push1_error_o(push1_error_w),
         .fetch_push1_candidates_o(push1_candidates_w),
         .fetch_push1_predict_taken_o(push1_predict_taken_w),
@@ -1503,8 +1508,7 @@ module edrv32_cpu2_frontend #(
         .mem_fast_index_o(snapshot_mem_fast_index_w)
     );
     edrv32_cpu2_ib #(
-        .ISSUE_WIDTH(ISSUE_WIDTH),
-        .FPU_FORMAT(FPU_FORMAT)
+        .ISSUE_WIDTH(ISSUE_WIDTH)
     ) u_ib (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
@@ -1513,6 +1517,7 @@ module edrv32_cpu2_frontend #(
         .fetch_push_count_i(push_count_w),
         .fetch_push0_pc_i(push0_pc_w),
         .fetch_push0_instr_i(push0_instr_w),
+        .fetch_push0_control_i(push0_control_w),
         .fetch_push0_error_i(push0_error_w),
         .fetch_push0_candidates_i(push0_candidates_w),
         .fetch_push0_predict_taken_i(push0_predict_taken_w),
@@ -1521,6 +1526,7 @@ module edrv32_cpu2_frontend #(
         .fetch_push0_group_last_i(push_count_w == 2'd1),
         .fetch_push1_pc_i(push1_pc_w),
         .fetch_push1_instr_i(push1_instr_w),
+        .fetch_push1_control_i(push1_control_w),
         .fetch_push1_error_i(push1_error_w),
         .fetch_push1_candidates_i(push1_candidates_w),
         .fetch_push1_predict_taken_i(push1_predict_taken_w),

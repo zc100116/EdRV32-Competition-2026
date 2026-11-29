@@ -4,7 +4,8 @@
 // Private interfaces carry frontend context and explicit credit reservation events.
 // Clock domain: clk_sys.
 module edrv32_cpu2_fetch #(
-    parameter ISSUE_WIDTH = 2
+    parameter ISSUE_WIDTH = 2,
+    parameter [31:0] FPU_FORMAT = "NONE"
 ) (
     clk_i,
     rst_n_i,
@@ -70,6 +71,7 @@ module edrv32_cpu2_fetch #(
     fetch_push_count_o,
     fetch_push0_pc_o,
     fetch_push0_instr_o,
+    fetch_push0_control_o,
     fetch_push0_error_o,
     fetch_push0_candidates_o,
     fetch_push0_predict_taken_o,
@@ -89,6 +91,7 @@ module edrv32_cpu2_fetch #(
     fetch_push0_predict_fast_index_o,
     fetch_push1_pc_o,
     fetch_push1_instr_o,
+    fetch_push1_control_o,
     fetch_push1_error_o,
     fetch_push1_candidates_o,
     fetch_push1_predict_taken_o,
@@ -186,6 +189,7 @@ module edrv32_cpu2_fetch #(
     output wire [2-1:0] fetch_push_count_o;
     output wire [32-1:0] fetch_push0_pc_o;
     output wire [32-1:0] fetch_push0_instr_o;
+    output wire [21:0] fetch_push0_control_o;
     output wire fetch_push0_error_o;
     output wire [5-1:0] fetch_push0_candidates_o;
     output wire fetch_push0_predict_taken_o;
@@ -205,6 +209,7 @@ module edrv32_cpu2_fetch #(
     output wire [12-1:0] fetch_push0_predict_fast_index_o;
     output wire [32-1:0] fetch_push1_pc_o;
     output wire [32-1:0] fetch_push1_instr_o;
+    output wire [21:0] fetch_push1_control_o;
     output wire fetch_push1_error_o;
     output wire [5-1:0] fetch_push1_candidates_o;
     output wire fetch_push1_predict_taken_o;
@@ -226,6 +231,8 @@ module edrv32_cpu2_fetch #(
     wire [63:0] selected_instr_w;
     wire [9:0] selected_candidates_w;
     wire [63:0] physical_instr_w;
+    wire [43:0] physical_predecode_w;
+    wire [43:0] selected_predecode_w;
     wire [3:0] physical_owner_w;
     wire [1:0] physical_error_w;
     wire [1:0] physical_control_w;
@@ -250,6 +257,7 @@ module edrv32_cpu2_fetch #(
             wire [1:0] hit_w;
             (* keep = "true", syn_keep = 1 *) wire [3:0] owners_w;
             wire [1:0] controls_w;
+            wire [43:0] predecode_w;
             wire error_w;
             if (bank == 0) begin : g_bank0
                 assign instr_w = {ic_resp_bank0_way1_instr_i, ic_resp_bank0_way0_instr_i};
@@ -264,6 +272,61 @@ module edrv32_cpu2_fetch #(
                 wire [31:0] word_w;
                 assign word_w = instr_w[32*way +: 32];
                 assign controls_w[way] = control_opcode(word_w[6:0]);
+                wire [4:0] unused_rs1_w;
+                wire [4:0] unused_rs2_w;
+                wire [4:0] unused_rs3_w;
+                wire [4:0] unused_rd_w;
+                wire [31:0] unused_imm_w;
+                wire [2:0] unused_rm_w;
+                wire unused_domain_w;
+                wire [2:0] class_w;
+                wire [2:0] used_w;
+                wire [1:0] domain_w;
+                wire [1:0] dest_w;
+                wire load_w;
+                wire store_w;
+                wire double_w;
+                wire late_w;
+                wire exception_w;
+                wire [3:0] cause_w;
+                wire [2:0] imm_type_w;
+                wire [1:0] fp_control_w;
+                wire [2:0] exception_kind_w = !exception_w ? 3'd0 :
+                    cause_w == 2 ? 3'd1 : cause_w == 3 ? 3'd2 : cause_w == 11 ? 3'd3 :
+                    cause_w == 0 ? 3'd4 : 3'd5;
+                edrv32_cpu2_decode #(.FPU_FORMAT(FPU_FORMAT)) u_decode (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .instr_i(word_w),
+                    .pc_i(context0_pc_i[1:0]),
+                    .error_i(error_w),
+                    .csr_fs_i(2'd3),
+                    .csr_frm_i(3'd0),
+                    .class_o(class_w),
+                    .fp_control_o(fp_control_w),
+                    .imm_type_o(imm_type_w),
+                    .rs1_o(unused_rs1_w),
+                    .rs2_o(unused_rs2_w),
+                    .rs3_o(unused_rs3_w),
+                    .rd_o(unused_rd_w),
+                    .imm_o(unused_imm_w),
+                    .rm_o(unused_rm_w),
+                    .rs1_used_o(used_w[0]),
+                    .rs2_used_o(used_w[1]),
+                    .rs3_used_o(used_w[2]),
+                    .rs1_domain_o(domain_w[0]),
+                    .rs2_domain_o(domain_w[1]),
+                    .rs3_domain_o(unused_domain_w),
+                    .dest_o(dest_w),
+                    .load_o(load_w),
+                    .store_o(store_w),
+                    .double_beat_o(double_w),
+                    .late_supported_o(late_w),
+                    .exception_o(exception_w),
+                    .cause_o(cause_w)
+                );
+                assign predecode_w[22*way +: 22] = {fp_control_w,imm_type_w,exception_kind_w,
+                    late_w,double_w,store_w,load_w,dest_w,domain_w,used_w,class_w};
                 if (ISSUE_WIDTH == 2) begin : g_owners
                     wire [1-1:0] region_wb0_valid_w;
                     wire [5-1:0] region_wb0_rd_w;
@@ -301,6 +364,8 @@ module edrv32_cpu2_fetch #(
             assign physical_instr_w[32*bank +: 32] = hit_w[1] ? instr_w[63:32] : instr_w[31:0];
             assign physical_owner_w[2*bank +: 2] = hit_w[1] ?
                 owners_w[3:2] : owners_w[1:0];
+            assign physical_predecode_w[22*bank +: 22] = hit_w[1] ?
+                predecode_w[43:22] : predecode_w[21:0];
             assign physical_error_w[bank] = error_w;
             assign physical_control_w[bank] = hit_w[1] ? controls_w[1] : controls_w[0];
             wire unused_hit_w;
@@ -312,6 +377,8 @@ module edrv32_cpu2_fetch #(
         physical_instr_w[31:0];
     assign selected_instr_w[63:32] = context_parity_i ? physical_instr_w[31:0] :
         physical_instr_w[63:32];
+    assign selected_predecode_w = context_parity_i ?
+        {physical_predecode_w[21:0], physical_predecode_w[43:22]} : physical_predecode_w;
     assign selected_error_w = context_parity_i ?
         {physical_error_w[0], physical_error_w[1]} : physical_error_w;
     assign selected_control_w = context_parity_i ?
@@ -323,6 +390,9 @@ module edrv32_cpu2_fetch #(
     assign fetch_push0_pc_o = context_skip0_i ? context1_pc_i : context0_pc_i;
     assign fetch_push0_instr_o = context_skip0_i ? selected_instr_w[32 +: 32] :
         selected_instr_w[0 +: 32];
+    assign fetch_push0_control_o = context_skip0_i ? selected_predecode_w[43:22] :
+        selected_predecode_w[21:0];
+    assign fetch_push1_control_o = selected_predecode_w[43:22];
     assign fetch_push0_error_o = context_skip0_i ? selected_error_w[1] : selected_error_w[0];
     assign fetch_push0_candidates_o = context_skip0_i ? selected_candidates_w[5 +: 5] :
         selected_candidates_w[0 +: 5];

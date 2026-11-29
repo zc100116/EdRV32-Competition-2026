@@ -4,8 +4,7 @@
 // Private interfaces carry frontend context and explicit credit reservation events.
 // Clock domain: clk_sys.
 module edrv32_cpu2_ib #(
-    parameter ISSUE_WIDTH = 2,
-    parameter [31:0] FPU_FORMAT = "NONE"
+    parameter ISSUE_WIDTH = 2
 ) (
     clk_i,
     rst_n_i,
@@ -14,6 +13,7 @@ module edrv32_cpu2_ib #(
     fetch_push_count_i,
     fetch_push0_pc_i,
     fetch_push0_instr_i,
+    fetch_push0_control_i,
     fetch_push0_error_i,
     fetch_push0_candidates_i,
     fetch_push0_predict_taken_i,
@@ -22,6 +22,7 @@ module edrv32_cpu2_ib #(
     fetch_push0_group_last_i,
     fetch_push1_pc_i,
     fetch_push1_instr_i,
+    fetch_push1_control_i,
     fetch_push1_error_i,
     fetch_push1_candidates_i,
     fetch_push1_predict_taken_i,
@@ -79,6 +80,7 @@ module edrv32_cpu2_ib #(
     input wire [2-1:0] fetch_push_count_i;
     input wire [32-1:0] fetch_push0_pc_i;
     input wire [32-1:0] fetch_push0_instr_i;
+    input wire [21:0] fetch_push0_control_i;
     input wire fetch_push0_error_i;
     input wire [5-1:0] fetch_push0_candidates_i;
     input wire fetch_push0_predict_taken_i;
@@ -87,6 +89,7 @@ module edrv32_cpu2_ib #(
     input wire [1-1:0] fetch_push0_group_last_i;
     input wire [32-1:0] fetch_push1_pc_i;
     input wire [32-1:0] fetch_push1_instr_i;
+    input wire [21:0] fetch_push1_control_i;
     input wire fetch_push1_error_i;
     input wire [5-1:0] fetch_push1_candidates_i;
     input wire fetch_push1_predict_taken_i;
@@ -194,131 +197,14 @@ module edrv32_cpu2_ib #(
                 (fetch_push_valid_i ? 4'd2-{2'b0,fetch_push_count_i} : 4'd0);
         end
     end
-    assign incoming_w[0] = {incoming_control_w[0], fetch_push0_pc_i,
+    assign incoming_w[0] = {fetch_push0_control_i, fetch_push0_pc_i,
         fetch_push0_instr_i, fetch_push0_error_i,
         fetch_push0_predict_taken_i, fetch_push0_predict_target_i, fetch_push0_sid_i,
         fetch_push0_group_last_i};
-    assign incoming_w[1] = {incoming_control_w[1], fetch_push1_pc_i,
+    assign incoming_w[1] = {fetch_push1_control_i, fetch_push1_pc_i,
         fetch_push1_instr_i, fetch_push1_error_i,
         fetch_push1_predict_taken_i, fetch_push1_predict_target_i, fetch_push1_sid_i,
         fetch_push1_group_last_i};
-    wire [21:0] incoming_control_w [0:1];
-    generate
-    begin : g_predecode0
-        wire [4:0] unused_rs1_w;
-        wire [4:0] unused_rs2_w;
-        wire [4:0] unused_rs3_w;
-        wire [4:0] unused_rd_w;
-        wire [31:0] unused_imm_w;
-        wire [2:0] unused_rm_w;
-        wire unused_domain_w;
-        wire [2:0] class_w;
-        wire [2:0] used_w;
-        wire [1:0] domain_w;
-        wire [1:0] dest_w;
-        wire load_w;
-        wire store_w;
-        wire double_w;
-        wire late_w;
-        wire exception_w;
-        wire [3:0] cause_w;
-        wire [2:0] imm_type_w;
-        wire [1:0] fp_control_w;
-        wire [2:0] exception_kind_w = !exception_w ? 3'd0 :
-            cause_w == 2 ? 3'd1 : cause_w == 3 ? 3'd2 : cause_w == 11 ? 3'd3 :
-            cause_w == 0 ? 3'd4 : 3'd5;
-        edrv32_cpu2_decode #(.FPU_FORMAT(FPU_FORMAT)) u_decode (
-            .clk_i(clk_i),
-            .rst_n_i(rst_n_i),
-            .instr_i(fetch_push0_instr_i),
-            .pc_i(fetch_push0_pc_i[1:0]),
-            .error_i(fetch_push0_error_i),
-            .csr_fs_i(2'd3),
-            .csr_frm_i(3'd0),
-            .class_o(class_w),
-            .fp_control_o(fp_control_w),
-            .imm_type_o(imm_type_w),
-            .rs1_o(unused_rs1_w),
-            .rs2_o(unused_rs2_w),
-            .rs3_o(unused_rs3_w),
-            .rd_o(unused_rd_w),
-            .imm_o(unused_imm_w),
-            .rm_o(unused_rm_w),
-            .rs1_used_o(used_w[0]),
-            .rs2_used_o(used_w[1]),
-            .rs3_used_o(used_w[2]),
-            .rs1_domain_o(domain_w[0]),
-            .rs2_domain_o(domain_w[1]),
-            .rs3_domain_o(unused_domain_w),
-            .dest_o(dest_w),
-            .load_o(load_w),
-            .store_o(store_w),
-            .double_beat_o(double_w),
-            .late_supported_o(late_w),
-            .exception_o(exception_w),
-            .cause_o(cause_w)
-        );
-        assign incoming_control_w[0] = {fp_control_w,imm_type_w,exception_kind_w,
-            late_w,double_w,store_w,load_w,dest_w,domain_w,used_w,class_w};
-    end
-    begin : g_predecode1
-        wire [4:0] unused_rs1_w;
-        wire [4:0] unused_rs2_w;
-        wire [4:0] unused_rs3_w;
-        wire [4:0] unused_rd_w;
-        wire [31:0] unused_imm_w;
-        wire [2:0] unused_rm_w;
-        wire unused_domain_w;
-        wire [2:0] class_w;
-        wire [2:0] used_w;
-        wire [1:0] domain_w;
-        wire [1:0] dest_w;
-        wire load_w;
-        wire store_w;
-        wire double_w;
-        wire late_w;
-        wire exception_w;
-        wire [3:0] cause_w;
-        wire [2:0] imm_type_w;
-        wire [1:0] fp_control_w;
-        wire [2:0] exception_kind_w = !exception_w ? 3'd0 :
-            cause_w == 2 ? 3'd1 : cause_w == 3 ? 3'd2 : cause_w == 11 ? 3'd3 :
-            cause_w == 0 ? 3'd4 : 3'd5;
-        edrv32_cpu2_decode #(.FPU_FORMAT(FPU_FORMAT)) u_decode (
-            .clk_i(clk_i),
-            .rst_n_i(rst_n_i),
-            .instr_i(fetch_push1_instr_i),
-            .pc_i(fetch_push1_pc_i[1:0]),
-            .error_i(fetch_push1_error_i),
-            .csr_fs_i(2'd3),
-            .csr_frm_i(3'd0),
-            .class_o(class_w),
-            .fp_control_o(fp_control_w),
-            .imm_type_o(imm_type_w),
-            .rs1_o(unused_rs1_w),
-            .rs2_o(unused_rs2_w),
-            .rs3_o(unused_rs3_w),
-            .rd_o(unused_rd_w),
-            .imm_o(unused_imm_w),
-            .rm_o(unused_rm_w),
-            .rs1_used_o(used_w[0]),
-            .rs2_used_o(used_w[1]),
-            .rs3_used_o(used_w[2]),
-            .rs1_domain_o(domain_w[0]),
-            .rs2_domain_o(domain_w[1]),
-            .rs3_domain_o(unused_domain_w),
-            .dest_o(dest_w),
-            .load_o(load_w),
-            .store_o(store_w),
-            .double_beat_o(double_w),
-            .late_supported_o(late_w),
-            .exception_o(exception_w),
-            .cause_o(cause_w)
-        );
-        assign incoming_control_w[1] = {fp_control_w,imm_type_w,exception_kind_w,
-            late_w,double_w,store_w,load_w,dest_w,domain_w,used_w,class_w};
-    end
-    endgenerate
     genvar bank;
     genvar chunk;
     genvar row;

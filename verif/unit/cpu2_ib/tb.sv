@@ -58,7 +58,7 @@ module tb;
     wire [4-1:0] ib_count_o;
     wire [1-1:0] unused_ib_head0_group_last_o;
     wire [1-1:0] unused_ib_head1_group_last_o;
-    edrv32_cpu2_ib #(.ISSUE_WIDTH(ISSUE_WIDTH), .FPU_FORMAT(FPU_FORMAT)) dut (
+    edrv32_cpu2_ib #(.ISSUE_WIDTH(ISSUE_WIDTH)) dut (
         .fetch_push0_group_last_i(1'b0),
         .fetch_push1_group_last_i(1'b1),
         .ib_head0_group_last_o(unused_ib_head0_group_last_o),
@@ -70,6 +70,7 @@ module tb;
         .fetch_push_count_i(fetch_push_count_i),
         .fetch_push0_pc_i(fetch_push0_pc_i),
         .fetch_push0_instr_i(fetch_push0_instr_i),
+        .fetch_push0_control_i(input_control[0]),
         .fetch_push0_error_i(fetch_push0_error_i),
         .fetch_push0_candidates_i(fetch_push0_candidates_i),
         .fetch_push0_predict_taken_i(fetch_push0_predict_taken_i),
@@ -77,6 +78,7 @@ module tb;
         .fetch_push0_sid_i(fetch_push0_sid_i),
         .fetch_push1_pc_i(fetch_push1_pc_i),
         .fetch_push1_instr_i(fetch_push1_instr_i),
+        .fetch_push1_control_i(input_control[1]),
         .fetch_push1_error_i(fetch_push1_error_i),
         .fetch_push1_candidates_i(fetch_push1_candidates_i),
         .fetch_push1_predict_taken_i(fetch_push1_predict_taken_i),
