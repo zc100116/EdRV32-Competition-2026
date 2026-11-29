@@ -46,57 +46,22 @@
 - round2 u_rmw LUT/FF: 1229/1448；第四轮1279/1448。
 - round3 u_rmw LUT/FF: 1261/1448；第四轮1279/1448。
 - 第三轮最差是顶层env1_mode_r经跨lane选择/减法至lane1 env APM X[6]、8级；本轮为顶层g_stimulus[7].word_r[27]至lane1 env channel2 base_input_r[8]、6级。
-- 前200条按起点模块归类（起点最后一个 / 前的完整层次；无 / 归顶层）：
+- Top 200 setup paths grouped by startpoint module:
 
-| 起点模块 | 第二轮 | 第三轮 | 第四轮 |
+| Module | Round2 | Round3 | Round4 |
 |---|---:|---:|---:|
-| `env0_enable_r` | 4 | 49 | 5 |
-| `env1_base_format_r[1]` | 0 | 0 | 6 |
-| `env1_base_format_r[2]` | 0 | 0 | 2 |
-| `env1_constant_r[8]` | 0 | 0 | 1 |
-| `env1_enable_r` | 0 | 0 | 19 |
-| `env1_mode_r[0]` | 0 | 151 | 0 |
-| `fog_color_r[11]` | 4 | 0 | 0 |
-| `g_payload[0].tex0_r[25]` | 0 | 0 | 3 |
-| `g_payload[0].tex0_r[27]` | 0 | 0 | 1 |
-| `g_payload[1].tex0_r[29]` | 2 | 0 | 0 |
-| `g_payload[1].tex1_r[14]` | 0 | 0 | 1 |
-| `g_stimulus[0].word_r[24]` | 0 | 0 | 4 |
-| `g_stimulus[0].word_r[25]` | 0 | 0 | 5 |
-| `g_stimulus[0].word_r[31]` | 0 | 0 | 4 |
-| `g_stimulus[0].word_r[8]` | 0 | 0 | 11 |
-| `g_stimulus[7].word_r[27]` | 0 | 0 | 8 |
-| `g_stimulus[7].word_r[31]` | 0 | 0 | 3 |
-| `u_path/u_color/captured_color_r[10]` | 0 | 0 | 6 |
-| `u_path/u_color/captured_color_r[24]` | 0 | 0 | 1 |
-| `u_path/u_color/captured_color_r[52]` | 0 | 0 | 2 |
-| `u_path/u_color/captured_color_r[59]` | 0 | 0 | 1 |
-| `u_path/u_color/captured_color_r[63]` | 0 | 0 | 2 |
-| `u_path/u_color/captured_color_r[7]` | 0 | 0 | 5 |
-| `u_path/u_color/fog_valid_r` | 185 | 0 | 0 |
-| `u_path/u_color/g_env_metadata[0].u_ram/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_pixel32/mem_doreg[27]` | 0 | 0 | 6 |
-| `u_path/u_color/g_env_metadata[1].u_ram/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_pixel32/mem_doreg[5]` | 0 | 0 | 4 |
-| `u_path/u_color/g_env_metadata[2].u_ram/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_pixel32/mem_doreg[31]` | 1 | 0 | 1 |
-| `u_path/u_color/g_env_metadata[3].u_ram/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_pixel32/mem_doreg[25]` | 0 | 0 | 7 |
-| `u_path/u_color/g_lane[0].g_select[0].first_tex0_r` | 0 | 0 | 3 |
-| `u_path/u_color/g_lane[0].g_select[1].profile_r[1]` | 0 | 0 | 1 |
-| `u_path/u_color/g_lane[0].g_select[1].profile_r[2]` | 0 | 0 | 1 |
-| `u_path/u_color/g_lane[0].g_select[3].feedback_r[0]` | 0 | 0 | 6 |
-| `u_path/u_color/g_lane[1].g_select[0].profile_r[2]` | 0 | 0 | 1 |
-| `u_path/u_color/g_lane[1].g_select[0].profile_r[6]` | 0 | 0 | 5 |
-| `u_path/u_color/g_lane[1].g_select[1].profile_r[18]` | 0 | 0 | 11 |
-| `u_path/u_color/g_lane[1].g_select[2].profile_r[6]` | 0 | 0 | 4 |
-| `u_path/u_color/g_lane[1].g_select[3].first_tex0_r` | 0 | 0 | 8 |
-| `u_path/u_rmw/g_lane[0].depth1_r[10]` | 0 | 0 | 13 |
-| `u_path/u_rmw/g_lane[0].depth1_r[7]` | 4 | 0 | 0 |
-| `u_path/u_rmw/g_lane[0].source1_r[25]` | 0 | 0 | 5 |
-| `u_path/u_rmw/g_lane[0].u_blend/g_channel[1].u_destination_product/u_apm` | 0 | 0 | 2 |
-| `u_path/u_rmw/g_lane[1].depth1_r[12]` | 0 | 0 | 3 |
-| `u_path/u_rmw/g_lane[1].source1_r[26]` | 0 | 0 | 15 |
-| `u_path/u_rmw/g_lane[1].u_blend/g_channel[0].u_source_product/u_apm` | 0 | 0 | 2 |
-| `u_path/u_rmw/g_lane[1].u_blend/g_channel[1].u_destination_product/u_apm` | 0 | 0 | 2 |
-| `u_path/u_rmw/g_lane[1].u_blend/g_channel[2].u_destination_product/u_apm` | 0 | 0 | 4 |
-| `u_path/u_rmw/valid_r[0]` | 0 | 0 | 6 |
+| `top stimulus/configuration` | 10 | 200 | 73 |
+| `u_path/u_color` | 186 | 0 | 35 |
+| `u_path/u_color/g_lane[0].g_select[0]` | 0 | 0 | 3 |
+| `u_path/u_color/g_lane[0].g_select[1]` | 0 | 0 | 2 |
+| `u_path/u_color/g_lane[0].g_select[3]` | 0 | 0 | 6 |
+| `u_path/u_color/g_lane[1].g_select[0]` | 0 | 0 | 6 |
+| `u_path/u_color/g_lane[1].g_select[1]` | 0 | 0 | 11 |
+| `u_path/u_color/g_lane[1].g_select[2]` | 0 | 0 | 4 |
+| `u_path/u_color/g_lane[1].g_select[3]` | 0 | 0 | 8 |
+| `u_path/u_rmw` | 4 | 0 | 42 |
+| `u_path/u_rmw/g_lane[0].u_blend` | 0 | 0 | 2 |
+| `u_path/u_rmw/g_lane[1].u_blend` | 0 | 0 | 8 |
 ## 各阶段用时
 ```tsv
 stage	start_utc	elapsed_seconds
