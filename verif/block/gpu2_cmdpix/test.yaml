@@ -3,8 +3,8 @@ files: files.f
 defines: SIM_MODE
 parameters:
 software:
-timeout: 120
+timeout: 240
 pass: PASS
-tier: smoke full
+tier: full
 simulator: verilator
 runner: python3 verif/block/gpu2_cmdpix/run.py

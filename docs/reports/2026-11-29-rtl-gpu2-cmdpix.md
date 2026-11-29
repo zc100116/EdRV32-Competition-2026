@@ -4,6 +4,7 @@
 - 依据：gpu-v2-spec 的像素/目标格式条款、冻结包接口 4.1–4.7、gpu2_common。
 - 算术：`8e10e46ad`；env 单写点 `687149b0a`；blend 输入寄存 `2baca224c`。
 - 回归文件列表修正 `68bc6fa70`；tile/RMW `d8210e462`；完整像素路径 `9ae7acc4b`。
+- 命令/寄存器/仲裁`95b1d0686`（五读源`253c03a55`）；第四轮像素时序修复`5b875edc6`；目标DMA为本提交。
 - 完整 PDS 探针 `778724c47`；`63d8937e8` 为第三轮输入；本次按协调者允许将env加1拍、注册状态选择。
 
 ## 已实现结构与包内接口
@@ -19,7 +20,8 @@
 | pix_buffer | 11 位 pair 地址、两槽原生 C/D/S | x 奇偶逻辑 bank 共址；2048×18 物理列紧密拼接 |
 | cmd_regs | APB setup 捕获、事件、60位PERF增量→寄存器/IRQ | 同步 SOFT_RST；事件优先W1C |
 | cmd_control | 命令读口、G命令流、工作token→两列表/两槽状态 | 4项token；按提交顺序退休；ABORT排空 |
-| bus_arb | G/T/P读写口→单个AXI256主口 | 两读ID、四读源RR；单写事务RR；R/W各2拍缓冲 |
+| bus_arb | G/T/P读写口→单个AXI256主口 | 两读ID、五读源RR；单写事务RR；R/W各2拍缓冲 |
+| pix_dma/address/row | 稳定目标描述符/坐标、启动方向→tile维护口/AXI读写 | 三路并行移位加地址；一行native缓存；4KiB拆分 |
 | pix_path | 片元/状态输入、load/store maintenance 端口、quiet/passed | 状态和 maintenance 只在 quiet 边界切换 |
 
 - pair 地址为 `{y[5:0],x[5:1]}`；无效 lane 的 C/D/S 保留，重复同字等待最后 RAM 写沿。
@@ -33,9 +35,11 @@
 
 ## 验证与吞吐
 
-- `python3 verif/block/gpu2_cmdpix/run.py`：控制/寄存器/仲裁三组边界测试PASS（G/目标服务替身）。
+- `python3 verif/block/gpu2_cmdpix/run.py`：控制/寄存器/仲裁/目标DMA四组边界测试PASS（G/目标服务替身）。
 - 覆盖双列表顺序/门铃忽略/槽复用/FENCE/失效顺序/ERR1/2/ABORT/SOFT_RST、全寄存器/IRQ/PERF。
-- 仲裁96读/608拍、36写，双ID交错/背压保持/WSTRB/非OKAY/返回归属PASS；日志`build/grp/{bus,cmd_reset}.log`。
+- 仲裁120读/760拍、36写，双ID交错/背压保持/WSTRB/非OKAY/返回归属PASS；日志`build/grp/{bus5,cmd_reset}.log`。
+- `python3 verif/block/gpu2_cmdpix/run_dma.py`：四物理/九运行时，612案例、46422像素对，Target.read/write逐字节PASS。
+- DMA覆盖全部load/store mask、奇数宽/边缘tile、4KiB拆分、挂起AR/AW/B时ABORT，最终B前不报完成；日志`build/grp/dma_*.log`。
 - 仿真：独立目录，Verilator 5.051，`--binary --timing -j 1`；RTL lint `-Wall`、风格0告警。
 - `python3 verif/unit/gpu2_pix_env/run.py env`：10432项 env/COMBINE PASS。
 - 同一 runner 的 `fog`/`blend`/`ops`：3584/9728/24576项 PASS，覆盖全部合法因子/函数。
@@ -51,19 +55,10 @@
 
 ## 资源、时序与分配额
 
-- 旧算术基准的 Yosys LUT4代理（`verif/unit/gpu2_pix_env/synth.py`，8e10e46ad）：
-
-| 每 lane 单元 | LUT4/FF/APM/DRM | 裸代理最差级数 |
-|---|---|---:|
-| env | 1954/678/4/0 | 16 |
-| fog+coverage | 139/149/4/0 | 7 |
-| blend（输入寄存前） | 1235/500/8/0 | 12 |
-| tests / logic | 189/0/0/0；64/0/0/0 | 10 / 2 |
-
-- 当前 LUT6 全单元代理：`python3 verif/block/gpu2_cmdpix/resources.py`，原始`build/grp/resources_round4_final.log`。
+- 当前 LUT6 全单元代理：`python3 verif/block/gpu2_cmdpix/resources.py`，原始`build/grp/resources_dma.log`。
 - control/regs/bus 的逐单元参考值见上述脚本；PDS分配额650/1000/2800 LUT，实际结果尚未取得。
 - 第四轮输入path默认：5020 LUT6/3895 FF/28 APM/5 DRM；APM输入裸≤4级，env自身0级；跨lane选择路径0。
-- 裸代理包含进位链映射；旧两 lane 合计7162 LUT4，不等同 PDS 普通 LUT 级数。
+- 裸LUT代理包含进位链映射，不等同PDS普通LUT级数。
 - 卡116旧算术探针：4329 LUT/3559 FF/32 APM/0 DRM（含激励/观察），WNS−0.707ns@220MHz，估算190.4MHz。
 - 旧最差 blend 因子→APM 路径已按 `2baca224c` 增加一级寄存；本次未改变 blend。
 - 分配额：pixel 4400 LUT/4600 FF/32 APM（批准值）；target 500 LUT/650 FF/默认5 DRM。
@@ -75,6 +70,6 @@
 
 ## 尚未完成
 
-- 命令/寄存器/仲裁与实际像素后端的集成、tile/clear/load/store和包级模型驱动的完整字节比较。
+- 后端tile调度/clear/片元状态读取、命令与像素/目标DMA集成、包级模型驱动的完整字节比较。
 - gpu2_cmdpix/gpu2_top、两份正式 GPU 文件列表、G/T 行为替身包级比较、整 GPU 纹理三角形冒烟。
 - 第四轮PDS核对普通LUT≤4、总LUT≤第二轮4247与频率；最终全包资源尚未取得。

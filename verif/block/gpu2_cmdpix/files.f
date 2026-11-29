@@ -1,6 +1,14 @@
++incdir+../../../rtl/include
+../../../rtl/tech/edrv32_ram_gpu2_pixel32.v
+../../../rtl/tech/edrv32_ram_gpu2_tile18.v
 ../../../rtl/gpu2/edrv32_gpu2_cmd_control.v
 ../../../rtl/gpu2/edrv32_gpu2_cmd_regs.v
 control_tb.sv
 regs_tb.sv
 ../../../rtl/gpu2/edrv32_gpu2_bus_arb.v
 bus_tb.sv
+../../../rtl/gpu2/edrv32_gpu2_pix_buffer.v
+../../../rtl/gpu2/edrv32_gpu2_pix_address.v
+../../../rtl/gpu2/edrv32_gpu2_pix_row.v
+../../../rtl/gpu2/edrv32_gpu2_pix_dma.v
+dma_tb.sv
