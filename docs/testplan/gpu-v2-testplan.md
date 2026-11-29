@@ -2,9 +2,9 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 / 日期 | v0.1 / 2026-11-27 |
+| 版本 / 日期 | v0.2 / 2026-11-29 |
 | 状态 | 草案；仅为验证工作设计，未声称已运行或通过 |
-| 对应规格 | docs/spec/gpu-v2-spec.md v0.1 |
+| 对应规格 | docs/spec/gpu-v2-spec.md v0.2 |
 | 依据 | GPU v2 架构 M-5/M-6/M-8 数值语料、M-9 流量模型；gpu-spec v0.6 §2.13；ES 1.1.12 |
 
 ## 1. 验证对象和范围
@@ -63,11 +63,11 @@ Mesa应使用明确启用gles1的构建、EGL_OPENGL_ES_API、client version1、
 | VT02 | §2.2、§4、§5 | 每opcode和所有头/负载字段；STATE/PROGRAM/CONSTANTS作用范围、默认状态 | 定向+合法随机命令 | 解码模型、最终结果逐位；done不得早于B | s/f |
 | VT03 | §2.1 F01/F02、§2.2 | 全数组类型/stride/offset/current、UB/US索引、7图元、flat末顶点、VBO/客户端数组 | API程序、随机小网格 | M/A、驱动命令与Python逐位 | s/f |
 | VT04 | §2.4、§2.1 F03/F04 | ISA逐opcode、mask/swizzle/neg/abs、RF边界、2常量读口、FMA/DP舍入 | 定向+M5原14变体128组 | 每指令输出逐位；独立双精度误差 | s/f |
-| VT05 | §2.4 | LOOP 1/8灯、CONST_REL stride2/8、展开/循环等价、1024行与12context控制 | 生成合法程序、全部状态 | 物理/SSA/展开输出逐位相等，发射/写回预约无冲突 | f |
+| VT05 | §2.4 | LOOP 1/8灯、CONST_REL stride2/8、展开/循环等价、1024行与14context控制 | 生成合法程序、全部状态 | 物理/SSA/展开输出逐位相等，发射/写回预约无冲突 | f |
 | VT06 | §2.4、§2.1 F04/F14 | SFU RCP/RSQ/LOG/EXP小表、两Newton、混合II4、表双读口/与setup并发 | M5/M6原语料+512混合请求 | 逐位与延迟/吞吐；单函数独立解析误差 | s/f/p |
 | VT07 | §2.5、§2.1 F05/F06 | 六面+用户面逐面/交线/顶点、共享边反向、完全内外、裁后扇分、平移/viewport/DepthRange/cull | 定向+合法随机 | clip顶点/bin/coverage逐位，M/A；flat裁前颜色 | s/f |
 | VT08 | §2.3、§2.5 | 64B逐字段、一般q与双面完整记录、源ID/三索引、bin段头/clear类型/顺序/聚合 | 状态交错、跨64边界、大小图元 | 逐字节期望，实际DDR流量和引用数 | s/f/p |
-| VT09 | §2.6 1–7 | source48规格化/倒数/分子抵消/整数重定位、4池9在途/72bank | M5/M6的39三角形、area1/细长/大平移/64边界±1 | 每节点逐位；780原始整数边界恒等式；银行端口预约 | s/f/p |
+| VT09 | §2.6 1–7 | source48规格化/倒数/分子抵消/整数重定位、4池10在途/80bank | M5/M6的39三角形、area1/细长/大平移/64边界±1 | 每节点逐位；780原始整数边界恒等式；银行端口预约 | s/f/p |
 | VT10 | §2.6 8–10 | 两套projective分母、负/零与近零、Q8输出、四helper、目标/scissor外helper | 原7918探针及一般q/双面新增状态 | UV/Z/RGBA/LOD max/RMS、mip分歧，逐位 | f |
 | VT11 | §2.7、§2.1 F02/F06/F07 | top-left共享边/顶点、退化/屏外、lane尾部、diamond-exit、strip/loop端点、smooth点线、sprite | 定向旋转/平移/八象限+API程序 | coverage逐位/A；重复blend/stencil计数；M分类容差 | s/f |
 | VT12 | §2.8、§2.1 F08–F12 | 八内部格式/五base format、1/2/4/最大尺寸、所有mip、六MIN/两MAG/两wrap、半纹素、阈值/tie | 定向棋盘/边缘/渐变、随机纹理 | tap地址/权重/输出逐位，M | s/f |
@@ -177,3 +177,4 @@ PDS必须分别给200/150MHz时序、资源向量和CLMA/CLMS占用；只有实�
 | 日期 | 版本 | 变更 |
 |---|---|---|
 | 2026-11-27 | v0.1 | 初稿；建立VT01–25映射、M5/M6精度延续、Mesa分类容差建议、实查piglit 13个GLES1构建目标与适用性；未执行实现回归 |
+| 2026-11-29 | v0.2 | 跟随规格v0.2：VT05改为14context，VT09改为10在途/80bank；VT22的通过目标不变 |
