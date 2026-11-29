@@ -152,20 +152,56 @@ module tb;
         .perf_geom_o(perf)
     );
     reg post_cache_pending = 0;
-    reg [8:0] post_cache_field;
+    reg [9:0] post_cache_descriptor;
+    reg bin_measure_pending = 0;
+    reg bin_measure_classified = 0;
+    integer bin_measure_start;
+    integer bin_measure_class;
+    integer bin_latency_n [0:11];
+    integer bin_latency_sum [0:11];
+    integer bin_latency_min [0:11];
+    integer bin_latency_max [0:11];
+    integer bin_latency;
+    always @(posedge clk) begin
+        if (!rst_n || stop) bin_measure_pending <= 0;
+        else begin
+            if (u_dut.u_bin.append_w && profile_action >= 4) begin
+                bin_measure_pending <= 1;
+                bin_measure_classified <= 0;
+                bin_measure_start = cycles;
+            end
+            if (bin_measure_pending && !bin_measure_classified && u_dut.u_bin.state_r == 3) begin
+                bin_measure_class = 2 * int'(u_dut.u_bin.count_r)
+                    + int'(u_dut.u_bin.item_r[29:27] < 3
+                        && (!u_dut.u_bin.pixel_valid_r
+                            || u_dut.u_bin.pixel_r != u_dut.u_bin.request_pixel_r));
+                bin_measure_classified <= 1;
+            end
+            if (bin_measure_pending && u_dut.u_bin.done_o) begin
+                bin_latency = cycles - bin_measure_start;
+                bin_latency_n[bin_measure_class]++;
+                bin_latency_sum[bin_measure_class] += bin_latency;
+                if (bin_latency < bin_latency_min[bin_measure_class])
+                    bin_latency_min[bin_measure_class] = bin_latency;
+                if (bin_latency > bin_latency_max[bin_measure_class])
+                    bin_latency_max[bin_measure_class] = bin_latency;
+                bin_measure_pending <= 0;
+            end
+        end
+    end
     always @(posedge clk) begin
         if (!rst_n || stop) post_cache_pending <= 0;
         else begin
             if (post_cache_pending) begin
-                if ({u_dut.u_draw.post_raw_slot_w, u_dut.u_draw.post_raw_field_w}
-                        !== post_cache_field)
-                    $fatal(1, "post field changed while cache read was pending");
-                if (u_dut.u_draw.post_raw_valid_w && u_dut.u_draw.post_raw_ready_w)
+                if (!u_dut.u_draw.u_post.raw_pending_r
+                    || u_dut.u_draw.u_post.raw_descriptor_r !== post_cache_descriptor)
+                    $fatal(1, "post accepted descriptor changed before its cache return");
+                if (u_dut.u_draw.u_post.raw_fire_w)
                     post_cache_pending <= 0;
             end
             if (u_dut.u_draw.cache_read_accept_w && u_dut.u_draw.cache_read_client_w == 1) begin
                 post_cache_pending <= 1;
-                post_cache_field <= {u_dut.u_draw.post_raw_slot_w, u_dut.u_draw.post_raw_field_w};
+                post_cache_descriptor <= u_dut.u_draw.u_post.raw_request_descriptor_w;
             end
         end
     end
@@ -208,8 +244,9 @@ module tb;
                 if (u_dut.u_draw.u_front.state_r == 8
                     && (u_dut.u_draw.u_front.victim_batches_w != 0
                         || u_dut.u_draw.u_front.partial_victim_w)) victim_wait_cycles++;
-                if (u_dut.u_draw.math_request_valid_w && u_dut.u_draw.math_ready_w
-                    && u_dut.u_draw.math_owner_w) backend_math_issues++;
+                backend_math_issues += int'(u_dut.u_draw.post_vector_grant_w)
+                    + int'(u_dut.u_draw.post_rcp_request_grant_w)
+                    + int'(u_dut.u_draw.clip_math_valid_w && u_dut.u_draw.clip_math_ready_w);
                 if (u_dut.u_draw.vertex_math_valid_w && !u_dut.u_draw.vertex_math_ready_w)
                     vertex_math_stalls++;
                 if (arvalid && arready && u_dut.u_draw.u_front.state_r == 18) attribute_ar++;
@@ -390,6 +427,12 @@ module tb;
     end
     initial begin
         if (!$value$plusargs("DATA=%s", path)) $fatal(1, "missing DATA");
+        for (integer latency_class = 0; latency_class < 12; latency_class++) begin
+            bin_latency_n[latency_class] = 0;
+            bin_latency_sum[latency_class] = 0;
+            bin_latency_min[latency_class] = 2147483647;
+            bin_latency_max[latency_class] = 0;
+        end
         for (integer byte_index = 0; byte_index < 4194304; byte_index++) memory[byte_index] = 0;
         for (integer block_index = 0; block_index < 131072; block_index++) written[block_index] = 0;
         $readmemh({path, "/input.hex"}, memory);
@@ -485,6 +528,12 @@ module tb;
         $display("CACHE lookups=%0d hits=%0d hit_rate=%f", cache_lookups, cache_hits,
                  100.0 * $itor(cache_hits) / $itor(cache_lookups));
         $display("AREA exact signed37 checks=%0d", area_count);
+        for (integer latency_class = 0; latency_class < 12; latency_class++)
+            if (bin_latency_n[latency_class] != 0)
+                $display("BIN_LAT count=%0d state=%0d n=%0d sum=%0d min=%0d max=%0d",
+                    latency_class / 2, latency_class % 2, bin_latency_n[latency_class],
+                    bin_latency_sum[latency_class], bin_latency_min[latency_class],
+                    bin_latency_max[latency_class]);
         $display("LIFETIME consumed references=%0d", lifetime_checks);
         $finish;
     end

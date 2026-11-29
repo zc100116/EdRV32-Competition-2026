@@ -16,6 +16,17 @@ module tb;
     wire math_valid;
     wire [127:0] math_data;
     wire [13:0] math_tag;
+    reg parallel_enable = 0;
+    reg parallel_native_valid = 0;
+    reg parallel_sfu_valid = 0;
+    reg [13:0] parallel_native_tag;
+    wire parallel_phase_ready;
+    wire background_vec_valid;
+    wire [127:0] background_vec_data;
+    wire [13:0] background_vec_tag;
+    wire background_rcp_valid;
+    wire [31:0] background_rcp_data;
+    wire [13:0] background_rcp_tag;
     wire math_req_valid;
     wire [4:0] math_req_op;
     wire [127:0] math_req_a;
@@ -43,9 +54,22 @@ module tb;
         .req_valid_i(math_req_valid),
         .req_ready_o(math_ready),
         .req_op_i(math_req_op),
-        .native_op_i(math_req_op),
-        .sfu_op_i(math_req_op[1:0] - 2'd2),
-        .sfu_data_i(math_req_b[31:0]),
+        .native_op_i(parallel_enable ? 5'd3 : math_req_op),
+        .native_valid_i(parallel_enable ? parallel_native_valid : math_req_valid
+            && (math_req_op == 2 || math_req_op == 3 || math_req_op == 4
+                || math_req_op == 8 || math_req_op == 9)),
+        .native_a_i(parallel_enable ? 128'h4080000040400000400000003f800000 : math_req_a),
+        .native_b_i(parallel_enable ? {4{32'h40000000}} : math_req_b),
+        .native_c_i(parallel_enable ? 128'b0 : math_req_c),
+        .native_tag_i(parallel_enable ? parallel_native_tag
+            : mode == 2 ? proj_math_tag : 14'h2abc),
+        .native_owner_i(parallel_enable),
+        .sfu_op_i(parallel_enable ? 2'b0 : math_req_op[1:0] - 2'd2),
+        .sfu_data_i(parallel_enable ? 32'h40000000 : math_req_b[31:0]),
+        .sfu_valid_i(parallel_enable ? parallel_sfu_valid
+            : math_req_valid && math_req_op >= 10 && math_req_op <= 13),
+        .sfu_tag_i(parallel_enable ? 14'h0555 : mode == 2 ? proj_math_tag : 14'h2abc),
+        .sfu_owner_i(parallel_enable),
         .req_a_i(math_req_a),
         .req_b_i(math_req_b),
         .req_c_i(math_req_c),
@@ -54,14 +78,14 @@ module tb;
         .resp_valid_o(math_valid),
         .resp_data_o(math_data),
         .resp_tag_o(math_tag),
-        .phase_ready_o(),
+        .phase_ready_o(parallel_phase_ready),
         .vector_ready_o(),
-        .background_vec_valid_o(),
-        .background_vec_data_o(),
-        .background_vec_tag_o(),
-        .background_rcp_valid_o(),
-        .background_rcp_data_o(),
-        .background_rcp_tag_o()
+        .background_vec_valid_o(background_vec_valid),
+        .background_vec_data_o(background_vec_data),
+        .background_vec_tag_o(background_vec_tag),
+        .background_rcp_valid_o(background_rcp_valid),
+        .background_rcp_data_o(background_rcp_data),
+        .background_rcp_tag_o(background_rcp_tag)
     );
     reg edge_valid = 0;
     wire edge_ready;
@@ -216,6 +240,40 @@ module tb;
         end
         $fclose(stream);
         $display("PASS math %0d", count);
+        repeat (4) @(negedge clk);
+        parallel_enable = 1;
+        direct_op = 5;
+        direct_a = 128'h800000003f80000040800000bf800000;
+        direct_b = 128'h00000000c00000004000000040000000;
+        direct_c = 0;
+        while (!parallel_phase_ready) @(negedge clk);
+        for (integer tick = 0; tick < 58; tick++) begin
+            parallel_native_valid = tick == 0 || tick == 44;
+            parallel_native_tag = tick < 44 ? 14'h0111 : 14'h0222;
+            parallel_sfu_valid = tick == 0;
+            direct_valid = tick == 9 || tick == 53;
+            @(posedge clk);
+            if (math_valid !== (tick == 12 || tick == 56)
+                || background_vec_valid !== (tick == 12 || tick == 56)
+                || background_rcp_valid !== (tick == 56))
+                $fatal(1, "parallel arithmetic return edges tick%0d V/VEC/SFU=%b%b%b",
+                    tick, math_valid, background_vec_valid, background_rcp_valid);
+            if (math_valid && (math_tag !== 14'h2abc
+                || math_data !== 128'h80000000c000000040000000bf800000))
+                $fatal(1, "parallel MIN data/tag");
+            if (background_vec_valid && (background_vec_tag !== (tick == 12 ? 14'h0111 : 14'h0222)
+                || background_vec_data !== 128'h4100000040c000004080000040000000))
+                $fatal(1, "parallel native data/tag");
+            if (background_rcp_valid && (background_rcp_tag !== 14'h0555
+                || background_rcp_data !== 32'h3f000000))
+                $fatal(1, "parallel SFU data/tag");
+            @(negedge clk);
+        end
+        parallel_enable = 0;
+        parallel_native_valid = 0;
+        parallel_sfu_valid = 0;
+        direct_valid = 0;
+        $display("PASS independent short/native/SFU requests and three coincident returns");
         mode = 1;
         stream = $fopen({path, "/intersect.txt"}, "r");
         if (stream == 0) $fatal(1, "cannot open intersection vectors");

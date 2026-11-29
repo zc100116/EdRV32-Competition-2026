@@ -92,6 +92,7 @@ module projection_adapter (
         .raw_request_o(),
         .raw_grant_i(1'b1),
         .raw_capture_i(1'b0),
+        .raw_return_ready_o(),
         .raw_slot_o(),
         .raw_field_o(raw_field),
         .raw_data_i(raw_data),

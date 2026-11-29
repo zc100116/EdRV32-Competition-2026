@@ -234,6 +234,9 @@ module edrv32_gpu2_geom_draw (
     wire vertex_math_valid_w;
     wire vertex_math_ready_w;
     wire vertex_math_capacity_w;
+    wire vertex_math_native_w;
+    wire vertex_native_selected_w;
+    wire vertex_sfu_selected_w;
     wire vertex_math_grant_w;
     wire [4:0] vertex_math_op_w;
     wire vertex_math_sfu_w;
@@ -247,7 +250,13 @@ module edrv32_gpu2_geom_draw (
     reg math_request_valid_w;
     reg [4:0] math_request_op_w;
     reg [4:0] math_native_op_w;
+    wire math_native_valid_w;
+    reg [13:0] math_native_tag_w;
+    reg math_native_owner_w;
     reg [1:0] math_sfu_op_w;
+    wire math_sfu_valid_w;
+    reg [13:0] math_sfu_tag_w;
+    reg math_sfu_owner_w;
     reg [31:0] math_sfu_data_w;
     reg [127:0] math_request_a_w;
     reg [127:0] math_request_b_w;
@@ -279,6 +288,7 @@ module edrv32_gpu2_geom_draw (
     wire [127:0] post_stage_data_w;
     wire post_raw_valid_w;
     wire post_raw_ready_w;
+    wire post_raw_return_ready_w;
     wire [5:0] post_raw_slot_w;
     wire [2:0] post_raw_field_w;
     reg [127:0] post_raw_data_w;
@@ -333,10 +343,12 @@ module edrv32_gpu2_geom_draw (
     reg [8:0] cache_write_addr_w;
     reg [127:0] cache_write_data_w;
     wire cache_post_write_w;
-    reg [1:0] cache_read_phase_r;
+    reg cache_read_phase_r;
     reg [1:0] cache_read_owner_r;
     reg [1:0] cache_read_client_w;
     wire cache_read_request_w;
+    wire cache_backend_request_w;
+    wire cache_front_request_w;
     wire cache_read_accept_w;
     wire cache_read_consumed_w;
     (* keep = "true", syn_preserve = 1 *) reg [7:0] cache_read_mask_r;
@@ -445,7 +457,7 @@ module edrv32_gpu2_geom_draw (
     assign backend_cache_request_w = (backend_state_r == B_META
         && primitive_metadata_ready_w && !primitive_saved_w)
         || (backend_state_r == S_COPY_READ && !primitive_saved_w);
-    assign backend_cache_grant_w = cache_read_phase_r == 2'd3 && cache_read_owner_r == 2'd2;
+    assign backend_cache_grant_w = cache_read_phase_r && cache_read_owner_r == 2'd2;
     assign backend_read_w = backend_state_r == B_META
         ? primitive_metadata_ready_w && (primitive_saved_w || backend_cache_grant_w)
         : backend_state_r == S_COPY_READ && (primitive_saved_w || backend_cache_grant_w);
@@ -455,13 +467,18 @@ module edrv32_gpu2_geom_draw (
     assign fan_index_w = emit_vertex_r == 0 ? 4'd0
         : size_r == 3 ? fan_r + {2'b0, emit_vertex_r} - 4'd1 : {2'b0, emit_vertex_r};
     assign post_raw_ready_w = post_source_clip_w ? clip_host_available_w
-        : cache_read_phase_r == 2'd3 && cache_read_owner_r == 2'd1;
-    assign front_save_read_ready_w = cache_read_phase_r == 2'd3 && cache_read_owner_r == 2'd0;
-    assign cache_read_request_w = backend_cache_request_w || front_save_read_valid_w
+        : cache_read_phase_r && cache_read_owner_r == 2'd1;
+    assign front_save_read_ready_w = cache_read_phase_r && cache_read_owner_r == 2'd0;
+    assign cache_backend_request_w = backend_cache_request_w
+        && !(cache_read_phase_r && cache_read_owner_r == 2'd2);
+    assign cache_front_request_w = front_save_read_valid_w
+        && !(cache_read_phase_r && cache_read_owner_r == 2'd0);
+    assign cache_read_request_w = cache_backend_request_w || cache_front_request_w
         || (post_raw_valid_w && !post_source_clip_w);
-    assign cache_read_accept_w = cache_read_phase_r == 2'd0 && cache_read_request_w;
+    assign cache_read_accept_w = (!cache_read_phase_r || cache_read_consumed_w)
+        && cache_read_request_w;
     assign cache_read_consumed_w = cache_read_owner_r == 2'd2 ? backend_cache_request_w
-        : cache_read_owner_r == 2'd1 ? post_raw_valid_w && !post_source_clip_w
+        : cache_read_owner_r == 2'd1 ? post_raw_return_ready_w
         : front_save_read_valid_w;
     assign front_save_write_ready_w = clip_host_available_w
         && backend_state_r != S_COPY_WRITE && !(post_metadata_valid_w && post_source_clip_w);
@@ -486,22 +503,31 @@ module edrv32_gpu2_geom_draw (
         || (background_rcp_valid_w && background_rcp_tag_w[13]);
     assign slow_math_data_w = background_vec_valid_w && background_vec_tag_w[13]
         ? background_vec_data_w : {4{background_rcp_data_w}};
-    assign vertex_math_capacity_w = vertex_math_sfu_w
-        ? math_phase_ready_w : vertex_math_op_w == 2 || vertex_math_op_w == 3
-            || vertex_math_op_w == 4 || vertex_math_op_w == 8 || vertex_math_op_w == 9
-            ? math_vector_ready_w : 1'b1;
+    assign vertex_math_native_w = vertex_math_op_w == 2 || vertex_math_op_w == 3
+        || vertex_math_op_w == 4 || vertex_math_op_w == 8 || vertex_math_op_w == 9;
+    assign vertex_native_selected_w = vertex_math_valid_w && vertex_math_native_w;
+    assign vertex_sfu_selected_w = vertex_math_valid_w && vertex_math_sfu_w;
+    assign vertex_math_capacity_w = vertex_math_sfu_w ? math_phase_ready_w
+        : vertex_math_native_w ? math_vector_ready_w : 1'b1;
     assign vertex_math_ready_w = vertex_math_capacity_w;
     assign vertex_math_grant_w = vertex_math_valid_w && vertex_math_capacity_w;
-    assign post_rcp_request_ready_w = math_phase_ready_w && !vertex_math_grant_w
+    assign post_rcp_request_ready_w = math_phase_ready_w && !vertex_sfu_selected_w
         && state_r == G_RUN;
     assign post_rcp_request_grant_w = post_rcp_request_valid_w && post_rcp_request_ready_w;
-    assign post_math_ready_w = math_vector_ready_w && !vertex_math_grant_w
-        && !post_rcp_request_grant_w && state_r == G_RUN;
+    assign post_math_ready_w = math_vector_ready_w && !vertex_native_selected_w && state_r == G_RUN;
     assign post_vector_grant_w = post_math_valid_w && post_math_ready_w;
     assign clip_math_capacity_w = clip_math_op_w >= 10 && clip_math_op_w <= 13
         ? math_phase_ready_w : math_vector_ready_w;
-    assign clip_math_ready_w = clip_math_capacity_w && !vertex_math_grant_w
-        && !post_rcp_request_grant_w && !post_vector_grant_w && state_r == G_RUN;
+    assign clip_math_ready_w = clip_math_capacity_w && state_r == G_RUN
+        && (clip_math_op_w >= 10 && clip_math_op_w <= 13
+            ? !vertex_sfu_selected_w && !post_rcp_request_valid_w
+            : !vertex_native_selected_w && !post_math_valid_w);
+    assign math_native_valid_w = state_r == G_CFG_ADD || state_r == G_CFG_MUL
+        || (state_r == G_RUN && (vertex_native_selected_w || post_math_valid_w
+            || (clip_math_valid_w && !(clip_math_op_w >= 10 && clip_math_op_w <= 13))));
+    assign math_sfu_valid_w = state_r == G_RUN && (vertex_sfu_selected_w
+        || post_rcp_request_valid_w || (clip_math_valid_w && clip_math_op_w >= 10
+            && clip_math_op_w <= 13));
     assign bin_valid_o = backend_state_r == S_BIN && !gpu_stop_i;
     assign bin_tile_o = row_base_r + {3'b0, tile_x_r};
     assign bin_pixel_o = pixel_r;
@@ -524,7 +550,7 @@ module edrv32_gpu2_geom_draw (
             cache_read_addr_w = {post_raw_slot_w, post_raw_field_w};
             cache_read_client_w = 2'd1;
         end
-        if (backend_cache_request_w) begin
+        if (cache_backend_request_w) begin
             cache_read_addr_w = {primitive_slot_w, backend_state_r == B_META ? 3'd7 : field_r};
             cache_read_client_w = 2'd2;
         end
@@ -589,29 +615,39 @@ module edrv32_gpu2_geom_draw (
             math_request_op_w = 5'd3;
         end
         math_native_op_w = clip_math_op_w;
+        math_native_tag_w = 14'h2000;
+        math_native_owner_w = 1'b1;
         math_request_a_w = clip_math_a_w;
         math_request_b_w = clip_math_b_w;
         math_request_c_w = 128'b0;
         if (post_math_valid_w) begin
             math_native_op_w = post_math_op_w;
+            math_native_tag_w = post_math_tag_w;
             math_request_a_w = post_math_a_w;
             math_request_b_w = post_math_b_w;
             math_request_c_w = post_math_c_w;
         end
-        if (vertex_math_valid_w && !vertex_math_sfu_w) begin
+        if (vertex_native_selected_w) begin
             math_native_op_w = vertex_math_op_w;
+            math_native_tag_w = vertex_math_tag_w;
+            math_native_owner_w = 1'b0;
             math_request_a_w = vertex_math_a_w;
             math_request_b_w = vertex_math_b_w;
             math_request_c_w = vertex_math_c_w;
         end
         math_sfu_op_w = clip_math_op_w[1:0] - 2'd2;
+        math_sfu_tag_w = 14'h2000;
+        math_sfu_owner_w = 1'b1;
         math_sfu_data_w = clip_math_b_w[31:0];
         if (post_rcp_request_valid_w) begin
             math_sfu_op_w = 2'd0;
+            math_sfu_tag_w = post_rcp_request_tag_w;
             math_sfu_data_w = post_rcp_request_data_w;
         end
-        if (vertex_math_valid_w && vertex_math_sfu_w) begin
+        if (vertex_sfu_selected_w) begin
             math_sfu_op_w = vertex_math_op_w[1:0] - 2'd2;
+            math_sfu_tag_w = vertex_math_tag_w;
+            math_sfu_owner_w = 1'b0;
             math_sfu_data_w = vertex_math_b_w[31:0];
         end
         if (state_r == G_CFG_ADD) begin
@@ -782,15 +818,10 @@ module edrv32_gpu2_geom_draw (
         end
     endgenerate
     always @(posedge clk_i or negedge unit_rst_n_w) begin
-        if (!unit_rst_n_w) cache_read_phase_r <= 2'd0;
+        if (!unit_rst_n_w) cache_read_phase_r <= 1'b0;
         else begin
-            case (cache_read_phase_r)
-                2'd0: if (cache_read_accept_w) cache_read_phase_r <= 2'd1;
-                2'd1: cache_read_phase_r <= 2'd2;
-                2'd2: cache_read_phase_r <= 2'd3;
-                2'd3: if (cache_read_consumed_w) cache_read_phase_r <= 2'd0;
-                default: cache_read_phase_r <= 2'd0;
-            endcase
+            if (cache_read_phase_r && cache_read_consumed_w) cache_read_phase_r <= 1'b0;
+            if (cache_read_accept_w) cache_read_phase_r <= 1'b1;
         end
     end
     always @(posedge clk_i) begin
@@ -802,7 +833,6 @@ module edrv32_gpu2_geom_draw (
     end
     edrv32_gpu2_geom_fields u_cache (
         .clk_i(clk_i),
-        .rst_n_i(unit_rst_n_w),
         .wr_en_i(cache_write_w),
         .wr_addr_i(cache_write_addr_w),
         .wr_data_i(cache_write_data_w),
@@ -858,11 +888,20 @@ module edrv32_gpu2_geom_draw (
         .req_ready_o(math_ready_w),
         .req_op_i(math_request_op_w),
         .native_op_i(math_native_op_w),
+        .native_valid_i(math_native_valid_w && !gpu_stop_i),
+        .native_a_i(math_request_a_w),
+        .native_b_i(math_request_b_w),
+        .native_c_i(math_request_c_w),
+        .native_tag_i(math_native_tag_w),
+        .native_owner_i(math_native_owner_w),
         .sfu_op_i(math_sfu_op_w),
         .sfu_data_i(math_sfu_data_w),
-        .req_a_i(math_request_a_w),
-        .req_b_i(math_request_b_w),
-        .req_c_i(math_request_c_w),
+        .sfu_valid_i(math_sfu_valid_w && !gpu_stop_i),
+        .sfu_tag_i(math_sfu_tag_w),
+        .sfu_owner_i(math_sfu_owner_w),
+        .req_a_i(vertex_math_a_w),
+        .req_b_i(vertex_math_b_w),
+        .req_c_i(vertex_math_c_w),
         .req_tag_i(math_request_tag_w),
         .req_owner_i(math_owner_w),
         .resp_valid_o(vertex_response_valid_w),
@@ -903,6 +942,7 @@ module edrv32_gpu2_geom_draw (
         .raw_request_o(post_raw_valid_w),
         .raw_grant_i(post_raw_ready_w),
         .raw_capture_i(cache_read_accept_w && cache_read_client_w == 2'd1),
+        .raw_return_ready_o(post_raw_return_ready_w),
         .raw_slot_o(post_raw_slot_w),
         .raw_field_o(post_raw_field_w),
         .raw_data_i(post_raw_data_w),

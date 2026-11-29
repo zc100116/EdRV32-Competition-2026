@@ -10,8 +10,17 @@ module edrv32_gpu2_geom_math (
     output wire req_ready_o,
     input wire [4:0] req_op_i,
     input wire [4:0] native_op_i,
+    input wire native_valid_i,
+    input wire [127:0] native_a_i,
+    input wire [127:0] native_b_i,
+    input wire [127:0] native_c_i,
+    input wire [13:0] native_tag_i,
+    input wire native_owner_i,
     input wire [1:0] sfu_op_i,
     input wire [31:0] sfu_data_i,
+    input wire sfu_valid_i,
+    input wire [13:0] sfu_tag_i,
+    input wire sfu_owner_i,
     input wire [127:0] req_a_i,
     input wire [127:0] req_b_i,
     input wire [127:0] req_c_i,
@@ -54,13 +63,13 @@ module edrv32_gpu2_geom_math (
     assign vector_ready_o = vector_ready_w;
     assign vector_op_w = native_op_i == 5'd8 ? 2'd2 : native_op_i == 5'd9 ? 2'd3
         : native_op_i == 5'd3 ? 2'd0 : 2'd1;
-    assign vector_a_w = native_op_i == 5'd2 ? {4{32'h3f800000}} : req_a_i;
-    assign vector_b_w = native_op_i == 5'd2 ? req_a_i : req_b_i;
-    assign vector_c_w = native_op_i == 5'd2 ? req_b_i : req_c_i;
+    assign vector_a_w = native_op_i == 5'd2 ? {4{32'h3f800000}} : native_a_i;
+    assign vector_b_w = native_op_i == 5'd2 ? native_a_i : native_b_i;
+    assign vector_c_w = native_op_i == 5'd2 ? native_b_i : native_c_i;
     edrv32_gpu2_fp32 u_vector (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
-        .req_valid_i(req_valid_i && is_vector_w),
+        .req_valid_i(native_valid_i),
         .req_ready_o(vector_ready_w),
         .req_op_i(vector_op_w),
         .req_a_i(vector_a_w),
@@ -74,12 +83,16 @@ module edrv32_gpu2_geom_math (
         .dp_data_o(dp_data_w)
     );
     reg [14:0] tag_r [0:15];
+    reg [14:0] short_tag_r [0:2];
     integer stage;
     always @(posedge clk_i) begin
-        tag_r[0] <= {req_owner_i, req_tag_i};
+        tag_r[0] <= {native_owner_i, native_tag_i};
         for (stage = 1; stage < 16; stage = stage + 1) begin
             tag_r[stage] <= tag_r[stage-1];
         end
+        short_tag_r[0] <= {req_owner_i, req_tag_i};
+        short_tag_r[1] <= short_tag_r[0];
+        short_tag_r[2] <= short_tag_r[1];
     end
     wire sfu0_valid_w;
     wire sfu1_valid_w;
@@ -91,11 +104,11 @@ module edrv32_gpu2_geom_math (
     edrv32_gpu2_sfu u_sfu (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
-        .req_valid_i(req_valid_i && is_sfu_w),
+        .req_valid_i(sfu_valid_i),
         .req_ready_o(sfu_ready_w),
         .req_op_i(sfu_op_i),
         .req_data_i(sfu_data_i),
-        .req_tag_i({req_owner_i, req_tag_i}),
+        .req_tag_i({sfu_owner_i, sfu_tag_i}),
         .resp0_valid_o(sfu0_valid_w),
         .resp0_ready_i(1'b1),
         .resp0_data_o(sfu0_data_w),
@@ -120,7 +133,7 @@ module edrv32_gpu2_geom_math (
     end
     integer short_lane;
     always @(posedge clk_i) begin
-        short_minmax_r <= native_op_i == 5'd5 || native_op_i == 5'd6;
+        short_minmax_r <= req_op_i == 5'd5 || req_op_i == 5'd6;
         short_s2_r <= short_data_w;
         for (short_lane = 0; short_lane < 4; short_lane = short_lane + 1) begin
             // Classify after total-order selection, then terminate each flag at 16 bits.
@@ -147,7 +160,7 @@ module edrv32_gpu2_geom_math (
             assign key_a_w = a_w[31] ? ~a_w : {1'b1, a_w[30:0]};
             assign key_b_w = b_w[31] ? ~b_w : {1'b1, b_w[30:0]};
             always @(posedge clk_i) begin
-                case (native_op_i)
+                case (req_op_i)
                     5'd5: s1_data_r <= key_a_w < key_b_w ? a_w : b_w;
                     5'd6: s1_data_r <= key_a_w > key_b_w ? a_w : b_w;
                     5'd7: s1_data_r <= a_w[31] ? c_w : b_w;
@@ -164,7 +177,7 @@ module edrv32_gpu2_geom_math (
     wire vertex_sfu1_w;
     assign vertex_vec_w = vec_valid_w && !tag_r[11][14];
     assign vertex_dp_w = dp_valid_w && !tag_r[15][14];
-    assign vertex_short_w = short_valid_r[2] && !tag_r[2][14];
+    assign vertex_short_w = short_valid_r[2] && !short_tag_r[2][14];
     assign vertex_sfu0_w = sfu0_valid_w && !sfu0_tag_w[14];
     assign vertex_sfu1_w = sfu1_valid_w && !sfu1_tag_w[14];
     assign resp_valid_o = vertex_vec_w || vertex_dp_w || vertex_short_w
@@ -173,7 +186,7 @@ module edrv32_gpu2_geom_math (
         : vertex_short_w ? short_s3_r : vertex_sfu0_w ? {4{sfu0_data_w}}
         : {4{sfu1_data_w}};
     assign resp_tag_o = vertex_vec_w ? tag_r[11][13:0] : vertex_dp_w ? tag_r[15][13:0]
-        : vertex_short_w ? tag_r[2][13:0] : vertex_sfu0_w ? sfu0_tag_w[13:0]
+        : vertex_short_w ? short_tag_r[2][13:0] : vertex_sfu0_w ? sfu0_tag_w[13:0]
         : sfu1_tag_w[13:0];
     assign background_vec_valid_o = vec_valid_w && tag_r[11][14];
     assign background_vec_data_o = vec_data_w;
