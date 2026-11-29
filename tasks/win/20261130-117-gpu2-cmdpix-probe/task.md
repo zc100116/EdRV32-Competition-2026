@@ -1,4 +1,18 @@
-# 卡 117：GPU v2 命令/像素包（P）整包时序/资源探针（Windows worker 命令行后台运行）
+# 卡 117 第二轮：整 P 包复测（片元流 FIFO 固定 head、clear 入口、DMA 地址步进）
+
+第一轮（结果分支 69e7ef80c）：8816 LUT / 11440 FF / 28 APM / 5 DRM，Slow WNS −0.836 ns（185.8 MHz）；最差路径从 `u_stream/read_r`、`clear_pair_r` 进入 `u_color`/`u_rmw`，6–8 级。本轮只换被测 RTL，其余全部按第一轮执行（同一工程目录 `G:\orca\EdRV32-FPGA\gpu2_cmdpix`、驱动、IP、产物格式）。
+
+| 项 | 第二轮内容 |
+|---|---|
+| 代码 | 本轮任务卡提交（`git log -1 --format=%H origin/zc100116/gpu-dev -- tasks/win/20261130-117-gpu2-cmdpix-probe`）；被测 RTL 12582c2f6。探针顶层、文件列表、导入脚本、约束和 IP 都与第一轮相同 |
+| 结果分支 | 继续 `win/20261130-117-gpu2-cmdpix-probe`：第一轮的 result.md 和 artifacts 移到 `round1/`，合入本轮任务卡提交 |
+| result.md | 加一节与第一轮的对比：WNS、估算频率、前 200 条按起点→终点归类的条数、最差路径级数、各一级子模块 LUT/FF |
+
+---
+
+# 第一轮任务卡（保留供参照）
+
+## 卡 117：GPU v2 命令/像素包（P）整包时序/资源探针（Windows worker 命令行后台运行）
 
 ## 1. 目标
 
