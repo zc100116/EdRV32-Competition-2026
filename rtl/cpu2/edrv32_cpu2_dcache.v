@@ -258,6 +258,7 @@ module edrv32_cpu2_dcache #(
     wire accept_w;
     wire pop_w;
     wire replay_w;
+    wire replay_slot_w;
     wire pipe_early_miss_w;
     wire query_w;
     wire read_array_w;
@@ -376,8 +377,10 @@ module edrv32_cpu2_dcache #(
     // A failed early lookup is registered before the ordinary array retry.
     // Port arbitration therefore never depends on the current RAM hit.
     assign pipe_early_miss_w = pipe_valid_r && pipe_early_r && !(|pipe_early_hit_r);
-    assign replay_w = !refresh_busy_r && (!pipe_valid_r || pipe_early_miss_w) &&
-        array_free_w && valid_r[head_r] && !resolved_r[head_r];
+    assign replay_w = !refresh_busy_r && array_free_w &&
+        ((!pipe_valid_r && valid_r[head_r] && !resolved_r[head_r]) ||
+        (pipe_early_miss_w && pipe_use_w && pipe_ordered_w));
+    assign replay_slot_w = pipe_early_miss_w ? pipe_slot_r : head_r;
     assign early_tag_match_w = early_valid_r && early_tag_r == dc_req_tag_i;
     assign refresh_needed_w = pending_stale_r[commit_index_w] &&
         pending_store_r[commit_index_w] && !pending_device_r[commit_index_w];
@@ -386,10 +389,11 @@ module edrv32_cpu2_dcache #(
         array_free_w && !maint_accept_w && !fence_accept_w;
     assign query_w = refresh_start_w || accept_w || replay_w;
     assign query_addr_w = refresh_start_w ? pending_addr_r[commit_index_w] :
-        replay_w ? addr_r[head_r] : dc_req_addr_i;
-    assign query_store_w = refresh_start_w || (replay_w ? store_r[head_r] : dc_req_store_i);
+        replay_w ? (pipe_early_miss_w ? pipe_addr_r : addr_r[head_r]) : dc_req_addr_i;
+    assign query_store_w = refresh_start_w || (replay_w ?
+        (pipe_early_miss_w ? pipe_store_r : store_r[head_r]) : dc_req_store_i);
     assign query_size_w = refresh_start_w ? pending_size_r[commit_index_w] :
-        replay_w ? size_r[head_r] : dc_req_size_i;
+        replay_w ? (pipe_early_miss_w ? pipe_size_r : size_r[head_r]) : dc_req_size_i;
     assign query_rom_w = query_addr_w[31:ROM_BITS] == EDRV32_ROM_BASE[31:ROM_BITS];
     assign query_cached_w =
         query_addr_w[31:SRAM_BITS] == EDRV32_SRAM_BASE[31:SRAM_BITS] ||
@@ -1053,12 +1057,12 @@ module edrv32_cpu2_dcache #(
         end
         if (refresh_start_w) refresh_index_r <= commit_index_w;
         if (query_w) begin
-            pipe_slot_r <= refresh_start_w ? head_r : replay_w ? head_r : tail_r;
+            pipe_slot_r <= refresh_start_w ? head_r : replay_w ? replay_slot_w : tail_r;
             pipe_addr_r <= query_addr_w;
             pipe_tag_r <= refresh_start_w ? dc_commit_tag_i :
-                replay_w ? tag_r[head_r] : dc_req_tag_i;
+                replay_w ? (pipe_early_miss_w ? pipe_tag_r : tag_r[head_r]) : dc_req_tag_i;
             pipe_beat_r <= refresh_start_w ? dc_commit_beat_i :
-                replay_w ? beat_r[head_r] : dc_req_beat_i;
+                replay_w ? (pipe_early_miss_w ? pipe_beat_r : beat_r[head_r]) : dc_req_beat_i;
             pipe_store_r <= query_store_w;
             pipe_size_r <= query_size_w;
             pipe_array_r <= array_free_w;
