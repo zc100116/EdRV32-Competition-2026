@@ -1,8 +1,36 @@
 """texture.py — gpu-v2-spec §2.8: decoded, unpremultiplied texture sampling.
 Host integer model, no clock domain. Coordinates are per-level Q8 texel units.
 MIN/MAG c and mip-nearest tie follow the provisional G2-10 initial values.
-No texture object byte layout is defined here; RGB8/RGBA8 inputs are tuples.
+DDR images use the §2.2 64-byte block layout and little-endian texel fields.
 """
+
+FORMATS = ('RGBA8', 'RGB8', 'LA88', 'L8', 'A8', 'RGB565', 'RGBA4444', 'RGBA5551')
+BYTES = (4, 4, 2, 1, 1, 2, 2, 2)
+
+
+def texel_address(base, width, height, format, level, x, y):
+    b = BYTES[FORMATS.index(format)]
+    bw, bh = {1: (8, 8), 2: (8, 4), 4: (4, 4)}[b]
+    for k in range(level):
+        w, h = max(1, width >> k), max(1, height >> k)
+        base += ((w + bw - 1) // bw) * ((h + bh - 1) // bh) * 64
+    w = max(1, width >> level)
+    block = (y // bh) * ((w + bw - 1) // bw) + x // bw
+    return base + block * 64 + ((y % bh) * bw + x % bw) * b
+
+
+def read_texel(ddr, base, width, height, format, level, x, y):
+    address = texel_address(base, width, height, format, level, x, y)
+    data = ddr.read(address, BYTES[FORMATS.index(format)])
+    value = (tuple(data[:3]) if format == 'RGB8' else tuple(data) if format == 'RGBA8'
+             else int.from_bytes(data, 'little'))
+    return decode(format, value)
+
+
+def read_levels(ddr, base, width, height, format, count):
+    return tuple(tuple(tuple(read_texel(ddr, base, width, height, format, k, x, y)
+                             for x in range(max(1, width >> k)))
+                       for y in range(max(1, height >> k))) for k in range(count))
 
 
 def decode(format, value):

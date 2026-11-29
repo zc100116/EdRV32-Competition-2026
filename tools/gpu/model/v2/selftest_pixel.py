@@ -286,10 +286,165 @@ def test_pixel():
     return count
 
 
+def round_signed(value):
+    return -nearest(-value) if value < 0 else nearest(value)
+
+
+def clamp_round(value, maximum=255):
+    return max(0, min(maximum, round_signed(value)))
+
+
+def combine_reference(previous, texel, primary, constant, config):
+    lookup = dict(zip(('TEXTURE', 'CONSTANT', 'PRIMARY_COLOR', 'PREVIOUS'),
+                      (texel, constant, primary, previous)))
+
+    def argument(source, operand, c):
+        v = Fraction(lookup[source][3 if operand.endswith('ALPHA') else c], 255)
+        return 1 - v if operand.startswith('ONE_MINUS') else v
+
+    def formula(name, a):
+        x, y, z = a
+        return {'REPLACE': lambda: x, 'MODULATE': lambda: x * y,
+                'ADD': lambda: x + y, 'ADD_SIGNED': lambda: x + y - Fraction(1, 2),
+                'INTERPOLATE': lambda: x * z + y * (1 - z),
+                'SUBTRACT': lambda: x - y}[name]()
+
+    rgb = []
+    a = [[argument(s, op, c) for c in range(3)]
+         for s, op in zip(config.rgb_sources, config.rgb_operands)]
+    for c in range(3):
+        if config.rgb_func.startswith('DOT3'):
+            v = 4 * sum((x - Fraction(1, 2)) * (y - Fraction(1, 2))
+                        for x, y in zip(a[0], a[1]))
+        else:
+            v = formula(config.rgb_func, [x[c] for x in a])
+        rgb.append(clamp_round(v * config.rgb_scale * 255))
+    alpha = (rgb[0] if config.rgb_func == 'DOT3_RGBA' else
+             clamp_round(formula(config.alpha_func,
+                         [argument(s, op, 3) for s, op in
+                          zip(config.alpha_sources, config.alpha_operands)])
+                         * config.alpha_scale * 255))
+    return (*rgb, alpha)
+
+
+def test_complete_env():
+    count = 0
+    previous, texel, primary, constant = ((0, 127, 128, 255), (255, 1, 254, 128),
+                                         (37, 201, 91, 0), (128, 255, 0, 127))
+    sources = ('TEXTURE', 'CONSTANT', 'PRIMARY_COLOR', 'PREVIOUS')
+    operands = ('SRC_COLOR', 'ONE_MINUS_SRC_COLOR', 'SRC_ALPHA', 'ONE_MINUS_SRC_ALPHA')
+    # Each RGB argument tuple and all RGB scales, including DOT3 alpha broadcast.
+    for func, src, ops, scale in product(env.FUNCTIONS, product(sources, repeat=3),
+                                         product(operands, repeat=3), (1, 2, 4)):
+        config = env.Combine(rgb_func=func, rgb_sources=src, rgb_operands=ops,
+                             rgb_scale=scale, alpha_scale=4)
+        expected = combine_reference(previous, texel, primary, constant, config)
+        actual = env.apply(previous, texel, 'A', 'COMBINE', constant, primary, config)
+        assert actual == expected, (config, actual, expected)
+        count += 1
+    for func, src, ops, scale in product(env.FUNCTIONS[:6], product(sources, repeat=3),
+                                         product(operands[2:], repeat=3), (1, 2, 4)):
+        config = env.Combine(alpha_func=func, alpha_sources=src, alpha_operands=ops,
+                             alpha_scale=scale)
+        assert env.apply(previous, texel, 'RGBA', 'COMBINE', constant, primary, config) == \
+            combine_reference(previous, texel, primary, constant, config)
+        count += 1
+    for p, t, k in product((0, 1, 127, 128, 254, 255), repeat=3):
+        a, b, constant = (p, 128, 255 - p, p), (t, 255 - t, 127, t), (k,) * 4
+        for base in ('A', 'L', 'LA', 'RGB', 'RGBA'):
+            rgb = tuple(clamp_round(Fraction(c * (255 - v) + k * v, 255))
+                        if base != 'A' else c for c, v in zip(a[:3], b[:3]))
+            alpha = nearest(Fraction(p * t, 255)) if base in ('A', 'LA', 'RGBA') else p
+            assert env.apply(a, b, base, 'BLEND', constant) == (*rgb, alpha)
+            count += 1
+        for base in ('RGB', 'RGBA'):
+            rgb = (b[:3] if base == 'RGB' else
+                   tuple(nearest(Fraction(c * (255 - t) + v * t, 255))
+                         for c, v in zip(a[:3], b[:3])))
+            assert env.apply(a, b, base, 'DECAL') == (*rgb, p)
+            count += 1
+    return count
+
+
+def test_blend_output():
+    src_factors = ('ZERO', 'ONE', 'DST_COLOR', 'ONE_MINUS_DST_COLOR', 'SRC_ALPHA',
+                   'ONE_MINUS_SRC_ALPHA', 'DST_ALPHA', 'ONE_MINUS_DST_ALPHA',
+                   'SRC_ALPHA_SATURATE')
+    dst_factors = ('ZERO', 'ONE', 'SRC_COLOR', 'ONE_MINUS_SRC_COLOR', 'SRC_ALPHA',
+                   'ONE_MINUS_SRC_ALPHA', 'DST_ALPHA', 'ONE_MINUS_DST_ALPHA')
+    count = 0
+
+    def factor(name, source, dest, c):
+        s, d = [Fraction(v, 255) for v in source], [Fraction(v, 255) for v in dest]
+        return {'ZERO': 0, 'ONE': 1, 'SRC_COLOR': s[c], 'ONE_MINUS_SRC_COLOR': 1 - s[c],
+                'DST_COLOR': d[c], 'ONE_MINUS_DST_COLOR': 1 - d[c], 'SRC_ALPHA': s[3],
+                'ONE_MINUS_SRC_ALPHA': 1 - s[3], 'DST_ALPHA': d[3],
+                'ONE_MINUS_DST_ALPHA': 1 - d[3],
+                'SRC_ALPHA_SATURATE': 1 if c == 3 else min(s[3], 1 - d[3])}[name]
+
+    for target, sf, df, a, b in product(('RGBA8', 'RGB565'), src_factors, dst_factors,
+                                        (0, 1, 63, 127, 128, 254, 255),
+                                        (0, 1, 63, 127, 128, 254, 255)):
+        source = (a, 255 - a, b, b)
+        if target == 'RGB565':
+            raw = (b % 32, b % 64, (b + 7) % 32)
+            dest = tuple(repeated(v, n) for v, n in zip(raw, (5, 6, 5))) + (255,)
+            widths = (5, 6, 5)
+        else:
+            dest, widths = (b, a, 255 - b, a), (8,) * 4
+        expected = tuple(clamp_round((Fraction(source[c], 255) * factor(sf, source, dest, c)
+                                     + Fraction(dest[c], 255) * factor(df, source, dest, c))
+                                    * ((1 << bits) - 1), (1 << bits) - 1)
+                         for c, bits in enumerate(widths))
+        assert pixel.blend(source, dest, sf, df, target) == expected
+        count += 1
+    for c in range(256):
+        for target, widths in (('RGB565', (5, 6, 5)), ('RGBA8', (8, 8, 8, 8))):
+            expected = tuple(nearest(Fraction(c * ((1 << b) - 1), 255)) for b in widths)
+            assert pixel.output((c,) * 4, target) == expected
+            count += 1
+    return count
+
+
+def test_fog_depth_rounds():
+    count = 0
+    for q, p, k in product((-1, 0, 1, 2047, 2048, 4095, 4096, 4097),
+                            (0, 1, 127, 128, 254, 255), (0, 127, 255)):
+        for half in (Fraction(-1, 2), Fraction(0), Fraction(1, 2)):
+            value = (q + half) / 4096
+            f = nearest(min(1, max(0, value)) * 4096)
+            expected = nearest(Fraction(f * p + (4096 - f) * k, 4096))
+            assert pixel.fog((p, p, p, 91), value, (k, k, k)) == (expected,) * 3 + (91,)
+            count += 1
+    for bits in (5, 6, 8, 16, 24):
+        maximum = (1 << bits) - 1
+        for k, d in product((-1, 0, 1, maximum // 2, maximum - 1, maximum),
+                             (Fraction(-1, 1000), Fraction(0), Fraction(1, 1000))):
+            value = (Fraction(k) + Fraction(1, 2) + d) / maximum
+            assert pixel.quantize(value, bits) == clamp_round(value * maximum, maximum)
+            count += 1
+    for bits, z, gx, gy, factor, units in product(
+            (16, 24), (Fraction(-1, 2), Fraction(0), Fraction(1, 2), Fraction(1)),
+            (Fraction(0), Fraction(-1, 8)), (Fraction(0), Fraction(1, 16)),
+            (Fraction(-1), Fraction(0), Fraction(3, 2)),
+            (Fraction(-3, 2), Fraction(-1, 2), Fraction(1, 2), Fraction(3, 2))):
+        maximum = (1 << bits) - 1
+        expected = clamp_round(z * maximum + max(abs(gx), abs(gy)) * factor * maximum
+                               + units, maximum)
+        assert pixel.depth(z, gx, gy, factor, units, bits) == expected
+        count += 1
+    for a, n in product(range(256), range(17)):
+        assert pixel.coverage_alpha(a, Fraction(n, 16)) == nearest(Fraction(a * n, 16))
+        count += 1
+    return count
+
+
 def main():
     counts = {name: test() for name, test in (('base_formats', test_base_formats),
               ('formats', test_formats),
-              ('texture', test_texture), ('env', test_env), ('pixel', test_pixel))}
+              ('texture', test_texture), ('env', test_env), ('pixel', test_pixel),
+              ('complete_env', test_complete_env), ('blend_output', test_blend_output),
+              ('fog_depth_rounds', test_fog_depth_rounds))}
     print('PASS', counts)
 
 

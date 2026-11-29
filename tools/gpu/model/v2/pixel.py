@@ -1,8 +1,9 @@
 """pixel.py — gpu-v2-spec §§2.9–2.10: quantized serial pixel RMW.
-Host integer model, no clock domain. Blend and target quantization are external:
-source_color and blended_color are already in target channel representation.
+Host integer/rational model, no clock domain. The RMW entry accepts target codes;
+the arithmetic helpers implement the specified UNORM8 pipeline and final output.
 """
 from dataclasses import dataclass
+from fractions import Fraction
 
 
 COMPARES = ('NEVER', 'LESS', 'EQUAL', 'LEQUAL', 'GREATER', 'NOTEQUAL', 'GEQUAL', 'ALWAYS')
@@ -10,6 +11,60 @@ STENCIL_OPS = ('KEEP', 'ZERO', 'REPLACE', 'INCR', 'DECR', 'INVERT')
 LOGIC_OPS = ('CLEAR', 'AND', 'AND_REVERSE', 'COPY', 'AND_INVERTED', 'NOOP', 'XOR', 'OR',
              'NOR', 'EQUIV', 'INVERT', 'OR_REVERSE', 'COPY_INVERTED', 'OR_INVERTED',
              'NAND', 'SET')
+FACTORS = ('ZERO', 'ONE', 'SRC_COLOR', 'ONE_MINUS_SRC_COLOR', 'DST_COLOR',
+           'ONE_MINUS_DST_COLOR', 'SRC_ALPHA', 'ONE_MINUS_SRC_ALPHA', 'DST_ALPHA',
+           'ONE_MINUS_DST_ALPHA', 'SRC_ALPHA_SATURATE')
+
+
+def exact(value):
+    """Exact physical value of source48/perspective BF, using integer ratios."""
+    return Fraction(value.m << value.e) if value.e >= 0 else Fraction(value.m, 1 << -value.e)
+
+
+def nearest(value):
+    value = Fraction(value)
+    magnitude = (2 * abs(value.numerator) + value.denominator) // (2 * value.denominator)
+    return -magnitude if value < 0 else magnitude
+
+
+def quantize(value, bits):
+    maximum = (1 << bits) - 1
+    return min(maximum, max(0, nearest(value * maximum)))
+
+
+def output(color, target):
+    widths = (8, 8, 8, 8) if target == 'RGBA8' else (5, 6, 5)
+    return tuple(quantize(Fraction(c, 255), bits) for c, bits in zip(color, widths))
+
+
+def blend(source, destination, source_factor, destination_factor, target):
+    """UNORM8 inputs, exact two-product sum, one rounding to target codes."""
+    def factor(name, c):
+        values = (0, 255, source[c], 255 - source[c], destination[c],
+                  255 - destination[c], source[3], 255 - source[3], destination[3],
+                  255 - destination[3], 255 if c == 3 else min(source[3], 255 - destination[3]))
+        return values[FACTORS.index(name)]
+
+    widths = (8, 8, 8, 8) if target == 'RGBA8' else (5, 6, 5)
+    return tuple(quantize(Fraction(source[c] * factor(source_factor, c)
+                                   + destination[c] * factor(destination_factor, c), 255 * 255),
+                          bits) for c, bits in enumerate(widths))
+
+
+def fog(color, value, fog_rgb):
+    f = nearest(min(Fraction(1), max(Fraction(0), value)) * 4096)
+    return (*(nearest(Fraction(f * c + (4096 - f) * k, 4096))
+              for c, k in zip(color[:3], fog_rgb)), color[3])
+
+
+def coverage_alpha(alpha, coverage):
+    return nearest(alpha * coverage)
+
+
+def depth(value, gx, gy, factor, units, bits):
+    """PolygonOffset joins normalized Z before the sole depth rounding."""
+    return quantize(value + max(abs(gx), abs(gy)) * factor
+                    + Fraction(units) / ((1 << bits) - 1), bits)
 
 
 def compare(function, source, destination):
