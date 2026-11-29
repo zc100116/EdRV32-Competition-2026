@@ -31,6 +31,9 @@ module edrv32_gpu2_setup_probe (
     output wire relocate_valid_o,
     output wire [59:0] start_o
 );
+    wire unused_write_valid_w;
+    wire [47:0] unused_write_mantissa_w;
+    wire [9:0] unused_write_exponent_w;
     edrv32_gpu2_setup_normalize u_normalize (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
@@ -39,7 +42,10 @@ module edrv32_gpu2_setup_probe (
         .exponent_i(exponent_i),
         .valid_o(norm_valid_o),
         .mantissa_o(mantissa_o),
-        .exponent_o(exponent_o)
+        .exponent_o(exponent_o),
+        .write_valid_o(unused_write_valid_w),
+        .write_mantissa_o(unused_write_mantissa_w),
+        .write_exponent_o(unused_write_exponent_w)
     );
     edrv32_apm_gpu2_setup_s49xs33 u_multiply (
         .clk_i(clk_i),

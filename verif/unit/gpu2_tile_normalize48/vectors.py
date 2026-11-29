@@ -1,0 +1,29 @@
+"""Direct scratch-write N48 expectations from the immutable GPU v2 model."""
+from pathlib import Path
+import random
+import sys
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT))
+from tools.gpu.model.v2 import setup
+
+
+def generate(path):
+    rng = random.Random(0x4804)
+    values = [(0, -300), (0, 300), (-(1 << 81), 0)]
+    for bit in range(81):
+        for delta in (-1, 0, 1):
+            values.extend((sign*((1 << bit)+delta), rng.randrange(-300, 301))
+                          for sign in (-1, 1))
+    for shift in range(1, 35):
+        for delta in (-1, 0, 1):
+            values.extend((sign*((((1 << 47)-1) << shift) + (1 << (shift-1))+delta),
+                           rng.randrange(-300, 301)) for sign in (-1, 1))
+    values += [(rng.randrange(-(1 << 81), 1 << 81), rng.randrange(-300, 301))
+               for _ in range(4096)]
+    with path.open('w') as output:
+        output.write(f'{len(values)}\n')
+        for mantissa, exponent in values:
+            value = setup.normal(mantissa, exponent)
+            expected = ((value.e & 1023) << 48) | (value.m & ((1 << 48)-1))
+            output.write(f'{mantissa & ((1 << 82)-1):x} {exponent & 1023:x} {expected:x}\n')

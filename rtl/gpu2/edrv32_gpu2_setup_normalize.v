@@ -14,7 +14,13 @@ module edrv32_gpu2_setup_normalize (
     input wire [9:0] exponent_i,
     output wire valid_o,
     output wire [47:0] mantissa_o,
-    output wire [9:0] exponent_o
+    output wire [9:0] exponent_o,
+
+    // G2-08 A: capture these at the fourth edge directly into scratch.
+    // The original registered outputs remain available to the timing probe.
+    output wire write_valid_o,
+    output wire [47:0] write_mantissa_o,
+    output wire [9:0] write_exponent_o
 );
     reg [3:0] valid_r;
     always @(posedge clk_i or negedge rst_n_i) begin
@@ -656,10 +662,13 @@ module edrv32_gpu2_setup_normalize (
     assign normalized_w = rounded_w[47] ? {1'b0, rounded_w[47:1]} : rounded_w;
     reg [47:0] mantissa_r;
     reg [9:0] result_exponent_r;
+    assign write_valid_o = valid_r[2];
+    assign write_mantissa_o = shifted_sign_r ? -normalized_w : normalized_w;
+    assign write_exponent_o = shifted_zero_r ? 10'b0 :
+        shifted_exponent_r + {9'b0, rounded_w[47]};
     always @(posedge clk_i) begin
-        mantissa_r <= shifted_sign_r ? -normalized_w : normalized_w;
-        result_exponent_r <= shifted_zero_r ? 10'b0 :
-            shifted_exponent_r + {9'b0, rounded_w[47]};
+        mantissa_r <= write_mantissa_o;
+        result_exponent_r <= write_exponent_o;
     end
     assign valid_o = valid_r[3];
     assign mantissa_o = mantissa_r;
