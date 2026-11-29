@@ -16,6 +16,7 @@
 | relocate | S/gx/gy signed48、相对tile差unsigned7→S′ signed62 | 4拍 II1 |
 | normalize | signed62 T/e→{e10,sign,mag18}，26位字节窗口 | 4拍 II1 |
 | normalize48 | signed82/e→(m48,e10)，末级由scratch RAM采样 | 第4沿写；无新值旁路 |
+| setup_area | positive37面积→Q31 m、RCP64转Q31种子、物理指数 | 第4沿写scratch，II1 |
 | multiply | signed49×signed33、两指数→完整82位积/e | 第6沿写，6 APM/池 |
 | add/align48 | raw82减、共同指数差分、三guard BF加 | 第2沿写；单零保留原BF |
 | banks | 80×16×92；bank=context×8+属性槽×2+字段bank | 每bank一级无使能读寄存 |
@@ -37,6 +38,7 @@ G2-08 A已批准：80bank一级读7360 FF，算术首级承担捕获，末级寄
 |---|---|
 | raster / filter | PASS，42×2048对/4401过滤+10240解码+2160 MIN/MAG/mip |
 | normalize / relocate / quantize | PASS，4731/4552/4960；含4096 viewport/helper溢出用例 |
+| setup_area | PASS，6629面积，全部64种子索引，第4沿写、6613旧值碰撞 |
 | normalize48 / multiply / add | PASS，4810/4145/6192；直接RAM写4/6/2沿、旧值碰撞 |
 | inverse18_pair / coordinates18 | PASS，262145对+262145完整积/5096组一般正负Q |
 | subtract18 / lod_log / lod_quad | PASS，9302/36097/4099；指数差0..800、Q16半值、全部log索引 |
@@ -51,6 +53,7 @@ G2-08 A已批准：80bank一级读7360 FF，算术首级承担捕获，末级寄
 | list / raster | 333/658/0/0；819/538/0/0 | 8 / 16 |
 | relocate | 1309/810/0/0 | 22 |
 | normalize（窄窗口） / normalize48 | 324/178/0/0；713/258/0/0 | 13 / 17 |
+| setup_area | 272/150/0/0 | 8 |
 | multiply / add | 185/285/6/0；1343/176/0/0 | 21 / 28 |
 | inverse18_pair / coordinates18 | 571/1068/4/1；533/513/2/0 | 10 / 9 |
 | subtract18 / lod_log / lod_quad | 471/358/0/0；279/163/0/0；2829/1949/0/0 | 9 / 7 / 9 |
@@ -70,6 +73,6 @@ perspective5500/6000/12/1、texture7500/6200/76/1、texture_ram600/450/0/16仍�
 
 透视算术组合代理：6×N62、双lane倒数/U/V、quad LOD、14拍S/T延迟及25拍维度/行标记；
 Yosys实际6242普通LUT/5429 FF/8 APM/1 DRM，加两份16×92 LUTRAM的92 LUT，共6334 LUT。
-比5500硬额多834 LUT（15.16%）；FF/APM/DRM未超；尚未作为已获准的包结构继续集成。
+generic LUT6不映射进位链，与5500相差834（15.16%）；不能据代理值判定PDS超额。
 复现`yosys -s build/grt/perspective_area.ys`，原始`perspective-area-yosys.log`，泛用ltp13。
-替代估算：减为2条导数管线可省约1.0K LUT，但8导数/quad需4拍，单纹理降至1 pixel/拍；需协调决定。
+协调者已批准保留4导数/规格吞吐继续集成；分配额仍5500，首次完整T功能提交后发PDS探针判定。
