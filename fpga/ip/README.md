@@ -14,6 +14,10 @@ completion包装复用RF IP，RAS用寄存器，整数乘法由综合推断，�
 
 | IP 模块名 | 类型 | 规格 | 包装模块 | 使用者 | 创建说明 | 状态 |
 |---|---|---|---|---|---|---|
+| `ip_lutram_gpu2_geom_word16_128` | 分布式 RAM，组合读 | 128×16 | `edrv32_ram_gpu2_geom_word16_128` | G常量，两读副本 | [ip_lutram_gpu2_geom_word16_128.md](ip_lutram_gpu2_geom_word16_128.md) | 待生成 |
+| `ip_lutram_gpu2_geom_word16_256` | 分布式 RAM，组合读 | 256×16 | `edrv32_ram_gpu2_geom_word16_256` | G裁剪工作集、bin元数据 | [ip_lutram_gpu2_geom_word16_256.md](ip_lutram_gpu2_geom_word16_256.md) | 待生成 |
+| —（`GTP_APM_E2`） | APM 完整乘法 | signed18×18，两拍 | `edrv32_apm_gpu2_geom_s18xs18` | G面积，2实例 | [apm_gpu2_geom_s18xs18.md](apm_gpu2_geom_s18xs18.md) | 原语，待探针 |
+| `ip_lutram_gpu2_geom_word16` | 分布式 RAM，组合读 | 512×16 | `edrv32_ram_gpu2_geom_word16` | G包字段存储 | [ip_lutram_gpu2_geom_word16.md](ip_lutram_gpu2_geom_word16.md) | 待生成 |
 | `ip_lutram_cpu2_rf` | 分布式 RAM，组合读 | 32×32 | `edrv32_ram_cpu2_rf` | W1 RF×2/W2 RF×8；AGU及完成队列数据/元数据共用 | [ip_lutram_cpu2_rf.md](ip_lutram_cpu2_rf.md) | 整核待生成 |
 | `ip_lutram_cpu2_btb` | 分布式 RAM，组合读 | 64×59 | `edrv32_ram_cpu2_btb` | 奇偶BTB×2 | [ip_lutram_cpu2_btb.md](ip_lutram_cpu2_btb.md) | 整数探针待生成 |
 | `ip_lutram_cpu2_fast` | 分布式 RAM，组合读 | 1024×2 | `edrv32_ram_cpu2_fast` | 每包装4 bank×3读副本；预测器2包装，未用副本由综合优化 | [ip_lutram_cpu2_fast.md](ip_lutram_cpu2_fast.md) | 整核待生成 |
@@ -197,3 +201,5 @@ GPU v2 setup/存储探针（G-P03/G-P04，220 MHz；APM 直接例化 GTP_APM_E2�
 | ip_ram_gpu2_sfu_scratch | [创建说明](ip_ram_gpu2_sfu_scratch.md) | SFU14个独立同步scratch bank，14DRM |
 | ip_lutram_gpu2_sfu_word16 | [创建说明](ip_lutram_gpu2_sfu_word16.md) | SFU metadata/返回队列16位区域，6份32×16 |
 | ip_lutram_gpu2_sfu_word5 | [创建说明](ip_lutram_gpu2_sfu_word5.md) | SFU metadata/返回tag区域，4份32×5 |
+
+| GPU v2 tile setup APM pool | [结构说明](ip_apm_gpu2_tile_setup.md) | G2-08 A：每池6 APM，末级结果寄存并入scratch第6沿写入 |
