@@ -18,10 +18,10 @@ module edrv32_gpu2_fp32 (
     // Independent vector and scalar completion queues, each held through backpressure.
     output wire vec_valid_o,
     input wire vec_ready_i,
-    output wire [127:0] vec_data_o,
+    output reg [127:0] vec_data_o,
     output wire dp_valid_o,
     input wire dp_ready_i,
-    output wire [31:0] dp_data_o
+    output reg [31:0] dp_data_o
 );
     // DP16 needs more than 16 registered credits for uninterrupted II1 startup.
     // Pair the existing 16-word macros; eight/sixteen-sink bank-select leaves add no edge.
@@ -29,6 +29,15 @@ module edrv32_gpu2_fp32 (
     (* keep = "true", syn_preserve = 1 *) reg [1:0] dp_read_bank_r;
     wire [4:0] vec_rd_next_w;
     wire [4:0] dp_rd_next_w;
+    wire [4:0] vec_prefetch_next_w;
+    wire [4:0] dp_prefetch_next_w;
+    wire [5:0] vec_count_next_w;
+    wire [5:0] dp_count_next_w;
+    (* keep = "true", syn_preserve = 1 *) reg [7:0] vec_single_r;
+    (* keep = "true", syn_preserve = 1 *) reg [1:0] dp_single_r;
+    wire [127:0] vec_prefetch_data_w;
+    wire [127:0] vec_push_data_w;
+    wire [31:0] dp_prefetch_data_w;
     (* keep = "true", syn_preserve = 1 *) reg [31:0] vec_wr_addr_r;
     (* keep = "true", syn_preserve = 1 *) reg [31:0] vec_rd_addr_r;
     (* keep = "true", syn_preserve = 1 *) reg [7:0] dp_wr_addr_r;
@@ -52,6 +61,10 @@ module edrv32_gpu2_fp32 (
     reg [4:0] dp_rd_r;
     assign vec_rd_next_w = vec_rd_r + {4'b0, vec_pop_w};
     assign dp_rd_next_w = dp_rd_r + {4'b0, dp_pop_w};
+    assign vec_prefetch_next_w = vec_rd_next_w + 5'd1;
+    assign dp_prefetch_next_w = dp_rd_next_w + 5'd1;
+    assign vec_count_next_w = vec_count_r + {5'b0, vec_push_w} - {5'b0, vec_pop_w};
+    assign dp_count_next_w = dp_count_r + {5'b0, dp_push_w} - {5'b0, dp_pop_w};
     assign vec_wr_next_w = vec_wr_r + {4'b0, vec_push_w};
     assign dp_wr_next_w = dp_wr_r + {4'b0, dp_push_w};
     assign accept_w = req_valid_i && req_ready_o;
@@ -72,12 +85,14 @@ module edrv32_gpu2_fp32 (
             req_ready_o <= 1'b1;
             vec_read_bank_r <= 8'b0;
             vec_wr_addr_r <= 32'b0;
-            vec_rd_addr_r <= 32'b0;
+            vec_rd_addr_r <= {8{4'd1}};
             dp_wr_addr_r <= 8'b0;
-            dp_rd_addr_r <= 8'b0;
+            dp_rd_addr_r <= {2{4'd1}};
             dp_read_bank_r <= 2'b0;
             vec_count_r <= 6'b0;
             dp_count_r <= 6'b0;
+            vec_single_r <= 8'hff;
+            dp_single_r <= 2'b11;
             vec_wr_r <= 5'b0;
             vec_rd_r <= 5'b0;
             dp_wr_r <= 5'b0;
@@ -86,15 +101,17 @@ module edrv32_gpu2_fp32 (
             vec_valid_r <= {vec_valid_r[9:0], accept_w && !req_op_i[1]};
             dp_valid_r <= {dp_valid_r[13:0], accept_w && req_op_i[1]};
             outstanding_r <= outstanding_next_w;
-            vec_read_bank_r <= {8{vec_rd_next_w[4]}};
+            vec_read_bank_r <= {8{vec_prefetch_next_w[4]}};
             vec_wr_addr_r <= {8{vec_wr_next_w[3:0]}};
-            vec_rd_addr_r <= {8{vec_rd_next_w[3:0]}};
+            vec_rd_addr_r <= {8{vec_prefetch_next_w[3:0]}};
             dp_wr_addr_r <= {2{dp_wr_next_w[3:0]}};
-            dp_rd_addr_r <= {2{dp_rd_next_w[3:0]}};
-            dp_read_bank_r <= {2{dp_rd_next_w[4]}};
+            dp_rd_addr_r <= {2{dp_prefetch_next_w[3:0]}};
+            dp_read_bank_r <= {2{dp_prefetch_next_w[4]}};
             req_ready_o <= outstanding_next_w < 6'd32;
-            vec_count_r <= vec_count_r + {5'b0, vec_push_w} - {5'b0, vec_pop_w};
-            dp_count_r <= dp_count_r + {5'b0, dp_push_w} - {5'b0, dp_pop_w};
+            vec_count_r <= vec_count_next_w;
+            dp_count_r <= dp_count_next_w;
+            vec_single_r <= {8{vec_count_next_w <= 6'd1}};
+            dp_single_r <= {2{dp_count_next_w <= 6'd1}};
             vec_wr_r <= vec_wr_next_w;
             vec_rd_r <= vec_rd_next_w;
             dp_wr_r <= dp_wr_next_w;
@@ -129,6 +146,7 @@ module edrv32_gpu2_fp32 (
                 s11_vec_r <= fused_w;
             end
             assign products_w[lane*32 +: 32] = product_w;
+            assign vec_push_data_w[lane*32 +: 32] = s11_vec_r;
             wire [63:0] queue_data_w;
             for (queue_bank = 0; queue_bank < 2; queue_bank = queue_bank+1) begin : g_queue
                 localparam BANK = queue_bank;
@@ -141,9 +159,9 @@ module edrv32_gpu2_fp32 (
                     .rd_data_o(queue_data_w[queue_bank*32 +: 32])
                 );
             end
-            assign vec_data_o[lane*32 +: 16] = vec_read_bank_r[lane*2]
+            assign vec_prefetch_data_w[lane*32 +: 16] = vec_read_bank_r[lane*2]
                 ? queue_data_w[47:32] : queue_data_w[15:0];
-            assign vec_data_o[lane*32+16 +: 16] = vec_read_bank_r[lane*2+1]
+            assign vec_prefetch_data_w[lane*32+16 +: 16] = vec_read_bank_r[lane*2+1]
                 ? queue_data_w[63:48] : queue_data_w[31:16];
         end
     endgenerate
@@ -190,6 +208,25 @@ module edrv32_gpu2_fp32 (
             );
         end
     endgenerate
-    assign dp_data_o[15:0] = dp_read_bank_r[0] ? dp_queue_data_w[47:32] : dp_queue_data_w[15:0];
-    assign dp_data_o[31:16] = dp_read_bank_r[1] ? dp_queue_data_w[63:48] : dp_queue_data_w[31:16];
+    assign dp_prefetch_data_w[15:0] = dp_read_bank_r[0]
+        ? dp_queue_data_w[47:32] : dp_queue_data_w[15:0];
+    assign dp_prefetch_data_w[31:16] = dp_read_bank_r[1]
+        ? dp_queue_data_w[63:48] : dp_queue_data_w[31:16];
+    // Prefetch the entry behind the exposed head. Capture on the original final
+    // arithmetic edge when the queue has at most one entry; otherwise use the
+    // prefetched RAM word. Each RAM exit has only bank and forwarding muxes.
+    // The output register replaces the asynchronous head without adding latency.
+    integer region;
+    always @(posedge clk_i) begin
+        if (!vec_valid_o || vec_ready_i) begin
+            for (region = 0; region < 8; region = region + 1)
+                vec_data_o[region*16 +: 16] <= vec_single_r[region]
+                    ? vec_push_data_w[region*16 +: 16] : vec_prefetch_data_w[region*16 +: 16];
+        end
+        if (!dp_valid_o || dp_ready_i) begin
+            for (region = 0; region < 2; region = region + 1)
+                dp_data_o[region*16 +: 16] <= dp_single_r[region]
+                    ? dp_rounded_w[region*16 +: 16] : dp_prefetch_data_w[region*16 +: 16];
+        end
+    end
 endmodule
