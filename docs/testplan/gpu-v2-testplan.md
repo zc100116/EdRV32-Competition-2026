@@ -2,9 +2,9 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 / 日期 | v0.15 / 2026-11-29 |
+| 版本 / 日期 | v0.16 / 2026-11-29 |
 | 状态 | 草案；仅为验证工作设计，未声称已运行或通过 |
-| 对应规格 | docs/spec/gpu-v2-spec.md v0.15 |
+| 对应规格 | docs/spec/gpu-v2-spec.md v0.16 |
 | 依据 | GPU v2 架构 M-5/M-6/M-8 数值语料、M-9 流量模型；gpu-spec v0.6 §2.13；ES 1.1.12 |
 
 ## 1. 验证对象和范围
@@ -62,18 +62,18 @@ Mesa应使用明确启用gles1的构建、EGL_OPENGL_ES_API、client version1、
 | VT01 | §1、§3、§4 | 时钟/复位、APB各寄存器访问/复位/IRQ、ID/CAPS各位、SLOT_STATUS/RETIRED_FRAME/FENCE_SEQ/LIST_STATUS、IRQ_STAT.FRAME在每次FRAME_END完成时置位、LIST_READY复位值、DOORBELL锁存DESC_BASE/COUNT后改写不影响已提交列表、PERF一拍统计 | 定向BFM | 逐拍期望；数据RAM不要求复位值 | s/f |
 | VT02 | §2.2、§4、§5 | 每opcode和所有头/负载字段；STATE/PROGRAM/CONSTANTS作用范围、默认状态；几何包和像素包分别更新、只改一份时另一份沿用；每个已定义字段和枚举值逐位解码；输入属性按分量数补(0,0,0,1)、stride 0 读当前值；FRAME_END的tile范围；7种图元的硬件装配、strip奇数三角形绕向、fan/loop首顶点、provoking vertex和分批连续；目标描述符和clear记录各字段；像素包按128 B读取；只在像素包地址变化时追加tile状态项 | 定向+合法随机命令 | 解码模型、最终结果逐位；done不得早于B | s/f |
 | VT03 | §2.1 F01/F02、§2.2 | 全数组类型/stride/offset/current、UB/US索引、7图元、flat末顶点、VBO/客户端数组 | API程序、随机小网格 | M/A、驱动命令与Python逐位 | s/f |
-| VT04 | §2.4、§2.1 F03/F04 | ISA逐opcode、mask/swizzle/neg/abs、RF边界、2常量读口、FMA/DP舍入 | 定向+M5原14变体128组 | 每指令输出逐位；独立双精度误差 | s/f |
+| VT04 | §2.4、§2.1 F03/F04 | ISA逐opcode、mask/swizzle/neg/abs、RF边界、2常量读口、FMA/DP舍入、非正规数输入输出、NaN统一编码、MIN/MAX对±0/Inf/NaN的全序、SELECT对−0和NaN只看符号位 | 定向+M5原14变体128组 | 每指令输出逐位；独立双精度误差 | s/f |
 | VT05 | §2.4 | LOOP 1/8灯、CONST_REL stride2/8、展开/循环等价、1024行与14context控制 | 生成合法程序、全部状态 | 物理/SSA/展开输出逐位相等，发射/写回预约无冲突 | f |
 | VT06 | §2.4、§2.1 F04/F14 | SFU RCP/RSQ/LOG/EXP小表、两Newton、混合II4、表双读口/与setup并发 | M5/M6原语料+512混合请求 | 逐位与延迟/吞吐；单函数独立解析误差 | s/f/p |
-| VT07 | §2.5、§2.1 F05/F06 | 六面+用户面逐面/交线/顶点、共享边反向、完全内外、裁后扇分、平移/viewport/DepthRange/cull | 定向+合法随机 | clip顶点/bin/coverage逐位，M/A；flat裁前颜色 | s/f |
+| VT07 | §2.5、§2.1 F05/F06 | 六面+用户面逐面/交线/顶点、共享边反向（交点逐位相同）、每边一次RCP的交点运算顺序、完全内外、裁后扇分、平移/viewport/DepthRange/cull、投影的RCP/MUL/折叠FMA顺序和RNE到Q4的中点 | 定向+合法随机 | clip顶点/bin/coverage逐位，M/A；flat裁前颜色 | s/f |
 | VT08 | §2.3、§2.5 | 64B主记录及32B扩展逐字段、一般q与双面完整记录、普通draw不读写扩展、12B列表项各类型和provoking序号、64B块链接/有效项数、空tile、每个tile的状态切换、clear顺序、flat裁剪的独立记录、每个输出地址只写一次 | 状态交错、跨64边界、大小图元 | 逐字节期望，实际DDR流量和引用数 | s/f/p |
 | VT09 | §2.6 1–7 | source48规格化/倒数/分子抵消/整数重定位、4池10在途/80bank | M5/M6的39三角形、area1/细长/大平移/64边界±1；FP32属性含一个0、两个0、全0、零梯度和很小的非零常数 | 每节点逐位；780原始整数边界恒等式；含零用例另与 Fraction 精确平面比较，期望值不得来自被测算法或同一公式；银行端口预约 | s/f/p |
-| VT10 | §2.6 8–10 | 两套projective分母、负/零与近零、Q8输出、四helper、目标/scissor外helper | 原7918探针及一般q/双面新增状态 | UV/Z/RGBA/LOD max/RMS、mip分歧，逐位 | f |
+| VT10 | §2.6 8–10 | 两套projective分母、负/零与近零（q=0输出0、负分母不丢弃）、含零值的归一化、Q8输出、四helper、目标/scissor外helper | 原7918探针及一般q/双面新增状态 | UV/Z/RGBA/LOD max/RMS、mip分歧，逐位 | f |
 | VT11 | §2.7、§2.1 F02/F06/F07 | top-left共享边/顶点、退化/屏外、lane尾部、diamond-exit、strip/loop端点、smooth点线、sprite | 定向旋转/平移/八象限+API程序 | coverage逐位/A；重复blend/stencil计数；M分类容差 | s/f |
 | VT12 | §2.8、§2.1 F08–F12 | 八内部格式/五base format、1/2/4/最大尺寸、所有mip及非方形纹理的连续mip偏移/pitch、六MIN/两MAG/两wrap、半纹素、阈值/tie | 定向棋盘/边缘/渐变、随机纹理 | tap地址/权重/输出逐位，M；五种base format的展开直接对照 ES 1.1.12 表3.14 | s/f |
 | VT13 | §2.8、§2.5 | cache hit/miss/refill/evict/合并、四bank、跨line、同一地址改写内容后的TEX_INVALIDATE 前后的采样分别读旧/新内容且与 FRAME_END 不重排 | 定向冲突流+随机合法背压 | 冷/热cache最终输出相同；miss/字节/顺序逐项检查 | s/f/p |
-| VT14 | §2.9、§2.1 F13/F14 | 两stage反馈、disabled stage、base format、所有env/COMBINE合法source/operand/scale、DOT3、三种雾 | 定向真值/边值+API组合，含 COMBINE 读取 A 纹理的颜色及反相 operand | 各stage逐位，M/A | s/f |
-| VT15 | §2.9、§2.1 F15–F17 | alpha/depth/stencil八函数、六操作、全部mask、blend合法因子、16logic、Da=1、alpha0、dither、offset | 全枚举定向+同字连续RMW | 内部事件及最终C/D/S逐位，M/A | s/f |
+| VT14 | §2.9、§2.1 F13/F14 | 两stage反馈、disabled stage、base format、所有env/COMBINE合法source/operand/scale、DOT3、三种雾、完整和一次R的中点和夹取、雾因子Q12端点0/4096 | 定向真值/边值+API组合，含 COMBINE 读取 A 纹理的颜色及反相 operand | 各stage逐位，M/A | s/f |
+| VT15 | §2.9、§2.1 F15–F17 | alpha/depth/stencil八函数、六操作、全部mask、blend合法因子、16logic、Da=1、alpha0、dither、BlendFunc完整和一次R、SATURATE、coverage一次R、565直接R到5/6位、offset与Z合并量化及夹取 | 全枚举定向+同字连续RMW | 内部事件及最终C/D/S逐位，M/A | s/f |
 | VT16 | §2.10、§2.1 F11/F18 | 全/部分clear、保留C/D/S、load/store、masked clear、Read/Copy跨tile、RGBA/565、pack1/2/4/8与行序；一帧中途读回时分段，后一段载入前一段写出的C/D/S、载入等此前全部写响应、读回等该段RETIRED_FRAME | 多段API序列 | DDR与读回逐字节，M；完成必须等B | s/f |
 | VT17 | §5、§2.1 F19 | 一条列表内第N帧像素与第N+1帧几何重叠、FRAME_END 同时交给两侧、像素侧队列满时译码等待而几何侧继续、FRAME_END 不阻塞译码、FRAME_BEGIN 等待槽且像素侧继续、FENCE 等待全部写响应、分两条列表提交的第N帧像素与第N+1帧几何重叠、LIST_READY 在译码中和两条未完成时为0且此时DOORBELL被忽略、每条列表完成只等自己的写响应、后一条只有几何命令时仍在前一条之后完成且DONE_COUNT按列表加1、BUSY/IDLE、ready/退休、资源复用、纹理更新/删除、数组快照、Flush/Finish、依赖帧 | 交错序列+随机合法AXI等待 | 与全串行Python相同、槽状态与资源最后引用时刻 | s/f |
 | VT18 | §6、§5 | opcode错误、关闭可选opcode、RRESP/BRESP错误、ABORT排空并放弃两条未完成列表 | 命令边界定向注错 | ERR/IRQ/停止取新命令/已有事务完成；不测规格外错误 | s/f |
@@ -191,3 +191,4 @@ PDS必须分别给200/150MHz时序、资源向量和CLMA/CLMS占用；只有实�
 | 2026-11-29 | v0.13 | 跟随规格v0.13：VT17增加列表按提交顺序完成和DONE_COUNT按列表计数 |
 | 2026-11-29 | v0.14 | 跟随规格v0.14：VT01增加私有寄存器和IRQ FRAME；VT02增加逐位字段、输入属性补足和stride 0；VT13、VT17改为FRAME_END合并后的命令 |
 | 2026-11-29 | v0.15 | 跟随规格v0.15：G2-03 定稿，测试项不变 |
+| 2026-11-29 | v0.16 | 跟随规格v0.16：VT04/07/10/14/15增加定稿的特殊值、投影和舍入位置 |

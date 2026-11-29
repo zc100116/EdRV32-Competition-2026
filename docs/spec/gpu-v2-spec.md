@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | v0.15 |
+| 版本 | v0.16 |
 | 日期 | 2026-11-29 |
 | 状态 | 草案；供协调者审核，不替代正在上板的 gpu-spec v0.6 |
 | 范围 | GPU v2 IP、原生命令、ES 1.1 驱动及桌面 GL 1.x 兼容层的边界 |
@@ -183,7 +183,7 @@ bin 必须为每个 64×64 tile 按原 draw/图元顺序保存一串列表项，
 
 程序存储必须为 1024 行，每行由 64 位指令体和静态排程控制字段组成。控制编码/宽度 **[待定 G2-06]**：初值每上下文 8 位等待，14 上下文合计每行 176 有效位、5 DRM；行宽必须由 VERTEX_CONTEXTS 派生，不作为独立参数。程序必须按状态加载，不能假设所有变体常驻。
 
-FP32 基本运算推荐 round-to-nearest-even；点积必须逐级舍入，不能以融合点积替代。非正规数、NaN/Inf、signed zero 和 MIN/MAX/SELECT 的确切位语义 **[待定 G2-07]**，初值采用 IEEE 单精度逐级结果，SFU 定义域按公开 GL 表达式处理；不得把研究脚本未覆盖范围声称为已验证。
+FP32 基本运算必须按 IEEE 754 单精度 round-to-nearest-even 逐操作舍入；点积必须逐级舍入，不能以融合点积替代。非正规数必须按 IEEE 输入和输出，不得清零；±0 和 ±Inf 按 IEEE；任何 NaN 结果必须输出 0x7FC00000。MIN/MAX 必须按位模式的全序比较：负数的有序键为按位取反，非负数为最高位置 1，比较有序键，因此 −0 小于 +0，NaN 排在同号 Inf 之外。SELECT 必须只看条件的符号位：为 0 选第一源，为 1 选第二源，−0 选第二源。SFU 定义域按公开 GL 表达式处理；不得把研究脚本未覆盖范围声称为已验证。
 
 SFU 必须采用小表：RCP64、RSQ64（均两次 Newton）、LOG49 双表和 EXP64 五阶残差，表存一块 DRM；setup 必须使用独立读口共享倒数种子。SFU 混合请求发射间隔必须按 II4 设计。延迟初值（含顶点同步取数）RCP56/RSQ79/LOG102/EXP91 拍；vec4 算术12、DP16、短操作3拍，均为 **[待定 G2-07]** 初值，其中 SFU、vec4 算术和 DP 采用探针已实现的延迟，短操作仍是结构预算。
 
@@ -191,9 +191,9 @@ SFU 必须采用小表：RCP64、RSQ64（均两次 Newton）、LOG49 双表和 E
 
 ### 2.5 裁剪、投影、分块
 
-三角形必须依次按 x+w、w−x、y+w、w−y、z+w、w−z 和启用的用户面距离裁剪；距离 ≥0 为内侧。交点每属性必须使用对称式 `(a*d_b−b*d_a)/(d_b−d_a)`；共享边两遍历方向必须得到相同结果。具体交点舍入序列 **[待定 G2-07]**，初值完整中间积后 FP32 舍入。裁剪前必须保存 flat 的原图元 provoking color；裁后多边形按扇形拆分。不得沿用 v0.6 的 W_NEAR/保护带代替标准六面。
+三角形必须依次按 x+w、w−x、y+w、w−y、z+w、w−z 和启用的用户面距离裁剪；距离 ≥0 为内侧。交点每属性必须使用对称式 `(a*d_b−b*d_a)/(d_b−d_a)`；共享边两遍历方向必须得到相同结果。每条被裁边必须先算 `r=RCP(RN(d_b−d_a))` 一次，每属性再按 `RN(RN(RN(a*d_b)−RN(b*d_a))*r)` 计算，全部为 FP32 RNE 运算；交换 a、b 时分子和分母只变号，结果不变。裁剪前必须保存 flat 的原图元 provoking color；裁后多边形按扇形拆分。不得沿用 v0.6 的 W_NEAR/保护带代替标准六面。
 
-透视除法后必须映射 `sx=16*(VPx+VPw*(X/W+1)/2)`，`sy=16*(VPy+VPh*(1−Y/W)/2)`，一次量化到 Q4；深度必须为 `near+(far−near)*(Z/W+1)/2`。驱动必须将 GL 左下坐标转换为内部左上坐标，front face 判定必须保持公开 API 定义。不得用饱和屏幕坐标制造边。
+透视除法后必须映射 `sx=16*(VPx+VPw*(X/W+1)/2)`，`sy=16*(VPy+VPh*(1−Y/W)/2)`，一次量化到 Q4；深度必须为 `near+(far−near)*(Z/W+1)/2`。计算顺序必须为：r=RCP(W)，x=X*r、y=Y*r、z=Z*r 各一次 FP32 MUL，`sx=FMA(x,8*VPw,16*VPx+8*VPw)`、`sy=FMA(y,−8*VPh,16*VPy+8*VPh)` 后按 RNE 转为 Q4 整数，`Zn=FMA(z,(far−near)/2,(far+near)/2)`；常数由驱动预先算成 FP32。驱动必须将 GL 左下坐标转换为内部左上坐标，front face 判定必须保持公开 API 定义。不得用饱和屏幕坐标制造边。
 
 bin 必须覆盖裁后图元 bbox 与目标/scissor 相交的 64×64 tile，边界 tile 必须只写有效像素。索引变换 cache 初值为 64 项×64 B，身份必须包含输入索引和 draw，命中不得混用不同 draw 的结果。tile 顶点 cache 初值为 64 个顶点，用记录地址识别；帧槽复用时必须清除该槽对应的有效位。两种 cache 存放扩展记录的方式 **[待定 G2-05]**。跨 tile 的 setup 必须读取同一组裁后顶点并使用相同源锚点。
 
@@ -209,8 +209,8 @@ bin 必须覆盖裁后图元 bbox 与目标/scissor 相交的 64×64 tile，边�
 6. 每 tile 重建必须得到相同 `(S,gx,gy,e)`；tile 原点 `(tx,ty)` 必须只作整数 `S'=S+(tx−ax)*gx+(ty−ay)*gy`。S' 与像素累加必须保留 signed60；gx/gy/e 不得逐 tile 重量化。平面只在片上在途存储，不得写 DDR 平面表。
 7. 像素值必须为 `T=S'+(x−tx)*gx+(y−ty)*gy`，物理值 `T*2^e`。逐行/逐 lane 增量计算必须与直接求值逐位相同。重定位和步进不得再舍入。helper 像素同样求值。
 8. 深度、RGBA、fog 必须按屏幕线性规则插值；纹理必须独立处理 `s_j/w,t_j/w,q_j/w`，取 `s_j/q_j,t_j/q_j`。q0=q1=1 时可共用 1/w；必须保留一般两分母能力。
-9. 透视后归一化算术初值沿用 v0.6 §2.13 第8–12条的18位幅值、signed10指数、3保护位对齐、倒数和每次 N 舍入位置，输入平面改为上述 T/e；Q8 UV 输出不得饱和。0 分母、负分母必须按冻结后的算术契约处理，不得新增透明丢弃。与 FP32 的完整精度衔接 **[待定 G2-07]**。
-10. LOD 必须在屏幕偶数对齐 2×2 组计算；覆盖组内四 helper 均参与，包括目标/scissor 外点。必须取四对相邻像素的 U/V 差绝对值最大值作为跨度，按 v0.6 Q16 差分和 Q8 log2 表定义计算。深度/颜色输出必须在指定输出点量化到目标位宽；D16 必须把归一化 Z 乘65535后最近舍入，RGBA8 必须把归一化通道乘255后最近舍入，再夹至合法区间；D24 对应乘2^24−1。
+9. 透视后归一化算术初值沿用 v0.6 §2.13 第8–12条的18位幅值、signed10指数、3保护位对齐、倒数和每次 N 舍入位置，输入平面改为上述 T/e；Q8 UV 输出不得饱和。零值规则同第3–5条：选择对齐指数时不看零值，一个加数为 0 时结果等于另一个加数。像素处 q 平面为 0 时，该纹理单元的 s/q、t/q 输出 0；负分母按符号正常计算，不丢弃像素。输入为第7条的 T/e，不再经过 FP32。
+10. LOD 必须在屏幕偶数对齐 2×2 组计算；覆盖组内四 helper 均参与，包括目标/scissor 外点。必须取四对相邻像素的 U/V 差绝对值最大值作为跨度，按 v0.6 Q16 差分和 Q8 log2 表定义计算。深度/颜色输出必须在指定输出点量化到目标位宽；D16 必须把归一化 Z 乘65535后最近舍入，RGBA8 必须把归一化通道乘255后最近舍入，再夹至合法区间；D24 对应乘2^24−1。RGB565 必须从该输出点的精确值一次 R 到 5/6 位，不得先量化到 8 位再转换。
 
 setup 必须为4乘法池、10三角形在途、每三角形最多4活动属性；3宽+3窄规格化口、3加法口、每拍1输入行/1输出行。scratch 初值80个独立92位 bank；具体字段/地址与捕获时序 **[待定 G2-08]**。能力必须容纳一般纹理投影和双面所需属性；11/16属性仅是性能计费样本，不得删除完整 ES 属性。
 
@@ -232,7 +232,7 @@ texture cache 必须只缓存 DDR texture 对象，默认64 KiB，可配128/192 
 
 ### 2.9 纹理环境、雾和像素运算
 
-每 stage 必须支持 MODULATE/REPLACE/DECAL/BLEND/ADD/COMBINE，并依 base format 保留不参与的颜色/alpha。COMBINE 必须支持独立 RGB/alpha sources TEXTURE/CONSTANT/PRIMARY_COLOR/PREVIOUS、合法 operand 与反相、scale1/2/4；运算必须包括 REPLACE/MODULATE/ADD/ADD_SIGNED/INTERPOLATE/SUBTRACT、RGB DOT3_RGB/DOT3_RGBA。中间与输出夹取、舍入初值为8位 UNORM 与 v0.6 d(a*b)；完整运算表 **[待定 G2-11]**，必须逐项按 ES §3.7.12 冻结。
+每 stage 必须支持 MODULATE/REPLACE/DECAL/BLEND/ADD/COMBINE，并依 base format 保留不参与的颜色/alpha。COMBINE 必须支持独立 RGB/alpha sources TEXTURE/CONSTANT/PRIMARY_COLOR/PREVIOUS、合法 operand 与反相、scale1/2/4；运算必须包括 REPLACE/MODULATE/ADD/ADD_SIGNED/INTERPOLATE/SUBTRACT、RGB DOT3_RGB/DOT3_RGBA。输入和输出都是 UNORM8。每个环境和 COMBINE 表达式必须按 ES §3.7.12 的精确值计算完整和，包括 scale，不得先舍入各乘积，再一次 R 到 UNORM8 并夹到 [0,255]；R 为最近舍入，恰好半数时远离零。operand 反相为精确的 255−x；ADD_SIGNED 的 0.5、DOT3 的 0.5 和 4 倍都按精确值参与完整和。单乘积的 MODULATE 等价于 R(a*b/255)。
 
 令 C/A 为前一stage颜色/alpha，T/B 为纹理颜色/alpha，K 为环境常量；PRIMARY 必须为原插值颜色，stage0 的 PREVIOUS 必须为 PRIMARY。传统五种环境必须按base format更新实际通道（L/LA视为含RGB，A-only不含RGB）；COMBINE必须使用格式展开后的完整RGBA。结果必须夹至[0,1]。
 
@@ -245,22 +245,22 @@ texture cache 必须只缓存 DDR texture 对象，默认64 KiB，可配128/192 
 | DECAL | RGB纹理为T，RGBA纹理为C*(1−B)+T*B | A；其他base format按ES规定的未定义语义，不额外承诺输出 |
 | COMBINE | 按合法RGB source/operand构造a0/a1/a2再运算 | 按合法alpha source/operand构造b0/b1/b2再运算 |
 
-COMBINE 的表达式必须分别为REPLACE=a0、MODULATE=a0*a1、ADD=a0+a1、ADD_SIGNED=a0+a1−0.5、INTERPOLATE=a0*a2+a1*(1−a2)、SUBTRACT=a0−a1；alpha同形。DOT3必须为4*sum((a0.rgb−0.5)*(a1.rgb−0.5))，广播至RGB；DOT3_RGBA还必须广播alpha并忽略独立alpha表达式。合法RGB operand必须支持SRC_COLOR/ONE_MINUS_SRC_COLOR/SRC_ALPHA/ONE_MINUS_SRC_ALPHA，alpha operand只取后两者；相应scale后必须夹取。实际8位整数舍入/tie仍按G2-11定稿。
+COMBINE 的表达式必须分别为REPLACE=a0、MODULATE=a0*a1、ADD=a0+a1、ADD_SIGNED=a0+a1−0.5、INTERPOLATE=a0*a2+a1*(1−a2)、SUBTRACT=a0−a1；alpha同形。DOT3必须为4*sum((a0.rgb−0.5)*(a1.rgb−0.5))，广播至RGB；DOT3_RGBA还必须广播alpha并忽略独立alpha表达式。合法RGB operand必须支持SRC_COLOR/ONE_MINUS_SRC_COLOR/SRC_ALPHA/ONE_MINUS_SRC_ALPHA，alpha operand只取后两者；相应scale后必须夹取。
 
-雾因子必须在顶点按 abs(ze) 计算并夹到[0,1]：LINEAR=(end−d)/(end−start)，EXP=exp(−density*d)，EXP2=exp(−(density*d)^2)。插值后必须在两纹理环境之后执行 `RGB=f*C+(1−f)*fogRGB`，alpha 不变。
+雾因子必须在顶点按 abs(ze) 计算并夹到[0,1]：LINEAR=(end−d)/(end−start)，EXP=exp(−density*d)，EXP2=exp(−(density*d)^2)。插值后必须在两纹理环境之后执行 `RGB=f*C+(1−f)*fogRGB`，alpha 不变。插值后的 f 必须夹到 [0,1] 并 R 到 Q12（1.0 为 4096，13 位），按 `R((f*C+(4096−f)*fogRGB)/4096)` 一次舍入。
 
 像素必须按以下顺序串行等效：
 
-1. coverage/scissor/目标范围；texture0/env0→texture1/env1→fog→smooth coverage alpha。
+1. coverage/scissor/目标范围；texture0/env0→texture1/env1→fog→smooth coverage alpha；coverage 乘 alpha 后一次 R。
 2. alpha test（NEVER/LESS/EQUAL/LEQUAL/GREATER/NOTEQUAL/GEQUAL/ALWAYS）。alpha=0 不得无条件丢弃。
 3. stencil test：`ref&readmask` 与 `stored&readmask` 比较；失败执行 sfail 并结束。
 4. depth test（同8函数）；失败执行 zfail，通过执行 zpass。disabled depth 必须视为通过并禁止写深度；enabled 时 depth mask 控制写入。
 5. stencil KEEP/ZERO/REPLACE/INCR/DECR/INVERT，INCR/DECR必须饱和；写入必须受 write mask 控制。
-6. logic op 关闭时按合法源/目的 BlendFunc 相加、夹取；必须支持 ZERO/ONE、SRC/DST_COLOR及反相、SRC/DST_ALPHA及反相、源 SRC_ALPHA_SATURATE。无目标 alpha 时 Da=1，SATURATE 的 alpha 因子=1；不得沿用 v0.6 的因子集合替代缺失项。
+6. logic op 关闭时按合法源/目的 BlendFunc 相加、夹取；必须支持 ZERO/ONE、SRC/DST_COLOR及反相、SRC/DST_ALPHA及反相、源 SRC_ALPHA_SATURATE。源项和目的项两个乘积必须以完整精度相加后一次 R 再夹取，不得先舍入各乘积；SATURATE 的 RGB 因子为 min(As,1−Ad)，按 UNORM8 精确比较。无目标 alpha 时 Da=1，SATURATE 的 alpha 因子=1；不得沿用 v0.6 的因子集合替代缺失项。
 7. 转换至目标表示后执行16种 logic op：CLEAR/AND/AND_REVERSE/COPY/AND_INVERTED/NOOP/XOR/OR/NOR/EQUIV/INVERT/OR_REVERSE/COPY_INVERTED/OR_INVERTED/NAND/SET；logic 开启必须旁路 blend。dither 初值恒等，但 enable 必须保存/查询且默认开启。
 8. RGBA 各通道 mask 合并旧存储值。RGB565 的 A mask 无写效果。连续同像素/同目标字的 RMW 必须保持上述顺序。
 
-PolygonOffset 必须在深度比较前加 `max(abs(dz/dx),abs(dz/dy))*factor+r*units`；r 初值 D16 的1/65535、D24 的1/(2^24−1)，精确量化 **[待定 G2-11]**。clear 必须遵守 scissor、RGBA/depth/stencil mask，且必须保留未写通道。
+PolygonOffset 必须在深度比较前加 `max(abs(dz/dx),abs(dz/dy))*factor+r*units`；r 必须为 1/(2^D−1)，D 为目标深度位数。偏移量必须与归一化 Z 以完整精度相加，随 2.6 第10条的深度量化一次 R，再夹到 [0,2^D−1]，不得先单独量化偏移量。clear 必须遵守 scissor、RGBA/depth/stencil mask，且必须保留未写通道。
 
 ### 2.10 tile load/store、ReadPixels 与可选功能
 
@@ -403,11 +403,11 @@ ABORT 必须停止取新命令，同时放弃全部未完成的列表（最多�
 | G2-04 | 已确认：64B主记录和双面光照的32B扩展布局，保持FP32；顶点 cache 如何存放两种记录归G2-05 | 全ES状态字段枚举和跨tile逐位模型、bin RTL前 |
 | G2-05 | 已确认：12B列表项直接存顶点地址，64B块存5项；待定：尾块缓冲bank和端口、顶点cache组织、真实流量 | 格式原型和实际DDR字节计数、bin RTL前 |
 | G2-06 | 1024×(64+控制)；控制初值14×8，总176有效位/5DRM | 静态排程编码、所有状态容量验证、顶点RTL前 |
-| G2-07 | FP32特殊值/clip/透视精度衔接与SFU时序初值见2.4–2.6 | 数值模型和FP32/SFU探针；算术RTL前 |
+| G2-07 | 已定（v0.16）：FP32特殊值、投影计算顺序、透视归一化零值和零分母、裁剪交点运算顺序；待定：SFU时序初值 | 数值模型和FP32/SFU探针；算术RTL前 |
 | G2-08 | setup80×92bank、4池10在途、tile侧setup与双槽调度 | RAM端口逐拍原型/PDS/周期模拟、setup/bin接口冻结前 |
 | G2-09 | width1 diamond-exit、smooth覆盖量化 | 点线参考模型对ES定义/Mesa，光栅RTL前 |
 | G2-10 | texture四bank/64B line/4way、MIN/MAG门限、mip连续排列的行/块规则、TEX_INVALIDATE 清有效位的方式和拍数 | 纹理模型与cache探针，纹理RTL前 |
-| G2-11 | env8位UNORM运算表、偏移r与量化 | 像素逐位模型/定向API图，像素RTL前 |
+| G2-11 | 已定稿（v0.16）：env/COMBINE、BlendFunc、雾、coverage、输出转换和 PolygonOffset 的舍入位置 | 用户2026-11-29规则：无重大权衡，取推荐项 |
 | G2-12 | 三档/可选quad-AA资源、halo与帧预算 | 主路径完整后测量；可选功能Task前决定启用范围 |
 
 ## 10. 变更记录
@@ -429,3 +429,4 @@ ABORT 必须停止取新命令，同时放弃全部未完成的列表（最多�
 | 2026-11-29 | v0.13 | 两条未完成的列表必须按提交顺序完成，DONE_COUNT 每完成一条列表加 1；软件用 DONE_COUNT 判断列表完成、RETIRED_FRAME 判断帧完成。用户2026-11-29确认 |
 | 2026-11-29 | v0.14 | 写入逐位布局初值：32 B 命令头和各命令字段；BIN_SEAL、TILE_RENDER 并入 FRAME_END（写出尾块、按 tile 范围渲染、退休），slot 只在 FRAME_BEGIN 中给出；几何状态包 128 B，含 6 个输入属性的地址/stride/分量数、程序入口、剔除、viewport、DepthRange 和 bin 用的 scissor，程序和常量仍由 PROGRAM/CONSTANTS 装入；未启用数组用 stride 0 指向当前值；像素状态包、目标描述符和 clear 记录的逐位布局及枚举编码；私有寄存器改为 0x100–0x110，新增 FENCE_SEQ，FRAME_END 完成置 IRQ_STAT.FRAME。7 种图元改由硬件装配（F02），图元编码等于 GL 枚举值。没有重大性能/资源权衡的选择由协调者按用户2026-11-29的规则决定，依据 docs/design/2026-11-29-gpu-v2-encoding.md |
 | 2026-11-29 | v0.15 | G2-03 定稿：v0.14 的命令、状态包、目标描述符、clear 记录、私有寄存器和错误码确认；AXI ID 宽度按 SoC AXI256 定义。用户2026-11-29确认 |
+| 2026-11-29 | v0.16 | 数值规则：FP32 支持非正规数、NaN 统一为 0x7FC00000，MIN/MAX 按位模式全序、SELECT 只看符号位；投影按 RCP、MUL、折叠 FMA 后 RNE 到 Q4；透视归一化零值规则同 setup，q=0 输出 0；裁剪交点用每边一次 RCP 和逐级 FP32 的对称式；env/COMBINE 和 BlendFunc 完整求和后一次 R；雾因子 Q12 一次 R；coverage 一次 R；输出从精确值一次 R 到目标位宽；PolygonOffset r=1/(2^D−1) 与 Z 合并量化。没有重大性能/资源权衡，按用户2026-11-29的规则取推荐项，依据 docs/reports/2026-11-29-precision-gpu2-geometry.md、docs/reports/2026-11-29-precision-gpu2-pixel.md |
