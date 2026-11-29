@@ -15,7 +15,7 @@
 | Read Address Register | 同步读，一拍延迟 |
 | Read Clock Enable | 开启；为0时输出保持 |
 | Output Register | 关闭 |
-| Read During Write | Read First；同沿同址读旧值 |
+| Read During Write | DRM Simple Dual Port RAM 1.10 无此选项，库固定 WRITE_MODE=NORMAL_WRITE；写口与读口同沿同址时读口得到旧值为简单双口跨端口的固有行为（见 README 第 126 行），不需设置 |
 | Reset | wr_rst/rd_rst 高有效，包装接0；不复位存储 |
 | 初始化 | 无初始化文件；内容与输出不复位。 |
 
