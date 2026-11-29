@@ -1,4 +1,4 @@
-"""Generate full T-package fragment expectations from one immutable v2-model DDR image."""
+"""Generate same-DDR T-package expectations, including a host update before invalidation."""
 from fractions import Fraction as F
 from pathlib import Path
 import random
@@ -121,10 +121,31 @@ def generate(output):
     cross1=vertices(((68*16,0),(68*16,8*16),(62*16,8*16)),True,True,True,True)
     e=vertices(((16,16),(16,128),(128,16)),tex0=True)
     zero=vertices(((8,8),(16,16),(24,24)))
+    # Reuse the same vertex records across all 8*6*2 sampler state combinations.
+    # One general-Q triangle and one low-gradient Q=2 triangle exercise MIN and MAG.
+    general=vertices(((16,16),(64,16),(16,64)),True,True,True,True)
+    magnified=vertices(((80,16),(128,16),(80,64)),True,True,True,True)
+    for index,address in enumerate(magnified):
+        words=list(tile.words(memory,address,16))
+        for unit in (0,1):
+            words[4+unit*3:7+unit*3]=[f(.125+index/1024),f(.25-index/2048),f(2)]
+        memory.write(address,struct.pack('<16I',*words))
+    combinations=[]
+    for fmt in range(8):
+        for minimum in range(6):
+            for mag in range(2):
+                index=(fmt*6+minimum)*2+mag
+                flags=256|1024|(128 if index&1 else 0)|(512 if index&2 else 0)
+                address=state(0x8000+index*128,flags,
+                              tex(fmt,index%5,4,3,4,minimum,mag,index&1,(index>>1)&1),
+                              tex((fmt+3)%8,(index+2)%5,3,4,4,(minimum+3)%6,1-mag,
+                                  (index>>1)&1,index&1))
+                combinations.extend(((3,(address,0,0),0),(0,general,index%3),
+                                     (0,magnified,(index+1)%3)))
     bins=0x4000
     lists=[[(3,(sa,0,0),0),(0,a,0),(4,(clear,0,0),0),(0,b,0),(0,zero,0),
             (3,(sb,0,0),0),(0,c,0),(0,d,0),(3,(sc,0,0),0),(0,cross0,2),(0,cross1,1),
-            (3,(sd,0,0),0),(0,e,0)],
+            (3,(sd,0,0),0),(0,e,0)]+combinations,
            [(3,(sc,0,0),0),(0,cross0,2),(0,cross1,1)],[],[(4,(clear,0,0),0)]]
     extra=bins+len(lists)*64
     for tile_index,entries in enumerate(lists):
@@ -141,9 +162,30 @@ def generate(output):
             memory.write(address,struct.pack('<16I',*w));address=next_address
     jobs=[(0,0,0,bins,70,66,0),(1,0,0,0,0,0,0),(0,1,0,bins,70,66,1),
           (0,0,1,bins,70,66,1),(0,1,1,bins,70,66,1)]
+    # Full-tile hit-stream measurements use constant coordinates and no output stalls.
+    dense=vertices(((0,0),(2048,0),(0,2048)),True,True,True,True)
+    for address in dense:
+        words=list(tile.words(memory,address,16))
+        words[4:10]=[f(.25),f(.5),f(2)]*2
+        memory.write(address,struct.pack('<16I',*words))
+    for unit_count in (1,2):
+        state_address=state(0xb000+(unit_count-1)*128,0,tex(0,4,4,4,4,1,1),
+                            tex(0,4,4,4,4,1,1) if unit_count==2 else 0)
+        list_address=0x6000+(unit_count-1)*64
+        words=[0]*16
+        words[0]=(state_address>>5)|(3<<27)
+        words[3:6]=[address>>5 for address in dense]
+        words[15]=2<<26
+        memory.write(list_address,struct.pack('<16I',*words))
+        jobs.append((0,0,0,list_address,64,64,unit_count-1))
+    initial_image=memory.read(0,262144)
     packets=[]
     for kind,tx,ty,base,width,height,depth24 in jobs:
-        if kind:continue
+        if kind:
+            # The host changes the same image addresses before TEX_INVALIDATE.
+            words=struct.unpack('<32768I',memory.read(0x20000,131072))
+            memory.write(0x20000,struct.pack('<32768I',*(w^0x00ff55aa for w in words)))
+            continue
         address=base+64*(ty*((width+63)//64)+tx)
         active=None
         while address:
@@ -163,5 +205,5 @@ def generate(output):
         file.write(f'{len(jobs)} {len(packets)}\n')
         for job in jobs:file.write(' '.join(f'{v:x}' for v in job)+'\n')
         for packet in packets:file.write(' '.join(f'{v:x}' for v in packet)+'\n')
-    words=struct.unpack('<65536I',memory.read(0,262144))
+    words=struct.unpack('<65536I',initial_image)
     (output/'memory.hex').write_text(''.join(f'{v:08x}\n' for v in words))

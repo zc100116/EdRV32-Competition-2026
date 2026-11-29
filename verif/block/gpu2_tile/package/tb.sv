@@ -108,6 +108,11 @@ module tb;
     integer cycles=0,received=0,tile_ends=0,list_bursts=0,texture_bursts=0;
     integer fd,fields,jobs,count,job,index,target_ends=0;
     integer first_fragment=0;
+    reg compare_enabled=0;
+    reg hold_list=0,hold_fragment=0;
+    integer stop_phase;
+    integer tag_queries=0,tag_misses=0,vertex_misses=0,vertex_references=0;
+    integer dense_pairs=0,dense_start=0;
     wire [1:0] arvalid={ttex_arvalid_o,tlist_arvalid_o};
     wire [1:0] arready={ttex_arready_i,tlist_arready_i};
     wire [1:0] rv={ttex_rvalid_i,tlist_rvalid_i};
@@ -127,7 +132,20 @@ module tb;
     always @(posedge clk_i) if(rst_n_i) begin
         cycles++;
         if(cycles>3000000) $fatal(1,"T timeout job=%0d received=%0d/%0d",job,received,count);
-        if(frag_valid_o && frag_ready_i) begin
+        if(gpu_stop_i && (tlist_arvalid_o || ttex_arvalid_o || tjob_ready_o))
+            $fatal(1,"T accepted new work during stop");
+        if(compare_enabled) begin
+            for(integer port=0;port<2;port++) begin
+                if(dut.u_draw.u_sampler.u_cache.tag_response_valid_w[port]) begin
+                    tag_queries++;
+                    if(!dut.u_draw.u_sampler.u_cache.tag_response_hit_w[port]) tag_misses++;
+                end
+            end
+            vertex_misses+=int'(perf_tile_o[16]);
+            if(dut.u_vertices.reference_valid_i && dut.u_vertices.reference_ready_o)
+                vertex_references+=3;
+        end
+        if(compare_enabled && frag_valid_o && frag_ready_i) begin
             if(received>=count || frag_kind_o!==kinds[received] || frag_lane_valid_o!==lanes[received]
                || frag_x_o!==xs[received] || frag_y_o!==ys[received] || frag_depth_o!==depths[received]
                || frag_primary_o!==primaries[received] || frag_tex0_o!==tex0[received]
@@ -140,6 +158,13 @@ module tb;
                        tex1[received],frag_fog_o,fogs[received]);
             if(frag_kind_o==3) tile_ends++;
             if(frag_kind_o==0 && first_fragment==0) first_fragment=cycles;
+            if(job>=5 && frag_kind_o==0) begin
+                if(frag_lane_valid_o!=3) $fatal(1,"dense tile missed a lane");
+                if(dense_pairs==128) dense_start=cycles;
+                if(dense_pairs==1920)
+                    $display("dense units=%0d steady_pairs=1792 clocks=%0d",job-4,cycles-dense_start);
+                dense_pairs++;
+            end
             received++;
         end
         for(integer channel=0;channel<2;channel++) begin
@@ -170,8 +195,9 @@ module tb;
     always @(negedge clk_i) begin
         random_state={random_state[30:0],random_state[31]^random_state[21]^
                       random_state[1]^random_state[0]};
-        tlist_arready_i=random_state[1:0]!=0;ttex_arready_i=random_state[3:2]!=0;
-        frag_ready_i=random_state[5:4]!=0;
+        tlist_arready_i=!hold_list && random_state[1:0]!=0;
+        ttex_arready_i=random_state[3:2]!=0;
+        frag_ready_i=!hold_fragment && (job>=5 || random_state[5:4]!=0);
         if(rst_n_i && tile_quiet_o && bus_busy!=0) $fatal(1,"T quiet asserted with live DDR");
     end
     initial begin
@@ -194,8 +220,42 @@ module tb;
         $fclose(fd);
         repeat(3) @(negedge clk_i);
         rst_n_i=1;
-        for(job=0;job<jobs;job++) begin
+        for(stop_phase=0;stop_phase<4;stop_phase++) begin
+            hold_list=stop_phase==0;
             while(!tjob_ready_o) @(negedge clk_i);
+            tjob_kind_i=0;tjob_tile_x_i=job_x[0];tjob_tile_y_i=job_y[0];
+            tjob_bin_base_i=job_base[0];tjob_target_w_i=job_w[0];
+            tjob_target_h_i=job_h[0];tjob_depth24_i=job_depth24[0];tjob_valid_i=1;
+            @(negedge clk_i);
+            tjob_valid_i=0;
+            case(stop_phase)
+                0: while(!tlist_arvalid_o) @(negedge clk_i);
+                1: while(!tlist_rvalid_i) @(negedge clk_i);
+                2: while(!ttex_rvalid_i) @(negedge clk_i);
+                3: begin
+                    while(!ttex_arvalid_o) @(negedge clk_i);
+                    hold_fragment=1;
+                    while(!frag_valid_o || frag_kind_o!=0) @(negedge clk_i);
+                end
+                default: $fatal(1,"bad stop phase");
+            endcase
+            gpu_stop_i=1;
+            hold_list=0;
+            repeat(2) @(negedge clk_i);
+            while(!tile_quiet_o) @(negedge clk_i);
+            if(bus_busy!=0) $fatal(1,"stop failed DDR drain phase=%0d",stop_phase);
+            repeat(3) @(negedge clk_i);
+            if(frag_valid_o) $fatal(1,"stop left a fragment phase=%0d",stop_phase);
+            gpu_stop_i=0;hold_fragment=0;
+            @(negedge clk_i);
+        end
+        cycles=0;list_bursts=0;texture_bursts=0;compare_enabled=1;
+        for(job=0;job<jobs;job++) begin
+            dense_pairs=0;
+            while(!tjob_ready_o) @(negedge clk_i);
+            if(job_kinds[job]) begin
+                for(index=32768;index<65536;index++) memory[index]^=32'h00ff55aa;
+            end
             tjob_kind_i=job_kinds[job];tjob_tile_x_i=job_x[job];tjob_tile_y_i=job_y[job];
             tjob_bin_base_i=job_base[job];tjob_target_w_i=job_w[job];tjob_target_h_i=job_h[job];
             tjob_depth24_i=job_depth24[job];tjob_valid_i=1;
@@ -208,8 +268,10 @@ module tb;
         end
         repeat(5) @(negedge clk_i);
         if(received!=count || !tile_quiet_o || bus_busy!=0) $fatal(1,"T failed final drain");
-        $display("PASS tile_package jobs=%0d fragments=%0d first_fragment=%0d cycles=%0d listAR=%0d texAR=%0d",
+        $display("PASS tile_package stops=4 jobs=%0d fragments=%0d first_fragment=%0d cycles=%0d listAR=%0d texAR=%0d",
                  jobs,received,first_fragment,cycles,list_bursts,texture_bursts);
+        $display("tag_misses=%0d tag_queries=%0d vertex_misses=%0d vertex_references=%0d",
+                 tag_misses,tag_queries,vertex_misses,vertex_references);
         $finish;
     end
     reg job_kinds [0:15];
