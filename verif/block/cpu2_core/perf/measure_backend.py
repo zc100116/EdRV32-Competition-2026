@@ -158,9 +158,43 @@ def capture_paths(graph, logic, roots, endpoints, order, starts, markers):
     return paths
 
 
+def carry_dependencies(connections):
+    """CARRY4 dependencies after propagating only literal select constants."""
+    # CO[i] = S[i] ? carry[i] : DI[i]; O[i] = S[i] ^ carry[i].
+    # A constant-zero S resets the carry for later bits, but its own O still
+    # observes the preceding carry. Dynamic selectors retain both branches.
+    initial = connections['CI'] + connections['CYINIT']
+    carry = set() if '1' in initial else {b for b in initial if isinstance(b, int)}
+    result = {}
+    for index, (select, data) in enumerate(zip(connections['S'], connections['DI'])):
+        result['O', index] = carry | ({select} if isinstance(select, int) else set())
+        if select == '0':
+            carry = {data} if isinstance(data, int) else set()
+        elif select != '1':
+            carry = carry | {b for b in (select, data) if isinstance(b, int)}
+        result['CO', index] = carry.copy()
+    return result
+
+
+def mapped_graph(design):
+    graph, logic, roots, endpoints, loads, active = analyze(design, graph_only=True)
+    top, = [module for module in design['modules'].values()
+            if int(module.get('attributes', {}).get('top', '0'), 2)]
+    for cell in top['cells'].values():
+        if cell['type'] != 'CARRY4':
+            continue
+        connections = cell['connections']
+        dependencies = carry_dependencies(connections)
+        for port in ('O', 'CO'):
+            for index, bit in enumerate(connections[port]):
+                if isinstance(bit, int):
+                    graph[bit] = dependencies[port, index]
+    return graph, logic, roots, endpoints, loads, active
+
+
 def lut_paths(design, scoped=False):
     """Rank all storage paths by ordinary LUT count; carry/MUX stay separate."""
-    graph, logic, roots, endpoints, _, _ = analyze(design, graph_only=True)
+    graph, logic, roots, endpoints, _, _ = mapped_graph(design)
     top, = [name for name, module in design['modules'].items()
             if int(module.get('attributes', {}).get('top', '0'), 2)]
     module = design['modules'][top]
