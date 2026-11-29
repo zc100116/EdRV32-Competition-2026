@@ -677,11 +677,11 @@ module edrv32_cpu2_alu #(
                 (ordinary_w || memory_complete_w || (csr_w && csr_complete_valid_i));
             wire branch_exception_w = branch_w && mem_late_r && mem_branch_exception_i;
             wire result_exception_w = mem_exception_r || branch_exception_w ||
-                (memory_complete_w && lsu_mem_exception_i) ||
+                (mem_memory_r && lsu_mem_exception_i) ||
                 (csr_w && csr_complete_exception_i);
-            wire [3:0] result_cause_w = memory_complete_w ? lsu_mem_cause_i :
+            wire [3:0] result_cause_w = mem_memory_r ? lsu_mem_cause_i :
                 csr_w ? csr_complete_cause_i : mem_cause_r;
-            wire [31:0] result_tval_w = memory_complete_w ? lsu_mem_tval_i :
+            wire [31:0] result_tval_w = mem_memory_r ? lsu_mem_tval_i :
                 csr_w ? csr_complete_tval_i : mem_result_r;
             wire [B-1:0] result_data_w =
                 ({B{mem_result_select_r[2]}} & lsu_mem_data_i) |
@@ -1230,11 +1230,11 @@ module edrv32_cpu2_alu #(
                 (ordinary_w || memory_complete_w || (csr_w && csr_complete_valid_i));
             wire branch_exception_w = branch_w && mem_late_r && mem_branch_exception_i;
             wire result_exception_w = mem_exception_r || branch_exception_w ||
-                (memory_complete_w && lsu_mem_exception_i) ||
+                (mem_memory_r && lsu_mem_exception_i) ||
                 (csr_w && csr_complete_exception_i);
-            wire [3:0] result_cause_w = memory_complete_w ? lsu_mem_cause_i :
+            wire [3:0] result_cause_w = mem_memory_r ? lsu_mem_cause_i :
                 csr_w ? csr_complete_cause_i : mem_cause_r;
-            wire [31:0] result_tval_w = memory_complete_w ? lsu_mem_tval_i :
+            wire [31:0] result_tval_w = mem_memory_r ? lsu_mem_tval_i :
                 csr_w ? csr_complete_tval_i : mem_result_r;
             wire [B-1:0] result_data_w =
                 ({B{mem_result_select_r[2]}} & lsu_mem_data_i) |
