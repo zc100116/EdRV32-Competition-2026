@@ -444,8 +444,8 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
                 id0_valid_i=0; id1_valid_i=0;
                 execute0_valid_i=lane==0; execute1_valid_i=lane==1;
                 #1;
-                if ((lane==0?ex0_src1_o:ex1_src1_o)!=B'(11+location) ||
-                    (lane==0?ex0_src2_o:ex1_src2_o)!=B'(21+location))
+                if ((lane==0?ex0_src1_o:ex1_src1_o)!=B'(32'(11+location)) ||
+                    (lane==0?ex0_src2_o:ex1_src2_o)!=B'(32'(21+location)))
                     $fatal(1,"ID head value lane=%0d location=%0d",lane,location);
                 tick(); idle(); repeat(2) tick();
             end
@@ -528,8 +528,20 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
             execute1_instr_i=32'h002081b3;
             execute1_source1_tag_i=1; execute1_source1_mem_select_i=8;
             id1_source2_data_i=4;
+            // The next group is already in ID when the late item enters MEM.
+            id0_valid_i=1; id0_source1_data_i=7; id0_source2_data_i=11;
             tick();
-            idle(); tick();
+            idle(); id0_valid_i=0;
+            execute0_valid_i=1; execute0_tag_i=3; execute0_class_i=0;
+            execute0_load_i=0; execute0_early_i=0; execute0_late_i=0;
+            execute0_instr_i=32'h002081b3;
+            #1;
+            if (!pipeline_stall_o || !ex0_fire_o)
+                $fatal(1,"independent EX0 did not advance during MEM1 wait");
+            tick();
+            if (!pipeline0_complete_valid_o || pipeline0_complete_data_o!=18)
+                $fatal(1,"independent MEM0 expected 18, actual=%h",pipeline0_complete_data_o);
+            idle();
             if (!pipeline_stall_o || pipeline1_complete_valid_o)
                 $fatal(1,"missing late MEM wait");
             @(negedge clk_i); async_forward_valid_i=1;
@@ -579,7 +591,8 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         tick(); @(negedge clk_i); execute0_valid_i=0; tick();
         // Cancellation releases a blocked consumer without completing it.
         @(negedge clk_i); execute0_valid_i=1; execute0_tag_i=3;
-        execute0_class_i=0; execute0_load_i=0; execute0_source1_select_i=32;
+        execute0_class_i=0; execute0_load_i=0;
+        execute0_source1_select_i=ISSUE_WIDTH==2 ? 6'd2 : 6'd32;
         tick();
         @(negedge clk_i); cancel_valid_i=1; cancel_tag_i=3;
         #1; if (ex0_fire_o) $fatal(1,"canceled EX executed");

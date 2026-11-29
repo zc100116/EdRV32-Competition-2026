@@ -22,6 +22,8 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
     logic cancel_valid_i;
     logic redirect_valid_i;
     logic pipeline_stall_i;
+    logic ex0_fire_i=0;
+    logic ex1_fire_i=0;
     logic [2-1:0] csr_fs_i;
     logic [3-1:0] csr_frm_i;
     logic [T+1-1:0] allocate_credit_i;
@@ -288,6 +290,8 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         .retire_count_i(retire_count_i),
         .redirect_valid_i(redirect_valid_i),
         .pipeline_stall_i(pipeline_stall_i),
+        .ex0_fire_i(ex0_fire_i),
+        .ex1_fire_i(ex1_fire_i),
         .csr_fs_i(csr_fs_i),
         .csr_frm_i(csr_frm_i),
         .allocate_credit_i(allocate_credit_i),
@@ -747,6 +751,17 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         if (!issue_hpm_o[5]) $fatal(1,"HPM held DIV result classification");
         source0_ready_i=1; source0_data_i=12; #1;
         if (!allocate_valid_o || issue_hpm_o[5:4]!=0) $fatal(1,"HPM completed source wait");
+        if (ISSUE_WIDTH==2) begin
+            reset(); head0(32'h00000013);
+            ib_head1_valid_i=1; ib_head1_instr_i=32'h00000013; tick();
+            @(negedge clk_i); pipeline_stall_i=1;
+            ib_head0_valid_i=0; ib_head1_valid_i=0; ex1_fire_i=1; tick();
+            if (!execute0_valid_o || execute1_valid_o || allocate_valid_o)
+                $fatal(1,"independent lane1 consumption under whole ID wait");
+            @(negedge clk_i); ex1_fire_i=0; ex0_fire_i=1; tick();
+            if (execute0_valid_o || execute1_valid_o)
+                $fatal(1,"EX item repeated after independent consumption");
+        end
         $display("PASS CPU2 ID width=%0d format=%h",ISSUE_WIDTH,FPU_FORMAT);
         $finish;
     end

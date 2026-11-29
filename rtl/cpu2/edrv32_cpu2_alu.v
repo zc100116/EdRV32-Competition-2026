@@ -187,6 +187,8 @@ module edrv32_cpu2_alu #(
                 (ex_tag_r-age_head_i) >= cancel_age_w;
             wire ex_memory_w = ex_load_w || ex_store_w;
             reg ex_hold_r;
+            wire ex_stall_w = ISSUE_WIDTH == 2 ?
+                ex_block_w[0] || mem_block_w[0] : pipeline_stall_o;
             wire [2:0] ex_ready_w;
             wire [B-1:0] ex_data_w [1:3];
             wire [4:0] mem_select_w [1:2];
@@ -227,12 +229,12 @@ module edrv32_cpu2_alu #(
                 always @(posedge clk_i or negedge rst_n_i) begin
                     if (!rst_n_i)
                         held_ready_r <= 1'b0;
-                    else if (ex_valid_w && !ex_hold_r && pipeline_stall_o)
+                    else if (ex_valid_w && !ex_hold_r && ex_stall_w)
                         held_ready_r <= (!future_w && selected_ready_w) || capture_w;
                     else if (ex_hold_r && !held_ready_r && capture_w)
                         held_ready_r <= 1'b1;
                 end
-                wire lock_w = ex_valid_w && !ex_hold_r && pipeline_stall_o;
+                wire lock_w = ex_valid_w && !ex_hold_r && ex_stall_w;
                 wire selected_have_w = !future_w && selected_ready_w;
                 wire take_selected_w = lock_w && (selected_have_w || !capture_w);
                 wire [B-1:0] id_value_w = id0_slot_i ?
@@ -291,12 +293,12 @@ module edrv32_cpu2_alu #(
                 always @(posedge clk_i or negedge rst_n_i) begin
                     if (!rst_n_i)
                         held_ready_r <= 1'b0;
-                    else if (ex_valid_w && !ex_hold_r && pipeline_stall_o)
+                    else if (ex_valid_w && !ex_hold_r && ex_stall_w)
                         held_ready_r <= (!future_w && selected_ready_w) || capture_w;
                     else if (ex_hold_r && !held_ready_r && capture_w)
                         held_ready_r <= 1'b1;
                 end
-                wire lock_w = ex_valid_w && !ex_hold_r && pipeline_stall_o;
+                wire lock_w = ex_valid_w && !ex_hold_r && ex_stall_w;
                 wire selected_have_w = !future_w && selected_ready_w;
                 wire take_selected_w = lock_w && (selected_have_w || !capture_w);
                 wire [B-1:0] id_value_w = id0_slot_i ?
@@ -345,12 +347,12 @@ module edrv32_cpu2_alu #(
                 always @(posedge clk_i or negedge rst_n_i) begin
                     if (!rst_n_i)
                         held_ready_r <= 1'b0;
-                    else if (ex_valid_w && !ex_hold_r && pipeline_stall_o)
+                    else if (ex_valid_w && !ex_hold_r && ex_stall_w)
                         held_ready_r <= (!future_w && selected_ready_w) || capture_w;
                     else if (ex_hold_r && !held_ready_r && capture_w)
                         held_ready_r <= 1'b1;
                 end
-                wire lock_w = ex_valid_w && !ex_hold_r && pipeline_stall_o;
+                wire lock_w = ex_valid_w && !ex_hold_r && ex_stall_w;
                 wire selected_have_w = !future_w && selected_ready_w;
                 wire take_selected_w = lock_w && (selected_have_w || !capture_w);
                 wire [1:0] write_source_w = id0_valid_i ? 2'd0 :
@@ -375,7 +377,7 @@ module edrv32_cpu2_alu #(
             end
             assign ex_block_w[0] = ex_valid_w &&
                 ((!ex_late_w && !(&ex_ready_w)) || (ex_class_w == 5 && !div_req_ready_i));
-            assign ex0_fire_o = ex_valid_w && !ex_cancel_w && !pipeline_stall_o;
+            assign ex0_fire_o = ex_valid_w && !ex_cancel_w && !ex_stall_w;
             wire [B-1:0] ex_src1_full_w = ex_data_w[1];
             wire [B-1:0] ex_src2_full_w = ex_data_w[2];
             assign ex0_src1_o = ex_src1_full_w;
@@ -388,7 +390,7 @@ module edrv32_cpu2_alu #(
                     ex_hold_r <= 1'b0;
                 else if (ex_cancel_w || ex0_fire_o)
                     ex_hold_r <= 1'b0;
-                else if (ex_valid_w && pipeline_stall_o)
+                else if (ex_valid_w && ex_stall_w)
                     ex_hold_r <= 1'b1;
             end
             wire [31:0] ex_b_w = ex_control_r[11] ? ex_imm_r : ex_src2_r;
@@ -791,6 +793,8 @@ module edrv32_cpu2_alu #(
             wire ex_cancel_w = cancel_valid_i &&
                 (ex_tag_r-age_head_i) >= cancel_age_w;
             reg ex_hold_r;
+            wire ex_stall_w = ISSUE_WIDTH == 2 ?
+                ex_block_w[1] || mem_block_w[1] : pipeline_stall_o;
             wire [2:0] ex_ready_w;
             wire [B-1:0] ex_data_w [1:3];
             wire [4:0] mem_select_w [1:2];
@@ -831,12 +835,12 @@ module edrv32_cpu2_alu #(
                 always @(posedge clk_i or negedge rst_n_i) begin
                     if (!rst_n_i)
                         held_ready_r <= 1'b0;
-                    else if (ex_valid_w && !ex_hold_r && pipeline_stall_o)
+                    else if (ex_valid_w && !ex_hold_r && ex_stall_w)
                         held_ready_r <= (!future_w && selected_ready_w) || capture_w;
                     else if (ex_hold_r && !held_ready_r && capture_w)
                         held_ready_r <= 1'b1;
                 end
-                wire lock_w = ex_valid_w && !ex_hold_r && pipeline_stall_o;
+                wire lock_w = ex_valid_w && !ex_hold_r && ex_stall_w;
                 wire selected_have_w = !future_w && selected_ready_w;
                 wire take_selected_w = lock_w && (selected_have_w || !capture_w);
                 wire [B-1:0] id_value_w = id1_slot_i ?
@@ -895,12 +899,12 @@ module edrv32_cpu2_alu #(
                 always @(posedge clk_i or negedge rst_n_i) begin
                     if (!rst_n_i)
                         held_ready_r <= 1'b0;
-                    else if (ex_valid_w && !ex_hold_r && pipeline_stall_o)
+                    else if (ex_valid_w && !ex_hold_r && ex_stall_w)
                         held_ready_r <= (!future_w && selected_ready_w) || capture_w;
                     else if (ex_hold_r && !held_ready_r && capture_w)
                         held_ready_r <= 1'b1;
                 end
-                wire lock_w = ex_valid_w && !ex_hold_r && pipeline_stall_o;
+                wire lock_w = ex_valid_w && !ex_hold_r && ex_stall_w;
                 wire selected_have_w = !future_w && selected_ready_w;
                 wire take_selected_w = lock_w && (selected_have_w || !capture_w);
                 wire [B-1:0] id_value_w = id1_slot_i ?
@@ -928,7 +932,7 @@ module edrv32_cpu2_alu #(
             assign ex_data_w[3] = {B{1'b0}};
             assign ex_block_w[1] = ex_valid_w && !ex_late_w &&
                 !(&ex_ready_w);
-            assign ex1_fire_o = ex_valid_w && !ex_cancel_w && !pipeline_stall_o;
+            assign ex1_fire_o = ex_valid_w && !ex_cancel_w && !ex_stall_w;
             wire [B-1:0] ex_src1_full_w = ex_data_w[1];
             wire [B-1:0] ex_src2_full_w = ex_data_w[2];
             assign ex1_src1_o = ex_src1_full_w;
@@ -940,7 +944,7 @@ module edrv32_cpu2_alu #(
                     ex_hold_r <= 1'b0;
                 else if (ex_cancel_w || ex1_fire_o)
                     ex_hold_r <= 1'b0;
-                else if (ex_valid_w && pipeline_stall_o)
+                else if (ex_valid_w && ex_stall_w)
                     ex_hold_r <= 1'b1;
             end
             wire [31:0] ex_b_w = ex_control_r[11] ? ex_imm_r : ex_src2_r;

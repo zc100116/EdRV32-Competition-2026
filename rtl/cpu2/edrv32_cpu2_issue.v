@@ -25,6 +25,8 @@ module edrv32_cpu2_issue #(
     input wire [1:0] retire_count_i,
     input wire redirect_valid_i,
     input wire pipeline_stall_i,
+    input wire ex0_fire_i,
+    input wire ex1_fire_i,
     input wire [2-1:0] csr_fs_i,
     input wire [3-1:0] csr_frm_i,
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)+1-1:0] allocate_credit_i,
@@ -1050,6 +1052,7 @@ module edrv32_cpu2_issue #(
             always @(posedge clk_i or negedge rst_n_i) begin
                 if (!rst_n_i) valid_r <= 1'b0;
                 else if (killed_w) valid_r <= 1'b0;
+                else if (ISSUE_WIDTH == 2 && ex0_fire_i) valid_r <= take_w;
                 else if (!pipeline_stall_i) valid_r <= take_w;
             end
             always @(posedge clk_i) begin
@@ -1223,6 +1226,7 @@ module edrv32_cpu2_issue #(
             always @(posedge clk_i or negedge rst_n_i) begin
                 if (!rst_n_i) valid_r <= 1'b0;
                 else if (killed_w) valid_r <= 1'b0;
+                else if (ISSUE_WIDTH == 2 && ex1_fire_i) valid_r <= take_w;
                 else if (!pipeline_stall_i) valid_r <= take_w;
             end
             always @(posedge clk_i) begin
@@ -1432,7 +1436,8 @@ module edrv32_cpu2_issue #(
     assign issue_wait_o = wait_r;
     wire unused_configuration_w = ^{execute0_pc_i, execute1_pc_i,
         defer_w[4], clk_i, rst_n_i, age_head_i, cancel_valid_i,
-        cancel_tag_i, redirect_valid_i, pipeline_stall_i, csr_fs_i, csr_frm_i,
+        cancel_tag_i, redirect_valid_i, pipeline_stall_i, ex0_fire_i, ex1_fire_i,
+        csr_fs_i, csr_frm_i,
         allocate_credit_i, div_credit_i, lsu_credit_i, fp_credit_i, ib_head0_valid_i,
         ib_head0_pc_i, ib_head0_instr_i, ib_head0_error_i, ib_head0_candidates_i,
         ib_head0_predict_taken_i, ib_head0_predict_target_i, ib_head0_sid_i,

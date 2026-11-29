@@ -890,6 +890,8 @@ module edrv32_cpu2_top #(
         .retire_count_i(retire_count_w),
         .redirect_valid_i(backend_redirect_valid_w),
         .pipeline_stall_i(pipeline_stall_w),
+        .ex0_fire_i(ex0_fire_w),
+        .ex1_fire_i(ex1_fire_w),
         .csr_fs_i(csr_fs_w),
         .csr_frm_i(csr_frm_w),
         .allocate_credit_i(allocate_credit_w),
