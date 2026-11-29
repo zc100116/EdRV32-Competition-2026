@@ -45,14 +45,14 @@ module edrv32_gpu2_pix_color (
     reg [4:0] result_pointer_r;
     reg feedback_valid_r;
     reg fog_valid_r;
-    reg [4:0] captured_slot_r;
-    reg [63:0] captured_color_r;
-    reg [63:0] captured_primary_r;
-    reg [63:0] captured_tex1_r;
+    (* keep = "true", syn_preserve = 1 *) reg [4:0] captured_slot_r;
+    (* keep = "true", syn_preserve = 1 *) reg [63:0] captured_color_r;
+    (* keep = "true", syn_preserve = 1 *) reg [63:0] captured_primary_r;
+    (* keep = "true", syn_preserve = 1 *) reg [63:0] captured_tex1_r;
     reg configuration_ready_r;
     (* keep = "true" *) wire [2:0] feedback_decode_w;
-    reg [25:0] captured_factor_r;
-    reg [15:0] captured_coverage_r;
+    (* keep = "true", syn_preserve = 1 *) reg [25:0] captured_factor_r;
+    (* keep = "true", syn_preserve = 1 *) reg [15:0] captured_coverage_r;
     reg [59:0] env_tag_r;
     reg [24:0] fog_tag_r;
     wire accept_w;
@@ -253,6 +253,11 @@ module edrv32_gpu2_pix_color (
         env_tag_r <= {env_tag_r[53:0], feedback_valid_r,
             feedback_valid_r ? captured_slot_r : input_pointer_r};
         fog_tag_r <= {fog_tag_r[19:0], captured_slot_r};
+    end
+    // Explicit RAM/ALU capture boundary. PDS may physically pack these FFs into
+    // the LUTRAM DOLQ sites (mem_doreg); that launch is captured_*_r, not the
+    // asynchronous RAM data pin. Retain the stage across synthesis optimization.
+    (* keep = "true" *) always @(posedge clk_i) begin
         captured_slot_r <= env_tag_r[58:54];
         captured_color_r <= env_color_w;
         captured_primary_r <= unused_env_metadata_w[63:0];

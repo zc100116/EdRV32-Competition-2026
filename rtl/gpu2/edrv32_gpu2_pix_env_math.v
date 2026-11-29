@@ -97,8 +97,7 @@ module edrv32_gpu2_pix_env_math (
                         y_w = $signed({1'b0, a1_w});
                     end
                     3'd2: base_w = $signed({2'b0, a0_w}) + $signed({2'b0, a1_w});
-                    3'd3: base_w = $signed({2'b0, a0_w}) +
-                        $signed({2'b0, a1_w}) - 10'sd128;
+                    3'd3: base_w = $signed({2'b0, a0_w}) + $signed({2'b0, a1_w});
                     3'd4: begin
                         x_w = $signed({1'b0, a0_w}) - $signed({1'b0, a1_w});
                         y_w = $signed({1'b0, a2_w});
@@ -131,7 +130,10 @@ module edrv32_gpu2_pix_env_math (
                 x_input_r <= x_w;
                 y_input_r <= y_w;
                 base_input_r <= base_w;
-                base0_r <= base_input_r;
+                // Retiming the ADD_SIGNED bias into this existing alignment FF
+                // removes a second subtract from pick->base_input_r. half_r[0]
+                // identifies exactly the sample held in base_input_r; no extra edge.
+                base0_r <= base_input_r - (half_r[0] ? 10'sd128 : 10'sd0);
                 base1_r <= base0_r;
                 base2_r <= base1_r;
                 half_r <= {half_r[4:0], function_w == 3'd3};
