@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | v0.10 |
+| 版本 | v0.11 |
 | 日期 | 2026-11-29 |
 | 状态 | 草案；供协调者审核，不替代正在上板的 gpu-spec v0.6 |
 | 范围 | GPU v2 IP、原生命令、ES 1.1 驱动及桌面 GL 1.x 兼容层的边界 |
@@ -81,6 +81,7 @@ FBO、NPOT、各向异性、matrix palette、stipple 不在本轮目标。桌面
 | 0x31 | TILE_RENDER | slot、tile 范围；交给像素侧排队，依次读取封存 bin、load、setup、绘制、store |
 | 0x41 | FRAME_END | slot、frame_id；随本槽的 TILE_RENDER 按顺序交给像素侧，不阻塞后续译码；最后 tile 读完且目标 B 响应完成后退休 |
 | 0x42 | FENCE | 序列号；此前命令所有写响应完成后发布完成 |
+| 0x43 | TEX_INVALIDATE | 无参数；按列表顺序交给像素侧，不阻塞译码；像素侧执行到它时清除整个纹理 cache 的有效位 |
 
 两个状态包的字段组推荐初值如下，块内位偏移/长度属于 **[待定 G2-03]**；每组必须有独立的布局定义，不能只传GL状态指针。像素状态包必须固定为 128 B、按 128 B 对齐；逐位编码时必须核对全部像素字段都能放下，放不下时必须重新提出，不得删除 API 功能。两个包在引用它们的 draw 执行期间都必须保持不变。
 
@@ -96,7 +97,7 @@ FBO、NPOT、各向异性、matrix palette、stipple 不在本轮目标。桌面
 
 目标描述符由 FRAME_BEGIN 给出；clear值必须随CLEAR命令保存。正反面剔除和退化三角形剔除必须在写 tile 列表前完成；PolygonOffset 使用 setup 得到的深度斜率，在像素侧应用。
 
-目标描述符必须含颜色/D/S 基址、pitch、尺寸、格式、load/store 选择。纹理描述符必须含 base format、内部存储格式、每 mip 地址/尺寸/pitch、MIN/MAG、wrap、env 和对象版本。应用对象名不得直接作为 cache 身份。
+目标描述符必须含颜色/D/S 基址、pitch、尺寸、格式、load/store 选择。纹理描述符必须含 base format、内部存储格式、第 0 级地址、宽高的 log2、mip 级数、MIN/MAG、wrap、env 和对象版本。一个纹理的全部 mip 级必须按固定规则连续存放，各级偏移和 pitch 由硬件从上述字段推导；行和块的排列规则 **[待定 G2-10]**。驱动必须按该规则分配内存，并负责单级重新上传。应用对象名不得直接作为 cache 身份。
 
 输入描述符必须分别给 position4、normal3、color4、tex0/tex1 vec4、point size 的地址/stride/当前值选择。驱动必须把启用数组转换为 FP32；缺失 position.w、texture.q 初值为 1，其余缺失分量按 ES 默认属性补足。DrawElements 的公开索引类型必须支持 UNSIGNED_BYTE/UNSIGNED_SHORT；内部初值 uint16，驱动必须分批保持顺序。64 B 原始顶点仅用于适合其字段的 D1 基准，不得把通用双 vec4 纹理输入强制截成 64 B。
 
@@ -195,7 +196,7 @@ setup 必须为4乘法池、10三角形在途、每三角形最多4活动属性�
 
 坐标必须先乘该级尺寸并转换至 Q8 纹素单位。nearest 必须取 floor(u)；linear 必须减半纹素，再按 Q8 小数生成四权重，以 R(sum/65536) 逐 RGBA 过滤。跨 mip linear 必须按 Q8 小数 R((a*(256−f)+b*f)/256)。mip-nearest 必须取最近级而非一律 floor。MIN/MAG 必须先用未夹至非负值的 λ 判定：MAG=LINEAR 且 MIN 为 NEAREST_MIPMAP_NEAREST 或 NEAREST_MIPMAP_LINEAR 时 c=0.5，否则 c=0；λ≤c 必须使用 level0 的 MAG，其余必须使用 MIN。精确 Q8 计算与 mip tie **[待定 G2-10]**，初值 mip-nearest 采用 ceil(λ+0.5)−1 并夹至合法级。两套一般 q 必须分别计算坐标和 LOD。
 
-texture cache 必须只缓存 DDR texture 对象，默认64 KiB，可配128/192 KiB；不得继续使用旧版两半常驻纹理 RAM 语义。一个采样器必须先 texture0/env0，再 texture1/env1，disabled stage 必须跳过；反馈必须保存 PRIMARY/PREVIOUS 和阶段身份。cache refill/eviction 不得改变输出；更新同一纹理前驱动必须等待此前采样者退休，再使旧行失效。line/组相联、四 bank 交织、miss 合并和 RGB8/32位端口布局 **[待定 G2-10]**，初值四 bank、64 B line、4-way。不得因 miss 或合法大纹理改用低质量纹理。
+texture cache 必须只缓存 DDR texture 对象，默认64 KiB，可配128/192 KiB；不得继续使用旧版两半常驻纹理 RAM 语义。一个采样器必须先 texture0/env0，再 texture1/env1，disabled stage 必须跳过；反馈必须保存 PRIMARY/PREVIOUS 和阶段身份。cache refill/eviction 不得改变输出；更新同一纹理时，驱动必须先等待此前采样者退休，再改写内存并完成 BSP 一致性操作，然后提交 TEX_INVALIDATE，之后才能提交使用新内容的绘制。像素侧按列表顺序执行，TILE_RENDER 和 TEX_INVALIDATE 之间不得重排。第一版只支持整个 cache 失效，不支持按地址范围失效。line/组相联、四 bank 交织、miss 合并和 RGB8/32位端口布局 **[待定 G2-10]**，初值四 bank、64 B line、4-way。不得因 miss 或合法大纹理改用低质量纹理。
 
 ### 2.9 纹理环境、雾和像素运算
 
@@ -364,14 +365,14 @@ ABORT 必须停止取新命令，同时放弃全部未完成的列表（最多�
 |---|---|---|
 | G2-01 | 200MHz设计/150保底、W256有效η=.55、GPU份额1.5GB/s | PDS小探针→整片P&R→板测 |
 | G2-02 | 公开范围：viewport1280×720、point/line[1,1]、桌面函数集合见2.1 | API清单/点线模型完成、驱动Task前 |
-| G2-03 | 已确认：一条按序译码的命令列表，删除两个槽描述符寄存器；上一条列表译码完即可提交下一条，最多两条未完成，LIST_READY 指示可否提交；一帧中途读回时分段，每段占一个帧槽一次、只有一条 TILE_RENDER，删除 MATERIALIZE 和 MATERIALIZED_SEQ；状态分为几何状态包和固定 128 B 的像素状态包；待定：两条列表的完成顺序和 DONE_COUNT、LIST_READY 的位置、mip 和缓存失效，以及逐位编码，其余初值见2.2/3/4/6 | 驱动与模型联合评审，RTL并行前 |
+| G2-03 | 已确认：一条按序译码的命令列表，删除两个槽描述符寄存器；上一条列表译码完即可提交下一条，最多两条未完成，LIST_READY 指示可否提交；一帧中途读回时分段，每段占一个帧槽一次、只有一条 TILE_RENDER，删除 MATERIALIZE 和 MATERIALIZED_SEQ；状态分为几何状态包和固定 128 B 的像素状态包；mip 连续存放，增加整个纹理 cache 失效的 TEX_INVALIDATE；待定：两条列表的完成顺序和 DONE_COUNT、LIST_READY 的位置，以及逐位编码，其余初值见2.2/3/4/6 | 驱动与模型联合评审，RTL并行前 |
 | G2-04 | 已确认：64B主记录和双面光照的32B扩展布局，保持FP32；顶点 cache 如何存放两种记录归G2-05 | 全ES状态字段枚举和跨tile逐位模型、bin RTL前 |
 | G2-05 | 已确认：12B列表项直接存顶点地址，64B块存5项；待定：尾块缓冲bank和端口、顶点cache组织、真实流量 | 格式原型和实际DDR字节计数、bin RTL前 |
 | G2-06 | 1024×(64+控制)；控制初值14×8，总176有效位/5DRM | 静态排程编码、所有状态容量验证、顶点RTL前 |
 | G2-07 | FP32特殊值/clip/透视精度衔接与SFU时序初值见2.4–2.6 | 数值模型和FP32/SFU探针；算术RTL前 |
 | G2-08 | setup80×92bank、4池10在途、tile侧setup与双槽调度 | RAM端口逐拍原型/PDS/周期模拟、setup/bin接口冻结前 |
 | G2-09 | width1 diamond-exit、smooth覆盖量化 | 点线参考模型对ES定义/Mesa，光栅RTL前 |
-| G2-10 | texture四bank/64B line/4way、MIN/MAG门限 | 纹理模型与cache探针，纹理RTL前 |
+| G2-10 | texture四bank/64B line/4way、MIN/MAG门限、mip连续排列的行/块规则、TEX_INVALIDATE 清有效位的方式和拍数 | 纹理模型与cache探针，纹理RTL前 |
 | G2-11 | env8位UNORM运算表、偏移r与量化 | 像素逐位模型/定向API图，像素RTL前 |
 | G2-12 | 三档/可选quad-AA资源、halo与帧预算 | 主路径完整后测量；可选功能Task前决定启用范围 |
 
@@ -389,3 +390,4 @@ ABORT 必须停止取新命令，同时放弃全部未完成的列表（最多�
 | 2026-11-29 | v0.8 | 增加列表提交规则：DOORBELL 锁存 DESC_BASE/DESC_COUNT；上一条列表译码完即可提交下一条，最多两条未完成；新增只读 LIST_READY，为0时 DOORBELL 写入忽略；每条列表的完成只等待自己的命令和写响应；ABORT 放弃全部未完成的列表。用户2026-11-29确认 3.1a 方案 A，依据 docs/design/2026-11-29-gpu-v2-contracts.md |
 | 2026-11-29 | v0.9 | 一帧中途读回或拷贝目标时由驱动分段，每段按普通帧使用一个帧槽、只有一条 TILE_RENDER；后一段由 FRAME_BEGIN 的目标描述符指定从 DDR 载入原内容，载入前等此前全部写响应；删除 MATERIALIZE 命令和 MATERIALIZED_SEQ 寄存器，PERF 的物化周期改为 load/store 周期。用户2026-11-29确认 3.2 方案 A，依据 docs/design/2026-11-29-gpu-v2-contracts.md |
 | 2026-11-29 | v0.10 | 状态分为几何状态包和固定 128 B、128 B 对齐的像素状态包：几何侧每个 draw 读一次几何包，tile 列表状态项只引用像素包，只改几何包时不追加状态项；STATE 命令给出两个地址；scissor、PolygonOffset、flat/双面属性选择归像素包，用户裁剪面、剔除和输出顶点格式归几何包；目标描述符只由 FRAME_BEGIN 给出。128 B 能否放下全部像素字段待逐位编码核对。用户2026-11-29确认 3.3 方案 A，依据 docs/design/2026-11-29-gpu-v2-contracts.md |
+| 2026-11-29 | v0.11 | 纹理全部 mip 级连续存放，描述符只给第 0 级地址、宽高 log2 和级数，各级偏移和 pitch 由硬件推导；增加 TEX_INVALIDATE（初值 opcode 0x43），按列表顺序在像素侧清除整个纹理 cache 的有效位，写明驱动更新纹理的顺序。用户2026-11-29确认 3.4，依据 docs/design/2026-11-29-gpu-v2-contracts.md |
