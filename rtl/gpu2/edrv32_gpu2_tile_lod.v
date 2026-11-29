@@ -50,8 +50,9 @@ module edrv32_gpu2_tile_lod (
     genvar pair;
     generate
         for (pair = 0; pair < 2; pair = pair+1) begin : g_pair
+            localparam PAIR = pair;
             for (axis = 0; axis < 2; axis = axis+1) begin : g_axis
-                localparam SLOT = pair*2+axis;
+                localparam SLOT = PAIR*2+axis;
                 wire [57:0] top_w;
                 wire [57:0] bottom_w;
                 wire [28:0] a_w;
@@ -64,10 +65,10 @@ module edrv32_gpu2_tile_lod (
                 assign bottom_w = axis == 0 ?
                     (vertical_r ? bottom_u_r : pair_u_i) :
                     (vertical_r ? bottom_v_r : pair_v_i);
-                assign a_w = vertical_r ? bottom_w[pair*29 +: 29] :
-                    pair == 0 ? top_w[57:29] : bottom_w[57:29];
-                assign b_w = vertical_r ? top_w[pair*29 +: 29] :
-                    pair == 0 ? top_w[28:0] : bottom_w[28:0];
+                assign a_w = vertical_r ? bottom_w[PAIR*29 +: 29] :
+                    PAIR == 0 ? top_w[57:29] : bottom_w[57:29];
+                assign b_w = vertical_r ? top_w[PAIR*29 +: 29] :
+                    PAIR == 0 ? top_w[28:0] : bottom_w[28:0];
                 assign size_w = axis == 0 ? log_width_r : log_height_r;
                 assign a_exponent_w = a_w[28:19] + {6'b0, size_w};
                 assign b_exponent_w = b_w[28:19] + {6'b0, size_w};

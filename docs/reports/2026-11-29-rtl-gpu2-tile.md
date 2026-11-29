@@ -7,7 +7,7 @@
 `162152edf` BF对齐/零值；`0771fce14` 共用舍入/取负；`827aaddf0` v0.30扩位。
 `db625cfb7` 整数量化；`6334e23a3` 列表；`98b01b9a1` P18倒数；`3307f62b0` U/V。
 `1ed9995a8` 双读种子DRM；`1cd24cee1` LOD舍入/log；`1c9aae844` P18差分。
-`5c4eb95e4` P18窄窗口；后续包集成仍在进行。
+`5c4eb95e4` P18窄窗口；`8846bd1e4` 完整quad LOD；后续包集成仍在进行。
 
 | 包内单元 | 内部接口/结构 | 已测时序 |
 |---|---|---|
@@ -22,7 +22,7 @@
 | inverse18_pair | 两P18 Q→两倒数；一张1024×18双读种子DRM | 14拍，2 sample/拍 |
 | coordinates18 | P18 S/T、倒数Q→P18 U/V；两个APM | 7拍 II1 |
 | subtract18 | 两P18→三guard差分；零值由指数选择处理 | 8拍 II1 |
-| lod_log | 最大P18绝对导数→Q16舍入→signed Q8 λ | 5拍 II1；四边聚合尚未接入 |
+| lod_log | 最大P18绝对导数→Q16舍入→signed Q8 λ | 核5拍；四边聚合后底行输入起17拍，pair II1 |
 | quantize | signed62 T/e→UNORM8/D16/D24/雾Q12 | 3拍 II1；PolygonOffset待接 |
 | decode/filter/mip | 8内部格式展开；4tap+fx/fy；λ/MIN/MAG→级别 | 组合/9拍/1拍，流水均II1 |
 
@@ -39,7 +39,7 @@ G2-08 A已批准：80bank一级读7360 FF，算术首级承担捕获，末级寄
 | normalize / relocate / quantize | PASS，4731/4552/4960；含4096 viewport/helper溢出用例 |
 | normalize48 / multiply / add | PASS，4810/4145/6192；直接RAM写4/6/2沿、旧值碰撞 |
 | inverse18_pair / coordinates18 | PASS，262145对+262145完整积/5096组一般正负Q |
-| subtract18 / lod_log | PASS，9302/36097；指数差0..800、Q16半值、全部256个log索引 |
+| subtract18 / lod_log / lod_quad | PASS，9302/36097/4099；指数差0..800、Q16半值、全部log索引 |
 | block/gpu2_tile/list | PASS，167任务/1077条目/266突发；背压、长链、空tile、4阶段stop |
 | 原gpu2_setup | PASS，3458向量/39三角形/780整数边界；4/6/4拍 |
 
@@ -53,7 +53,7 @@ G2-08 A已批准：80bank一级读7360 FF，算术首级承担捕获，末级寄
 | normalize（窄窗口） / normalize48 | 324/178/0/0；713/258/0/0 | 13 / 17 |
 | multiply / add | 185/285/6/0；1343/176/0/0 | 21 / 28 |
 | inverse18_pair / coordinates18 | 571/1068/4/1；533/513/2/0 | 10 / 9 |
-| subtract18 / lod_log | 471/358/0/0；279/163/0/0 | 9 / 7 |
+| subtract18 / lod_log / lod_quad | 471/358/0/0；279/163/0/0；2829/1949/0/0 | 9 / 7 / 9 |
 | quantize / decode | 738/161/0/0；80/0/0/0 | 26 / 2 |
 | filter / mip | 530/653/20/0；46/19/0/0 | 14 / 5 |
 
@@ -64,6 +64,12 @@ v0.30重定位旧→新：829/593→1309/810 LUT/FF，实增480 LUT、217 FF（�
 合法4096 viewport反例及范围证明：`build/grt/v28_accumulator.py`，helper在signed61会使LOD -1280→2303。
 资源尚非完整分配额验收：setup4300/5400/32/2已按A待重定；raster3300/4300/0/0、
 perspective5500/6000/12/1、texture7500/6200/76/1、texture_ram600/450/0/16仍为硬额。
-仍需setup调度/其余算术、顶点cache/状态、四边LOD聚合、寻址/cache/采样、PolygonOffset，
+仍需setup调度/其余算术、顶点cache/状态、寻址/cache/采样、PolygonOffset，
 完整顶层/PERF/filelist、同DDR期望片元流包测；G2-10 miss率和setup/单双纹理片元率均未测。
 顶点cache已批准每tile接收同拍清有效位；命中率/PERF14待测；点线表/diamond-exit尚未接入。
+
+透视算术组合代理：6×N62、双lane倒数/U/V、quad LOD、14拍S/T延迟及25拍维度/行标记；
+Yosys实际6242普通LUT/5429 FF/8 APM/1 DRM，加两份16×92 LUTRAM的92 LUT，共6334 LUT。
+比5500硬额多834 LUT（15.16%）；FF/APM/DRM未超；尚未作为已获准的包结构继续集成。
+复现`yosys -s build/grt/perspective_area.ys`，原始`perspective-area-yosys.log`，泛用ltp13。
+替代估算：减为2条导数管线可省约1.0K LUT，但8导数/quad需4拍，单纹理降至1 pixel/拍；需协调决定。
