@@ -60,17 +60,21 @@
 
 | 编号 | 内容 | 执行者（角色/模型） | 依赖 | 验收标准 | 分支或任务卡初值 | 状态 |
 |---|---|---|---|---|---|---|
-| G-R01 | 顶点vec4引擎、C14 RF、常量/程序加载、静态排程与ISA | RTL Codex Sol/medium | G-M04 | VT04/05与Python逐指令；D1≥5M顶点/s@150预算；所有已公布状态程序容量可装入 | task-gpu-v2-vertex | [ ] |
-| G-R02 | SFU小表、混合请求/标签/scratch、共享setup倒数读口 | RTL Codex Sol/medium | G-M04 | VT06，II4与真实延迟、源端口/返回写口冲突覆盖，表1DRM | task-gpu-v2-sfu | [ ] |
-| G-R03 | 六视锥+一用户面clip、投影、flat/双面、点中心裁剪 | RTL Codex Sol/medium | G-M04 | VT07/10，共享边反向逐位、全属性传递与标准六面 | task-gpu-v2-clip | [ ] |
-| G-R04 | 四池/十在途setup、field banks、source48与整数重定位 | RTL Codex Sol/medium | G-M04 | VT09/10/22；11属性≥5M次/s@150、首包与16属性单列；逐位跨tile无跳变 | task-gpu-v2-setup | [ ] |
-| G-R05 | bin、输入/tile顶点cache、64B及定稿扩展打包、W256 DMA | RTL Codex Sol/medium | G-M04 | VT08/13，真实字节/聚合、draw身份、顺序与无DDR平面表 | task-gpu-v2-bin | [ ] |
-| G-R06 | 双lane三角形覆盖、width1线/点smooth/sprite覆盖 | RTL Codex Sol/medium | G-M04 | VT11/22，共享边/端点与Python一致、lane尾部/helper正确 | task-gpu-v2-raster | [ ] |
-| G-R07 | 两投影纹理透视/2×2 LOD和helper流水 | RTL Codex Sol/medium | G-M04 | VT10/12，一般q、负/零分母按定稿语义、各舍入节点逐位 | task-gpu-v2-perspective | [ ] |
-| G-R08 | texture格式/地址/过滤/两遍反馈、64/128/192KiB四bank cache | RTL Codex Sol/medium | G-M04 | VT12/13/22，冷/热输出相同，miss/evict/更新身份正确、服务率实测 | task-gpu-v2-texture | [ ] |
-| G-R09 | env/COMBINE、雾、coverage alpha、全部像素运算 | RTL Codex Sol/medium | G-M04 | VT14/15/22全枚举、alpha0、Da=1、logic旁路、连续RMW正确 | task-gpu-v2-pixel | [ ] |
-| G-R10 | tile load/store、RGB565/D16S8与可选目标、分段载入/ReadPixels支持 | RTL Codex Sol/medium | G-M04 | VT16，保留D/S/clear mask、多区间、目标最后B完成 | task-gpu-v2-target | [ ] |
-| G-R11 | 原生命令/APB寄存器、双槽控制、状态版本、完成/中断/ABORT | RTL Codex Sol/medium；共享定义协调者 | G-M04 | VT01/02/17/18，两个边界错误，无内部额外检查；退休与所有权严格正确 | task-gpu-v2-command | [ ] |
+| G-R01 | 顶点vec4引擎、C14 RF、常量/程序加载、静态排程与ISA | RTL Codex Sol/medium | G-M04 | VT04/05与Python逐指令；D1≥5M顶点/s@150预算；所有已公布状态程序容量可装入 | task-gpu-v2-vertex | [—] 并入三包（用户 2026-11-29），见 G-RG/G-RT/G-RP |
+| G-R02 | SFU小表、混合请求/标签/scratch、共享setup倒数读口 | RTL Codex Sol/medium | G-M04 | VT06，II4与真实延迟、源端口/返回写口冲突覆盖，表1DRM | task-gpu-v2-sfu | [—] 并入三包（用户 2026-11-29），见 G-RG/G-RT/G-RP |
+| G-R03 | 六视锥+一用户面clip、投影、flat/双面、点中心裁剪 | RTL Codex Sol/medium | G-M04 | VT07/10，共享边反向逐位、全属性传递与标准六面 | task-gpu-v2-clip | [—] 并入三包（用户 2026-11-29），见 G-RG/G-RT/G-RP |
+| G-R04 | 四池/十在途setup、field banks、source48与整数重定位 | RTL Codex Sol/medium | G-M04 | VT09/10/22；11属性≥5M次/s@150、首包与16属性单列；逐位跨tile无跳变 | task-gpu-v2-setup | [—] 并入三包（用户 2026-11-29），见 G-RG/G-RT/G-RP |
+| G-R05 | bin、输入/tile顶点cache、64B及定稿扩展打包、W256 DMA | RTL Codex Sol/medium | G-M04 | VT08/13，真实字节/聚合、draw身份、顺序与无DDR平面表 | task-gpu-v2-bin | [—] 并入三包（用户 2026-11-29），见 G-RG/G-RT/G-RP |
+| G-R06 | 双lane三角形覆盖、width1线/点smooth/sprite覆盖 | RTL Codex Sol/medium | G-M04 | VT11/22，共享边/端点与Python一致、lane尾部/helper正确 | task-gpu-v2-raster | [—] 并入三包（用户 2026-11-29），见 G-RG/G-RT/G-RP |
+| G-R07 | 两投影纹理透视/2×2 LOD和helper流水 | RTL Codex Sol/medium | G-M04 | VT10/12，一般q、负/零分母按定稿语义、各舍入节点逐位 | task-gpu-v2-perspective | [—] 并入三包（用户 2026-11-29），见 G-RG/G-RT/G-RP |
+| G-R08 | texture格式/地址/过滤/两遍反馈、64/128/192KiB四bank cache | RTL Codex Sol/medium | G-M04 | VT12/13/22，冷/热输出相同，miss/evict/更新身份正确、服务率实测 | task-gpu-v2-texture | [—] 并入三包（用户 2026-11-29），见 G-RG/G-RT/G-RP |
+| G-R09 | env/COMBINE、雾、coverage alpha、全部像素运算 | RTL Codex Sol/medium | G-M04 | VT14/15/22全枚举、alpha0、Da=1、logic旁路、连续RMW正确 | task-gpu-v2-pixel | [—] 并入三包（用户 2026-11-29），见 G-RG/G-RT/G-RP |
+| G-R10 | tile load/store、RGB565/D16S8与可选目标、分段载入/ReadPixels支持 | RTL Codex Sol/medium | G-M04 | VT16，保留D/S/clear mask、多区间、目标最后B完成 | task-gpu-v2-target | [—] 并入三包（用户 2026-11-29），见 G-RG/G-RT/G-RP |
+| G-R11 | 原生命令/APB寄存器、双槽控制、状态版本、完成/中断/ABORT | RTL Codex Sol/medium；共享定义协调者 | G-M04 | VT01/02/17/18，两个边界错误，无内部额外检查；退休与所有权严格正确 | task-gpu-v2-command | [—] 并入三包（用户 2026-11-29），见 G-RG/G-RT/G-RP |
+| G-RG | 几何包：几何命令执行、顶点引擎、SFU、裁剪/投影/剔除、bin（原 R01/R02/R03/R05） | RTL Codex Sol/medium | G-M04、包间接口冻结（docs/design/2026-11-29-gpu-v2-unit-interfaces.md） | 包级测试与 Python 逐字节一致；D1 顶点稳态周期报告；Yosys 参考对分配额；随后包级 PDS 探针 | gpu-dev（build/coord/grg.md） | [~] 2026-11-29 派发（ctx_4d72309b6eeb） |
+| G-RT | tile 侧包：列表遍历、setup、光栅（含点线）、透视/LOD、纹理（原 R04/R06/R07/R08） | RTL Codex Sol/medium | 同上；点线依赖 G-M07 | 包级片元流与 Python 逐位一致；setup 服务率、片元率、G2-08 气泡、cache miss 实测；随后包级 PDS 探针 | gpu-dev（build/coord/grt.md） | [~] 2026-11-29 派发（ctx_56c28f8f7cfa） |
+| G-RP | 命令/像素包：APB、命令、双槽、tile 调度、像素运算、tile 缓冲、AXI 仲裁、GPU 顶层（原 R09/R10/R11） | RTL Codex Sol/medium | 同上 | 包级目标字节/寄存器/IRQ 与 Python 一致；像素吞吐；三包完成后顶层冒烟；随后包级 PDS 探针 | gpu-dev（build/coord/grp.md） | [~] 2026-11-29 派发（ctx_7a18933fc316） |
+| G-M07 | 功能模型补齐点线（diamond-exit、smooth 距离查表 TP/TL），C 模拟器同步 | 模型Codex Sol/medium | 规格 v0.26 G2-09 | 推导经协调者确认；Python/C 点线场景逐字节一致；表和运算顺序写入规格附表 | gpu-dev（build/coord/gm07.md） | [ ] 任务书已写，本机内存允许时派发 |
 | G-V01 | 独立GPU模块/SoC TB与API fixture适配 | 独立验证Codex Sol/medium，不读被测RTL | G-M04、冻结接口 | 按VT01–25实现计划内测试和字段映射；模块比较Python，SoC含P3/PLIC/BSP | task-gpu-v2-block-verif | [ ] |
 | G-I01 | RTL集成与独立TB联调、默认档回归、参数构建 | 集成Codex Sol/medium；协调者审查 | G-R01..11、G-V01 | smoke/full/perf、所有逐位比较；失败分RTL/测试/规格归因，规格歧义先问 | task-gpu-v2-integrate | [ ] |
 
@@ -151,3 +155,4 @@ G-D04为可选功能待办，若用户决定本版关闭且不实施，协调者
 | 2026-11-29 | v0.1 | 规格 v0.25 写明 64 位顶点指令体（依据 M-5 全部微码的源位置统计）；派发 G-M02d |
 | 2026-11-29 | v0.1 | G-M02d 完成并评审：Python v2 功能模型已能从一条命令列表画到目标 |
 | 2026-11-29 | v0.1 | 用户决定不建 GPU 周期模型：G-M06 取消、G-M05 推迟到驱动开发；RTL 项只依赖 G-M04 和冻结接口，待定参数由协调者在任务书中给初值，性能以 RTL/PDS 实测为准 |
+| 2026-11-29 | v0.1 | 包间接口冻结（规格 v0.27）；G-R01～R11 合并为 G-RG/G-RT/G-RP 三包并派发；新增点线模型 G-M07 |
