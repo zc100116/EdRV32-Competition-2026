@@ -38,6 +38,7 @@ module edrv32_gpu2_setup_probe (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
         .valid_i(valid_i),
+        .passthrough_i(1'b0),
         .mantissa_i(mantissa_i),
         .exponent_i(exponent_i),
         .valid_o(norm_valid_o),

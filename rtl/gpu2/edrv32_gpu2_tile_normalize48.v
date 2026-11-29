@@ -10,6 +10,7 @@ module edrv32_gpu2_tile_normalize48 (
 
     // Full source intermediate and exponent; accepts one operation every edge.
     input wire valid_i,
+    input wire passthrough_i,
     input wire [81:0] mantissa_i,
     input wire [9:0] exponent_i,
 
@@ -25,6 +26,7 @@ module edrv32_gpu2_tile_normalize48 (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
         .valid_i(valid_i),
+        .passthrough_i(passthrough_i),
         .mantissa_i(mantissa_i),
         .exponent_i(exponent_i),
         .valid_o(unused_valid_w),

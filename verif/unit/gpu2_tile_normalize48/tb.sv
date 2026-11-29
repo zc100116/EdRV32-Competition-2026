@@ -7,6 +7,7 @@ module tb;
     always #5 clk_i = !clk_i;
     reg rst_n_i = 1'b0;
     reg valid_i = 1'b0;
+    reg passthrough_i = 1'b0;
     reg [81:0] mantissa_i;
     reg [9:0] exponent_i;
     wire write_valid_o;
@@ -83,8 +84,9 @@ module tb;
         fields = $fscanf(fd, "%d", count);
         if (fields != 1) $fatal(1, "missing N48 scratch count");
         for (integer k = 0; k < count; k = k+1) begin
-            fields = $fscanf(fd, "%h %h %h", mantissa_i, exponent_i, expected_r[loaded_r]);
-            if (fields != 3) $fatal(1, "missing N48 scratch vector index=%0d", k);
+            fields = $fscanf(fd, "%h %h %h %h", mantissa_i, exponent_i,
+                passthrough_i, expected_r[loaded_r]);
+            if (fields != 4) $fatal(1, "missing N48 scratch vector index=%0d", k);
             addr_i = loaded_r[3:0];
             valid_i = 1'b1;
             loaded_r = loaded_r+1;

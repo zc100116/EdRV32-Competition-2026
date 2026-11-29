@@ -21,9 +21,14 @@ def generate(path):
                            rng.randrange(-300, 301)) for sign in (-1, 1))
     values += [(rng.randrange(-(1 << 81), 1 << 81), rng.randrange(-300, 301))
                for _ in range(4096)]
+    values = [(m, e, 0) for m, e in values]
+    values += [(m, e, 1) for m in (0, 1, -1, 17, -17, (1 << 47)-1, -((1 << 47)-1))
+               for e in (-300, 0, 300)]
     with path.open('w') as output:
         output.write(f'{len(values)}\n')
-        for mantissa, exponent in values:
-            value = setup.normal(mantissa, exponent)
+        for mantissa, exponent, passthrough in values:
+            value = ((setup.BF(mantissa, exponent) if mantissa else setup.BF(0, 0))
+                     if passthrough else setup.normal(mantissa, exponent))
             expected = ((value.e & 1023) << 48) | (value.m & ((1 << 48)-1))
-            output.write(f'{mantissa & ((1 << 82)-1):x} {exponent & 1023:x} {expected:x}\n')
+            output.write(f'{mantissa & ((1 << 82)-1):x} {exponent & 1023:x} '
+                         f'{passthrough:x} {expected:x}\n')
