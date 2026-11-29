@@ -308,34 +308,50 @@ module edrv32_gpu2_fp32_scalar (
     end
     wire [55:0] s8_magnitude_w;
     wire [6:0] s8_lz_w;
+    wire [55:0] s8_marked_w;
+    wire signed [9:0] s7_limit_w;
+    wire [55:0] s7_limit_mark_w;
+    reg [55:0] s7_limit_mark_r;
+    reg s7_right_r;
+    reg [5:0] s7_right_shift_r;
+    assign s7_limit_w = base_exp_r[6] + 10'sd127;
+    genvar mark_bit;
+    generate
+        for (mark_bit = 0; mark_bit < 56; mark_bit = mark_bit+1) begin : g_limit_mark
+            // limit == 55-bit is base_exp == -72-bit; avoid the shared sum here.
+            localparam signed [9:0] BASE_EXP = -72-mark_bit;
+            assign s7_limit_mark_w[mark_bit] = base_exp_r[6] == BASE_EXP;
+            // Four inputs per bit: fold the marker into the magnitude selection.
+            assign s8_marked_w[mark_bit] = s7_limit_mark_r[mark_bit]
+                | (s7_forward_r[56] && s7_reverse_r[mark_bit])
+                | (!s7_forward_r[56] && s7_forward_r[mark_bit]);
+        end
+    endgenerate
     assign s8_magnitude_w = s7_forward_r[56] ? s7_reverse_r : s7_forward_r[55:0];
     edrv32_gpu2_fp32_lz56 u_lz_sum (
-        .data_i(s8_magnitude_w),
+        .data_i(s8_marked_w),
         .count_o(s8_lz_w)
     );
     wire signed [9:0] s8_exp_w;
-    wire signed [9:0] s8_limit_w;
-    reg signed [9:0] s7_limit_r;
     always @(posedge clk_i) begin
-        s7_limit_r <= base_exp_r[6] + 10'sd127;
+        s7_limit_mark_r <= s7_limit_mark_w;
+        s7_right_r <= s7_limit_w < 0;
+        s7_right_shift_r <= s7_limit_w < -10'sd55 ? 6'd56 : -s7_limit_w[5:0];
     end
     assign s8_exp_w = base_exp_r[7] + 10'sd1 - $signed({3'b0, s8_lz_w});
-    assign s8_limit_w = s7_limit_r;
     reg [55:0] s8_magnitude_r;
     reg signed [9:0] s8_exp_r;
     // Eight same-edge leaves: each shift bit drives <=14 data muxes plus one jam mux.
     (* keep = "true", syn_preserve = 1 *) reg [47:0] s8_shift_r;
     (* keep = "true", syn_preserve = 1 *) reg [7:0] s8_right_r;
     wire [5:0] s8_shift_control_w;
-    assign s8_shift_control_w = s8_limit_w < 0 ? (s8_limit_w < -10'sd55 ? 6'd56
-        : -s8_limit_w[5:0]) : $signed({3'b0, s8_lz_w}) > s8_limit_w
-            ? s8_limit_w[5:0] : s8_lz_w[5:0];
+    assign s8_shift_control_w = s7_right_r ? s7_right_shift_r : s8_lz_w[5:0];
     reg s8_sign_r;
     reg s8_zero_r;
     always @(posedge clk_i) begin
         s8_magnitude_r <= s8_magnitude_w;
         s8_exp_r <= s8_exp_w;
-        s8_right_r <= {8{s8_limit_w < 0}};
+        s8_right_r <= {8{s7_right_r}};
         s8_shift_r <= {8{s8_shift_control_w}};
         s8_zero_r <= !(|s8_magnitude_w);
         s8_sign_r <= !(|s8_magnitude_w)

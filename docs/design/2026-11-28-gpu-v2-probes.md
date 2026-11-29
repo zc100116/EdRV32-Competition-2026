@@ -159,3 +159,22 @@ E6结构为两级6输入归约，但自由映射实测XC7及generic LUT6均4L，
 复现`python3 tools/regress.py smoke|full --path verif/unit/gpu2_fp32 -j 1`及SFU对应路径（full用`gpu2_sfu/full`）；12/16拍II1、56/79/102/91拍II4和8拍乘积tap/10拍标量均按原TB逐拍检查，无变化；G2-07特殊值仍只作开发核对。
 风格、三个探针`--lint-only --timing -Wall +define+SIM_MODE`及PDS三类限制扫描均0告警；日志`build/gpc3/{style.log,pds.log,regress/}`；实现commit用`git log -1 --format=%H -- rtl/gpu2/edrv32_gpu2_fp32_scalar.v`定位，本节随实现提交。
 状态：Linux功能和资源验证完成，E6映射4L按续令提交供复测；XC7/LUT映射均是结构参考，不能代替PG2L200H-6的PDS时序结论。
+
+## GP-C4
+
+决策：E7新增56bit界限单热标记，以`base_exp_r[6]==-72-bit`直接译码；负limit标志/6bit右移量替代10bit limit寄存器。E8每位四输入合并幅值选择和标记，LZ直接供移位及指数，原幅值/零检测不带标记；不加拍、不改II/端口/原keep。
+DP第一级先分别归一a/b指数，再并行8bit双向差及27饱和，最后由原31bit大小比较选择；FF不变。
+条件：基线`1a0332887640bff50ba5f5fd27912dec6266853c`，Yosys0.70+219/默认ABC（XC7默认ABC9），generic LUT6及XC7为结构代理；本机每次Yosys加`flock /tmp/edrv32-sim.lock`、2GB上限，仿真全在sim-vm独立目录。
+复现：加载工具env后`bash -c 'ulimit -v 2097152; flock /tmp/edrv32-sim.lock python3 verif/unit/gpu2_fp32/measure_timing.py --baseline 1a0332887'`；脚本/网表/日志/summary在`build/gpc4/`，局部锥为`build/gpc4/cones.py`（按协调者要求不入库）。
+整标量（旧/limit相加后译码/直接译码）：LUT6=2173/2402/2411（+229/+238），FF=1086/1139/1139（均+53）；APM=2、DRM/LR=0，APM内部/对齐FF不含在表内且增量0。
+整标量XC7（L=普通LUT，C=CARRY4，M=MUXF）：E8=10L+1C/10L/10L；E7标记=无/3L+3C/2L+2C；E9=7L/10L/9L；E10均7L+10C。
+协调者认定未改E9的差异含全局自由映射影响，要求按同版本、同脚本、无keep/边界/映射约束的寄存输入输出局部锥选版，并完整保留整模块数字，最终交PDS。
+局部锥含E7标记/limit、E8幅值选择/LZ56/移位控制/指数及幅值/零寄存器；旧/首版/直接版LUT6=186/289/281（+103/+95），FF=217/270/270（+53）。
+局部锥E7整体=0L+3C/3L+3C/2L+2C，标记单独为无/3L+3C/2L+2C；E8→shift=8L+1C/7L/6L+2M，→exp=8L+3C/7L+3C/6L+3C+2M。
+选直接译码版：局部+95 LUT6超过原+80目标15，但满足协调者放宽的+100，+53FF≤64，标记2L≤5；E8去掉原串行进位段。首版局部+103不满足放宽目标；整模块直接版仍+238，未据局部结果宣称面积达标。
+每adder LUT6=540→557（+17≤30），FF=275→275；XC7→shift=5L+5C→6L+2C，普通级多1而串行进位少3，协调者接受待PDS；其他第一级寄存器最差均4L+3C，exp单独4L+3C→2L+3C。
+定向：每档156条DP样本覆盖两种大小关系、指数差0/26/27/28/254、次正规及相等尾数，并核对E1 shift/exp；59508条标量样本覆盖limit −130～130、lz 0～56、零、两方向及最小正规数舍入，比较原算法E8幅值/零/移位与E10逐位结果。
+Verilator5.051最终逐位通过：FP32 smoke=10157标量+2048向量、full=200157+100000，每档另含2850对齐与59508归一化样本；SFU smoke/full=768/448892请求，full=3119259发射预约；12/16拍II1、8拍积tap/10拍标量/4拍adder及56/79/102/91拍II4检查不变，G2-07特殊值仍为开发核对。
+回归：`python3 tools/regress.py smoke --path verif/unit/gpu2_fp32 -j 1`，full改为`full --path verif/unit/gpu2_fp32/full`，SFU替换对应目录；首次smoke冷编译超原60秒，按协调者要求只预编译后以原timeout通过，不改超时、不在本机跑full。
+风格（16文件）、三个探针`--lint-only --timing -Wall +define+SIM_MODE`及PDS单always写入/generate层次引用/generate局部数组切片三类扫描均0告警；仿真/检查日志归档于`build/gpc4/final-logs.tar.gz`，远端独立目录清理后只保留本机测量与日志。
+状态：按协调者局部锥裁决保留直接译码标量与并行DP差值，分别提交；PDS由协调者并入下一探针卡，本Task不单跑PDS。
