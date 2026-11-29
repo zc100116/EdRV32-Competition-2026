@@ -4,7 +4,7 @@
 |---|---|
 | 版本 / 日期 | v0.1 / 2026-11-27 |
 | 状态 | 草案；探针G-P01～P04已有PDS数据，G-P05并行度已由用户确认；G-M02a/G-M03a已派发；完整RTL尚未开始 |
-| 对应文档 | docs/spec/gpu-v2-spec.md、docs/testplan/gpu-v2-testplan.md v0.2 |
+| 对应文档 | docs/spec/gpu-v2-spec.md、docs/testplan/gpu-v2-testplan.md v0.3 |
 | 决策依据 | 用户批准进入规格阶段；GPU v2架构M-9最终推荐及M-8/M-6单元结论 |
 
 ## 1. 目标和完成标准
@@ -45,7 +45,7 @@
 
 | 编号 | 内容 | 执行者（角色/模型） | 依赖 | 验收标准 | 分支或任务卡初值 | 状态 |
 |---|---|---|---|---|---|---|
-| G-M01 | 冻结原生命令、状态包、全属性顶点/bin/目标格式与单元接口 | 协调者Claude，模型/驱动接口评审Codex Sol/medium | G-P05 | 逐字段编码可生成，64B一般q/双面完整性明确；索引表/段头流量更新；G2-02..06关闭到可实现版本 | task-gpu-v2-contracts | [~] 2026-11-29 协调者开始；先定顶点记录格式（G2-04），等用户确认 |
+| G-M01 | 冻结原生命令、状态包、全属性顶点/bin/目标格式与单元接口 | 协调者Claude，模型/驱动接口评审Codex Sol/medium | G-P05 | 逐字段编码可生成，64B一般q/双面完整性明确；索引表/段头流量更新；G2-02..06关闭到可实现版本 | task-gpu-v2-contracts | [~] 2026-11-29 协调者开始（docs/design/2026-11-29-gpu-v2-contracts.md）：用户已确认64 B主记录加按draw状态的32 B扩展（规格v0.3）；下一项是tile列表格式（G2-05），推荐直接存顶点地址，等用户确认 |
 | G-M02 | Python v2逐位模型：顶点/SFU/clip/source48与完整图元覆盖 | 模型Codex Sol/medium | G-M01 | VT04–11的逐位向量、M5/M6全部原语料与780恒等式；特殊值/负分母按定稿契约 | task-gpu-v2-model-geometry | [ ] |
 | G-M02a | G-M02中不依赖命令/顶点格式的部分：FP32、SFU、顶点指令执行、source48 setup/重定位、三角形覆盖；裁剪/投影/特殊值只比较候选 | 模型Codex Sol/medium | 规格已唯一确定的算法，不依赖G-M01 | selftest_geometry通过；M5/M6/M8语料零差异；docs/reports/2026-11-29-precision-gpu2-geometry.md | 共用gpu-dev，只改归属文件 | [~] task_e6c69d4e961d / ctx_12030af2b059（2026-11-29） |
 | G-M03 | Python v2逐位模型：cache语义、双纹理/env/fog/像素/目标/双槽 | 模型Codex Sol/medium | G-M02 | VT12–18定向期望、所有枚举/顺序、ReadPixels布局；模型自检通过 | task-gpu-v2-model-pixel | [ ] |
@@ -131,3 +131,4 @@ G-D04为可选功能待办，若用户决定本版关闭且不实施，协调者
 | 2026-11-27 | v0.1 | 初稿；顺序为PDS四小探针→Python/PC模型→单元RTL与独立验证→驱动/兼容层→整片/上板；所有Task为[ ]；登记G2/V2定稿时机 |
 | 2026-11-29 | v0.1 | G-P05按探针实测延迟重算吞吐并形成评审记录；从G-M02/M03中拆出不依赖格式的G-M02a/G-M03a提前派发，G-M02/M03剩余部分和全部RTL的依赖不变 |
 | 2026-11-29 | v0.1 | 用户确认14上下文/10在途，规格和验证方案升级到v0.2；G-M01开始 |
+| 2026-11-29 | v0.1 | 顶点记录大小已确认，规格和验证方案升级到v0.3；tile列表格式待确认 |
