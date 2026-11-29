@@ -34,7 +34,7 @@ class Directed(unittest.TestCase):
 
         def edge(window, tick):
             rows = original(window, tick)
-            retired.extend((tick, r) for r in rows if r.instruction.pc == pc)
+            retired.extend((tick, r) for r in rows if r.instruction.pc in (pc, pc + 4))
             return rows
 
         for width, latency in ((1, 2), (2, 2), (1, 3), (2, 3)):
@@ -44,6 +44,7 @@ class Directed(unittest.TestCase):
             with patch.object(CompletionWindow, 'edge', edge):
                 result = run(body, 'V3s', memory_system=MemorySystem(), issue_width=width,
                     division_cycles={8: latency - 1}, completion_addresses=[0] * 11,
+                    late_execute='alu_branch' if width == 2 else None, late_pair=width == 2,
                     perfect_frontend=True, perfect_prediction=True)
             self.assertGreater(result['hpm10'], 0)
             tick, record = retired[0]
@@ -51,6 +52,9 @@ class Directed(unittest.TestCase):
             self.assertEqual(record.async_tick, record.issue_tick + latency + 2)
             self.assertEqual(record.completion_tick, record.async_tick)
             self.assertEqual(tick, record.issue_tick + latency + 3)
+            consumer = retired[1][1]
+            self.assertGreaterEqual(consumer.issue_tick, record.completion_tick)
+            self.assertGreaterEqual(consumer.execution_tick, record.completion_tick + 1)
 
     def test_div_credit_and_ii(self):
         from memory_system import AsyncWritePort

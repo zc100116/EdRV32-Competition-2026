@@ -778,6 +778,9 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
         return any((address >> 2) % read_banks == bank for address in addresses)
 
     def schedule(instruction, lane, older=None, older_late=False):
+        # CPU2.3/5.3: DIV has no same-group RAW exception or late bypass.
+        if older and older.kind == 'div' and older.rd and older.rd in instruction.sources:
+            return False, False, False
         needs = []
         for source in instruction.sources:
             if older and older.rd and source == older.rd:
