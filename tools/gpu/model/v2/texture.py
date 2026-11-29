@@ -8,7 +8,7 @@ No texture object byte layout is defined here; RGB8/RGBA8 inputs are tuples.
 def decode(format, value):
     """Packed values name fields MSB first; base format remains caller state."""
     if format == 'A8':
-        return (255, 255, 255, value)
+        return (0, 0, 0, value)
     if format == 'L8':
         return (value, value, value, 255)
     if format == 'LA88':

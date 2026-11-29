@@ -9,6 +9,30 @@ from itertools import product
 from . import env, pixel, texture
 
 
+# ES 1.1.12 Table 3.14: input fields, packed input, expanded RGBA8.
+BASE_FORMATS = (
+    ('A8', (211,), lambda c: c[0], lambda c: (0, 0, 0, c[0])),
+    ('L8', (23,), lambda c: c[0], lambda c: (c[0], c[0], c[0], 255)),
+    ('LA88', (23, 211), lambda c: c[0] * 256 + c[1], lambda c: (c[0], c[0], c[0], c[1])),
+    ('RGB8', (23, 59, 137), lambda c: c, lambda c: (c[0], c[1], c[2], 255)),
+    ('RGBA8', (23, 59, 137, 211), lambda c: c, lambda c: (c[0], c[1], c[2], c[3])),
+)
+
+
+def test_base_formats():
+    count = 0
+    for name, fixed, packed, expanded in BASE_FORMATS:
+        for channel in range(len(fixed)):
+            for value in range(256):
+                channels = list(fixed)
+                channels[channel] = value
+                expected = expanded(channels)
+                actual = texture.decode(name, packed(channels))
+                assert actual == expected, (name, channels, expected, actual)
+                count += 1
+    return count
+
+
 def nearest(value):
     return (2 * value.numerator + value.denominator) // (2 * value.denominator)
 
@@ -41,7 +65,7 @@ def test_formats():
                 assert pixel.destination_rgba8(raw, 'RGB565') == expected
             count += 1
     for value in range(256):
-        assert texture.decode('A8', value) == (255, 255, 255, value)
+        assert texture.decode('A8', value) == (0, 0, 0, value)
         assert texture.decode('L8', value) == (value, value, value, 255)
         for name, length in (('RGB8', 3), ('RGBA8', 4)):
             for c in range(length):
@@ -263,7 +287,8 @@ def test_pixel():
 
 
 def main():
-    counts = {name: test() for name, test in (('formats', test_formats),
+    counts = {name: test() for name, test in (('base_formats', test_base_formats),
+              ('formats', test_formats),
               ('texture', test_texture), ('env', test_env), ('pixel', test_pixel))}
     print('PASS', counts)
 
