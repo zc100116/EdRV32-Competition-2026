@@ -1,0 +1,10 @@
+top: smoke_tb
+files: files.f
+defines: SIM_MODE
+parameters:
+software:
+timeout: 1200
+pass: PASS GPU textured triangle
+tier: full
+simulator: verilator
+runner: python3 verif/block/gpu2_cmdpix/run_smoke.py

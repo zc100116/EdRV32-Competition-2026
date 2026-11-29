@@ -1,11 +1,11 @@
 # GPU v2 命令/像素包 RTL
 
-- P包完成；真实三包纹理三角形冒烟待协调者通知，当前T顶层尚未交付。
+- P包与真实三包纹理三角形冒烟完成；G/T均使用已提交RTL，未修改对方文件。
 - 依据：gpu-v2-spec v0.33、冻结接口4.1–4.7；像素APM上限按协调者批准为32。
 - 提交：算术`8e10e46ad`、env单写点`687149b0a`、blend寄存`2baca224c`、回归列表`68bc6fa70`。
 - tile/RMW`d8210e462`、像素路径`9ae7acc4b`、探针`778724c47`、第三/四轮`63d8937e8`/`5b875edc6`。
 - 控制/寄存器/仲裁`95b1d0686`、五读源`253c03a55`、目标DMA`a1e43c8e8`、后端`98adf56b7`。
-- 整P包/模型比较`04f92067e`、GPU顶层/正式文件列表`89c763f29`；P探针`214bb27f5`、入口修复`12582c2f6`、env/capture`2f57b8de5`；本提交清命令侧余项。
+- 整P包/模型比较`04f92067e`、GPU顶层/正式文件列表`89c763f29`；P探针`214bb27f5`、入口修复`12582c2f6`、env/capture`2f57b8de5`、命令余项`76f20942c`、通用keep`65859ebe5`；本提交集成冒烟。
 
 ## 单元结构、接口与Yosys参考
 
@@ -74,7 +74,7 @@
 - `python3 verif/block/gpu2_cmdpix/check.py`：本轮P默认/全格式及顶层lint -Wall 0告警、SCC=0；25文件风格0告警；`check_margin.log`。
 - 通用keep检查：`resources.py pix_color cmd_control`及`check_lanes.py`确认141位/lane无合并、跨lane路径0；本轮见resources_keep/check_keep.log。
 
-## 未做项
+## 真实三包冒烟与未做项
 
-- 真实三包带纹理三角形冒烟尚待T顶层和协调者通知；目前顶层只做冻结端口替身lint，整帧系统验证由独立worker执行。
-- 本轮新PPA待整GPU集成后合测，不另发卡；已捕获DOLQ→base_input是FF→FF路径，偏置重定时缩短后续组合，未增加RAM/像素流水级。
+- `python3 verif/block/gpu2_cmdpix/run_smoke.py`：已提交RTL 5d85a5f32，32×32/单三角形/2×2 RGBA纹理，120像素/3色，5120B目标+256B几何/bin、88寄存器/64PERF/4IRQ均PASS；帧8926拍、列表8929拍、最后目标B8921拍。
+- MAX_TEXTURE_SIZE/TEXTURE_CACHE_KIB逐层连通已核对，真实顶层-Wall 0警告；静态排程LOAD color首context等待12；CAPS按16/16为0x20；日志build/grp/gpu_smoke{,_run}.log。新PPA与整帧系统验证待协调者/独立worker，不另发卡。
