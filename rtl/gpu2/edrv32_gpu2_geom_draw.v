@@ -1163,6 +1163,7 @@ module edrv32_gpu2_geom_draw (
         .req_valid_i(backend_state_r == S_BBOX),
         .req_ready_o(bbox_ready_w),
         .req_size_i(size_r),
+        .req_point_smooth_i(geometry_r[12][17]),
         .req_x0_i(triangle_x_r[0]),
         .req_y0_i(triangle_y_r[0]),
         .req_x1_i(triangle_x_r[1]),

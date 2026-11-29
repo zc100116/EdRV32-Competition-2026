@@ -174,6 +174,7 @@ module tb;
     reg bbox_valid = 0;
     wire bbox_ready;
     reg [1:0] size;
+    reg point_smooth;
     reg signed [31:0] x0, y0, x1, y1, x2, y2;
     reg [11:0] width, height, sx, sy, sw, sh;
     reg scissor;
@@ -187,6 +188,7 @@ module tb;
         .req_valid_i(bbox_valid),
         .req_ready_o(bbox_ready),
         .req_size_i(size),
+        .req_point_smooth_i(point_smooth),
         .req_x0_i(x0),
         .req_y0_i(y0),
         .req_x1_i(x1),
@@ -338,10 +340,11 @@ module tb;
         if (stream == 0) $fatal(1, "cannot open bbox vectors");
         count = 0;
         while (!$feof(stream)) begin
-            scan = $fscanf(stream, "%h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h\n",
-                           size, x0, y0, x1, y1, x2, y2, width, height, scissor, sx, sy, sw, sh,
+            scan = $fscanf(stream, "%h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h\n",
+                           size, point_smooth, x0, y0, x1, y1, x2, y2,
+                           width, height, scissor, sx, sy, sw, sh,
                            expected_empty, ex0, ey0, ex1, ey1);
-            if (scan != 19) $fatal(1, "bad bbox vector");
+            if (scan != 20) $fatal(1, "bad bbox vector");
             bbox_valid = 1;
             do @(posedge clk); while (!bbox_ready);
             @(negedge clk);

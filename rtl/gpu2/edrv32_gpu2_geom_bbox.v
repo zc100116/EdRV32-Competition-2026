@@ -9,6 +9,7 @@ module edrv32_gpu2_geom_bbox (
     input wire req_valid_i,
     output wire req_ready_o,
     input wire [1:0] req_size_i,
+    input wire req_point_smooth_i,
     input wire signed [31:0] req_x0_i,
     input wire signed [31:0] req_y0_i,
     input wire signed [31:0] req_x1_i,
@@ -58,11 +59,13 @@ module edrv32_gpu2_geom_bbox (
     reg signed [31:0] s1_x2_r;
     reg signed [31:0] s1_y2_r;
     reg [1:0] s1_size_r;
+    reg s1_smooth_point_r;
     reg signed [32:0] s2_min_x_r;
     reg signed [32:0] s2_max_x_r;
     reg signed [32:0] s2_min_y_r;
     reg signed [32:0] s2_max_y_r;
     reg s2_point_r;
+    reg s2_expand_r;
     reg signed [32:0] s3_min_x_r;
     reg signed [32:0] s3_max_x_r;
     reg signed [32:0] s3_min_y_r;
@@ -96,6 +99,7 @@ module edrv32_gpu2_geom_bbox (
             s1_x2_r <= req_x2_i;
             s1_y2_r <= req_y2_i;
             s1_size_r <= req_size_i;
+            s1_smooth_point_r <= req_point_smooth_i;
             limit_min_x_r <= scissor_enable_i ? $signed({21'b0, scissor_x_i}) : 33'sd0;
             limit_min_y_r <= scissor_enable_i ? $signed({21'b0, scissor_y_i}) : 33'sd0;
             limit_max_x_r <= scissor_enable_i && scissor_max_x_w < target_max_x_w
@@ -112,14 +116,20 @@ module edrv32_gpu2_geom_bbox (
                 ? {s1_y2_r[31], s1_y2_r} : {s1_min_y_r[31], s1_min_y_r};
             s2_max_y_r <= s1_size_r == 2'd3 && s1_y2_r > s1_max_y_r
                 ? {s1_y2_r[31], s1_y2_r} : {s1_max_y_r[31], s1_max_y_r};
-            s2_point_r <= s1_size_r == 2'd1;
+            s2_point_r <= s1_size_r == 2'd1 && !s1_smooth_point_r;
+            s2_expand_r <= s1_size_r == 2'd2
+                || (s1_size_r == 2'd1 && s1_smooth_point_r);
         end
         if (valid_r[1]) begin
             // ceil((min-8)/16) == floor((min+7)/16), including negative input.
-            s3_min_x_r <= (s2_min_x_r + (s2_point_r ? 33'sd0 : 33'sd7)) >>> 4;
-            s3_min_y_r <= (s2_min_y_r + (s2_point_r ? 33'sd0 : 33'sd7)) >>> 4;
-            s3_max_x_r <= (s2_max_x_r - (s2_point_r ? 33'sd0 : 33'sd8)) >>> 4;
-            s3_max_y_r <= (s2_max_y_r - (s2_point_r ? 33'sd0 : 33'sd8)) >>> 4;
+            s3_min_x_r <= (s2_min_x_r
+                + (s2_point_r ? 33'sd0 : s2_expand_r ? -33'sd9 : 33'sd7)) >>> 4;
+            s3_min_y_r <= (s2_min_y_r
+                + (s2_point_r ? 33'sd0 : s2_expand_r ? -33'sd9 : 33'sd7)) >>> 4;
+            s3_max_x_r <= (s2_max_x_r
+                + (s2_point_r ? 33'sd0 : s2_expand_r ? 33'sd8 : -33'sd8)) >>> 4;
+            s3_max_y_r <= (s2_max_y_r
+                + (s2_point_r ? 33'sd0 : s2_expand_r ? 33'sd8 : -33'sd8)) >>> 4;
         end
         if (valid_r[2]) begin
             s4_min_x_r <= s3_min_x_r > limit_min_x_r ? s3_min_x_r : limit_min_x_r;

@@ -109,18 +109,22 @@ with (OUT / 'project.txt').open('w') as stream:
 with (OUT / 'bbox.txt').open('w') as stream:
     for index in range(512):
         size = index % 3 + 1
+        point_smooth = (index // 3) & 1
         xy = [(rng.randrange(-2048, 24000), rng.randrange(-2048, 16000)) for _ in range(3)]
         if index < 32:
             xy = [(index * 16 - 9, index * 16 + 7)] * 3
+        elif index < 64:
+            xy = [(64 * 16 + (index % 3 - 1) * 4, 64 * 16 - 4)] * 3
         width, height = 1280, 720
         sx, sy, sw, sh = rng.randrange(1280), rng.randrange(720), rng.randrange(1281), 360
         enabled = index & 1
         xs, ys = zip(*xy[:size])
-        if size == 1:
+        if size == 1 and not point_smooth:
             bounds = (xs[0] // 16, ys[0] // 16, xs[0] // 16, ys[0] // 16)
         else:
-            bounds = (-((8 - min(xs)) // 16), -((8 - min(ys)) // 16),
-                      (max(xs) - 8) // 16, (max(ys) - 8) // 16)
+            expand = 16 if size < 3 else 0
+            bounds = (-((8 - min(xs) + expand) // 16), -((8 - min(ys) + expand) // 16),
+                      (max(xs) + expand - 8) // 16, (max(ys) + expand - 8) // 16)
         class Binner:
             columns = 20
         class Frame:
@@ -131,7 +135,7 @@ with (OUT / 'bbox.txt').open('w') as stream:
         result = ((min(t % 20 for t in tiles), min(t // 20 for t in tiles),
                    max(t % 20 for t in tiles), max(t // 20 for t in tiles))
                   if tiles else (0, 0, 0, 0))
-        line(stream, [size, *(c & 0xffffffff for pair in xy for c in pair),
+        line(stream, [size, point_smooth, *(c & 0xffffffff for pair in xy for c in pair),
                       width, height, enabled, sx, sy, sw, sh, int(not tiles), *result])
 
 files = expand_files(ROOT / 'verif/unit/gpu2_geom_datapath/files.f')

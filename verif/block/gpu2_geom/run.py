@@ -339,6 +339,20 @@ state(points)
 draw(4, len(points), action=7)
 end(1)
 
+# Width-one point/line bounds on both sides of the 64-pixel tile boundary.
+# w12[17] is the v0.35 geometry copy of pixel w0[1]. All pixel packets here
+# have unique addresses, so later STATE writes cannot alter earlier draws.
+begin(0)
+boundary = [(.265625 - .00390625, .359375 + .00390625, 0, 1),
+            (.265625 + .00390625, .359375 - .00390625, 0, 1)]
+for mode, (kind, smooth) in enumerate(((0, False), (0, True), (1, False), (1, True))):
+    pixel = 0x1b100 + mode * 128
+    ddr.write(pixel, struct.pack('<32I', *((int(smooth) << (1 if kind == 0 else 2),)
+                                        + (0,) * 31)))
+    state(boundary, flags=(1 << 17) if kind == 0 and smooth else 0, pixel=pixel)
+    draw(kind, len(boundary))
+end(0)
+
 # Input pages include only command payloads; model writes are overwritten by the scoreboard.
 with (OUT / 'input.hex').open('w') as stream:
     for page, data in sorted(ddr.pages.items()):
