@@ -4,7 +4,7 @@
 |---|---|
 | 版本 / 日期 | v0.1 / 2026-11-27 |
 | 状态 | 草案；探针G-P01～P04已有PDS数据，G-P05并行度已由用户确认；G-M02a/G-M03a已派发；完整RTL尚未开始 |
-| 对应文档 | docs/spec/gpu-v2-spec.md、docs/testplan/gpu-v2-testplan.md v0.4 |
+| 对应文档 | docs/spec/gpu-v2-spec.md、docs/testplan/gpu-v2-testplan.md v0.5 |
 | 决策依据 | 用户批准进入规格阶段；GPU v2架构M-9最终推荐及M-8/M-6单元结论 |
 
 ## 1. 目标和完成标准
@@ -47,7 +47,7 @@
 |---|---|---|---|---|---|---|
 | G-M01 | 冻结原生命令、状态包、全属性顶点/bin/目标格式与单元接口 | 协调者Claude，模型/驱动接口评审Codex Sol/medium | G-P05 | 逐字段编码可生成，一般q/双面完整性明确；列表流量更新；G2-02..06关闭到可实现版本 | task-gpu-v2-contracts | [~] 2026-11-29 协调者开始（docs/design/2026-11-29-gpu-v2-contracts.md）：用户已确认64 B主记录加按draw状态的32 B扩展（规格v0.3）；tile列表直接存顶点地址，顶点布局同时确定（规格v0.4）；尾块缓冲和cache组织仍待逐拍核对，下一项是命令、状态包和寄存器（G2-03） |
 | G-M02 | Python v2逐位模型：顶点/SFU/clip/source48与完整图元覆盖 | 模型Codex Sol/medium | G-M01 | VT04–11的逐位向量、M5/M6全部原语料与780恒等式；特殊值/负分母按定稿契约 | task-gpu-v2-model-geometry | [ ] |
-| G-M02a | G-M02中不依赖命令/顶点格式的部分：FP32、SFU、顶点指令执行、source48 setup/重定位、三角形覆盖；裁剪/投影/特殊值只比较候选 | 模型Codex Sol/medium | 规格已唯一确定的算法，不依赖G-M01 | selftest_geometry通过；M5/M6/M8语料零差异；docs/reports/2026-11-29-precision-gpu2-geometry.md | 共用gpu-dev，只改归属文件 | [~] 模型和报告已提交（dd68c62aa，ctx_12030af2b059 已释放），自检零差异；评审发现规格2.6把0的指数也算进公共指数，属性含0时插值错误（docs/debug/2026-11-29-gpu2-setup-zero-exponent.md）。修法已用随机用例验证，等用户确认规格后改模型并补独立精度测试 |
+| G-M02a | G-M02中不依赖命令/顶点格式的部分：FP32、SFU、顶点指令执行、source48 setup/重定位、三角形覆盖；裁剪/投影/特殊值只比较候选 | 模型Codex Sol/medium | 规格已唯一确定的算法，不依赖G-M01 | selftest_geometry通过；M5/M6/M8语料零差异；docs/reports/2026-11-29-precision-gpu2-geometry.md | 共用gpu-dev，只改归属文件 | [~] 模型和报告已提交（dd68c62aa，ctx_12030af2b059 已释放），自检零差异；评审发现规格2.6把0的指数也算进公共指数，属性含0时插值错误（docs/debug/2026-11-29-gpu2-setup-zero-exponent.md）。用户2026-11-29确认规格v0.5；G-M02b修正模型并补独立精度测试：task_f66e77e55cb4 / ctx_d66852545caf |
 | G-M03 | Python v2逐位模型：cache语义、双纹理/env/fog/像素/目标/双槽 | 模型Codex Sol/medium | G-M02 | VT12–18定向期望、所有枚举/顺序、ReadPixels布局；模型自检通过 | task-gpu-v2-model-pixel | [ ] |
 | G-M03a | G-M03中不依赖目标记录格式的部分：纹理解码/寻址/过滤、像素测试/logic/mask、已确定的env；其余env/雾/blend/量化只比较候选 | 模型Codex Sol/medium | 规格已唯一确定的算法，不依赖G-M01、G-M02 | selftest_pixel通过；docs/reports/2026-11-29-precision-gpu2-pixel.md | 共用gpu-dev，只改归属文件 | [~] 模型和报告已提交（cce617f3d、882355b72，ctx_f39de4466ec5 已释放），自检通过。协调者对照 ES 1.1.12 核对了纹理过滤、mip 选级、env 以及 alpha/模板/深度/混合条款，发现规格 2.8 的 A8 展开 (1,1,1,A) 与表 3.14 的 (0,0,0,A) 不符，只影响 COMBINE，等用户确认后改规格和模型；G2-10/G2-11 的舍入选择等用户决定 |
 | G-M04 | PC C模拟器升级v2，接统一格式/命令与API fixture回放 | 模拟器Codex Sol/medium | G-M03 | 同命令/DDR输入与Python最终目标/读回逐位一致；C11 -Wall -Wextra -Werror；旧入口不被误当v2 | task-gpu-v2-emu | [ ] |
@@ -133,3 +133,4 @@ G-D04为可选功能待办，若用户决定本版关闭且不实施，协调者
 | 2026-11-29 | v0.1 | 用户确认14上下文/10在途，规格和验证方案升级到v0.2；G-M01开始 |
 | 2026-11-29 | v0.1 | 顶点记录大小已确认，规格和验证方案升级到v0.3；tile列表格式待确认 |
 | 2026-11-29 | v0.1 | tile列表和顶点布局已确认，规格和验证方案升级到v0.4；开始整理G2-03 |
+| 2026-11-29 | v0.1 | 用户确认setup零值规则，规格和验证方案升级到v0.5；派发G-M02b |
