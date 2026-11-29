@@ -24,20 +24,15 @@ file mkdir $edrv32_project_dir
 cd $edrv32_project_dir
 set edrv32_repo [file normalize ../../EdRV32-Competition-2026]
 file mkdir reports
-set edrv32_stage_log [open reports/stages.tsv w]
-puts $edrv32_stage_log "stage\tstart_utc\telapsed_seconds"
 
+# PDS 2022.2-SP6.1 Tcl has no [clock] command (card 115 run 1). Stage markers
+# carry no time; the Windows wrapper timestamps every output line, and stage
+# durations are taken from the BEGIN/END marker timestamps.
 proc edrv32_stage {name commands} {
-    global edrv32_stage_log
-    set start [clock milliseconds]
-    set stamp [clock format [clock seconds] -gmt 1 -format {%Y-%m-%dT%H:%M:%SZ}]
-    puts "EDRV32_STAGE BEGIN $name $stamp"
+    puts "EDRV32_STAGE BEGIN $name"
     flush stdout
     uplevel 1 $commands
-    set seconds [expr {([clock milliseconds] - $start) / 1000.0}]
-    puts $edrv32_stage_log "$name\t$stamp\t$seconds"
-    flush $edrv32_stage_log
-    puts "EDRV32_STAGE END $name [clock format [clock seconds] -gmt 1 -format {%Y-%m-%dT%H:%M:%SZ}] elapsed_s=$seconds"
+    puts "EDRV32_STAGE END $name"
     flush stdout
 }
 
@@ -111,5 +106,4 @@ edrv32_stage report_timing {
     # nor an unverified parser is substituted; missing fields stay "未取得".
 }
 save_project
-close $edrv32_stage_log
 puts "edrv32: probe $edrv32_probe completed through timing; native reports in $edrv32_project_dir"

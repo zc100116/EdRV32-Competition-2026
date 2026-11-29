@@ -36,7 +36,7 @@ W1 共 11 种、W2 共 12 种，清单和几何见 `docs/reports/2026-11-29-timi
 |---|---|
 | 1 | `git fetch`，检出本卡提交并建分支（见第 2 节），记录 HEAD |
 | 2 | 按第 4 节准备 IP |
-| 3 | 在 `G:\orca\EdRV32-FPGA\cpu2_core1` 写本地驱动 `run_core1.tcl`（设置 `edrv32_probe 1`、`edrv32_project_dir`、`edrv32_ip_dir`，再 `source` 仓库里的 `flow_probe_cpu2_core.tcl`），执行 `pds_shell.exe -file run_core1.tcl -work_dir G:/orca/EdRV32-FPGA/cpu2_core1 -project_name cpu2_core1`，输出重定向到 `run_core1.log`。后台运行，**每 5～10 分钟看一次日志尾部**的 `EDRV32_STAGE BEGIN/END` 标记和错误，不要中途重启 |
+| 3 | 在 `G:\orca\EdRV32-FPGA\cpu2_core1` 写本地驱动 `run_core1.tcl`（设置 `edrv32_probe 1`、`edrv32_project_dir`、`edrv32_ip_dir`，再 `source` 仓库里的 `flow_probe_cpu2_core.tcl`），执行 `pds_shell.exe -file run_core1.tcl -work_dir G:/orca/EdRV32-FPGA/cpu2_core1 -project_name cpu2_core1`，在 PowerShell 中给每行输出加时间戳后写入 `run_core1.log`（例如 `& pds_shell.exe ... 2>&1 | ForEach-Object { "$(Get-Date -Format o) $_" } | Out-File -Encoding utf8 run_core1.log`；PDS 的 Tcl 没有 `clock` 命令，阶段标记本身不带时间）。后台运行，**每 5～10 分钟看一次日志尾部**的 `EDRV32_STAGE BEGIN/END` 标记和错误，不要中途重启 |
 | 4 | 任一阶段报错：停下，把错误原文和所在阶段发给协调者，不要改 RTL、约束或脚本后自行重跑 |
 | 5 | 工程 1 完成后，同样跑工程 2（不要两个同时跑，避免占满内存） |
 | 6 | 从各工程的原生报告中整理第 6 节的产物；找不到的字段写"未取得"，不要推算 |
@@ -51,7 +51,7 @@ W1 共 11 种、W2 共 12 种，清单和几何见 `docs/reports/2026-11-29-timi
 - `hold_top20.txt`：最差 20 条 hold 路径；
 - `resource_summary.txt`：LUT、FF、DRM、APM、分布式 RAM、IO 的使用数和百分比；`resource_hier.txt`：按模块层次的资源（PDS 能给出时）；
 - `clm.txt`：CLM 占用（CLMA/CLMS）和控制集数量（详细 map 报告原文）；
-- `stages.tsv`：各阶段用时（流程脚本生成）；`run.log`：pds_shell 日志的首尾各 200 行和全部 Error/Critical Warning 行；
+- `stages.tsv`：各阶段用时（由日志中 `EDRV32_STAGE BEGIN/END` 行的时间戳计算）；`run.log`：pds_shell 日志的首尾各 200 行和全部 Error/Critical Warning 行；
 - 原生报告的完整文件只写 Windows 本地路径，不提交。
 
 ## 7. 通过判据
