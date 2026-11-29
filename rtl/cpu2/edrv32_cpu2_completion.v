@@ -216,11 +216,16 @@ module edrv32_cpu2_completion #(
     wire [1:0] async_select_w = async_select_pair_w ?
         (async_first_w ? 2'd0 : 2'd1) : 2'd2;
     wire async_write_valid_w = |async_valid_w;
-    wire [T-1:0] async_write_tag_w = async_tag_w[async_select_w];
-    wire [T-1:0] async_write_age_w = async_select_pair_w ? async_pair_age_w : async_age_w[2];
-    wire [B-1:0] async_write_data_w = async_select_w == 0 ? lsu_async_complete_data_i :
+    wire [T-1:0] async_write_tag_w = FPU_FORMAT == "NONE" ?
+        (async_first_w ? async_tag_w[0] : async_tag_w[1]) : async_tag_w[async_select_w];
+    wire [T-1:0] async_write_age_w = FPU_FORMAT == "NONE" ? async_pair_age_w :
+        async_select_pair_w ? async_pair_age_w : async_age_w[2];
+    wire [B-1:0] async_write_data_w = FPU_FORMAT == "NONE" ?
+        (async_first_w ? lsu_async_complete_data_i : div_complete_data_i) :
+        async_select_w == 0 ? lsu_async_complete_data_i :
         async_select_w == 1 ? div_complete_data_i : fp_resp_data_i;
-    wire [4:0] async_write_flags_w = async_select_w == 2 ? fp_resp_flags_i : 5'd0;
+    wire [4:0] async_write_flags_w = FPU_FORMAT == "NONE" ? 5'd0 :
+        async_select_w == 2 ? fp_resp_flags_i : 5'd0;
     wire async_write_exception_w = async_select_w == 0 && lsu_async_complete_exception_i;
     wire [3:0] async_write_cause_w = lsu_async_complete_cause_i;
     wire [31:0] async_write_tval_w = lsu_async_complete_tval_i;
