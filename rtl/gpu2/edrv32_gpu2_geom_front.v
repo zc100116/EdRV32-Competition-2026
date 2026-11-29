@@ -100,7 +100,7 @@ module edrv32_gpu2_geom_front (
     reg [1:0] vertex_r;
     reg [1:0] primitive_size_r;
     reg [1:0] provoking_r;
-    reg [31:0] position0_r;
+    reg [31:0] input_location_r;
     reg [31:0] position1_r;
     reg [31:0] position2_r;
     reg [5:0] slot0_r;
@@ -139,7 +139,8 @@ module edrv32_gpu2_geom_front (
     wire [31:0] assembler_position0_w;
     wire [31:0] assembler_position1_w;
     wire [31:0] assembler_position2_w;
-    wire [31:0] position_w;
+    wire [31:0] next_position_w;
+    wire [31:0] next_input_location_w;
     wire [31:0] element_address_w;
     wire index_line_w;
     wire index_ready_w;
@@ -164,9 +165,13 @@ module edrv32_gpu2_geom_front (
     wire eligible_burst_w;
     wire [24:0] primitive_word_w;
     assign unit_rst_n_w = rst_n_i && !gpu_stop_i;
-    assign position_w = vertex_r == 0 ? position0_r
-        : vertex_r == 1 ? position1_r : position2_r;
-    assign element_address_w = index_base_r + (position_w << 1);
+    // Reuse the former first-position FF for the resolved current index/address.
+    // PRIMITIVE supplies vertex0 directly; NEXT prepares vertex1/2 before INDEX.
+    assign next_position_w = state_r == S_PRIMITIVE ? assembler_position0_w
+        : vertex_r == 0 ? position1_r : position2_r;
+    assign next_input_location_w = indexed_r ? index_base_r + (next_position_w << 1)
+        : first_r + next_position_w;
+    assign element_address_w = input_location_r;
     assign index_line_w = index_buffer_valid_r
         && index_buffer_address_r == element_address_w[31:5];
     assign allocate_ready_o = state_r == S_ALLOCATE && !saved_wait_r && !gpu_stop_i;
@@ -364,7 +369,6 @@ module edrv32_gpu2_geom_front (
                             saved_r <= 3'b0;
                             primitive_size_r <= assembler_size_w;
                             provoking_r <= assembler_provoking_w;
-                            position0_r <= assembler_position0_w;
                             position1_r <= assembler_position1_w;
                             position2_r <= assembler_position2_w;
                             state_r <= S_INDEX;
@@ -378,7 +382,7 @@ module edrv32_gpu2_geom_front (
                         if (!indexed_r || index_line_w) begin
                             input_index_r <= indexed_r ? {16'b0,
                                 buffer_r[{element_address_w[4:1], 4'b0} +: 16]}
-                                : first_r + position_w;
+                                : input_location_r;
                             state_r <= S_LOOKUP;
                         end else state_r <= S_INDEX_AR;
                     end
@@ -519,6 +523,8 @@ module edrv32_gpu2_geom_front (
         end
     end
     always @(posedge clk_i) begin
+        if ((state_r == S_PRIMITIVE && assembler_valid_w) || state_r == S_NEXT)
+            input_location_r <= next_input_location_w;
         if (receive_w) buffer_r <= grd_rdata_i;
         if (save_read_valid_o && save_read_ready_i) saved_data_r <= save_read_data_i;
     end
