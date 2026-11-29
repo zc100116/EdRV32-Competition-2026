@@ -84,6 +84,7 @@ module edrv32_gpu2_geom_draw (
     localparam B_SLOW_WAIT = 6'd6;
     localparam B_QNEXT = 6'd7;
     localparam B_WAIT_DONE = 6'd8;
+    localparam B_QCLASS = 6'd10;
     localparam S_COPY_READ = 6'd34;
     localparam S_COPY_WRITE = 6'd35;
     localparam S_CLIP_START = 6'd36;
@@ -133,6 +134,7 @@ module edrv32_gpu2_geom_draw (
     reg [5:0] slot0_r;
     reg [5:0] slot1_r;
     reg [5:0] slot2_r;
+    reg [2:0] metadata_ready_r;
     reg [2:0] saved_r;
     reg [1:0] emit_vertex_r;
     reg all_inside_r;
@@ -168,6 +170,10 @@ module edrv32_gpu2_geom_draw (
     wire [1:0] attribute_busy_w;
     reg [17:0] vertex_batch_w;
     reg [17:0] backend_batch_w;
+    reg [5:0] vertex_batch_r;
+    reg [17:0] backend_batch_r;
+    wire [1:0] vertex_capture_pointer_w;
+    wire [1:0] backend_capture_pointer_w;
     wire front_allocate_ready_w;
     wire front_allocate_valid_w;
     wire front_allocate_w;
@@ -315,7 +321,7 @@ module edrv32_gpu2_geom_draw (
     wire backend_retire_w;
     wire [5:0] primitive_slot_w;
     wire primitive_saved_w;
-    wire [5:0] slot_distance_w;
+    wire [5:0] primitive_delta_w;
     wire primitive_metadata_ready_w;
     wire backend_cache_request_w;
     wire backend_cache_grant_w;
@@ -375,7 +381,7 @@ module edrv32_gpu2_geom_draw (
     assign front_start_w = state_r == G_SCAN_CAPTURE && scan_data_w[4:0] == 0;
     always @(*) begin
         vertex_batch_w = batch_words_w[0 +: 18];
-        case (vertex_pointer_r)
+        case (vertex_capture_pointer_w)
             2'd0: vertex_batch_w = batch_words_w[0 +: 18];
             2'd1: vertex_batch_w = batch_words_w[18 +: 18];
             2'd2: vertex_batch_w = batch_words_w[36 +: 18];
@@ -384,7 +390,7 @@ module edrv32_gpu2_geom_draw (
     end
     always @(*) begin
         backend_batch_w = batch_words_w[0 +: 18];
-        case (backend_pointer_r)
+        case (backend_capture_pointer_w)
             2'd0: backend_batch_w = batch_words_w[0 +: 18];
             2'd1: backend_batch_w = batch_words_w[18 +: 18];
             2'd2: backend_batch_w = batch_words_w[36 +: 18];
@@ -395,16 +401,20 @@ module edrv32_gpu2_geom_draw (
         && !attribute_busy_w[front_bank_r] && !gpu_stop_i;
     assign front_allocate_w = front_allocate_valid_w && front_allocate_ready_w;
     assign front_seal_w = front_seal_valid_w && state_r == G_RUN;
+    assign vertex_capture_pointer_w = vertex_retire_w
+        ? (vertex_pointer_r == 2'd2 ? 2'd0 : vertex_pointer_r + 2'd1) : vertex_pointer_r;
+    assign backend_capture_pointer_w = backend_retire_w
+        ? (backend_pointer_r == 2'd2 ? 2'd0 : backend_pointer_r + 2'd1) : backend_pointer_r;
     assign vertex_skip_w = state_r == G_RUN && batch_sealed_w[vertex_pointer_r]
-        && !batch_complete_w[vertex_pointer_r] && !vertex_running_r && vertex_batch_w[4:0] == 0;
+        && !batch_complete_w[vertex_pointer_r] && !vertex_running_r && vertex_batch_r[4:0] == 0;
     assign vertex_start_valid_w = state_r == G_RUN && batch_sealed_w[vertex_pointer_r]
-        && !batch_complete_w[vertex_pointer_r] && !vertex_running_r && vertex_batch_w[4:0] != 0;
+        && !batch_complete_w[vertex_pointer_r] && !vertex_running_r && vertex_batch_r[4:0] != 0;
     assign vertex_launch_w = vertex_start_valid_w && vertex_start_ready_w;
     assign vertex_retire_w = vertex_skip_w || (vertex_running_r && vertex_done_w);
-    assign attribute_context_w = {1'b0, vertex_attr_context_w} < vertex_batch_w[4:0]
+    assign attribute_context_w = {1'b0, vertex_attr_context_w} < vertex_batch_r[4:0]
         ? vertex_attr_context_w : 4'd0;
     assign vertex_store_w = vertex_store_valid_w
-        && {1'b0, vertex_store_context_w} < vertex_batch_w[4:0];
+        && {1'b0, vertex_store_context_w} < vertex_batch_r[4:0];
     assign vertex_store_slot_w = map_data_w[5:0];
     assign post_original_start_w = state_r == G_RUN && batch_complete_w[backend_pointer_r]
         && batch_live_w[backend_pointer_r] && !backend_running_r;
@@ -416,13 +426,13 @@ module edrv32_gpu2_geom_draw (
         backend_retire_w && backend_pointer_r == 2'd0};
     assign saved_consumed_w = backend_state_r == B_QNEXT && saved_r != 0;
     assign quiet_o = front_quiet_w && write_quiet_w;
-    assign primitive_slot_w = emit_vertex_r == 0 ? slot0_r
+    // Queue capture stores distance within the FIFO batch. Classification then
+    // ends at three ready FF; no subtract/compare chain reaches cache arbitration.
+    assign primitive_delta_w = emit_vertex_r == 0 ? slot0_r
         : emit_vertex_r == 1 ? slot1_r : slot2_r;
+    assign primitive_slot_w = backend_batch_r[17:12] + primitive_delta_w;
     assign primitive_saved_w = saved_r[emit_vertex_r];
-    assign slot_distance_w = primitive_slot_w - backend_batch_w[17:12];
-    assign primitive_metadata_ready_w = primitive_saved_w
-        || {1'b0, slot_distance_w} >= {2'b0, backend_batch_w[4:0]}
-        || {1'b0, slot_distance_w} < {2'b0, original_committed_r};
+    assign primitive_metadata_ready_w = metadata_ready_r[emit_vertex_r];
     assign backend_queue_read_w = backend_state_r == B_QREAD;
     assign backend_queue_addr_w = 9'h130 + {2'b0, backend_pointer_r, primitive_r[4:0]};
     assign backend_cache_request_w = (backend_state_r == B_META
@@ -496,7 +506,7 @@ module edrv32_gpu2_geom_draw (
         if (post_read_valid_w) stage_read_addr_w = post_read_addr_w;
         if (backend_queue_read_w) stage_read_addr_w = backend_queue_addr_w;
         if (vertex_attr_request_w)
-            stage_read_addr_w = {1'b0, vertex_batch_w[11],
+            stage_read_addr_w = {1'b0, vertex_batch_r[5],
                 attribute_context_w, vertex_attr_index_w};
         cache_read_addr_w = {front_save_slot_w, front_save_field_w};
         if (post_raw_valid_w && !post_source_clip_w)
@@ -653,7 +663,7 @@ module edrv32_gpu2_geom_draw (
                 else if (gpu_stop_i) busy_r <= 1'b0;
                 else begin
                     if (front_allocate_w && front_bank_r == BANK) busy_r <= 1'b1;
-                    if (vertex_retire_w && vertex_batch_w[11] == BANK) busy_r <= 1'b0;
+                    if (vertex_retire_w && vertex_batch_r[5] == BANK) busy_r <= 1'b0;
                 end
             end
         end
@@ -729,7 +739,7 @@ module edrv32_gpu2_geom_draw (
         .wr_en_i(front_map_write_w),
         .wr_addr_i(front_map_address_w),
         .wr_data_i({10'b0, front_map_slot_w}),
-        .rd_addr_i({vertex_batch_w[11], vertex_store_context_w}),
+        .rd_addr_i({vertex_batch_r[5], vertex_store_context_w}),
         .rd_data_o(map_data_w)
     );
     wire [143:0] stage_full_w;
@@ -828,8 +838,8 @@ module edrv32_gpu2_geom_draw (
         .rst_n_i(unit_rst_n_w),
         .start_i(post_start_w),
         .ready_o(post_ready_w),
-        .count_i(backend_state_r == B_SLOW_START ? 5'd1 : backend_batch_w[4:0]),
-        .first_slot_i(backend_state_r == B_SLOW_START ? 6'b0 : backend_batch_w[17:12]),
+        .count_i(backend_state_r == B_SLOW_START ? 5'd1 : backend_batch_r[4:0]),
+        .first_slot_i(backend_state_r == B_SLOW_START ? 6'b0 : backend_batch_r[17:12]),
         .slow_i(backend_state_r == B_SLOW_START),
         .extended_i(geometry_r[12][10]),
         .user_plane_i(geometry_r[12][12]),
@@ -1049,7 +1059,7 @@ module edrv32_gpu2_geom_draw (
             cfg_done_o <= 1'b0;
             done_o <= 1'b0;
             perf_o <= {3'b0, front_miss_w, 3'b0, vertex_active_w, 12'b0};
-            if (vertex_retire_w && !vertex_skip_w) perf_o[3:0] <= vertex_batch_w[3:0];
+            if (vertex_retire_w && !vertex_skip_w) perf_o[3:0] <= vertex_batch_r[3:0];
             if (backend_state_r == S_AREA_WAIT && area_valid_w && area_value_w != 0)
                 perf_o[7:4] <= 4'd1;
             if (gpu_stop_i) begin
@@ -1076,7 +1086,7 @@ module edrv32_gpu2_geom_draw (
                     original_done_r <= 1'b0;
                     original_committed_r <= 5'd0;
                     primitive_r <= 6'd0;
-                    backend_state_r <= backend_batch_w[10:5] == 0 ? B_WAIT_DONE : B_QREAD;
+                    backend_state_r <= backend_batch_r[10:5] == 0 ? B_WAIT_DONE : B_QREAD;
                 end
                 if (backend_retire_w) begin
                     backend_running_r <= 1'b0;
@@ -1129,8 +1139,9 @@ module edrv32_gpu2_geom_draw (
                         all_inside_r <= 1'b1;
                         clipped_r <= 1'b0;
                         fan_r <= 4'd1;
-                        backend_state_r <= B_META;
+                        backend_state_r <= B_QCLASS;
                     end
+                    B_QCLASS: backend_state_r <= B_META;
                     B_META: if (backend_read_w) begin
                         all_inside_r <= all_inside_r && primitive_metadata_w[96];
                         emit_vertex_r <= emit_vertex_r + 2'd1;
@@ -1225,7 +1236,7 @@ module edrv32_gpu2_geom_draw (
                     end
                     B_QNEXT: begin
                         primitive_r <= primitive_r + 6'd1;
-                        backend_state_r <= primitive_r + 6'd1 == backend_batch_w[10:5]
+                        backend_state_r <= primitive_r + 6'd1 == backend_batch_r[10:5]
                             ? B_WAIT_DONE : B_QREAD;
                     end
                     default: begin
@@ -1270,9 +1281,9 @@ module edrv32_gpu2_geom_draw (
             offset_r <= {slow_math_data_w[63:32], viewport_offset_y_fp_w, viewport_offset_x_fp_w};
         end
         if (backend_state_r == B_QWAIT) begin
-            slot0_r <= stage_data_w[5:0];
-            slot1_r <= stage_data_w[11:6];
-            slot2_r <= stage_data_w[17:12];
+            slot0_r <= stage_data_w[5:0] - backend_batch_r[17:12];
+            slot1_r <= stage_data_w[11:6] - backend_batch_r[17:12];
+            slot2_r <= stage_data_w[17:12] - backend_batch_r[17:12];
             size_r <= stage_data_w[19:18];
             provoking_r <= stage_data_w[21:20];
             saved_r <= stage_data_w[24:22];
@@ -1300,10 +1311,26 @@ module edrv32_gpu2_geom_draw (
         end
     end
     wire unused_ports_w;
+    // Batch payload is stable for the complete V/B transaction. Only the roots
+    // see the three-way descriptor mux; attribute and post paths use these FF.
+    always @(posedge clk_i) begin
+        if (!vertex_running_r || vertex_retire_w) begin
+            vertex_batch_r <= {vertex_batch_w[11], vertex_batch_w[4:0]};
+            if (front_seal_w && front_seal_batch_w == vertex_capture_pointer_w)
+                vertex_batch_r <= {front_seal_bank_w, front_seal_vertices_w};
+        end
+        if (!backend_running_r || backend_retire_w) backend_batch_r <= backend_batch_w;
+        metadata_ready_r[0] <= saved_r[0] || {1'b0, slot0_r} >= {2'b0, backend_batch_r[4:0]}
+            || {1'b0, slot0_r} < {2'b0, original_committed_r};
+        metadata_ready_r[1] <= saved_r[1] || {1'b0, slot1_r} >= {2'b0, backend_batch_r[4:0]}
+            || {1'b0, slot1_r} < {2'b0, original_committed_r};
+        metadata_ready_r[2] <= saved_r[2] || {1'b0, slot2_r} >= {2'b0, backend_batch_r[4:0]}
+            || {1'b0, slot2_r} < {2'b0, original_committed_r};
+    end
     assign unused_ports_w = ^{grd_rresp_i, map_data_w[15:6], front_early_seal_w,
         front_save_read_valid_w, scan_data_w[63:33], scan_data_w[29:8],
         primitive_metadata_w[127:97],
-        vertex_batch_w[17:12], vertex_batch_w[10:5], backend_batch_w[11],
+        vertex_batch_w[17:12], vertex_batch_w[10:5], backend_batch_r[11],
         clip_host_data_w[127:105], clip_host_data_w[103],
         stage_full_w[143:136], stage_full_w[71:64]};
 endmodule
