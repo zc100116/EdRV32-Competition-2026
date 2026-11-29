@@ -1,6 +1,6 @@
 // File: edrv32_gpu2_geom_index.v
 // Spec: gpu-v2-spec 2.5; G2-05 64-entry fully associative FIFO index cache.
-// Description: 64 parallel tag words in LUTRAM; two 16-bit comparisons per word before reduction.
+// Description: 64 parallel LUTRAM tags; four byte comparisons end at regional match FF.
 // Clock domain: clk_gpu. Lookup does not alter FIFO order; insert only after a miss.
 module edrv32_gpu2_geom_index (
     input wire clk_i,
@@ -21,10 +21,14 @@ module edrv32_gpu2_geom_index (
 );
     wire [63:0] valid_w;
     reg [5:0] replace_r;
-    wire [63:0] compare_low_w;
-    wire [63:0] compare_high_w;
-    reg [63:0] matches_low_r;
-    reg [63:0] matches_high_r;
+    wire [63:0] compare0_w;
+    wire [63:0] compare1_w;
+    wire [63:0] compare2_w;
+    wire [63:0] compare3_w;
+    reg [63:0] matches0_r;
+    reg [63:0] matches1_r;
+    reg [63:0] matches2_r;
+    reg [63:0] matches3_r;
     wire [7:0] group_hit_w;
     wire [23:0] group_slot_w;
     reg [7:0] group_hit_r;
@@ -59,8 +63,10 @@ module edrv32_gpu2_geom_index (
         end
     end
     always @(posedge clk_i) begin
-        matches_low_r <= compare_low_w;
-        matches_high_r <= compare_high_w;
+        matches0_r <= compare0_w;
+        matches1_r <= compare1_w;
+        matches2_r <= compare2_w;
+        matches3_r <= compare3_w;
         group_hit_r <= group_hit_w;
         group_slot_r <= group_slot_w;
         if (valid_pipe_r[2]) begin
@@ -110,11 +116,15 @@ module edrv32_gpu2_geom_index (
                     .rd_addr_i(4'b0),
                     .rd_data_o(tag_w)
                 );
-                // Each 16-bit compare is two LUT6 levels from the RAM output.
-                assign compare_low_w[group*8+entry] = tag_w[15:0] == query_r[15:0];
-                assign compare_high_w[group*8+entry] = tag_w[31:16] == query_r[31:16];
+                // Byte equality fits two LUT6 levels. The four regional FF
+                // terminate RAM data before validity and priority selection.
+                assign compare0_w[group*8+entry] = tag_w[7:0] == query_r[7:0];
+                assign compare1_w[group*8+entry] = tag_w[15:8] == query_r[15:8];
+                assign compare2_w[group*8+entry] = tag_w[23:16] == query_r[23:16];
+                assign compare3_w[group*8+entry] = tag_w[31:24] == query_r[31:24];
             end
-            assign match_w = matches_low_r[group*8 +: 8] & matches_high_r[group*8 +: 8]
+            assign match_w = matches0_r[group*8 +: 8] & matches1_r[group*8 +: 8]
+                & matches2_r[group*8 +: 8] & matches3_r[group*8 +: 8]
                 & valid_w[group*8 +: 8];
             always @(*) begin
                 slot_w = 3'd0;
