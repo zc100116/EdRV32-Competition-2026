@@ -57,13 +57,13 @@ BE1 后 RTL 与模型、估算的差距（Yosys LUT6 代理，`measure_backend.p
 
 - 每个进入 IB 的取指组（1 或 2 条）在 F2 分配一个组号 gid，按程序序递增。组内指令携带 gid 和 slot（0/1）；文中其他各节的"sid"即 {gid, slot}。
 - 释放：该组最后一条指令退休时释放（每条指令另带 group_last 1 位：F2 按入队条数给 slot0 置 count==1、slot1 置 1；退休时 group_last 求和即释放组数）；取消回滚到第一条被取消指令所在组（若该组 slot0 存活、只取消 slot1，则保留该组）。
-- 深度（组数）：不小于"IB 物理项 + 完成记录数 N"的 2 的幂——单发射 NONE/F 16、单发射 FD 32、双发射 32；满时由 ib_credit 体现，不另设反压。
+- 深度（组数）：不小于"IB 物理项 + 完成记录数 N"的 2 的幂——两种配置均为 32（2026-11-29 cpu-v2-spec v0.7 单发射改为 IB8+4 物理 12 项后，12+8=20 → 32）；满时由 ib_credit 体现，不另设反压。
 - 存储：每组一行，单写口（每拍至多一组），无 bank 换位：
 
 | 字段 | 每组位数（双发射 / 单发射） | 读口 |
 |---|---|---|
 | RAS 恢复：组入口的 ras_top（32 位）/ptr/count（应用本组任何 call/return 之前；2026-11-29 起不再保存完整内容） | 39 / 37 | 1：重定向寄存后一拍，用寄存的 gid 异步读 |
-| 训练字段 word0、word1 各一组（token、provider、alternate、4×index、4×tag、base_index、fast_index；单发射只有 fast_index） | 2×105 / 2×12 | 2（EX 训练组、MEM 训练组；单发射 1），每口按 slot 2 选 1 |
+| 训练字段 word0、word1 各一组（token、provider、alternate、4×index、4×tag、base_index、fast_index；v0.7 起单发射同样有 TAGE 字段） | 2×105 / 2×105 | 2（EX 训练组、MEM 训练组；单发射 1），每口按 slot 2 选 1 |
 
 - RAS 恢复（2026-11-29 用户确认，cpu-v2-spec v0.6 的 5.4）：写回组入口的 ptr/count，count 不为 0 时把 ras_top 写到 ptr−1，再应用重定向指令自己的动作（先 pop 后 push）；重定向指令为 slot1 时，不重放 slot0 的动作。其他项不恢复。表里只存一份 RAS 栈顶，F2 纠正的前缀动作不变。
 - pred_taken / pred_target（判断误预测用）随指令放在 IB 项和流水寄存器中，不进表。
