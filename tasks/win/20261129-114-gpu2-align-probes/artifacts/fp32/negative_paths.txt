@@ -1,0 +1,6 @@
+按最差 200 个不同 setup 端点统计，含全部 13 个负裕量端点。每端点只取最差路径。
+起点寄存器 | 终点寄存器 | 条数 | 最差裕量 ns
+u_fp32/g_lane[*].u_scalar/product_o[*] | u_fp32/u_pair01/s1_shift_r[*] | 2 | -0.006
+u_fp32/g_lane[*].u_scalar/product_o[*] | u_fp32/u_pair23/s1_shift_r[*] | 2 | -0.169
+u_fp32/g_lane[*].u_scalar/s7_forward_r[*] | u_fp32/g_lane[*].u_scalar/s8_shift_r[*] | 7 | -0.108
+u_fp32/g_lane[*].u_scalar/s7_reverse_r[*] | u_fp32/g_lane[*].u_scalar/s8_shift_r[*] | 2 | -0.158

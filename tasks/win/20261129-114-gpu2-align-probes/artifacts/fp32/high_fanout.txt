@@ -1,0 +1,271 @@
+Device Map 前 50 个网络及四类原表
+
+Rank | Net | Fanout
+1 | ntclkbufg_0 | Clock=7376, Other=7376
+2 | N0 | Reset=571, Other=571
+3 | u_fp32/g_lane[0].u_scalar/c_w[0] | Other=135
+4 | u_fp32/g_lane[0].u_scalar/s7_forward_r[56] | Other=79
+5 | u_fp32/g_lane[2].u_scalar/s7_forward_r[56] | Other=79
+6 | u_fp32/g_lane[1].u_scalar/s7_forward_r[56] | Other=79
+7 | u_fp32/g_lane[3].u_scalar/s7_forward_r[56] | Other=79
+8 | c_lfsr_r[1] | Other=67
+9 | c_lfsr_r[0] | Other=66
+10 | u_fp32/N249 | Other=65
+11 | u_fp32/N104 | Other=64
+12 | u_fp32/N110 | Other=64
+13 | u_fp32/g_lane[2].u_scalar/addend_sign_r[5] | Other=59
+14 | u_fp32/g_lane[1].u_scalar/addend_sign_r[5] | Other=59
+15 | u_fp32/g_lane[1].u_scalar/product_sign_r[5] | Other=59
+16 | u_fp32/g_lane[3].u_scalar/addend_sign_r[5] | Other=59
+17 | u_fp32/g_lane[3].u_scalar/product_sign_r[5] | Other=59
+18 | u_fp32/g_lane[0].u_scalar/product_sign_r[5] | Other=59
+19 | u_fp32/g_lane[2].u_scalar/product_sign_r[5] | Other=59
+20 | u_fp32/g_lane[0].u_scalar/addend_sign_r[5] | Other=59
+21 | u_fp32/u_dp/a_big_w | Other=47
+22 | u_fp32/u_pair23/a_big_w | Other=47
+23 | u_fp32/u_pair01/a_big_w | Other=47
+24 | N36 | Other=44
+25 | N30 | Other=43
+26 | u_fp32/g_lane[1].u_scalar/s10_increment_w | Other=36
+27 | u_fp32/g_lane[0].u_scalar/nb5[24] | Other=36
+28 | u_fp32/g_lane[1].u_scalar/nb5[24] | Other=36
+29 | u_fp32/g_lane[0].u_scalar/s10_increment_w | Other=36
+30 | u_fp32/g_lane[2].u_scalar/product_shift_r[4][5] | Other=34
+31 | u_fp32/g_lane[2].u_scalar/nb5[24] | Other=34
+32 | u_fp32/u_pair23/s3_rounded_w[24] | Other=34
+33 | u_fp32/u_pair01/s3_rounded_w[24] | Other=34
+34 | u_fp32/g_lane[3].u_scalar/nb5[24] | Other=34
+35 | u_fp32/g_lane[0].u_scalar/product_shift_r[4][5] | Other=34
+36 | u_fp32/u_dp/s3_rounded_w[24] | Other=34
+37 | u_fp32/g_lane[1].u_scalar/product_shift_r[4][5] | Other=34
+38 | u_fp32/g_lane[3].u_scalar/s10_increment_w | Other=34
+39 | u_fp32/g_lane[2].u_scalar/s10_increment_w | Other=34
+40 | u_fp32/g_lane[3].u_scalar/product_shift_r[4][5] | Other=33
+41 | u_fp32/g_lane[1].u_scalar/product_shift_r[4][3] | Other=33
+42 | u_fp32/g_lane[1].u_scalar/product_shift_r[4][1] | Other=33
+43 | u_fp32/g_lane[2].u_scalar/product_shift_r[4][4] | Other=33
+44 | u_fp32/g_lane[2].u_scalar/product_shift_r[4][3] | Other=33
+45 | u_fp32/g_lane[1].u_scalar/product_shift_r[4][4] | Other=33
+46 | u_fp32/g_lane[1].u_scalar/product_shift_r[4][2] | Other=33
+47 | u_fp32/g_lane[0].u_scalar/product_shift_r[4][4] | Other=33
+48 | u_fp32/g_lane[0].u_scalar/product_shift_r[4][3] | Other=33
+49 | u_fp32/g_lane[0].u_scalar/product_shift_r[4][2] | Other=33
+50 | u_fp32/g_lane[0].u_scalar/product_shift_r[4][1] | Other=33
+
+Reported enable nets above 16
+无匹配
+
+Clock Signal:
++-----------------------------------------------------------------------------------------------+
+| Driver_Pin_Name     | Clk_Source_Inst     | Clk_Inst_Name     | Net_Name        | Fanout
++-----------------------------------------------------------------------------------------------+
+| O                   | clk_i_ibuf          | clkbufg_0         | ntclkbufg_0     | 7376
++-----------------------------------------------------------------------------------------------+
+
+
+Reset Signal:
++---------------------------------------------------------------------------------------------------------------------------------+
+| Net_Name                                                | Rst_Source_Inst                                         | Fanout
++---------------------------------------------------------------------------------------------------------------------------------+
+| N0                                                      | N0                                                      | 571
+| u_fp32/g_lane[0].u_scalar/_N14997_inv                   | u_fp32/g_lane[0].u_scalar/N4452_9[22]_2_inv             | 22
+| u_fp32/g_lane[0].u_scalar/tap_special_r [6]             | u_fp32/g_lane[0].u_scalar/tap_special_r[6]              | 8
+| u_fp32/g_lane[0].u_scalar/N4458                         | u_fp32/g_lane[0].u_scalar/N4458                         | 6
+| u_fp32/g_lane[0].u_scalar/special_r [8]                 | u_fp32/g_lane[0].u_scalar/special_r[8]                  | 30
+| u_fp32/N97                                              | u_fp32/N97                                              | 9
+| u_fp32/g_lane[0].u_scalar/s1_c_lz_r [4]                 | u_fp32/g_lane[0].u_scalar/s1_c_lz_r[4]                  | 16
+| u_fp32/g_lane[0].u_scalar/s3_c_shift_r[20]_inv          | u_fp32/g_lane[0].u_scalar/s3_c_shift_r[20]_inv          | 4
+| u_fp32/g_lane[0].u_scalar/s3_c_shift_r [44]             | u_fp32/g_lane[0].u_scalar/s3_c_shift_r[44]              | 4
+| u_fp32/g_lane[0].u_scalar/s4_c_high_r [11]              | u_fp32/g_lane[0].u_scalar/s4_c_high_r[11]               | 5
+| u_fp32/g_lane[0].u_scalar/s4_c_high_r [14]              | u_fp32/g_lane[0].u_scalar/s4_c_high_r[14]               | 7
+| u_fp32/g_lane[0].u_scalar/s4_c_high_r [17]              | u_fp32/g_lane[0].u_scalar/s4_c_high_r[17]               | 7
+| u_fp32/g_lane[0].u_scalar/s4_c_high_r [20]              | u_fp32/g_lane[0].u_scalar/s4_c_high_r[20]               | 7
+| u_fp32/g_lane[0].u_scalar/s4_c_high_r [23]              | u_fp32/g_lane[0].u_scalar/s4_c_high_r[23]               | 6
+| u_fp32/g_lane[0].u_scalar/s5_product_shift_r[2]_inv     | u_fp32/g_lane[0].u_scalar/s5_product_shift_r[2]_inv     | 3
+| u_fp32/g_lane[0].u_scalar/s5_product_shift_r [44]       | u_fp32/g_lane[0].u_scalar/s5_product_shift_r[44]        | 4
+| u_fp32/g_lane[0].u_scalar/N2928                         | u_fp32/g_lane[0].u_scalar/N2928_mux8                    | 10
+| u_fp32/g_lane[0].u_scalar/s8_shift_r [29]               | u_fp32/g_lane[0].u_scalar/s8_shift_r[29]                | 4
+| u_fp32/g_lane[0].u_scalar/N40                           | u_fp32/g_lane[0].u_scalar/N45_1                         | 2
+| u_fp32/g_lane[0].u_scalar/N3589                         | u_fp32/g_lane[0].u_scalar/N3589_mux8                    | 20
+| u_fp32/g_lane[0].u_scalar/tap_shift_r[5] [32]           | u_fp32/g_lane[0].u_scalar/tap_shift_r[5][32]            | 4
+| u_fp32/g_lane[1].u_scalar/_N15010_inv                   | u_fp32/g_lane[1].u_scalar/N4452_9[22]_2_inv             | 22
+| u_fp32/g_lane[1].u_scalar/tap_special_r [6]             | u_fp32/g_lane[1].u_scalar/tap_special_r[6]              | 8
+| u_fp32/g_lane[1].u_scalar/N4458                         | u_fp32/g_lane[1].u_scalar/N4458                         | 6
+| u_fp32/g_lane[1].u_scalar/special_r [8]                 | u_fp32/g_lane[1].u_scalar/special_r[8]                  | 30
+| u_fp32/g_lane[1].u_scalar/s1_c_lz_r [4]                 | u_fp32/g_lane[1].u_scalar/s1_c_lz_r[4]                  | 16
+| u_fp32/g_lane[1].u_scalar/s3_c_shift_r[20]_inv          | u_fp32/g_lane[1].u_scalar/s3_c_shift_r[20]_inv          | 4
+| u_fp32/g_lane[1].u_scalar/s3_c_shift_r [44]             | u_fp32/g_lane[1].u_scalar/s3_c_shift_r[44]              | 4
+| u_fp32/g_lane[1].u_scalar/s4_c_high_r [11]              | u_fp32/g_lane[1].u_scalar/s4_c_high_r[11]               | 5
+| u_fp32/g_lane[1].u_scalar/s4_c_high_r [14]              | u_fp32/g_lane[1].u_scalar/s4_c_high_r[14]               | 7
+| u_fp32/g_lane[1].u_scalar/s4_c_high_r [17]              | u_fp32/g_lane[1].u_scalar/s4_c_high_r[17]               | 7
+| u_fp32/g_lane[1].u_scalar/s4_c_high_r [20]              | u_fp32/g_lane[1].u_scalar/s4_c_high_r[20]               | 7
+| u_fp32/g_lane[1].u_scalar/s4_c_high_r [23]              | u_fp32/g_lane[1].u_scalar/s4_c_high_r[23]               | 6
+| u_fp32/g_lane[1].u_scalar/s5_product_shift_r[2]_inv     | u_fp32/g_lane[1].u_scalar/s5_product_shift_r[2]_inv     | 3
+| u_fp32/g_lane[1].u_scalar/s5_product_shift_r [44]       | u_fp32/g_lane[1].u_scalar/s5_product_shift_r[44]        | 4
+| u_fp32/g_lane[1].u_scalar/N2928                         | u_fp32/g_lane[1].u_scalar/N2928_mux8                    | 10
+| u_fp32/g_lane[1].u_scalar/s8_shift_r [29]               | u_fp32/g_lane[1].u_scalar/s8_shift_r[29]                | 4
+| u_fp32/g_lane[1].u_scalar/N40                           | u_fp32/g_lane[1].u_scalar/N45_1                         | 2
+| u_fp32/g_lane[1].u_scalar/N3589                         | u_fp32/g_lane[1].u_scalar/N3589_mux8                    | 20
+| u_fp32/g_lane[1].u_scalar/tap_shift_r[5] [32]           | u_fp32/g_lane[1].u_scalar/tap_shift_r[5][32]            | 4
+| u_fp32/g_lane[2].u_scalar/_N15008_inv                   | u_fp32/g_lane[2].u_scalar/N4452_9[22]_2_inv             | 22
+| u_fp32/g_lane[2].u_scalar/tap_special_r [6]             | u_fp32/g_lane[2].u_scalar/tap_special_r[6]              | 8
+| u_fp32/g_lane[2].u_scalar/N4458                         | u_fp32/g_lane[2].u_scalar/N4458                         | 6
+| u_fp32/g_lane[2].u_scalar/special_r [8]                 | u_fp32/g_lane[2].u_scalar/special_r[8]                  | 30
+| u_fp32/g_lane[2].u_scalar/s1_c_lz_r [4]                 | u_fp32/g_lane[2].u_scalar/s1_c_lz_r[4]                  | 16
+| u_fp32/g_lane[2].u_scalar/s3_c_shift_r[20]_inv          | u_fp32/g_lane[2].u_scalar/s3_c_shift_r[20]_inv          | 4
+| u_fp32/g_lane[2].u_scalar/s3_c_shift_r [44]             | u_fp32/g_lane[2].u_scalar/s3_c_shift_r[44]              | 4
+| u_fp32/g_lane[2].u_scalar/s4_c_high_r [11]              | u_fp32/g_lane[2].u_scalar/s4_c_high_r[11]               | 5
+| u_fp32/g_lane[2].u_scalar/s4_c_high_r [14]              | u_fp32/g_lane[2].u_scalar/s4_c_high_r[14]               | 7
+| u_fp32/g_lane[2].u_scalar/s4_c_high_r [17]              | u_fp32/g_lane[2].u_scalar/s4_c_high_r[17]               | 7
+| u_fp32/g_lane[2].u_scalar/s4_c_high_r [20]              | u_fp32/g_lane[2].u_scalar/s4_c_high_r[20]               | 7
+| u_fp32/g_lane[2].u_scalar/s4_c_high_r [23]              | u_fp32/g_lane[2].u_scalar/s4_c_high_r[23]               | 6
+| u_fp32/g_lane[2].u_scalar/s5_product_shift_r[2]_inv     | u_fp32/g_lane[2].u_scalar/s5_product_shift_r[2]_inv     | 3
+| u_fp32/g_lane[2].u_scalar/s5_product_shift_r [44]       | u_fp32/g_lane[2].u_scalar/s5_product_shift_r[44]        | 4
+| u_fp32/g_lane[2].u_scalar/N2928                         | u_fp32/g_lane[2].u_scalar/N2928_mux8                    | 10
+| u_fp32/g_lane[2].u_scalar/s8_shift_r [29]               | u_fp32/g_lane[2].u_scalar/s8_shift_r[29]                | 4
+| u_fp32/g_lane[2].u_scalar/N40                           | u_fp32/g_lane[2].u_scalar/N45_1                         | 2
+| u_fp32/g_lane[2].u_scalar/N3589                         | u_fp32/g_lane[2].u_scalar/N3589_mux8                    | 20
+| u_fp32/g_lane[2].u_scalar/tap_shift_r[5] [32]           | u_fp32/g_lane[2].u_scalar/tap_shift_r[5][32]            | 4
+| u_fp32/g_lane[3].u_scalar/_N15007_inv                   | u_fp32/g_lane[3].u_scalar/N4452_9[22]_2_inv             | 22
+| u_fp32/g_lane[3].u_scalar/tap_special_r [6]             | u_fp32/g_lane[3].u_scalar/tap_special_r[6]              | 8
+| u_fp32/g_lane[3].u_scalar/N4458                         | u_fp32/g_lane[3].u_scalar/N4458                         | 6
+| u_fp32/g_lane[3].u_scalar/special_r [8]                 | u_fp32/g_lane[3].u_scalar/special_r[8]                  | 30
+| u_fp32/g_lane[3].u_scalar/s1_c_lz_r [4]                 | u_fp32/g_lane[3].u_scalar/s1_c_lz_r[4]                  | 16
+| u_fp32/g_lane[3].u_scalar/s3_c_shift_r[20]_inv          | u_fp32/g_lane[3].u_scalar/s3_c_shift_r[20]_inv          | 4
+| u_fp32/g_lane[3].u_scalar/s3_c_shift_r [44]             | u_fp32/g_lane[3].u_scalar/s3_c_shift_r[44]              | 4
+| u_fp32/g_lane[3].u_scalar/s4_c_high_r [11]              | u_fp32/g_lane[3].u_scalar/s4_c_high_r[11]               | 5
+| u_fp32/g_lane[3].u_scalar/s4_c_high_r [14]              | u_fp32/g_lane[3].u_scalar/s4_c_high_r[14]               | 7
+| u_fp32/g_lane[3].u_scalar/s4_c_high_r [17]              | u_fp32/g_lane[3].u_scalar/s4_c_high_r[17]               | 7
+| u_fp32/g_lane[3].u_scalar/s4_c_high_r [20]              | u_fp32/g_lane[3].u_scalar/s4_c_high_r[20]               | 7
+| u_fp32/g_lane[3].u_scalar/s4_c_high_r [23]              | u_fp32/g_lane[3].u_scalar/s4_c_high_r[23]               | 6
+| u_fp32/g_lane[3].u_scalar/s5_product_shift_r[2]_inv     | u_fp32/g_lane[3].u_scalar/s5_product_shift_r[2]_inv     | 3
+| u_fp32/g_lane[3].u_scalar/s5_product_shift_r [44]       | u_fp32/g_lane[3].u_scalar/s5_product_shift_r[44]        | 4
+| u_fp32/g_lane[3].u_scalar/N2928                         | u_fp32/g_lane[3].u_scalar/N2928_mux8                    | 10
+| u_fp32/g_lane[3].u_scalar/s8_shift_r [29]               | u_fp32/g_lane[3].u_scalar/s8_shift_r[29]                | 4
+| u_fp32/g_lane[3].u_scalar/N40                           | u_fp32/g_lane[3].u_scalar/N45_1                         | 2
+| u_fp32/g_lane[3].u_scalar/N3589                         | u_fp32/g_lane[3].u_scalar/N3589_mux8                    | 20
+| u_fp32/g_lane[3].u_scalar/tap_shift_r[5] [32]           | u_fp32/g_lane[3].u_scalar/tap_shift_r[5][32]            | 4
+| u_fp32/u_dp/N394                                        | u_fp32/u_dp/N394_inv                                    | 8
+| u_fp32/u_dp/nan_w                                       | u_fp32/u_dp/N37_1                                       | 32
+| u_fp32/u_dp/s3_shift_w [4]                              | u_fp32/u_dp/N346[4]                                     | 16
+| u_fp32/u_pair01/N394                                    | u_fp32/u_pair01/N394_inv                                | 8
+| u_fp32/u_pair01/nan_w                                   | u_fp32/u_pair01/N37_1                                   | 32
+| u_fp32/u_pair01/s3_shift_w [4]                          | u_fp32/u_pair01/N346[4]                                 | 16
+| u_fp32/u_pair23/N394                                    | u_fp32/u_pair23/N394_inv                                | 8
+| u_fp32/u_pair23/nan_w                                   | u_fp32/u_pair23/N37_1                                   | 32
+| u_fp32/u_pair23/s3_shift_w [4]                          | u_fp32/u_pair23/N346[4]                                 | 16
++---------------------------------------------------------------------------------------------------------------------------------+
+
+
+CE Signal:
+NULL
+
+Other High Fanout Signal:
++--------------------------------------------------------------------------------------------------------------------------+
+| Net_Name                                             | Driver                                              | Fanout
++--------------------------------------------------------------------------------------------------------------------------+
+| ntclkbufg_0                                          | clkbufg_0                                           | 7376
+| N0                                                   | N0                                                  | 571
+| u_fp32/g_lane[0].u_scalar/c_w [0]                    | u_fp32/N245                                         | 135
+| u_fp32/g_lane[0].u_scalar/s7_forward_r [56]          | u_fp32/g_lane[0].u_scalar/s7_forward_r[56]          | 79
+| u_fp32/g_lane[2].u_scalar/s7_forward_r [56]          | u_fp32/g_lane[2].u_scalar/s7_forward_r[56]          | 79
+| u_fp32/g_lane[1].u_scalar/s7_forward_r [56]          | u_fp32/g_lane[1].u_scalar/s7_forward_r[56]          | 79
+| u_fp32/g_lane[3].u_scalar/s7_forward_r [56]          | u_fp32/g_lane[3].u_scalar/s7_forward_r[56]          | 79
+| c_lfsr_r[1]                                          | c_lfsr_r[1]                                         | 67
+| c_lfsr_r[0]                                          | c_lfsr_r[0]                                         | 66
+| u_fp32/N249                                          | u_fp32/N249                                         | 65
+| u_fp32/N104                                          | u_fp32/N8_sum2                                      | 64
+| u_fp32/N110                                          | u_fp32/N8_sum1                                      | 64
+| u_fp32/g_lane[2].u_scalar/addend_sign_r [5]          | u_fp32/g_lane[2].u_scalar/addend_sign_r[5]          | 59
+| u_fp32/g_lane[1].u_scalar/addend_sign_r [5]          | u_fp32/g_lane[1].u_scalar/addend_sign_r[5]          | 59
+| u_fp32/g_lane[1].u_scalar/product_sign_r [5]         | u_fp32/g_lane[1].u_scalar/product_sign_r[5]         | 59
+| u_fp32/g_lane[3].u_scalar/addend_sign_r [5]          | u_fp32/g_lane[3].u_scalar/addend_sign_r[5]          | 59
+| u_fp32/g_lane[3].u_scalar/product_sign_r [5]         | u_fp32/g_lane[3].u_scalar/product_sign_r[5]         | 59
+| u_fp32/g_lane[0].u_scalar/product_sign_r [5]         | u_fp32/g_lane[0].u_scalar/product_sign_r[5]         | 59
+| u_fp32/g_lane[2].u_scalar/product_sign_r [5]         | u_fp32/g_lane[2].u_scalar/product_sign_r[5]         | 59
+| u_fp32/g_lane[0].u_scalar/addend_sign_r [5]          | u_fp32/g_lane[0].u_scalar/addend_sign_r[5]          | 59
+| u_fp32/u_dp/a_big_w                                  | u_fp32/u_dp/N0.lt_15                                | 47
+| u_fp32/u_pair23/a_big_w                              | u_fp32/u_pair23/N0.lt_15                            | 47
+| u_fp32/u_pair01/a_big_w                              | u_fp32/u_pair01/N0.lt_15                            | 47
+| N36                                                  | N36                                                 | 44
+| N30                                                  | N30                                                 | 43
+| u_fp32/g_lane[1].u_scalar/s10_increment_w            | u_fp32/g_lane[1].u_scalar/N3501                     | 36
+| u_fp32/g_lane[0].u_scalar/nb5 [24]                   | u_fp32/g_lane[0].u_scalar/s10_rounded_w_2_24        | 36
+| u_fp32/g_lane[1].u_scalar/nb5 [24]                   | u_fp32/g_lane[1].u_scalar/s10_rounded_w_2_24        | 36
+| u_fp32/g_lane[0].u_scalar/s10_increment_w            | u_fp32/g_lane[0].u_scalar/N3501                     | 36
+| u_fp32/g_lane[2].u_scalar/product_shift_r[4] [5]     | u_fp32/g_lane[2].u_scalar/product_shift_r[4][5]     | 34
+| u_fp32/g_lane[2].u_scalar/nb5 [24]                   | u_fp32/g_lane[2].u_scalar/s10_rounded_w_2_24        | 34
+| u_fp32/u_pair23/s3_rounded_w [24]                    | u_fp32/u_pair23/s3_rounded_w_25                     | 34
+| u_fp32/u_pair01/s3_rounded_w [24]                    | u_fp32/u_pair01/s3_rounded_w_25                     | 34
+| u_fp32/g_lane[3].u_scalar/nb5 [24]                   | u_fp32/g_lane[3].u_scalar/s10_rounded_w_2_24        | 34
+| u_fp32/g_lane[0].u_scalar/product_shift_r[4] [5]     | u_fp32/g_lane[0].u_scalar/product_shift_r[4][5]     | 34
+| u_fp32/u_dp/s3_rounded_w [24]                        | u_fp32/u_dp/s3_rounded_w_25                         | 34
+| u_fp32/g_lane[1].u_scalar/product_shift_r[4] [5]     | u_fp32/g_lane[1].u_scalar/product_shift_r[4][5]     | 34
+| u_fp32/g_lane[3].u_scalar/s10_increment_w            | u_fp32/g_lane[3].u_scalar/N3501                     | 34
+| u_fp32/g_lane[2].u_scalar/s10_increment_w            | u_fp32/g_lane[2].u_scalar/N3501                     | 34
+| u_fp32/g_lane[3].u_scalar/product_shift_r[4] [5]     | u_fp32/g_lane[3].u_scalar/product_shift_r[4][5]     | 33
+| u_fp32/g_lane[1].u_scalar/product_shift_r[4] [3]     | u_fp32/g_lane[1].u_scalar/product_shift_r[4][3]     | 33
+| u_fp32/g_lane[1].u_scalar/product_shift_r[4] [1]     | u_fp32/g_lane[1].u_scalar/product_shift_r[4][1]     | 33
+| u_fp32/g_lane[2].u_scalar/product_shift_r[4] [4]     | u_fp32/g_lane[2].u_scalar/product_shift_r[4][4]     | 33
+| u_fp32/g_lane[2].u_scalar/product_shift_r[4] [3]     | u_fp32/g_lane[2].u_scalar/product_shift_r[4][3]     | 33
+| u_fp32/g_lane[1].u_scalar/product_shift_r[4] [4]     | u_fp32/g_lane[1].u_scalar/product_shift_r[4][4]     | 33
+| u_fp32/g_lane[1].u_scalar/product_shift_r[4] [2]     | u_fp32/g_lane[1].u_scalar/product_shift_r[4][2]     | 33
+| u_fp32/g_lane[0].u_scalar/product_shift_r[4] [4]     | u_fp32/g_lane[0].u_scalar/product_shift_r[4][4]     | 33
+| u_fp32/g_lane[0].u_scalar/product_shift_r[4] [3]     | u_fp32/g_lane[0].u_scalar/product_shift_r[4][3]     | 33
+| u_fp32/g_lane[0].u_scalar/product_shift_r[4] [2]     | u_fp32/g_lane[0].u_scalar/product_shift_r[4][2]     | 33
+| u_fp32/g_lane[0].u_scalar/product_shift_r[4] [1]     | u_fp32/g_lane[0].u_scalar/product_shift_r[4][1]     | 33
+| u_fp32/g_lane[2].u_scalar/product_shift_r[4] [1]     | u_fp32/g_lane[2].u_scalar/product_shift_r[4][1]     | 33
+| u_fp32/g_lane[2].u_scalar/product_shift_r[4] [2]     | u_fp32/g_lane[2].u_scalar/product_shift_r[4][2]     | 33
+| u_fp32/g_lane[1].u_scalar/s9_zero_r                  | u_fp32/g_lane[1].u_scalar/s9_zero_r                 | 32
+| u_fp32/g_lane[1].u_scalar/special_r [8]              | u_fp32/g_lane[1].u_scalar/special_r[8]              | 32
+| u_fp32/g_lane[0].u_scalar/product_shift_r[4] [0]     | u_fp32/g_lane[0].u_scalar/product_shift_r[4][0]     | 32
+| u_fp32/u_dp/nan_w                                    | u_fp32/u_dp/N37_1                                   | 32
+| u_fp32/u_pair23/s3_special_r                         | u_fp32/u_pair23/s3_special_r                        | 32
+| u_fp32/u_pair23/s3_zero_r                            | u_fp32/u_pair23/s3_zero_r                           | 32
+| u_fp32/g_lane[2].u_scalar/product_shift_r[4] [0]     | u_fp32/g_lane[2].u_scalar/product_shift_r[4][0]     | 32
+| u_fp32/g_lane[3].u_scalar/s8_shift_r [44]            | u_fp32/g_lane[3].u_scalar/s8_shift_r[44]            | 32
+| u_fp32/g_lane[3].u_scalar/product_shift_r[4] [4]     | u_fp32/g_lane[3].u_scalar/product_shift_r[4][4]     | 32
+| u_fp32/g_lane[3].u_scalar/product_shift_r[4] [3]     | u_fp32/g_lane[3].u_scalar/product_shift_r[4][3]     | 32
+| u_fp32/g_lane[3].u_scalar/s1_a_lz_r [3]              | u_fp32/g_lane[3].u_scalar/s1_a_lz_r[3]              | 32
+| u_fp32/g_lane[1].u_scalar/product_shift_r[4] [0]     | u_fp32/g_lane[1].u_scalar/product_shift_r[4][0]     | 32
+| u_fp32/g_lane[0].u_scalar/s1_a_lz_r [3]              | u_fp32/g_lane[0].u_scalar/s1_a_lz_r[3]              | 32
+| u_fp32/g_lane[2].u_scalar/special_r [8]              | u_fp32/g_lane[2].u_scalar/special_r[8]              | 32
+| u_fp32/g_lane[1].u_scalar/s1_a_lz_r [3]              | u_fp32/g_lane[1].u_scalar/s1_a_lz_r[3]              | 32
+| u_fp32/g_lane[3].u_scalar/product_shift_r[4] [2]     | u_fp32/g_lane[3].u_scalar/product_shift_r[4][2]     | 32
+| u_fp32/u_dp/s3_special_r                             | u_fp32/u_dp/s3_special_r                            | 32
+| u_fp32/g_lane[3].u_scalar/product_shift_r[4] [1]     | u_fp32/g_lane[3].u_scalar/product_shift_r[4][1]     | 32
+| u_fp32/g_lane[3].u_scalar/product_shift_r[4] [0]     | u_fp32/g_lane[3].u_scalar/product_shift_r[4][0]     | 32
+| u_fp32/u_pair01/s3_special_r                         | u_fp32/u_pair01/s3_special_r                        | 32
+| u_fp32/u_pair23/nan_w                                | u_fp32/u_pair23/N37_1                               | 32
+| u_fp32/u_pair01/s3_zero_r                            | u_fp32/u_pair01/s3_zero_r                           | 32
+| u_fp32/u_pair01/nan_w                                | u_fp32/u_pair01/N37_1                               | 32
+| u_fp32/g_lane[0].u_scalar/s9_zero_r                  | u_fp32/g_lane[0].u_scalar/s9_zero_r                 | 32
+| u_fp32/g_lane[0].u_scalar/special_r [8]              | u_fp32/g_lane[0].u_scalar/special_r[8]              | 32
+| u_fp32/g_lane[2].u_scalar/s1_a_lz_r [3]              | u_fp32/g_lane[2].u_scalar/s1_a_lz_r[3]              | 32
+| u_fp32/g_lane[3].u_scalar/special_r [8]              | u_fp32/g_lane[3].u_scalar/special_r[8]              | 32
+| u_fp32/g_lane[2].u_scalar/s9_zero_r                  | u_fp32/g_lane[2].u_scalar/s9_zero_r                 | 31
+| u_fp32/u_pair23/s3_low_shift_r [0]                   | u_fp32/u_pair23/s3_low_shift_r[0]                   | 31
+| u_fp32/u_pair01/s3_rounded_exp_w [8]                 | u_fp32/u_pair01/N368_0[8]_2                         | 31
+| u_fp32/g_lane[3].u_scalar/s8_shift_r [45]            | u_fp32/g_lane[3].u_scalar/s8_shift_r[45]            | 31
+| u_fp32/g_lane[3].u_scalar/N3514                      | u_fp32/g_lane[3].u_scalar/s10_rounded_w_1[24]_1     | 31
+| u_fp32/u_pair01/s3_low_shift_r [0]                   | u_fp32/u_pair01/s3_low_shift_r[0]                   | 31
+| u_fp32/g_lane[3].u_scalar/s9_zero_r                  | u_fp32/g_lane[3].u_scalar/s9_zero_r                 | 31
+| u_fp32/u_pair01/_N1721                               | u_fp32/u_pair01/N374_mux7_8                         | 31
+| u_fp32/g_lane[2].u_scalar/N3514                      | u_fp32/g_lane[2].u_scalar/s10_rounded_w_1[24]_1     | 31
+| u_fp32/u_pair23/_N1944                               | u_fp32/u_pair23/N374_mux7_8                         | 31
+| u_fp32/u_pair23/s3_rounded_exp_w [8]                 | u_fp32/u_pair23/N368_0[8]_2                         | 31
+| u_fp32/g_lane[0].u_scalar/s1_b_lz_r [2]              | u_fp32/g_lane[0].u_scalar/s1_b_lz_r[2]              | 30
+| u_fp32/g_lane[0].u_scalar/s1_b_lz_r [3]              | u_fp32/g_lane[0].u_scalar/s1_b_lz_r[3]              | 30
+| u_fp32/u_pair01/s1_opposite_r                        | u_fp32/u_pair01/s1_opposite_r                       | 30
+| u_fp32/g_lane[1].u_scalar/s1_a_lz_r [4]              | u_fp32/g_lane[1].u_scalar/s1_a_lz_r[4]              | 30
+| u_fp32/u_dp/s1_opposite_r                            | u_fp32/u_dp/s1_opposite_r                           | 30
+| u_fp32/g_lane[2].u_scalar/s1_a_lz_r [4]              | u_fp32/g_lane[2].u_scalar/s1_a_lz_r[4]              | 30
+| u_fp32/g_lane[0].u_scalar/N3514                      | u_fp32/g_lane[0].u_scalar/N3514_mux9                | 30
+| u_fp32/g_lane[3].u_scalar/s1_a_lz_r [4]              | u_fp32/g_lane[3].u_scalar/s1_a_lz_r[4]              | 30
+| u_fp32/g_lane[1].u_scalar/s1_b_lz_r [3]              | u_fp32/g_lane[1].u_scalar/s1_b_lz_r[3]              | 30
+| u_fp32/g_lane[3].u_scalar/s1_b_lz_r [2]              | u_fp32/g_lane[3].u_scalar/s1_b_lz_r[2]              | 30
++--------------------------------------------------------------------------------------------------------------------------+
+
+
+Converting tech operator to gate operator.
+Processing gate operator.

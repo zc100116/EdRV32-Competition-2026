@@ -1,0 +1,2203 @@
+min (slow corner)
+
+Rank 1
+Startpoint  : u_sfu/u_prepare/exp_fma_r[1]/opit_0_srl/CLK
+Endpoint    : u_sfu/g_engine[0].u_meta/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_5/ram32x2d/DIH
+Path Group  : clk_gpu2_sfu
+Path Type   : min (slow corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.073  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  3.789
+  Launch Clock Delay      :  3.249
+  Clock Pessimism Removal :  -0.467
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.766       0.825 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.825         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.095       0.920 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.768       1.688         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.150       1.838 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.411       3.249         ntclkbufg_0
+ CLMA_201_726/CLK                                                          r       u_sfu/u_prepare/exp_fma_r[1]/opit_0_srl/CLK
+
+ CLMA_201_726/CR0                  tco                   0.182       3.431 f       u_sfu/u_prepare/exp_fma_r[1]/opit_0_srl/CR0
+                                   net (fanout=4)        0.273       3.704         u_sfu/front_exp_fma_w
+ CLMS_195_739/AD                                                           f       u_sfu/g_engine[0].u_meta/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_5/ram32x2d/DIH
+
+ Data arrival time                                                   3.704         Logic Levels: 0
+                                                                                   Logic: 0.182ns(40.000%), Route: 0.273ns(60.000%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.897       0.956 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.956         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.110       1.066 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.903       1.969         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.177       2.146 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.643       3.789         ntclkbufg_0
+ CLMS_195_739/CLK                                                          r       u_sfu/g_engine[0].u_meta/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_5/ram32x2d/CLK
+ clock pessimism                                        -0.467       3.322
+ clock uncertainty                                       0.000       3.322
+
+ Hold time                                               0.240       3.562
+
+ Data required time                                                  3.562
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  3.562
+ Data arrival time                                                   3.704
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.142
+
+Rank 2
+Startpoint  : u_sfu/tag_r[4][1]/opit_0/CLK
+Endpoint    : u_sfu/g_engine[1].u_meta/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word5/mem_0/ram32x2d/DIH
+Path Group  : clk_gpu2_sfu
+Path Type   : min (slow corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.032  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  3.799
+  Launch Clock Delay      :  3.257
+  Clock Pessimism Removal :  -0.510
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.766       0.825 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.825         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.095       0.920 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.768       1.688         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.150       1.838 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.419       3.257         ntclkbufg_0
+ CLMA_183_732/CLK                                                          r       u_sfu/tag_r[4][1]/opit_0/CLK
+
+ CLMA_183_732/Q0                   tco                   0.166       3.423 f       u_sfu/tag_r[4][1]/opit_0/Q
+                                   net (fanout=4)        0.251       3.674         u_sfu/tag_r[4] [1]
+ CLMS_177_739/AD                                                           f       u_sfu/g_engine[1].u_meta/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word5/mem_0/ram32x2d/DIH
+
+ Data arrival time                                                   3.674         Logic Levels: 0
+                                                                                   Logic: 0.166ns(39.808%), Route: 0.251ns(60.192%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.897       0.956 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.956         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.110       1.066 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.903       1.969         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.177       2.146 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.653       3.799         ntclkbufg_0
+ CLMS_177_739/CLK                                                          r       u_sfu/g_engine[1].u_meta/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word5/mem_0/ram32x2d/CLK
+ clock pessimism                                        -0.510       3.289
+ clock uncertainty                                       0.000       3.289
+
+ Hold time                                               0.240       3.529
+
+ Data required time                                                  3.529
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  3.529
+ Data arrival time                                                   3.674
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.145
+
+Rank 3
+Startpoint  : u_sfu/g_engine[1].u_scale/data_o[18]/opit_0_AQ_perm/CLK
+Endpoint    : u_sfu/g_engine[1].u_queue/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_7/ram32x2d/DIH
+Path Group  : clk_gpu2_sfu
+Path Type   : min (slow corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.031  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  3.792
+  Launch Clock Delay      :  3.251
+  Clock Pessimism Removal :  -0.510
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.766       0.825 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.825         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.095       0.920 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.768       1.688         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.150       1.838 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.413       3.251         ntclkbufg_0
+ CLMS_207_817/CLK                                                          r       u_sfu/g_engine[1].u_scale/data_o[18]/opit_0_AQ_perm/CLK
+
+ CLMS_207_817/Q0                   tco                   0.166       3.417 f       u_sfu/g_engine[1].u_scale/data_o[15]/opit_0_AQ_perm/Q
+                                   net (fanout=1)        0.251       3.668         u_sfu/g_engine[1].scaled_w [15]
+ CLMS_207_829/BD                                                           f       u_sfu/g_engine[1].u_queue/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_7/ram32x2d/DIH
+
+ Data arrival time                                                   3.668         Logic Levels: 0
+                                                                                   Logic: 0.166ns(39.808%), Route: 0.251ns(60.192%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.897       0.956 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.956         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.110       1.066 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.903       1.969         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.177       2.146 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.646       3.792         ntclkbufg_0
+ CLMS_207_829/CLK                                                          r       u_sfu/g_engine[1].u_queue/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_7/ram32x2d/CLK
+ clock pessimism                                        -0.510       3.282
+ clock uncertainty                                       0.000       3.282
+
+ Hold time                                               0.240       3.522
+
+ Data required time                                                  3.522
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  3.522
+ Data arrival time                                                   3.668
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.146
+
+Rank 4
+Startpoint  : u_sfu/g_engine[0].wr_r[2]/opit_0_inv_L6QL5Q1_perm/CLK
+Endpoint    : u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_0/ram32x2d/WADDR[0]
+Path Group  : clk_gpu2_sfu
+Path Type   : min (slow corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.076  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  3.781
+  Launch Clock Delay      :  3.238
+  Clock Pessimism Removal :  -0.467
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.766       0.825 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.825         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.095       0.920 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.768       1.688         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.150       1.838 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.400       3.238         ntclkbufg_0
+ CLMA_213_751/CLK                                                          r       u_sfu/g_engine[0].wr_r[2]/opit_0_inv_L6QL5Q1_perm/CLK
+
+ CLMA_213_751/CR1                  tco                   0.183       3.421 f       u_sfu/g_engine[0].wr_r[2]/opit_0_inv_L6QL5Q1_perm/L5Q
+                                   net (fanout=22)       0.280       3.701         u_sfu/g_engine[0].wr_r [0]
+ CLMS_207_769/D0                                                           f       u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_0/ram32x2d/WADDR[0]
+
+ Data arrival time                                                   3.701         Logic Levels: 0
+                                                                                   Logic: 0.183ns(39.525%), Route: 0.280ns(60.475%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.897       0.956 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.956         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.110       1.066 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.903       1.969         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.177       2.146 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.635       3.781         ntclkbufg_0
+ CLMS_207_769/CLK                                                          r       u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_0/ram32x2d/CLK
+ clock pessimism                                        -0.467       3.314
+ clock uncertainty                                       0.000       3.314
+
+ Hold time                                               0.240       3.554
+
+ Data required time                                                  3.554
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  3.554
+ Data arrival time                                                   3.701
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.147
+
+Rank 5
+Startpoint  : u_sfu/g_engine[0].wr_r[2]/opit_0_inv_L6QL5Q1_perm/CLK
+Endpoint    : u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_3/ram32x2d/WADDR[0]
+Path Group  : clk_gpu2_sfu
+Path Type   : min (slow corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.076  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  3.781
+  Launch Clock Delay      :  3.238
+  Clock Pessimism Removal :  -0.467
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.766       0.825 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.825         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.095       0.920 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.768       1.688         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.150       1.838 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.400       3.238         ntclkbufg_0
+ CLMA_213_751/CLK                                                          r       u_sfu/g_engine[0].wr_r[2]/opit_0_inv_L6QL5Q1_perm/CLK
+
+ CLMA_213_751/CR1                  tco                   0.183       3.421 f       u_sfu/g_engine[0].wr_r[2]/opit_0_inv_L6QL5Q1_perm/L5Q
+                                   net (fanout=22)       0.280       3.701         u_sfu/g_engine[0].wr_r [0]
+ CLMS_207_769/D0                                                           f       u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_3/ram32x2d/WADDR[0]
+
+ Data arrival time                                                   3.701         Logic Levels: 0
+                                                                                   Logic: 0.183ns(39.525%), Route: 0.280ns(60.475%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.897       0.956 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.956         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.110       1.066 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.903       1.969         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.177       2.146 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.635       3.781         ntclkbufg_0
+ CLMS_207_769/CLK                                                          r       u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_3/ram32x2d/CLK
+ clock pessimism                                        -0.467       3.314
+ clock uncertainty                                       0.000       3.314
+
+ Hold time                                               0.240       3.554
+
+ Data required time                                                  3.554
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  3.554
+ Data arrival time                                                   3.701
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.147
+
+Rank 6
+Startpoint  : u_sfu/g_engine[1].u_scale/data_o[14]/opit_0_AQ_perm/CLK
+Endpoint    : u_sfu/g_engine[1].u_queue/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_7/ram32x2d/DIL
+Path Group  : clk_gpu2_sfu
+Path Type   : min (slow corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.032  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  3.792
+  Launch Clock Delay      :  3.250
+  Clock Pessimism Removal :  -0.510
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.766       0.825 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.825         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.095       0.920 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.768       1.688         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.150       1.838 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.412       3.250         ntclkbufg_0
+ CLMS_207_811/CLK                                                          r       u_sfu/g_engine[1].u_scale/data_o[14]/opit_0_AQ_perm/CLK
+
+ CLMS_207_811/Q3                   tco                   0.166       3.416 f       u_sfu/g_engine[1].u_scale/data_o[14]/opit_0_AQ_perm/Q
+                                   net (fanout=1)        0.259       3.675         u_sfu/g_engine[1].scaled_w [14]
+ CLMS_207_829/M1                                                           f       u_sfu/g_engine[1].u_queue/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_7/ram32x2d/DIL
+
+ Data arrival time                                                   3.675         Logic Levels: 0
+                                                                                   Logic: 0.166ns(39.059%), Route: 0.259ns(60.941%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.897       0.956 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.956         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.110       1.066 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.903       1.969         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.177       2.146 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.646       3.792         ntclkbufg_0
+ CLMS_207_829/CLK                                                          r       u_sfu/g_engine[1].u_queue/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_7/ram32x2d/CLK
+ clock pessimism                                        -0.510       3.282
+ clock uncertainty                                       0.000       3.282
+
+ Hold time                                               0.240       3.522
+
+ Data required time                                                  3.522
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  3.522
+ Data arrival time                                                   3.675
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.153
+
+Rank 7
+Startpoint  : u_sfu/g_engine[1].u_scale/data_o[18]/opit_0_AQ_perm/CLK
+Endpoint    : u_sfu/g_engine[1].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_0/ram32x2d/DIL
+Path Group  : clk_gpu2_sfu
+Path Type   : min (slow corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.032  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  3.793
+  Launch Clock Delay      :  3.251
+  Clock Pessimism Removal :  -0.510
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.766       0.825 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.825         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.095       0.920 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.768       1.688         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.150       1.838 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.413       3.251         ntclkbufg_0
+ CLMS_207_817/CLK                                                          r       u_sfu/g_engine[1].u_scale/data_o[18]/opit_0_AQ_perm/CLK
+
+ CLMS_207_817/Q1                   tco                   0.166       3.417 f       u_sfu/g_engine[1].u_scale/data_o[16]/opit_0_AQ_perm/Q
+                                   net (fanout=1)        0.259       3.676         u_sfu/g_engine[1].scaled_w [16]
+ CLMS_207_835/M2                                                           f       u_sfu/g_engine[1].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_0/ram32x2d/DIL
+
+ Data arrival time                                                   3.676         Logic Levels: 0
+                                                                                   Logic: 0.166ns(39.059%), Route: 0.259ns(60.941%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.897       0.956 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.956         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.110       1.066 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.903       1.969         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.177       2.146 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.647       3.793         ntclkbufg_0
+ CLMS_207_835/CLK                                                          r       u_sfu/g_engine[1].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_0/ram32x2d/CLK
+ clock pessimism                                        -0.510       3.283
+ clock uncertainty                                       0.000       3.283
+
+ Hold time                                               0.240       3.523
+
+ Data required time                                                  3.523
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  3.523
+ Data arrival time                                                   3.676
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.153
+
+Rank 8
+Startpoint  : u_sfu/tag_r[4][3]/opit_0/CLK
+Endpoint    : u_sfu/g_engine[1].u_meta/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word5/mem_1_0/ram32x2d/DIH
+Path Group  : clk_gpu2_sfu
+Path Type   : min (slow corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.064  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  3.788
+  Launch Clock Delay      :  3.257
+  Clock Pessimism Removal :  -0.467
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.766       0.825 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.825         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.095       0.920 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.768       1.688         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.150       1.838 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.419       3.257         ntclkbufg_0
+ CLMA_183_732/CLK                                                          r       u_sfu/tag_r[4][3]/opit_0/CLK
+
+ CLMA_183_732/Q2                   tco                   0.166       3.423 f       u_sfu/tag_r[4][3]/opit_0/Q
+                                   net (fanout=4)        0.301       3.724         u_sfu/tag_r[4] [3]
+ CLMS_195_745/AD                                                           f       u_sfu/g_engine[1].u_meta/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word5/mem_1_0/ram32x2d/DIH
+
+ Data arrival time                                                   3.724         Logic Levels: 0
+                                                                                   Logic: 0.166ns(35.546%), Route: 0.301ns(64.454%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.897       0.956 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.956         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.110       1.066 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.903       1.969         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.177       2.146 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.642       3.788         ntclkbufg_0
+ CLMS_195_745/CLK                                                          r       u_sfu/g_engine[1].u_meta/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word5/mem_1_0/ram32x2d/CLK
+ clock pessimism                                        -0.467       3.321
+ clock uncertainty                                       0.000       3.321
+
+ Hold time                                               0.240       3.561
+
+ Data required time                                                  3.561
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  3.561
+ Data arrival time                                                   3.724
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.163
+
+Rank 9
+Startpoint  : u_sfu/g_engine[0].wr_r[4]/opit_0_inv_L6Q_perm/CLK
+Endpoint    : u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_1/ram32x2d/WADDR[4]
+Path Group  : clk_gpu2_sfu
+Path Type   : min (slow corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.061  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  3.766
+  Launch Clock Delay      :  3.238
+  Clock Pessimism Removal :  -0.467
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.766       0.825 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.825         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.095       0.920 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.768       1.688         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.150       1.838 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.400       3.238         ntclkbufg_0
+ CLMA_213_751/CLK                                                          r       u_sfu/g_engine[0].wr_r[4]/opit_0_inv_L6Q_perm/CLK
+
+ CLMA_213_751/Q2                   tco                   0.166       3.404 f       u_sfu/g_engine[0].wr_r[4]/opit_0_inv_L6Q_perm/L6Q
+                                   net (fanout=20)       0.301       3.705         u_sfu/g_engine[0].wr_r [4]
+ CLMS_231_757/D4                                                           f       u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_1/ram32x2d/WADDR[4]
+
+ Data arrival time                                                   3.705         Logic Levels: 0
+                                                                                   Logic: 0.166ns(35.546%), Route: 0.301ns(64.454%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.897       0.956 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.956         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.110       1.066 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.903       1.969         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.177       2.146 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.620       3.766         ntclkbufg_0
+ CLMS_231_757/CLK                                                          r       u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_1/ram32x2d/CLK
+ clock pessimism                                        -0.467       3.299
+ clock uncertainty                                       0.000       3.299
+
+ Hold time                                               0.240       3.539
+
+ Data required time                                                  3.539
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  3.539
+ Data arrival time                                                   3.705
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.166
+
+Rank 10
+Startpoint  : u_sfu/g_engine[0].wr_r[4]/opit_0_inv_L6Q_perm/CLK
+Endpoint    : u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_2/ram32x2d/WADDR[4]
+Path Group  : clk_gpu2_sfu
+Path Type   : min (slow corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.061  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  3.766
+  Launch Clock Delay      :  3.238
+  Clock Pessimism Removal :  -0.467
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.766       0.825 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.825         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.095       0.920 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.768       1.688         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.150       1.838 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.400       3.238         ntclkbufg_0
+ CLMA_213_751/CLK                                                          r       u_sfu/g_engine[0].wr_r[4]/opit_0_inv_L6Q_perm/CLK
+
+ CLMA_213_751/Q2                   tco                   0.166       3.404 f       u_sfu/g_engine[0].wr_r[4]/opit_0_inv_L6Q_perm/L6Q
+                                   net (fanout=20)       0.301       3.705         u_sfu/g_engine[0].wr_r [4]
+ CLMS_231_757/D4                                                           f       u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_2/ram32x2d/WADDR[4]
+
+ Data arrival time                                                   3.705         Logic Levels: 0
+                                                                                   Logic: 0.166ns(35.546%), Route: 0.301ns(64.454%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.897       0.956 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.956         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.110       1.066 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.903       1.969         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.177       2.146 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.620       3.766         ntclkbufg_0
+ CLMS_231_757/CLK                                                          r       u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_2/ram32x2d/CLK
+ clock pessimism                                        -0.467       3.299
+ clock uncertainty                                       0.000       3.299
+
+ Hold time                                               0.240       3.539
+
+ Data required time                                                  3.539
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  3.539
+ Data arrival time                                                   3.705
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.166
+
+Rank 11
+Startpoint  : u_sfu/g_engine[0].wr_r[3]/opit_0_inv_L6QL5Q_perm/CLK
+Endpoint    : u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_1/ram32x2d/WADDR[1]
+Path Group  : clk_gpu2_sfu
+Path Type   : min (slow corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.061  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  3.766
+  Launch Clock Delay      :  3.238
+  Clock Pessimism Removal :  -0.467
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.766       0.825 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.825         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.095       0.920 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.768       1.688         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.150       1.838 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.400       3.238         ntclkbufg_0
+ CLMA_213_751/CLK                                                          r       u_sfu/g_engine[0].wr_r[3]/opit_0_inv_L6QL5Q_perm/CLK
+
+ CLMA_213_751/Q0                   tco                   0.166       3.404 f       u_sfu/g_engine[0].wr_r[3]/opit_0_inv_L6QL5Q_perm/L6Q
+                                   net (fanout=22)       0.304       3.708         u_sfu/g_engine[0].wr_r [1]
+ CLMS_231_757/D1                                                           f       u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_1/ram32x2d/WADDR[1]
+
+ Data arrival time                                                   3.708         Logic Levels: 0
+                                                                                   Logic: 0.166ns(35.319%), Route: 0.304ns(64.681%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.897       0.956 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.956         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.110       1.066 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.903       1.969         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.177       2.146 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.620       3.766         ntclkbufg_0
+ CLMS_231_757/CLK                                                          r       u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_1/ram32x2d/CLK
+ clock pessimism                                        -0.467       3.299
+ clock uncertainty                                       0.000       3.299
+
+ Hold time                                               0.240       3.539
+
+ Data required time                                                  3.539
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  3.539
+ Data arrival time                                                   3.708
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.169
+
+Rank 12
+Startpoint  : u_sfu/g_engine[0].wr_r[3]/opit_0_inv_L6QL5Q_perm/CLK
+Endpoint    : u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_2/ram32x2d/WADDR[1]
+Path Group  : clk_gpu2_sfu
+Path Type   : min (slow corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.061  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  3.766
+  Launch Clock Delay      :  3.238
+  Clock Pessimism Removal :  -0.467
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.766       0.825 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.825         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.095       0.920 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.768       1.688         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.150       1.838 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.400       3.238         ntclkbufg_0
+ CLMA_213_751/CLK                                                          r       u_sfu/g_engine[0].wr_r[3]/opit_0_inv_L6QL5Q_perm/CLK
+
+ CLMA_213_751/Q0                   tco                   0.166       3.404 f       u_sfu/g_engine[0].wr_r[3]/opit_0_inv_L6QL5Q_perm/L6Q
+                                   net (fanout=22)       0.304       3.708         u_sfu/g_engine[0].wr_r [1]
+ CLMS_231_757/D1                                                           f       u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_2/ram32x2d/WADDR[1]
+
+ Data arrival time                                                   3.708         Logic Levels: 0
+                                                                                   Logic: 0.166ns(35.319%), Route: 0.304ns(64.681%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.897       0.956 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.956         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.110       1.066 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.903       1.969         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.177       2.146 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.620       3.766         ntclkbufg_0
+ CLMS_231_757/CLK                                                          r       u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_2/ram32x2d/CLK
+ clock pessimism                                        -0.467       3.299
+ clock uncertainty                                       0.000       3.299
+
+ Hold time                                               0.240       3.539
+
+ Data required time                                                  3.539
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  3.539
+ Data arrival time                                                   3.708
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.169
+
+Rank 13
+Startpoint  : u_sfu/g_engine[1].u_scale/data_o[21]/opit_0_AQ_perm/CLK
+Endpoint    : u_sfu/g_engine[1].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_2/ram32x2d/DIL
+Path Group  : clk_gpu2_sfu
+Path Type   : min (slow corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.031  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  3.793
+  Launch Clock Delay      :  3.252
+  Clock Pessimism Removal :  -0.510
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.766       0.825 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.825         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.095       0.920 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.768       1.688         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.150       1.838 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.414       3.252         ntclkbufg_0
+ CLMS_207_823/CLK                                                          r       u_sfu/g_engine[1].u_scale/data_o[21]/opit_0_AQ_perm/CLK
+
+ CLMS_207_823/Q1                   tco                   0.166       3.418 f       u_sfu/g_engine[1].u_scale/data_o[20]/opit_0_AQ_perm/Q
+                                   net (fanout=1)        0.274       3.692         u_sfu/g_engine[1].scaled_w [20]
+ CLMS_207_835/M0                                                           f       u_sfu/g_engine[1].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_2/ram32x2d/DIL
+
+ Data arrival time                                                   3.692         Logic Levels: 0
+                                                                                   Logic: 0.166ns(37.727%), Route: 0.274ns(62.273%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.897       0.956 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.956         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.110       1.066 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.903       1.969         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.177       2.146 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.647       3.793         ntclkbufg_0
+ CLMS_207_835/CLK                                                          r       u_sfu/g_engine[1].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_2/ram32x2d/CLK
+ clock pessimism                                        -0.510       3.283
+ clock uncertainty                                       0.000       3.283
+
+ Hold time                                               0.240       3.523
+
+ Data required time                                                  3.523
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  3.523
+ Data arrival time                                                   3.692
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.169
+
+Rank 14
+Startpoint  : u_sfu/front_id_r[8]/opit_0/CLK
+Endpoint    : u_sfu/g_engine[1].u_meta/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_0/ram32x2d/WADDR[3]
+Path Group  : clk_gpu2_sfu
+Path Type   : min (slow corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.092  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  3.791
+  Launch Clock Delay      :  3.232
+  Clock Pessimism Removal :  -0.467
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.766       0.825 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.825         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.095       0.920 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.768       1.688         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.150       1.838 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.394       3.232         ntclkbufg_0
+ CLMS_231_727/CLK                                                          r       u_sfu/front_id_r[8]/opit_0/CLK
+
+ CLMS_231_727/CR3                  tco                   0.181       3.413 f       u_sfu/front_id_r[8]/opit_0/Q
+                                   net (fanout=24)       0.326       3.739         u_sfu/front_id_r [8]
+ CLMS_195_727/D3                                                           f       u_sfu/g_engine[1].u_meta/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_0/ram32x2d/WADDR[3]
+
+ Data arrival time                                                   3.739         Logic Levels: 0
+                                                                                   Logic: 0.181ns(35.700%), Route: 0.326ns(64.300%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.897       0.956 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.956         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.110       1.066 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.903       1.969         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.177       2.146 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.645       3.791         ntclkbufg_0
+ CLMS_195_727/CLK                                                          r       u_sfu/g_engine[1].u_meta/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_0/ram32x2d/CLK
+ clock pessimism                                        -0.467       3.324
+ clock uncertainty                                       0.000       3.324
+
+ Hold time                                               0.240       3.564
+
+ Data required time                                                  3.564
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  3.564
+ Data arrival time                                                   3.739
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.175
+
+Rank 15
+Startpoint  : u_sfu/front_id_r[8]/opit_0/CLK
+Endpoint    : u_sfu/g_engine[1].u_meta/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_1/ram32x2d/WADDR[3]
+Path Group  : clk_gpu2_sfu
+Path Type   : min (slow corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.092  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  3.791
+  Launch Clock Delay      :  3.232
+  Clock Pessimism Removal :  -0.467
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.766       0.825 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.825         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.095       0.920 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.768       1.688         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.150       1.838 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.394       3.232         ntclkbufg_0
+ CLMS_231_727/CLK                                                          r       u_sfu/front_id_r[8]/opit_0/CLK
+
+ CLMS_231_727/CR3                  tco                   0.181       3.413 f       u_sfu/front_id_r[8]/opit_0/Q
+                                   net (fanout=24)       0.326       3.739         u_sfu/front_id_r [8]
+ CLMS_195_727/D3                                                           f       u_sfu/g_engine[1].u_meta/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_1/ram32x2d/WADDR[3]
+
+ Data arrival time                                                   3.739         Logic Levels: 0
+                                                                                   Logic: 0.181ns(35.700%), Route: 0.326ns(64.300%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.897       0.956 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.956         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.110       1.066 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.903       1.969         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.177       2.146 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.645       3.791         ntclkbufg_0
+ CLMS_195_727/CLK                                                          r       u_sfu/g_engine[1].u_meta/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_1/ram32x2d/CLK
+ clock pessimism                                        -0.467       3.324
+ clock uncertainty                                       0.000       3.324
+
+ Hold time                                               0.240       3.564
+
+ Data required time                                                  3.564
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  3.564
+ Data arrival time                                                   3.739
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.175
+
+Rank 16
+Startpoint  : u_sfu/u_prepare/scale_r[1][8]/opit_0_srl/CLK
+Endpoint    : u_sfu/g_engine[1].u_meta/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_4/ram32x2d/DIL
+Path Group  : clk_gpu2_sfu
+Path Type   : min (slow corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.068  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  3.793
+  Launch Clock Delay      :  3.258
+  Clock Pessimism Removal :  -0.467
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.766       0.825 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.825         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.095       0.920 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.768       1.688         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.150       1.838 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.420       3.258         ntclkbufg_0
+ CLMA_183_727/CLK                                                          r       u_sfu/u_prepare/scale_r[1][8]/opit_0_srl/CLK
+
+ CLMA_183_727/CR0                  tco                   0.182       3.440 f       u_sfu/u_prepare/scale_r[1][8]/opit_0_srl/CR0
+                                   net (fanout=4)        0.301       3.741         u_sfu/front_scale_w [8]
+ CLMS_195_715/M0                                                           f       u_sfu/g_engine[1].u_meta/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_4/ram32x2d/DIL
+
+ Data arrival time                                                   3.741         Logic Levels: 0
+                                                                                   Logic: 0.182ns(37.681%), Route: 0.301ns(62.319%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.897       0.956 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.956         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.110       1.066 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.903       1.969         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.177       2.146 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.647       3.793         ntclkbufg_0
+ CLMS_195_715/CLK                                                          r       u_sfu/g_engine[1].u_meta/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_4/ram32x2d/CLK
+ clock pessimism                                        -0.467       3.326
+ clock uncertainty                                       0.000       3.326
+
+ Hold time                                               0.240       3.566
+
+ Data required time                                                  3.566
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  3.566
+ Data arrival time                                                   3.741
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.175
+
+Rank 17
+Startpoint  : u_sfu/front_id_r[8]/opit_0/CLK
+Endpoint    : u_sfu/g_engine[1].u_meta/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_5/ram32x2d/WADDR[3]
+Path Group  : clk_gpu2_sfu
+Path Type   : min (slow corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.092  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  3.791
+  Launch Clock Delay      :  3.232
+  Clock Pessimism Removal :  -0.467
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.766       0.825 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.825         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.095       0.920 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.768       1.688         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.150       1.838 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.394       3.232         ntclkbufg_0
+ CLMS_231_727/CLK                                                          r       u_sfu/front_id_r[8]/opit_0/CLK
+
+ CLMS_231_727/CR3                  tco                   0.181       3.413 f       u_sfu/front_id_r[8]/opit_0/Q
+                                   net (fanout=24)       0.326       3.739         u_sfu/front_id_r [8]
+ CLMS_195_727/D3                                                           f       u_sfu/g_engine[1].u_meta/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_5/ram32x2d/WADDR[3]
+
+ Data arrival time                                                   3.739         Logic Levels: 0
+                                                                                   Logic: 0.181ns(35.700%), Route: 0.326ns(64.300%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.897       0.956 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.956         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.110       1.066 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.903       1.969         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.177       2.146 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.645       3.791         ntclkbufg_0
+ CLMS_195_727/CLK                                                          r       u_sfu/g_engine[1].u_meta/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_5/ram32x2d/CLK
+ clock pessimism                                        -0.467       3.324
+ clock uncertainty                                       0.000       3.324
+
+ Hold time                                               0.240       3.564
+
+ Data required time                                                  3.564
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  3.564
+ Data arrival time                                                   3.739
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.175
+
+Rank 18
+Startpoint  : u_sfu/g_engine[0].wr_r[2]/opit_0_inv_L6QL5Q1_perm/CLK
+Endpoint    : u_sfu/g_engine[0].u_queue/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_5/ram32x2d/WADDR[2]
+Path Group  : clk_gpu2_sfu
+Path Type   : min (slow corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.065  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  3.770
+  Launch Clock Delay      :  3.238
+  Clock Pessimism Removal :  -0.467
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.766       0.825 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.825         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.095       0.920 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.768       1.688         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.150       1.838 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.400       3.238         ntclkbufg_0
+ CLMA_213_751/CLK                                                          r       u_sfu/g_engine[0].wr_r[2]/opit_0_inv_L6QL5Q1_perm/CLK
+
+ CLMA_213_751/Q1                   tco                   0.166       3.404 f       u_sfu/g_engine[0].wr_r[2]/opit_0_inv_L6QL5Q1_perm/L6Q
+                                   net (fanout=22)       0.317       3.721         u_sfu/g_engine[0].wr_r [2]
+ CLMS_231_739/D2                                                           f       u_sfu/g_engine[0].u_queue/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_5/ram32x2d/WADDR[2]
+
+ Data arrival time                                                   3.721         Logic Levels: 0
+                                                                                   Logic: 0.166ns(34.369%), Route: 0.317ns(65.631%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.897       0.956 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.956         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.110       1.066 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.903       1.969         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.177       2.146 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.624       3.770         ntclkbufg_0
+ CLMS_231_739/CLK                                                          r       u_sfu/g_engine[0].u_queue/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_5/ram32x2d/CLK
+ clock pessimism                                        -0.467       3.303
+ clock uncertainty                                       0.000       3.303
+
+ Hold time                                               0.240       3.543
+
+ Data required time                                                  3.543
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  3.543
+ Data arrival time                                                   3.721
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.178
+
+Rank 19
+Startpoint  : u_sfu/g_engine[0].queue_write_r[2]/opit_0_inv/CLK
+Endpoint    : u_sfu/g_engine[0].u_queue/u_region2/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word5/mem_1_0/ram32x2d/WE
+Path Group  : clk_gpu2_sfu
+Path Type   : min (slow corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.078  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  3.790
+  Launch Clock Delay      :  3.245
+  Clock Pessimism Removal :  -0.467
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.766       0.825 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.825         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.095       0.920 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.768       1.688         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.150       1.838 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.407       3.245         ntclkbufg_0
+ CLMA_201_745/CLK                                                          r       u_sfu/g_engine[0].queue_write_r[2]/opit_0_inv/CLK
+
+ CLMA_201_745/Q1                   tco                   0.166       3.411 f       u_sfu/g_engine[0].queue_write_r[2]/opit_0_inv/Q
+                                   net (fanout=3)        0.333       3.744         u_sfu/g_engine[0].queue_write_r [2]
+ CLMS_195_733/WE                                                           f       u_sfu/g_engine[0].u_queue/u_region2/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word5/mem_1_0/ram32x2d/WE
+
+ Data arrival time                                                   3.744         Logic Levels: 0
+                                                                                   Logic: 0.166ns(33.267%), Route: 0.333ns(66.733%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.897       0.956 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.956         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.110       1.066 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.903       1.969         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.177       2.146 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.644       3.790         ntclkbufg_0
+ CLMS_195_733/CLK                                                          r       u_sfu/g_engine[0].u_queue/u_region2/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word5/mem_1_0/ram32x2d/CLK
+ clock pessimism                                        -0.467       3.323
+ clock uncertainty                                       0.000       3.323
+
+ Hold time                                               0.240       3.563
+
+ Data required time                                                  3.563
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  3.563
+ Data arrival time                                                   3.744
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.181
+
+Rank 20
+Startpoint  : u_sfu/g_engine[0].queue_write_r[2]/opit_0_inv/CLK
+Endpoint    : u_sfu/g_engine[0].u_queue/u_region2/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word5/mem_1_1/ram32x1d/WE
+Path Group  : clk_gpu2_sfu
+Path Type   : min (slow corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.031  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  3.786
+  Launch Clock Delay      :  3.245
+  Clock Pessimism Removal :  -0.510
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.766       0.825 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.825         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.095       0.920 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.768       1.688         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.150       1.838 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.407       3.245         ntclkbufg_0
+ CLMA_201_745/CLK                                                          r       u_sfu/g_engine[0].queue_write_r[2]/opit_0_inv/CLK
+
+ CLMA_201_745/Q1                   tco                   0.166       3.411 f       u_sfu/g_engine[0].queue_write_r[2]/opit_0_inv/Q
+                                   net (fanout=3)        0.286       3.697         u_sfu/g_engine[0].queue_write_r [2]
+ CLMS_207_721/WE                                                           f       u_sfu/g_engine[0].u_queue/u_region2/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word5/mem_1_1/ram32x1d/WE
+
+ Data arrival time                                                   3.697         Logic Levels: 0
+                                                                                   Logic: 0.166ns(36.726%), Route: 0.286ns(63.274%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.897       0.956 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.956         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.110       1.066 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.903       1.969         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.177       2.146 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.640       3.786         ntclkbufg_0
+ CLMS_207_721/CLK                                                          r       u_sfu/g_engine[0].u_queue/u_region2/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word5/mem_1_1/ram32x1d/CLK
+ clock pessimism                                        -0.510       3.276
+ clock uncertainty                                       0.000       3.276
+
+ Hold time                                               0.240       3.516
+
+ Data required time                                                  3.516
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  3.516
+ Data arrival time                                                   3.697
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.181
+
+min (fast corner)
+
+Rank 1
+Startpoint  : u_sfu/u_prepare/exp_fma_r[1]/opit_0_srl/CLK
+Endpoint    : u_sfu/g_engine[0].u_meta/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_5/ram32x2d/DIH
+Path Group  : clk_gpu2_sfu
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.049  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.396
+  Launch Clock Delay      :  2.041
+  Clock Pessimism Removal :  -0.306
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.445       0.504 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.504         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.073       0.577 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.493       1.070         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.097       1.167 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     0.874       2.041         ntclkbufg_0
+ CLMA_201_726/CLK                                                          r       u_sfu/u_prepare/exp_fma_r[1]/opit_0_srl/CLK
+
+ CLMA_201_726/CR0                  tco                   0.123       2.164 f       u_sfu/u_prepare/exp_fma_r[1]/opit_0_srl/CR0
+                                   net (fanout=4)        0.187       2.351         u_sfu/front_exp_fma_w
+ CLMS_195_739/AD                                                           f       u_sfu/g_engine[0].u_meta/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_5/ram32x2d/DIH
+
+ Data arrival time                                                   2.351         Logic Levels: 0
+                                                                                   Logic: 0.123ns(39.677%), Route: 0.187ns(60.323%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.521       0.580 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.580         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.087       0.667 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.588       1.255         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.115       1.370 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.026       2.396         ntclkbufg_0
+ CLMS_195_739/CLK                                                          r       u_sfu/g_engine[0].u_meta/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_5/ram32x2d/CLK
+ clock pessimism                                        -0.306       2.090
+ clock uncertainty                                       0.000       2.090
+
+ Hold time                                               0.161       2.251
+
+ Data required time                                                  2.251
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.251
+ Data arrival time                                                   2.351
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.100
+
+Rank 2
+Startpoint  : u_sfu/g_engine[0].wr_r[2]/opit_0_inv_L6QL5Q1_perm/CLK
+Endpoint    : u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_0/ram32x2d/WADDR[0]
+Path Group  : clk_gpu2_sfu
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.052  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.391
+  Launch Clock Delay      :  2.033
+  Clock Pessimism Removal :  -0.306
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.445       0.504 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.504         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.073       0.577 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.493       1.070         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.097       1.167 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     0.866       2.033         ntclkbufg_0
+ CLMA_213_751/CLK                                                          r       u_sfu/g_engine[0].wr_r[2]/opit_0_inv_L6QL5Q1_perm/CLK
+
+ CLMA_213_751/CR1                  tco                   0.124       2.157 f       u_sfu/g_engine[0].wr_r[2]/opit_0_inv_L6QL5Q1_perm/L5Q
+                                   net (fanout=22)       0.189       2.346         u_sfu/g_engine[0].wr_r [0]
+ CLMS_207_769/D0                                                           f       u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_0/ram32x2d/WADDR[0]
+
+ Data arrival time                                                   2.346         Logic Levels: 0
+                                                                                   Logic: 0.124ns(39.617%), Route: 0.189ns(60.383%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.521       0.580 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.580         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.087       0.667 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.588       1.255         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.115       1.370 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.021       2.391         ntclkbufg_0
+ CLMS_207_769/CLK                                                          r       u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_0/ram32x2d/CLK
+ clock pessimism                                        -0.306       2.085
+ clock uncertainty                                       0.000       2.085
+
+ Hold time                                               0.161       2.246
+
+ Data required time                                                  2.246
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.246
+ Data arrival time                                                   2.346
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.100
+
+Rank 3
+Startpoint  : u_sfu/g_engine[0].wr_r[2]/opit_0_inv_L6QL5Q1_perm/CLK
+Endpoint    : u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_3/ram32x2d/WADDR[0]
+Path Group  : clk_gpu2_sfu
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.052  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.391
+  Launch Clock Delay      :  2.033
+  Clock Pessimism Removal :  -0.306
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.445       0.504 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.504         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.073       0.577 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.493       1.070         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.097       1.167 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     0.866       2.033         ntclkbufg_0
+ CLMA_213_751/CLK                                                          r       u_sfu/g_engine[0].wr_r[2]/opit_0_inv_L6QL5Q1_perm/CLK
+
+ CLMA_213_751/CR1                  tco                   0.124       2.157 f       u_sfu/g_engine[0].wr_r[2]/opit_0_inv_L6QL5Q1_perm/L5Q
+                                   net (fanout=22)       0.189       2.346         u_sfu/g_engine[0].wr_r [0]
+ CLMS_207_769/D0                                                           f       u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_3/ram32x2d/WADDR[0]
+
+ Data arrival time                                                   2.346         Logic Levels: 0
+                                                                                   Logic: 0.124ns(39.617%), Route: 0.189ns(60.383%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.521       0.580 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.580         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.087       0.667 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.588       1.255         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.115       1.370 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.021       2.391         ntclkbufg_0
+ CLMS_207_769/CLK                                                          r       u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_3/ram32x2d/CLK
+ clock pessimism                                        -0.306       2.085
+ clock uncertainty                                       0.000       2.085
+
+ Hold time                                               0.161       2.246
+
+ Data required time                                                  2.246
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.246
+ Data arrival time                                                   2.346
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.100
+
+Rank 4
+Startpoint  : u_sfu/g_engine[1].u_scale/data_o[18]/opit_0_AQ_perm/CLK
+Endpoint    : u_sfu/g_engine[1].u_queue/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_7/ram32x2d/DIH
+Path Group  : clk_gpu2_sfu
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.017  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.401
+  Launch Clock Delay      :  2.045
+  Clock Pessimism Removal :  -0.339
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.445       0.504 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.504         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.073       0.577 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.493       1.070         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.097       1.167 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     0.878       2.045         ntclkbufg_0
+ CLMS_207_817/CLK                                                          r       u_sfu/g_engine[1].u_scale/data_o[18]/opit_0_AQ_perm/CLK
+
+ CLMS_207_817/Q0                   tco                   0.109       2.154 f       u_sfu/g_engine[1].u_scale/data_o[15]/opit_0_AQ_perm/Q
+                                   net (fanout=1)        0.173       2.327         u_sfu/g_engine[1].scaled_w [15]
+ CLMS_207_829/BD                                                           f       u_sfu/g_engine[1].u_queue/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_7/ram32x2d/DIH
+
+ Data arrival time                                                   2.327         Logic Levels: 0
+                                                                                   Logic: 0.109ns(38.652%), Route: 0.173ns(61.348%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.521       0.580 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.580         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.087       0.667 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.588       1.255         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.115       1.370 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.031       2.401         ntclkbufg_0
+ CLMS_207_829/CLK                                                          r       u_sfu/g_engine[1].u_queue/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_7/ram32x2d/CLK
+ clock pessimism                                        -0.339       2.062
+ clock uncertainty                                       0.000       2.062
+
+ Hold time                                               0.161       2.223
+
+ Data required time                                                  2.223
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.223
+ Data arrival time                                                   2.327
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.104
+
+Rank 5
+Startpoint  : u_sfu/tag_r[4][1]/opit_0/CLK
+Endpoint    : u_sfu/g_engine[1].u_meta/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word5/mem_0/ram32x2d/DIH
+Path Group  : clk_gpu2_sfu
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.016  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.402
+  Launch Clock Delay      :  2.047
+  Clock Pessimism Removal :  -0.339
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.445       0.504 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.504         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.073       0.577 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.493       1.070         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.097       1.167 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     0.880       2.047         ntclkbufg_0
+ CLMA_183_732/CLK                                                          r       u_sfu/tag_r[4][1]/opit_0/CLK
+
+ CLMA_183_732/Q0                   tco                   0.109       2.156 f       u_sfu/tag_r[4][1]/opit_0/Q
+                                   net (fanout=4)        0.173       2.329         u_sfu/tag_r[4] [1]
+ CLMS_177_739/AD                                                           f       u_sfu/g_engine[1].u_meta/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word5/mem_0/ram32x2d/DIH
+
+ Data arrival time                                                   2.329         Logic Levels: 0
+                                                                                   Logic: 0.109ns(38.652%), Route: 0.173ns(61.348%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.521       0.580 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.580         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.087       0.667 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.588       1.255         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.115       1.370 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.032       2.402         ntclkbufg_0
+ CLMS_177_739/CLK                                                          r       u_sfu/g_engine[1].u_meta/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word5/mem_0/ram32x2d/CLK
+ clock pessimism                                        -0.339       2.063
+ clock uncertainty                                       0.000       2.063
+
+ Hold time                                               0.161       2.224
+
+ Data required time                                                  2.224
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.224
+ Data arrival time                                                   2.329
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.105
+
+Rank 6
+Startpoint  : u_sfu/g_engine[1].u_scale/data_o[14]/opit_0_AQ_perm/CLK
+Endpoint    : u_sfu/g_engine[1].u_queue/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_7/ram32x2d/DIL
+Path Group  : clk_gpu2_sfu
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.018  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.401
+  Launch Clock Delay      :  2.044
+  Clock Pessimism Removal :  -0.339
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.445       0.504 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.504         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.073       0.577 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.493       1.070         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.097       1.167 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     0.877       2.044         ntclkbufg_0
+ CLMS_207_811/CLK                                                          r       u_sfu/g_engine[1].u_scale/data_o[14]/opit_0_AQ_perm/CLK
+
+ CLMS_207_811/Q3                   tco                   0.109       2.153 f       u_sfu/g_engine[1].u_scale/data_o[14]/opit_0_AQ_perm/Q
+                                   net (fanout=1)        0.178       2.331         u_sfu/g_engine[1].scaled_w [14]
+ CLMS_207_829/M1                                                           f       u_sfu/g_engine[1].u_queue/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_7/ram32x2d/DIL
+
+ Data arrival time                                                   2.331         Logic Levels: 0
+                                                                                   Logic: 0.109ns(37.979%), Route: 0.178ns(62.021%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.521       0.580 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.580         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.087       0.667 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.588       1.255         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.115       1.370 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.031       2.401         ntclkbufg_0
+ CLMS_207_829/CLK                                                          r       u_sfu/g_engine[1].u_queue/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_7/ram32x2d/CLK
+ clock pessimism                                        -0.339       2.062
+ clock uncertainty                                       0.000       2.062
+
+ Hold time                                               0.161       2.223
+
+ Data required time                                                  2.223
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.223
+ Data arrival time                                                   2.331
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.108
+
+Rank 7
+Startpoint  : u_sfu/g_engine[1].u_scale/data_o[18]/opit_0_AQ_perm/CLK
+Endpoint    : u_sfu/g_engine[1].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_0/ram32x2d/DIL
+Path Group  : clk_gpu2_sfu
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.018  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.402
+  Launch Clock Delay      :  2.045
+  Clock Pessimism Removal :  -0.339
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.445       0.504 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.504         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.073       0.577 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.493       1.070         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.097       1.167 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     0.878       2.045         ntclkbufg_0
+ CLMS_207_817/CLK                                                          r       u_sfu/g_engine[1].u_scale/data_o[18]/opit_0_AQ_perm/CLK
+
+ CLMS_207_817/Q1                   tco                   0.109       2.154 f       u_sfu/g_engine[1].u_scale/data_o[16]/opit_0_AQ_perm/Q
+                                   net (fanout=1)        0.178       2.332         u_sfu/g_engine[1].scaled_w [16]
+ CLMS_207_835/M2                                                           f       u_sfu/g_engine[1].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_0/ram32x2d/DIL
+
+ Data arrival time                                                   2.332         Logic Levels: 0
+                                                                                   Logic: 0.109ns(37.979%), Route: 0.178ns(62.021%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.521       0.580 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.580         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.087       0.667 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.588       1.255         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.115       1.370 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.032       2.402         ntclkbufg_0
+ CLMS_207_835/CLK                                                          r       u_sfu/g_engine[1].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_0/ram32x2d/CLK
+ clock pessimism                                        -0.339       2.063
+ clock uncertainty                                       0.000       2.063
+
+ Hold time                                               0.161       2.224
+
+ Data required time                                                  2.224
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.224
+ Data arrival time                                                   2.332
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.108
+
+Rank 8
+Startpoint  : u_sfu/g_engine[0].wr_r[3]/opit_0_inv_L6QL5Q_perm/CLK
+Endpoint    : u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_1/ram32x2d/WADDR[1]
+Path Group  : clk_gpu2_sfu
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.041  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.380
+  Launch Clock Delay      :  2.033
+  Clock Pessimism Removal :  -0.306
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.445       0.504 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.504         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.073       0.577 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.493       1.070         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.097       1.167 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     0.866       2.033         ntclkbufg_0
+ CLMA_213_751/CLK                                                          r       u_sfu/g_engine[0].wr_r[3]/opit_0_inv_L6QL5Q_perm/CLK
+
+ CLMA_213_751/Q0                   tco                   0.109       2.142 f       u_sfu/g_engine[0].wr_r[3]/opit_0_inv_L6QL5Q_perm/L6Q
+                                   net (fanout=22)       0.205       2.347         u_sfu/g_engine[0].wr_r [1]
+ CLMS_231_757/D1                                                           f       u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_1/ram32x2d/WADDR[1]
+
+ Data arrival time                                                   2.347         Logic Levels: 0
+                                                                                   Logic: 0.109ns(34.713%), Route: 0.205ns(65.287%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.521       0.580 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.580         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.087       0.667 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.588       1.255         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.115       1.370 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.010       2.380         ntclkbufg_0
+ CLMS_231_757/CLK                                                          r       u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_1/ram32x2d/CLK
+ clock pessimism                                        -0.306       2.074
+ clock uncertainty                                       0.000       2.074
+
+ Hold time                                               0.161       2.235
+
+ Data required time                                                  2.235
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.235
+ Data arrival time                                                   2.347
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.112
+
+Rank 9
+Startpoint  : u_sfu/g_engine[0].wr_r[4]/opit_0_inv_L6Q_perm/CLK
+Endpoint    : u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_1/ram32x2d/WADDR[4]
+Path Group  : clk_gpu2_sfu
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.041  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.380
+  Launch Clock Delay      :  2.033
+  Clock Pessimism Removal :  -0.306
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.445       0.504 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.504         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.073       0.577 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.493       1.070         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.097       1.167 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     0.866       2.033         ntclkbufg_0
+ CLMA_213_751/CLK                                                          r       u_sfu/g_engine[0].wr_r[4]/opit_0_inv_L6Q_perm/CLK
+
+ CLMA_213_751/Q2                   tco                   0.109       2.142 f       u_sfu/g_engine[0].wr_r[4]/opit_0_inv_L6Q_perm/L6Q
+                                   net (fanout=20)       0.205       2.347         u_sfu/g_engine[0].wr_r [4]
+ CLMS_231_757/D4                                                           f       u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_1/ram32x2d/WADDR[4]
+
+ Data arrival time                                                   2.347         Logic Levels: 0
+                                                                                   Logic: 0.109ns(34.713%), Route: 0.205ns(65.287%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.521       0.580 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.580         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.087       0.667 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.588       1.255         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.115       1.370 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.010       2.380         ntclkbufg_0
+ CLMS_231_757/CLK                                                          r       u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_1/ram32x2d/CLK
+ clock pessimism                                        -0.306       2.074
+ clock uncertainty                                       0.000       2.074
+
+ Hold time                                               0.161       2.235
+
+ Data required time                                                  2.235
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.235
+ Data arrival time                                                   2.347
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.112
+
+Rank 10
+Startpoint  : u_sfu/g_engine[0].wr_r[3]/opit_0_inv_L6QL5Q_perm/CLK
+Endpoint    : u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_2/ram32x2d/WADDR[1]
+Path Group  : clk_gpu2_sfu
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.041  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.380
+  Launch Clock Delay      :  2.033
+  Clock Pessimism Removal :  -0.306
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.445       0.504 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.504         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.073       0.577 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.493       1.070         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.097       1.167 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     0.866       2.033         ntclkbufg_0
+ CLMA_213_751/CLK                                                          r       u_sfu/g_engine[0].wr_r[3]/opit_0_inv_L6QL5Q_perm/CLK
+
+ CLMA_213_751/Q0                   tco                   0.109       2.142 f       u_sfu/g_engine[0].wr_r[3]/opit_0_inv_L6QL5Q_perm/L6Q
+                                   net (fanout=22)       0.205       2.347         u_sfu/g_engine[0].wr_r [1]
+ CLMS_231_757/D1                                                           f       u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_2/ram32x2d/WADDR[1]
+
+ Data arrival time                                                   2.347         Logic Levels: 0
+                                                                                   Logic: 0.109ns(34.713%), Route: 0.205ns(65.287%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.521       0.580 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.580         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.087       0.667 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.588       1.255         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.115       1.370 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.010       2.380         ntclkbufg_0
+ CLMS_231_757/CLK                                                          r       u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_2/ram32x2d/CLK
+ clock pessimism                                        -0.306       2.074
+ clock uncertainty                                       0.000       2.074
+
+ Hold time                                               0.161       2.235
+
+ Data required time                                                  2.235
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.235
+ Data arrival time                                                   2.347
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.112
+
+Rank 11
+Startpoint  : u_sfu/g_engine[0].wr_r[4]/opit_0_inv_L6Q_perm/CLK
+Endpoint    : u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_2/ram32x2d/WADDR[4]
+Path Group  : clk_gpu2_sfu
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.041  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.380
+  Launch Clock Delay      :  2.033
+  Clock Pessimism Removal :  -0.306
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.445       0.504 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.504         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.073       0.577 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.493       1.070         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.097       1.167 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     0.866       2.033         ntclkbufg_0
+ CLMA_213_751/CLK                                                          r       u_sfu/g_engine[0].wr_r[4]/opit_0_inv_L6Q_perm/CLK
+
+ CLMA_213_751/Q2                   tco                   0.109       2.142 f       u_sfu/g_engine[0].wr_r[4]/opit_0_inv_L6Q_perm/L6Q
+                                   net (fanout=20)       0.205       2.347         u_sfu/g_engine[0].wr_r [4]
+ CLMS_231_757/D4                                                           f       u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_2/ram32x2d/WADDR[4]
+
+ Data arrival time                                                   2.347         Logic Levels: 0
+                                                                                   Logic: 0.109ns(34.713%), Route: 0.205ns(65.287%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.521       0.580 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.580         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.087       0.667 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.588       1.255         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.115       1.370 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.010       2.380         ntclkbufg_0
+ CLMS_231_757/CLK                                                          r       u_sfu/g_engine[0].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_2/ram32x2d/CLK
+ clock pessimism                                        -0.306       2.074
+ clock uncertainty                                       0.000       2.074
+
+ Hold time                                               0.161       2.235
+
+ Data required time                                                  2.235
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.235
+ Data arrival time                                                   2.347
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.112
+
+Rank 12
+Startpoint  : u_sfu/tag_r[4][3]/opit_0/CLK
+Endpoint    : u_sfu/g_engine[1].u_meta/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word5/mem_1_0/ram32x2d/DIH
+Path Group  : clk_gpu2_sfu
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.042  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.395
+  Launch Clock Delay      :  2.047
+  Clock Pessimism Removal :  -0.306
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.445       0.504 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.504         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.073       0.577 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.493       1.070         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.097       1.167 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     0.880       2.047         ntclkbufg_0
+ CLMA_183_732/CLK                                                          r       u_sfu/tag_r[4][3]/opit_0/CLK
+
+ CLMA_183_732/Q2                   tco                   0.109       2.156 f       u_sfu/tag_r[4][3]/opit_0/Q
+                                   net (fanout=4)        0.209       2.365         u_sfu/tag_r[4] [3]
+ CLMS_195_745/AD                                                           f       u_sfu/g_engine[1].u_meta/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word5/mem_1_0/ram32x2d/DIH
+
+ Data arrival time                                                   2.365         Logic Levels: 0
+                                                                                   Logic: 0.109ns(34.277%), Route: 0.209ns(65.723%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.521       0.580 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.580         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.087       0.667 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.588       1.255         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.115       1.370 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.025       2.395         ntclkbufg_0
+ CLMS_195_745/CLK                                                          r       u_sfu/g_engine[1].u_meta/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word5/mem_1_0/ram32x2d/CLK
+ clock pessimism                                        -0.306       2.089
+ clock uncertainty                                       0.000       2.089
+
+ Hold time                                               0.161       2.250
+
+ Data required time                                                  2.250
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.250
+ Data arrival time                                                   2.365
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.115
+
+Rank 13
+Startpoint  : u_sfu/g_engine[0].wr_r[2]/opit_0_inv_L6QL5Q1_perm/CLK
+Endpoint    : u_sfu/g_engine[0].u_queue/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_5/ram32x2d/WADDR[2]
+Path Group  : clk_gpu2_sfu
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.044  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.383
+  Launch Clock Delay      :  2.033
+  Clock Pessimism Removal :  -0.306
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.445       0.504 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.504         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.073       0.577 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.493       1.070         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.097       1.167 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     0.866       2.033         ntclkbufg_0
+ CLMA_213_751/CLK                                                          r       u_sfu/g_engine[0].wr_r[2]/opit_0_inv_L6QL5Q1_perm/CLK
+
+ CLMA_213_751/Q1                   tco                   0.109       2.142 f       u_sfu/g_engine[0].wr_r[2]/opit_0_inv_L6QL5Q1_perm/L6Q
+                                   net (fanout=22)       0.215       2.357         u_sfu/g_engine[0].wr_r [2]
+ CLMS_231_739/D2                                                           f       u_sfu/g_engine[0].u_queue/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_5/ram32x2d/WADDR[2]
+
+ Data arrival time                                                   2.357         Logic Levels: 0
+                                                                                   Logic: 0.109ns(33.642%), Route: 0.215ns(66.358%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.521       0.580 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.580         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.087       0.667 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.588       1.255         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.115       1.370 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.013       2.383         ntclkbufg_0
+ CLMS_231_739/CLK                                                          r       u_sfu/g_engine[0].u_queue/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_5/ram32x2d/CLK
+ clock pessimism                                        -0.306       2.077
+ clock uncertainty                                       0.000       2.077
+
+ Hold time                                               0.161       2.238
+
+ Data required time                                                  2.238
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.238
+ Data arrival time                                                   2.357
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.119
+
+Rank 14
+Startpoint  : u_sfu/g_engine[1].u_scale/data_o[21]/opit_0_AQ_perm/CLK
+Endpoint    : u_sfu/g_engine[1].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_2/ram32x2d/DIL
+Path Group  : clk_gpu2_sfu
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.017  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.402
+  Launch Clock Delay      :  2.046
+  Clock Pessimism Removal :  -0.339
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.445       0.504 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.504         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.073       0.577 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.493       1.070         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.097       1.167 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     0.879       2.046         ntclkbufg_0
+ CLMS_207_823/CLK                                                          r       u_sfu/g_engine[1].u_scale/data_o[21]/opit_0_AQ_perm/CLK
+
+ CLMS_207_823/Q1                   tco                   0.103       2.149 r       u_sfu/g_engine[1].u_scale/data_o[20]/opit_0_AQ_perm/Q
+                                   net (fanout=1)        0.192       2.341         u_sfu/g_engine[1].scaled_w [20]
+ CLMS_207_835/M0                                                           r       u_sfu/g_engine[1].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_2/ram32x2d/DIL
+
+ Data arrival time                                                   2.341         Logic Levels: 0
+                                                                                   Logic: 0.103ns(34.915%), Route: 0.192ns(65.085%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.521       0.580 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.580         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.087       0.667 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.588       1.255         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.115       1.370 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.032       2.402         ntclkbufg_0
+ CLMS_207_835/CLK                                                          r       u_sfu/g_engine[1].u_queue/u_region1/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_2/ram32x2d/CLK
+ clock pessimism                                        -0.339       2.063
+ clock uncertainty                                       0.000       2.063
+
+ Hold time                                               0.159       2.222
+
+ Data required time                                                  2.222
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.222
+ Data arrival time                                                   2.341
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.119
+
+Rank 15
+Startpoint  : u_sfu/front_id_r[8]/opit_0/CLK
+Endpoint    : u_sfu/g_engine[1].u_meta/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_0/ram32x2d/WADDR[3]
+Path Group  : clk_gpu2_sfu
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.061  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.398
+  Launch Clock Delay      :  2.031
+  Clock Pessimism Removal :  -0.306
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.445       0.504 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.504         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.073       0.577 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.493       1.070         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.097       1.167 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     0.864       2.031         ntclkbufg_0
+ CLMS_231_727/CLK                                                          r       u_sfu/front_id_r[8]/opit_0/CLK
+
+ CLMS_231_727/CR3                  tco                   0.120       2.151 r       u_sfu/front_id_r[8]/opit_0/Q
+                                   net (fanout=24)       0.221       2.372         u_sfu/front_id_r [8]
+ CLMS_195_727/D3                                                           r       u_sfu/g_engine[1].u_meta/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_0/ram32x2d/WADDR[3]
+
+ Data arrival time                                                   2.372         Logic Levels: 0
+                                                                                   Logic: 0.120ns(35.191%), Route: 0.221ns(64.809%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.521       0.580 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.580         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.087       0.667 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.588       1.255         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.115       1.370 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.028       2.398         ntclkbufg_0
+ CLMS_195_727/CLK                                                          r       u_sfu/g_engine[1].u_meta/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_0/ram32x2d/CLK
+ clock pessimism                                        -0.306       2.092
+ clock uncertainty                                       0.000       2.092
+
+ Hold time                                               0.159       2.251
+
+ Data required time                                                  2.251
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.251
+ Data arrival time                                                   2.372
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.121
+
+Rank 16
+Startpoint  : u_sfu/front_id_r[8]/opit_0/CLK
+Endpoint    : u_sfu/g_engine[1].u_meta/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_1/ram32x2d/WADDR[3]
+Path Group  : clk_gpu2_sfu
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.061  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.398
+  Launch Clock Delay      :  2.031
+  Clock Pessimism Removal :  -0.306
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.445       0.504 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.504         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.073       0.577 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.493       1.070         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.097       1.167 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     0.864       2.031         ntclkbufg_0
+ CLMS_231_727/CLK                                                          r       u_sfu/front_id_r[8]/opit_0/CLK
+
+ CLMS_231_727/CR3                  tco                   0.120       2.151 r       u_sfu/front_id_r[8]/opit_0/Q
+                                   net (fanout=24)       0.221       2.372         u_sfu/front_id_r [8]
+ CLMS_195_727/D3                                                           r       u_sfu/g_engine[1].u_meta/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_1/ram32x2d/WADDR[3]
+
+ Data arrival time                                                   2.372         Logic Levels: 0
+                                                                                   Logic: 0.120ns(35.191%), Route: 0.221ns(64.809%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.521       0.580 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.580         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.087       0.667 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.588       1.255         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.115       1.370 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.028       2.398         ntclkbufg_0
+ CLMS_195_727/CLK                                                          r       u_sfu/g_engine[1].u_meta/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_1/ram32x2d/CLK
+ clock pessimism                                        -0.306       2.092
+ clock uncertainty                                       0.000       2.092
+
+ Hold time                                               0.159       2.251
+
+ Data required time                                                  2.251
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.251
+ Data arrival time                                                   2.372
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.121
+
+Rank 17
+Startpoint  : u_sfu/front_id_r[8]/opit_0/CLK
+Endpoint    : u_sfu/g_engine[1].u_meta/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_5/ram32x2d/WADDR[3]
+Path Group  : clk_gpu2_sfu
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.061  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.398
+  Launch Clock Delay      :  2.031
+  Clock Pessimism Removal :  -0.306
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.445       0.504 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.504         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.073       0.577 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.493       1.070         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.097       1.167 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     0.864       2.031         ntclkbufg_0
+ CLMS_231_727/CLK                                                          r       u_sfu/front_id_r[8]/opit_0/CLK
+
+ CLMS_231_727/CR3                  tco                   0.120       2.151 r       u_sfu/front_id_r[8]/opit_0/Q
+                                   net (fanout=24)       0.221       2.372         u_sfu/front_id_r [8]
+ CLMS_195_727/D3                                                           r       u_sfu/g_engine[1].u_meta/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_5/ram32x2d/WADDR[3]
+
+ Data arrival time                                                   2.372         Logic Levels: 0
+                                                                                   Logic: 0.120ns(35.191%), Route: 0.221ns(64.809%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.521       0.580 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.580         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.087       0.667 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.588       1.255         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.115       1.370 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.028       2.398         ntclkbufg_0
+ CLMS_195_727/CLK                                                          r       u_sfu/g_engine[1].u_meta/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_5/ram32x2d/CLK
+ clock pessimism                                        -0.306       2.092
+ clock uncertainty                                       0.000       2.092
+
+ Hold time                                               0.159       2.251
+
+ Data required time                                                  2.251
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.251
+ Data arrival time                                                   2.372
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.121
+
+Rank 18
+Startpoint  : u_sfu/g_engine[0].wr_r[3]/opit_0_inv_L6QL5Q_perm/CLK
+Endpoint    : u_sfu/g_engine[0].u_queue/u_region2/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word5/mem_0/ram32x2d/WADDR[1]
+Path Group  : clk_gpu2_sfu
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.054  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.393
+  Launch Clock Delay      :  2.033
+  Clock Pessimism Removal :  -0.306
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.445       0.504 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.504         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.073       0.577 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.493       1.070         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.097       1.167 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     0.866       2.033         ntclkbufg_0
+ CLMA_213_751/CLK                                                          r       u_sfu/g_engine[0].wr_r[3]/opit_0_inv_L6QL5Q_perm/CLK
+
+ CLMA_213_751/Q0                   tco                   0.109       2.142 f       u_sfu/g_engine[0].wr_r[3]/opit_0_inv_L6QL5Q_perm/L6Q
+                                   net (fanout=22)       0.229       2.371         u_sfu/g_engine[0].wr_r [1]
+ CLMS_195_757/D1                                                           f       u_sfu/g_engine[0].u_queue/u_region2/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word5/mem_0/ram32x2d/WADDR[1]
+
+ Data arrival time                                                   2.371         Logic Levels: 0
+                                                                                   Logic: 0.109ns(32.249%), Route: 0.229ns(67.751%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.521       0.580 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.580         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.087       0.667 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.588       1.255         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.115       1.370 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.023       2.393         ntclkbufg_0
+ CLMS_195_757/CLK                                                          r       u_sfu/g_engine[0].u_queue/u_region2/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word5/mem_0/ram32x2d/CLK
+ clock pessimism                                        -0.306       2.087
+ clock uncertainty                                       0.000       2.087
+
+ Hold time                                               0.161       2.248
+
+ Data required time                                                  2.248
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.248
+ Data arrival time                                                   2.371
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.123
+
+Rank 19
+Startpoint  : u_sfu/g_engine[0].u_scale/data_o[2]/opit_0_AQ_perm/CLK
+Endpoint    : u_sfu/g_engine[0].u_queue/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_0/ram32x2d/DIH
+Path Group  : clk_gpu2_sfu
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.036  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.392
+  Launch Clock Delay      :  2.039
+  Clock Pessimism Removal :  -0.317
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.445       0.504 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.504         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.073       0.577 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.493       1.070         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.097       1.167 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     0.872       2.039         ntclkbufg_0
+ CLMS_207_727/CLK                                                          r       u_sfu/g_engine[0].u_scale/data_o[2]/opit_0_AQ_perm/CLK
+
+ CLMS_207_727/Q2                   tco                   0.103       2.142 r       u_sfu/g_engine[0].u_scale/data_o[1]/opit_0_AQ_perm/Q
+                                   net (fanout=1)        0.216       2.358         u_sfu/g_engine[0].scaled_w [1]
+ CLMS_207_775/BD                                                           r       u_sfu/g_engine[0].u_queue/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_0/ram32x2d/DIH
+
+ Data arrival time                                                   2.358         Logic Levels: 0
+                                                                                   Logic: 0.103ns(32.288%), Route: 0.216ns(67.712%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.521       0.580 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.580         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.087       0.667 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.588       1.255         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.115       1.370 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.022       2.392         ntclkbufg_0
+ CLMS_207_775/CLK                                                          r       u_sfu/g_engine[0].u_queue/u_region0/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word16/mem_0/ram32x2d/CLK
+ clock pessimism                                        -0.317       2.075
+ clock uncertainty                                       0.000       2.075
+
+ Hold time                                               0.159       2.234
+
+ Data required time                                                  2.234
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.234
+ Data arrival time                                                   2.358
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.124
+
+Rank 20
+Startpoint  : u_sfu/g_engine[0].queue_write_r[2]/opit_0_inv/CLK
+Endpoint    : u_sfu/g_engine[0].u_queue/u_region2/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word5/mem_1_1/ram32x1d/WE
+Path Group  : clk_gpu2_sfu
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.018  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.395
+  Launch Clock Delay      :  2.038
+  Clock Pessimism Removal :  -0.339
+
+ Location                          Delay Type             Incr        Path         Logical Resource
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.445       0.504 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.504         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.073       0.577 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.493       1.070         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.097       1.167 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     0.871       2.038         ntclkbufg_0
+ CLMA_201_745/CLK                                                          r       u_sfu/g_engine[0].queue_write_r[2]/opit_0_inv/CLK
+
+ CLMA_201_745/Q1                   tco                   0.103       2.141 r       u_sfu/g_engine[0].queue_write_r[2]/opit_0_inv/Q
+                                   net (fanout=3)        0.198       2.339         u_sfu/g_engine[0].queue_write_r [2]
+ CLMS_207_721/WE                                                           r       u_sfu/g_engine[0].u_queue/u_region2/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word5/mem_1_1/ram32x1d/WE
+
+ Data arrival time                                                   2.339         Logic Levels: 0
+                                                                                   Logic: 0.103ns(34.219%), Route: 0.198ns(65.781%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_gpu2_sfu (rising edge)                        0.000       0.000 r
+ M2                                                      0.000       0.000 r       clk_i (port)
+                                   net (fanout=1)        0.059       0.059         clk_i
+ IOBD_732_786/DIN                  td                    0.521       0.580 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.580         clk_i_ibuf/ntD
+ IOLHR_724_786/DI_TO_CLK           td                    0.087       0.667 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.588       1.255         nt_clk_i
+ USCM_383_882/CLKOUT               td                    0.115       1.370 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=3985)     1.025       2.395         ntclkbufg_0
+ CLMS_207_721/CLK                                                          r       u_sfu/g_engine[0].u_queue/u_region2/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_sfu_word5/mem_1_1/ram32x1d/CLK
+ clock pessimism                                        -0.339       2.056
+ clock uncertainty                                       0.000       2.056
+
+ Hold time                                               0.159       2.215
+
+ Data required time                                                  2.215
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.215
+ Data arrival time                                                   2.339
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.124
