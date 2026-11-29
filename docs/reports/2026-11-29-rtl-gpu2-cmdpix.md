@@ -1,10 +1,10 @@
 # GPU v2 命令/像素包 RTL（开发中）
 
-- 状态：像素通路已完成逐值回归；命令/总线/DDR 调度和整 GPU 集成尚未完成。
+- 状态：像素逐值回归、命令/寄存器/AXI仲裁边界测试完成；DDR 调度和整 GPU 集成尚未完成。
 - 依据：gpu-v2-spec 的像素/目标格式条款、冻结包接口 4.1–4.7、gpu2_common。
 - 算术：`8e10e46ad`；env 单写点 `687149b0a`；blend 输入寄存 `2baca224c`。
 - 回归文件列表修正 `68bc6fa70`；tile/RMW `d8210e462`；完整像素路径 `9ae7acc4b`。
-- 完整 PDS 探针 `778724c47`；本次将 env 参数选择提前到已有 metadata 捕获沿，不加采样拍。
+- 完整 PDS 探针 `778724c47`；`63d8937e8` 将 env 参数选择提前到已有 metadata 捕获沿，不加采样拍。
 
 ## 已实现结构与包内接口
 
@@ -17,6 +17,9 @@
 | pix_color | 两槽原始片元→两槽 post-color valid/ready | 共享 env0/env1 反馈，保留 PRIMARY；32 metadata 信用 |
 | pix_rmw | post-color、depth、pair address、lane valid→RAM 读写 | read+capture；11 项同字冒险比较；16 深 metadata RAM |
 | pix_buffer | 11 位 pair 地址、两槽原生 C/D/S | x 奇偶逻辑 bank 共址；2048×18 物理列紧密拼接 |
+| cmd_regs | APB setup 捕获、事件、60位PERF增量→寄存器/IRQ | 同步 SOFT_RST；事件优先W1C |
+| cmd_control | 命令读口、G命令流、工作token→两列表/两槽状态 | 4项token；按提交顺序退休；ABORT排空 |
+| bus_arb | G/T/P读写口→单个AXI256主口 | 两读ID、四读源RR；单写事务RR；R/W各2拍缓冲 |
 | pix_path | 片元/状态输入、load/store maintenance 端口、quiet/passed | 状态和 maintenance 只在 quiet 边界切换 |
 
 - pair 地址为 `{y[5:0],x[5:1]}`；无效 lane 的 C/D/S 保留，重复同字等待最后 RAM 写沿。
@@ -25,11 +28,14 @@
 - 运算状态预译码为通道 one-hot；参数字节三输入分组保留两级数据选择；原有吞吐/延迟不变。
 - env/fog 的 ABORT flush 清 valid；数据、RAM 和算术寄存器不复位。
 - C/D=16/16、16/24、32/16、32/24 分别使用5/6/7/8个 tile DRM 列。
-- 32信用是片元在途数据存储；FRAME_END/TEX_INVALIDATE 的4项命令队列尚未集成。
-- 仲裁策略：AXI 仲裁 RTL 仍在工作区，事务轮转与错误/排空的功能验证未完成。
+- 32信用为片元在途存储；4项像素命令token独立保存列表/槽/类型，帧payload在槽内保持不变。
+- 仲裁：读请求分配两ID，逐源保持顺序、按事务轮转；写单burst持有至B被对应源接收后轮转。
 
 ## 验证与吞吐
 
+- `python3 verif/block/gpu2_cmdpix/run.py`：控制/寄存器/仲裁三组边界测试PASS（G/目标服务替身）。
+- 覆盖双列表顺序/门铃忽略/槽复用/FENCE/失效顺序/ERR1/2/ABORT/SOFT_RST、全寄存器/IRQ/PERF。
+- 仲裁96读/608拍、36写，双ID交错/背压保持/WSTRB/非OKAY/返回归属PASS；日志`build/grp/{bus,cmd_reset}.log`。
 - 仿真：独立目录，Verilator 5.051，`--binary --timing -j 1`；RTL lint `-Wall`、风格0告警。
 - `python3 verif/unit/gpu2_pix_env/run.py env`：10432项 env/COMBINE PASS。
 - 同一 runner 的 `fog`/`blend`/`ops`：3584/9728/24576项 PASS，覆盖全部合法因子/函数。
@@ -54,6 +60,9 @@
 | blend（输入寄存前） | 1235/500/8/0 | 12 |
 | tests / logic | 189/0/0/0；64/0/0/0 | 10 / 2 |
 
+- 当前 LUT6 全单元代理：`python3 verif/block/gpu2_cmdpix/resources.py`，原始`build/grp/resources_final.log`。
+- control/regs/bus：373/1251/1007 LUT6、581/784/1352 FF，裸最差6/8/3级；PDS额度650/1000/2800 LUT。
+- path默认：5467 LUT6/3373 FF/28 APM/5 DRM，裸10级、RAM→捕获2级；color反馈裸6级。
 - 裸代理包含进位链映射；旧两 lane 合计7162 LUT4，不等同 PDS 普通 LUT 级数。
 - 卡116旧算术探针：4329 LUT/3559 FF/32 APM/0 DRM（含激励/观察），WNS−0.707ns@220MHz，估算190.4MHz。
 - 旧最差 blend 因子→APM 路径已按 `2baca224c` 增加一级寄存；本次未改变 blend。
@@ -66,6 +75,6 @@
 
 ## 尚未完成
 
-- APB/命令 DMA/双列表/双槽/4项像素命令队列、tile/clear/load/store、AXI 仲裁/错误/IRQ 集成验证。
+- 命令/寄存器/仲裁与实际像素后端的集成、tile/clear/load/store和包级模型驱动的完整字节比较。
 - gpu2_cmdpix/gpu2_top、两份正式 GPU 文件列表、G/T 行为替身包级比较、整 GPU 纹理三角形冒烟。
-- 当前各单元最终 Yosys 资源/级数、完整通路 PDS 校准、包内最终结构/仲裁报告。
+- 完整通路第三轮PDS校准及最终全包资源；裸LUT代理含进位链，不据此宣告实际硬额度达标。
