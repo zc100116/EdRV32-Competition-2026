@@ -53,5 +53,5 @@ Yosys 裸 LUT4 代理两 lane 合计 7162 LUT4；PDS 实测总计 4329 LUT（含
 | u_path.u_buffer | 0 | 0 | 0 | 0 | 5 |
 | 顶层激励/观察（综合网表直接计数，P&R 独占数未取得） | 166 | 945 | — | — | — |
 
-- 对分配额（pixel 4400/4600/27/0 + target 500/650/0/5 = 4900/5250/27/5）：扣除激励后约 4081 LUT / 3301 FF / 28 APM / 5 DRM，LUT、FF、DRM 在额度内，APM 超 1。
+- 对分配额（pixel 4400/4600/27/0 + target 500/650/0/5 = 4900/5250/27/5）：扣除激励后约 4081 LUT / 3301 FF / 28 APM / 5 DRM，LUT、FF、DRM 在额度内；APM 按已批准的完整 RGBA8 上限 32（env 8 + fog/coverage 8 + blend 16）在额度内，默认 565 剪去每 lane blend alpha 两积后为 28。
 - 各阶段用时（秒）：ip_generate 19.0、compile 4.2、synthesize 22.1、dev_map 11.7、pnr 113.2、report_timing 20.2。
