@@ -53,23 +53,32 @@ module edrv32_gpu2_fp32_scalar (
     wire a_inf_w;
     wire b_inf_w;
     wire c_inf_w;
+    wire a_nan_w;
+    wire b_nan_w;
+    wire c_nan_w;
     wire nan_w;
+    wire classified_product_inf_w;
+    reg [5:0] classes_r;
     wire product_zero_w;
-    assign a_inf_w = a_i[30:0] == 31'h7f800000;
-    assign b_inf_w = b_i[30:0] == 31'h7f800000;
-    assign c_inf_w = c_w[30:0] == 31'h7f800000;
+    assign a_inf_w = (&a_i[30:23]) && !(|a_i[22:0]);
+    assign b_inf_w = (&b_i[30:23]) && !(|b_i[22:0]);
+    assign c_inf_w = !mul_i && (&c_i[30:23]) && !(|c_i[22:0]);
+    assign a_nan_w = (&a_i[30:23]) && (|a_i[22:0]);
+    assign b_nan_w = (&b_i[30:23]) && (|b_i[22:0]);
+    assign c_nan_w = !mul_i && (&c_i[30:23]) && (|c_i[22:0]);
     assign product_zero_w = !(|a_i[30:0]) || !(|b_i[30:0]);
-    assign nan_w = (a_i[30:0] > 31'h7f800000) || (b_i[30:0] > 31'h7f800000)
-        || (c_w[30:0] > 31'h7f800000)
-        || (a_inf_w && !(|b_i[30:0])) || (b_inf_w && !(|a_i[30:0]))
-        || ((a_inf_w || b_inf_w) && c_inf_w && (product_sign_w != c_w[31]));
+    assign classified_product_inf_w = classes_r[0] || classes_r[1];
     // Each metadata array has one writer; data are never reset.
-    reg [31:0] special_data_r [0:8];
-    reg special_r [0:8];
+    reg [31:0] special_data_r [1:8];
+    reg special_r [1:8];
     reg product_sign_r [0:6];
     reg addend_sign_r [0:6];
     reg product_zero_r [0:5];
     reg addend_zero_r [0:1];
+    assign nan_w = (|classes_r[5:3])
+        || (classified_product_inf_w && product_zero_r[0])
+        || (classified_product_inf_w && classes_r[2]
+            && (product_sign_r[0] != addend_sign_r[0]));
     integer metadata_idx;
     always @(posedge clk_i) begin
         s1_a_r <= a_mantissa_w;
@@ -84,10 +93,14 @@ module edrv32_gpu2_fp32_scalar (
             : $signed({2'b0, b_i[30:23]}) - 10'sd127) - $signed({3'b0, b_lz_w});
         s1_c_exp_r <= (c_w[30:23] == 0 ? -10'sd126
             : $signed({2'b0, c_w[30:23]}) - 10'sd127) - $signed({3'b0, c_lz_w});
-        special_r[0] <= nan_w || a_inf_w || b_inf_w || c_inf_w;
-        special_data_r[0] <= nan_w ? 32'h7fc00000
-            : {a_inf_w || b_inf_w ? product_sign_w : c_w[31], 8'hff, 23'b0};
-        for (metadata_idx = 1; metadata_idx < 9; metadata_idx = metadata_idx + 1) begin
+        // Classify each input at E1, then combine special cases at E2. The
+        // canonical special-data pipeline and arithmetic return edge stay fixed.
+        classes_r <= {c_nan_w, b_nan_w, a_nan_w, c_inf_w, b_inf_w, a_inf_w};
+        special_r[1] <= nan_w || classified_product_inf_w || classes_r[2];
+        special_data_r[1] <= nan_w ? 32'h7fc00000
+            : {classified_product_inf_w ? product_sign_r[0] : addend_sign_r[0],
+                8'hff, 23'b0};
+        for (metadata_idx = 2; metadata_idx < 9; metadata_idx = metadata_idx + 1) begin
             special_r[metadata_idx] <= special_r[metadata_idx-1];
             special_data_r[metadata_idx] <= special_data_r[metadata_idx-1];
         end
@@ -346,60 +359,101 @@ module edrv32_gpu2_fp32_scalar (
     reg signed [9:0] s8_exp_r;
     // Eight same-edge leaves: each shift bit drives <=14 data muxes plus one jam mux.
     (* keep = "true", syn_preserve = 1 *) reg [47:0] s8_shift_r;
-    (* keep = "true", syn_preserve = 1 *) reg [7:0] s8_right_r;
+    (* keep = "true", syn_preserve = 1 *) reg [4:0] s8_right_r;
     wire [5:0] s8_shift_control_w;
     assign s8_shift_control_w = s7_right_r ? s7_right_shift_r : s8_lz_w[5:0];
     reg s8_sign_r;
     reg s8_zero_r;
+    reg s8_lower_sticky_r;
     always @(posedge clk_i) begin
         s8_magnitude_r <= s8_magnitude_w;
         s8_exp_r <= s8_exp_w;
-        s8_right_r <= {8{s7_right_r}};
+        s8_right_r <= {5{s7_right_r}};
         s8_shift_r <= {8{s8_shift_control_w}};
         s8_zero_r <= !(|s8_magnitude_w);
+        s8_lower_sticky_r <= |s8_magnitude_w[30:0];
         s8_sign_r <= !(|s8_magnitude_w)
             ? product_sign_r[6] && addend_sign_r[6]
             : s7_forward_r[56] ? addend_sign_r[6] : product_sign_r[6];
     end
-    wire [55:0] s9_shift_w;
-    wire [55:0] s9_left_w [0:6] /* verilator split_var */;
-    wire [55:0] s9_right_w [0:6] /* verilator split_var */;
-    assign s9_left_w[0] = s8_magnitude_r;
-    assign s9_right_w[0] = s8_magnitude_r;
+    wire [23:0] s9_shift_w;
+    (* keep = "true" *) wire [223:0] s9_left_w;
+    (* keep = "true" *) wire [223:0] s9_right_w;
+    assign s9_left_w[55:0] = s8_magnitude_r;
+    assign s9_right_w[55:0] = s8_magnitude_r;
     genvar shift_stage;
     genvar shift_bit;
+    genvar shift_choice;
     generate
-        for (shift_stage = 0; shift_stage < 6; shift_stage = shift_stage+1) begin : g_shift
-            localparam STEP = 1 << shift_stage;
+        // One four-way selector per two shift bits: six data/control inputs
+        // fit one LUT. Retain each pair's output before the following pair.
+        for (shift_stage = 0; shift_stage < 3; shift_stage = shift_stage+1) begin : g_shift
+            localparam BASE = shift_stage * 56;
             for (shift_bit = 0; shift_bit < 56; shift_bit = shift_bit+1) begin : g_bit
-                localparam CONTROL = (shift_bit / 7)*6 + shift_stage;
-                if (shift_bit >= STEP) begin : g_left_data
-                    assign s9_left_w[shift_stage+1][shift_bit] = s8_shift_r[CONTROL]
-                        ? s9_left_w[shift_stage][shift_bit-STEP]
-                        : s9_left_w[shift_stage][shift_bit];
-                end else begin : g_left_zero
-                    assign s9_left_w[shift_stage+1][shift_bit] = !s8_shift_r[CONTROL]
-                        && s9_left_w[shift_stage][shift_bit];
+                localparam CONTROL = (shift_bit / 7)*6 + shift_stage*2;
+                wire [3:0] left_choice_w;
+                wire [3:0] right_choice_w;
+                reg left_w;
+                reg right_w;
+                for (shift_choice = 0; shift_choice < 4;
+                    shift_choice = shift_choice+1) begin : g_choice
+                    localparam STEP = shift_choice << (shift_stage*2);
+                    if (shift_bit >= STEP) begin : g_left_data
+                        assign left_choice_w[shift_choice] = s9_left_w[BASE+shift_bit-STEP];
+                    end else begin : g_left_zero
+                        assign left_choice_w[shift_choice] = 1'b0;
+                    end
+                    if (shift_bit+STEP < 56) begin : g_right_data
+                        assign right_choice_w[shift_choice] = s9_right_w[BASE+shift_bit+STEP];
+                    end else begin : g_right_zero
+                        assign right_choice_w[shift_choice] = 1'b0;
+                    end
                 end
-                if (shift_bit == 0) begin : g_right_jam
-                    assign s9_right_w[shift_stage+1][shift_bit] = s8_shift_r[CONTROL]
-                        ? (|s9_right_w[shift_stage][STEP:0]) : s9_right_w[shift_stage][0];
-                end else if (shift_bit+STEP < 56) begin : g_right_data
-                    assign s9_right_w[shift_stage+1][shift_bit] = s8_shift_r[CONTROL]
-                        ? s9_right_w[shift_stage][shift_bit+STEP]
-                        : s9_right_w[shift_stage][shift_bit];
-                end else begin : g_right_zero
-                    assign s9_right_w[shift_stage+1][shift_bit] = !s8_shift_r[CONTROL]
-                        && s9_right_w[shift_stage][shift_bit];
+                always @(*) begin
+                    left_w = left_choice_w[0];
+                    right_w = right_choice_w[0];
+                    case (s8_shift_r[CONTROL +: 2])
+                        2'd0: begin
+                            left_w = left_choice_w[0];
+                            right_w = right_choice_w[0];
+                        end
+                        2'd1: begin
+                            left_w = left_choice_w[1];
+                            right_w = right_choice_w[1];
+                        end
+                        2'd2: begin
+                            left_w = left_choice_w[2];
+                            right_w = right_choice_w[2];
+                        end
+                        2'd3: begin
+                            left_w = left_choice_w[3];
+                            right_w = right_choice_w[3];
+                        end
+                        default: begin
+                            left_w = left_choice_w[0];
+                            right_w = right_choice_w[0];
+                        end
+                    endcase
                 end
+                assign s9_left_w[BASE+56+shift_bit] = left_w;
+                assign s9_right_w[BASE+56+shift_bit] = right_w;
             end
         end
-        for (shift_bit = 0; shift_bit < 56; shift_bit = shift_bit+1) begin : g_shift_direction
-            assign s9_shift_w[shift_bit] = s8_right_r[shift_bit/7]
-                ? s9_right_w[6][shift_bit] : s9_left_w[6][shift_bit];
+        for (shift_bit = 32; shift_bit < 56; shift_bit = shift_bit+1) begin : g_shift_direction
+            assign s9_shift_w[shift_bit-32] = s8_right_r[(shift_bit-28)/7]
+                ? s9_right_w[168+shift_bit] : s9_left_w[168+shift_bit];
         end
     endgenerate
-    reg [55:0] s9_partial_r;
+    reg [23:0] s9_mantissa_r;
+    reg s9_increment_r;
+    wire s9_left_increment_w;
+    wire s9_right_increment_w;
+    assign s9_left_increment_w = s9_left_w[199]
+        && (s9_left_w[200] || (|s9_left_w[198:168]));
+    // Every right shift that can round has shift<=24. The discarded bits
+    // are consequently in the original low31 prefix captured at E8.
+    assign s9_right_increment_w = s9_right_w[199]
+        && (s9_right_w[200] || (|s9_right_w[198:168]) || s8_lower_sticky_r);
     wire [23:0] s10_mantissa_w;
     wire s10_increment_w;
     reg [7:0] s9_biased_r;
@@ -409,7 +463,8 @@ module edrv32_gpu2_fp32_scalar (
     reg s9_zero_r;
     always @(posedge clk_i) begin
         // Complete normalization here; the final edge only rounds and packs.
-        s9_partial_r <= s9_shift_w;
+        s9_mantissa_r <= s9_shift_w;
+        s9_increment_r <= s8_right_r[4] ? s9_right_increment_w : s9_left_increment_w;
         // Bias and classify before rounding. E10 then has one eight-bit
         // carry increment rather than serial signed increment/bias/compare.
         s9_biased_r <= s8_exp_r < -10'sd126 ? 8'd1 : s8_exp_r[7:0] + 8'd127;
@@ -418,9 +473,8 @@ module edrv32_gpu2_fp32_scalar (
         s9_sign_r <= s8_sign_r;
         s9_zero_r <= s8_zero_r;
     end
-    assign s10_mantissa_w = s9_partial_r[55:32];
-    assign s10_increment_w = s9_partial_r[31]
-        && (s9_partial_r[32] || (|s9_partial_r[30:0]));
+    assign s10_mantissa_w = s9_mantissa_r;
+    assign s10_increment_w = s9_increment_r;
     wire [24:0] s10_rounded_w;
     wire [7:0] s10_biased_w;
     assign s10_rounded_w = {1'b0, s10_mantissa_w} + {24'b0, s10_increment_w};
@@ -434,17 +488,17 @@ module edrv32_gpu2_fp32_scalar (
                 : s10_rounded_w[23] ? s10_biased_w : 8'b0,
                 s10_rounded_w[24] ? s10_rounded_w[23:1] : s10_rounded_w[22:0]};
     end
-    reg tap_special_r [0:6];
-    reg [31:0] tap_special_data_r [0:6];
+    reg tap_special_r [1:6];
+    reg [31:0] tap_special_data_r [1:6];
     wire tap_nan_w;
-    assign tap_nan_w = (a_i[30:0] > 31'h7f800000) || (b_i[30:0] > 31'h7f800000)
-        || (a_inf_w && !(|b_i[30:0])) || (b_inf_w && !(|a_i[30:0]));
+    assign tap_nan_w = classes_r[3] || classes_r[4]
+        || (classified_product_inf_w && product_zero_r[0]);
     integer tap_idx;
     always @(posedge clk_i) begin
-        tap_special_r[0] <= tap_nan_w || a_inf_w || b_inf_w;
-        tap_special_data_r[0] <= tap_nan_w ? 32'h7fc00000
-            : {product_sign_w, 8'hff, 23'b0};
-        for (tap_idx = 1; tap_idx < 7; tap_idx = tap_idx + 1) begin
+        tap_special_r[1] <= tap_nan_w || classified_product_inf_w;
+        tap_special_data_r[1] <= tap_nan_w ? 32'h7fc00000
+            : {product_sign_r[0], 8'hff, 23'b0};
+        for (tap_idx = 2; tap_idx < 7; tap_idx = tap_idx + 1) begin
             tap_special_r[tap_idx] <= tap_special_r[tap_idx-1];
             tap_special_data_r[tap_idx] <= tap_special_data_r[tap_idx-1];
         end
