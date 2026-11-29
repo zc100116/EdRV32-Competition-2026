@@ -40,4 +40,5 @@
 ../gpu2/edrv32_gpu2_geom_area.v
 ../gpu2/edrv32_gpu2_geom_write.v
 ../gpu2/edrv32_gpu2_geom_draw.v
+../gpu2/edrv32_gpu2_geom_pending.v
 ../gpu2/edrv32_gpu2_geom.v

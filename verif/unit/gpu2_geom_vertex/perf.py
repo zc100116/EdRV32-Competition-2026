@@ -98,6 +98,8 @@ for context in range(14):
 (OUT / 'expected.hex').write_text(''.join(vector(words) + '\n' for words in expected))
 last_field = v.OUTPUTS.index(next(ins.key for ins in reversed(result)
                                 if ins.op == 'STORE_VERTEX'))
+if '--emit-only' in sys.argv:
+    raise SystemExit(0)
 subprocess.run([sys.executable, '-B', 'tools/gpu2/gen_sfu_rom.py'], cwd=ROOT, check=True)
 subprocess.run(['verilator', '--binary', '--timing', '--timescale', '1ns/1ps', '-j', '1',
                 '--top-module', 'tb', '--Mdir', str(OUT / 'obj'), '-o', 'sim',

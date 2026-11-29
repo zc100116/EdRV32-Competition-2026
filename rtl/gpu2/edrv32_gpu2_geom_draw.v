@@ -99,8 +99,8 @@ module edrv32_gpu2_geom_draw (
     localparam S_PROJECT_DATA = 7'd29;
     localparam S_PROJECT_WRITE = 7'd30;
     localparam S_CACHE_META = 7'd31;
-    localparam S_CACHE_INSERT = 7'd32;
-    localparam S_VERTEX_NEXT = 7'd33;
+    localparam S_WRITEBACK_NEXT = 7'd32;
+    localparam S_FRONT_NEXT = 7'd33;
     localparam S_COPY_READ = 7'd34;
     localparam S_COPY_WRITE = 7'd35;
     localparam S_CLIP_START = 7'd36;
@@ -119,6 +119,17 @@ module edrv32_gpu2_geom_draw (
     localparam S_BIN = 7'd49;
     localparam S_BIN_WAIT = 7'd50;
     localparam S_TRI_NEXT = 7'd51;
+    localparam S_VICTIM = 7'd52;
+    localparam S_RESERVE = 7'd53;
+    localparam S_QUEUE_PUSH = 7'd54;
+    localparam S_FLUSH = 7'd55;
+    localparam S_SAVE_READ = 7'd56;
+    localparam S_SAVE_WRITE = 7'd57;
+    localparam S_QUEUE_READ = 7'd58;
+    localparam S_QUEUE_CAPTURE = 7'd59;
+    localparam S_QUEUE_NEXT = 7'd60;
+    localparam S_FLUSH_END = 7'd61;
+    localparam S_FINISH = 7'd62;
     reg [6:0] state_r;
     reg [31:0] geometry_r [0:31];
     reg [31:0] pixel_r;
@@ -143,6 +154,26 @@ module edrv32_gpu2_geom_draw (
     reg [31:0] position_r [0:2];
     reg [5:0] slot_r [0:2];
     reg [1:0] vertex_r;
+    reg [1:0] front_size_r;
+    reg [1:0] front_provoking_r;
+    reg front_valid_r;
+    reg [2:0] front_saved_r;
+    reg [5:0] front_miss_slot_r;
+    reg [4:0] batch_count_r;
+    reg [4:0] queue_count_r;
+    reg [3:0] queue_read_r;
+    reg [3:0] input_context_r;
+    reg [3:0] writeback_context_r;
+    wire [83:0] context_slots_w;
+    wire [5:0] store_slot_w;
+    wire [5:0] writeback_slot_w;
+    wire [3:0] writeback_index_w;
+    reg [1:0] emit_vertex_r;
+    reg [5:0] emit_slot_r [0:2];
+    reg [2:0] emit_saved_r;
+    reg [1:0] save_vertex_r;
+    reg save_partial_r;
+    reg [6:0] resume_r;
     reg [1:0] size_r;
     reg [1:0] provoking_r;
     reg [5:0] miss_slot_r;
@@ -170,6 +201,19 @@ module edrv32_gpu2_geom_draw (
     reg [31:0] selected_word_w;
     wire [31:0] primitive_position_w;
     wire [5:0] primitive_slot_w;
+    wire [5:0] save_slot_w;
+    wire [3:0] save_address_w;
+    wire [3:0] emit_saved_address_w;
+    wire [3:0] attr_context_w;
+    wire queue_victim_w;
+    wire partial_victim_w;
+    wire [5:0] queue_slot0_w;
+    wire [5:0] queue_slot1_w;
+    wire [5:0] queue_slot2_w;
+    wire [1:0] queue_size_w;
+    wire [1:0] queue_provoking_w;
+    wire [2:0] queue_saved_w;
+    wire [1:0] save_count_w;
     reg inside_r;
     reg clipped_r;
     reg final_bank_r;
@@ -237,9 +281,9 @@ module edrv32_gpu2_geom_draw (
     wire [127:0] clip_math_b_w;
     reg [7:0] clip_read_addr_w;
     wire [127:0] clip_read_w;
-    wire clip_write_w;
-    wire [7:0] clip_write_addr_w;
-    wire [127:0] clip_write_data_w;
+    reg clip_write_w;
+    reg [7:0] clip_write_addr_w;
+    reg [127:0] clip_write_data_w;
     wire [127:0] metadata_w;
     wire [3:0] triangle_index_w;
     wire project_ready_w;
@@ -297,7 +341,21 @@ module edrv32_gpu2_geom_draw (
     assign frame_start_w = frame_valid_i && !gpu_stop_i;
     assign draw_start_w = draw_valid_i && draw_ready_o;
     assign primitive_position_w = position_r[vertex_r];
-    assign primitive_slot_w = slot_r[vertex_r];
+    assign primitive_slot_w = emit_slot_r[emit_vertex_r];
+    assign save_slot_w = slot_r[save_vertex_r];
+    assign save_address_w = 4'd14 + {2'b0, save_vertex_r};
+    assign emit_saved_address_w = 4'd14 + {2'b0, emit_vertex_r};
+    assign attr_context_w = {1'b0, vertex_attr_context_w} < batch_count_r
+        ? vertex_attr_context_w : 4'd0;
+    assign save_count_w = vertex_r;
+    assign store_slot_w = select_context(vertex_store_context_w);
+    assign writeback_index_w = state_r == S_WRITEBACK_NEXT
+        ? writeback_context_r + 4'd1 : 4'd0;
+    assign writeback_slot_w = select_context(writeback_index_w);
+    assign partial_victim_w = (vertex_r != 0 && !front_saved_r[0]
+        && slot_r[0] == front_miss_slot_r)
+        || (vertex_r == 2'd2 && !front_saved_r[1] && slot_r[1] == front_miss_slot_r);
+    // Counts are required batch/FIFO occupancy, not cache-reference counters.
     assign missing_attributes_w = used_attributes_r & ~fetched_attributes_r;
     assign address_sum_w = address_accumulator_r
         + (address_stride_r[0] ? address_multiplicand_r : 32'b0);
@@ -315,17 +373,15 @@ module edrv32_gpu2_geom_draw (
         size_r == 2'd3 ? (clipped_r ? 2'd2 : provoking_r) : 2'd0,
         size_r == 2'd3 ? 3'd0 : size_r == 2'd2 ? 3'd1 : 3'd2,
         triangle_address_r[0][31:5]};
-    assign cache_read_addr_w = {state_r == S_COPY_READ || state_r == S_COPY_WRITE
-        ? primitive_slot_w : miss_slot_r, field_r};
+    assign cache_read_addr_w = {
+        state_r == S_COPY_READ || state_r == S_COPY_WRITE ? primitive_slot_w
+        : state_r == S_SAVE_READ || state_r == S_SAVE_WRITE ? save_slot_w : miss_slot_r,
+        field_r};
     assign metadata_w = {31'b0, record_present_r, record_y_r, record_x_r,
         record_meta_address_r};
     assign triangle_index_w = triangle_vertex_r == 0 ? 4'd0
         : size_r == 2'd3 ? fan_r + {2'b0, triangle_vertex_r} - 4'd1
         : {2'b0, triangle_vertex_r};
-    assign clip_write_w = state_r == S_COPY_WRITE || state_r == S_FINAL_META_WRITE;
-    assign clip_write_addr_w = state_r == S_COPY_WRITE ? {1'b0, 2'b0, vertex_r, field_r}
-        : {final_bank_r, final_vertex_r, 3'd7};
-    assign clip_write_data_w = state_r == S_COPY_WRITE ? cache_read_w : metadata_w;
     assign project_owner_w = state_r == S_PROJECT_START || state_r == S_PROJECT_DATA;
     assign clip_owner_w = state_r == S_CLIP_START || state_r == S_CLIP_WAIT;
     assign viewport_width_w = geometry_r[14][15:0];
@@ -384,16 +440,47 @@ module edrv32_gpu2_geom_draw (
         endcase
         selected_index_w = read_address_r[1] ? selected_word_w[31:16] : selected_word_w[15:0];
         clip_read_addr_w = {final_bank_r, final_vertex_r, 3'd7};
+        // Attribute staging and clipping share this storage in disjoint execution phases.
+        if (vertex_active_w) clip_read_addr_w = {1'b0, attr_context_w, vertex_attr_index_w};
         if (state_r == S_LOAD_READ || state_r == S_LOAD_CAPTURE)
             clip_read_addr_w = {final_bank_r, final_vertex_r, field_r};
         if (state_r == S_TRI_META_READ || state_r == S_TRI_META_CAPTURE)
             clip_read_addr_w = {final_bank_r, triangle_index_w, 3'd7};
-        cache_write_w = (vertex_store_valid_w && vertex_store_context_w == 0)
+        if (state_r == S_COPY_READ || state_r == S_COPY_WRITE)
+            clip_read_addr_w = {1'b1, emit_saved_address_w, field_r};
+        clip_write_w = 1'b0;
+        clip_write_addr_w = 8'b0;
+        clip_write_data_w = 128'b0;
+        case (state_r)
+            S_ATTR_STORE: begin
+                clip_write_w = 1'b1;
+                clip_write_addr_w = {1'b0, input_context_r, attribute_r};
+                clip_write_data_w = attribute_data_r;
+            end
+            S_SAVE_WRITE: begin
+                clip_write_w = 1'b1;
+                clip_write_addr_w = {1'b1, save_address_w, field_r};
+                clip_write_data_w = cache_read_w;
+            end
+            S_COPY_WRITE: begin
+                clip_write_w = 1'b1;
+                clip_write_addr_w = {1'b0, 2'b0, emit_vertex_r, field_r};
+                clip_write_data_w = emit_saved_r[emit_vertex_r] ? clip_read_w : cache_read_w;
+            end
+            S_FINAL_META_WRITE: begin
+                clip_write_w = 1'b1;
+                clip_write_addr_w = {final_bank_r, final_vertex_r, 3'd7};
+                clip_write_data_w = metadata_w;
+            end
+            default: clip_write_w = 1'b0;
+        endcase
+        cache_write_w = (vertex_store_valid_w
+            && {1'b0, vertex_store_context_w} < batch_count_r)
             || state_r == S_ZERO || state_r == S_CACHE_META;
-        cache_write_addr_w = {miss_slot_r, vertex_store_index_w};
+        cache_write_addr_w = {store_slot_w, vertex_store_index_w};
         cache_write_data_w = vertex_store_data_w;
         if (state_r == S_ZERO) begin
-            cache_write_addr_w = {miss_slot_r, field_r};
+            cache_write_addr_w = {front_miss_slot_r, field_r};
             cache_write_data_w = 128'b0;
         end
         if (state_r == S_CACHE_META) begin
@@ -498,21 +585,66 @@ module edrv32_gpu2_geom_draw (
         .result_ready_i(state_r == S_LOOKUP_WAIT),
         .result_hit_o(index_hit_w),
         .result_slot_o(index_slot_w),
-        .insert_i(state_r == S_CACHE_INSERT),
+        .insert_i(state_r == S_RESERVE),
         .insert_index_i(input_index_r),
         .insert_slot_o(index_insert_slot_w)
     );
-    genvar attr_lane;
+    assign attr_read_w = clip_read_w;
+    edrv32_gpu2_geom_pending u_pending (
+        .clk_i(clk_i),
+        .write_i(state_r == S_QUEUE_PUSH),
+        .write_index_i(queue_count_r[3:0]),
+        .write_slot0_i(slot_r[0]),
+        .write_slot1_i(slot_r[1]),
+        .write_slot2_i(slot_r[2]),
+        .write_size_i(front_size_r),
+        .write_provoking_i(front_provoking_r),
+        .write_saved_i(front_saved_r),
+        .read_index_i(queue_read_r),
+        .read_slot0_o(queue_slot0_w),
+        .read_slot1_o(queue_slot1_w),
+        .read_slot2_o(queue_slot2_w),
+        .read_size_o(queue_size_w),
+        .read_provoking_o(queue_provoking_w),
+        .read_saved_o(queue_saved_w),
+        .count_i(queue_count_r),
+        .victim_i(index_insert_slot_w),
+        .victim_busy_o(queue_victim_w)
+    );
+    // Two 14:1 six-bit selectors. Each context_idx owns one six-bit register word.
+    function [5:0] select_context;
+        input [3:0] index_i;
+        begin
+            select_context = context_slots_w[0 +: 6];
+            case (index_i)
+                4'd0: select_context = context_slots_w[0 +: 6];
+                4'd1: select_context = context_slots_w[6 +: 6];
+                4'd2: select_context = context_slots_w[12 +: 6];
+                4'd3: select_context = context_slots_w[18 +: 6];
+                4'd4: select_context = context_slots_w[24 +: 6];
+                4'd5: select_context = context_slots_w[30 +: 6];
+                4'd6: select_context = context_slots_w[36 +: 6];
+                4'd7: select_context = context_slots_w[42 +: 6];
+                4'd8: select_context = context_slots_w[48 +: 6];
+                4'd9: select_context = context_slots_w[54 +: 6];
+                4'd10: select_context = context_slots_w[60 +: 6];
+                4'd11: select_context = context_slots_w[66 +: 6];
+                4'd12: select_context = context_slots_w[72 +: 6];
+                4'd13: select_context = context_slots_w[78 +: 6];
+                default: select_context = context_slots_w[0 +: 6];
+            endcase
+        end
+    endfunction
+    genvar context_idx;
     generate
-        for (attr_lane = 0; attr_lane < 4; attr_lane = attr_lane + 1) begin : g_attributes
-            edrv32_ram_gpu2_queue u_word (
-                .clk_i(clk_i),
-                .wr_en_i(state_r == S_ATTR_STORE),
-                .wr_addr_i({1'b0, attribute_r}),
-                .wr_data_i(attribute_data_r[attr_lane*32 +: 32]),
-                .rd_addr_i({1'b0, vertex_attr_index_w}),
-                .rd_data_o(attr_read_w[attr_lane*32 +: 32])
-            );
+        for (context_idx = 0; context_idx < 14; context_idx = context_idx + 1) begin : g_context
+            localparam [3:0] CONTEXT = context_idx;
+            reg [5:0] context_slot_r;
+            always @(posedge clk_i) begin
+                if (state_r == S_RESERVE && batch_count_r[3:0] == CONTEXT)
+                    context_slot_r <= front_miss_slot_r;
+            end
+            assign context_slots_w[context_idx*6 +: 6] = context_slot_r;
         end
     endgenerate
     edrv32_gpu2_geom_fields u_cache (
@@ -702,6 +834,18 @@ module edrv32_gpu2_geom_draw (
         if (!rst_n_i) begin
             state_r <= S_IDLE;
             vertex_r <= 2'b0;
+            front_valid_r <= 1'b0;
+            front_saved_r <= 3'b0;
+            batch_count_r <= 5'b0;
+            queue_count_r <= 5'b0;
+            queue_read_r <= 4'b0;
+            input_context_r <= 4'b0;
+            writeback_context_r <= 4'b0;
+            emit_vertex_r <= 2'b0;
+            emit_saved_r <= 3'b0;
+            save_vertex_r <= 2'b0;
+            save_partial_r <= 1'b0;
+            resume_r <= S_PRIMITIVE;
             field_r <= 3'b0;
             used_attributes_r <= 6'b0;
             fetched_attributes_r <= 6'b0;
@@ -732,7 +876,7 @@ module edrv32_gpu2_geom_draw (
             perf_o <= {4'b0, 3'b0, vertex_active_w, 12'b0};
             if (grd_arvalid_o && grd_arready_i) read_pending_r <= 1'b1;
             if (grd_rvalid_i && grd_rlast_i) read_pending_r <= 1'b0;
-            if (vertex_store_valid_w && vertex_store_context_w == 0) begin
+            if (vertex_store_valid_w && {1'b0, vertex_store_context_w} < batch_count_r) begin
                 if (vertex_store_index_w == 3'd3) tex_enable_r[0] <= 1'b1;
                 if (vertex_store_index_w == 3'd4) tex_enable_r[1] <= 1'b1;
             end
@@ -745,6 +889,11 @@ module edrv32_gpu2_geom_draw (
                         if (draw_start_w) begin
                             scan_pc_r <= geometry_r[12][9:0];
                             used_attributes_r <= 6'b0;
+                            front_valid_r <= 1'b0;
+                            front_saved_r <= 3'b0;
+                            batch_count_r <= 5'b0;
+                            queue_count_r <= 5'b0;
+                            queue_read_r <= 4'b0;
                             state_r <= S_SCAN_ADDR;
                         end
                     end
@@ -766,11 +915,15 @@ module edrv32_gpu2_geom_draw (
                     end
                     S_PRIMITIVE: begin
                         vertex_r <= 2'd0;
-                        clipped_r <= 1'b0;
-                        if (assembler_valid_w) state_r <= S_INDEX;
+                        if (assembler_valid_w) begin
+                            front_valid_r <= 1'b1;
+                            front_saved_r <= 3'b0;
+                            state_r <= S_INDEX;
+                        end
                         else if (assembler_idle_w) begin
-                            done_o <= 1'b1;
-                            state_r <= S_IDLE;
+                            resume_r <= S_FINISH;
+                            save_partial_r <= 1'b0;
+                            state_r <= S_FLUSH;
                         end
                     end
                     S_INDEX: state_r <= indexed_r ? S_INDEX_AR : S_LOOKUP;
@@ -779,16 +932,27 @@ module edrv32_gpu2_geom_draw (
                     S_LOOKUP: if (index_ready_w) state_r <= S_LOOKUP_WAIT;
                     S_LOOKUP_WAIT: begin
                         if (index_result_valid_w) begin
-                            if (index_hit_w) state_r <= S_VERTEX_NEXT;
+                            if (index_hit_w) state_r <= S_FRONT_NEXT;
                             else begin
-                                miss_slot_r <= index_insert_slot_w;
-                                field_r <= 3'd0;
-                                fetched_attributes_r <= 6'b0;
-                                tex_enable_r <= 2'b0;
+                                front_miss_slot_r <= index_insert_slot_w;
                                 perf_o[19:16] <= 4'd1;
-                                state_r <= S_ZERO;
+                                state_r <= S_VICTIM;
                             end
                         end
+                    end
+                    S_VICTIM: begin
+                        if (queue_victim_w || partial_victim_w) begin
+                            resume_r <= S_RESERVE;
+                            save_partial_r <= vertex_r != 0;
+                            state_r <= S_FLUSH;
+                        end else state_r <= S_RESERVE;
+                    end
+                    S_RESERVE: begin
+                        input_context_r <= batch_count_r[3:0];
+                        batch_count_r <= batch_count_r + 5'd1;
+                        field_r <= 3'd0;
+                        fetched_attributes_r <= 6'b0;
+                        state_r <= S_ZERO;
                     end
                     S_ZERO: begin
                         field_r <= field_r + 3'd1;
@@ -796,7 +960,7 @@ module edrv32_gpu2_geom_draw (
                     end
                     S_ATTR_NEXT: begin
                         attribute_r <= next_attribute_w;
-                        state_r <= missing_attributes_w == 0 ? S_VERTEX_START : S_ATTR_SETUP;
+                        state_r <= missing_attributes_w == 0 ? S_FRONT_NEXT : S_ATTR_SETUP;
                     end
                     S_ATTR_SETUP: begin
                         address_step_r <= 3'd0;
@@ -823,7 +987,7 @@ module edrv32_gpu2_geom_draw (
                     S_VERTEX_WAIT: begin
                         if (vertex_done_w) begin
                             field_r <= 3'd0;
-                            perf_o[3:0] <= 4'd1;
+                            perf_o[3:0] <= batch_count_r[3:0];
                             inside_r <= 1'b1;
                             state_r <= S_LOAD_READ;
                         end
@@ -866,20 +1030,84 @@ module edrv32_gpu2_geom_draw (
                             state_r <= clipped_r ? S_FINAL_META_WRITE : S_CACHE_META;
                         end
                     end
-                    S_CACHE_META: state_r <= S_CACHE_INSERT;
-                    S_CACHE_INSERT: state_r <= S_VERTEX_NEXT;
-                    S_VERTEX_NEXT: begin
+                    S_CACHE_META: state_r <= S_WRITEBACK_NEXT;
+                    S_WRITEBACK_NEXT: begin
                         field_r <= 3'd0;
-                        // Retain the primitive operand before a later lookup can evict its tag.
+                        inside_r <= 1'b1;
+                        writeback_context_r <= writeback_context_r + 4'd1;
+                        if ({1'b0, writeback_context_r} + 5'd1 < batch_count_r)
+                            state_r <= S_LOAD_READ;
+                        else if (save_partial_r) begin
+                            save_vertex_r <= 2'd0;
+                            state_r <= S_SAVE_READ;
+                        end else if (queue_count_r != 0) begin
+                            queue_read_r <= 4'd0;
+                            state_r <= S_QUEUE_READ;
+                        end else state_r <= S_FLUSH_END;
+                    end
+                    S_FRONT_NEXT: begin
+                        vertex_r <= vertex_r + 2'd1;
+                        if (vertex_r + 2'd1 == front_size_r) state_r <= S_QUEUE_PUSH;
+                        else if (batch_count_r == 5'd14) begin
+                            resume_r <= S_INDEX;
+                            save_partial_r <= 1'b0;
+                            state_r <= S_FLUSH;
+                        end else state_r <= S_INDEX;
+                    end
+                    S_QUEUE_PUSH: begin
+                        queue_count_r <= queue_count_r + 5'd1;
+                        front_valid_r <= 1'b0;
+                        if (batch_count_r == 5'd14 || queue_count_r == 5'd13
+                            || front_saved_r != 0) begin
+                            resume_r <= S_PRIMITIVE;
+                            save_partial_r <= 1'b0;
+                            state_r <= S_FLUSH;
+                        end else state_r <= S_PRIMITIVE;
+                    end
+                    S_FLUSH: begin
+                        clipped_r <= 1'b0;
+                        field_r <= 3'd0;
+                        writeback_context_r <= 4'd0;
+                        inside_r <= 1'b1;
+                        if (batch_count_r != 0) begin
+                            tex_enable_r <= 2'b0;
+                            state_r <= S_VERTEX_START;
+                        end else if (save_partial_r) begin
+                            save_vertex_r <= 2'd0;
+                            state_r <= S_SAVE_READ;
+                        end else if (queue_count_r != 0) begin
+                            queue_read_r <= 4'd0;
+                            state_r <= S_QUEUE_READ;
+                        end else state_r <= S_FLUSH_END;
+                    end
+                    S_SAVE_READ: state_r <= S_SAVE_WRITE;
+                    S_SAVE_WRITE: begin
+                        field_r <= field_r + 3'd1;
+                        if (field_r == 3'd7) begin
+                            front_saved_r[save_vertex_r] <= 1'b1;
+                            save_vertex_r <= save_vertex_r + 2'd1;
+                            if (save_vertex_r + 2'd1 == save_count_w) begin
+                                save_partial_r <= 1'b0;
+                                queue_read_r <= 4'd0;
+                                state_r <= queue_count_r != 0 ? S_QUEUE_READ : S_FLUSH_END;
+                            end else state_r <= S_SAVE_READ;
+                        end else state_r <= S_SAVE_READ;
+                    end
+                    S_QUEUE_READ: state_r <= S_QUEUE_CAPTURE;
+                    S_QUEUE_CAPTURE: begin
+                        emit_vertex_r <= 2'd0;
+                        emit_saved_r <= queue_saved_w;
+                        field_r <= 3'd0;
+                        clipped_r <= 1'b0;
                         state_r <= S_COPY_READ;
                     end
                     S_COPY_READ: state_r <= S_COPY_WRITE;
                     S_COPY_WRITE: begin
                         field_r <= field_r + 3'd1;
                         if (field_r == 3'd7) begin
-                            vertex_r <= vertex_r + 2'd1;
-                            if (vertex_r + 2'd1 == size_r) state_r <= S_CLIP_START;
-                            else state_r <= S_INDEX;
+                            emit_vertex_r <= emit_vertex_r + 2'd1;
+                            if (emit_vertex_r + 2'd1 == size_r) state_r <= S_CLIP_START;
+                            else state_r <= S_COPY_READ;
                         end else state_r <= S_COPY_READ;
                     end
                     S_CLIP_START: if (clip_ready_w) state_r <= S_CLIP_WAIT;
@@ -958,8 +1186,25 @@ module edrv32_gpu2_geom_draw (
                         fan_r <= fan_r + 4'd1;
                         triangle_vertex_r <= 2'd0;
                         if (size_r != 2'd3 || fan_r + 4'd2 >= final_count_r)
-                            state_r <= S_PRIMITIVE;
+                            state_r <= S_QUEUE_NEXT;
                         else state_r <= S_TRI_META_READ;
+                    end
+                    S_QUEUE_NEXT: begin
+                        queue_read_r <= queue_read_r + 4'd1;
+                        state_r <= {1'b0, queue_read_r} + 5'd1 == queue_count_r
+                            ? S_FLUSH_END : S_QUEUE_READ;
+                    end
+                    S_FLUSH_END: begin
+                        batch_count_r <= 5'd0;
+                        queue_count_r <= 5'd0;
+                        queue_read_r <= 4'd0;
+                        save_partial_r <= 1'b0;
+                        if (!front_valid_r) front_saved_r <= 3'b0;
+                        state_r <= resume_r;
+                    end
+                    S_FINISH: begin
+                        done_o <= 1'b1;
+                        state_r <= S_IDLE;
                     end
                     default: state_r <= S_IDLE;
                 endcase
@@ -1002,8 +1247,15 @@ module edrv32_gpu2_geom_draw (
             position_r[0] <= assembler_position0_w;
             position_r[1] <= assembler_position1_w;
             position_r[2] <= assembler_position2_w;
-            size_r <= assembler_size_w;
-            provoking_r <= assembler_provoking_w;
+            front_size_r <= assembler_size_w;
+            front_provoking_r <= assembler_provoking_w;
+        end
+        if (state_r == S_QUEUE_CAPTURE) begin
+            emit_slot_r[0] <= queue_slot0_w;
+            emit_slot_r[1] <= queue_slot1_w;
+            emit_slot_r[2] <= queue_slot2_w;
+            size_r <= queue_size_w;
+            provoking_r <= queue_provoking_w;
         end
         if (state_r == S_INDEX) begin
             input_index_r <= first_r + primitive_position_w;
@@ -1014,7 +1266,9 @@ module edrv32_gpu2_geom_draw (
         if (state_r == S_INDEX_R && grd_rvalid_i) input_index_r <= {16'b0, selected_index_w};
         if (state_r == S_LOOKUP_WAIT && index_result_valid_w && index_hit_w)
             slot_r[vertex_r] <= index_slot_w;
-        else if (state_r == S_CACHE_INSERT) slot_r[vertex_r] <= miss_slot_r;
+        else if (state_r == S_RESERVE) slot_r[vertex_r] <= front_miss_slot_r;
+        if (state_r == S_FLUSH || state_r == S_WRITEBACK_NEXT)
+            miss_slot_r <= writeback_slot_w;
         if (state_r == S_ATTR_SETUP) begin
             address_accumulator_r <= geometry_r[{1'b0, attribute_r, 1'b0}];
             address_stride_r <= geometry_r[{1'b0, attribute_r, 1'b1}][7:0];
@@ -1038,8 +1292,10 @@ module edrv32_gpu2_geom_draw (
         if (state_r == S_LOAD_CAPTURE) attributes_r[field_r] <= clipped_r
             ? clip_read_w : cache_read_w;
         if (state_r == S_COPY_READ) begin
-            if (vertex_r == provoking_r && field_r == 3'd1) provoking_color_r <= cache_read_w;
-            if (vertex_r == provoking_r && field_r == 3'd2) provoking_back_r <= cache_read_w;
+            if (emit_vertex_r == provoking_r && field_r == 3'd1)
+                provoking_color_r <= emit_saved_r[emit_vertex_r] ? clip_read_w : cache_read_w;
+            if (emit_vertex_r == provoking_r && field_r == 3'd2)
+                provoking_back_r <= emit_saved_r[emit_vertex_r] ? clip_read_w : cache_read_w;
         end
         if (state_r == S_PROJECT_START) record_address_r <= clipped_r
             ? clip_address_r : vertex_address_r;
