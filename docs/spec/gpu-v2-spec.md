@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | v0.9 |
+| 版本 | v0.10 |
 | 日期 | 2026-11-29 |
 | 状态 | 草案；供协调者审核，不替代正在上板的 gpu-spec v0.6 |
 | 范围 | GPU v2 IP、原生命令、ES 1.1 驱动及桌面 GL 1.x 兼容层的边界 |
@@ -63,13 +63,13 @@ FBO、NPOT、各向异性、matrix palette、stipple 不在本轮目标。桌面
 
 ### 2.2 原生命令与状态包
 
-几何命令和像素命令必须放在同一条命令列表中，由 DESC_BASE、DESC_COUNT 和 DOORBELL 启动，并按列表顺序译码；两侧怎样并行、上一条列表未完成时怎样提交下一条，见第 5 节。命令必须以小端存于 DDR，列表基址初值 64 B 对齐；每条头部 32 B，负载由地址引用。以下编码/字段布局为 **[待定 G2-03]** 的推荐初值，不与 v0.6 二进制兼容。状态包必须捕获不可变 draw 版本，包含顶点程序/常量、纹理描述符、viewport/scissor、光栅、env、雾、像素和目标状态。GPU 不得在回放时读取已经被 N+1 覆盖的 N 全局状态。
+几何命令和像素命令必须放在同一条命令列表中，由 DESC_BASE、DESC_COUNT 和 DOORBELL 启动，并按列表顺序译码；两侧怎样并行、上一条列表未完成时怎样提交下一条，见第 5 节。命令必须以小端存于 DDR，列表基址初值 64 B 对齐；每条头部 32 B，负载由地址引用。以下编码/字段布局为 **[待定 G2-03]** 的推荐初值，不与 v0.6 二进制兼容。状态必须分为几何状态包和像素状态包，两者都必须捕获不可变的 draw 版本：几何侧每个 draw 读取一次几何状态包；像素侧通过 tile 列表的状态项读取像素状态包。目标状态由 FRAME_BEGIN 的目标描述符给出，不放进状态包。GPU 不得在回放时读取已经被 N+1 覆盖的 N 全局状态。
 
 头部初值：word0=[7:0] opcode、[8] slot、其余 0；word1=draw/state ID；word2=payload 地址；word3=payload 字节数；word4..7=下表命令参数。固定头和各负载必须由协调者维护的寄存器/格式描述生成 RTL/C/Python 定义。
 
 | 初值 opcode | 命令 | 必须具有的字段与行为 |
 |---|---|---|
-| 0x01 | STATE | state ID、状态包地址/长度；发布后只影响后续 draw |
+| 0x01 | STATE | state ID、几何状态包地址/长度、像素状态包地址（固定 128 B）；发布后只影响后续 draw；只改一份时，另一份可沿用原地址 |
 | 0x02 | PROGRAM | 程序地址、行数、入口；装入当前状态对应微码 |
 | 0x03 | CONSTANTS | vec4 常量地址、首索引、数量；draw 期间不可变 |
 | 0x10 | FRAME_BEGIN | slot、frame_id、目标描述符、顶点/bin 内存区域；槽所需的地址全部由本命令的负载给出；目标描述符给出 C/D/S 各自是否从 DDR 载入原内容、是否写出；槽为 FREE 后建立本槽所有权 |
@@ -82,16 +82,19 @@ FBO、NPOT、各向异性、matrix palette、stipple 不在本轮目标。桌面
 | 0x41 | FRAME_END | slot、frame_id；随本槽的 TILE_RENDER 按顺序交给像素侧，不阻塞后续译码；最后 tile 读完且目标 B 响应完成后退休 |
 | 0x42 | FENCE | 序列号；此前命令所有写响应完成后发布完成 |
 
-状态包各字段组推荐初值如下，块内位偏移/长度属于 **[待定 G2-03]**；每组必须有独立的布局定义，不能只传GL状态指针。
+两个状态包的字段组推荐初值如下，块内位偏移/长度属于 **[待定 G2-03]**；每组必须有独立的布局定义，不能只传GL状态指针。像素状态包必须固定为 128 B、按 128 B 对齐；逐位编码时必须核对全部像素字段都能放下，放不下时必须重新提出，不得删除 API 功能。两个包在引用它们的 draw 执行期间都必须保持不变。
 
-| 字段组 | 必须包含的负载 |
-|---|---|
-| vertex | 程序地址/行数/入口、常量地址/数量、输出属性布局、flat/双面选择 |
-| raster | viewport整数框、DepthRange FP32、front face/cull、scissor、点线/smooth/sprite状态 |
-| texture[0..1] | enable、图像/采样描述符、base format、env/COMBINE sources/operands/scales、常量色 |
-| fog | enable、fogRGB；因子计算参数必须进入顶点常量 |
-| pixel | alpha/depth/stencil enable/函数/ref/读写mask/三操作、blend因子、logic opcode、RGBA/depth mask、dither |
-| target | 目标描述符；clear值必须随CLEAR命令保存 |
+| 状态包 | 字段组 | 必须包含的负载 |
+|---|---|---|
+| 几何 | vertex | 程序地址/行数/入口、常量地址/数量、输入描述 |
+| 几何 | 变换与剔除 | viewport整数框、DepthRange FP32、用户裁剪面、front face/cull、退化三角形剔除 |
+| 几何 | 输出 | 输出顶点格式：属性布局、双面扩展记录、flat 裁剪私有记录所需的 flat 标志 |
+| 像素 | raster | scissor、点线/smooth/sprite状态、PolygonOffset、flat/双面属性选择（含正面方向） |
+| 像素 | texture[0..1] | enable、图像/采样描述符、base format、env/COMBINE sources/operands/scales、常量色 |
+| 像素 | fog | enable、fogRGB；因子计算参数必须进入顶点常量 |
+| 像素 | pixel | alpha/depth/stencil enable/函数/ref/读写mask/三操作、blend因子、logic opcode、RGBA/depth mask、dither |
+
+目标描述符由 FRAME_BEGIN 给出；clear值必须随CLEAR命令保存。正反面剔除和退化三角形剔除必须在写 tile 列表前完成；PolygonOffset 使用 setup 得到的深度斜率，在像素侧应用。
 
 目标描述符必须含颜色/D/S 基址、pitch、尺寸、格式、load/store 选择。纹理描述符必须含 base format、内部存储格式、每 mip 地址/尺寸/pitch、MIN/MAG、wrap、env 和对象版本。应用对象名不得直接作为 cache 身份。
 
@@ -125,11 +128,11 @@ bin 必须为每个 64×64 tile 按原 draw/图元顺序保存一串列表项，
 | word0[31:30] | 三角形 provoking 顶点序号 0–2；其他类型写 0 |
 | word1[31:27]、word2[31:27] | 写 0 |
 
-三角形使用三个顶点地址，线使用前两个，点使用第一个。状态和 clear 项的 word0 分别给出状态包和 clear 记录的地址。没有使用的地址字段写 0；状态包和 clear 记录必须按 32 B 对齐。
+三角形使用三个顶点地址，线使用前两个，点使用第一个。状态和 clear 项的 word0 分别给出像素状态包和 clear 记录的地址。没有使用的地址字段写 0；像素状态包必须按 128 B 对齐，clear 记录必须按 32 B 对齐。
 
 列表块为 64 B，按 64 B 对齐，存放最多 5 项（word0–14）。word15[25:0] 为下一块地址除以 64，0 表示结束；word15[28:26] 为有效项数 0–5，word15[31:29] 写 0。每个 tile 的首块必须位于 `bin基址+64×tile序号`，tile 序号按行优先计算，不另设首地址表；空 tile 也必须写有效项数为 0 的首块。后续块从首块区域之后按顺序分配，bin 基址不得为 0。硬件必须先分配下一块，再一次写出已满的 64 B 块；写出后不得回读或改写。BIN_SEAL 必须写出所有尾块，包括没有填满的块和空 tile 的首块。
 
-每个 tile 必须记录当前帧槽最近写入的状态地址，开始一个新的帧槽时为无效。图元需要的状态不同时，必须先追加状态项，再追加图元项。clear 必须按命令顺序追加到相交的 tile。
+每个 tile 必须记录当前帧槽最近写入的像素状态包地址，开始一个新的帧槽时为无效。图元的像素状态包地址不同时，必须先追加状态项，再追加图元项；只改变几何状态包不追加状态项。clear 必须按命令顺序追加到相交的 tile。
 
 尾块缓冲必须支持最多 240 个 tile，共 15360 B，只需支持一个正在构建的帧槽。bank 映射、逐拍端口预约，以及顶点 cache 如何存放主记录和扩展记录 **[待定 G2-05]**；尾块缓冲初值为 8 个 32 位字 bank，每个 480 行。
 
@@ -361,7 +364,7 @@ ABORT 必须停止取新命令，同时放弃全部未完成的列表（最多�
 |---|---|---|
 | G2-01 | 200MHz设计/150保底、W256有效η=.55、GPU份额1.5GB/s | PDS小探针→整片P&R→板测 |
 | G2-02 | 公开范围：viewport1280×720、point/line[1,1]、桌面函数集合见2.1 | API清单/点线模型完成、驱动Task前 |
-| G2-03 | 已确认：一条按序译码的命令列表，删除两个槽描述符寄存器；上一条列表译码完即可提交下一条，最多两条未完成，LIST_READY 指示可否提交；一帧中途读回时分段，每段占一个帧槽一次、只有一条 TILE_RENDER，删除 MATERIALIZE 和 MATERIALIZED_SEQ；待定：两条列表的完成顺序和 DONE_COUNT、LIST_READY 的位置、状态包、mip 和缓存失效，以及逐位编码，其余初值见2.2/3/4/6 | 驱动与模型联合评审，RTL并行前 |
+| G2-03 | 已确认：一条按序译码的命令列表，删除两个槽描述符寄存器；上一条列表译码完即可提交下一条，最多两条未完成，LIST_READY 指示可否提交；一帧中途读回时分段，每段占一个帧槽一次、只有一条 TILE_RENDER，删除 MATERIALIZE 和 MATERIALIZED_SEQ；状态分为几何状态包和固定 128 B 的像素状态包；待定：两条列表的完成顺序和 DONE_COUNT、LIST_READY 的位置、mip 和缓存失效，以及逐位编码，其余初值见2.2/3/4/6 | 驱动与模型联合评审，RTL并行前 |
 | G2-04 | 已确认：64B主记录和双面光照的32B扩展布局，保持FP32；顶点 cache 如何存放两种记录归G2-05 | 全ES状态字段枚举和跨tile逐位模型、bin RTL前 |
 | G2-05 | 已确认：12B列表项直接存顶点地址，64B块存5项；待定：尾块缓冲bank和端口、顶点cache组织、真实流量 | 格式原型和实际DDR字节计数、bin RTL前 |
 | G2-06 | 1024×(64+控制)；控制初值14×8，总176有效位/5DRM | 静态排程编码、所有状态容量验证、顶点RTL前 |
@@ -385,3 +388,4 @@ ABORT 必须停止取新命令，同时放弃全部未完成的列表（最多�
 | 2026-11-29 | v0.7 | 几何和像素命令使用同一条列表：TILE_RENDER 进入最多两项的像素侧队列，FRAME_END 不阻塞译码，补充 FRAME_BEGIN 和 FENCE 的等待规则；删除 SLOT0_DESC/SLOT1_DESC。用户2026-11-29确认使用一条列表，依据 docs/design/2026-11-29-gpu-v2-contracts.md |
 | 2026-11-29 | v0.8 | 增加列表提交规则：DOORBELL 锁存 DESC_BASE/DESC_COUNT；上一条列表译码完即可提交下一条，最多两条未完成；新增只读 LIST_READY，为0时 DOORBELL 写入忽略；每条列表的完成只等待自己的命令和写响应；ABORT 放弃全部未完成的列表。用户2026-11-29确认 3.1a 方案 A，依据 docs/design/2026-11-29-gpu-v2-contracts.md |
 | 2026-11-29 | v0.9 | 一帧中途读回或拷贝目标时由驱动分段，每段按普通帧使用一个帧槽、只有一条 TILE_RENDER；后一段由 FRAME_BEGIN 的目标描述符指定从 DDR 载入原内容，载入前等此前全部写响应；删除 MATERIALIZE 命令和 MATERIALIZED_SEQ 寄存器，PERF 的物化周期改为 load/store 周期。用户2026-11-29确认 3.2 方案 A，依据 docs/design/2026-11-29-gpu-v2-contracts.md |
+| 2026-11-29 | v0.10 | 状态分为几何状态包和固定 128 B、128 B 对齐的像素状态包：几何侧每个 draw 读一次几何包，tile 列表状态项只引用像素包，只改几何包时不追加状态项；STATE 命令给出两个地址；scissor、PolygonOffset、flat/双面属性选择归像素包，用户裁剪面、剔除和输出顶点格式归几何包；目标描述符只由 FRAME_BEGIN 给出。128 B 能否放下全部像素字段待逐位编码核对。用户2026-11-29确认 3.3 方案 A，依据 docs/design/2026-11-29-gpu-v2-contracts.md |
