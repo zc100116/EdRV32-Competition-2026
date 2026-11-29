@@ -1,0 +1,79 @@
+"""texture.py — gpu-v2-spec §2.8: decoded, unpremultiplied texture sampling.
+Host integer model, no clock domain. Coordinates are per-level Q8 texel units.
+MIN/MAG c and mip-nearest tie follow the provisional G2-10 initial values.
+No texture object byte layout is defined here; RGB8/RGBA8 inputs are tuples.
+"""
+
+
+def decode(format, value):
+    """Packed values name fields MSB first; base format remains caller state."""
+    if format == 'A8':
+        return (255, 255, 255, value)
+    if format == 'L8':
+        return (value, value, value, 255)
+    if format == 'LA88':
+        return (value >> 8, value >> 8, value >> 8, value & 255)
+    if format == 'RGB565':
+        r, g, b = value >> 11, (value >> 5) & 63, value & 31
+        return ((r << 3) | (r >> 2), (g << 2) | (g >> 4),
+                (b << 3) | (b >> 2), 255)
+    if format == 'RGBA4444':
+        return tuple(((value >> shift) & 15) * 17 for shift in (12, 8, 4, 0))
+    if format == 'RGBA5551':
+        rgb = tuple((value >> shift) & 31 for shift in (11, 6, 1))
+        return (*(v << 3 | v >> 2 for v in rgb), (value & 1) * 255)
+    return {'RGB8': lambda: (*value, 255), 'RGBA8': lambda: tuple(value)}[format]()
+
+
+def mip_dimensions(width, height):
+    """Complete POT chain including both endpoints, §2.8."""
+    return tuple((max(1, width >> level), max(1, height >> level))
+                 for level in range(max(width, height).bit_length()))
+
+
+def address(index, size, wrap):
+    return {'REPEAT': lambda: index % size,
+            'CLAMP_TO_EDGE': lambda: min(size - 1, max(0, index))}[wrap]()
+
+
+def filter_level(image, u, v, filtering, wrap_s, wrap_t):
+    """image[y][x] contains decoded RGBA8 tuples; R is §2.6 half-away."""
+    def tap(x, y):
+        return image[address(y, len(image), wrap_t)][address(x, len(image[0]), wrap_s)]
+
+    if filtering == 'NEAREST':
+        return tap(u // 256, v // 256)
+    x, fx = divmod(u - 128, 256)
+    y, fy = divmod(v - 128, 256)
+    colors = (tap(x, y), tap(x + 1, y), tap(x, y + 1), tap(x + 1, y + 1))
+    weights = ((256 - fx) * (256 - fy), fx * (256 - fy), (256 - fx) * fy, fx * fy)
+    return tuple((sum(c[channel] * w for c, w in zip(colors, weights)) + 32768) // 65536
+                 for channel in range(4))
+
+
+def sample(levels, coordinates, lod, min_filter, mag_filter, wrap_s, wrap_t):
+    """Sample decoded mip images with independently supplied (u,v) Q8 per level.
+
+    lod is signed Q8 lambda before nonnegative clamp. This function deliberately
+    does not derive coordinates or lambda, and does not model cache or storage.
+    """
+    c = 128 if (mag_filter == 'LINEAR' and min_filter in
+                ('NEAREST_MIPMAP_NEAREST', 'NEAREST_MIPMAP_LINEAR')) else 0
+
+    def at(level, filtering):
+        return filter_level(levels[level], *coordinates[level], filtering, wrap_s, wrap_t)
+
+    if lod <= c:
+        return at(0, mag_filter)
+    filtering = min_filter.split('_')[0]
+    if '_MIPMAP_' not in min_filter:
+        return at(0, filtering)
+    lod = min((len(levels) - 1) * 256, max(0, lod))
+    if min_filter.endswith('_NEAREST'):
+        # ceil(lambda+1/2)-1: exact midpoint selects the lower level.
+        return at(max(0, (lod + 127) // 256), filtering)
+    level, fraction = divmod(lod, 256)
+    a = at(level, filtering)
+    b = at(min(len(levels) - 1, level + 1), filtering)
+    return tuple((x * (256 - fraction) + y * fraction + 128) // 256
+                 for x, y in zip(a, b))
