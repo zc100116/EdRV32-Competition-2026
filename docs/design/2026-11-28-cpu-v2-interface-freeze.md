@@ -485,7 +485,7 @@ completion 收到 `branch_redirect_valid` 时，若该 tag 之后有存活项，
 
 ### 实现补充（2026-11-28，模型对齐 A00/M01）
 
-依据 `docs/reports/2026-11-28-perf-cpu2-model-conformance.md`（D01–D08）与 `docs/reports/2026-11-28-perf-cpu2-completion-window.md`。原则：周期模型是设计参照，RTL 比模型多拍按缺陷修。
+依据 `docs/reports/2026-11-28-perf-cpu2-model-conformance.md`（D01–D08）与 `docs/reports/2026-11-28-perf-cpu2-completion-window.md`。原则：周期模型是设计参照，RTL 比模型多拍按缺陷修。（2026-11-29 用户更新：先看 RTL 自己的周期花在哪、是否符合规格和微架构条款，再与模型比较；两边不一致时，RTL 和模型都要对照条款，模型也可能建错。模型默认值和验收线的修改由用户决定。）
 
 | 项 | 结论 |
 |---|---|
