@@ -48,3 +48,7 @@
 ../gpu2/edrv32_gpu2_tile_cache_data.v
 ../gpu2/edrv32_gpu2_tile_cache_tags.v
 ../gpu2/edrv32_gpu2_tile_cache_reads.v
+../gpu2/edrv32_gpu2_tile_cache_select.v
+../gpu2/edrv32_gpu2_tile_cache_queue.v
+../gpu2/edrv32_gpu2_tile_cache_lookup.v
+../gpu2/edrv32_gpu2_tile_cache.v

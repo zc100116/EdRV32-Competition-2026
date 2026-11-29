@@ -55,8 +55,12 @@ module edrv32_gpu2_tile_cache_reads (
         for (bank = 0; bank < 4; bank = bank+1) begin : g_bank
             localparam [1:0] BANK = bank;
             wire [7:0] candidates_w;
+            wire [7:0] raw_w;
+            wire [5:0] two0_w;
+            wire [5:0] two1_w;
             for (tap = 0; tap < 8; tap = tap+1) begin : g_candidate
-                assign candidates_w[tap] = unique_w[tap] && keys_w[tap][15:14] == BANK;
+                assign raw_w[tap] = pending_i[tap] && keys_w[tap][15:14] == BANK;
+                assign candidates_w[tap] = unique_w[tap] && raw_w[tap];
             end
             // Priority masks stay one-hot through the 14-bit address selection.
             wire [7:0] first_w;
@@ -103,8 +107,23 @@ module edrv32_gpu2_tile_cache_reads (
                 ({14{select_b_w[5]}} & keys_w[5][13:0]) |
                 ({14{select_b_w[6]}} & keys_w[6][13:0]) |
                 ({14{select_b_w[7]}} & keys_w[7][13:0]);
-            assign read_valid_o[bank*2] = |select_a_w;
-            assign read_valid_o[bank*2+1] = |select_b_w;
+            // A read exists before priority/address selection. Port B needs either
+            // both lanes or two distinct words in one lane, also checked in parallel.
+            assign two0_w[0] = raw_w[0] && raw_w[1] && !equivalent_w[1];
+            assign two0_w[1] = raw_w[0] && raw_w[2] && !equivalent_w[2];
+            assign two0_w[2] = raw_w[0] && raw_w[3] && !equivalent_w[3];
+            assign two0_w[3] = raw_w[1] && raw_w[2] && !equivalent_w[6];
+            assign two0_w[4] = raw_w[1] && raw_w[3] && !equivalent_w[7];
+            assign two0_w[5] = raw_w[2] && raw_w[3] && !equivalent_w[11];
+            assign two1_w[0] = raw_w[4] && raw_w[5] && !equivalent_w[17];
+            assign two1_w[1] = raw_w[4] && raw_w[6] && !equivalent_w[18];
+            assign two1_w[2] = raw_w[4] && raw_w[7] && !equivalent_w[19];
+            assign two1_w[3] = raw_w[5] && raw_w[6] && !equivalent_w[22];
+            assign two1_w[4] = raw_w[5] && raw_w[7] && !equivalent_w[23];
+            assign two1_w[5] = raw_w[6] && raw_w[7] && !equivalent_w[27];
+            assign read_valid_o[bank*2] = |raw_w;
+            assign read_valid_o[bank*2+1] = ((|raw_w[3:0]) && (|raw_w[7:4])) ||
+                (|two0_w) || (|two1_w);
             assign read_set_o[bank*20 +: 10] = a_key_w[11:2];
             assign read_set_o[bank*20+10 +: 10] = b_key_w[11:2];
             assign read_way_o[bank*4 +: 2] = a_key_w[13:12];

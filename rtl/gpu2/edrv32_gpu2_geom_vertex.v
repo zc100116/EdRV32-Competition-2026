@@ -8,7 +8,7 @@ module edrv32_gpu2_geom_vertex (
 
     input wire program_write_i,
     input wire [9:0] program_addr_i,
-    input wire [PROGRAM_BITS-1:0] program_data_i,
+    input wire [175:0] program_data_i,  // 64 + 8*14 (PROGRAM_BITS)
     input wire program_scan_enable_i,
     input wire [9:0] program_scan_addr_i,
     output wire [63:0] program_scan_data_o,

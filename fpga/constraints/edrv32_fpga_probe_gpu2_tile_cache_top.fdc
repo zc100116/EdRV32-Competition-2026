@@ -1,0 +1,2 @@
+# GPU v2 tile cache PDS probe, 220 MHz.
+create_clock -name {clk_gpu2_tile_cache} [get_ports {clk_i}] -period {4.545} -waveform {0.000 2.272}
