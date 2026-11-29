@@ -282,6 +282,30 @@
 - **回传（布线后）**：同第 6k 节（是否布通、全部 `Use of` 行、各域 WNS/TNS/WHS/THS 与估算频率、clk_sys/clk_gpu/clk_mem 各 200 条 setup、各域前 20 条明细、20 条 hold）。
 - **上板**：照第 6k 节做，文件名前缀改为 `round13`，即使还有违例也照做。下载后先确认 BIOS 串口输出（应为 `CHIP_ID=0xED320002`、`CLK_SYS_HZ=100000000`）；没有输出时记下 LED 状态，按复位键再试一次，写进 result.md 后停止。有输出则继续第 5～8 步和 `gpu_test` 四个场景，每个场景记录 HUD 上的 FPS、CPU ms、GPU µs（拍照或串口原文）。
 
+## 6m. 第 14 轮（2026-11-29，串口时钟常数修复，频率与第 13 轮相同）
+
+- **背景**：第 13 轮上板后串口乱码。根因：clk_sys 已降到 100 MHz，但 UART、I2C、SYSCTRL 仍使用视觉版头文件中的 125 MHz，按分频值计算，实际波特率约为 92160。串口工具改选 92160 后仍是乱码，可能是板载 CP210x 不支持这个速率（推测，未实测）。卡内第 6k 节"`CLK_SYS_HZ` 已改为 100000000"一句当时没有核对，对第 12、13 轮的 RTL 不成立。分析见 `docs/debug/2026-11-29-gpu-soc-clk-sys-constant.md`。
+- **本轮改动**（`9b06b8317`）：
+  - GPU SoC 改用新增的 `edrv32_periph_uart_gpu.v`、`edrv32_periph_i2c_gpu.v`，`edrv32_periph_sysctrl_gpu.v` 改为包含 `edrv32_gpu_soc_map.vh`。两个新文件与原文件相比，只改了文件头、模块名和包含的头文件。
+  - 按导入脚本的文件清单核对，与第 13 轮（`e3df88436`）相比只有 5 个编译输入不同：上述 3 个外设文件、`edrv32_sys_subsys_gpu.v` 和 `sys_subsys_gpu.f`。约束、板级顶层和 Boot ROM 与第 13 轮相同。仓库中新增的 CPU v2、GPU v2 改动不在本工程中。时钟仍为 clk_sys 100、clk_gpu 100、clk_mem 125 MHz。
+- **布线前的仿真**：用完整 GPU SoC RTL 做启动仿真，RTL 与本轮编译输入一致。仿真使用板级时钟：clk_sys、clk_gpu 为 100 MHz，ETH 收发时钟在 PHY 复位释放后才开始，UART 模型固定 115200。
+  - 板上那版 Boot ROM（源码 `92b38fd2`）：收到完整横幅、`CLK_SYS_HZ: 100000000` 和 `MEM_READY: 1`；逐字节检查中，开头 52 字节（CR LF 和第一行字符画）全部一致。当前源码的 ROM 也收到了这些系统信息。
+  - 反例（修复前的 RTL `9b06b8317^`）：第 0 字节期望 `0d`，实际 `09`，测试自己报 FAIL。
+  - 以上仿真都提前停止，不算完整 ST-08 通过。菜单和网口没有仿真。仿真中的 DDR 是模型，板上的 DDR 以第 1 步的 `MEM_READY` 为准。
+- **IP（用户 GUI）**：全部沿用第 13 轮工程，不重新生成。`ip_pll_sys`、`ip_pll_gpu` 仍为 100.000 MHz，`ip_rom_boot` 的初始化文件不变。
+- **ELF**：`src/` 下 4 个 ELF 不变。反汇编中有 100000000（0x05F5E100）的高位常数，没有 125000000 的。
+- **工程**：复制第 13 轮工程为 `board_gpu_round14`。取本卡最新提交，移除旧源文件，重新执行导入脚本，从 Compile 开始。
+- **Compile 后先核对，再继续综合（约 3 分钟，Windows Codex 完成）**：
+  1. `compile/include_relation.txt` 中，`edrv32_periph_uart_gpu.v`、`edrv32_periph_i2c_gpu.v`、`edrv32_periph_sysctrl_gpu.v` 包含的都是 `edrv32_gpu_soc_map.vh`；打开 PDS 实际引用的那份文件，确认 `EDRV32_CLK_SYS_HZ = 32'h05F5E100`。
+  2. 工程源文件中没有 `edrv32_periph_uart.v`、`edrv32_periph_i2c.v`、`edrv32_periph_sysctrl.v`。
+  3. 把相关原文存为 `artifacts/round14/clk-constant-check.txt`。任何一项不符就停下来告诉用户，**不要开始布局布线**。
+- **布局布线只跑一组，参数与第 13 轮相同**：`-plc_decongestion 4 -slack_weight 10 -pin_cost_increasing_speed 600 -logic_optimize_lut6d_combing_strategy 0 -dump_router_congestion_plot true`，GUI 中取消勾选 Design Cells Duplication。第 13 轮 Place & Route 用了约 4 小时 25 分。
+- **回传（布线后）**：同第 6k 节。
+- **上板**（有时序违例也照做），文件名前缀 `round14`：
+  1. 下载后先用 115200 8N1 看启动信息，应有 `CHIP_ID: 0xed320002`、`CLK_SYS_HZ: 100000000`、`MEM_READY: 1`。把从复位开始的完整串口原文存为 `uart/round14-bios.log`。没有输出或仍是乱码时，记下 LED 状态，按一次复位键再试一次，写进 result.md 后停止。
+  2. 启动信息正确后，进入 BIOS 菜单（上电或复位时按住 KEY1），**用 UART 加载 ELF**，按第 5～8 步和 `gpu_test` 四个场景测试，记录要求同第 6k、6l 节。第 13 轮 RGMII 输入在 Slow Corner 有 −0.361 ns 的 hold 违例，网口加载只作最后一项单独记录，失败不影响其他步骤。
+  3. 每一步分别记录结果，未做的写"未取得"。
+
 ## 7. 通过判据
 
 - 布局布线完成（时序不满足也要完整回传报告，不判失败）。
