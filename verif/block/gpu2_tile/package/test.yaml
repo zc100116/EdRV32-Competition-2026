@@ -1,0 +1,10 @@
+top: tb
+files: files.f
+defines: SIM_MODE
+parameters:
+software:
+timeout: 900
+pass: PASS
+tier: full
+simulator: verilator
+runner: python3 verif/block/gpu2_tile/package/run.py

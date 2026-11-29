@@ -1,0 +1,167 @@
+"""Generate full T-package fragment expectations from one immutable v2-model DDR image."""
+from fractions import Fraction as F
+from pathlib import Path
+import random
+import struct
+import sys
+
+ROOT=Path(__file__).resolve().parents[4]
+sys.path.insert(0,str(ROOT))
+from tools.gpu.model.v2 import ddr,fp32,setup,raster,persp,pixel,texture,tile
+
+
+def rgba(c):return sum(v<<(8*i) for i,v in enumerate(c))
+
+
+def expand(c,base):
+    return {'A':(0,0,0,c[3]),'L':(c[0],c[0],c[0],255),'LA':(c[0],c[0],c[0],c[3]),
+            'RGB':(*c[:3],255),'RGBA':c}[base]
+
+
+def triangle_packets(memory,addresses,provoking,state,origin,width,height,bits):
+    records=[tile.words(memory,a,16) for a in addresses]
+    vertices=tuple(tuple(v-(1<<32) if v>>31 else v for v in record[:2]) for record in records)
+    area=raster.edge(*vertices)
+    if not area:return
+    back=(area>0)!=bool(state.flags&(1<<9))
+    colors=[tile.words(memory,a+64,8)[:4] for a in addresses] if back and state.flags&256 else\
+        [r[10:14] for r in records]
+    if state.flags&128:colors=[colors[provoking]]*3
+    attrs={2:[r[2] for r in records]}
+    attrs.update({10+c:[v[c] for v in colors] for c in range(4)})
+    if state.flags&1024:attrs[14]=[r[14] for r in records]
+    images={}
+    for unit,t in enumerate(state.textures):
+        if t.enabled:
+            attrs.update({4+unit*3+c:[r[4+unit*3+c] for r in records] for c in range(3)})
+            raw=texture.read_levels(memory,t.base,t.width,t.height,t.format,t.count)
+            images[unit]=tuple(tuple(tuple(expand(c,t.base_format) for c in row) for row in image)
+                               for image in raw)
+    anchor=setup.anchor(vertices)
+    planes={a:setup.relocate(setup.source48(vertices,[setup.from_fp32(v) for v in values]),
+                              anchor,origin) for a,values in attrs.items()}
+    def value(attr,x,y):return setup.evaluate(planes[attr],origin,x,y)
+    def uv(unit,x,y):return persp.coordinates(*(value(4+unit*3+c,x,y) for c in range(3)))
+    gx,gy=(pixel.exact(setup.BF(v,planes[2][3])) for v in planes[2][1:3])
+    for yy in range(0,64,2):
+        for xx in range(0,64,2):
+            lods={}
+            for row in (0,1):
+                mask=0
+                for lane in (0,1):
+                    x,y=origin[0]+xx+lane,origin[1]+yy+row
+                    if x<width and y<height and raster.covered(vertices,x,y) and\
+                       (not state.flags&1 or tile.inside(state.scissor,x,y)):mask|=1<<lane
+                if not mask:continue
+                depths=[];primaries=[];texels=[[],[]];fogs=[]
+                for lane in (0,1):
+                    x,y=origin[0]+xx+lane,origin[1]+yy+row
+                    primaries.append(rgba(tuple(setup.quantize(value(10+c,x,y),8) for c in range(4))))
+                    z=pixel.exact(value(2,x,y))
+                    depths.append(pixel.depth(z,gx,gy,state.factor,state.units,bits) if state.flags&64
+                                  else pixel.quantize(z,bits))
+                    fogs.append(min(4096,max(0,pixel.nearest(pixel.exact(value(14,x,y))*4096)))
+                                if state.flags&1024 else 0)
+                    for unit,t in enumerate(state.textures):
+                        if not t.enabled:texels[unit].append(0);continue
+                        if unit not in lods:
+                            quad=[uv(unit,origin[0]+xx+dx,origin[1]+yy+dy)
+                                  for dy in (0,1) for dx in (0,1)]
+                            lods[unit]=persp.lod(quad,t.width,t.height)
+                        coords=[persp.texel_q8(uv(unit,x,y),max(1,t.width>>k),max(1,t.height>>k))
+                                for k in range(t.count)]
+                        texels[unit].append(rgba(texture.sample(images[unit],coords,lods[unit],
+                                                t.minimum,t.maximum,t.wrap_s,t.wrap_t)))
+                yield (0,mask,xx|((xx+1)<<6),(yy+row)|((yy+row)<<6),
+                       depths[0]|depths[1]<<24,primaries[0]|primaries[1]<<32,
+                       texels[0][0]|texels[0][1]<<32,texels[1][0]|texels[1][1]<<32,
+                       fogs[0]|fogs[1]<<13,65535)
+
+
+def generate(output):
+    rng=random.Random(0x7061636b)
+    memory=ddr.Ddr()
+    memory.write(0x20000,rng.getrandbits(131072*8).to_bytes(131072,'little'))
+    def f(v):return int.from_bytes(struct.pack('<f',v),'little')
+    vertex_next=0x10000
+    def vertices(points,dual=False,tex0=False,tex1=False,fog=False):
+        nonlocal vertex_next
+        addresses=[]
+        for index,(x,y) in enumerate(points):
+            address=vertex_next;vertex_next+=128 if dual else 64
+            if dual:address=(address+127)&~127;vertex_next=address+128
+            words=[x&0xffffffff,y&0xffffffff,f((.125,.5,.875)[index]),f(1)]+[0]*6+\
+                [f((.125,.75,1)[(index+c)%3]) for c in range(4)]+[f(index*.5) if fog else 0,0]
+            for unit,enabled in enumerate((tex0,tex1)):
+                if enabled:
+                    words[4+unit*3:7+unit*3]=[f((.1,.8,-.3)[index]),f((.2,-.1,.9)[index]),
+                                               f((1,2,-1)[index] if unit==0 else (2,0,-2)[index])]
+            memory.write(address,struct.pack('<16I',*words))
+            if dual:memory.write(address+64,struct.pack('<8I',*[f((.9,.2,.6)[(index+c)%3])
+                                                               for c in range(4)],0,0,0,0))
+            addresses.append(address)
+        return tuple(addresses)
+    def state(address,flags,cfg0=0,cfg1=0,factor=0,units=0,scissor=(0,0,70,66)):
+        w=[0]*32;w[0]=flags;w[1]=scissor[0]|scissor[1]<<12;w[2]=scissor[2]|scissor[3]<<12
+        w[3]=factor;w[4]=units;w[8]=cfg0;w[9]=0x20000;w[12]=cfg1;w[13]=0x30000
+        memory.write(address,struct.pack('<32I',*w));return address
+    def tex(fmt,bf,lw,lh,last,minimum,mag,ws=0,wt=0):
+        return 1|fmt<<1|bf<<4|lw<<7|lh<<11|last<<15|minimum<<19|mag<<22|ws<<23|wt<<24
+    sa=state(0x1000,0)
+    sb=state(0x1080,0,tex(0,4,4,4,4,1,1))
+    sc=state(0x1100,1|64|128|256|1024,tex(5,3,4,3,4,5,1,0,1),
+             tex(3,1,5,3,5,4,1,1,0),f(.5),f(-1),(1,1,68,64))
+    sd=state(0x1180,64|512,tex(7,4,2,4,4,2,1),0,f(-.5),f(.5))
+    clear=0x1800;memory.write(clear,struct.pack('<8I',0xff1a2640,0x7fff,7,0,70|66<<12,0,0,0))
+    a=vertices(((0,0),(256,0),(0,256)))
+    b=vertices(((256,0),(256,256),(0,256)))
+    c=vertices(((0,0),(1,0),(0,1)),tex0=True)
+    d=vertices(((32,16),(160,16),(32,144)),tex0=True)
+    cross0=vertices(((62*16,0),(68*16,0),(62*16,8*16)),True,True,True,True)
+    cross1=vertices(((68*16,0),(68*16,8*16),(62*16,8*16)),True,True,True,True)
+    e=vertices(((16,16),(16,128),(128,16)),tex0=True)
+    zero=vertices(((8,8),(16,16),(24,24)))
+    bins=0x4000
+    lists=[[(3,(sa,0,0),0),(0,a,0),(4,(clear,0,0),0),(0,b,0),(0,zero,0),
+            (3,(sb,0,0),0),(0,c,0),(0,d,0),(3,(sc,0,0),0),(0,cross0,2),(0,cross1,1),
+            (3,(sd,0,0),0),(0,e,0)],
+           [(3,(sc,0,0),0),(0,cross0,2),(0,cross1,1)],[],[(4,(clear,0,0),0)]]
+    extra=bins+len(lists)*64
+    for tile_index,entries in enumerate(lists):
+        blocks=[entries[i:i+5] for i in range(0,len(entries),5)] or [[]]
+        address=bins+tile_index*64
+        for block_index,block in enumerate(blocks):
+            next_address=extra if block_index+1<len(blocks) else 0
+            if next_address:extra+=64
+            w=[0]*16
+            for i,(kind,addresses,provoking) in enumerate(block):
+                w[3*i]=(addresses[0]>>5)|(kind<<27)|(provoking<<30)
+                w[3*i+1]=addresses[1]>>5;w[3*i+2]=addresses[2]>>5
+            w[15]=(len(block)<<26)|(next_address>>6)
+            memory.write(address,struct.pack('<16I',*w));address=next_address
+    jobs=[(0,0,0,bins,70,66,0),(1,0,0,0,0,0,0),(0,1,0,bins,70,66,1),
+          (0,0,1,bins,70,66,1),(0,1,1,bins,70,66,1)]
+    packets=[]
+    for kind,tx,ty,base,width,height,depth24 in jobs:
+        if kind:continue
+        address=base+64*(ty*((width+63)//64)+tx)
+        active=None
+        while address:
+            w=tile.words(memory,address,16)
+            for index in range(w[15]>>26&7):
+                words=w[index*3:index*3+3];k=words[0]>>27&7
+                addrs=tuple((v&((1<<27)-1))*32 for v in words)
+                if k in (3,4):
+                    packets.append((1 if k==3 else 2,1,0,0,0,addrs[0],0,0,0,0))
+                    if k==3:active=tile.read_state(memory,addrs[0],'RGBA8')
+                elif k==0:
+                    packets.extend(triangle_packets(memory,addrs,words[0]>>30,active,(tx*64,ty*64),
+                                                    width,height,24 if depth24 else 16))
+            address=(w[15]&((1<<26)-1))*64
+        packets.append((3,1,0,0,0,0,0,0,0,0))
+    with (output/'vectors.txt').open('w') as file:
+        file.write(f'{len(jobs)} {len(packets)}\n')
+        for job in jobs:file.write(' '.join(f'{v:x}' for v in job)+'\n')
+        for packet in packets:file.write(' '.join(f'{v:x}' for v in packet)+'\n')
+    words=struct.unpack('<65536I',memory.read(0,262144))
+    (output/'memory.hex').write_text(''.join(f'{v:08x}\n' for v in words))

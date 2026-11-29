@@ -1,0 +1,10 @@
+top: tb
+files: files.f
+defines: SIM_MODE
+parameters:
+software:
+timeout: 180
+pass: PASS
+tier: full
+simulator: verilator
+runner: python3 verif/unit/gpu2_tile_offset/run.py

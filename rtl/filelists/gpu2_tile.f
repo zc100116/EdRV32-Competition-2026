@@ -63,3 +63,13 @@
 ../gpu2/edrv32_gpu2_tile_interpolate.v
 ../gpu2/edrv32_gpu2_tile_sample_batches.v
 ../gpu2/edrv32_gpu2_tile_sampler.v
+../gpu2/edrv32_gpu2_tile_depth.v
+../gpu2/edrv32_gpu2_tile_offset.v
+../gpu2/edrv32_gpu2_tile_quantize_pair.v
+../gpu2/edrv32_gpu2_tile_read_arb.v
+../gpu2/edrv32_gpu2_tile_state.v
+../gpu2/edrv32_gpu2_tile_frontend.v
+../gpu2/edrv32_gpu2_tile_fragments.v
+../gpu2/edrv32_gpu2_tile_draw_queue.v
+../gpu2/edrv32_gpu2_tile_draw.v
+../gpu2/edrv32_gpu2_tile.v
