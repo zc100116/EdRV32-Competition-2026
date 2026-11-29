@@ -1,0 +1,40 @@
+PDS 2022.2-SP6.1 build 138931 — Windows 端 pds_shell 实际 help 原文摘录（WIN-PDS-CLI，2026-11-29，ctx_ae2ac88f2d2c）
+未列出的选项见原始消息；以下选项名与取值类型均为 help 原文。
+
+pds_shell.exe：-file <script>（batch）、-project <prj>、-work_dir <dir>、-project_name <name>、-run <action>、-continue（脚本模式出错不退出）、-version、-skip_actions {report_power gen_netlist}、-project_file_path <file>
+
+pds_shell help 命令清单：add_constraint add_design add_fic add_reconfig_module add_simulation add_sources archive_prj clean compile compile_simlib create_partition_def dev_map enable_pr_flow export_fdc gen_bit_stream gen_netlist generate_constraint help pnr prj2tcl remove_constraint remove_design remove_fic remove_partition_def remove_reconfig_module remove_simulation report_place_timing report_power report_timing run_ads save_project set_arch set_dir set_global_include show_device synthesize tcl2prj
+另有 open_project <project_file_path>。不存在：create_project、report_utilization（invalid command name）。
+
+add_design [-library s] [-define s] [-copy] [-of_rm s] <ONE input_filename>
+add_constraint [-copy] <ONE input_filename>
+add_sources [-sub_directories] [-copy] [-continue] [-design] [-simulation] [-constraint] [-fic] [-ip] [-library s] [-define s] <ONE input_dir>
+set_arch [-family s] [-device s] [-package s] [-speedgrade s] [-input_db_file s]
+set_dir [-impl_directory s]
+set_global_include（help 未取得）
+save_project（无参数）
+prj2tcl -location s [-tcl_name s] [-action s] [-convert] [-note] [-copy] [-gen_bat] [-gen_sh]
+tcl2prj -tcl s
+
+compile [-of_flow s] [-force_to_run] [-top_module s] [-include_path {s ...}] [-defined_parameters {s ...}] [-compiler_directives s] [-system_verilog] [-loop_limit n] [-allow_duplicate_modules] [-multi_file_compilation_unit TRUE/FALSE] [-beta_feature_for_verilog] [-default_enum_encoding s] [-beta_vh_features] [-fsm_compiler s]
+
+synthesize [-of_flow s] [-force_to_run] [-input_db_file f] [-dir s] [-synplify_pro] [-ads] [-fanout_guide n] [-disable_io_insertion] [-update_compile_timing_data] [-rw_check_on_ram] [-annotated_properties_for_analyst B] [-resolve_mixed_drivers] [-enable_prepacking B] [-critical_paths_number n] [-max_path n] [-nworst n] [-path_logic_level_gt_than n] [-carry_number_as_one_logic_level n] [-clock_group_limit {s ...}] [-report_exception B] [-automatic_compile_point B] [-max_parallel_jobs n] [-fsm_compiler s] [-resource_sharing B] [-pipelining B] [-retiming] [-min_controlset_size n] [-frequency s] [-use_clocked_period_for_unconstraint_io] [-write_verilog B] [-write_vendor_constraint B] [-start_end_points_number n] [-top_module s] [-verilog_2001 B] [-system_verilog] [-push_tristates B] [-allow_duplicate_modules] [-multi_file_compilation_unit B] [-beta_feature_for_verilog] [-loop_limit n] [-include_path {s ...}] [-library_path {s ...}] [-library_extension s] [-defined_parameters {s ...}] [-compiler_directives s] [-default_enum_encoding s] [-synthesis_onoff_pragma B] [-vhdl2008 B] [-vhdl2019 B] [-support_type_default] [-expand_complex_ports] [-beta_vh_features] [-clock_conversion B] [-from {..}] [-to {..}] [-through ..]
+
+dev_map [-of_flow s] [-force_to_run] [-input_db_file f] [-top_module s] [-packing_io] [-detail]（Generate Detailed Map Report） [-fanout n]（Minimum Fanout To Report） [-fanout_number n] [-override_pcf B] [-enable_timing_commands B] [-devmap_control_set_num n] [-devmap_const_prop n] [-devmap_remove_dups n] [-devmap_infer_internal_clock B]
+
+pnr [-of_flow s] [-force_to_run] [-input_db_file f] [-action_timeout n] [-dc_duplication TRUE/FALSE]（Design Cells Duplication） [-plc_decongestion n] [-gplace_seed n] [-gplace_times n] [-seed_step n] [-saved_outcome n] [-parallel n] [-place_worst_slack n] [-groute_seed n] [-groute_times n] [-route_seed_step n] [-route_saved_outcome n] [-route_parallel n] [-filter s] [-sort s] [-timeout n] [-report_power B] [-generate_bitstream B] [-enable_route_constraint_iterate] [-route_constraint_iterate_times n] [-route_constraint_slack d] [-route_constraint_max_timing_path n] [-number_of_router_thread n] [-fast_router B] [-share_router_control_signal B] [-dump_router_congestion_plot B] [-check_clk_net_route_by_srb B] [-mode s] [-place_only] [-fix_hold_violation_in_route B] [...hold 阈值...] [-input_place_db_file f] [-refineplacement_mode s] [-refineplacement_cluster B] [-refineplacement_iteration n] [-plc_initial_method s] [-early_block_placement s] [-auto_dispose_macro B] [-dispose_drm_prior B] [-dispose_apm_prior B] [-dispose_dram_prior B] [-dispose_carrychain_prior B] [-slack_prior_in_global_router B] [-slack_weight n] [-pin_cost_increasing_speed n] [-congest_overlap_limit n] [-max_ctrl_chain_length n] [-report_timing]（Run timing after route） [-optimize_gp_recovery] [-optimize_dp_recovery] [-optimize_rp_recovery] [-optimize_routing_recovery B] [-logic_optimize_enable B] [-logic_optimize_lut6d_combing_strategy n] [-planning_before_place B] [-strategy s]
+
+report_timing [-force_to_run] [-input_db_file f] [-delay_type s] [-nworst n] [-max_path n] [-input_pins B] [-slack_greater_than d] [-slack_less_than d] [-path_logic_level_gt_than n] [-clock_group_limit {s ...}] [-disable_package_delay] [-report_io_datasheet] [-report_max_skew] [-report_exception B] [-ignore_db_version] [-from {..}] [-to {..}] [-through ..] [-of_flow s]
+（注意：report_timing 没有输出文件参数；report_place_timing 有 -report_file s，其余参数相同）
+mpnr_report_timing：参数同 report_timing。
+gen_bit_stream、gen_netlist、export_fdc -file s、generate_constraint（略）。
+
+IP（bin\ip_generate.exe，无 GUI）：
+  ip_generate.exe [-log FILE] [-tmp-dir DIR] [-verbose] [-ads|-synplify [FILE]|-disable-syn] [-after-syn FILE] [-inc DIR]
+  生成已有实例：-i <IP instance data file(.idf)> [-m DIR] [-family s] [-device s] [-pack s] [-speed s]
+  复制实例：-i <idf> -copy_name s -copy_dir DIR
+  脚本：-f <Tcl script>
+  工程里 IP 以 .idf 加入（安装示例 .pds 中写作 (_ip "../ip/pll_tx/pll_tx.idf")）；pds_shell add_sources 有 -ip 选项。
+  另有 bin\ip_compiler.exe（GUI）。手册：G:\Program\pango\PDS_2022.2-SP6.1\doc\IP_Compiler_User_Guide.pdf；综合命令参考 G:\Program\pango\PDS_2022.2-SP6.1\syn\doc\fpga_command_reference.pdf。
+
+未取得：GUI 实际执行过的命令行和报告文件位置（round14、card111 工程目录在该机器上不存在）。
