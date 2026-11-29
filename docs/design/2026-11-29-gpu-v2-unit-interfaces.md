@@ -112,6 +112,15 @@ P 按 FRAME_END 的 tile 范围、行优先顺序发出；tile 内容在 P 的 t
 - 片元流两槽字段按槽打平，槽 0 在低位：`frag_x[11:0]`、`frag_y[11:0]`、`frag_depth[47:0]`、`frag_primary[63:0]`、`frag_tex0[63:0]`、`frag_tex1[63:0]`、`frag_fog[25:0]`、`frag_coverage[15:0]`，以及 `frag_kind[2:0]`、`frag_lane_valid[1:0]`。状态和 clear 的地址放在 `frag_primary[31:0]`，不另设 frag_addr 端口。
 - 存储器口词干：G 读口 `grd_`、G 写口 `gwr_`、T 列表读口 `tlist_`、T 纹理读口 `ttex_`。读口信号为 `<词干>arvalid_o/arready_i/araddr_o[31:0]/arlen_o[3:0]`、`<词干>rvalid_i/rready_o/rdata_i[255:0]/rresp_i[1:0]/rlast_i`；写口为 `<词干>awvalid_o/awready_i/awaddr_o[31:0]/awlen_o[3:0]`、`<词干>wvalid_o/wready_i/wdata_o[255:0]/wstrb_o[31:0]/wlast_o`、`<词干>bvalid_i/bready_o/bresp_i[1:0]`。size=5、INCR 固定，不设端口。
 
+### 4.7 性能计数事件（2026-11-29 补充）
+
+规格第 4 节 PERF[0..15] 中，由 G、T 产生的事件经下列寄存输出送给 P。每个 PERF 编号占 4 位，表示本拍事件增量（0–15），按编号升序打平，低位为小编号。P 按 SoC 规则寄存一拍后累加。P 自己产生 PERF0/4/6/7/12，PERF15 恒 0。
+
+| 信号 | 位宽 | 内容 |
+|---|---|---|
+| perf_geom_o（G→P） | 20 | PERF1 变换顶点、PERF2 裁后非退化三角形、PERF3 tile 引用、PERF8 顶点周期、PERF13 输入 cache miss |
+| perf_tile_o（T→P） | 20 | PERF5 纹理 miss、PERF9 setup 周期、PERF10 光栅周期、PERF11 纹理周期、PERF14 tile 顶点 cache miss |
+
 ## 5. 由各包在本包内定稿的待定项（初值）
 
 | 项 | 归属 | 初值 |
