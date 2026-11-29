@@ -36,9 +36,9 @@ module tb_align;
                     expected[0] = expected[0] | original[lost];
                 repeat (3) @(posedge clk);
                 #1;
-                if (u_dut.s7_high_w[3] !== expected)
+                if (u_dut.s7_aligned_w !== expected)
                     $fatal(1, "S=%0d product=%h expected=%h got=%h time=%t",
-                        amount, data, expected, u_dut.s7_high_w[3], $time);
+                        amount, data, expected, u_dut.s7_aligned_w, $time);
                 checked++;
             end
         end

@@ -185,8 +185,8 @@ module edrv32_gpu2_fp32_scalar (
     endgenerate
     wire [55:0] s4_c_input_w;
     assign s4_c_input_w = {1'b0, s3_c_mantissa_r, 31'b0};
-    wire [55:0] c_low_w [0:3];
-    wire [55:0] c_high_w [0:3];
+    wire [55:0] c_low_w [0:3] /* verilator split_var */;
+    wire [55:0] c_high_w [0:3] /* verilator split_var */;
     assign c_low_w[0] = s4_c_input_w;
     reg [55:0] s4_c_r;
     (* keep = "true", syn_preserve = 1 *) reg [23:0] s4_c_high_r;
@@ -232,7 +232,7 @@ module edrv32_gpu2_fp32_scalar (
     end
     wire [55:0] s6_product_input_w;
     assign s6_product_input_w = {1'b0, s5_product_w, 7'b0};
-    wire [55:0] s6_low_w [0:3];
+    wire [55:0] s6_low_w [0:3] /* verilator split_var */;
     assign s6_low_w[0] = s6_product_input_w;
     reg [55:0] s6_product_partial_r;
     reg [2:0] s6_sticky_groups_r;
@@ -276,7 +276,10 @@ module edrv32_gpu2_fp32_scalar (
             s5_product_shift_r[17:15], s5_product_shift_r[11:9], s5_product_shift_r[5:3]};
     end
     // Card112 E7 carry segment had +1.772ns: absorb the three high alignment muxes here.
-    wire [55:0] s7_high_w [0:3];
+    wire [55:0] s7_high_w [0:3] /* verilator split_var */;
+    // A flat observation name preserves the alignment probe when Verilator splits stages.
+    wire [55:0] s7_aligned_w;
+    assign s7_aligned_w = s7_high_w[3];
     assign s7_high_w[0] = s6_product_partial_r;
     genvar high_stage;
     genvar high_bit;
@@ -302,9 +305,9 @@ module edrv32_gpu2_fp32_scalar (
     reg [56:0] s7_forward_r;
     reg [55:0] s7_reverse_r;
     always @(posedge clk_i) begin
-        s7_forward_r <= opposite_w ? {1'b0, s7_high_w[3]} - {1'b0, s6_c_r}
-            : {1'b0, s7_high_w[3]} + {1'b0, s6_c_r};
-        s7_reverse_r <= s6_c_r - s7_high_w[3];
+        s7_forward_r <= opposite_w ? {1'b0, s7_aligned_w} - {1'b0, s6_c_r}
+            : {1'b0, s7_aligned_w} + {1'b0, s6_c_r};
+        s7_reverse_r <= s6_c_r - s7_aligned_w;
     end
     wire [55:0] s8_magnitude_w;
     wire [6:0] s8_lz_w;
@@ -359,8 +362,8 @@ module edrv32_gpu2_fp32_scalar (
             : s7_forward_r[56] ? addend_sign_r[6] : product_sign_r[6];
     end
     wire [55:0] s9_shift_w;
-    wire [55:0] s9_left_w [2:6];
-    wire [55:0] s9_right_w [2:6];
+    wire [55:0] s9_left_w [2:6] /* verilator split_var */;
+    wire [55:0] s9_right_w [2:6] /* verilator split_var */;
     assign s9_left_w[2] = s8_magnitude_r;
     assign s9_right_w[2] = s8_magnitude_r;
     genvar shift_stage;
@@ -418,8 +421,8 @@ module edrv32_gpu2_fp32_scalar (
         s9_sign_r <= s8_sign_r;
         s9_zero_r <= s8_zero_r;
     end
-    wire [55:0] s10_left_w [0:2];
-    wire [55:0] s10_right_w [0:2];
+    wire [55:0] s10_left_w [0:2] /* verilator split_var */;
+    wire [55:0] s10_right_w [0:2] /* verilator split_var */;
     wire [55:0] unused_s10_normal_w;
     assign s10_left_w[0] = s9_partial_r;
     assign s10_right_w[0] = s9_partial_r;
@@ -515,7 +518,7 @@ module edrv32_gpu2_fp32_scalar (
             tap_exp_r[tap_control_idx] <= tap_exp_r[tap_control_idx-1];
         end
     end
-    wire [47:0] tap_low_w [0:3];
+    wire [47:0] tap_low_w [0:3] /* verilator split_var */;
     assign tap_low_w[0] = s5_product_w;
     reg [47:0] tap_partial_r;
     (* syn_preserve = 1 *) reg [17:0] tap_high_r;
@@ -529,7 +532,7 @@ module edrv32_gpu2_fp32_scalar (
         tap_left_r <= {6{tap_normal_r[5] && !s5_product_w[47]}};
         tap_normal_exp_r <= s5_product_w[47] ? tap_high_exp_r[5] : tap_exp_r[5];
     end
-    wire [47:0] tap_high_w [0:3];
+    wire [47:0] tap_high_w [0:3] /* verilator split_var */;
     wire [47:0] tap_normal_w;
     assign tap_high_w[0] = tap_partial_r;
     genvar tap_stage;

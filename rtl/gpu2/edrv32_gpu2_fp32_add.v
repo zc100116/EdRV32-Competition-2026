@@ -66,7 +66,7 @@ module edrv32_gpu2_fp32_add (
     reg s2_special_r;
     reg [31:0] s2_special_data_r;
     wire [26:0] aligned_w;
-    wire [26:0] aligned_stage_w [0:5];
+    wire [26:0] aligned_stage_w [0:5] /* verilator split_var */;
     assign aligned_stage_w[0] = s1_small_r;
     genvar stage;
     genvar bit_idx;
