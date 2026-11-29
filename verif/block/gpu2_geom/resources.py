@@ -28,7 +28,7 @@ macros = {
     'edrv32_ram_gpu2_geom_word16_256': (0, 0, 64),
 }
 sources = []
-for path in expand_files(ROOT / 'rtl/filelists/gpu2_geom.f'):
+for path in expand_files(ROOT / 'rtl/filelists/gpu2_probe_geom.f'):
     if path.startswith('+'):
         continue
     source = Path(path)
@@ -103,6 +103,8 @@ for top in tops:
             raise RuntimeError(f'{top}: unresolved combinational graph')
         combinational = pending
     levels = max((depth.get(bit, 0) for bit in endpoints), default=0)
-    row = dict(top=top, lut=lut, ff=ff, apm=apm, drm=drm, lutram=lr, lut_levels=levels)
+    instances = {kind: sum(c['type'] == kind for c in cells.values()) for kind in macros}
+    row = dict(top=top, lut=lut, ff=ff, apm=apm, drm=drm, lutram=lr, lut_levels=levels,
+               ip_instances={kind: count for kind, count in instances.items() if count})
     output.with_suffix('.result.json').write_text(json.dumps(row, indent=2) + '\n')
     print(json.dumps(row), flush=True)

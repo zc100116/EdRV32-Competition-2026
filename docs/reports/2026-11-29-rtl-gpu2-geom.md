@@ -31,8 +31,8 @@ G2-05：64项全相联、FIFO替换（命中不移位）；标签64×32 LUTRAM�
 G2-06：1024×176=ISA64+14×wait8，5个SDP36；RF三读副本×4lane=12SDP36，常量与RF不重叠行共享副本1/2。命令顺序等待DRAW完成后才改PROGRAM/CONSTANTS，避免在途常量污染；无版本RAM/旁路。
 A新增：2个512×72 SDP共享512×128 stage（双份属性/三批描述符及96图元/14投影context）；32×32 reciprocal LUTRAM；3×64引用bitmap。FIFO victim仅保存真正会覆盖的部分图元源，使用原clip高槽，无新快照RAM。
 实测核心D1：预热后中间256个顶点7492拍=29.265625拍/顶点=5.125467M/s@150MHz，达到核心≥5.0M；32批448个真实顶点，1792 STORE，math发射8960/停顿0、空槽4224，14context批均412活动拍。
-实测完整D1（无DDR背压，首读延迟5）：中间256顶点9697拍=37.878906拍/顶点=3.959988M/s；整个DRAW59547拍/1536=38.767578，110执行批/0提前封批。未达到A方案≤35目标；不能用核心成绩替代整包成绩。
-D1并行阶段占用F34129、V45320、B58691、post54990拍；B新增10752次math请求，V math停顿0。最长实测阶段为B/post；尚未进一步量化批首尾、打包写回和bin对中间窗口的各自占比。阶段占用是重叠计数，不相加。
+实测完整D1（无DDR背压，首读延迟5）：中间256顶点9697拍=37.878906拍/顶点=3.959988M/s；整个DRAW59547拍/1536=38.767578，110执行批/0提前封批。未达到A方案≤35目标；协调者暂接受37.9，PDS前停止吞吐优化。
+D1并行阶段占用F34129、V45320、B58691、post54990拍；B新增10752次math请求，V math停顿0。瓶颈在B/post（B占用58691/整DRAW59547拍），核心独立29.27；尚未分离各子项对中间窗口的占比。阶段占用是重叠计数，不相加。
 近64复用网格：384lookup/130miss/254hit=66.145833%；68执行批/64提前封批；51251拍=394.238462拍/新顶点，victim等待17606拍。
 常见32×32顶点网格：5766lookup/1024miss/4742hit=82.240721%；75执行批/4提前封批；77125拍=75.317383拍/新顶点，victim等待9582拍。
 包级一次通过：python3 verif/block/gpu2_geom/run.py；107命令/9帧/8278个32B写beat/3585读beat，与只读Python v2模型逐字节比较原始/裁剪记录、完整列表和尾块；按独立记录区分配顺序、按帧代际比较允许的并行总线交错。
@@ -65,8 +65,14 @@ D1并行阶段占用F34129、V45320、B58691、post54990拍；B新增10752次mat
 | geom整包 | 34371 | 19223 | 14 | 28 | 2772 | 19 |
 | e397整包基线 | 31454 | 18421 | 14 | 26 | 2748 | 16 |
 
-相对e397：+2917LUT/+802FF/+0APM/+2DRM（LUTRAM+24）；LUT超过估计上沿2000的30%容差2600，超317，尚未获此超出批准。
+相对e397：+2917LUT/+802FF/+0APM/+2DRM（LUTRAM+24）；LUT超过估计上沿2000的30%容差2600，超317；协调者msg_bb81d6fdc793已接受，保留当前A，不回退固定游标。
 旧分配额geometry8500/6200/8/3、bin1800/1600/0/8已不足容纳批准的4lane/2SFU；bin在旧额内。固定4lane/2SFU及总14APM、存储替换与A新增2DRM已获批；新整包硬上限待协调者真实PDS后定稿。
 级数代理最差19（post单元8、math16），超过≤7，未判通过；已过PDS的算术仍需整包PDS定位，RAM→FF≤2、区域根≤8/叶≤16等待实际报告。AW所有者保持至B，19个16bit数据/地址选择叶由4组所有者根同沿驱动，无新增周期。
 原始日志/资源小JSON：build/grg/remote/；调试根因与修复见docs/debug/2026-11-29-gpu2-geom-pipeline.md；新增RAM使用说明见fpga/ip/ip_ram_gpu2_geom_stage128.md及RF/SFU说明。
-未做：可选DRAW_QUAD；点线光栅属于T包；PDS真实数字由协调者探针取得。完整D1≤35及150MHz整包时序尚未达成/验证，等待协调者决定后续收敛。
+未做：可选DRAW_QUAD；点线光栅属于T包；PDS真实数字由协调者探针取得。完整D1≤35尚未达成但暂接受；整包时序未通过，待PDS热点决定post是否再拆，新硬上限由协调者和用户定。
+
+PDS探针：fpga/rtl/edrv32_fpga_probe_gpu2_geom_top.v；gpu2_probe_geom.f；import_probe_gpu2_geom_top.tcl；同名fdc约束clk_i=4.545ns。16组寄存LFSR驱动全部输入；命令/R/B负载在stall时保持，DDR单在途应答跨gpu_stop排空；所有输出先全宽捕获，再16bit区域fold和最终寄存。
+下表创建说明均在fpga/ip/，数量是包内实际实例数，LUTRAM LUT数仅为代理折算；探针不新增APM/DRM/LUTRAM。APM来自器件原语库，不经IP Compiler生成。
+<table><caption>G包/PDS探针实际IP清单</caption><tr><th>创建说明</th><th>实例/物理资源</th></tr><tr><td>apm_gpu_cascade.md</td><td>edrv32_apm_gpu2_head×6 + shift16×6 =12 APM</td></tr><tr><td>apm_gpu2_geom_s18xs18.md</td><td>geom_s18xs18×2 =2 APM</td></tr><tr><td>ip_ram_gpu2_sdp36.md</td><td>ip_ram_gpu2_sdp36×25 =25 DRM（RF12/PROGRAM5/bin8）</td></tr><tr><td>ip_ram_gpu2_sdp72.md</td><td>ip_ram_gpu2_sdp72×2 =2 DRM（stage）</td></tr><tr><td>ip_rom_gpu2_sfu.md</td><td>ip_rom_gpu2_sfu×1 =1 DRM</td></tr><tr><td>ip_ram_gpu2_queue.md</td><td>ip_ram_gpu2_queue×74 =592 LUTRAM LUT</td></tr><tr><td>ip_lutram_gpu2_sfu_word16.md</td><td>ip_lutram_gpu2_sfu_word16×39 =312 LUTRAM LUT</td></tr><tr><td>ip_lutram_gpu2_sfu_word5.md</td><td>ip_lutram_gpu2_sfu_word5×4 =12 LUTRAM LUT</td></tr><tr><td>ip_lutram_gpu2_geom_word16.md</td><td>ip_lutram_gpu2_geom_word16×8 =1024 LUTRAM LUT</td></tr><tr><td>ip_lutram_gpu2_geom_word16_256.md</td><td>ip_lutram_gpu2_geom_word16_256×13 =832 LUTRAM LUT</td></tr></table>
+ROM初始化：python3 -B tools/gpu2/gen_sfu_rom.py生成build/gpu2_sfu/rom.hex（1024行），按ip_rom_gpu2_sfu.md导入工程；其他存储不初始化。
+探针验证：python3 verif/block/gpu2_geom/resources.py edrv32_fpga_probe_gpu2_geom_top：34362LUT/20561FF/14APM/28DRM/LR2772/19级，19级仍未通过；11种叶实例计数与250d裸包全部相同（138个LUTRAM叶）。style生产+探针19文件0警告，探针顶层lint -Wall为0警告；日志resources-probe.log/lint-probe.log及两份含ip_instances的JSON在build/grg/remote。

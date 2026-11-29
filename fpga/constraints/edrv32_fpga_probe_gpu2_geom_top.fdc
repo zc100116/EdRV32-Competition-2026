@@ -1,0 +1,2 @@
+# GPU v2 full geometry calibration at the same220MHz target as card116.
+create_clock -name {clk_gpu2_geom} [get_ports {clk_i}] -period {4.545} -waveform {0.000 2.272}
