@@ -113,6 +113,23 @@ class Pipeline(unittest.TestCase):
                         self.assertEqual(result['cycles'],
                                          ordinary['cycles'] if blocked else ideal['cycles'])
 
+    def test_dcache_store_tag_blocks_younger_early_load(self):
+        stream = [instruction(0, 'store', sources=(1, 2)),
+                  instruction(4, 'load', rd=3, sources=(4,)),
+                  instruction(8, sources=(3,))]
+        for split in (False, True):
+            options = dict(issue_width=1, decode_split=split, early_address='rf_wb',
+                           perfect_frontend=True, perfect_prediction=True)
+            single = run(stream, 'V3s', dcache_read_port='single', **options)
+            tag = run(stream, 'V3s', dcache_read_port='single_tag', **options)
+            ordinary = run(stream, 'V3s', **dict(options, early_address=False))
+            self.assertEqual(single['early_loads'], 1)
+            self.assertEqual(single['early_read_blocks'], 0)
+            self.assertEqual(tag['early_loads'], 0)
+            self.assertEqual(tag['early_read_blocks'], 1)
+            self.assertEqual(tag['cycles'], ordinary['cycles'])
+            self.assertGreater(tag['cycles'], single['cycles'])
+
     def test_completion_done_retire_credit_edges(self):
         window = CompletionWindow(4, 2)
         records = [Record(instruction(pc), False, False, 0, 0, ()) for pc in range(4)]

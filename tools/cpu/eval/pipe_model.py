@@ -500,7 +500,8 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
     window = (CompletionWindow(completion_entries, issue_width, completion_same_cycle_credit)
               if completion_entries or completion_head_authorization or store_queue_model else None)
     stores = StoreQueue(store_queue_entries, load_latency) if store_queue_model else None
-    read_banks = {'ideal': 0, 'single': 1, 'banked2': 2, 'banked4': 4}[dcache_read_port]
+    read_banks = {'ideal': 0, 'single': 1, 'single_tag': 1,
+                  'banked2': 2, 'banked4': 4}[dcache_read_port]
     early_read_blocks = 0
     ib_wait_redirect = 0
     ib_wait_empty = 0
@@ -597,8 +598,10 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
             return False
         # CPU v0.3 3.7: registered older EX reads win over ID.
         # With split decode, reserve the next D2/EX edge.
+        # single_tag also reserves the shared tag array for store preparation.
         ordinary = [r for r in (decode_pending if decode_split else e)
-                    if r.instruction.kind == 'load' and not r.early_load
+                    if ((r.instruction.kind == 'load' and not r.early_load) or
+                        (dcache_read_port == 'single_tag' and r.instruction.kind == 'store'))
                     and r.trace_index >= 0]
         ordinary += replay_reads if not decode_split else []
         retries = stores.read_addresses if stores and not decode_split else []

@@ -110,6 +110,7 @@ def model(directory, width, entries, **diagnostics):
     options.update(division_cycles=divider_cycles(directory, program, trace,
                    'early-div' if width == 1 else 'radix4-early', complete_schedule=True),
                    completion_entries=entries, completion_addresses=addresses,
+                   dcache_read_port='single_tag' if width == 1 else 'banked4', ib_bypass=True,
                    frontend_probe=IcacheProbe(1), frontend_registered_margin=True)
     options.update(diagnostics)
     result = simulate(program, trace, names['start_time'], names['stop_time'], 'V3s', **options)
