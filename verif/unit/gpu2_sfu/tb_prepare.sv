@@ -20,6 +20,7 @@ module tb_prepare;
         .op_i(op),
         .x_i(x),
         .index_o(index),
+        .table_address_o(),
         .field0_o(field0),
         .field3_o(field3),
         .scale_o(scale),

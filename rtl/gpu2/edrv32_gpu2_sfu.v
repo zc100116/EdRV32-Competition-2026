@@ -257,11 +257,13 @@ module edrv32_gpu2_sfu (
     wire front_exp_fma_w;
     wire front_special_w;
     wire [31:0] unused_front_special_data_w;
+    wire [9:0] first_table_address_w;
     edrv32_gpu2_sfu_prepare u_prepare (
         .clk_i(clk_i),
         .op_i(req_op_i),
         .x_i(req_data_i),
         .index_o(table_index_w),
+        .table_address_o(first_table_address_w),
         .field0_o(front0_w),
         .field3_o(front3_w),
         .scale_o(front_scale_w),
@@ -281,10 +283,7 @@ module edrv32_gpu2_sfu (
     wire second_read_w;
     assign second_read_w = valid_r[2] && op_r[2] == 2'd2;
     assign table_addr_w = second_read_w ? 10'd177 + {4'b0, table_index_r}
-        : op_r[1] == 2'd0 ? {4'b0, table_index_w}
-        : op_r[1] == 2'd1 ? 10'd64 + {4'b0, table_index_w}
-        : op_r[1] == 2'd2 ? 10'd128 + {4'b0, table_index_w}
-        : 10'd226 + {4'b0, table_index_w};
+        : first_table_address_w;
     edrv32_rom_gpu2_sfu u_seed_rom (
         .clk_i(clk_i),
         .a_en_i(valid_r[1] || second_read_w),
@@ -851,14 +850,22 @@ module edrv32_gpu2_sfu (
             assign a_forward_w[2] = (a_select_r[9] && result_forward_w[1]) |
                 (a_select_r[11] && result_forward_w[11]);
             assign a_forward_w[3] = (a_select_r[10] && result_forward_w[5]);
-            assign a_w = ({{16{a_mask_w[6]}}, {16{a_mask_w[0]}}} & field0_w)
+            // Three products fit one LUT6; retain cuts before the final OR.
+            (* keep = "true" *) wire [31:0] a_group0_w;
+            assign a_group0_w = ({{16{a_mask_w[6]}}, {16{a_mask_w[0]}}} & field0_w)
                 | ({{16{a_mask_w[7]}}, {16{a_mask_w[1]}}} & field1_w)
-                | ({{16{a_mask_w[8]}}, {16{a_mask_w[2]}}} & field3_w)
-                | ({{16{a_mask_w[9]}}, {16{a_mask_w[3]}}} & result_raw_w[0 +: 32])
+                | ({{16{a_mask_w[8]}}, {16{a_mask_w[2]}}} & field3_w);
+            (* keep = "true" *) wire [31:0] a_group1_w;
+            assign a_group1_w = ({{16{a_mask_w[9]}}, {16{a_mask_w[3]}}} & result_raw_w[0 +: 32])
                 | ({{16{a_mask_w[10]}}, {16{a_mask_w[4]}}} & result_raw_w[64 +: 32])
-                | ({{16{a_mask_w[11]}}, {16{a_mask_w[5]}}} & result_raw_w[160 +: 32])
-                | ({{16{a_forward_w[2]}}, {16{a_forward_w[0]}}} & arithmetic_data_w[0 +: 32])
+                | ({{16{a_mask_w[11]}}, {16{a_mask_w[5]}}} & result_raw_w[160 +: 32]);
+            (* keep = "true" *) wire [31:0] a_group2_w;
+            assign a_group2_w =
+                ({{16{a_forward_w[2]}}, {16{a_forward_w[0]}}} & arithmetic_data_w[0 +: 32])
                 | ({{16{a_forward_w[3]}}, {16{a_forward_w[1]}}} & arithmetic_data_w[32 +: 32]);
+            assign a_w = a_group0_w
+                | a_group1_w
+                | a_group2_w;
             wire [23:0] b_mask_w;
             wire [3:0] b_forward_w;
             assign b_mask_w[0] = b_select_r[0];
@@ -897,20 +904,32 @@ module edrv32_gpu2_sfu (
                 (b_select_r[22] && result_forward_w[11]);
             assign b_forward_w[3] = (b_select_r[18] && result_forward_w[5]) |
                 (b_select_r[19] && result_forward_w[7]);
-            assign b_w = ({{16{b_mask_w[12]}}, {16{b_mask_w[0]}}} & field1_w)
+            // Three products fit one LUT6; retain cuts before the final OR.
+            (* keep = "true" *) wire [31:0] b_group0_w;
+            assign b_group0_w = ({{16{b_mask_w[12]}}, {16{b_mask_w[0]}}} & field1_w)
                 | ({{16{b_mask_w[13]}}, {16{b_mask_w[1]}}} & 32'h3f317218)
-                | ({{16{b_mask_w[14]}}, {16{b_mask_w[2]}}} & result_raw_w[0 +: 32])
-                | ({{16{b_mask_w[15]}}, {16{b_mask_w[3]}}} & 32'h3e4ccccd)
+                | ({{16{b_mask_w[14]}}, {16{b_mask_w[2]}}} & result_raw_w[0 +: 32]);
+            (* keep = "true" *) wire [31:0] b_group1_w;
+            assign b_group1_w = ({{16{b_mask_w[15]}}, {16{b_mask_w[3]}}} & 32'h3e4ccccd)
                 | ({{16{b_mask_w[16]}}, {16{b_mask_w[4]}}} & 32'h3c088889)
-                | ({{16{b_mask_w[17]}}, {16{b_mask_w[5]}}} & result_raw_w[32 +: 32])
-                | ({{16{b_mask_w[18]}}, {16{b_mask_w[6]}}} & result_raw_w[64 +: 32])
+                | ({{16{b_mask_w[17]}}, {16{b_mask_w[5]}}} & result_raw_w[32 +: 32]);
+            (* keep = "true" *) wire [31:0] b_group2_w;
+            assign b_group2_w = ({{16{b_mask_w[18]}}, {16{b_mask_w[6]}}} & result_raw_w[64 +: 32])
                 | ({{16{b_mask_w[19]}}, {16{b_mask_w[7]}}} & result_raw_w[96 +: 32])
-                | ({{16{b_mask_w[20]}}, {16{b_mask_w[8]}}} & result_raw_w[128 +: 32])
-                | ({{16{b_mask_w[21]}}, {16{b_mask_w[9]}}} & 32'h3f800000)
+                | ({{16{b_mask_w[20]}}, {16{b_mask_w[8]}}} & result_raw_w[128 +: 32]);
+            (* keep = "true" *) wire [31:0] b_group3_w;
+            assign b_group3_w = ({{16{b_mask_w[21]}}, {16{b_mask_w[9]}}} & 32'h3f800000)
                 | ({{16{b_mask_w[22]}}, {16{b_mask_w[10]}}} & result_raw_w[160 +: 32])
-                | ({{16{b_mask_w[23]}}, {16{b_mask_w[11]}}} & 32'h3fb8aa3b)
-                | ({{16{b_forward_w[2]}}, {16{b_forward_w[0]}}} & arithmetic_data_w[0 +: 32])
+                | ({{16{b_mask_w[23]}}, {16{b_mask_w[11]}}} & 32'h3fb8aa3b);
+            (* keep = "true" *) wire [31:0] b_group4_w;
+            assign b_group4_w =
+                ({{16{b_forward_w[2]}}, {16{b_forward_w[0]}}} & arithmetic_data_w[0 +: 32])
                 | ({{16{b_forward_w[3]}}, {16{b_forward_w[1]}}} & arithmetic_data_w[32 +: 32]);
+            assign b_w = b_group0_w
+                | b_group1_w
+                | b_group2_w
+                | b_group3_w
+                | b_group4_w;
             wire [23:0] c_mask_w;
             wire [3:0] c_forward_w;
             assign c_mask_w[0] = c_select_r[0];
@@ -941,20 +960,32 @@ module edrv32_gpu2_sfu (
             assign c_mask_w[23] = c_select_r[23] && !result_forward_w[13];
             assign c_forward_w[2] = 1'b0;
             assign c_forward_w[3] = (c_select_r[23] && result_forward_w[13]);
-            assign c_w = ({{16{c_mask_w[12]}}, {16{c_mask_w[0]}}} & 32'h3f800000)
+            // Three products fit one LUT6; retain cuts before the final OR.
+            (* keep = "true" *) wire [31:0] c_group0_w;
+            assign c_group0_w = ({{16{c_mask_w[12]}}, {16{c_mask_w[0]}}} & 32'h3f800000)
                 | ({{16{c_mask_w[13]}}, {16{c_mask_w[1]}}} & 32'h3c317218)
-                | ({{16{c_mask_w[14]}}, {16{c_mask_w[2]}}} & field1_w)
-                | ({{16{c_mask_w[15]}}, {16{c_mask_w[3]}}} & 32'h3fc00000)
+                | ({{16{c_mask_w[14]}}, {16{c_mask_w[2]}}} & field1_w);
+            (* keep = "true" *) wire [31:0] c_group1_w;
+            assign c_group1_w = ({{16{c_mask_w[15]}}, {16{c_mask_w[3]}}} & 32'h3fc00000)
                 | ({{16{c_mask_w[16]}}, {16{c_mask_w[4]}}} & 32'hbe800000)
-                | ({{16{c_mask_w[17]}}, {16{c_mask_w[5]}}} & 32'h3d2aaaab)
-                | ({{16{c_mask_w[18]}}, {16{c_mask_w[6]}}} & 32'h3eaaaaab)
+                | ({{16{c_mask_w[17]}}, {16{c_mask_w[5]}}} & 32'h3d2aaaab);
+            (* keep = "true" *) wire [31:0] c_group2_w;
+            assign c_group2_w = ({{16{c_mask_w[18]}}, {16{c_mask_w[6]}}} & 32'h3eaaaaab)
                 | ({{16{c_mask_w[19]}}, {16{c_mask_w[7]}}} & 32'h3e2aaaab)
-                | ({{16{c_mask_w[20]}}, {16{c_mask_w[8]}}} & 32'hbf000000)
-                | ({{16{c_mask_w[21]}}, {16{c_mask_w[9]}}} & 32'h3f000000)
+                | ({{16{c_mask_w[20]}}, {16{c_mask_w[8]}}} & 32'hbf000000);
+            (* keep = "true" *) wire [31:0] c_group3_w;
+            assign c_group3_w = ({{16{c_mask_w[21]}}, {16{c_mask_w[9]}}} & 32'h3f000000)
                 | ({{16{c_mask_w[22]}}, {16{c_mask_w[10]}}} & field2_w)
-                | ({{16{c_mask_w[23]}}, {16{c_mask_w[11]}}} & result_raw_w[192 +: 32])
-                | ({{16{c_forward_w[2]}}, {16{c_forward_w[0]}}} & arithmetic_data_w[0 +: 32])
+                | ({{16{c_mask_w[23]}}, {16{c_mask_w[11]}}} & result_raw_w[192 +: 32]);
+            (* keep = "true" *) wire [31:0] c_group4_w;
+            assign c_group4_w =
+                ({{16{c_forward_w[2]}}, {16{c_forward_w[0]}}} & arithmetic_data_w[0 +: 32])
                 | ({{16{c_forward_w[3]}}, {16{c_forward_w[1]}}} & arithmetic_data_w[32 +: 32]);
+            assign c_w = c_group0_w
+                | c_group1_w
+                | c_group2_w
+                | c_group3_w
+                | c_group4_w;
             reg [31:0] selected_a_r;
             reg [31:0] selected_b_r;
             reg [31:0] selected_c_r;

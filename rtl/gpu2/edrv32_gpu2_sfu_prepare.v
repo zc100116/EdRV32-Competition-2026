@@ -10,6 +10,7 @@ module edrv32_gpu2_sfu_prepare (
 
     // Two-edge index for the first synchronous ROM read.
     output wire [5:0] index_o,
+    output wire [9:0] table_address_o,
 
     // Five-edge fields: field0 is RCP/RSQ operand or LOG exponent; field3 is LOG/EXP residual.
     // EXP field0 and RCP/RSQ field3 are unused. op 0 RCP, 1 RSQ, 2 LOG2, 3 EXP2.
@@ -43,6 +44,36 @@ module edrv32_gpu2_sfu_prepare (
     reg [23:0] normalized_exp_mask_r;
     reg [15:0] normalized_exp_magnitude_r;
     reg normalized_exp_correction_r;
+    reg [1:0] normalized_log_sticky_r;
+    // Capture LOG guard-tail reductions beside normalization. A prefix mux uses
+    // the existing input/LZ FF, avoiding a 17-bit reduction after normalized_r.
+    function [1:0] log_sticky;
+        input [16:0] mantissa_i;
+        input [4:0] shift_i;
+        begin
+            log_sticky = 2'b0;
+            case (shift_i)
+                5'd0: log_sticky = {(|mantissa_i[16:0]), (|mantissa_i[15:0])};
+                5'd1: log_sticky = {(|mantissa_i[15:0]), (|mantissa_i[14:0])};
+                5'd2: log_sticky = {(|mantissa_i[14:0]), (|mantissa_i[13:0])};
+                5'd3: log_sticky = {(|mantissa_i[13:0]), (|mantissa_i[12:0])};
+                5'd4: log_sticky = {(|mantissa_i[12:0]), (|mantissa_i[11:0])};
+                5'd5: log_sticky = {(|mantissa_i[11:0]), (|mantissa_i[10:0])};
+                5'd6: log_sticky = {(|mantissa_i[10:0]), (|mantissa_i[9:0])};
+                5'd7: log_sticky = {(|mantissa_i[9:0]), (|mantissa_i[8:0])};
+                5'd8: log_sticky = {(|mantissa_i[8:0]), (|mantissa_i[7:0])};
+                5'd9: log_sticky = {(|mantissa_i[7:0]), (|mantissa_i[6:0])};
+                5'd10: log_sticky = {(|mantissa_i[6:0]), (|mantissa_i[5:0])};
+                5'd11: log_sticky = {(|mantissa_i[5:0]), (|mantissa_i[4:0])};
+                5'd12: log_sticky = {(|mantissa_i[4:0]), (|mantissa_i[3:0])};
+                5'd13: log_sticky = {(|mantissa_i[3:0]), (|mantissa_i[2:0])};
+                5'd14: log_sticky = {(|mantissa_i[2:0]), (|mantissa_i[1:0])};
+                5'd15: log_sticky = {(|mantissa_i[1:0]), (|mantissa_i[0:0])};
+                5'd16: log_sticky = {(|mantissa_i[0:0]), 1'b0};
+                default: log_sticky = 2'b0;
+            endcase
+        end
+    endfunction
     wire [23:0] input_exp_mask_w;
     wire [23:0] unused_input_exp_shifted_w;
     wire input_exp_small_w;
@@ -70,6 +101,7 @@ module edrv32_gpu2_sfu_prepare (
         normalized_exp_magnitude_r <= input_exp_small_w ? 16'b0 : unused_input_exp_shifted_w[15:0];
         normalized_exp_correction_r <= (|(input_mantissa_r & input_exp_mask_w))
             || (input_exp_small_w && (|input_x_r[30:0]));
+        normalized_log_sticky_r <= log_sticky(input_mantissa_r[16:0], input_lz_r[4:0]);
         normalized_x_r <= input_x_r;
         normalized_op_r <= input_op_r;
     end
@@ -144,18 +176,23 @@ module edrv32_gpu2_sfu_prepare (
         quotient_low({rsq_remainder_w, rsq_numerator_w[3:0]})};
     wire log_high_w;
     wire [24:0] log_fixed_w;
-    wire [23:0] log_distance_w;
+    wire [5:0] log_distance_w;
     wire [5:0] log_index_w;
     wire [24:0] log_center_w;
     wire signed [24:0] log_delta_w;
+    (* keep = "true" *) wire [23:0] log_negative_delta_w;
     wire signed [9:0] log_exponent_w;
-    assign log_high_w = normalized_w >= 24'hc00000;
+    assign log_high_w = normalized_w[23] && normalized_w[22];
     assign log_fixed_w = log_high_w ? {1'b0, normalized_w} : {normalized_w, 1'b0};
-    assign log_distance_w = log_fixed_w[23:0] - 24'hc00000;
-    assign log_index_w = log_distance_w[23:18] + {5'b0, log_distance_w[17]
-        && (log_distance_w[18] || (|log_distance_w[16:0]))};
+    // Subtracting C00000 affects only the two high bits of this six-bit slice.
+    assign log_distance_w = {log_fixed_w[23] ^ log_fixed_w[22],
+        !log_fixed_w[22], log_fixed_w[21:18]};
+    assign log_index_w = log_distance_w + {5'b0, log_fixed_w[17]
+        && (log_fixed_w[18] || (log_high_w
+            ? normalized_log_sticky_r[1] : normalized_log_sticky_r[0]))};
     assign log_center_w = 25'h0c00000 + {1'b0, log_index_w[5:0], 18'b0};
     assign log_delta_w = $signed(log_fixed_w) - $signed(log_center_w);
+    assign log_negative_delta_w = log_center_w[23:0] - log_fixed_w[23:0];
     assign log_exponent_w = exponent_w + $signed({9'b0, log_high_w});
     wire exp_small_w;
     wire [23:0] exp_remainder_w;
@@ -172,6 +209,10 @@ module edrv32_gpu2_sfu_prepare (
     assign index_o = normalized_op_r == 2'd0 ? normalized_w[22:17]
         : normalized_op_r == 2'd1 ? rsq_index_w
         : normalized_op_r == 2'd2 ? log_index_w[5:0] : exp_fixed_w[5:0];
+    assign table_address_o = normalized_op_r == 2'd0 ? {4'b0, normalized_w[22:17]}
+        : normalized_op_r == 2'd1 ? {4'b0001, rsq_index_w}
+        : normalized_op_r == 2'd2 ? {4'b0010, log_index_w}
+        : 10'd226 + {4'b0, exp_fixed_w[5:0]};
     reg [1:0] s1_op_r;
     reg [31:0] s1_norm_r;
     reg [31:0] s1_x_r;
@@ -218,7 +259,7 @@ module edrv32_gpu2_sfu_prepare (
         s1_x_r <= normalized_x_r;
         s1_small_r <= exp_small_w;
         s1_delta_r <= normalized_op_r == 2'd2 ? (log_delta_w[24]
-            ? -log_delta_w[23:0] : log_delta_w[23:0]) : exp_residual_w;
+            ? log_negative_delta_w : log_delta_w[23:0]) : exp_residual_w;
         s1_delta_sign_r <= normalized_op_r == 2'd2 && log_delta_w[24];
         s1_delta_exp_r <= normalized_op_r == 2'd2 ? -8'sd24 : exponent_w[7:0] - 8'd23;
         s1_log_exp_r <= log_exponent_w;
