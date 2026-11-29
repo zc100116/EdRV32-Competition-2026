@@ -43,6 +43,7 @@ ALU hold 区域副本：W1 +16 FF、W2 +80 FF；同拍同值，无新执行级�
 ISA：W1/W2 各一次、各55程序通过；六配置 --lint-only -Wall 零告警，36 RTL 文件风格零告警，两宽 ROI 监视器 lint 通过。
 批准项：I$ 扩宽；删除 early bank credit；a+c miss 回撤/carry 比较；保留现有旁路/late 执行，拒绝 RF/WB-only；ALU 临时上限1300/220、4300/650。
 批准项：early miss 寄存后普通 lookup 多1拍，不捕获 victim/LRU 元数据；维护/fence 受理丢弃 held query，最多每次多1拍；F2不加拍，相关残留交 PDS2 核查。
-触发 ask：视觉 W1/W2 的 N 占比0.590341%/1.809346% 均超过0.3%；等待协调者决定是否回到元数据复用，尚未实施。
+触发 ask：视觉 N 超0.3%后已批准 build 原型；原型全核 ΔLUT −122/+6、ΔFF +26/+27，W2新增8 LUTRAM，无512-bit FF副本；正式 RTL 未合入。
+原型：六单元/六lint/style通过，tag→元数据D为2级，新增区域根/叶4/7；但控制副本继承旧FF14/19、RF-RAM9/12，按新增端点全量7/2门限仍超限，待ask；未跑新视觉。
 未解：W1 decode +14/issue +13 LUT；W2 issue +48/LSU +10 LUT；ID fire/credit、D$返回→完成、I$头D/F2、predictor/RAS及其余高扇出/超限端点尚需整改。
 状态：未闭合，不声明满足7/2级或全部模块预算；本报告为已测阶段结果，尚未 worker_done，第二轮 PDS 由协调者决定。
