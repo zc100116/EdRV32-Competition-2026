@@ -4,7 +4,7 @@
 - 依据：gpu-v2-spec 的像素/目标格式条款、冻结包接口 4.1–4.7、gpu2_common。
 - 算术：`8e10e46ad`；env 单写点 `687149b0a`；blend 输入寄存 `2baca224c`。
 - 回归文件列表修正 `68bc6fa70`；tile/RMW `d8210e462`；完整像素路径 `9ae7acc4b`。
-- 命令/寄存器/仲裁`95b1d0686`（五读源`253c03a55`）；第四轮像素时序修复`5b875edc6`；目标DMA为本提交。
+- 命令/寄存器/仲裁`95b1d0686`（五读源`253c03a55`）；第四轮像素时序修复`5b875edc6`；目标DMA`a1e43c8e8`；调度/clear为本提交。
 - 完整 PDS 探针 `778724c47`；`63d8937e8` 为第三轮输入；本次按协调者允许将env加1拍、注册状态选择。
 
 ## 已实现结构与包内接口
@@ -22,6 +22,7 @@
 | cmd_control | 命令读口、G命令流、工作token→两列表/两槽状态 | 4项token；按提交顺序退休；ABORT排空 |
 | bus_arb | G/T/P读写口→单个AXI256主口 | 两读ID、五读源RR；单写事务RR；R/W各2拍缓冲 |
 | pix_dma/address/row | 稳定目标描述符/坐标、启动方向→tile维护口/AXI读写 | 三路并行移位加地址；一行native缓存；4KiB拆分 |
+| pix_backend/stream | 4项工作token→tile任务；2项片元包→状态/clear DMA/像素路径 | 行优先调度，状态beat1预译码，clear按scissor逐对RMW |
 | pix_path | 片元/状态输入、load/store maintenance 端口、quiet/passed | 状态和 maintenance 只在 quiet 边界切换 |
 
 - pair 地址为 `{y[5:0],x[5:1]}`；无效 lane 的 C/D/S 保留，重复同字等待最后 RAM 写沿。
@@ -31,15 +32,18 @@
 - env/fog 的 ABORT flush 清 valid；数据、RAM 和算术寄存器不复位。
 - C/D=16/16、16/24、32/16、32/24 分别使用5/6/7/8个 tile DRM 列。
 - 32信用为片元在途存储；4项像素命令token独立保存列表/槽/类型，帧payload在槽内保持不变。
+- PERF6/7分别计读/写等待：AR阻塞或有读ID等待R且R口可接收；AW/W阻塞或等待B；不反馈功能状态。
 - 仲裁：读请求分配两ID，逐源保持顺序、按事务轮转；写单burst持有至B被对应源接收后轮转。
 
 ## 验证与吞吐
 
-- `python3 verif/block/gpu2_cmdpix/run.py`：控制/寄存器/仲裁/目标DMA四组边界测试PASS（G/目标服务替身）。
+- `python3 verif/block/gpu2_cmdpix/run.py`：控制/寄存器/仲裁/目标DMA/后端五组边界测试PASS（G/目标服务替身）。
 - 覆盖双列表顺序/门铃忽略/槽复用/FENCE/失效顺序/ERR1/2/ABORT/SOFT_RST、全寄存器/IRQ/PERF。
 - 仲裁120读/760拍、36写，双ID交错/背压保持/WSTRB/非OKAY/返回归属PASS；日志`build/grp/{bus5,cmd_reset}.log`。
 - `python3 verif/block/gpu2_cmdpix/run_dma.py`：四物理/九运行时，612案例、46422像素对，Target.read/write逐字节PASS。
 - DMA覆盖全部load/store mask、奇数宽/边缘tile、4KiB拆分、挂起AR/AW/B时ABORT，最终B前不报完成；日志`build/grp/dma_*.log`。
+- `python3 verif/block/gpu2_cmdpix/run_backend.py`：1028帧+4失效、1616状态/1036clear，完整目标字节PASS。
+- 后端覆盖8/6 COMBINE函数、全部source/operand、72 BlendFunc、16 logic、8比较和模板三路径；四格式输入/输出均2pixel/拍。
 - 仿真：独立目录，Verilator 5.051，`--binary --timing -j 1`；RTL lint `-Wall`、风格0告警。
 - `python3 verif/unit/gpu2_pix_env/run.py env`：10432项 env/COMBINE PASS。
 - 同一 runner 的 `fog`/`blend`/`ops`：3584/9728/24576项 PASS，覆盖全部合法因子/函数。
@@ -59,17 +63,17 @@
 - control/regs/bus 的逐单元参考值见上述脚本；PDS分配额650/1000/2800 LUT，实际结果尚未取得。
 - 第四轮输入path默认：5020 LUT6/3895 FF/28 APM/5 DRM；APM输入裸≤4级，env自身0级；跨lane选择路径0。
 - 裸LUT代理包含进位链映射，不等同PDS普通LUT级数。
-- 卡116旧算术探针：4329 LUT/3559 FF/32 APM/0 DRM（含激励/观察），WNS−0.707ns@220MHz，估算190.4MHz。
-- 旧最差 blend 因子→APM 路径已按 `2baca224c` 增加一级寄存；本次未改变 blend。
 - 分配额：pixel 4400 LUT/4600 FF/32 APM（批准值）；target 500 LUT/650 FF/默认5 DRM。
 - 卡116第二轮：3679ca1bb，4247 LUT/4246 FF/28 APM/5 DRM，WNS−1.053ns@220，估算178.6MHz。
 - 扣激励约4081 LUT/3301 FF；28=env8+fog/coverage8+565 blend12，已批准32上限内，不以LUT替代。
 - lane0/1 env 的1333/924 LUT包含跨lane合并的公共状态/常量；最差路径原文直接跨两lane节点。
 - 第三轮4605 LUT(+358)/4382 FF、158.1MHz：color+325、未改RTL的RMW映射+32、其余+1；双路参数选择692 LUT，本次回单路。
+- [卡116第四轮](2026-11-29-timing-gpu2-pixel-probe.md#第四轮env-选择预译码减法后寄存)：4416 LUT/4887 FF/28 APM/5 DRM，217MHz；内部满足220MHz，协调者接受。
+- 扣激励约4250 LUT/3942 FF；比第二轮+169 LUT/+641 FF换+38.4MHz，pixel+target额度内；像素探针收尾。
 - 窄目标可剪去未存储的 blend alpha 乘积；32 APM 为完整 RGBA8 功能上限，实际按 PDS。
 
 ## 尚未完成
 
-- 后端tile调度/clear/片元状态读取、命令与像素/目标DMA集成、包级模型驱动的完整字节比较。
+- P包APB/命令/总线与后端的完整模型寄存器/IRQ比较、整GPU顶层接线尚未完成。
 - gpu2_cmdpix/gpu2_top、两份正式 GPU 文件列表、G/T 行为替身包级比较、整 GPU 纹理三角形冒烟。
-- 第四轮PDS核对普通LUT≤4、总LUT≤第二轮4247与频率；最终全包资源尚未取得。
+- 全P包最终资源与级数、三包实际连线冒烟尚未完成；RMW source1/depth1→metadata RAM的5–6级路径可后续压缩。
