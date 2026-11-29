@@ -1,0 +1,426 @@
+License checkout: fabric_shell from G:\Program\pango\PDS_2022.2-SP6.1\new_pds_00e04cf107df.lic
+Compiling architecture definition.
+Analyzing project file 'G:/codex_project/edrv32-card113/build/results-sfu-front/export.pds'.
+Executing : set_arch -family Logos2 -device PG2L200H -speedgrade -6 -package FBB676
+Executing : set_arch -family Logos2 -device PG2L200H -speedgrade -6 -package FBB676 successfully.
+
+
+Executing : report_timing -input_db_file input-pnr.adf -nworst 1 -force_to_run -to u_sfu/u_prepare/input_*/*/* -max_path 20
+
+
+Process "Report Timing" started.
+Current time: Sun Nov 29 10:14:17 2026
+Compiling architecture definition.
+Analyzing project file 'G:/codex_project/edrv32-card113/build/results-sfu-front/export.pds'.
+Compiling verification operator library.
+Compiling common defs.
+Compiling prim grid devices.
+Compiling gate devices.
+Compiling gate operators.
+Building architecture model.
+Loading device packaging model.
+Reading design from pnr DB.
+Start Report Post-PnR timing.
+NOTE: The technology fpga was specified.
+NOTE: delay_model specified was generic_cmos.
+NOTE: Using the fpga syntax tables...
+Totals:
+ Calls to malloc = 0
+ Calls to calloc = 5993935
+
+I: The pattern 'u_sfu/u_prepare/input_*/*/*' in command '' match 268 objects below:
+I: pin u_sfu/u_prepare/input_exponent_r[1]/opit_0_L6QL5Q_perm/L5Q
+I: pin u_sfu/u_prepare/input_exponent_r[1]/opit_0_L6QL5Q_perm/L6Q
+I: pin u_sfu/u_prepare/input_exponent_r[1]/opit_0_L6QL5Q_perm/CLK
+I: pin u_sfu/u_prepare/input_exponent_r[1]/opit_0_L6QL5Q_perm/I2
+I: pin u_sfu/u_prepare/input_exponent_r[1]/opit_0_L6QL5Q_perm/I3
+I: pin u_sfu/u_prepare/input_exponent_r[1]/opit_0_L6QL5Q_perm/I5
+I: pin u_sfu/u_prepare/input_exponent_r[1]/opit_0_L6QL5Q_perm/RS
+I: pin u_sfu/u_prepare/input_exponent_r[2]/opit_0_L5Q_perm/L5Q
+I: pin u_sfu/u_prepare/input_exponent_r[2]/opit_0_L5Q_perm/L6
+I: pin u_sfu/u_prepare/input_exponent_r[2]/opit_0_L5Q_perm/CLK
+I: pin u_sfu/u_prepare/input_exponent_r[2]/opit_0_L5Q_perm/I0
+I: pin u_sfu/u_prepare/input_exponent_r[2]/opit_0_L5Q_perm/I1
+I: pin u_sfu/u_prepare/input_exponent_r[2]/opit_0_L5Q_perm/I4
+I: pin u_sfu/u_prepare/input_exponent_r[2]/opit_0_L5Q_perm/I5
+I: pin u_sfu/u_prepare/input_exponent_r[2]/opit_0_L5Q_perm/RS
+I: pin u_sfu/u_prepare/input_exponent_r[4]/opit_0_L6QL5Q_perm/L5Q
+I: pin u_sfu/u_prepare/input_exponent_r[4]/opit_0_L6QL5Q_perm/L6Q
+I: pin u_sfu/u_prepare/input_exponent_r[4]/opit_0_L6QL5Q_perm/CLK
+I: pin u_sfu/u_prepare/input_exponent_r[4]/opit_0_L6QL5Q_perm/I0
+I: pin u_sfu/u_prepare/input_exponent_r[4]/opit_0_L6QL5Q_perm/I1
+I: pin u_sfu/u_prepare/input_exponent_r[4]/opit_0_L6QL5Q_perm/I2
+I: pin u_sfu/u_prepare/input_exponent_r[4]/opit_0_L6QL5Q_perm/I3
+I: pin u_sfu/u_prepare/input_exponent_r[4]/opit_0_L6QL5Q_perm/I4
+I: pin u_sfu/u_prepare/input_exponent_r[4]/opit_0_L6QL5Q_perm/I5
+I: pin u_sfu/u_prepare/input_exponent_r[4]/opit_0_L6QL5Q_perm/RS
+I: pin u_sfu/u_prepare/input_exponent_r[5]/opit_0_L6Q_perm/L6Q
+I: pin u_sfu/u_prepare/input_exponent_r[5]/opit_0_L6Q_perm/CLK
+I: pin u_sfu/u_prepare/input_exponent_r[5]/opit_0_L6Q_perm/I0
+I: pin u_sfu/u_prepare/input_exponent_r[5]/opit_0_L6Q_perm/I1
+I: pin u_sfu/u_prepare/input_exponent_r[5]/opit_0_L6Q_perm/I2
+I: pin u_sfu/u_prepare/input_exponent_r[5]/opit_0_L6Q_perm/I3
+I: pin u_sfu/u_prepare/input_exponent_r[5]/opit_0_L6Q_perm/I4
+I: pin u_sfu/u_prepare/input_exponent_r[5]/opit_0_L6Q_perm/I5
+I: pin u_sfu/u_prepare/input_exponent_r[5]/opit_0_L6Q_perm/RS
+I: pin u_sfu/u_prepare/input_exponent_r[6]/opit_0_L6Q_perm/L6Q
+I: pin u_sfu/u_prepare/input_exponent_r[6]/opit_0_L6Q_perm/CLK
+I: pin u_sfu/u_prepare/input_exponent_r[6]/opit_0_L6Q_perm/I0
+I: pin u_sfu/u_prepare/input_exponent_r[6]/opit_0_L6Q_perm/I1
+I: pin u_sfu/u_prepare/input_exponent_r[6]/opit_0_L6Q_perm/I2
+I: pin u_sfu/u_prepare/input_exponent_r[6]/opit_0_L6Q_perm/I3
+I: pin u_sfu/u_prepare/input_exponent_r[6]/opit_0_L6Q_perm/I4
+I: pin u_sfu/u_prepare/input_exponent_r[6]/opit_0_L6Q_perm/I5
+I: pin u_sfu/u_prepare/input_exponent_r[6]/opit_0_L6Q_perm/RS
+I: pin u_sfu/u_prepare/input_exponent_r[7]/opit_0_L6Q_perm/L6Q
+I: pin u_sfu/u_prepare/input_exponent_r[7]/opit_0_L6Q_perm/CLK
+I: pin u_sfu/u_prepare/input_exponent_r[7]/opit_0_L6Q_perm/I0
+I: pin u_sfu/u_prepare/input_exponent_r[7]/opit_0_L6Q_perm/I1
+I: pin u_sfu/u_prepare/input_exponent_r[7]/opit_0_L6Q_perm/I2
+I: pin u_sfu/u_prepare/input_exponent_r[7]/opit_0_L6Q_perm/I3
+I: pin u_sfu/u_prepare/input_exponent_r[7]/opit_0_L6Q_perm/I4
+I: pin u_sfu/u_prepare/input_exponent_r[7]/opit_0_L6Q_perm/I5
+I: pin u_sfu/u_prepare/input_exponent_r[7]/opit_0_L6Q_perm/RS
+I: pin u_sfu/u_prepare/input_exponent_r[8]/opit_0_L6Q_perm/L6Q
+I: pin u_sfu/u_prepare/input_exponent_r[8]/opit_0_L6Q_perm/CLK
+I: pin u_sfu/u_prepare/input_exponent_r[8]/opit_0_L6Q_perm/I0
+I: pin u_sfu/u_prepare/input_exponent_r[8]/opit_0_L6Q_perm/I1
+I: pin u_sfu/u_prepare/input_exponent_r[8]/opit_0_L6Q_perm/I2
+I: pin u_sfu/u_prepare/input_exponent_r[8]/opit_0_L6Q_perm/I3
+I: pin u_sfu/u_prepare/input_exponent_r[8]/opit_0_L6Q_perm/I4
+I: pin u_sfu/u_prepare/input_exponent_r[8]/opit_0_L6Q_perm/I5
+I: pin u_sfu/u_prepare/input_exponent_r[8]/opit_0_L6Q_perm/RS
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/L8Q
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/A0
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/A1
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/A2
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/A3
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/A4
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/A5
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/B0
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/B1
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/B2
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/B3
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/B4
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/B5
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/C0
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/C1
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/C2
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/C3
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/C4
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/C5
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/CLK
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/D0
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/D1
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/D2
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/D3
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/D4
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/D5
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/M0
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/M1
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/M2
+I: pin u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/RS
+I: pin u_sfu/u_prepare/input_lz_r[1]/opit_0_L7Q_perm/L7Q
+I: pin u_sfu/u_prepare/input_lz_r[1]/opit_0_L7Q_perm/A0
+I: pin u_sfu/u_prepare/input_lz_r[1]/opit_0_L7Q_perm/A1
+I: pin u_sfu/u_prepare/input_lz_r[1]/opit_0_L7Q_perm/A2
+I: pin u_sfu/u_prepare/input_lz_r[1]/opit_0_L7Q_perm/A3
+I: pin u_sfu/u_prepare/input_lz_r[1]/opit_0_L7Q_perm/A4
+I: pin u_sfu/u_prepare/input_lz_r[1]/opit_0_L7Q_perm/A5
+I: pin u_sfu/u_prepare/input_lz_r[1]/opit_0_L7Q_perm/B0
+I: pin u_sfu/u_prepare/input_lz_r[1]/opit_0_L7Q_perm/B1
+I: pin u_sfu/u_prepare/input_lz_r[1]/opit_0_L7Q_perm/B2
+I: pin u_sfu/u_prepare/input_lz_r[1]/opit_0_L7Q_perm/B3
+I: pin u_sfu/u_prepare/input_lz_r[1]/opit_0_L7Q_perm/B4
+I: pin u_sfu/u_prepare/input_lz_r[1]/opit_0_L7Q_perm/B5
+I: pin u_sfu/u_prepare/input_lz_r[1]/opit_0_L7Q_perm/CLK
+I: pin u_sfu/u_prepare/input_lz_r[1]/opit_0_L7Q_perm/M
+I: pin u_sfu/u_prepare/input_lz_r[1]/opit_0_L7Q_perm/RS
+I: pin u_sfu/u_prepare/input_lz_r[2]/opit_0_L6Q_perm/L6Q
+I: pin u_sfu/u_prepare/input_lz_r[2]/opit_0_L6Q_perm/CLK
+I: pin u_sfu/u_prepare/input_lz_r[2]/opit_0_L6Q_perm/I0
+I: pin u_sfu/u_prepare/input_lz_r[2]/opit_0_L6Q_perm/I1
+I: pin u_sfu/u_prepare/input_lz_r[2]/opit_0_L6Q_perm/I2
+I: pin u_sfu/u_prepare/input_lz_r[2]/opit_0_L6Q_perm/I3
+I: pin u_sfu/u_prepare/input_lz_r[2]/opit_0_L6Q_perm/I4
+I: pin u_sfu/u_prepare/input_lz_r[2]/opit_0_L6Q_perm/I5
+I: pin u_sfu/u_prepare/input_lz_r[2]/opit_0_L6Q_perm/RS
+I: pin u_sfu/u_prepare/input_lz_r[3]/opit_0_L6Q_perm/L6Q
+I: pin u_sfu/u_prepare/input_lz_r[3]/opit_0_L6Q_perm/CLK
+I: pin u_sfu/u_prepare/input_lz_r[3]/opit_0_L6Q_perm/I0
+I: pin u_sfu/u_prepare/input_lz_r[3]/opit_0_L6Q_perm/I1
+I: pin u_sfu/u_prepare/input_lz_r[3]/opit_0_L6Q_perm/I2
+I: pin u_sfu/u_prepare/input_lz_r[3]/opit_0_L6Q_perm/I3
+I: pin u_sfu/u_prepare/input_lz_r[3]/opit_0_L6Q_perm/I4
+I: pin u_sfu/u_prepare/input_lz_r[3]/opit_0_L6Q_perm/I5
+I: pin u_sfu/u_prepare/input_lz_r[4]/opit_0_L6Q_perm/L6Q
+I: pin u_sfu/u_prepare/input_lz_r[4]/opit_0_L6Q_perm/CLK
+I: pin u_sfu/u_prepare/input_lz_r[4]/opit_0_L6Q_perm/I0
+I: pin u_sfu/u_prepare/input_lz_r[4]/opit_0_L6Q_perm/I1
+I: pin u_sfu/u_prepare/input_lz_r[4]/opit_0_L6Q_perm/I2
+I: pin u_sfu/u_prepare/input_lz_r[4]/opit_0_L6Q_perm/I3
+I: pin u_sfu/u_prepare/input_lz_r[4]/opit_0_L6Q_perm/I4
+I: pin u_sfu/u_prepare/input_lz_r[4]/opit_0_L6Q_perm/I5
+I: pin u_sfu/u_prepare/input_mantissa_r[0]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_mantissa_r[0]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_mantissa_r[0]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_mantissa_r[0]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_mantissa_r[1]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_mantissa_r[1]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_mantissa_r[1]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_mantissa_r[1]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_mantissa_r[2]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_mantissa_r[2]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_mantissa_r[2]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_mantissa_r[2]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_mantissa_r[3]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_mantissa_r[3]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_mantissa_r[3]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_mantissa_r[3]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_mantissa_r[4]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_mantissa_r[4]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_mantissa_r[4]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_mantissa_r[4]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_mantissa_r[5]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_mantissa_r[5]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_mantissa_r[5]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_mantissa_r[5]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_mantissa_r[6]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_mantissa_r[6]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_mantissa_r[6]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_mantissa_r[6]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_mantissa_r[7]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_mantissa_r[7]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_mantissa_r[7]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_mantissa_r[7]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_mantissa_r[8]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_mantissa_r[8]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_mantissa_r[8]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_mantissa_r[8]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_mantissa_r[9]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_mantissa_r[9]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_mantissa_r[9]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_mantissa_r[9]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_mantissa_r[10]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_mantissa_r[10]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_mantissa_r[10]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_mantissa_r[10]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_mantissa_r[11]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_mantissa_r[11]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_mantissa_r[11]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_mantissa_r[11]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_mantissa_r[12]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_mantissa_r[12]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_mantissa_r[12]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_mantissa_r[12]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_mantissa_r[13]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_mantissa_r[13]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_mantissa_r[13]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_mantissa_r[13]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_mantissa_r[14]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_mantissa_r[14]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_mantissa_r[14]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_mantissa_r[14]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_mantissa_r[15]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_mantissa_r[15]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_mantissa_r[15]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_mantissa_r[15]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_mantissa_r[16]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_mantissa_r[16]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_mantissa_r[16]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_mantissa_r[16]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_mantissa_r[17]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_mantissa_r[17]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_mantissa_r[17]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_mantissa_r[17]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_mantissa_r[18]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_mantissa_r[18]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_mantissa_r[18]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_mantissa_r[18]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_mantissa_r[19]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_mantissa_r[19]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_mantissa_r[19]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_mantissa_r[19]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_mantissa_r[20]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_mantissa_r[20]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_mantissa_r[20]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_mantissa_r[20]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_mantissa_r[21]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_mantissa_r[21]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_mantissa_r[21]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_mantissa_r[21]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_mantissa_r[22]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_mantissa_r[22]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_mantissa_r[22]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_mantissa_r[22]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_mantissa_r[23]/opit_0_L6Q_LUT6DL5Q_perm/L5Q
+I: pin u_sfu/u_prepare/input_mantissa_r[23]/opit_0_L6Q_LUT6DL5Q_perm/L6
+I: pin u_sfu/u_prepare/input_mantissa_r[23]/opit_0_L6Q_LUT6DL5Q_perm/CLK
+I: pin u_sfu/u_prepare/input_mantissa_r[23]/opit_0_L6Q_LUT6DL5Q_perm/I0
+I: pin u_sfu/u_prepare/input_mantissa_r[23]/opit_0_L6Q_LUT6DL5Q_perm/I1
+I: pin u_sfu/u_prepare/input_mantissa_r[23]/opit_0_L6Q_LUT6DL5Q_perm/I2
+I: pin u_sfu/u_prepare/input_mantissa_r[23]/opit_0_L6Q_LUT6DL5Q_perm/I3
+I: pin u_sfu/u_prepare/input_mantissa_r[23]/opit_0_L6Q_LUT6DL5Q_perm/I4
+I: pin u_sfu/u_prepare/input_mantissa_r[23]/opit_0_L6Q_LUT6DL5Q_perm/I5
+I: pin u_sfu/u_prepare/input_x_r[23]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_x_r[23]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_x_r[23]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_x_r[23]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_x_r[24]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_x_r[24]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_x_r[24]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_x_r[24]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_x_r[25]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_x_r[25]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_x_r[25]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_x_r[25]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_x_r[26]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_x_r[26]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_x_r[26]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_x_r[26]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_x_r[27]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_x_r[27]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_x_r[27]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_x_r[27]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_x_r[28]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_x_r[28]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_x_r[28]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_x_r[28]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_x_r[29]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_x_r[29]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_x_r[29]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_x_r[29]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_x_r[30]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_x_r[30]/opit_0_srl/Q0
+I: pin u_sfu/u_prepare/input_x_r[30]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_x_r[30]/opit_0_srl/D
+I: pin u_sfu/u_prepare/input_x_r[31]/opit_0_srl/CR0
+I: pin u_sfu/u_prepare/input_x_r[31]/opit_0_srl/CLK
+I: pin u_sfu/u_prepare/input_x_r[31]/opit_0_srl/D
+Constructing timing graph ...
+Timing graph has been constructed successfully
+C: STA-3006: Object 'u_sfu/u_prepare/input_exponent_r[1]/opit_0_L6QL5Q_perm/L5Q' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_exponent_r[1]/opit_0_L6QL5Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_exponent_r[2]/opit_0_L5Q_perm/L5Q' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_exponent_r[2]/opit_0_L5Q_perm/L6' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_exponent_r[4]/opit_0_L6QL5Q_perm/L5Q' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_exponent_r[4]/opit_0_L6QL5Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_exponent_r[5]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_exponent_r[6]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_exponent_r[7]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_exponent_r[8]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_lz_r[0]/opit_0_L8Q_perm/L8Q' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_lz_r[1]/opit_0_L7Q_perm/L7Q' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_lz_r[2]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_lz_r[3]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_lz_r[4]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[0]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[0]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[1]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[1]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[2]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[2]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[3]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[3]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[4]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[4]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[5]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[5]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[6]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[6]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[7]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[7]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[8]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[8]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[9]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[9]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[10]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[10]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[11]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[11]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[12]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[12]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[13]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[13]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[14]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[14]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[15]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[15]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[16]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[16]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[17]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[17]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[18]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[18]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[19]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[19]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[20]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[20]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[21]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[21]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[22]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[22]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[23]/opit_0_L6Q_LUT6DL5Q_perm/L5Q' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_mantissa_r[23]/opit_0_L6Q_LUT6DL5Q_perm/L6' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_x_r[23]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_x_r[23]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_x_r[24]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_x_r[24]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_x_r[25]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_x_r[25]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_x_r[26]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_x_r[26]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_x_r[27]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_x_r[27]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_x_r[28]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_x_r[28]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_x_r[29]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_x_r[29]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_x_r[30]/opit_0_srl/CR0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_x_r[30]/opit_0_srl/Q0' is not a valid endpoint.
+C: STA-3006: Object 'u_sfu/u_prepare/input_x_r[31]/opit_0_srl/CR0' is not a valid endpoint.
+W: Timing-4087: Port 'fold_o[0]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[1]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[2]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[3]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[4]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[5]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[6]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[7]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[8]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[9]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[10]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[11]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[12]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[13]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[14]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[15]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[16]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[17]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[18]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[19]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[20]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[21]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[22]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[23]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[24]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[25]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[26]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[27]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[28]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[29]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[30]' is not constrained, it is treated as combinational output.
+W: Timing-4087: Port 'fold_o[31]' is not constrained, it is treated as combinational output.
+W: Timing-4086: Port 'rst_n_i' is not constrained, it is treated as combinational input.
+Report timing is finished successfully.
+Action report_timing: Real time elapsed is 0h:0m:24s
+Action report_timing: CPU time elapsed is 0h:0m:8s
+Action report_timing: Process CPU time elapsed is 0h:0m:8s
+Current time: Sun Nov 29 10:14:40 2026
+Action report_timing: Peak memory pool usage is 1,520 MB
+W: open run.log failed.
+Action from report_timing to report_timing: Total Real Time elapsed is 0h:0m:24s
+Action from report_timing to report_timing: Total CPU time elapsed is 0h:0m:8s
+Action from report_timing to report_timing: Total Process CPU Time elapsed is 0h:0m:8s
+Process "Report Timing" done.
+Executing : report_timing -input_db_file input-pnr.adf -nworst 1 -force_to_run -to u_sfu/u_prepare/input_*/*/* -max_path 20 successfully.

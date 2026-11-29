@@ -1,0 +1,57 @@
+Device Map 四类原表按同网最高报告值排序，保留分栏计数。CE 大于 16 的全部报告网单列，另列名字明确的使能网。
+
+Rank | Net | Fanout by PDS table
+1 | ntclkbufg_0 | Clock=5200, Other=5200
+2 | N0 | Reset=241, Other=241
+3 | u_sfu/front_commit_r[0] | Other=141
+4 | u_sfu/g_engine[0].u_arithmetic/u_arithmetic/s7_forward_r[56] | Other=72
+5 | u_sfu/g_engine[1].u_arithmetic/u_arithmetic/s7_forward_r[56] | Other=72
+6 | u_sfu/g_engine[0].u_arithmetic/u_arithmetic/addend_sign_r[5] | Other=59
+7 | u_sfu/g_engine[0].u_arithmetic/u_arithmetic/product_sign_r[5] | Other=59
+8 | u_sfu/g_engine[1].u_arithmetic/u_arithmetic/addend_sign_r[5] | Other=59
+9 | u_sfu/g_engine[1].u_arithmetic/u_arithmetic/product_sign_r[5] | Other=59
+10 | u_sfu/op_r[1][0] | Other=55
+11 | u_sfu/op_r[1][1] | Other=52
+12 | u_sfu/g_engine[0].mul_r | Other=49
+13 | u_sfu/g_engine[1].mul_r | Other=45
+14 | u_sfu/u_prepare/normalized_w[22] | Other=45
+15 | N24 | Other=43
+16 | N28 | Other=43
+17 | u_sfu/u_prepare/normalized_w[23] | Other=41
+18 | u_sfu/field1_update1_w | Other=39
+19 | u_sfu/u_prepare/input_exp_shift_w[0]_inv_1 | Other=34
+20 | u_sfu/u_prepare/input_exp_shift_w[1] | Other=34
+21 | u_sfu/op_r[4][0] | Other=33
+22 | u_sfu/op_r[4][1] | Other=33
+23 | u_sfu/g_engine[0].u_arithmetic/u_arithmetic/nb5[24] | Other=32
+24 | u_sfu/g_engine[0].u_arithmetic/u_arithmetic/s10_increment_w | Other=32
+25 | u_sfu/g_engine[0].u_arithmetic/u_arithmetic/s1_a_lz_r[3] | Other=32
+26 | u_sfu/g_engine[1].u_arithmetic/u_arithmetic/nb5[24] | Other=32
+27 | u_sfu/g_engine[1].u_arithmetic/u_arithmetic/s10_increment_w | Other=32
+28 | u_sfu/g_engine[1].u_arithmetic/u_arithmetic/s1_a_lz_r[3] | Other=32
+29 | u_sfu/g_engine[0].u_arithmetic/u_arithmetic/s1_a_lz_r[2] | Other=31
+30 | u_sfu/g_engine[1].u_arithmetic/u_arithmetic/s1_a_lz_r[2] | Other=31
+31 | u_sfu/u_prepare/N229 | Other=31
+32 | u_sfu/u_prepare/input_exp_shift_w[2] | Other=31
+33 | _$$_GND_$$_ | Reset=30, CE=30
+34 | u_sfu/g_engine[1].c_select_r[2] | Other=30
+35 | u_sfu/g_engine[1].u_arithmetic/u_arithmetic/s8_shift_r[45] | Other=30
+36 | u_sfu/prefetch_id_w[7] | Other=30
+37 | u_sfu/prefetch_id_w[8] | Other=30
+38 | u_sfu/u_prepare/input_lz_r[1] | Other=30
+39 | u_sfu/u_prepare/input_lz_r[2] | Other=30
+40 | u_sfu/u_prepare/input_lz_r[3] | Other=30
+41 | u_sfu/u_prepare/u_delta/u_lz/count_32_0_w[3] | Other=30
+42 | u_sfu/g_engine[0].u_arithmetic/u_arithmetic/s1_b_lz_r[2] | Other=29
+43 | u_sfu/g_engine[0].u_arithmetic/u_arithmetic/s1_c_lz_r[1] | Other=29
+44 | u_sfu/g_engine[0].u_arithmetic/u_arithmetic/s1_c_lz_r[2] | Other=29
+45 | u_sfu/g_engine[0].u_arithmetic/u_arithmetic/s1_c_lz_r[3] | Other=29
+46 | u_sfu/g_engine[1].u_arithmetic/u_arithmetic/s1_b_lz_r[2] | Other=29
+47 | u_sfu/g_engine[1].u_arithmetic/u_arithmetic/s1_c_lz_r[1] | Other=29
+48 | u_sfu/g_engine[1].u_arithmetic/u_arithmetic/s1_c_lz_r[2] | Other=29
+49 | u_sfu/g_engine[1].u_arithmetic/u_arithmetic/s1_c_lz_r[3] | Other=29
+50 | u_sfu/g_engine[1].u_arithmetic/u_arithmetic/s8_shift_r[44] | Other=29
+
+Reported enable nets above 16
+_$$_GND_$$_ | Reset=30, CE=30
+_$$_VCC_$$_ | CE=28

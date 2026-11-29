@@ -1,0 +1,56 @@
+Device Map 四类原表按同网最高报告值排序，保留分栏计数。CE 大于 16 的全部报告网单列，另列名字明确的使能网。
+
+Rank | Net | Fanout by PDS table
+1 | ntclkbufg_0 | Clock=7136, Other=7136
+2 | N0 | Reset=571, Other=571
+3 | u_fp32/g_lane[0].u_scalar/c_w[0] | Other=127
+4 | u_fp32/g_lane[0].u_scalar/s7_forward_r[56] | Other=78
+5 | u_fp32/g_lane[1].u_scalar/s7_forward_r[56] | Other=78
+6 | u_fp32/g_lane[2].u_scalar/s7_forward_r[56] | Other=78
+7 | u_fp32/g_lane[3].u_scalar/s7_forward_r[56] | Other=78
+8 | c_lfsr_r[1] | Other=69
+9 | c_lfsr_r[0] | Other=68
+10 | u_fp32/N249 | Other=68
+11 | u_fp32/N104 | Other=64
+12 | u_fp32/N110 | Other=64
+13 | u_fp32/g_lane[0].u_scalar/addend_sign_r[5] | Other=59
+14 | u_fp32/g_lane[0].u_scalar/product_sign_r[5] | Other=59
+15 | u_fp32/g_lane[1].u_scalar/addend_sign_r[5] | Other=59
+16 | u_fp32/g_lane[1].u_scalar/product_sign_r[5] | Other=59
+17 | u_fp32/g_lane[2].u_scalar/addend_sign_r[5] | Other=59
+18 | u_fp32/g_lane[2].u_scalar/product_sign_r[5] | Other=59
+19 | u_fp32/g_lane[3].u_scalar/addend_sign_r[5] | Other=59
+20 | u_fp32/g_lane[3].u_scalar/product_sign_r[5] | Other=59
+21 | u_fp32/u_dp/a_big_w | Other=47
+22 | u_fp32/u_pair01/a_big_w | Other=47
+23 | u_fp32/u_pair23/a_big_w | Other=47
+24 | N36 | Other=44
+25 | N30 | Other=43
+26 | u_fp32/g_lane[0].u_scalar/nb5[24] | Other=36
+27 | u_fp32/g_lane[0].u_scalar/s10_increment_w | Other=36
+28 | u_fp32/g_lane[1].u_scalar/nb5[24] | Other=36
+29 | u_fp32/g_lane[1].u_scalar/s10_increment_w | Other=36
+30 | u_fp32/g_lane[2].u_scalar/nb5[24] | Other=36
+31 | u_fp32/g_lane[2].u_scalar/s10_increment_w | Other=36
+32 | u_fp32/g_lane[3].u_scalar/nb5[24] | Other=34
+33 | u_fp32/g_lane[3].u_scalar/s10_increment_w | Other=34
+34 | u_fp32/u_dp/s3_rounded_w[24] | Other=34
+35 | u_fp32/u_pair01/s3_rounded_w[24] | Other=34
+36 | u_fp32/u_pair23/s3_rounded_w[24] | Other=34
+37 | u_fp32/g_lane[0].u_scalar/s1_a_lz_r[3] | Other=32
+38 | u_fp32/g_lane[0].u_scalar/s9_zero_r | Other=32
+39 | u_fp32/g_lane[0].u_scalar/special_r[8] | Reset=30, Other=32
+40 | u_fp32/g_lane[1].u_scalar/s1_a_lz_r[3] | Other=32
+41 | u_fp32/g_lane[1].u_scalar/s9_zero_r | Other=32
+42 | u_fp32/g_lane[1].u_scalar/special_r[8] | Reset=30, Other=32
+43 | u_fp32/g_lane[2].u_scalar/s1_a_lz_r[3] | Other=32
+44 | u_fp32/g_lane[2].u_scalar/s9_zero_r | Other=32
+45 | u_fp32/g_lane[2].u_scalar/special_r[8] | Reset=30, Other=32
+46 | u_fp32/g_lane[3].u_scalar/s1_a_lz_r[3] | Other=32
+47 | u_fp32/g_lane[3].u_scalar/s8_shift_r[44] | Other=32
+48 | u_fp32/g_lane[3].u_scalar/special_r[8] | Reset=30, Other=32
+49 | u_fp32/u_dp/nan_w | Reset=32, Other=32
+50 | u_fp32/u_dp/s3_special_r | Other=32
+
+Reported enable nets above 16
+PDS 表中无匹配。

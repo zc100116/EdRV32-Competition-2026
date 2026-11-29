@@ -1,0 +1,707 @@
+License checkout: fabric_shell from G:\Program\pango\PDS_2022.2-SP6.1\new_pds_00e04cf107df.lic
+Compiling architecture definition.
+Analyzing project file 'G:/codex_project/edrv32-card113/build/results-setup-n48_3/export.pds'.
+Executing : set_arch -family Logos2 -device PG2L200H -speedgrade -6 -package FBB676
+Executing : set_arch -family Logos2 -device PG2L200H -speedgrade -6 -package FBB676 successfully.
+
+
+Executing : report_timing -input_db_file input-pnr.adf -nworst 1 -force_to_run -to {u_probe/u_normalize/truncated_r*/*/* u_probe/u_normalize/shifted_*/*/*} -max_path 20
+
+
+Process "Report Timing" started.
+Current time: Sun Nov 29 10:14:55 2026
+Compiling architecture definition.
+Analyzing project file 'G:/codex_project/edrv32-card113/build/results-setup-n48_3/export.pds'.
+Compiling verification operator library.
+Compiling common defs.
+Compiling prim grid devices.
+Compiling gate devices.
+Compiling gate operators.
+Building architecture model.
+Loading device packaging model.
+Reading design from pnr DB.
+Start Report Post-PnR timing.
+NOTE: The technology fpga was specified.
+NOTE: delay_model specified was generic_cmos.
+NOTE: Using the fpga syntax tables...
+Totals:
+ Calls to malloc = 0
+ Calls to calloc = 5993935
+
+I: The pattern 'u_probe/u_normalize/shifted_*/*/*' in command '' match 76 objects below:
+I: pin u_probe/u_normalize/shifted_exponent_r[0]/opit_0_AQQ_perm/COUT
+I: pin u_probe/u_normalize/shifted_exponent_r[0]/opit_0_AQQ_perm/L6QQ
+I: pin u_probe/u_normalize/shifted_exponent_r[0]/opit_0_AQQ_perm/CLK
+I: pin u_probe/u_normalize/shifted_exponent_r[0]/opit_0_AQQ_perm/I3
+I: pin u_probe/u_normalize/shifted_exponent_r[0]/opit_0_AQQ_perm/I4
+I: pin u_probe/u_normalize/shifted_exponent_r[0]/opit_0_AQQ_perm/I5
+I: pin u_probe/u_normalize/shifted_exponent_r[1]/opit_0_AQQ_perm/COUT
+I: pin u_probe/u_normalize/shifted_exponent_r[1]/opit_0_AQQ_perm/L6QQ
+I: pin u_probe/u_normalize/shifted_exponent_r[1]/opit_0_AQQ_perm/CIN
+I: pin u_probe/u_normalize/shifted_exponent_r[1]/opit_0_AQQ_perm/CLK
+I: pin u_probe/u_normalize/shifted_exponent_r[1]/opit_0_AQQ_perm/I1
+I: pin u_probe/u_normalize/shifted_exponent_r[1]/opit_0_AQQ_perm/I2
+I: pin u_probe/u_normalize/shifted_exponent_r[1]/opit_0_AQQ_perm/I3
+I: pin u_probe/u_normalize/shifted_exponent_r[1]/opit_0_AQQ_perm/I4
+I: pin u_probe/u_normalize/shifted_exponent_r[1]/opit_0_AQQ_perm/I5
+I: pin u_probe/u_normalize/shifted_exponent_r[2]/opit_0_AQQ_perm/COUT
+I: pin u_probe/u_normalize/shifted_exponent_r[2]/opit_0_AQQ_perm/L6QQ
+I: pin u_probe/u_normalize/shifted_exponent_r[2]/opit_0_AQQ_perm/CIN
+I: pin u_probe/u_normalize/shifted_exponent_r[2]/opit_0_AQQ_perm/CLK
+I: pin u_probe/u_normalize/shifted_exponent_r[2]/opit_0_AQQ_perm/I1
+I: pin u_probe/u_normalize/shifted_exponent_r[2]/opit_0_AQQ_perm/I4
+I: pin u_probe/u_normalize/shifted_exponent_r[2]/opit_0_AQQ_perm/I5
+I: pin u_probe/u_normalize/shifted_exponent_r[3]/opit_0_AQQ_perm/COUT
+I: pin u_probe/u_normalize/shifted_exponent_r[3]/opit_0_AQQ_perm/L6QQ
+I: pin u_probe/u_normalize/shifted_exponent_r[3]/opit_0_AQQ_perm/CIN
+I: pin u_probe/u_normalize/shifted_exponent_r[3]/opit_0_AQQ_perm/CLK
+I: pin u_probe/u_normalize/shifted_exponent_r[3]/opit_0_AQQ_perm/I2
+I: pin u_probe/u_normalize/shifted_exponent_r[3]/opit_0_AQQ_perm/I4
+I: pin u_probe/u_normalize/shifted_exponent_r[3]/opit_0_AQQ_perm/I5
+I: pin u_probe/u_normalize/shifted_exponent_r[4]/opit_0_AQQ_perm/COUT
+I: pin u_probe/u_normalize/shifted_exponent_r[4]/opit_0_AQQ_perm/L6QQ
+I: pin u_probe/u_normalize/shifted_exponent_r[4]/opit_0_AQQ_perm/CIN
+I: pin u_probe/u_normalize/shifted_exponent_r[4]/opit_0_AQQ_perm/CLK
+I: pin u_probe/u_normalize/shifted_exponent_r[4]/opit_0_AQQ_perm/I0
+I: pin u_probe/u_normalize/shifted_exponent_r[4]/opit_0_AQQ_perm/I2
+I: pin u_probe/u_normalize/shifted_exponent_r[4]/opit_0_AQQ_perm/I5
+I: pin u_probe/u_normalize/shifted_exponent_r[5]/opit_0_AQQ_perm/COUT
+I: pin u_probe/u_normalize/shifted_exponent_r[5]/opit_0_AQQ_perm/L6QQ
+I: pin u_probe/u_normalize/shifted_exponent_r[5]/opit_0_AQQ_perm/CIN
+I: pin u_probe/u_normalize/shifted_exponent_r[5]/opit_0_AQQ_perm/CLK
+I: pin u_probe/u_normalize/shifted_exponent_r[5]/opit_0_AQQ_perm/I2
+I: pin u_probe/u_normalize/shifted_exponent_r[5]/opit_0_AQQ_perm/I3
+I: pin u_probe/u_normalize/shifted_exponent_r[5]/opit_0_AQQ_perm/I4
+I: pin u_probe/u_normalize/shifted_exponent_r[5]/opit_0_AQQ_perm/I5
+I: pin u_probe/u_normalize/shifted_exponent_r[6]/opit_0_AQQ_perm/COUT
+I: pin u_probe/u_normalize/shifted_exponent_r[6]/opit_0_AQQ_perm/L6QQ
+I: pin u_probe/u_normalize/shifted_exponent_r[6]/opit_0_AQQ_perm/CIN
+I: pin u_probe/u_normalize/shifted_exponent_r[6]/opit_0_AQQ_perm/CLK
+I: pin u_probe/u_normalize/shifted_exponent_r[6]/opit_0_AQQ_perm/I1
+I: pin u_probe/u_normalize/shifted_exponent_r[6]/opit_0_AQQ_perm/I4
+I: pin u_probe/u_normalize/shifted_exponent_r[6]/opit_0_AQQ_perm/I5
+I: pin u_probe/u_normalize/shifted_exponent_r[7]/opit_0_AQQ_perm/COUT
+I: pin u_probe/u_normalize/shifted_exponent_r[7]/opit_0_AQQ_perm/L6QQ
+I: pin u_probe/u_normalize/shifted_exponent_r[7]/opit_0_AQQ_perm/CIN
+I: pin u_probe/u_normalize/shifted_exponent_r[7]/opit_0_AQQ_perm/CLK
+I: pin u_probe/u_normalize/shifted_exponent_r[7]/opit_0_AQQ_perm/I4
+I: pin u_probe/u_normalize/shifted_exponent_r[7]/opit_0_AQQ_perm/I5
+I: pin u_probe/u_normalize/shifted_exponent_r[8]/opit_0_AQQ_perm/COUT
+I: pin u_probe/u_normalize/shifted_exponent_r[8]/opit_0_AQQ_perm/L6QQ
+I: pin u_probe/u_normalize/shifted_exponent_r[8]/opit_0_AQQ_perm/CIN
+I: pin u_probe/u_normalize/shifted_exponent_r[8]/opit_0_AQQ_perm/CLK
+I: pin u_probe/u_normalize/shifted_exponent_r[8]/opit_0_AQQ_perm/I4
+I: pin u_probe/u_normalize/shifted_exponent_r[8]/opit_0_AQQ_perm/I5
+I: pin u_probe/u_normalize/shifted_exponent_r[9]/opit_0_AQQ_perm/L6QQ
+I: pin u_probe/u_normalize/shifted_exponent_r[9]/opit_0_AQQ_perm/CIN
+I: pin u_probe/u_normalize/shifted_exponent_r[9]/opit_0_AQQ_perm/CLK
+I: pin u_probe/u_normalize/shifted_exponent_r[9]/opit_0_AQQ_perm/I4
+I: pin u_probe/u_normalize/shifted_exponent_r[9]/opit_0_AQQ_perm/I5
+I: pin u_probe/u_normalize/shifted_zero_r/opit_0_L6QQ_perm/L6QQ
+I: pin u_probe/u_normalize/shifted_zero_r/opit_0_L6QQ_perm/CLK
+I: pin u_probe/u_normalize/shifted_zero_r/opit_0_L6QQ_perm/I0
+I: pin u_probe/u_normalize/shifted_zero_r/opit_0_L6QQ_perm/I1
+I: pin u_probe/u_normalize/shifted_zero_r/opit_0_L6QQ_perm/I2
+I: pin u_probe/u_normalize/shifted_zero_r/opit_0_L6QQ_perm/I3
+I: pin u_probe/u_normalize/shifted_zero_r/opit_0_L6QQ_perm/I4
+I: pin u_probe/u_normalize/shifted_zero_r/opit_0_L6QQ_perm/I5
+I: The pattern 'u_probe/u_normalize/truncated_r*/*/*' in command '' match 493 objects below:
+I: pin u_probe/u_normalize/truncated_r[0]/opit_0_L6Q_perm/L6Q
+I: pin u_probe/u_normalize/truncated_r[0]/opit_0_L6Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[0]/opit_0_L6Q_perm/I0
+I: pin u_probe/u_normalize/truncated_r[0]/opit_0_L6Q_perm/I1
+I: pin u_probe/u_normalize/truncated_r[0]/opit_0_L6Q_perm/I2
+I: pin u_probe/u_normalize/truncated_r[0]/opit_0_L6Q_perm/I3
+I: pin u_probe/u_normalize/truncated_r[0]/opit_0_L6Q_perm/I4
+I: pin u_probe/u_normalize/truncated_r[0]/opit_0_L6Q_perm/I5
+I: pin u_probe/u_normalize/truncated_r[1]/opit_0_L6Q_perm/L6Q
+I: pin u_probe/u_normalize/truncated_r[1]/opit_0_L6Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[1]/opit_0_L6Q_perm/I0
+I: pin u_probe/u_normalize/truncated_r[1]/opit_0_L6Q_perm/I1
+I: pin u_probe/u_normalize/truncated_r[1]/opit_0_L6Q_perm/I2
+I: pin u_probe/u_normalize/truncated_r[1]/opit_0_L6Q_perm/I3
+I: pin u_probe/u_normalize/truncated_r[1]/opit_0_L6Q_perm/I4
+I: pin u_probe/u_normalize/truncated_r[1]/opit_0_L6Q_perm/I5
+I: pin u_probe/u_normalize/truncated_r[2]/opit_0_L6Q_perm/L6Q
+I: pin u_probe/u_normalize/truncated_r[2]/opit_0_L6Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[2]/opit_0_L6Q_perm/I0
+I: pin u_probe/u_normalize/truncated_r[2]/opit_0_L6Q_perm/I1
+I: pin u_probe/u_normalize/truncated_r[2]/opit_0_L6Q_perm/I2
+I: pin u_probe/u_normalize/truncated_r[2]/opit_0_L6Q_perm/I3
+I: pin u_probe/u_normalize/truncated_r[2]/opit_0_L6Q_perm/I4
+I: pin u_probe/u_normalize/truncated_r[2]/opit_0_L6Q_perm/I5
+I: pin u_probe/u_normalize/truncated_r[3]/opit_0_L6Q_perm/L6Q
+I: pin u_probe/u_normalize/truncated_r[3]/opit_0_L6Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[3]/opit_0_L6Q_perm/I0
+I: pin u_probe/u_normalize/truncated_r[3]/opit_0_L6Q_perm/I1
+I: pin u_probe/u_normalize/truncated_r[3]/opit_0_L6Q_perm/I2
+I: pin u_probe/u_normalize/truncated_r[3]/opit_0_L6Q_perm/I3
+I: pin u_probe/u_normalize/truncated_r[3]/opit_0_L6Q_perm/I4
+I: pin u_probe/u_normalize/truncated_r[3]/opit_0_L6Q_perm/I5
+I: pin u_probe/u_normalize/truncated_r[4]/opit_0_AQ_perm/Q
+I: pin u_probe/u_normalize/truncated_r[4]/opit_0_AQ_perm/CIN
+I: pin u_probe/u_normalize/truncated_r[4]/opit_0_AQ_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[4]/opit_0_AQ_perm/I0
+I: pin u_probe/u_normalize/truncated_r[4]/opit_0_AQ_perm/I1
+I: pin u_probe/u_normalize/truncated_r[4]/opit_0_AQ_perm/I2
+I: pin u_probe/u_normalize/truncated_r[4]/opit_0_AQ_perm/I3
+I: pin u_probe/u_normalize/truncated_r[4]/opit_0_AQ_perm/I4
+I: pin u_probe/u_normalize/truncated_r[5]/opit_0_L6Q_perm/L6Q
+I: pin u_probe/u_normalize/truncated_r[5]/opit_0_L6Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[5]/opit_0_L6Q_perm/I0
+I: pin u_probe/u_normalize/truncated_r[5]/opit_0_L6Q_perm/I1
+I: pin u_probe/u_normalize/truncated_r[5]/opit_0_L6Q_perm/I2
+I: pin u_probe/u_normalize/truncated_r[5]/opit_0_L6Q_perm/I3
+I: pin u_probe/u_normalize/truncated_r[5]/opit_0_L6Q_perm/I4
+I: pin u_probe/u_normalize/truncated_r[5]/opit_0_L6Q_perm/I5
+I: pin u_probe/u_normalize/truncated_r[6]/opit_0_AQ_perm/Q
+I: pin u_probe/u_normalize/truncated_r[6]/opit_0_AQ_perm/CIN
+I: pin u_probe/u_normalize/truncated_r[6]/opit_0_AQ_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[6]/opit_0_AQ_perm/I0
+I: pin u_probe/u_normalize/truncated_r[6]/opit_0_AQ_perm/I1
+I: pin u_probe/u_normalize/truncated_r[6]/opit_0_AQ_perm/I2
+I: pin u_probe/u_normalize/truncated_r[6]/opit_0_AQ_perm/I3
+I: pin u_probe/u_normalize/truncated_r[6]/opit_0_AQ_perm/I4
+I: pin u_probe/u_normalize/truncated_r[7]/opit_0_AQ_perm/Q
+I: pin u_probe/u_normalize/truncated_r[7]/opit_0_AQ_perm/CIN
+I: pin u_probe/u_normalize/truncated_r[7]/opit_0_AQ_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[7]/opit_0_AQ_perm/I0
+I: pin u_probe/u_normalize/truncated_r[7]/opit_0_AQ_perm/I1
+I: pin u_probe/u_normalize/truncated_r[7]/opit_0_AQ_perm/I2
+I: pin u_probe/u_normalize/truncated_r[7]/opit_0_AQ_perm/I3
+I: pin u_probe/u_normalize/truncated_r[7]/opit_0_AQ_perm/I4
+I: pin u_probe/u_normalize/truncated_r[8]/opit_0_L6Q_perm/L6Q
+I: pin u_probe/u_normalize/truncated_r[8]/opit_0_L6Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[8]/opit_0_L6Q_perm/I0
+I: pin u_probe/u_normalize/truncated_r[8]/opit_0_L6Q_perm/I1
+I: pin u_probe/u_normalize/truncated_r[8]/opit_0_L6Q_perm/I2
+I: pin u_probe/u_normalize/truncated_r[8]/opit_0_L6Q_perm/I3
+I: pin u_probe/u_normalize/truncated_r[8]/opit_0_L6Q_perm/I4
+I: pin u_probe/u_normalize/truncated_r[8]/opit_0_L6Q_perm/I5
+I: pin u_probe/u_normalize/truncated_r[9]/opit_0_L6Q_perm/L6Q
+I: pin u_probe/u_normalize/truncated_r[9]/opit_0_L6Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[9]/opit_0_L6Q_perm/I0
+I: pin u_probe/u_normalize/truncated_r[9]/opit_0_L6Q_perm/I1
+I: pin u_probe/u_normalize/truncated_r[9]/opit_0_L6Q_perm/I2
+I: pin u_probe/u_normalize/truncated_r[9]/opit_0_L6Q_perm/I3
+I: pin u_probe/u_normalize/truncated_r[9]/opit_0_L6Q_perm/I4
+I: pin u_probe/u_normalize/truncated_r[9]/opit_0_L6Q_perm/I5
+I: pin u_probe/u_normalize/truncated_r[10]/opit_0_L6Q_perm/L6Q
+I: pin u_probe/u_normalize/truncated_r[10]/opit_0_L6Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[10]/opit_0_L6Q_perm/I0
+I: pin u_probe/u_normalize/truncated_r[10]/opit_0_L6Q_perm/I1
+I: pin u_probe/u_normalize/truncated_r[10]/opit_0_L6Q_perm/I2
+I: pin u_probe/u_normalize/truncated_r[10]/opit_0_L6Q_perm/I3
+I: pin u_probe/u_normalize/truncated_r[10]/opit_0_L6Q_perm/I4
+I: pin u_probe/u_normalize/truncated_r[10]/opit_0_L6Q_perm/I5
+I: pin u_probe/u_normalize/truncated_r[11]/opit_0_L6Q_perm/L6Q
+I: pin u_probe/u_normalize/truncated_r[11]/opit_0_L6Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[11]/opit_0_L6Q_perm/I0
+I: pin u_probe/u_normalize/truncated_r[11]/opit_0_L6Q_perm/I1
+I: pin u_probe/u_normalize/truncated_r[11]/opit_0_L6Q_perm/I2
+I: pin u_probe/u_normalize/truncated_r[11]/opit_0_L6Q_perm/I3
+I: pin u_probe/u_normalize/truncated_r[11]/opit_0_L6Q_perm/I4
+I: pin u_probe/u_normalize/truncated_r[11]/opit_0_L6Q_perm/I5
+I: pin u_probe/u_normalize/truncated_r[12]/opit_0_L6Q_perm/L6Q
+I: pin u_probe/u_normalize/truncated_r[12]/opit_0_L6Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[12]/opit_0_L6Q_perm/I0
+I: pin u_probe/u_normalize/truncated_r[12]/opit_0_L6Q_perm/I1
+I: pin u_probe/u_normalize/truncated_r[12]/opit_0_L6Q_perm/I2
+I: pin u_probe/u_normalize/truncated_r[12]/opit_0_L6Q_perm/I3
+I: pin u_probe/u_normalize/truncated_r[12]/opit_0_L6Q_perm/I4
+I: pin u_probe/u_normalize/truncated_r[12]/opit_0_L6Q_perm/I5
+I: pin u_probe/u_normalize/truncated_r[13]/opit_0_L6Q_perm/L6Q
+I: pin u_probe/u_normalize/truncated_r[13]/opit_0_L6Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[13]/opit_0_L6Q_perm/I0
+I: pin u_probe/u_normalize/truncated_r[13]/opit_0_L6Q_perm/I1
+I: pin u_probe/u_normalize/truncated_r[13]/opit_0_L6Q_perm/I2
+I: pin u_probe/u_normalize/truncated_r[13]/opit_0_L6Q_perm/I3
+I: pin u_probe/u_normalize/truncated_r[13]/opit_0_L6Q_perm/I4
+I: pin u_probe/u_normalize/truncated_r[13]/opit_0_L6Q_perm/I5
+I: pin u_probe/u_normalize/truncated_r[14]/opit_0_L6Q_perm/L6Q
+I: pin u_probe/u_normalize/truncated_r[14]/opit_0_L6Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[14]/opit_0_L6Q_perm/I0
+I: pin u_probe/u_normalize/truncated_r[14]/opit_0_L6Q_perm/I1
+I: pin u_probe/u_normalize/truncated_r[14]/opit_0_L6Q_perm/I2
+I: pin u_probe/u_normalize/truncated_r[14]/opit_0_L6Q_perm/I3
+I: pin u_probe/u_normalize/truncated_r[14]/opit_0_L6Q_perm/I4
+I: pin u_probe/u_normalize/truncated_r[14]/opit_0_L6Q_perm/I5
+I: pin u_probe/u_normalize/truncated_r[15]/opit_0_L6Q_perm/L6Q
+I: pin u_probe/u_normalize/truncated_r[15]/opit_0_L6Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[15]/opit_0_L6Q_perm/I0
+I: pin u_probe/u_normalize/truncated_r[15]/opit_0_L6Q_perm/I1
+I: pin u_probe/u_normalize/truncated_r[15]/opit_0_L6Q_perm/I2
+I: pin u_probe/u_normalize/truncated_r[15]/opit_0_L6Q_perm/I3
+I: pin u_probe/u_normalize/truncated_r[15]/opit_0_L6Q_perm/I4
+I: pin u_probe/u_normalize/truncated_r[15]/opit_0_L6Q_perm/I5
+I: pin u_probe/u_normalize/truncated_r[16]/opit_0_L7Q_perm/L7Q
+I: pin u_probe/u_normalize/truncated_r[16]/opit_0_L7Q_perm/A0
+I: pin u_probe/u_normalize/truncated_r[16]/opit_0_L7Q_perm/A1
+I: pin u_probe/u_normalize/truncated_r[16]/opit_0_L7Q_perm/A2
+I: pin u_probe/u_normalize/truncated_r[16]/opit_0_L7Q_perm/A3
+I: pin u_probe/u_normalize/truncated_r[16]/opit_0_L7Q_perm/A4
+I: pin u_probe/u_normalize/truncated_r[16]/opit_0_L7Q_perm/A5
+I: pin u_probe/u_normalize/truncated_r[16]/opit_0_L7Q_perm/B0
+I: pin u_probe/u_normalize/truncated_r[16]/opit_0_L7Q_perm/B1
+I: pin u_probe/u_normalize/truncated_r[16]/opit_0_L7Q_perm/B2
+I: pin u_probe/u_normalize/truncated_r[16]/opit_0_L7Q_perm/B3
+I: pin u_probe/u_normalize/truncated_r[16]/opit_0_L7Q_perm/B4
+I: pin u_probe/u_normalize/truncated_r[16]/opit_0_L7Q_perm/B5
+I: pin u_probe/u_normalize/truncated_r[16]/opit_0_L7Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[16]/opit_0_L7Q_perm/M
+I: pin u_probe/u_normalize/truncated_r[17]/opit_0_L7Q_perm/L7Q
+I: pin u_probe/u_normalize/truncated_r[17]/opit_0_L7Q_perm/A0
+I: pin u_probe/u_normalize/truncated_r[17]/opit_0_L7Q_perm/A1
+I: pin u_probe/u_normalize/truncated_r[17]/opit_0_L7Q_perm/A2
+I: pin u_probe/u_normalize/truncated_r[17]/opit_0_L7Q_perm/A3
+I: pin u_probe/u_normalize/truncated_r[17]/opit_0_L7Q_perm/A4
+I: pin u_probe/u_normalize/truncated_r[17]/opit_0_L7Q_perm/A5
+I: pin u_probe/u_normalize/truncated_r[17]/opit_0_L7Q_perm/B0
+I: pin u_probe/u_normalize/truncated_r[17]/opit_0_L7Q_perm/B1
+I: pin u_probe/u_normalize/truncated_r[17]/opit_0_L7Q_perm/B2
+I: pin u_probe/u_normalize/truncated_r[17]/opit_0_L7Q_perm/B3
+I: pin u_probe/u_normalize/truncated_r[17]/opit_0_L7Q_perm/B4
+I: pin u_probe/u_normalize/truncated_r[17]/opit_0_L7Q_perm/B5
+I: pin u_probe/u_normalize/truncated_r[17]/opit_0_L7Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[17]/opit_0_L7Q_perm/M
+I: pin u_probe/u_normalize/truncated_r[18]/opit_0_L7Q_perm/L7Q
+I: pin u_probe/u_normalize/truncated_r[18]/opit_0_L7Q_perm/A0
+I: pin u_probe/u_normalize/truncated_r[18]/opit_0_L7Q_perm/A1
+I: pin u_probe/u_normalize/truncated_r[18]/opit_0_L7Q_perm/A2
+I: pin u_probe/u_normalize/truncated_r[18]/opit_0_L7Q_perm/A3
+I: pin u_probe/u_normalize/truncated_r[18]/opit_0_L7Q_perm/A4
+I: pin u_probe/u_normalize/truncated_r[18]/opit_0_L7Q_perm/A5
+I: pin u_probe/u_normalize/truncated_r[18]/opit_0_L7Q_perm/B0
+I: pin u_probe/u_normalize/truncated_r[18]/opit_0_L7Q_perm/B1
+I: pin u_probe/u_normalize/truncated_r[18]/opit_0_L7Q_perm/B2
+I: pin u_probe/u_normalize/truncated_r[18]/opit_0_L7Q_perm/B3
+I: pin u_probe/u_normalize/truncated_r[18]/opit_0_L7Q_perm/B4
+I: pin u_probe/u_normalize/truncated_r[18]/opit_0_L7Q_perm/B5
+I: pin u_probe/u_normalize/truncated_r[18]/opit_0_L7Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[18]/opit_0_L7Q_perm/M
+I: pin u_probe/u_normalize/truncated_r[19]/opit_0_L7Q_perm/L7Q
+I: pin u_probe/u_normalize/truncated_r[19]/opit_0_L7Q_perm/A0
+I: pin u_probe/u_normalize/truncated_r[19]/opit_0_L7Q_perm/A1
+I: pin u_probe/u_normalize/truncated_r[19]/opit_0_L7Q_perm/A2
+I: pin u_probe/u_normalize/truncated_r[19]/opit_0_L7Q_perm/A3
+I: pin u_probe/u_normalize/truncated_r[19]/opit_0_L7Q_perm/A4
+I: pin u_probe/u_normalize/truncated_r[19]/opit_0_L7Q_perm/A5
+I: pin u_probe/u_normalize/truncated_r[19]/opit_0_L7Q_perm/B0
+I: pin u_probe/u_normalize/truncated_r[19]/opit_0_L7Q_perm/B1
+I: pin u_probe/u_normalize/truncated_r[19]/opit_0_L7Q_perm/B2
+I: pin u_probe/u_normalize/truncated_r[19]/opit_0_L7Q_perm/B3
+I: pin u_probe/u_normalize/truncated_r[19]/opit_0_L7Q_perm/B4
+I: pin u_probe/u_normalize/truncated_r[19]/opit_0_L7Q_perm/B5
+I: pin u_probe/u_normalize/truncated_r[19]/opit_0_L7Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[19]/opit_0_L7Q_perm/M
+I: pin u_probe/u_normalize/truncated_r[20]/opit_0_L7Q_perm/L7Q
+I: pin u_probe/u_normalize/truncated_r[20]/opit_0_L7Q_perm/A0
+I: pin u_probe/u_normalize/truncated_r[20]/opit_0_L7Q_perm/A1
+I: pin u_probe/u_normalize/truncated_r[20]/opit_0_L7Q_perm/A2
+I: pin u_probe/u_normalize/truncated_r[20]/opit_0_L7Q_perm/A3
+I: pin u_probe/u_normalize/truncated_r[20]/opit_0_L7Q_perm/A4
+I: pin u_probe/u_normalize/truncated_r[20]/opit_0_L7Q_perm/A5
+I: pin u_probe/u_normalize/truncated_r[20]/opit_0_L7Q_perm/B0
+I: pin u_probe/u_normalize/truncated_r[20]/opit_0_L7Q_perm/B1
+I: pin u_probe/u_normalize/truncated_r[20]/opit_0_L7Q_perm/B2
+I: pin u_probe/u_normalize/truncated_r[20]/opit_0_L7Q_perm/B3
+I: pin u_probe/u_normalize/truncated_r[20]/opit_0_L7Q_perm/B4
+I: pin u_probe/u_normalize/truncated_r[20]/opit_0_L7Q_perm/B5
+I: pin u_probe/u_normalize/truncated_r[20]/opit_0_L7Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[20]/opit_0_L7Q_perm/M
+I: pin u_probe/u_normalize/truncated_r[21]/opit_0_L7Q_perm/L7Q
+I: pin u_probe/u_normalize/truncated_r[21]/opit_0_L7Q_perm/A0
+I: pin u_probe/u_normalize/truncated_r[21]/opit_0_L7Q_perm/A1
+I: pin u_probe/u_normalize/truncated_r[21]/opit_0_L7Q_perm/A2
+I: pin u_probe/u_normalize/truncated_r[21]/opit_0_L7Q_perm/A3
+I: pin u_probe/u_normalize/truncated_r[21]/opit_0_L7Q_perm/A4
+I: pin u_probe/u_normalize/truncated_r[21]/opit_0_L7Q_perm/A5
+I: pin u_probe/u_normalize/truncated_r[21]/opit_0_L7Q_perm/B0
+I: pin u_probe/u_normalize/truncated_r[21]/opit_0_L7Q_perm/B1
+I: pin u_probe/u_normalize/truncated_r[21]/opit_0_L7Q_perm/B2
+I: pin u_probe/u_normalize/truncated_r[21]/opit_0_L7Q_perm/B3
+I: pin u_probe/u_normalize/truncated_r[21]/opit_0_L7Q_perm/B4
+I: pin u_probe/u_normalize/truncated_r[21]/opit_0_L7Q_perm/B5
+I: pin u_probe/u_normalize/truncated_r[21]/opit_0_L7Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[21]/opit_0_L7Q_perm/M
+I: pin u_probe/u_normalize/truncated_r[22]/opit_0_L7Q_perm/L7Q
+I: pin u_probe/u_normalize/truncated_r[22]/opit_0_L7Q_perm/A0
+I: pin u_probe/u_normalize/truncated_r[22]/opit_0_L7Q_perm/A1
+I: pin u_probe/u_normalize/truncated_r[22]/opit_0_L7Q_perm/A2
+I: pin u_probe/u_normalize/truncated_r[22]/opit_0_L7Q_perm/A3
+I: pin u_probe/u_normalize/truncated_r[22]/opit_0_L7Q_perm/A4
+I: pin u_probe/u_normalize/truncated_r[22]/opit_0_L7Q_perm/A5
+I: pin u_probe/u_normalize/truncated_r[22]/opit_0_L7Q_perm/B0
+I: pin u_probe/u_normalize/truncated_r[22]/opit_0_L7Q_perm/B1
+I: pin u_probe/u_normalize/truncated_r[22]/opit_0_L7Q_perm/B2
+I: pin u_probe/u_normalize/truncated_r[22]/opit_0_L7Q_perm/B3
+I: pin u_probe/u_normalize/truncated_r[22]/opit_0_L7Q_perm/B4
+I: pin u_probe/u_normalize/truncated_r[22]/opit_0_L7Q_perm/B5
+I: pin u_probe/u_normalize/truncated_r[22]/opit_0_L7Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[22]/opit_0_L7Q_perm/M
+I: pin u_probe/u_normalize/truncated_r[23]/opit_0_L7Q_perm/L7Q
+I: pin u_probe/u_normalize/truncated_r[23]/opit_0_L7Q_perm/A0
+I: pin u_probe/u_normalize/truncated_r[23]/opit_0_L7Q_perm/A1
+I: pin u_probe/u_normalize/truncated_r[23]/opit_0_L7Q_perm/A2
+I: pin u_probe/u_normalize/truncated_r[23]/opit_0_L7Q_perm/A3
+I: pin u_probe/u_normalize/truncated_r[23]/opit_0_L7Q_perm/A4
+I: pin u_probe/u_normalize/truncated_r[23]/opit_0_L7Q_perm/A5
+I: pin u_probe/u_normalize/truncated_r[23]/opit_0_L7Q_perm/B0
+I: pin u_probe/u_normalize/truncated_r[23]/opit_0_L7Q_perm/B1
+I: pin u_probe/u_normalize/truncated_r[23]/opit_0_L7Q_perm/B2
+I: pin u_probe/u_normalize/truncated_r[23]/opit_0_L7Q_perm/B3
+I: pin u_probe/u_normalize/truncated_r[23]/opit_0_L7Q_perm/B4
+I: pin u_probe/u_normalize/truncated_r[23]/opit_0_L7Q_perm/B5
+I: pin u_probe/u_normalize/truncated_r[23]/opit_0_L7Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[23]/opit_0_L7Q_perm/M
+I: pin u_probe/u_normalize/truncated_r[24]/opit_0_L7Q_perm/L7Q
+I: pin u_probe/u_normalize/truncated_r[24]/opit_0_L7Q_perm/A0
+I: pin u_probe/u_normalize/truncated_r[24]/opit_0_L7Q_perm/A1
+I: pin u_probe/u_normalize/truncated_r[24]/opit_0_L7Q_perm/A2
+I: pin u_probe/u_normalize/truncated_r[24]/opit_0_L7Q_perm/A3
+I: pin u_probe/u_normalize/truncated_r[24]/opit_0_L7Q_perm/A4
+I: pin u_probe/u_normalize/truncated_r[24]/opit_0_L7Q_perm/A5
+I: pin u_probe/u_normalize/truncated_r[24]/opit_0_L7Q_perm/B0
+I: pin u_probe/u_normalize/truncated_r[24]/opit_0_L7Q_perm/B1
+I: pin u_probe/u_normalize/truncated_r[24]/opit_0_L7Q_perm/B2
+I: pin u_probe/u_normalize/truncated_r[24]/opit_0_L7Q_perm/B3
+I: pin u_probe/u_normalize/truncated_r[24]/opit_0_L7Q_perm/B4
+I: pin u_probe/u_normalize/truncated_r[24]/opit_0_L7Q_perm/B5
+I: pin u_probe/u_normalize/truncated_r[24]/opit_0_L7Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[24]/opit_0_L7Q_perm/M
+I: pin u_probe/u_normalize/truncated_r[25]/opit_0_L7Q_perm/L7Q
+I: pin u_probe/u_normalize/truncated_r[25]/opit_0_L7Q_perm/A0
+I: pin u_probe/u_normalize/truncated_r[25]/opit_0_L7Q_perm/A1
+I: pin u_probe/u_normalize/truncated_r[25]/opit_0_L7Q_perm/A2
+I: pin u_probe/u_normalize/truncated_r[25]/opit_0_L7Q_perm/A3
+I: pin u_probe/u_normalize/truncated_r[25]/opit_0_L7Q_perm/A4
+I: pin u_probe/u_normalize/truncated_r[25]/opit_0_L7Q_perm/A5
+I: pin u_probe/u_normalize/truncated_r[25]/opit_0_L7Q_perm/B0
+I: pin u_probe/u_normalize/truncated_r[25]/opit_0_L7Q_perm/B1
+I: pin u_probe/u_normalize/truncated_r[25]/opit_0_L7Q_perm/B2
+I: pin u_probe/u_normalize/truncated_r[25]/opit_0_L7Q_perm/B3
+I: pin u_probe/u_normalize/truncated_r[25]/opit_0_L7Q_perm/B4
+I: pin u_probe/u_normalize/truncated_r[25]/opit_0_L7Q_perm/B5
+I: pin u_probe/u_normalize/truncated_r[25]/opit_0_L7Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[25]/opit_0_L7Q_perm/M
+I: pin u_probe/u_normalize/truncated_r[26]/opit_0_L7Q_perm/L7Q
+I: pin u_probe/u_normalize/truncated_r[26]/opit_0_L7Q_perm/A0
+I: pin u_probe/u_normalize/truncated_r[26]/opit_0_L7Q_perm/A1
+I: pin u_probe/u_normalize/truncated_r[26]/opit_0_L7Q_perm/A2
+I: pin u_probe/u_normalize/truncated_r[26]/opit_0_L7Q_perm/A3
+I: pin u_probe/u_normalize/truncated_r[26]/opit_0_L7Q_perm/A4
+I: pin u_probe/u_normalize/truncated_r[26]/opit_0_L7Q_perm/A5
+I: pin u_probe/u_normalize/truncated_r[26]/opit_0_L7Q_perm/B0
+I: pin u_probe/u_normalize/truncated_r[26]/opit_0_L7Q_perm/B1
+I: pin u_probe/u_normalize/truncated_r[26]/opit_0_L7Q_perm/B2
+I: pin u_probe/u_normalize/truncated_r[26]/opit_0_L7Q_perm/B3
+I: pin u_probe/u_normalize/truncated_r[26]/opit_0_L7Q_perm/B4
+I: pin u_probe/u_normalize/truncated_r[26]/opit_0_L7Q_perm/B5
+I: pin u_probe/u_normalize/truncated_r[26]/opit_0_L7Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[26]/opit_0_L7Q_perm/M
+I: pin u_probe/u_normalize/truncated_r[27]/opit_0_L7Q_perm/L7Q
+I: pin u_probe/u_normalize/truncated_r[27]/opit_0_L7Q_perm/A0
+I: pin u_probe/u_normalize/truncated_r[27]/opit_0_L7Q_perm/A1
+I: pin u_probe/u_normalize/truncated_r[27]/opit_0_L7Q_perm/A2
+I: pin u_probe/u_normalize/truncated_r[27]/opit_0_L7Q_perm/A3
+I: pin u_probe/u_normalize/truncated_r[27]/opit_0_L7Q_perm/A4
+I: pin u_probe/u_normalize/truncated_r[27]/opit_0_L7Q_perm/A5
+I: pin u_probe/u_normalize/truncated_r[27]/opit_0_L7Q_perm/B0
+I: pin u_probe/u_normalize/truncated_r[27]/opit_0_L7Q_perm/B1
+I: pin u_probe/u_normalize/truncated_r[27]/opit_0_L7Q_perm/B2
+I: pin u_probe/u_normalize/truncated_r[27]/opit_0_L7Q_perm/B3
+I: pin u_probe/u_normalize/truncated_r[27]/opit_0_L7Q_perm/B4
+I: pin u_probe/u_normalize/truncated_r[27]/opit_0_L7Q_perm/B5
+I: pin u_probe/u_normalize/truncated_r[27]/opit_0_L7Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[27]/opit_0_L7Q_perm/M
+I: pin u_probe/u_normalize/truncated_r[28]/opit_0_L7Q_perm/L7Q
+I: pin u_probe/u_normalize/truncated_r[28]/opit_0_L7Q_perm/A0
+I: pin u_probe/u_normalize/truncated_r[28]/opit_0_L7Q_perm/A1
+I: pin u_probe/u_normalize/truncated_r[28]/opit_0_L7Q_perm/A2
+I: pin u_probe/u_normalize/truncated_r[28]/opit_0_L7Q_perm/A3
+I: pin u_probe/u_normalize/truncated_r[28]/opit_0_L7Q_perm/A4
+I: pin u_probe/u_normalize/truncated_r[28]/opit_0_L7Q_perm/A5
+I: pin u_probe/u_normalize/truncated_r[28]/opit_0_L7Q_perm/B0
+I: pin u_probe/u_normalize/truncated_r[28]/opit_0_L7Q_perm/B1
+I: pin u_probe/u_normalize/truncated_r[28]/opit_0_L7Q_perm/B2
+I: pin u_probe/u_normalize/truncated_r[28]/opit_0_L7Q_perm/B3
+I: pin u_probe/u_normalize/truncated_r[28]/opit_0_L7Q_perm/B4
+I: pin u_probe/u_normalize/truncated_r[28]/opit_0_L7Q_perm/B5
+I: pin u_probe/u_normalize/truncated_r[28]/opit_0_L7Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[28]/opit_0_L7Q_perm/M
+I: pin u_probe/u_normalize/truncated_r[29]/opit_0_L7Q_perm/L7Q
+I: pin u_probe/u_normalize/truncated_r[29]/opit_0_L7Q_perm/A0
+I: pin u_probe/u_normalize/truncated_r[29]/opit_0_L7Q_perm/A1
+I: pin u_probe/u_normalize/truncated_r[29]/opit_0_L7Q_perm/A2
+I: pin u_probe/u_normalize/truncated_r[29]/opit_0_L7Q_perm/A3
+I: pin u_probe/u_normalize/truncated_r[29]/opit_0_L7Q_perm/A4
+I: pin u_probe/u_normalize/truncated_r[29]/opit_0_L7Q_perm/A5
+I: pin u_probe/u_normalize/truncated_r[29]/opit_0_L7Q_perm/B0
+I: pin u_probe/u_normalize/truncated_r[29]/opit_0_L7Q_perm/B1
+I: pin u_probe/u_normalize/truncated_r[29]/opit_0_L7Q_perm/B2
+I: pin u_probe/u_normalize/truncated_r[29]/opit_0_L7Q_perm/B3
+I: pin u_probe/u_normalize/truncated_r[29]/opit_0_L7Q_perm/B4
+I: pin u_probe/u_normalize/truncated_r[29]/opit_0_L7Q_perm/B5
+I: pin u_probe/u_normalize/truncated_r[29]/opit_0_L7Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[29]/opit_0_L7Q_perm/M
+I: pin u_probe/u_normalize/truncated_r[30]/opit_0_L6Q_perm/L6Q
+I: pin u_probe/u_normalize/truncated_r[30]/opit_0_L6Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[30]/opit_0_L6Q_perm/I0
+I: pin u_probe/u_normalize/truncated_r[30]/opit_0_L6Q_perm/I1
+I: pin u_probe/u_normalize/truncated_r[30]/opit_0_L6Q_perm/I2
+I: pin u_probe/u_normalize/truncated_r[30]/opit_0_L6Q_perm/I3
+I: pin u_probe/u_normalize/truncated_r[30]/opit_0_L6Q_perm/I4
+I: pin u_probe/u_normalize/truncated_r[30]/opit_0_L6Q_perm/I5
+I: pin u_probe/u_normalize/truncated_r[31]/opit_0_L6Q_perm/L6Q
+I: pin u_probe/u_normalize/truncated_r[31]/opit_0_L6Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[31]/opit_0_L6Q_perm/I0
+I: pin u_probe/u_normalize/truncated_r[31]/opit_0_L6Q_perm/I1
+I: pin u_probe/u_normalize/truncated_r[31]/opit_0_L6Q_perm/I2
+I: pin u_probe/u_normalize/truncated_r[31]/opit_0_L6Q_perm/I3
+I: pin u_probe/u_normalize/truncated_r[31]/opit_0_L6Q_perm/I4
+I: pin u_probe/u_normalize/truncated_r[31]/opit_0_L6Q_perm/I5
+I: pin u_probe/u_normalize/truncated_r[32]/opit_0_L7Q_perm/L7Q
+I: pin u_probe/u_normalize/truncated_r[32]/opit_0_L7Q_perm/A0
+I: pin u_probe/u_normalize/truncated_r[32]/opit_0_L7Q_perm/A1
+I: pin u_probe/u_normalize/truncated_r[32]/opit_0_L7Q_perm/A2
+I: pin u_probe/u_normalize/truncated_r[32]/opit_0_L7Q_perm/A3
+I: pin u_probe/u_normalize/truncated_r[32]/opit_0_L7Q_perm/A4
+I: pin u_probe/u_normalize/truncated_r[32]/opit_0_L7Q_perm/A5
+I: pin u_probe/u_normalize/truncated_r[32]/opit_0_L7Q_perm/B0
+I: pin u_probe/u_normalize/truncated_r[32]/opit_0_L7Q_perm/B1
+I: pin u_probe/u_normalize/truncated_r[32]/opit_0_L7Q_perm/B2
+I: pin u_probe/u_normalize/truncated_r[32]/opit_0_L7Q_perm/B3
+I: pin u_probe/u_normalize/truncated_r[32]/opit_0_L7Q_perm/B4
+I: pin u_probe/u_normalize/truncated_r[32]/opit_0_L7Q_perm/B5
+I: pin u_probe/u_normalize/truncated_r[32]/opit_0_L7Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[32]/opit_0_L7Q_perm/M
+I: pin u_probe/u_normalize/truncated_r[33]/opit_0_L6Q_perm/L6Q
+I: pin u_probe/u_normalize/truncated_r[33]/opit_0_L6Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[33]/opit_0_L6Q_perm/I0
+I: pin u_probe/u_normalize/truncated_r[33]/opit_0_L6Q_perm/I1
+I: pin u_probe/u_normalize/truncated_r[33]/opit_0_L6Q_perm/I2
+I: pin u_probe/u_normalize/truncated_r[33]/opit_0_L6Q_perm/I3
+I: pin u_probe/u_normalize/truncated_r[33]/opit_0_L6Q_perm/I4
+I: pin u_probe/u_normalize/truncated_r[33]/opit_0_L6Q_perm/I5
+I: pin u_probe/u_normalize/truncated_r[34]/opit_0_L6Q_perm/L6Q
+I: pin u_probe/u_normalize/truncated_r[34]/opit_0_L6Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[34]/opit_0_L6Q_perm/I0
+I: pin u_probe/u_normalize/truncated_r[34]/opit_0_L6Q_perm/I1
+I: pin u_probe/u_normalize/truncated_r[34]/opit_0_L6Q_perm/I2
+I: pin u_probe/u_normalize/truncated_r[34]/opit_0_L6Q_perm/I3
+I: pin u_probe/u_normalize/truncated_r[34]/opit_0_L6Q_perm/I4
+I: pin u_probe/u_normalize/truncated_r[34]/opit_0_L6Q_perm/I5
+I: pin u_probe/u_normalize/truncated_r[35]/opit_0_L6Q_perm/L6Q
+I: pin u_probe/u_normalize/truncated_r[35]/opit_0_L6Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[35]/opit_0_L6Q_perm/I0
+I: pin u_probe/u_normalize/truncated_r[35]/opit_0_L6Q_perm/I1
+I: pin u_probe/u_normalize/truncated_r[35]/opit_0_L6Q_perm/I2
+I: pin u_probe/u_normalize/truncated_r[35]/opit_0_L6Q_perm/I3
+I: pin u_probe/u_normalize/truncated_r[35]/opit_0_L6Q_perm/I4
+I: pin u_probe/u_normalize/truncated_r[35]/opit_0_L6Q_perm/I5
+I: pin u_probe/u_normalize/truncated_r[36]/opit_0_AQ_perm/Q
+I: pin u_probe/u_normalize/truncated_r[36]/opit_0_AQ_perm/CIN
+I: pin u_probe/u_normalize/truncated_r[36]/opit_0_AQ_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[36]/opit_0_AQ_perm/I0
+I: pin u_probe/u_normalize/truncated_r[36]/opit_0_AQ_perm/I1
+I: pin u_probe/u_normalize/truncated_r[36]/opit_0_AQ_perm/I2
+I: pin u_probe/u_normalize/truncated_r[36]/opit_0_AQ_perm/I3
+I: pin u_probe/u_normalize/truncated_r[36]/opit_0_AQ_perm/I4
+I: pin u_probe/u_normalize/truncated_r[37]/opit_0_L6Q_perm/L6Q
+I: pin u_probe/u_normalize/truncated_r[37]/opit_0_L6Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[37]/opit_0_L6Q_perm/I0
+I: pin u_probe/u_normalize/truncated_r[37]/opit_0_L6Q_perm/I1
+I: pin u_probe/u_normalize/truncated_r[37]/opit_0_L6Q_perm/I2
+I: pin u_probe/u_normalize/truncated_r[37]/opit_0_L6Q_perm/I3
+I: pin u_probe/u_normalize/truncated_r[37]/opit_0_L6Q_perm/I4
+I: pin u_probe/u_normalize/truncated_r[37]/opit_0_L6Q_perm/I5
+I: pin u_probe/u_normalize/truncated_r[38]/opit_0_AQ_perm/Q
+I: pin u_probe/u_normalize/truncated_r[38]/opit_0_AQ_perm/CIN
+I: pin u_probe/u_normalize/truncated_r[38]/opit_0_AQ_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[38]/opit_0_AQ_perm/I0
+I: pin u_probe/u_normalize/truncated_r[38]/opit_0_AQ_perm/I1
+I: pin u_probe/u_normalize/truncated_r[38]/opit_0_AQ_perm/I2
+I: pin u_probe/u_normalize/truncated_r[38]/opit_0_AQ_perm/I3
+I: pin u_probe/u_normalize/truncated_r[38]/opit_0_AQ_perm/I4
+I: pin u_probe/u_normalize/truncated_r[39]/opit_0_AQ_perm/Q
+I: pin u_probe/u_normalize/truncated_r[39]/opit_0_AQ_perm/CIN
+I: pin u_probe/u_normalize/truncated_r[39]/opit_0_AQ_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[39]/opit_0_AQ_perm/I0
+I: pin u_probe/u_normalize/truncated_r[39]/opit_0_AQ_perm/I1
+I: pin u_probe/u_normalize/truncated_r[39]/opit_0_AQ_perm/I2
+I: pin u_probe/u_normalize/truncated_r[39]/opit_0_AQ_perm/I3
+I: pin u_probe/u_normalize/truncated_r[39]/opit_0_AQ_perm/I4
+I: pin u_probe/u_normalize/truncated_r[40]/opit_0_L6Q_perm/L6Q
+I: pin u_probe/u_normalize/truncated_r[40]/opit_0_L6Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[40]/opit_0_L6Q_perm/I0
+I: pin u_probe/u_normalize/truncated_r[40]/opit_0_L6Q_perm/I1
+I: pin u_probe/u_normalize/truncated_r[40]/opit_0_L6Q_perm/I2
+I: pin u_probe/u_normalize/truncated_r[40]/opit_0_L6Q_perm/I3
+I: pin u_probe/u_normalize/truncated_r[40]/opit_0_L6Q_perm/I4
+I: pin u_probe/u_normalize/truncated_r[40]/opit_0_L6Q_perm/I5
+I: pin u_probe/u_normalize/truncated_r[41]/opit_0_L6Q_perm/L6Q
+I: pin u_probe/u_normalize/truncated_r[41]/opit_0_L6Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[41]/opit_0_L6Q_perm/I0
+I: pin u_probe/u_normalize/truncated_r[41]/opit_0_L6Q_perm/I1
+I: pin u_probe/u_normalize/truncated_r[41]/opit_0_L6Q_perm/I2
+I: pin u_probe/u_normalize/truncated_r[41]/opit_0_L6Q_perm/I3
+I: pin u_probe/u_normalize/truncated_r[41]/opit_0_L6Q_perm/I4
+I: pin u_probe/u_normalize/truncated_r[41]/opit_0_L6Q_perm/I5
+I: pin u_probe/u_normalize/truncated_r[42]/opit_0_L6Q_perm/L6Q
+I: pin u_probe/u_normalize/truncated_r[42]/opit_0_L6Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[42]/opit_0_L6Q_perm/I0
+I: pin u_probe/u_normalize/truncated_r[42]/opit_0_L6Q_perm/I1
+I: pin u_probe/u_normalize/truncated_r[42]/opit_0_L6Q_perm/I2
+I: pin u_probe/u_normalize/truncated_r[42]/opit_0_L6Q_perm/I3
+I: pin u_probe/u_normalize/truncated_r[42]/opit_0_L6Q_perm/I4
+I: pin u_probe/u_normalize/truncated_r[42]/opit_0_L6Q_perm/I5
+I: pin u_probe/u_normalize/truncated_r[43]/opit_0_L6Q_perm/L6Q
+I: pin u_probe/u_normalize/truncated_r[43]/opit_0_L6Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[43]/opit_0_L6Q_perm/I0
+I: pin u_probe/u_normalize/truncated_r[43]/opit_0_L6Q_perm/I1
+I: pin u_probe/u_normalize/truncated_r[43]/opit_0_L6Q_perm/I2
+I: pin u_probe/u_normalize/truncated_r[43]/opit_0_L6Q_perm/I3
+I: pin u_probe/u_normalize/truncated_r[43]/opit_0_L6Q_perm/I4
+I: pin u_probe/u_normalize/truncated_r[43]/opit_0_L6Q_perm/I5
+I: pin u_probe/u_normalize/truncated_r[44]/opit_0_L6Q_perm/L6Q
+I: pin u_probe/u_normalize/truncated_r[44]/opit_0_L6Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[44]/opit_0_L6Q_perm/I0
+I: pin u_probe/u_normalize/truncated_r[44]/opit_0_L6Q_perm/I1
+I: pin u_probe/u_normalize/truncated_r[44]/opit_0_L6Q_perm/I2
+I: pin u_probe/u_normalize/truncated_r[44]/opit_0_L6Q_perm/I3
+I: pin u_probe/u_normalize/truncated_r[44]/opit_0_L6Q_perm/I4
+I: pin u_probe/u_normalize/truncated_r[44]/opit_0_L6Q_perm/I5
+I: pin u_probe/u_normalize/truncated_r[44]/opit_0_L6Q_perm/RS
+I: pin u_probe/u_normalize/truncated_r[45]/opit_0_L6Q_perm/L6Q
+I: pin u_probe/u_normalize/truncated_r[45]/opit_0_L6Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[45]/opit_0_L6Q_perm/I0
+I: pin u_probe/u_normalize/truncated_r[45]/opit_0_L6Q_perm/I1
+I: pin u_probe/u_normalize/truncated_r[45]/opit_0_L6Q_perm/I2
+I: pin u_probe/u_normalize/truncated_r[45]/opit_0_L6Q_perm/I3
+I: pin u_probe/u_normalize/truncated_r[45]/opit_0_L6Q_perm/I4
+I: pin u_probe/u_normalize/truncated_r[45]/opit_0_L6Q_perm/I5
+I: pin u_probe/u_normalize/truncated_r[45]/opit_0_L6Q_perm/RS
+I: pin u_probe/u_normalize/truncated_r[46]/opit_0_L6Q_perm/L6Q
+I: pin u_probe/u_normalize/truncated_r[46]/opit_0_L6Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[46]/opit_0_L6Q_perm/I0
+I: pin u_probe/u_normalize/truncated_r[46]/opit_0_L6Q_perm/I1
+I: pin u_probe/u_normalize/truncated_r[46]/opit_0_L6Q_perm/I2
+I: pin u_probe/u_normalize/truncated_r[46]/opit_0_L6Q_perm/I3
+I: pin u_probe/u_normalize/truncated_r[46]/opit_0_L6Q_perm/I4
+I: pin u_probe/u_normalize/truncated_r[46]/opit_0_L6Q_perm/I5
+I: pin u_probe/u_normalize/truncated_r[46]/opit_0_L6Q_perm/RS
+I: pin u_probe/u_normalize/truncated_r[47]/opit_0_L6Q_perm/L6Q
+I: pin u_probe/u_normalize/truncated_r[47]/opit_0_L6Q_perm/CLK
+I: pin u_probe/u_normalize/truncated_r[47]/opit_0_L6Q_perm/I0
+I: pin u_probe/u_normalize/truncated_r[47]/opit_0_L6Q_perm/I1
+I: pin u_probe/u_normalize/truncated_r[47]/opit_0_L6Q_perm/I2
+I: pin u_probe/u_normalize/truncated_r[47]/opit_0_L6Q_perm/I3
+I: pin u_probe/u_normalize/truncated_r[47]/opit_0_L6Q_perm/I4
+I: pin u_probe/u_normalize/truncated_r[47]/opit_0_L6Q_perm/I5
+I: pin u_probe/u_normalize/truncated_r[47]/opit_0_L6Q_perm/RS
+Constructing timing graph ...
+Timing graph has been constructed successfully
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[0]/opit_0_AQQ_perm/COUT' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[0]/opit_0_AQQ_perm/L6QQ' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[0]/opit_0_AQQ_perm/CLK' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[1]/opit_0_AQQ_perm/COUT' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[1]/opit_0_AQQ_perm/L6QQ' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[1]/opit_0_AQQ_perm/CIN' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[1]/opit_0_AQQ_perm/CLK' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[2]/opit_0_AQQ_perm/COUT' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[2]/opit_0_AQQ_perm/L6QQ' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[2]/opit_0_AQQ_perm/CIN' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[2]/opit_0_AQQ_perm/CLK' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[3]/opit_0_AQQ_perm/COUT' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[3]/opit_0_AQQ_perm/L6QQ' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[3]/opit_0_AQQ_perm/CIN' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[4]/opit_0_AQQ_perm/COUT' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[4]/opit_0_AQQ_perm/L6QQ' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[4]/opit_0_AQQ_perm/CLK' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[5]/opit_0_AQQ_perm/COUT' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[5]/opit_0_AQQ_perm/L6QQ' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[5]/opit_0_AQQ_perm/CIN' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[5]/opit_0_AQQ_perm/CLK' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[6]/opit_0_AQQ_perm/COUT' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[6]/opit_0_AQQ_perm/L6QQ' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[6]/opit_0_AQQ_perm/CIN' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[6]/opit_0_AQQ_perm/CLK' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[7]/opit_0_AQQ_perm/COUT' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[7]/opit_0_AQQ_perm/L6QQ' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[7]/opit_0_AQQ_perm/CIN' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[8]/opit_0_AQQ_perm/COUT' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[8]/opit_0_AQQ_perm/L6QQ' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[8]/opit_0_AQQ_perm/CLK' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[9]/opit_0_AQQ_perm/L6QQ' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[9]/opit_0_AQQ_perm/CIN' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_exponent_r[9]/opit_0_AQQ_perm/I5' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/shifted_zero_r/opit_0_L6QQ_perm/L6QQ' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[0]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[1]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[2]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[3]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[4]/opit_0_AQ_perm/Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[4]/opit_0_AQ_perm/CIN' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[5]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[6]/opit_0_AQ_perm/Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[6]/opit_0_AQ_perm/CIN' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[7]/opit_0_AQ_perm/Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[7]/opit_0_AQ_perm/CIN' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[8]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[9]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[10]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[11]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[12]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[13]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[14]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[15]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[16]/opit_0_L7Q_perm/L7Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[17]/opit_0_L7Q_perm/L7Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[18]/opit_0_L7Q_perm/L7Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[19]/opit_0_L7Q_perm/L7Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[20]/opit_0_L7Q_perm/L7Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[21]/opit_0_L7Q_perm/L7Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[22]/opit_0_L7Q_perm/L7Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[23]/opit_0_L7Q_perm/L7Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[24]/opit_0_L7Q_perm/L7Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[25]/opit_0_L7Q_perm/L7Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[26]/opit_0_L7Q_perm/L7Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[27]/opit_0_L7Q_perm/L7Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[28]/opit_0_L7Q_perm/L7Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[29]/opit_0_L7Q_perm/L7Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[30]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[31]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[32]/opit_0_L7Q_perm/L7Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[33]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[34]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[35]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[36]/opit_0_AQ_perm/Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[36]/opit_0_AQ_perm/CIN' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[37]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[38]/opit_0_AQ_perm/Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[38]/opit_0_AQ_perm/CIN' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[39]/opit_0_AQ_perm/Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[39]/opit_0_AQ_perm/CIN' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[40]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[41]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[42]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[43]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[44]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[45]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[46]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+C: STA-3006: Object 'u_probe/u_normalize/truncated_r[47]/opit_0_L6Q_perm/L6Q' is not a valid endpoint.
+W: Timing-4087: Port 'obs_o' is not constrained, it is treated as combinational output.
+W: Timing-4086: Port 'rst_n_i' is not constrained, it is treated as combinational input.
+W: Timing-4086: Port 'stim_i' is not constrained, it is treated as combinational input.
+Report timing is finished successfully.
+Action report_timing: Real time elapsed is 0h:0m:18s
+Action report_timing: CPU time elapsed is 0h:0m:4s
+Action report_timing: Process CPU time elapsed is 0h:0m:4s
+Current time: Sun Nov 29 10:15:12 2026
+Action report_timing: Peak memory pool usage is 1,395 MB
+W: open run.log failed.
+Action from report_timing to report_timing: Total Real Time elapsed is 0h:0m:18s
+Action from report_timing to report_timing: Total CPU time elapsed is 0h:0m:4s
+Action from report_timing to report_timing: Total Process CPU Time elapsed is 0h:0m:4s
+Process "Report Timing" done.
+Executing : report_timing -input_db_file input-pnr.adf -nworst 1 -force_to_run -to {u_probe/u_normalize/truncated_r*/*/* u_probe/u_normalize/shifted_*/*/*} -max_path 20 successfully.
