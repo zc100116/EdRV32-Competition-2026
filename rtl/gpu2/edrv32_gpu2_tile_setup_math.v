@@ -1626,17 +1626,43 @@ module edrv32_gpu2_tile_setup_math (
                 assign even_operation_w[bit_index] = |even_bits_w;
                 assign odd_operation_w[bit_index] = |odd_bits_w;
             end
-            for (bit_index = 0; bit_index < 92; bit_index = bit_index+1) begin : g_data
-                wire [12:0] even_bits_w;
-                wire [12:0] odd_bits_w;
-                for (port = 0; port < 13; port = port+1) begin : g_port
-                    assign even_bits_w[port] = even_select_w[port] &&
-                        result_data_w[port][bit_index];
-                    assign odd_bits_w[port] = odd_select_w[port] && result_data_w[port][bit_index];
-                end
-                assign even_data_w[bit_index] = |even_bits_w;
-                assign odd_data_w[bit_index] = |odd_bits_w;
+            wire [91:0] even_terms_w [0:12];
+            wire [91:0] odd_terms_w [0:12];
+            wire [91:0] even_pairs_w [0:6];
+            wire [91:0] odd_pairs_w [0:6];
+            wire [91:0] even_groups_w [0:3];
+            wire [91:0] odd_groups_w [0:3];
+            wire [91:0] even_tops_w [0:1];
+            wire [91:0] odd_tops_w [0:1];
+            // Whole-word source masks feed a balanced thirteen-way OR tree.
+            for (port = 0; port < 13; port = port+1) begin : g_data_term
+                assign even_terms_w[port] = {92{even_select_w[port]}} & result_data_w[port];
+                assign odd_terms_w[port] = {92{odd_select_w[port]}} & result_data_w[port];
             end
+            for (bit_index = 0; bit_index < 6; bit_index = bit_index+1) begin : g_data_pair
+                assign even_pairs_w[bit_index] = even_terms_w[bit_index*2] |
+                    even_terms_w[bit_index*2+1];
+                assign odd_pairs_w[bit_index] = odd_terms_w[bit_index*2] |
+                    odd_terms_w[bit_index*2+1];
+            end
+            assign even_pairs_w[6] = even_terms_w[12];
+            assign odd_pairs_w[6] = odd_terms_w[12];
+            for (bit_index = 0; bit_index < 3; bit_index = bit_index+1) begin : g_data_group
+                assign even_groups_w[bit_index] = even_pairs_w[bit_index*2] |
+                    even_pairs_w[bit_index*2+1];
+                assign odd_groups_w[bit_index] = odd_pairs_w[bit_index*2] |
+                    odd_pairs_w[bit_index*2+1];
+            end
+            assign even_groups_w[3] = even_pairs_w[6];
+            assign odd_groups_w[3] = odd_pairs_w[6];
+            for (bit_index = 0; bit_index < 2; bit_index = bit_index+1) begin : g_data_top
+                assign even_tops_w[bit_index] = even_groups_w[bit_index*2] |
+                    even_groups_w[bit_index*2+1];
+                assign odd_tops_w[bit_index] = odd_groups_w[bit_index*2] |
+                    odd_groups_w[bit_index*2+1];
+            end
+            assign even_data_w = even_tops_w[0] | even_tops_w[1];
+            assign odd_data_w = odd_tops_w[0] | odd_tops_w[1];
             assign write_address_w[slot*8 +: 4] = even_address_w;
             assign write_address_w[slot*8+4 +: 4] = odd_address_w;
             assign write_data_w[slot*184 +: 92] = even_data_w;
