@@ -41,3 +41,4 @@
 ../gpu2/edrv32_gpu2_tile_texel_address.v
 ../gpu2/edrv32_gpu2_tile_texture_address.v
 ../gpu2/edrv32_gpu2_tile_mip_mix.v
+../gpu2/edrv32_gpu2_tile_cache_index.v
