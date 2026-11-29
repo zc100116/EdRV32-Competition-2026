@@ -10,7 +10,7 @@ ASYNC_LOAD_RESULT_EDGES = 2
 
 
 class AsyncWritePort:
-    """Backend 7.1: oldest local result wins; register, CQ capture, retire."""
+    """Backend 7.1: oldest result wins; async register and CQ share an edge."""
 
     def __init__(self):
         self.pending = []
@@ -29,13 +29,13 @@ class AsyncWritePort:
         record, _, entry = winner
         self.last_grant = tick
         record.async_tick = tick
-        record.completion_tick = tick + 1
-        entry[1] = tick + 2
+        record.completion_tick = tick
+        entry[1] = tick + 1
         if record.instruction.kind in {'load', 'store'}:
             # Preserve the LSU response convention: R is its registered result,
             # followed by the local waiting operand capture and execution R+2.
-            record.response_tick = tick + 1
-            record.lsu_ready = tick + 1 + (
+            record.response_tick = tick
+            record.lsu_ready = tick + (
                 ASYNC_LOAD_RESULT_EDGES if record.instruction.kind == 'load' else 0)
 
     def cancel_after(self, record):
@@ -191,8 +191,8 @@ class MemorySystem:
         # next edge; waiting operand capture must not delay an independent retire.
         entry[1] = response + 1
         if asynchronous and record.completion_entry is not None:
-            # The LSU's existing response includes its result-register edge.
-            self.async_port.submit(record, response - 1, entry)
+            # R is the shared asynchronous-register / CQ-done capture edge.
+            self.async_port.submit(record, response, entry)
             record.response_tick = None
             record.lsu_ready = float('inf')
 

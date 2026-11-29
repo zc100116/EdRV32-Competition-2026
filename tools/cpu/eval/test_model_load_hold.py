@@ -26,8 +26,8 @@ class ObservedMemory(MemorySystem):
 
 
 class Directed(unittest.TestCase):
-    def test_div_special_registered_completion(self):
-        # W2-GAP shortest DIV PC; E0, local, async, CQ, retire = ID+1/3/4/5/6.
+    def test_div_special_and_k0_registered_completion(self):
+        # W2-GAP PC: normal k=0 is L=3, ID->CQ/retire=5/6; special L=2 is 4/5.
         pc = 0x80001e44
         retired = []
         original = CompletionWindow.edge
@@ -37,20 +37,20 @@ class Directed(unittest.TestCase):
             retired.extend((tick, r) for r in rows if r.instruction.pc == pc)
             return rows
 
-        for width in (1, 2):
+        for width, latency in ((1, 2), (2, 2), (1, 3), (2, 3)):
             retired.clear()
             body = [instruction(p) for p in range(pc - 32, pc, 4)] + [
                 instruction(pc, 'div', 4), instruction(pc + 4, sources=(4,))]
             with patch.object(CompletionWindow, 'edge', edge):
                 result = run(body, 'V3s', memory_system=MemorySystem(), issue_width=width,
-                    division_cycles={8: 1}, completion_addresses=[0] * 11,
+                    division_cycles={8: latency - 1}, completion_addresses=[0] * 11,
                     perfect_frontend=True, perfect_prediction=True)
             self.assertGreater(result['hpm10'], 0)
             tick, record = retired[0]
             self.assertEqual(record.execution_tick, record.issue_tick + 1)
-            self.assertEqual(record.async_tick, record.issue_tick + 4)
-            self.assertEqual(record.completion_tick, record.issue_tick + 5)
-            self.assertEqual(tick, record.issue_tick + 6)
+            self.assertEqual(record.async_tick, record.issue_tick + latency + 2)
+            self.assertEqual(record.completion_tick, record.async_tick)
+            self.assertEqual(tick, record.issue_tick + latency + 3)
 
     def test_div_credit_and_ii(self):
         from memory_system import AsyncWritePort
@@ -67,8 +67,8 @@ class Directed(unittest.TestCase):
             self.assertIs(divider.result, record)
             self.assertIsNone(record.async_tick)
             port.edge(latency + 1)
-            self.assertEqual(record.completion_tick, latency + 2)
-            self.assertEqual(record.completion_entry[1], latency + 3)
+            self.assertEqual(record.completion_tick, latency + 1)
+            self.assertEqual(record.completion_entry[1], latency + 2)
 
     def test_async_age_arbitration(self):
         from memory_system import AsyncWritePort
