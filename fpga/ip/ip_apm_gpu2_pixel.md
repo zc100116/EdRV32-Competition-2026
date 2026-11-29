@@ -38,7 +38,7 @@ SIM_MODE 行为模型同样为三沿有符号完整积；不把 APM 内部寄存
 
 | 算术 | 每 lane APM | 两 lane APM | 单元延迟 |
 |---|---:|---:|---:|
-| env/COMBINE | 4 | 8 | 9 沿 |
+| env/COMBINE | 4 | 8 | 10 沿（卡116第四轮输入） |
 | fog RGB | 3 | 6 | 与 coverage 合计 5 沿 |
 | coverage alpha | 1 | 2 | 同上 |
 | BlendFunc | 8 | 16 | 9 沿（卡 116 后因子选择提前寄存） |
@@ -49,12 +49,17 @@ SIM_MODE 行为模型同样为三沿有符号完整积；不把 APM 内部寄存
 blend alpha 的两乘积（每 lane 2 APM）；实际 APM 数按 PDS 报告。协调者确认完整功能分配上限32；
 默认格式卡116第二轮实测28，在额度内。
 
-env 的参数选择与九沿算术拆为 `pix_env_args` / `pix_env_math`，原 `pix_env` 是单 lane 包装。
-双阶段反馈在原 metadata 捕获沿提前形成三个 UNORM8 参数，捕获192位参数替代128位
-PRIMARY/TEX1（增加64个数据FF）；每个通道三个选择FF（共24个）控制参数字节的末级选择。
-每个选择FF驱动8个数据位，arg0另驱动8个预译码运算选择位；三路decode叶各驱动8个选择FF。
-两级保留的三输入分组保证 metadata RAM 数据→捕获不穿过格式/模式译码。
-不加采样沿、不改变II；原有metadata存储容量、APM数和tile DRM数不变。
+env 拆为 `pix_env_config`（状态预译码）、`pix_env_pick`（三参数字节选择）和
+`pix_env_math`（十沿算术）；`pix_env_args` / `pix_env` 保留单 lane 单元测试接口。
+每个 lane/通道保留独立的状态 profile 寄存器和操作数字节选择控制，消除跨lane选择链。
+回到每lane一份参数选择网络，metadata 捕获原始 PRIMARY/TEX1，删除第三轮重复的
+first/feedback 参数选择网络和为其保留的三路部分结果；源选择用紧凑的寄存选择码。
+第三轮+358 LUT中，color +325、RTL未改的RMW映射 +32、其余+1；两路参数选择合计692 LUT
+（lane0 first/feedback=211/176，lane1=161/144），属于扩张的主要结构，本次回到单路。
+乘法输入的差值、乘数、base 先寄存，再进原生APM；env从9沿增为10沿，II1保持。
+状态变化时 owner 在 quiet 边界发 `state_update_i`，首片元最多反压1拍完成预译码；
+探针原有 STATE→PREPARE 间隔吸收这一拍。32个在途信用足够，未增加信用数或RAM容量。
+该次改动目标为进APM前≤4级、LUT不高于第二轮4247，最终由第四轮PDS确认。
 
 ## 观察边界和报告
 
@@ -71,7 +76,7 @@ u_env/u_fog/u_blend/u_tests/u_logic；顶层另含激励、状态 epoch 控制�
 
 验证入口 `python3 verif/unit/gpu2_pix_path/run.py`：四种物理布局、九种运行时格式组合，
 对 Python env/pixel 模型逐值检查 C/D/S，包括状态 drain、同字冒险、单 lane、掩码和 ABORT。
-512 对不同地址的实测：单纹理/无纹理 2 pixel/拍、首次接收到写回 28 拍；
-双纹理共享 env 池，512 对写回跨度 1022 拍、首次 38 拍。
+512 对不同地址的实测：单纹理/无纹理 2 pixel/拍、首次接收到写回 29 拍；
+双纹理共享 env 池，512 对写回跨度 1018 拍、首次 40 拍。
 `python3 verif/unit/gpu2_pix_env/check_loops.py` 对完整探针及实际 SIM_MODE RAM/APM 行为
 展开后检查组合 SCC；厂商 constant-probe 告警是否仍出现，由本轮原生 PDS 报告确认。

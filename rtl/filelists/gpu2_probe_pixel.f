@@ -7,6 +7,8 @@
 ../gpu2/edrv32_gpu2_pix_stencil.v
 ../gpu2/edrv32_gpu2_pix_logic.v
 ../gpu2/edrv32_gpu2_pix_tests.v
+../gpu2/edrv32_gpu2_pix_env_config.v
+../gpu2/edrv32_gpu2_pix_env_pick.v
 ../gpu2/edrv32_gpu2_pix_env_args.v
 ../gpu2/edrv32_gpu2_pix_env_math.v
 ../gpu2/edrv32_gpu2_pix_env.v

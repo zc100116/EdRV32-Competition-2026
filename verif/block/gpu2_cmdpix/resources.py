@@ -10,15 +10,17 @@ OUT.mkdir(parents=True, exist_ok=True)
 TECH = ('edrv32_apm_gpu2_setup_head', 'edrv32_ram_gpu2_queue',
         'edrv32_ram_gpu2_pixel32', 'edrv32_ram_gpu2_tile18')
 NAMES = ('pix_compare', 'pix_stencil', 'pix_logic', 'pix_tests', 'pix_env_args',
-         'pix_env_math', 'pix_env', 'pix_fog', 'pix_blend', 'pix_buffer', 'pix_rmw',
+         'pix_env_config', 'pix_env_pick', 'pix_env_math', 'pix_env', 'pix_fog', 'pix_blend', 'pix_buffer', 'pix_rmw',
          'pix_color', 'pix_path', 'cmd_regs', 'cmd_control', 'bus_arb')
 LIB = ' '.join('rtl/tech/' + n + '.v' for n in TECH)
-RTL = ' '.join('rtl/gpu2/edrv32_gpu2_' + n + '.v' for n in NAMES)
+PIXEL_RTL = ' '.join('rtl/gpu2/edrv32_gpu2_' + n + '.v'
+                     for n in NAMES if n.startswith('pix_'))
 results = []
 for name in NAMES:
     top = 'edrv32_gpu2_' + name
+    rtl = PIXEL_RTL if name.startswith('pix_') else f'rtl/gpu2/{top}.v'
     script = (f'read_verilog -lib -D SIM_MODE -Irtl/include {LIB}; '
-              f'read_verilog {RTL}; synth -top {top} -flatten -noabc; '
+              f'read_verilog {rtl}; synth -top {top} -flatten -noabc; '
               f'abc -lut 6; stat; write_json {OUT}/{name}.json')
     with (OUT / (name + '.log')).open('w') as log:
         subprocess.run(['yosys', '-p', script], cwd=ROOT, stdout=log,

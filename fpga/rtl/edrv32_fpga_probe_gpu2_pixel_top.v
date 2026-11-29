@@ -252,6 +252,7 @@ module edrv32_fpga_probe_gpu2_pixel_top #(
     ) u_path (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
+        .state_update_i(state_r == S_STATE),
         .stop_i(1'b0),
         .valid_i(valid_w),
         .ready_o(ready_w),

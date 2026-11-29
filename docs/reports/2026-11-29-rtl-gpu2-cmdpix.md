@@ -4,13 +4,13 @@
 - 依据：gpu-v2-spec 的像素/目标格式条款、冻结包接口 4.1–4.7、gpu2_common。
 - 算术：`8e10e46ad`；env 单写点 `687149b0a`；blend 输入寄存 `2baca224c`。
 - 回归文件列表修正 `68bc6fa70`；tile/RMW `d8210e462`；完整像素路径 `9ae7acc4b`。
-- 完整 PDS 探针 `778724c47`；`63d8937e8` 将 env 参数选择提前到已有 metadata 捕获沿，不加采样拍。
+- 完整 PDS 探针 `778724c47`；`63d8937e8` 为第三轮输入；本次按协调者允许将env加1拍、注册状态选择。
 
 ## 已实现结构与包内接口
 
 | 单元 | 数据与控制 | 结构 |
 |---|---|---|
-| pix_env | 单 lane RGBA8、enable/base/mode/constant/combine、valid | 4 APM、9 沿、II1 |
+| pix_env | 单 lane RGBA8、enable/base/mode/constant/combine、valid | 4 APM、10 沿、II1 |
 | pix_fog | RGBA8、Q12 f、fog RGB、coverage、valid | 3 fog+1 coverage APM、5 沿、II1 |
 | pix_blend | RGBA8 source、native destination、两个因子、格式、valid | 完整两积和；因子/操作数先寄存；9 沿、II1 |
 | pix_tests/logic | alpha/depth/stencil 状态与旧值、native C | 8 比较函数、6 模板操作、16 logic、mask |
@@ -24,8 +24,8 @@
 
 - pair 地址为 `{y[5:0],x[5:1]}`；无效 lane 的 C/D/S 保留，重复同字等待最后 RAM 写沿。
 - 前端 env/header/result 分组独立读 RAM，共10份32×32，无完整 metadata 读副本。
-- env_args/math 拆分：捕获192位反馈参数代替128位 PRIMARY/TEX1，增加64数据FF；24个分散选择FF。
-- 运算状态预译码为通道 one-hot；参数字节三输入分组保留两级数据选择；原有吞吐/延迟不变。
+- env_config/pick/math 分离：每lane/通道注册状态profile；恢复原始PRIMARY/TEX1捕获及单份参数选择。
+- x/y/base先寄存再进APM，env9→10沿，II1不变；state_update后首片元最多反压1拍，探针PREPARE吸收。
 - env/fog 的 ABORT flush 清 valid；数据、RAM 和算术寄存器不复位。
 - C/D=16/16、16/24、32/16、32/24 分别使用5/6/7/8个 tile DRM 列。
 - 32信用为片元在途存储；4项像素命令token独立保存列表/槽/类型，帧payload在槽内保持不变。
@@ -40,13 +40,13 @@
 - `python3 verif/unit/gpu2_pix_env/run.py env`：10432项 env/COMBINE PASS。
 - 同一 runner 的 `fog`/`blend`/`ops`：3584/9728/24576项 PASS，覆盖全部合法因子/函数。
 - `python3 verif/unit/gpu2_pix_rmw/run.py`：四种物理构建、九种运行时组合，检查13824对 C/D/S。
-- `python3 verif/unit/gpu2_pix_path/run.py`：本次四构建/九运行时组合，98595条记录、30528对 C/D/S PASS。
+- `python3 verif/unit/gpu2_pix_path/run.py`：第四轮输入四构建/九运行时组合，98595条记录、30528对 C/D/S PASS。
 - 完整路径覆盖双 env PRIMARY/PREVIOUS、单 lane、同字连写、mask、ABORT 后重启及地址2047。
 - 512对不同地址且双槽有效：RMW 写回跨度512拍，2 pixel/拍，首次输入到写回12拍。
-- 完整路径单纹理/无纹理：跨度512拍，2 pixel/拍，首次28拍。
-- 双纹理共享池：跨度1022拍，1024/1022=1.001957 pixel/拍，首次38拍。
+- 完整路径单纹理/无纹理：跨度512拍，2 pixel/拍，首次29拍。
+- 双纹理共享池：跨度1018拍，1024/1018=1.005894 pixel/拍，首次40拍（有限窗口）。
 - 吞吐来自 RTL 事件计数；目标 DDR load/store 和 G/T 采样服务时间尚未包含。
-- 原始日志：`build/grp/rmw_regression.log`、`env_onehot.log`、`path_onehot.log`。
+- 原始日志：`build/grp/rmw_regression.log`、`env_round4.log`、`path_round4.log`。
 - `python3 verif/unit/gpu2_pix_env/check_loops.py`：完整探针含 RAM/APM 行为，check 0问题、SCC=0。
 
 ## 资源、时序与分配额
@@ -60,9 +60,9 @@
 | blend（输入寄存前） | 1235/500/8/0 | 12 |
 | tests / logic | 189/0/0/0；64/0/0/0 | 10 / 2 |
 
-- 当前 LUT6 全单元代理：`python3 verif/block/gpu2_cmdpix/resources.py`，原始`build/grp/resources_final.log`。
-- control/regs/bus：373/1251/1007 LUT6、581/784/1352 FF，裸最差6/8/3级；PDS额度650/1000/2800 LUT。
-- path默认：5467 LUT6/3373 FF/28 APM/5 DRM，裸10级、RAM→捕获2级；color反馈裸6级。
+- 当前 LUT6 全单元代理：`python3 verif/block/gpu2_cmdpix/resources.py`，原始`build/grp/resources_round4_final.log`。
+- control/regs/bus 的逐单元参考值见上述脚本；PDS分配额650/1000/2800 LUT，实际结果尚未取得。
+- 第四轮输入path默认：5020 LUT6/3895 FF/28 APM/5 DRM；APM输入裸≤4级，env自身0级；跨lane选择路径0。
 - 裸代理包含进位链映射；旧两 lane 合计7162 LUT4，不等同 PDS 普通 LUT 级数。
 - 卡116旧算术探针：4329 LUT/3559 FF/32 APM/0 DRM（含激励/观察），WNS−0.707ns@220MHz，估算190.4MHz。
 - 旧最差 blend 因子→APM 路径已按 `2baca224c` 增加一级寄存；本次未改变 blend。
@@ -70,11 +70,11 @@
 - 卡116第二轮：3679ca1bb，4247 LUT/4246 FF/28 APM/5 DRM，WNS−1.053ns@220，估算178.6MHz。
 - 扣激励约4081 LUT/3301 FF；28=env8+fog/coverage8+565 blend12，已批准32上限内，不以LUT替代。
 - lane0/1 env 的1333/924 LUT包含跨lane合并的公共状态/常量；最差路径原文直接跨两lane节点。
-- 第二轮 feedback 扇出323、最差6–9级；本次提前选择/复制控制后需第三轮PDS核对普通LUT≤4及额度。
+- 第三轮4605 LUT(+358)/4382 FF、158.1MHz：color+325、未改RTL的RMW映射+32、其余+1；双路参数选择692 LUT，本次回单路。
 - 窄目标可剪去未存储的 blend alpha 乘积；32 APM 为完整 RGBA8 功能上限，实际按 PDS。
 
 ## 尚未完成
 
 - 命令/寄存器/仲裁与实际像素后端的集成、tile/clear/load/store和包级模型驱动的完整字节比较。
 - gpu2_cmdpix/gpu2_top、两份正式 GPU 文件列表、G/T 行为替身包级比较、整 GPU 纹理三角形冒烟。
-- 完整通路第三轮PDS校准及最终全包资源；裸LUT代理含进位链，不据此宣告实际硬额度达标。
+- 第四轮PDS核对普通LUT≤4、总LUT≤第二轮4247与频率；最终全包资源尚未取得。
