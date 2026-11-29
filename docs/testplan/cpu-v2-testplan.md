@@ -39,7 +39,7 @@
 | CV07 U/B | 5.4、5.5 | 两种配置gshare4096、BTB128（字索引奇偶bank）/RAS8；初值、索引冲突、call/return溢出；RAS恢复只写回栈顶、指针和计数（计数为0、满栈、恢复指令只pop、只push、先pop后push、恢复与F1动作同拍、较深项被改后不恢复），重定向到slot1时不重放slot0动作，F2纠正仍应用保留的前缀动作；gshare当拍训练不旁路，没有待写项冲突时t+1末写表、从t+2的查询起可见，已寄存的待写项仍旁路；两种配置TAGE固定4×512全部表/项/历史4/12/32/96、provider/alternate、冷BTB过滤、分配；TAGE训练时序（t+1读、t+2捕获、t+3更新，t+3查询起可见，t+2查询看不到）、连续同址训练的当拍与上一拍旁路、查询对当拍更新的旁路、双发射Q为空/有效时MEM与EX单独或同时到达（含EX表写入丢弃而历史照常推进）、单发射每拍一个EX训练事件连续到达、取消；gshare/BTB待写旁路与碰撞 | 可控分支流、随机PC/方向 | 独立预测状态模型逐查询/训练检查 | smoke/full |
 | CV08 U/B | 5.5、5.2 | 两种配置IB8+4物理在途预留；单发射64位8B对齐、组内两字分别查BTB/TAGE选最老taken；双发射双bank任意字起点、跨行一/双miss、第二字错误、最老taken、F2纠正暴露/取消call，IB满/空/在途信用 | 定向行尾、随机后端反压 | 指令序列/PC/RAS/owner记分板 | smoke/full |
 | CV09 U/B | 5.1、5.6 | 无全局停顿、长DIV/FP或D$miss时无关项推进；队列满、两bank完成冲突含无rd PC、双退休、头阻塞、tag环回 | 人为同时完成、长短混合随机 | 每项一次完成/提交、顺序/容量/副作用检查 | smoke/full |
-| CV10 U/B/S | 4.1、4.2、6.1–6.3 | 全CSR/复位/WARL/RO/不存在、计数器写冲突、单发射固定2个HPM（3–4）/双发射8个（3–10），单发射未实现HPM地址非法、异常双槽年龄、嵌套陷阱、MRET/WFI、中断三源/屏蔽/vectored | CSR程序、定向irq、随机异常插入 | Spike、CSR镜像、mepc/mcause/mtval精确检查 | smoke/full |
+| CV10 U/B/S | 4.1、4.2、6.1–6.3 | 全CSR/复位/WARL/RO/不存在、计数器写冲突、两种配置固定8个HPM（3–10）、异常双槽年龄、嵌套陷阱、MRET/WFI、中断三源/屏蔽/vectored | CSR程序、定向irq、随机异常插入 | Spike、CSR镜像、mepc/mcause/mtval精确检查 | smoke/full |
 | CV11 U/B | 3.1、3.3、5.5、6.4 | cache两路/512组/行边界、替换、元数据初始化、hit吞吐、clean/dirty miss、写分配、逐字节store合并、PMA和取消 | AXI背压/错误注入、定向/随机存取 | 字节内存模型、事务检查、错误地址与行有效 | smoke/full |
 | CV12 U/B/S | 4.3、5.5、6.4 | 全APB寄存器、RW1C新错误优先、BUSY写、范围0/非对齐/跨组/超容量、全clean/FENCE/FENCE.I、在途填充失效、设备轮询 | 软件维护、自修改代码、DMA往返 | 数据可见性、握手/BUSY、PLIC6、软件结果 | smoke/full |
 | CV13 B/S | 1.3、3.2、4.2、5.6、6.3 | FP管线0、程序槽可互换/两写域、整数转换冲突、CSR/flags排序、双beat及取消；F/D全部架构交叉 | fpu-testplan联合程序、随机混合 | Spike FP退休、TestFloat结果、内存副作用 | smoke/full |
