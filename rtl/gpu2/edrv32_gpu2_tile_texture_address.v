@@ -3,7 +3,9 @@
 // Description: Two exact Q8 axes and a 64-byte-block address stage, six edges, II1.
 //              A cycle-addressed RAM aligns variable mip bases without 128 delay FFs.
 // Clock domain: clk_gpu.
-module edrv32_gpu2_tile_texture_address (
+module edrv32_gpu2_tile_texture_address #(
+    parameter MAX_TEXTURE_SIZE = 256
+) (
     // Clock and reset.
     input wire clk_i,
     input wire rst_n_i,
@@ -28,6 +30,7 @@ module edrv32_gpu2_tile_texture_address (
     output wire [2:0] format_o,
     output wire linear_o
 );
+    localparam COORDINATE_BITS = $clog2(MAX_TEXTURE_SIZE);
     wire axis_valid_w;
     wire unused_axis_valid_w;
     wire [15:0] x0_w;
@@ -94,10 +97,10 @@ module edrv32_gpu2_tile_texture_address (
         .level_base_i(delayed_base_w),
         .level_log_width_i(metadata_w[3:0]),
         .format_i(metadata_w[6:4]),
-        .x0_i(x0_w),
-        .x1_i(x1_w),
-        .y0_i(y0_w),
-        .y1_i(y1_w),
+        .x0_i({{(16-COORDINATE_BITS){1'b0}},x0_w[COORDINATE_BITS-1:0]}),
+        .x1_i({{(16-COORDINATE_BITS){1'b0}},x1_w[COORDINATE_BITS-1:0]}),
+        .y0_i({{(16-COORDINATE_BITS){1'b0}},y0_w[COORDINATE_BITS-1:0]}),
+        .y1_i({{(16-COORDINATE_BITS){1'b0}},y1_w[COORDINATE_BITS-1:0]}),
         .valid_o(valid_o),
         .addresses_o(addresses_o)
     );
@@ -113,4 +116,7 @@ module edrv32_gpu2_tile_texture_address (
     assign fraction_t_o = fractions_r[1][15:8];
     assign format_o = format_r[1][2:0];
     assign linear_o = format_r[1][3];
+    wire unused_w;
+    assign unused_w = ^x0_w[15:COORDINATE_BITS] ^ ^x1_w[15:COORDINATE_BITS] ^
+        ^y0_w[15:COORDINATE_BITS] ^ ^y1_w[15:COORDINATE_BITS];
 endmodule

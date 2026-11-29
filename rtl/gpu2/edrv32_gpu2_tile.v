@@ -3,7 +3,10 @@
 // Description: Ordered tile/list consumption, source48 triangle setup and two-lane fragments.
 //              State/clear/invalidation barriers and both native read ports terminate here.
 // Clock domain: clk_gpu.
-module edrv32_gpu2_tile (
+module edrv32_gpu2_tile #(
+    parameter MAX_TEXTURE_SIZE = 256,
+    parameter TEXTURE_CACHE_KIB = 64
+) (
     input wire clk_i,
     input wire rst_n_i,
     input wire tjob_valid_i,
@@ -422,7 +425,10 @@ module edrv32_gpu2_tile (
         .busy_o(setup_busy_w),
         .gpu_stop_i(gpu_stop_i)
     );
-    edrv32_gpu2_tile_draw u_draw (
+    edrv32_gpu2_tile_draw #(
+        .MAX_TEXTURE_SIZE(MAX_TEXTURE_SIZE),
+        .TEXTURE_CACHE_KIB(TEXTURE_CACHE_KIB)
+    ) u_draw (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
         .head_valid_i(head_valid_w),

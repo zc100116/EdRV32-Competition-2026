@@ -3,7 +3,10 @@
 // Description: Source-plane relocation, exact raster pairs and ordered quantized/texture fields.
 //              Both texture units visit every helper quad before covered fragments retire.
 // Clock domain: clk_gpu.
-module edrv32_gpu2_tile_draw (
+module edrv32_gpu2_tile_draw #(
+    parameter MAX_TEXTURE_SIZE = 256,
+    parameter TEXTURE_CACHE_KIB = 64
+) (
     input wire clk_i,
     input wire rst_n_i,
     input wire head_valid_i,
@@ -483,7 +486,10 @@ module edrv32_gpu2_tile_draw (
         .gpu_stop_i(gpu_stop_i),
         .idle_o(perspective_idle_w)
     );
-    edrv32_gpu2_tile_sampler u_sampler (
+    edrv32_gpu2_tile_sampler #(
+        .MAX_TEXTURE_SIZE(MAX_TEXTURE_SIZE),
+        .TEXTURE_CACHE_KIB(TEXTURE_CACHE_KIB)
+    ) u_sampler (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
         .config_valid_i(state_valid_i),

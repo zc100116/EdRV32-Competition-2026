@@ -3,7 +3,10 @@
 // Description: Separate plan/address/cache credits cover native memory and arithmetic latency.
 //              Two address/filter/mip lanes share one banked cache; sixty-four output tokens.
 // Clock domain: clk_gpu.
-module edrv32_gpu2_tile_sampler (
+module edrv32_gpu2_tile_sampler #(
+    parameter MAX_TEXTURE_SIZE = 256,
+    parameter TEXTURE_CACHE_KIB = 64
+) (
     input wire clk_i,
     input wire rst_n_i,
     input wire config_valid_i,
@@ -295,7 +298,9 @@ module edrv32_gpu2_tile_sampler (
         .pop_metadata_o(descriptor_metadata_w),
         .gpu_stop_i(gpu_stop_i)
     );
-    edrv32_gpu2_tile_cache u_cache (
+    edrv32_gpu2_tile_cache #(
+        .CACHE_KIB(TEXTURE_CACHE_KIB)
+    ) u_cache (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
         .request_valid_i(batch_valid_w),
@@ -389,7 +394,9 @@ module edrv32_gpu2_tile_sampler (
             assign unused_w = ^plan_word_w[31:29];
         end
         for (lane = 0; lane < 2; lane = lane+1) begin : g_lane
-    edrv32_gpu2_tile_texture_address u_address (
+    edrv32_gpu2_tile_texture_address #(
+        .MAX_TEXTURE_SIZE(MAX_TEXTURE_SIZE)
+    ) u_address (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
         .valid_i(1'b1),
