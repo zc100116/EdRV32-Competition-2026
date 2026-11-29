@@ -2,9 +2,9 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 / 日期 | v0.7 / 2026-11-29 |
+| 版本 / 日期 | v0.8 / 2026-11-29 |
 | 状态 | 草案；仅为验证工作设计，未声称已运行或通过 |
-| 对应规格 | docs/spec/gpu-v2-spec.md v0.7 |
+| 对应规格 | docs/spec/gpu-v2-spec.md v0.8 |
 | 依据 | GPU v2 架构 M-5/M-6/M-8 数值语料、M-9 流量模型；gpu-spec v0.6 §2.13；ES 1.1.12 |
 
 ## 1. 验证对象和范围
@@ -59,7 +59,7 @@ Mesa应使用明确启用gles1的构建、EGL_OPENGL_ES_API、client version1、
 
 | 编号 | 规格条款 | 测试内容 | 激励方法 | 检查方法 | 档位 |
 |---|---|---|---|---|---|
-| VT01 | §1、§3、§4 | 时钟/复位、APB各寄存器访问/复位/IRQ、ID/CAPS、私有槽状态、PERF一拍统计 | 定向BFM | 逐拍期望；数据RAM不要求复位值 | s/f |
+| VT01 | §1、§3、§4 | 时钟/复位、APB各寄存器访问/复位/IRQ、ID/CAPS、私有槽状态、LIST_READY复位值、DOORBELL锁存DESC_BASE/COUNT后改写不影响已提交列表、PERF一拍统计 | 定向BFM | 逐拍期望；数据RAM不要求复位值 | s/f |
 | VT02 | §2.2、§4、§5 | 每opcode和所有头/负载字段；STATE/PROGRAM/CONSTANTS作用范围、默认状态 | 定向+合法随机命令 | 解码模型、最终结果逐位；done不得早于B | s/f |
 | VT03 | §2.1 F01/F02、§2.2 | 全数组类型/stride/offset/current、UB/US索引、7图元、flat末顶点、VBO/客户端数组 | API程序、随机小网格 | M/A、驱动命令与Python逐位 | s/f |
 | VT04 | §2.4、§2.1 F03/F04 | ISA逐opcode、mask/swizzle/neg/abs、RF边界、2常量读口、FMA/DP舍入 | 定向+M5原14变体128组 | 每指令输出逐位；独立双精度误差 | s/f |
@@ -75,8 +75,8 @@ Mesa应使用明确启用gles1的构建、EGL_OPENGL_ES_API、client version1、
 | VT14 | §2.9、§2.1 F13/F14 | 两stage反馈、disabled stage、base format、所有env/COMBINE合法source/operand/scale、DOT3、三种雾 | 定向真值/边值+API组合，含 COMBINE 读取 A 纹理的颜色及反相 operand | 各stage逐位，M/A | s/f |
 | VT15 | §2.9、§2.1 F15–F17 | alpha/depth/stencil八函数、六操作、全部mask、blend合法因子、16logic、Da=1、alpha0、dither、offset | 全枚举定向+同字连续RMW | 内部事件及最终C/D/S逐位，M/A | s/f |
 | VT16 | §2.10、§2.1 F11/F18 | 全/部分clear、保留C/D/S、load/store、masked clear、Read/Copy跨tile、RGBA/565、pack1/2/4/8与行序 | 多物化区间API序列 | DDR与读回逐字节，M；完成必须等B | s/f |
-| VT17 | §5、§2.1 F19 | 一条列表内第N帧像素与第N+1帧几何重叠、TILE_RENDER 排队和列表顺序、FRAME_END 不阻塞译码、FRAME_BEGIN 等待槽且像素侧继续、FENCE 等待全部写响应、ready/退休、资源复用、纹理更新/删除、数组快照、Flush/Finish、依赖帧 | 交错序列+随机合法AXI等待 | 与全串行Python相同、槽状态与资源最后引用时刻 | s/f |
-| VT18 | §6、§5 | opcode错误、关闭可选opcode、RRESP/BRESP错误、ABORT排空 | 命令边界定向注错 | ERR/IRQ/停止取新命令/已有事务完成；不测规格外错误 | s/f |
+| VT17 | §5、§2.1 F19 | 一条列表内第N帧像素与第N+1帧几何重叠、TILE_RENDER 排队和列表顺序、FRAME_END 不阻塞译码、FRAME_BEGIN 等待槽且像素侧继续、FENCE 等待全部写响应、分两条列表提交的第N帧像素与第N+1帧几何重叠、LIST_READY 在译码中和两条未完成时为0且此时DOORBELL被忽略、每条列表完成只等自己的写响应、BUSY/IDLE、ready/退休、资源复用、纹理更新/删除、数组快照、Flush/Finish、依赖帧 | 交错序列+随机合法AXI等待 | 与全串行Python相同、槽状态与资源最后引用时刻 | s/f |
+| VT18 | §6、§5 | opcode错误、关闭可选opcode、RRESP/BRESP错误、ABORT排空并放弃两条未完成列表 | 命令边界定向注错 | ERR/IRQ/停止取新命令/已有事务完成；不测规格外错误 | s/f |
 | VT19 | §2.1 F19、§2.1限制表 | ES默认状态/Get/Is/对象/API错误/栈限制/查询/无MSAA/OES_read_format | API定向、每个公布入口 | M及ES状态表；必需扩展缺失即失败 | s/f |
 | VT20 | §2.1 F20、§2.10 | 驱动对象推进/碰撞；可选quad/AA开关、tile halo/边缘规则 | 同输入CPU参考与可选构建 | 按最终公布功能逐位；AA原图邻域不得递归反馈 | f |
 | VT21 | §2.1兼容层、F01–F04/F08/F19 | begin/end、QUADS、display list、TexGen、glOrtho等已公布入口 | 桌面API与对应ES数组流成对 | PC/驱动输出与ES等价，桌面Mesa另比较 | s/f |
@@ -183,3 +183,4 @@ PDS必须分别给200/150MHz时序、资源向量和CLMA/CLMS占用；只有实�
 | 2026-11-29 | v0.5 | 跟随规格v0.5：VT09增加含零的FP32属性，并与 Fraction 精确平面独立比较 |
 | 2026-11-29 | v0.6 | 跟随规格v0.6：VT12直接对照ES 1.1.12表3.14检查五种base format；VT14增加COMBINE读取A纹理的颜色和反相operand |
 | 2026-11-29 | v0.7 | 跟随规格v0.7：VT17增加单列表的并行、排队和等待规则 |
+| 2026-11-29 | v0.8 | 跟随规格v0.8：VT01增加LIST_READY复位值和DOORBELL锁存；VT17增加两条列表的重叠、LIST_READY和逐条完成；VT18增加ABORT放弃两条列表 |
