@@ -361,6 +361,12 @@ module edrv32_cpu2_predictor #(
         (restore_pop_w || ras_restore_count_i == RAS_LIMIT ? ras_restore_count_i :
         ras_restore_count_i + 1'b1) :
         ras_restore_count_i - {{(RAS_COUNT_BITS-1){1'b0}}, restore_pop_w};
+    // Derive emptiness alongside the count arithmetic. A push always leaves
+    // a top; without a push only a pop of the sole item empties the stack.
+    wire restore_nonempty_w = ras_restore_push_i ||
+        |ras_restore_count_i[RAS_COUNT_BITS-1:1] ||
+        (ras_restore_count_i[0] && !ras_restore_pop_i);
+    wire ras_nonempty_w = ras_restore_valid_i ? restore_nonempty_w : |ras_count_r;
     assign ras_data0_w = ras_restore_valid_i ? restore_data_w : ras_data_r;
     assign ras_ptr0_w = ras_restore_valid_i ? restore_ptr_w : ras_ptr_r;
     assign ras_count0_w = ras_restore_valid_i ? restore_count_w : ras_count_r;
@@ -384,7 +390,7 @@ module edrv32_cpu2_predictor #(
     assign raw_taken1_w = query_hit_w[1] &&
         (type1_w != 3'd0 || query_counter_w[1][1]);
     assign taken1_w = !taken0_w && raw_taken1_w;
-    assign selected_pop_w = ras_count0_w != 0 &&
+    assign selected_pop_w = ras_nonempty_w &&
         ((taken0_w && (type0_w == 3'd4 || type0_w == 3'd5)) ||
         (taken1_w && (type1_w == 3'd4 || type1_w == 3'd5)));
     assign selected_push_w = (taken0_w && (type0_w == 3'd3 || type0_w == 3'd5)) ||
@@ -412,9 +418,9 @@ module edrv32_cpu2_predictor #(
         restore_pop_w ? ras_words_w[top_ptr_w] : ras_restore_top_i) : ras_words_w[top_ptr_w];
     assign fast0_ras_top_o = top_w;
     assign target_w[0 +: 32] = (type0_w == 3'd4 || type0_w == 3'd5) &&
-        ras_count0_w != 0 ? top_w : query_btb_w[0][31:0];
+        ras_nonempty_w ? top_w : query_btb_w[0][31:0];
     assign target_w[32 +: 32] = (type1_w == 3'd4 || type1_w == 3'd5) &&
-        ras_count0_w != 0 ? top_w : query_btb_w[1][31:0];
+        ras_nonempty_w ? top_w : query_btb_w[1][31:0];
     assign restore_pop_w = ras_restore_pop_i && ras_restore_count_i != 0;
     assign restore_write_ptr_w = ras_restore_ptr_i - {{(RAS_PTR_BITS-1){1'b0}}, restore_pop_w};
     always @(posedge clk_i or negedge rst_n_i) begin
