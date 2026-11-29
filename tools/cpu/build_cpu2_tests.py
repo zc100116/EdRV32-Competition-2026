@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # File: build_cpu2_tests.py; Spec: cpu-v2-testplan CV01/CV06/CV15; Clock: host.
-"""Build CPU v2 NONE smoke programs with GCC 15.2 and Zba enabled."""
+"""Build CPU2 software and adapted architectural tests with GCC 15.2 and fixed Zba."""
 import argparse
 import json
 from pathlib import Path
+import re
 import struct
 import subprocess
 import sys
@@ -14,16 +15,38 @@ OUT = ROOT / 'build/cpu2_core/programs'
 ISA = 'rv32im_zicsr_zifencei_zba'
 
 
-def build(source, name):
-    out = OUT / name
+def build(source, name, *, arch=False, fmt='NONE', output=OUT, program_only=False):
+    out = output / name
     out.mkdir(parents=True, exist_ok=True)
     elf = out / (name + '.elf')
-    cmd = ['riscv-none-elf-gcc', '-march=' + ISA, '-mabi=ilp32', '-mcmodel=medany',
+    isa = ISA.replace('rv32im_', 'rv32im' + {'NONE': '', 'F': 'f', 'FD': 'fd'}[fmt] + '_')
+    includes = [ENV, ROOT / 'third_party/riscv-tests/env',
+                ROOT / 'third_party/riscv-tests/isa/macros/scalar']
+    entry = '_start'
+    flags = []
+    if arch:
+        entry = 'rvtest_entry_point'
+        upstream = ROOT / 'third_party/riscv-arch-test/riscv-test-suite/env'
+        adaptation = out / 'env-no-c'
+        adaptation.mkdir(exist_ok=True)
+        for header in ('arch_test.h', 'test_macros.h'):
+            text = (upstream / header).read_text()
+            text = text.replace('.option rvc', '.option norvc').replace('c.nop', 'nop')
+            (adaptation / header).write_text(text)
+        includes = [adaptation, ROOT / 'verif/block/cpu/env', upstream]
+        flags = ['-DXLEN=32', '-DFLEN=' + ('64' if fmt == 'FD' else '32')]
+        flags += ['-D' + define + '=1' for define in sorted(set(
+            re.findall(r'def (TEST_CASE_\d+)=True', source.read_text())))]
+        if 'rvtest_mtrap_routine=True' in source.read_text():
+            flags += ['-Drvtest_mtrap_routine=1']
+    cmd = ['riscv-none-elf-gcc', '-march=' + isa, '-mabi=ilp32', '-mcmodel=medany',
            '-nostdlib', '-nostartfiles', '-static', '-Wl,--no-relax',
-           '-T' + str(ENV / 'link.ld'), '-DTEST_ENTRY=_start', '-I' + str(ENV),
-           '-I' + str(ROOT / 'third_party/riscv-tests/env'),
-           '-I' + str(ROOT / 'third_party/riscv-tests/isa/macros/scalar'),
-           str(ENV / 'boot.S'), str(source), '-o', str(elf)]
+           '-T' + str(ROOT / 'verif/block/cpu2_matrix/arch.ld'
+                      if arch or program_only else ENV / 'link.ld'),
+           '-DTEST_ENTRY=' + entry,
+           *['-I' + str(path) for path in includes], *flags,
+           *(['-Wl,-e,' + entry] if program_only else [str(ENV / 'boot.S')]),
+           str(source), '-o', str(elf)]
     subprocess.run(cmd, check=True)
     subprocess.run([sys.executable, str(ROOT / 'tools/elf2mem.py'), str(elf), str(out)],
                    check=True, stdout=subprocess.DEVNULL)
@@ -31,8 +54,16 @@ def build(source, name):
     for region, base in [('rom', 0), ('sram', 0x10000000), ('ddr', 0x80000000)]:
         for line in (out / (region + '.hex')).read_text().splitlines():
             image.append(f'@{int(line[1:], 16) + base:08x}' if line.startswith('@') else line)
-    (out / 'mem.hex').write_text('\n'.join(image) + '\n')
     symbols = subprocess.check_output(['riscv-none-elf-nm', str(elf)], text=True)
+    if program_only:
+        address = next(int(line.split()[0], 16) for line in symbols.splitlines()
+                       if line.split()[-1] == entry)
+        # The same program ELF goes to Spike and DUT. Only DUT executes reset ROM;
+        # Spike's debug module reserves that address range (V02 approved window).
+        boot = struct.pack('<III', (((address + 0x800) >> 12) << 12) | 0x297,
+                           ((address & 0xfff) << 20) | 0x28293, 0x28067)
+        image += ['@00000000', *[f'{byte:02x}' for byte in boot]]
+    (out / 'mem.hex').write_text('\n'.join(image) + '\n')
     tohost = next(int(line.split()[0], 16) for line in symbols.splitlines()
                   if line.split()[-1] == 'tohost')
     return {'name': name, 'image': str(out.relative_to(ROOT) / 'mem.hex'),

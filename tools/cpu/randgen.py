@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # File: randgen.py
-# Spec: cpu-spec 2, 4.2, 4.3; cpu-testplan 2.4, P-09, 4; cpu-plan C-V3.
-# Description: Generate seeded, exception-free random programs and run Spike batches.
+# Spec: cpu-spec 2/4; cpu-testplan P-09; cpu-v2-testplan CV01-CV09/CV14/T02.
+# Description: Generate reproducible legacy streams and resumable CPU2 dependency motifs.
 # Clock domain: host; generated instructions execute in clk_sys.
 """Seeded CPU random streams; all generated artifacts go to build/cpu/rand/."""
 import argparse
@@ -308,6 +308,84 @@ def format_statistics(title, stats):
         lines.append(label + ': ' + ', '.join(
             f'{key}={counts[key]} ({counts[key] / total:.2%})' for key in keys))
     return '\n'.join(lines)
+
+
+def cpu2_program(seed, blocks):
+    """CV01-CV09/CV14: shuffled dependency motifs, no C or timing-CSR oracle.
+
+    Each block executes its complete motif after traps. Full's 1024 blocks
+    guarantee at least 10000 body retirements, independently of branch paths.
+    Positions request pairing/early eligibility; unit environments check timing.
+    """
+    generator = Generator('high-dep', seed, False)
+    rng = generator.rng
+    late = ('add', 'sub', 'and', 'or', 'xor', 'slt', 'sltu',
+            'sh1add', 'sh2add', 'sh3add')
+    motifs = []
+    # Both program orders request normal and swapped execution-pipeline allocation.
+    for special in ('lw x12, 0(x8)', 'sw x12, 4(x8)', 'div x12, x3, x4',
+                    'mul x12, x3, x4', 'beq x3, x4, 1f', 'jal x0, 1f'):
+        for swap in (False, True):
+            pair = ['addi x11, x5, 1', special]
+            motifs.append([*(reversed(pair) if swap else pair), '1:'])
+    # RAW, WAW, WAR and x0, late-supported operations and forbidden shift consumers.
+    for op in late + ('sll', 'srl', 'sra'):
+        for rd, rs in ((12, 12), (12, 3), (3, 12), (0, 0)):
+            motifs.append([f'addi x{rd}, x3, 1', f'{op} x12, x{rs}, x4'])
+    # RF/WB eligibility and unretired address producers, same-group/EX/MEM distances.
+    for distance in range(7):
+        motifs.append(['addi x28, x8, 32', *['addi x14, x14, 1'] * distance,
+                       'lw x12, 0(x28)', 'add x13, x12, x4'])
+    # Cold lines and pending same-word stores force early failure/load waits.
+    for offset in (0, 32, 64, 128, 256, 512, 1024, 1536):
+        motifs.append([f'lw x12, {offset}(x8)', 'add x13, x12, x3',
+                       'lw x14, 0(x8)', 'add x15, x14, x4'])
+        motifs.append([f'sw x3, {offset}(x8)', f'lw x12, {offset}(x8)',
+                       'add x13, x12, x4'])
+    # Taken/not-taken and JALR flush stores/long operations on the wrong path.
+    motifs += [['beq x3, x3, 1f', 'sw x4, 0(x8)', 'div x12, x3, x4', '1:'],
+               ['bne x3, x3, 1f', 'addi x12, x12, 1', '1:'],
+               ['la x31, 1f', 'jalr x1, 0(x31)', 'sw x4, 0(x8)', '1:']]
+    for op in ('div', 'divu', 'rem', 'remu', 'mul', 'mulh', 'mulhsu', 'mulhu'):
+        for value in (0, -1, 1, -2147483648):
+            motifs.append([f'li x3, {value}', f'{op} x12, x3, x4',
+                           'addi x13, x5, 1', 'add x14, x12, x13'])
+    motifs += [['ecall', 'addi x12, x12, 1'], ['ebreak', 'addi x12, x12, 1'],
+               ['.word 0xffffffff', 'addi x12, x12, 1'],
+               ['lw x12, 1(x8)', 'addi x12, x12, 1'],
+               ['sw x12, 1(x8)', 'addi x12, x12, 1'],
+               ['csrrw x12, mscratch, x3', 'csrrs x13, mscratch, x0'],
+               ['fence rw,rw'], ['fence.i']]
+    body = []
+    order = list(range(len(motifs)))
+    for block in range(blocks):
+        if block % len(order) == 0:
+            rng.shuffle(order)
+        body += [f'# motif={order[block % len(order)]} block={block}', '.balign 8']
+        body += motifs[order[block % len(order)]]
+        # Ten always-executed instructions per block guarantee full's retirement budget.
+        for _ in range(10):
+            rd, rs = rng.sample(tuple(range(1, 8)) + tuple(range(9, 25)), 2)
+            body.append(f'addi x{rd}, x{rs}, {rng.randint(-2048, 2047)}')
+    init = [f'li x{reg}, {rng.randint(1, 127)}'
+            for reg in range(1, 29) if reg != 8]
+    return cpu2_wrap(init + body, rng)
+
+
+def cpu2_wrap(body, rng):
+    """Shared M-only entry and resumable 32-bit synchronous trap handler."""
+    return '\n'.join([
+        '# File: program.S; cpu-v2-testplan CV01-CV14; clock: clk_sys.',
+        '.option norvc', '.option norelax', '.section .text.init,"ax",@progbits',
+        '.globl _start', '_start:', 'la x8, rand_data',
+        'la x29, trap_handler', 'csrw mtvec, x29', *body,
+        'la x31, tohost', 'li x1, 1', 'sw x1, 0(x31)', '1: j 1b',
+        '.balign 4', 'trap_handler:', 'csrr x29, mepc', 'addi x29, x29, 4',
+        'csrw mepc, x29', 'mret',
+        '.section .tohost,"aw",@progbits', '.balign 64', '.globl tohost',
+        'tohost: .dword 0', '.globl fromhost', 'fromhost: .dword 0',
+        '.section .data,"aw",@progbits', '.balign 32', 'rand_data:',
+        *[f'.word 0x{rng.getrandbits(32):08x}' for _ in range(512)], ''])
 
 
 def main():
