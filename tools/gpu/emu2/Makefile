@@ -19,3 +19,11 @@ $(BUILD)/test.so: $(SRC)/gpu2_emu.c $(SRC)/gpu2_emu.h $(SRC)/tables.inc $(SRC)/t
 	$(CC) $(CFLAGS) -fPIC -shared $(SRC)/test_bridge.c -o $@
 
 .PHONY: all
+
+# Optional observer; default build and public API are unchanged.
+trace: $(BUILD)/gpu2-trace
+
+$(BUILD)/gpu2-trace: $(SRC)/gpu2_emu.c $(SRC)/trace.h $(SRC)/trace_cli.c | $(BUILD)
+	$(CC) $(CFLAGS) -DGPU2_TRACE $(SRC)/gpu2_emu.c $(SRC)/trace_cli.c -o $@
+
+.PHONY: trace

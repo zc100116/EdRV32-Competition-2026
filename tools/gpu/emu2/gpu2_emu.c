@@ -2,6 +2,7 @@
  * Exact integer FP32, source48 and ordered DDR rendering. No clock domain.
  */
 #include "gpu2_emu.h"
+#include "trace.h"
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -263,10 +264,12 @@ static uint32_t readn(struct gpu2_emu *g, uint64_t a, int n)
     uint8_t *p = memory(g, a, (size_t)n);
     uint32_t v = 0;
     for (int i = 0; i < n; ++i) v |= (uint32_t)p[i] << (8 * i);
+    OBS_MEMORY(1,a,n,v);
     return v;
 }
 static void writen(struct gpu2_emu *g, uint64_t a, uint32_t v, int n)
 {
+    OBS_MEMORY(2,a,n,v);
     uint8_t *p = memory(g, a, (size_t)n);
     for (int i = 0; i < n; ++i) p[i] = (uint8_t)(v >> (8 * i));
 }
@@ -282,6 +285,8 @@ static int64_t floor_div(int64_t a, int64_t b)
 static Vertex execute(struct gpu2_emu *g, uint32_t index)
 {
     Vertex out = {0};
+    OBS(12,index,0,0,0);
+    PHASE(3);
     uint32_t rf[32][4] = {{0}};
     int pc = g->state[12] & 1023, loop_pc = 0, lamp = 0, count = 0;
     for (;;) {
@@ -399,12 +404,16 @@ static void write_record(struct gpu2_emu *g, Frame *f, Vertex *p, int clipped)
     p->address = *cursor;
     p->allocated = 1;
     *cursor += extended ? 128 : 64;
+    OBS(13,p->address,extended ? 96 : 64,clipped,0);
+    PHASE(4);
     for (int i = 0; i < 16; ++i) writen(g, p->address + i*4, fields[i], 4);
     if (extended) for (int i = 0; i < 8; ++i)
         writen(g, p->address + 64 + i*4, i < 4 ? p->o[2][i] : 0, 4);
 }
 static void tail_write(struct gpu2_emu *g, Tail *t, uint32_t next)
 {
+    OBS(15,t->address,t->count,next,0);
+    PHASE(5);
     for (int i = 0; i < 15; ++i)
         writen(g, t->address + i*4, i < 3*t->count ? t->items[i] : 0, 4);
     writen(g, t->address + 60, next / 64 | (uint32_t)t->count << 26, 4);
@@ -419,6 +428,7 @@ static void append(struct gpu2_emu *g, Frame *f, int tile, const uint32_t item[3
         t->address = next;
         t->count = 0;
     }
+    OBS(14,tile,item[0],item[1],item[2]);
     memcpy(t->items + 3*t->count++, item, 12);
 }
 static void bin_bounds(struct gpu2_emu *g, Frame *f, int64_t x0, int64_t y0,
@@ -453,6 +463,7 @@ static void bin_bounds(struct gpu2_emu *g, Frame *f, int64_t x0, int64_t y0,
 }
 static void emit(struct gpu2_emu *g, Frame *f, Vertex *p, int n, int provoking)
 {
+    OBS(18,n,0,0,0);
     if (n == 3) {
         I area = edge(p[0].screen, p[1].screen, p[2].screen);
         if (!area) return;
@@ -487,6 +498,7 @@ static void draw(struct gpu2_emu *g, Frame *f, uint32_t *w)
     uint32_t keys[64];
     int used = 0, fifo = 0, prim = w[3] & 7;
     int count = (int)w[5];
+    OBS(11,prim,count,w[0] & 255,0);
     if (g->state[12] & 1024) {
         f->va = (f->va + 127) / 128 * 128;
         f->ca = (f->ca + 127) / 128 * 128;
@@ -510,6 +522,7 @@ static void draw(struct gpu2_emu *g, Frame *f, uint32_t *w)
         Vertex points[16];
         int all = 1;
         for (int i = 0; i < n; ++i) {
+            PHASE(2);
             uint32_t index = (w[0] & 255) == 0x20 ? w[4] + positions[i] :
                              readn(g, (uint64_t)w[2] + 2*positions[i], 2);
             int hit = 0;
@@ -823,6 +836,7 @@ static void texel(struct gpu2_emu *g, uint32_t *t, int level, int64_t x, int64_t
         (y % height + height) % height;
     uint64_t a = base + (uint64_t)((y/bh)*((width+bw-1)/bw)+x/bw)*64 +
                  (uint64_t)((y%bh)*bw + x%bw)*bytes;
+    PHASE(9);
     uint32_t v = readn(g, a, bytes);
     switch (format) {
     case 0: rgba(v, out); break;
@@ -975,6 +989,8 @@ static int covered(XY *v, int x, int y)
 static void triangle(struct gpu2_emu *g, Target *t, Pixel *buffer, XY origin,
                      uint32_t *item, uint32_t *state)
 {
+    OBS(16,item[0],item[1],item[2],state[0]);
+    PHASE(8);
     uint32_t records[3][16], attributes[12][3] = {{0}};
     XY v[3];
     for (int i = 0; i < 3; ++i) {
@@ -1016,6 +1032,7 @@ static void triangle(struct gpu2_emu *g, Target *t, Pixel *buffer, XY origin,
         int x = (int)origin.x+xx, y = (int)origin.y+yy;
         if (x >= t->width || y >= t->height || !covered(v,x,y)) continue;
         if ((f & 1) && !rectangle(state[1],state[2],x,y)) continue;
+        OBS(17,x,y,0,0);
         int primary[4], color[4];
         for (int c = 0; c < 4; ++c) primary[c] = quantize(evaluate(planes[1+c],origin,x,y),8);
         memcpy(color,primary,sizeof color);
@@ -1047,6 +1064,7 @@ static void triangle(struct gpu2_emu *g, Target *t, Pixel *buffer, XY origin,
 static void render(struct gpu2_emu *g, uint32_t target_address, uint32_t range)
 {
     Target t;
+    PHASE(6);
     words(g,target_address,t.w,8);
     t.width = t.w[5] & 4095; t.height = t.w[5] >> 12 & 4095;
     t.rgba = !!(t.w[5] & (1 << 24)); t.packed = !!(t.w[5] & (1 << 25));
@@ -1055,21 +1073,26 @@ static void render(struct gpu2_emu *g, uint32_t target_address, uint32_t range)
     uint32_t state[32] = {0};
     for (int ty = range >> 5 & 31; ty <= (int)(range >> 15 & 31); ++ty)
         for (int tx = range & 31; tx <= (int)(range >> 10 & 31); ++tx) {
+            OBS(19,tx,ty,0,0);
+            PHASE(10);
             XY origin = {tx*64,ty*64};
             int width = imin(64,t.width-tx*64), height = imin(64,t.height-ty*64);
             for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x)
                 buffer[y*64+x] = target_read(g,&t,tx*64+x,ty*64+y);
             uint32_t block = t.w[7]+64*(ty*((t.width+63)/64)+tx);
             while (block) {
+                PHASE(5);
                 uint32_t w[16]; words(g,block,w,16);
                 for (int i = 0; i < (int)(w[15] >> 26 & 7); ++i) {
                     uint32_t *item = w+3*i, a = (item[0] & 0x7ffffff)*32;
                     int kind = item[0] >> 27 & 7;
-                    if (kind == 3) words(g,a,state,32);
+                    if (kind == 3) { PHASE(7); words(g,a,state,32); }
                     else if (kind == 0) triangle(g,&t,buffer,origin,item,state);
                     else if (kind == 1 || kind == 2) {
                         fprintf(stderr,"gpu2 G2-09 line/point coverage\n"); abort();
                     } else if (kind == 4) {
+                        OBS(20,a,0,0,0);
+                        PHASE(11);
                         uint32_t clear[8]; words(g,a,clear,8);
                         int color[4]; rgba(clear[0],color);
                         for (int c = 0; c < (t.rgba ? 4 : 3); ++c) {
@@ -1091,6 +1114,7 @@ static void render(struct gpu2_emu *g, uint32_t target_address, uint32_t range)
                 }
                 block = (w[15] & 0x3ffffff)*64;
             }
+            PHASE(12);
             for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x)
                 target_write(g,&t,tx*64+x,ty*64+y,buffer[y*64+x]);
         }
@@ -1150,7 +1174,10 @@ void gpu2_emu_run(struct gpu2_emu *g)
         for (uint32_t i = 0; i < g->pending[0][1]; ++i) {
             uint32_t w[8];
             g->command_index = i;
+            PHASE(1);
             words(g,g->pending[0][0]+32*i,w,8);
+            OBS(10,w[0],w[1],w[2],w[3]);
+            PHASE(6);
             switch (w[0] & 255) {
             case 1: words(g,w[2],g->state,32); g->pixel_address = w[3]; break;
             case 2:
