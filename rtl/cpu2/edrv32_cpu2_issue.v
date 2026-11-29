@@ -414,12 +414,14 @@ module edrv32_cpu2_issue #(
         end
     endgenerate
     wire [31:0] x_pending_w;
-    wire [31:0] x_agu_pending_w;
     wire [31:0] x_stale_w;
     wire [T-1:0] x_tag_w [0:31];
+    // WB addresses and tags are registered. Resolve the retiring row's tag
+    // before either the row clear or an AGU source query selects its consumer.
+    wire wb0_latest_w = wb0_tag_i == x_tag_w[wb0_rd_i];
+    wire wb1_latest_w = wb1_tag_i == x_tag_w[wb1_rd_i];
     // Architectural x0 never owns an outstanding producer.
     assign x_pending_w[0] = 1'b0;
-    assign x_agu_pending_w[0] = 1'b0;
     assign x_stale_w[0] = 1'b0;
     assign x_tag_w[0] = {T{1'b0}};
     // The latest sole fixed-pipeline item has left MEM and retires on the next
@@ -450,11 +452,8 @@ module edrv32_cpu2_issue #(
                 d_dest_w[0] == 2'd1 && d_rd_w[0] == REGNO;
             wire write1_w = slot_fire_w[1] &&
                 d_dest_w[1] == 2'd1 && d_rd_w[1] == REGNO;
-            wire retire_w = (wb0_valid_i && wb0_rd_i == REGNO && wb0_tag_i == tag_r) ||
-                (ISSUE_WIDTH == 2 && wb1_valid_i && wb1_rd_i == REGNO && wb1_tag_i == tag_r);
-            // The registered committed WB value is already available to the AGU
-            // bypass on this edge; reuse the scoreboard's existing tag match.
-            assign x_agu_pending_w[x_row] = pending_r && !retire_w;
+            wire retire_w = (wb0_valid_i && wb0_rd_i == REGNO && wb0_latest_w) ||
+                (ISSUE_WIDTH == 2 && wb1_valid_i && wb1_rd_i == REGNO && wb1_latest_w);
             always @(posedge clk_i or negedge rst_n_i) begin
                 if (!rst_n_i) begin
                     pending_r <= 1'b0;
@@ -853,6 +852,13 @@ module edrv32_cpu2_issue #(
     assign source4_domain_o = operand_domain_w[4];
     assign source4_tag_o = producer_w[4];
     wire [1:0] eligible_early_w;
+    wire [1:0] agu_pending_w;
+    assign agu_pending_w[0] = x_pending_w[d_rs1_w[0]] &&
+        !((wb0_valid_i && wb0_latest_w && wb0_rd_i == d_rs1_w[0]) ||
+        (ISSUE_WIDTH == 2 && wb1_valid_i && wb1_latest_w && wb1_rd_i == d_rs1_w[0]));
+    assign agu_pending_w[1] = x_pending_w[d_rs1_w[1]] &&
+        !((wb0_valid_i && wb0_latest_w && wb0_rd_i == d_rs1_w[1]) ||
+        (ISSUE_WIDTH == 2 && wb1_valid_i && wb1_latest_w && wb1_rd_i == d_rs1_w[1]));
     wire [31:0] early_addr_w [0:1];
     // CPU 3.7/5.2: bank arbitration stays in D$; it cannot change ID pairing.
     wire [2:0] raw_w;
@@ -908,7 +914,7 @@ module edrv32_cpu2_issue #(
         .id_candidates_i(ib_head0_candidates_i),
         .id_imm_i(d_imm_w[0]),
         .id_tag_i(slot_tag_w[0]),
-        .rs1_pending_i((d_rs1_w[0] != 0 && x_agu_pending_w[d_rs1_w[0]]) || stale_w[0]),
+        .rs1_pending_i(agu_pending_w[0] || stale_w[0]),
         .wb0_valid_i(wb0_valid_i),
         .wb0_rd_i(wb0_rd_i),
         .wb0_data_i(wb0_data_i),
@@ -950,7 +956,7 @@ module edrv32_cpu2_issue #(
         .id_candidates_i(ib_head1_candidates_i),
         .id_imm_i(d_imm_w[1]),
         .id_tag_i(slot_tag_w[1]),
-        .rs1_pending_i((d_rs1_w[1] != 0 && x_agu_pending_w[d_rs1_w[1]]) ||
+        .rs1_pending_i(agu_pending_w[1] ||
             stale_w[2] || raw_w[0]),
         .wb0_valid_i(wb0_valid_i),
         .wb0_rd_i(wb0_rd_i),
