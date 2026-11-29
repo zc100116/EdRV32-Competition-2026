@@ -998,8 +998,13 @@ module edrv32_cpu2_issue #(
     assign lsu_id_instr_o = memory_slot_w ? ib_head1_instr_i : ib_head0_instr_i;
     assign lsu_id_early_o = memory_slot_w ? eligible_early_w[1] : eligible_early_w[0];
     assign early_req_valid_o = lsu_id_valid_o && lsu_id_early_o;
-    assign early_req_tag_o = lsu_id_tag_o;
-    assign early_req_addr_o = memory_slot_w ? early_addr_w[1] : early_addr_w[0];
+    // Only one LSU instruction can issue in a group. Its early payload slot
+    // therefore follows the registered instruction classes, without the ID
+    // ready/pair decision in front of AGU and store-conflict comparison.
+    wire early_slot_w = ISSUE_WIDTH == 2 && d_load_w[1] &&
+        !(d_load_w[0] || d_store_w[0]);
+    assign early_req_tag_o = early_slot_w ? slot_tag_w[1] : slot_tag_w[0];
+    assign early_req_addr_o = early_slot_w ? early_addr_w[1] : early_addr_w[0];
     assign allocate0_tag_o = slot_tag_w[0];
     assign allocate0_pc_o = ib_head0_pc_i;
     assign allocate0_instr_o = ib_head0_instr_i;
