@@ -53,5 +53,9 @@ the storage baseline31454/18421/14/26. Its20-level aggregate path includes
 background queue readiness, context selection, field selection and shared RAM
 arbitration. This is not a PDS timing pass. Removing repeated post-selection
 decodes and directly forming the selected context word from one-hot grants is
-being measured in the same architecture, without an extra queue or arithmetic
-unit. The final resource outcome is recorded in the geometry report.
+measured in250d7952a without an extra queue or arithmetic unit. Post depth fell
+from10 to8; aggregate depth fell20 to19. The final whole package measured34371
+LUT/19223 FF/14 APM/28 DRM, or+2917 LUT/+802 FF/+0 APM/+2 DRM versus e397.
+The LUT increment exceeds the approved estimate upper bound plus30% (2600 LUT)
+by317 LUT. This and the still-unmet D1 target require coordinator review; no
+pass is inferred from the proxy. Detailed leaf results are in the geometry report.
