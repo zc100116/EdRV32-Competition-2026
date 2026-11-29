@@ -151,9 +151,13 @@ module edrv32_cpu2_top #(
     wire [31:0] f2_redirect_target_w;
     wire [1:0] f2_redirect_cause_w;
     wire [32-1:0] ic_resp_bank0_way0_instr_w;
+    wire [21:0] ic_resp_bank0_way0_control_w;
     wire [32-1:0] ic_resp_bank0_way1_instr_w;
+    wire [21:0] ic_resp_bank0_way1_control_w;
     wire [32-1:0] ic_resp_bank1_way0_instr_w;
+    wire [21:0] ic_resp_bank1_way0_control_w;
     wire [32-1:0] ic_resp_bank1_way1_instr_w;
+    wire [21:0] ic_resp_bank1_way1_control_w;
     wire [2-1:0] ic_resp_bank0_way_hit_w;
     wire ic_resp_bank0_error_w;
     wire [2-1:0] ic_resp_bank1_way_hit_w;
@@ -842,9 +846,13 @@ module edrv32_cpu2_top #(
         .f2_redirect_target_o(f2_redirect_target_w),
         .f2_redirect_cause_o(f2_redirect_cause_w),
         .ic_resp_bank0_way0_instr_i(ic_resp_bank0_way0_instr_w),
+        .ic_resp_bank0_way0_control_i(ic_resp_bank0_way0_control_w),
         .ic_resp_bank0_way1_instr_i(ic_resp_bank0_way1_instr_w),
+        .ic_resp_bank0_way1_control_i(ic_resp_bank0_way1_control_w),
         .ic_resp_bank1_way0_instr_i(ic_resp_bank1_way0_instr_w),
+        .ic_resp_bank1_way0_control_i(ic_resp_bank1_way0_control_w),
         .ic_resp_bank1_way1_instr_i(ic_resp_bank1_way1_instr_w),
+        .ic_resp_bank1_way1_control_i(ic_resp_bank1_way1_control_w),
         .ic_resp_bank0_way_hit_i(ic_resp_bank0_way_hit_w),
         .ic_resp_bank0_error_i(ic_resp_bank0_error_w),
         .ic_resp_bank1_way_hit_i(ic_resp_bank1_way_hit_w),
@@ -1796,7 +1804,8 @@ module edrv32_cpu2_top #(
         .dc_age_head_o(dc_age_head_w)
     );
     edrv32_cpu2_icache #(
-        .ISSUE_WIDTH(ISSUE_WIDTH)
+        .ISSUE_WIDTH(ISSUE_WIDTH),
+        .FPU_FORMAT(FPU_FORMAT)
     ) u_icache (
         .clk_i(clk_i),
         .rst_n_i(rst_frontend_n_w),
@@ -1806,9 +1815,13 @@ module edrv32_cpu2_top #(
         .ic_resp_valid_o(ic_resp_valid_w),
         .ic_resp_ready_i(ic_resp_ready_w),
         .ic_resp_bank0_way0_instr_o(ic_resp_bank0_way0_instr_w),
+        .ic_resp_bank0_way0_control_o(ic_resp_bank0_way0_control_w),
         .ic_resp_bank0_way1_instr_o(ic_resp_bank0_way1_instr_w),
+        .ic_resp_bank0_way1_control_o(ic_resp_bank0_way1_control_w),
         .ic_resp_bank1_way0_instr_o(ic_resp_bank1_way0_instr_w),
+        .ic_resp_bank1_way0_control_o(ic_resp_bank1_way0_control_w),
         .ic_resp_bank1_way1_instr_o(ic_resp_bank1_way1_instr_w),
+        .ic_resp_bank1_way1_control_o(ic_resp_bank1_way1_control_w),
         .ic_resp_bank0_way_hit_o(ic_resp_bank0_way_hit_w),
         .ic_resp_bank0_error_o(ic_resp_bank0_error_w),
         .ic_resp_bank1_way_hit_o(ic_resp_bank1_way_hit_w),

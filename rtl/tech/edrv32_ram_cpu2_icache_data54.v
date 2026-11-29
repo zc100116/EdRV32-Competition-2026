@@ -1,21 +1,21 @@
-// File: edrv32_ram_cpu2_cache_data.v
+// File: edrv32_ram_cpu2_icache_data54.v
 // Spec: cpu-v2-spec 5.2, 5.4, 5.5, 7.
-// Description: Fixed 1R1W memory; one-cycle old-data read.
+// Description: I$ 54-bit instruction/predecode memory; one-cycle old-data read.
 // Clock domain: clk_sys.
 `include "edrv32_build_mode.vh"
-module edrv32_ram_cpu2_cache_data (
+module edrv32_ram_cpu2_icache_data54 (
     // Clock and write port.
     input wire clk_i,
     input wire wr_en_i,
     input wire [10:0] wr_addr_i,
-    input wire [31:0] wr_data_i,
+    input wire [53:0] wr_data_i,
     // Read port.
     input wire rd_en_i,
     input wire [10:0] rd_addr_i,
-    output wire [31:0] rd_data_o
+    output wire [53:0] rd_data_o
 );
 `ifdef EDRV32_FPGA_MEMORY_MODE
-    ip_ram_cpu2_cache_data u_ip (
+    ip_ram_cpu2_icache_data54 u_ip (
         .wr_clk(clk_i),
         .wr_en(wr_en_i),
         .wr_addr(wr_addr_i),
@@ -28,8 +28,8 @@ module edrv32_ram_cpu2_cache_data (
         .rd_data(rd_data_o)
     );
 `else
-    reg [31:0] memory_r [0:2047];
-    reg [31:0] rd_data_r;
+    reg [53:0] memory_r [0:2047];
+    reg [53:0] rd_data_r;
     assign rd_data_o = rd_data_r;
     always @(posedge clk_i) begin
         if (wr_en_i)

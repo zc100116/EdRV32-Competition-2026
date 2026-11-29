@@ -17,13 +17,14 @@ completion包装复用RF IP，RAS用寄存器，整数乘法由综合推断，�
 | `ip_lutram_cpu2_rf` | 分布式 RAM，组合读 | 32×32 | `edrv32_ram_cpu2_rf` | W1 RF×2/W2 RF×8；AGU及完成队列数据/元数据共用 | [ip_lutram_cpu2_rf.md](ip_lutram_cpu2_rf.md) | 整核待生成 |
 | `ip_lutram_cpu2_btb` | 分布式 RAM，组合读 | 64×59 | `edrv32_ram_cpu2_btb` | 奇偶BTB×2 | [ip_lutram_cpu2_btb.md](ip_lutram_cpu2_btb.md) | 整数探针待生成 |
 | `ip_lutram_cpu2_fast` | 分布式 RAM，组合读 | 1024×2 | `edrv32_ram_cpu2_fast` | 每包装4 bank×3读副本；预测器2包装，未用副本由综合优化 | [ip_lutram_cpu2_fast.md](ip_lutram_cpu2_fast.md) | 整核待生成 |
-| `ip_ram_cpu2_cache_data` | DRM，同步读 | 2048×32 | `edrv32_ram_cpu2_cache_data` | W2 I$×4；W1/D$不用 | [ip_ram_cpu2_cache_data.md](ip_ram_cpu2_cache_data.md) | 整核待生成 |
+| `ip_ram_cpu2_icache_data54` | DRM，同步读，指令与静态预译码合存 | 2048×54 | `edrv32_ram_cpu2_icache_data54` | W2 I$×4；W1/D$不用 | [ip_ram_cpu2_icache_data54.md](ip_ram_cpu2_icache_data54.md) | 整核待生成 |
+| `ip_ram_cpu2_icache_data108` | DRM，同步读，指令与静态预译码合存 | 2048×108 | `edrv32_ram_cpu2_icache_data108` | W1 I$×2；W2/D$不用 | [ip_ram_cpu2_icache_data108.md](ip_ram_cpu2_icache_data108.md) | 整核待生成 |
 | `ip_ram_cpu2_cache_tag` | DRM，同步读 | 512×19 | `edrv32_ram_cpu2_cache_tag` | W1 I$×2、W2 I$×4；D$用dtag | [ip_ram_cpu2_cache_tag.md](ip_ram_cpu2_cache_tag.md) | 整核待生成 |
 | `ip_ram_cpu2_tage` | DRM，同步读 | 256×16 | `edrv32_ram_cpu2_tage` | 四表奇偶预测bank，共8 | [ip_ram_cpu2_tage.md](ip_ram_cpu2_tage.md) | 整数探针待生成 |
 | `ip_ram_cpu2_tage_train` | DRM，同步读 | 512×16 | `edrv32_ram_cpu2_tage_train` | 四表训练副本，共4 | [ip_ram_cpu2_tage_train.md](ip_ram_cpu2_tage_train.md) | 整数探针待生成 |
 | `ip_ram_cpu2_base` | DRM，同步读 | 2048×2 | `edrv32_ram_cpu2_base` | 基表奇偶预测bank，共2 | [ip_ram_cpu2_base.md](ip_ram_cpu2_base.md) | 整数探针待生成 |
 | `ip_ram_cpu2_base_train` | DRM，同步读 | 4096×2 | `edrv32_ram_cpu2_base_train` | 基表训练副本×1 | [ip_ram_cpu2_base_train.md](ip_ram_cpu2_base_train.md) | 整数探针待生成 |
-| `ip_ram_cpu2_cache_data64` | DRM，同步读，8位字节写使能 | 2048×64 | `edrv32_ram_cpu2_cache_data64` | W1 D$×2、I$×2；W2不用 | [ip_ram_cpu2_cache_data64.md](ip_ram_cpu2_cache_data64.md) | 整核待生成 |
+| `ip_ram_cpu2_cache_data64` | DRM，同步读，8位字节写使能 | 2048×64 | `edrv32_ram_cpu2_cache_data64` | W1 D$×2；I$/W2不用 | [ip_ram_cpu2_cache_data64.md](ip_ram_cpu2_cache_data64.md) | 整核待生成 |
 | `ip_ram_cpu2_cache_word_bank` | DRM，同步读，4位字节写使能 | 1024×32 | `edrv32_ram_cpu2_cache_word_bank` | 双发射 D$×8 | [ip_ram_cpu2_cache_word_bank.md](ip_ram_cpu2_cache_word_bank.md) | 整核待生成 |
 | `ip_ram_cpu2_cache_dtag` | DRM，同步读 | 512×20 | `edrv32_ram_cpu2_cache_dtag` | W1 D$×2、W2 D$×4（含提前查询tag副本） | [ip_ram_cpu2_cache_dtag.md](ip_ram_cpu2_cache_dtag.md) | 整核待生成 |
 | `ip_ram_cpu2_cache_lru` | DRM，同步读 | 512×1 | `edrv32_ram_cpu2_cache_lru` | 双发射I$奇偶组×2、单发射I$×1、D$×1 | [ip_ram_cpu2_cache_lru.md](ip_ram_cpu2_cache_lru.md) | 整核待生成 |

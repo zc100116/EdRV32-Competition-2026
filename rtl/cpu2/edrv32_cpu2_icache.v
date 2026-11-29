@@ -3,7 +3,8 @@
 // Description: Two ordered group contexts retain requests behind a blocking line refill.
 // RAM metadata scans invalidate both ways; canceled AXI bursts drain. Clock: clk_sys.
 module edrv32_cpu2_icache #(
-    parameter ISSUE_WIDTH = 2
+    parameter ISSUE_WIDTH = 2,
+    parameter [31:0] FPU_FORMAT = "NONE"
 ) (
     // Clock and reset.
     input wire clk_i,
@@ -16,9 +17,13 @@ module edrv32_cpu2_icache #(
     output wire ic_resp_valid_o,
     input wire ic_resp_ready_i,
     output wire [31:0] ic_resp_bank0_way0_instr_o,
+    output wire [21:0] ic_resp_bank0_way0_control_o,
     output wire [31:0] ic_resp_bank0_way1_instr_o,
+    output wire [21:0] ic_resp_bank0_way1_control_o,
     output wire [31:0] ic_resp_bank1_way0_instr_o,
+    output wire [21:0] ic_resp_bank1_way0_control_o,
     output wire [31:0] ic_resp_bank1_way1_instr_o,
+    output wire [21:0] ic_resp_bank1_way1_control_o,
     output wire [1:0] ic_resp_bank0_way_hit_o,
     output wire ic_resp_bank0_error_o,
     output wire [1:0] ic_resp_bank1_way_hit_o,
@@ -72,10 +77,10 @@ module edrv32_cpu2_icache #(
     reg [1:0] error1_r;
     reg [1:0] hit0_r [0:1];
     reg [1:0] hit1_r [0:1];
-    reg [31:0] word00_r [0:1];
-    reg [31:0] word01_r [0:1];
-    reg [31:0] word10_r [0:1];
-    reg [31:0] word11_r [0:1];
+    reg [53:0] word00_r [0:1];
+    reg [53:0] word01_r [0:1];
+    reg [53:0] word10_r [0:1];
+    reg [53:0] word11_r [0:1];
     reg pipe_valid_r;
     reg pipe_slot_r;
     reg pipe_odd_r;
@@ -116,6 +121,9 @@ module edrv32_cpu2_icache #(
     wire [18:0] tag0_w [0:1];
     wire [18:0] tag1_w [0:1];
     wire [31:0] data_w [0:3];
+    wire [21:0] control_w [0:3];
+    wire [21:0] fill_control_w [0:1];
+    wire [53:0] fill_word_w [0:1];
     wire [1:0] hit0_w;
     wire [1:0] hit1_w;
     wire cacheable0_w;
@@ -173,13 +181,21 @@ module edrv32_cpu2_icache #(
         ((done0_r[head_r] && done1_r[head_r]) || (response_pipe_w && pipe_complete_w));
     assign pop_w = ic_resp_valid_o && ic_resp_ready_i;
     assign ic_resp_bank0_way0_instr_o = response_pipe_w && !done0_r[head_r] ?
-        data_w[0] : word00_r[head_r];
+        data_w[0] : word00_r[head_r][31:0];
+    assign ic_resp_bank0_way0_control_o = response_pipe_w && !done0_r[head_r] ?
+        control_w[0] : word00_r[head_r][53:32];
     assign ic_resp_bank0_way1_instr_o = response_pipe_w && !done0_r[head_r] ?
-        data_w[1] : word01_r[head_r];
+        data_w[1] : word01_r[head_r][31:0];
+    assign ic_resp_bank0_way1_control_o = response_pipe_w && !done0_r[head_r] ?
+        control_w[1] : word01_r[head_r][53:32];
     assign ic_resp_bank1_way0_instr_o = response_pipe_w && !done1_r[head_r] ?
-        data_w[2] : word10_r[head_r];
+        data_w[2] : word10_r[head_r][31:0];
+    assign ic_resp_bank1_way0_control_o = response_pipe_w && !done1_r[head_r] ?
+        control_w[2] : word10_r[head_r][53:32];
     assign ic_resp_bank1_way1_instr_o = response_pipe_w && !done1_r[head_r] ?
-        data_w[3] : word11_r[head_r];
+        data_w[3] : word11_r[head_r][31:0];
+    assign ic_resp_bank1_way1_control_o = response_pipe_w && !done1_r[head_r] ?
+        control_w[3] : word11_r[head_r][53:32];
     assign ic_resp_bank0_way_hit_o = response_pipe_w && !done0_r[head_r] ?
         hit0_w : hit0_r[head_r];
     assign ic_resp_bank1_way_hit_o = response_pipe_w && !done1_r[head_r] ?
@@ -212,6 +228,68 @@ module edrv32_cpu2_icache #(
         slot_bank1_addr_w[2:0], pipe_bank0_addr_r[13:0], pipe_bank1_addr_r[13:0],
         read_bank0_addr_w[2:0],
         read_bank1_addr_w[2:0]};
+    genvar fill_word;
+    generate
+        for (fill_word = 0; fill_word < 2; fill_word = fill_word+1) begin : g_fill_decode
+            wire [4:0] unused_rs1_w;
+            wire [4:0] unused_rs2_w;
+            wire [4:0] unused_rs3_w;
+            wire [4:0] unused_rd_w;
+            wire [31:0] unused_imm_w;
+            wire [2:0] unused_rm_w;
+            wire unused_domain_w;
+            wire [2:0] class_w;
+            wire [2:0] used_w;
+            wire [1:0] domain_w;
+            wire [1:0] dest_w;
+            wire load_w;
+            wire store_w;
+            wire double_w;
+            wire late_w;
+            wire exception_w;
+            wire [3:0] cause_w;
+            wire [2:0] imm_type_w;
+            wire [1:0] fp_control_w;
+            wire [2:0] exception_kind_w = !exception_w ? 3'd0 :
+                cause_w == 2 ? 3'd1 : cause_w == 3 ? 3'd2 : cause_w == 11 ? 3'd3 :
+                cause_w == 0 ? 3'd4 : 3'd5;
+            edrv32_cpu2_decode #(.FPU_FORMAT(FPU_FORMAT)) u_decode (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .instr_i(axi_rdata_i[32*fill_word +: 32]),
+                .pc_i(2'd0),
+                .error_i(1'b0),
+                .csr_fs_i(2'd3),
+                .csr_frm_i(3'd0),
+                .class_o(class_w),
+                .fp_control_o(fp_control_w),
+                .imm_type_o(imm_type_w),
+                .rs1_o(unused_rs1_w),
+                .rs2_o(unused_rs2_w),
+                .rs3_o(unused_rs3_w),
+                .rd_o(unused_rd_w),
+                .imm_o(unused_imm_w),
+                .rm_o(unused_rm_w),
+                .rs1_used_o(used_w[0]),
+                .rs2_used_o(used_w[1]),
+                .rs3_used_o(used_w[2]),
+                .rs1_domain_o(domain_w[0]),
+                .rs2_domain_o(domain_w[1]),
+                .rs3_domain_o(unused_domain_w),
+                .dest_o(dest_w),
+                .load_o(load_w),
+                .store_o(store_w),
+                .double_beat_o(double_w),
+                .late_supported_o(late_w),
+                .exception_o(exception_w),
+                .cause_o(cause_w)
+            );
+            assign fill_control_w[fill_word] = {fp_control_w,imm_type_w,exception_kind_w,
+                late_w,double_w,store_w,load_w,dest_w,domain_w,used_w,class_w};
+            assign fill_word_w[fill_word] = {fill_control_w[fill_word],
+                axi_rdata_i[32*fill_word +: 32]};
+        end
+    endgenerate
     genvar way;
     genvar bank;
     generate
@@ -234,30 +312,33 @@ module edrv32_cpu2_icache #(
                 .rd_data_o(tag0_w[way])
             );
             if (ISSUE_WIDTH == 1) begin : g_single
-                wire [63:0] data64_w;
+                wire [107:0] data108_w;
                 assign tag1_w[way] = tag0_w[way];
-                assign data_w[way] = data64_w[31:0];
-                assign data_w[2+way] = data64_w[63:32];
-                edrv32_ram_cpu2_cache_data64 u_data (
+                assign data_w[way] = data108_w[31:0];
+                assign data_w[2+way] = data108_w[85:54];
+                assign control_w[way] = data108_w[53:32];
+                assign control_w[2+way] = data108_w[107:86];
+                edrv32_ram_cpu2_icache_data108 u_data (
                     .clk_i(clk_i),
                     .wr_en_i(axi_rvalid_i && axi_rready_o && miss_cacheable_r &&
                         victim_r == WAY),
                     .wr_addr_i(fill_addr_w),
-                    .wr_data_i(axi_rdata_i),
-                    .wr_mask_i(8'hff),
+                    .wr_data_i({fill_word_w[1],fill_word_w[0]}),
                     .rd_en_i(read_w),
                     .rd_addr_i(read_addr0_w[13:3]),
-                    .rd_data_o(data64_w)
+                    .rd_data_o(data108_w)
                 );
             end else begin : g_dual
-                wire [31:0] even_w;
-                wire [31:0] odd_w;
+                wire [53:0] even_w;
+                wire [53:0] odd_w;
                 wire [10:0] even_addr_w;
                 wire [10:0] odd_addr_w;
                 assign even_addr_w = read_addr0_w[2] ? read_addr1_w[13:3] : read_addr0_w[13:3];
                 assign odd_addr_w = read_addr0_w[2] ? read_addr0_w[13:3] : read_addr1_w[13:3];
-                assign data_w[way] = even_w;
-                assign data_w[2+way] = odd_w;
+                assign data_w[way] = even_w[31:0];
+                assign control_w[way] = even_w[53:32];
+                assign data_w[2+way] = odd_w[31:0];
+                assign control_w[2+way] = odd_w[53:32];
                 edrv32_ram_cpu2_cache_tag u_tag1 (
                     .clk_i(clk_i),
                     .wr_en_i(tag_write_w),
@@ -267,22 +348,22 @@ module edrv32_cpu2_icache #(
                     .rd_addr_i(read_bank1_addr_w[13:5]),
                     .rd_data_o(tag1_w[way])
                 );
-                edrv32_ram_cpu2_cache_data u_even (
+                edrv32_ram_cpu2_icache_data54 u_even (
                     .clk_i(clk_i),
                     .wr_en_i(axi_rvalid_i && axi_rready_o && miss_cacheable_r &&
                         victim_r == WAY),
                     .wr_addr_i(fill_addr_w),
-                    .wr_data_i(axi_rdata_i[31:0]),
+                    .wr_data_i(fill_word_w[0]),
                     .rd_en_i(read_w),
                     .rd_addr_i(even_addr_w),
                     .rd_data_o(even_w)
                 );
-                edrv32_ram_cpu2_cache_data u_odd (
+                edrv32_ram_cpu2_icache_data54 u_odd (
                     .clk_i(clk_i),
                     .wr_en_i(axi_rvalid_i && axi_rready_o && miss_cacheable_r &&
                         victim_r == WAY),
                     .wr_addr_i(fill_addr_w),
-                    .wr_data_i(axi_rdata_i[63:32]),
+                    .wr_data_i(fill_word_w[1]),
                     .rd_en_i(read_w),
                     .rd_addr_i(odd_addr_w),
                     .rd_data_o(odd_w)
@@ -463,13 +544,13 @@ module edrv32_cpu2_icache #(
         if (pipe_use_w) begin
             if (!done0_r[pipe_slot_r]) begin
                 hit0_r[pipe_slot_r] <= hit0_w;
-                word00_r[pipe_slot_r] <= data_w[0];
-                word01_r[pipe_slot_r] <= data_w[1];
+                word00_r[pipe_slot_r] <= {control_w[0], data_w[0]};
+                word01_r[pipe_slot_r] <= {control_w[1], data_w[1]};
             end
             if (!done1_r[pipe_slot_r]) begin
                 hit1_r[pipe_slot_r] <= hit1_w;
-                word10_r[pipe_slot_r] <= data_w[2];
-                word11_r[pipe_slot_r] <= data_w[3];
+                word10_r[pipe_slot_r] <= {control_w[2], data_w[2]};
+                word11_r[pipe_slot_r] <= {control_w[3], data_w[3]};
             end
             lru_set0_r <= pipe_bank0_addr_r[13:5];
             lru_set1_r <= pipe_bank1_addr_r[13:5];
@@ -486,13 +567,13 @@ module edrv32_cpu2_icache #(
             if ((miss_cacheable_r && slot_bank0_addr_w[31:3] ==
                 {miss_addr_r[31:5], fill_beat_r}) ||
                 (!miss_cacheable_r && slot_bank0_addr_w[31:3] == miss_addr_r[31:3])) begin
-                word00_r[miss_slot_r] <= axi_rdata_i[31:0];
+                word00_r[miss_slot_r] <= fill_word_w[0];
                 hit0_r[miss_slot_r] <= 2'b01;
             end
             if ((miss_cacheable_r && slot_bank1_addr_w[31:3] ==
                 {miss_addr_r[31:5], fill_beat_r}) ||
                 (!miss_cacheable_r && slot_bank1_addr_w[31:3] == miss_addr_r[31:3])) begin
-                word10_r[miss_slot_r] <= axi_rdata_i[63:32];
+                word10_r[miss_slot_r] <= fill_word_w[1];
                 hit1_r[miss_slot_r] <= 2'b01;
             end
             if (fill_last_w) begin

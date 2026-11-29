@@ -219,8 +219,10 @@ module edrv32_cpu2_ib #(
             assign write_row_w[bank] = bank_tail_w[PT-1:1];
             assign read_row_w[bank] = prefetch0_w[0] == (bank == 1) ?
                 prefetch0_w[PT-1:1] : prefetch1_w[PT-1:1];
-            assign bank_enable_w[bank] = fetch_push_valid_i &&
-                (fetch_push_count_i == 2'd2 || tail_r[0] == (bank == 1));
+            // Vacant rows may be overwritten before a response is valid. The
+            // registered count protects resident words; tag/hit never drives CE.
+            assign bank_enable_w[bank] = count_r < CAPACITY &&
+                (count_r < CAPACITY-4'd1 || tail_r[0] == (bank == 1));
             // Both words belong to the same snapshot group; only slot/last differ.
             assign bank_write_w[bank][PAYLOAD-1:SID+1] = tail_r[0] == (bank == 1) ?
                 incoming_w[0][PAYLOAD-1:SID+1] : incoming_w[1][PAYLOAD-1:SID+1];

@@ -47,9 +47,9 @@ edrv32_stage project {
         ip_ram_cpu2_cache_tag ip_ram_cpu2_cache_dtag ip_ram_cpu2_cache_lru
     }
     if {$edrv32_probe == 1} {
-        lappend edrv32_ips ip_ram_cpu2_cache_data64
+        lappend edrv32_ips ip_ram_cpu2_cache_data64 ip_ram_cpu2_icache_data108
     } else {
-        lappend edrv32_ips ip_ram_cpu2_cache_data ip_ram_cpu2_cache_word_bank
+        lappend edrv32_ips ip_ram_cpu2_icache_data54 ip_ram_cpu2_cache_word_bank
     }
 }
 

@@ -3,7 +3,8 @@
 ../tech/edrv32_ram_cpu2_base.v
 ../tech/edrv32_ram_cpu2_base_train.v
 ../tech/edrv32_ram_cpu2_btb.v
-../tech/edrv32_ram_cpu2_cache_data.v
+../tech/edrv32_ram_cpu2_icache_data54.v
+../tech/edrv32_ram_cpu2_icache_data108.v
 ../tech/edrv32_ram_cpu2_cache_data64.v
 ../tech/edrv32_ram_cpu2_cache_word_bank.v
 ../tech/edrv32_ram_cpu2_cache_dtag.v

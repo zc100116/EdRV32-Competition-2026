@@ -2,7 +2,7 @@
 // Spec: cpu-v2-testplan CV11/CV12.
 // Description: Byte-address reference and variable-latency AXI64 instruction source.
 // Clock: clk_sys.
-module tb # (parameter ISSUE_WIDTH = 2);
+module tb # (parameter ISSUE_WIDTH = 2, parameter [31:0] FPU_FORMAT = "NONE");
     reg clk_i = 0;
     reg rst_n_i = 0;
     reg ic_req_valid_i = 0;
@@ -11,11 +11,15 @@ module tb # (parameter ISSUE_WIDTH = 2);
     wire ic_resp_valid_o;
     reg ic_resp_ready_i = 0;
     wire [31:0] ic_resp_bank0_way0_instr_o;
+    wire [21:0] ic_resp_bank0_way0_control_o;
     wire [31:0] ic_resp_bank0_way1_instr_o;
+    wire [21:0] ic_resp_bank0_way1_control_o;
     wire [1:0] ic_resp_bank0_way_hit_o;
     wire ic_resp_bank0_error_o;
     wire [31:0] ic_resp_bank1_way0_instr_o;
+    wire [21:0] ic_resp_bank1_way0_control_o;
     wire [31:0] ic_resp_bank1_way1_instr_o;
+    wire [21:0] ic_resp_bank1_way1_control_o;
     wire [1:0] ic_resp_bank1_way_hit_o;
     wire ic_resp_bank1_error_o;
     reg ic_cancel_i = 0;
@@ -37,7 +41,76 @@ module tb # (parameter ISSUE_WIDTH = 2);
     reg axi_rvalid_i = 0;
     wire axi_rready_o;
     always #5 clk_i = ~clk_i;
-    edrv32_cpu2_icache #(.ISSUE_WIDTH(ISSUE_WIDTH)) dut (
+    wire [63:0] static_instr_w = {
+        ic_resp_bank1_way_hit_o[1] ? ic_resp_bank1_way1_instr_o : ic_resp_bank1_way0_instr_o,
+        ic_resp_bank0_way_hit_o[1] ? ic_resp_bank0_way1_instr_o : ic_resp_bank0_way0_instr_o};
+    wire [43:0] actual_static_w = {
+        ic_resp_bank1_way_hit_o[1] ? ic_resp_bank1_way1_control_o :
+            ic_resp_bank1_way0_control_o,
+        ic_resp_bank0_way_hit_o[1] ? ic_resp_bank0_way1_control_o :
+            ic_resp_bank0_way0_control_o};
+    wire [43:0] expected_static_w;
+    genvar static_word;
+    generate
+        for (static_word = 0; static_word < 2; static_word = static_word+1) begin : g_static
+            wire [4:0] unused_rs1_w;
+            wire [4:0] unused_rs2_w;
+            wire [4:0] unused_rs3_w;
+            wire [4:0] unused_rd_w;
+            wire [31:0] unused_imm_w;
+            wire [2:0] unused_rm_w;
+            wire unused_domain_w;
+            wire [2:0] class_w;
+            wire [2:0] used_w;
+            wire [1:0] domain_w;
+            wire [1:0] dest_w;
+            wire load_w;
+            wire store_w;
+            wire double_w;
+            wire late_w;
+            wire exception_w;
+            wire [3:0] cause_w;
+            wire [2:0] imm_type_w;
+            wire [1:0] fp_control_w;
+            wire [2:0] exception_kind_w = !exception_w ? 3'd0 :
+                cause_w == 2 ? 3'd1 : cause_w == 3 ? 3'd2 : cause_w == 11 ? 3'd3 :
+                cause_w == 0 ? 3'd4 : 3'd5;
+            edrv32_cpu2_decode #(.FPU_FORMAT(FPU_FORMAT)) u_decode (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .instr_i(static_instr_w[32*static_word +: 32]),
+                .pc_i(2'd0),
+                .error_i(1'b0),
+                .csr_fs_i(2'd3),
+                .csr_frm_i(3'd0),
+                .class_o(class_w),
+                .fp_control_o(fp_control_w),
+                .imm_type_o(imm_type_w),
+                .rs1_o(unused_rs1_w),
+                .rs2_o(unused_rs2_w),
+                .rs3_o(unused_rs3_w),
+                .rd_o(unused_rd_w),
+                .imm_o(unused_imm_w),
+                .rm_o(unused_rm_w),
+                .rs1_used_o(used_w[0]),
+                .rs2_used_o(used_w[1]),
+                .rs3_used_o(used_w[2]),
+                .rs1_domain_o(domain_w[0]),
+                .rs2_domain_o(domain_w[1]),
+                .rs3_domain_o(unused_domain_w),
+                .dest_o(dest_w),
+                .load_o(load_w),
+                .store_o(store_w),
+                .double_beat_o(double_w),
+                .late_supported_o(late_w),
+                .exception_o(exception_w),
+                .cause_o(cause_w)
+            );
+            assign expected_static_w[22*static_word +: 22] = {fp_control_w,imm_type_w,exception_kind_w,
+                late_w,double_w,store_w,load_w,dest_w,domain_w,used_w,class_w};
+        end
+    endgenerate
+    edrv32_cpu2_icache #(.ISSUE_WIDTH(ISSUE_WIDTH), .FPU_FORMAT(FPU_FORMAT)) dut (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
         .ic_req_valid_i(ic_req_valid_i),
@@ -46,11 +119,15 @@ module tb # (parameter ISSUE_WIDTH = 2);
         .ic_resp_valid_o(ic_resp_valid_o),
         .ic_resp_ready_i(ic_resp_ready_i),
         .ic_resp_bank0_way0_instr_o(ic_resp_bank0_way0_instr_o),
+        .ic_resp_bank0_way0_control_o(ic_resp_bank0_way0_control_o),
         .ic_resp_bank0_way1_instr_o(ic_resp_bank0_way1_instr_o),
+        .ic_resp_bank0_way1_control_o(ic_resp_bank0_way1_control_o),
         .ic_resp_bank0_way_hit_o(ic_resp_bank0_way_hit_o),
         .ic_resp_bank0_error_o(ic_resp_bank0_error_o),
         .ic_resp_bank1_way0_instr_o(ic_resp_bank1_way0_instr_o),
+        .ic_resp_bank1_way0_control_o(ic_resp_bank1_way0_control_o),
         .ic_resp_bank1_way1_instr_o(ic_resp_bank1_way1_instr_o),
+        .ic_resp_bank1_way1_control_o(ic_resp_bank1_way1_control_o),
         .ic_resp_bank1_way_hit_o(ic_resp_bank1_way_hit_o),
         .ic_resp_bank1_error_o(ic_resp_bank1_error_o),
         .ic_cancel_i(ic_cancel_i),
@@ -123,6 +200,12 @@ module tb # (parameter ISSUE_WIDTH = 2);
                 actual1 = ic_resp_bank1_way_hit_o[1] ? ic_resp_bank1_way1_instr_o :
                     ic_resp_bank1_way0_instr_o;
             end
+            if (!ic_resp_bank0_error_o && actual_static_w[21:0] !== expected_static_w[21:0])
+                $fatal(1,"bank0 static decode expected=%h actual=%h",
+                    expected_static_w[21:0],actual_static_w[21:0]);
+            if (!ic_resp_bank1_error_o && actual_static_w[43:22] !== expected_static_w[43:22])
+                $fatal(1,"bank1 static decode expected=%h actual=%h",
+                    expected_static_w[43:22],actual_static_w[43:22]);
             error0 = ISSUE_WIDTH == 2 && pc[2] ? ic_resp_bank1_error_o : ic_resp_bank0_error_o;
             error1 = ISSUE_WIDTH == 2 && pc[2] ? ic_resp_bank0_error_o : ic_resp_bank1_error_o;
             hit0 = ISSUE_WIDTH == 2 && pc[2] ? ic_resp_bank1_way_hit_o : ic_resp_bank0_way_hit_o;

@@ -71,9 +71,13 @@ module edrv32_cpu2_frontend #(
     f2_redirect_target_o,
     f2_redirect_cause_o,
     ic_resp_bank0_way0_instr_i,
+    ic_resp_bank0_way0_control_i,
     ic_resp_bank0_way1_instr_i,
+    ic_resp_bank0_way1_control_i,
     ic_resp_bank1_way0_instr_i,
+    ic_resp_bank1_way0_control_i,
     ic_resp_bank1_way1_instr_i,
+    ic_resp_bank1_way1_control_i,
     ic_resp_bank0_way_hit_i,
     ic_resp_bank0_error_i,
     ic_resp_bank1_way_hit_i,
@@ -207,9 +211,13 @@ module edrv32_cpu2_frontend #(
     output wire [31:0] f2_redirect_target_o;
     output wire [1:0] f2_redirect_cause_o;
     input wire [32-1:0] ic_resp_bank0_way0_instr_i;
+    input wire [21:0] ic_resp_bank0_way0_control_i;
     input wire [32-1:0] ic_resp_bank0_way1_instr_i;
+    input wire [21:0] ic_resp_bank0_way1_control_i;
     input wire [32-1:0] ic_resp_bank1_way0_instr_i;
+    input wire [21:0] ic_resp_bank1_way0_control_i;
     input wire [32-1:0] ic_resp_bank1_way1_instr_i;
+    input wire [21:0] ic_resp_bank1_way1_control_i;
     input wire [2-1:0] ic_resp_bank0_way_hit_i;
     input wire ic_resp_bank0_error_i;
     input wire [2-1:0] ic_resp_bank1_way_hit_i;
@@ -1324,8 +1332,7 @@ module edrv32_cpu2_frontend #(
     assign final_push_w = final_taken_w && (final_type_w == 3'd3 || final_type_w == 3'd5);
     assign final_link_w = final_pc_w + 32'd4;
     edrv32_cpu2_fetch #(
-        .ISSUE_WIDTH(ISSUE_WIDTH),
-        .FPU_FORMAT(FPU_FORMAT)
+        .ISSUE_WIDTH(ISSUE_WIDTH)
     ) u_fetch (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
@@ -1334,9 +1341,13 @@ module edrv32_cpu2_frontend #(
         .word0_control_o(word0_control_w),
         .word1_control_o(word1_control_w),
         .ic_resp_bank0_way0_instr_i(ic_resp_bank0_way0_instr_i),
+        .ic_resp_bank0_way0_control_i(ic_resp_bank0_way0_control_i),
         .ic_resp_bank0_way1_instr_i(ic_resp_bank0_way1_instr_i),
+        .ic_resp_bank0_way1_control_i(ic_resp_bank0_way1_control_i),
         .ic_resp_bank1_way0_instr_i(ic_resp_bank1_way0_instr_i),
+        .ic_resp_bank1_way0_control_i(ic_resp_bank1_way0_control_i),
         .ic_resp_bank1_way1_instr_i(ic_resp_bank1_way1_instr_i),
+        .ic_resp_bank1_way1_control_i(ic_resp_bank1_way1_control_i),
         .ic_resp_bank0_way_hit_i(ic_resp_bank0_way_hit_i),
         .ic_resp_bank0_error_i(ic_resp_bank0_error_i),
         .ic_resp_bank1_way_hit_i(ic_resp_bank1_way_hit_i),

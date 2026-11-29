@@ -113,6 +113,69 @@ module tb #(
     wire unused_ib_head1_group_last_o;
     wire [SID-1:0] ib_head0_sid_o;
     wire [SID-1:0] ib_head1_sid_o;
+    wire [127:0] static_instr_w = {ic_resp_bank1_way1_instr_i,
+        ic_resp_bank1_way0_instr_i,ic_resp_bank0_way1_instr_i,ic_resp_bank0_way0_instr_i};
+    wire [87:0] static_control_w;
+    genvar static_word;
+    generate
+        for (static_word = 0; static_word < 4; static_word = static_word+1) begin : g_static
+            wire [4:0] unused_rs1_w;
+            wire [4:0] unused_rs2_w;
+            wire [4:0] unused_rs3_w;
+            wire [4:0] unused_rd_w;
+            wire [31:0] unused_imm_w;
+            wire [2:0] unused_rm_w;
+            wire unused_domain_w;
+            wire [2:0] class_w;
+            wire [2:0] used_w;
+            wire [1:0] domain_w;
+            wire [1:0] dest_w;
+            wire load_w;
+            wire store_w;
+            wire double_w;
+            wire late_w;
+            wire exception_w;
+            wire [3:0] cause_w;
+            wire [2:0] imm_type_w;
+            wire [1:0] fp_control_w;
+            wire [2:0] exception_kind_w = !exception_w ? 3'd0 :
+                cause_w == 2 ? 3'd1 : cause_w == 3 ? 3'd2 : cause_w == 11 ? 3'd3 :
+                cause_w == 0 ? 3'd4 : 3'd5;
+            edrv32_cpu2_decode #(.FPU_FORMAT(FPU_FORMAT)) u_decode (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .instr_i(static_instr_w[32*static_word +: 32]),
+                .pc_i(2'd0),
+                .error_i(1'b0),
+                .csr_fs_i(2'd3),
+                .csr_frm_i(3'd0),
+                .class_o(class_w),
+                .fp_control_o(fp_control_w),
+                .imm_type_o(imm_type_w),
+                .rs1_o(unused_rs1_w),
+                .rs2_o(unused_rs2_w),
+                .rs3_o(unused_rs3_w),
+                .rd_o(unused_rd_w),
+                .imm_o(unused_imm_w),
+                .rm_o(unused_rm_w),
+                .rs1_used_o(used_w[0]),
+                .rs2_used_o(used_w[1]),
+                .rs3_used_o(used_w[2]),
+                .rs1_domain_o(domain_w[0]),
+                .rs2_domain_o(domain_w[1]),
+                .rs3_domain_o(unused_domain_w),
+                .dest_o(dest_w),
+                .load_o(load_w),
+                .store_o(store_w),
+                .double_beat_o(double_w),
+                .late_supported_o(late_w),
+                .exception_o(exception_w),
+                .cause_o(cause_w)
+            );
+            assign static_control_w[22*static_word +: 22] = {fp_control_w,imm_type_w,exception_kind_w,
+                late_w,double_w,store_w,load_w,dest_w,domain_w,used_w,class_w};
+        end
+    endgenerate
     edrv32_cpu2_frontend #(
         .ISSUE_WIDTH(ISSUE_WIDTH),
         .FPU_FORMAT(FPU_FORMAT)
@@ -186,9 +249,13 @@ module tb #(
         .f2_redirect_target_o(f2_redirect_target_o),
         .f2_redirect_cause_o(f2_redirect_cause_o),
         .ic_resp_bank0_way0_instr_i(ic_resp_bank0_way0_instr_i),
+        .ic_resp_bank0_way0_control_i(static_control_w[0 +: 22]),
         .ic_resp_bank0_way1_instr_i(ic_resp_bank0_way1_instr_i),
+        .ic_resp_bank0_way1_control_i(static_control_w[22 +: 22]),
         .ic_resp_bank1_way0_instr_i(ic_resp_bank1_way0_instr_i),
+        .ic_resp_bank1_way0_control_i(static_control_w[44 +: 22]),
         .ic_resp_bank1_way1_instr_i(ic_resp_bank1_way1_instr_i),
+        .ic_resp_bank1_way1_control_i(static_control_w[66 +: 22]),
         .ic_resp_bank0_way_hit_i(ic_resp_bank0_way_hit_i),
         .ic_resp_bank0_error_i(ic_resp_bank0_error_i),
         .ic_resp_bank1_way_hit_i(ic_resp_bank1_way_hit_i),
