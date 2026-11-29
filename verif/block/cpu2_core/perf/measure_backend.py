@@ -185,8 +185,10 @@ def mapped_graph(design):
             continue
         connections = cell['connections']
         dependencies = carry_dependencies(connections)
-        for port in ('O', 'CO'):
-            for index, bit in enumerate(connections[port]):
+        for port, bits in connections.items():
+            if port not in ('O', 'CO'):
+                continue
+            for index, bit in enumerate(bits):
                 if isinstance(bit, int):
                     graph[bit] = dependencies[port, index]
     return graph, logic, roots, endpoints, loads, active

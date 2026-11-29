@@ -46,6 +46,12 @@ class CarryDependencies(unittest.TestCase):
         self.assertEqual(graph[106], {12})  # CO[2]: S[2]=0 seeds DI[2].
         self.assertEqual(graph[102], {10, 11, 14, 15, 16, 17})  # O[2] sees carry[2].
         self.assertNotIn(14, graph[107])
+        # opt_clean omits disconnected output ports from mapped cells.
+        del connections['O']
+        del design['modules']['top']['cells']['u_carry']['port_directions']['O']
+        design['modules']['top']['ports']['outputs']['bits'] = list(range(104, 108))
+        graph, *_ = mapped_graph(design)
+        self.assertEqual(graph[106], {12})
 
 
 if __name__ == '__main__':
