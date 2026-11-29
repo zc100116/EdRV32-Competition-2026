@@ -41,12 +41,18 @@ by the coordinator; no synthetic boot trace is appended to Spike.
 
 Random/CSR/illegal-extension programs use Spike + V01's complete retirement/trap
 comparison, including CSR and memory fields. Motifs shuffle deterministically and
-cross both program orders, RAW/WAW/WAR/x0, supported late operations, shifts,
+include a 9x9 integer type-adjacency matrix crossed with RAW/WAW/WAR/x0 (load,
+store-data and store-address dependencies are distinct). Pairs that must serialize,
+including two controls/LSUs/MULs and CSR, are also generated. Full traverses every
+motif before reshuffling. Other motifs cross supported late operations, shifts,
 address-producer distances 0..6, cold lines, same-word pending stores, DIV/MUL,
 branch/JALR wrong paths, CSR/FENCE and resumable exceptions. Random programs request
 microarchitectural situations; architectural agreement does **not** prove every
 pairing, early-hit eligibility, timing or predictor-state coverage bin closed.
 Those checks remain in the independent unit environments listed below.
+V01 cannot recover raw load-to-x0 data from Spike. Random loads use nonzero
+destinations; x0 consumers remain in the matrix, and signature/unit tests cover
+load-to-x0. No expected field is skipped or fabricated.
 The NONE illegal program covers every FP opcode family, F/D loads/stores and
 conversions, FP CSR reads/writes, plus representative C/A/Zbb/RV64 encodings.
 Device effects compare independent AXI W handshakes to trace_mem_effect; cached

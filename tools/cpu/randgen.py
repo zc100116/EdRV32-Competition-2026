@@ -356,6 +356,50 @@ def cpu2_program(seed, blocks):
                ['sw x12, 1(x8)', 'addi x12, x12, 1'],
                ['csrrw x12, mscratch, x3', 'csrrs x13, mscratch, x0'],
                ['fence rw,rw'], ['fence.i']]
+    # CV02 Cartesian adjacency matrix: both orders of every integer type pair,
+    # including pairs that must serialize (two controls/LSUs/MULs and CSR).
+    # Copy-producing operands keep RAW addresses/JALR targets legal; exceptions
+    # are inserted explicitly above rather than creating arbitrary jump targets.
+    kinds = ('A', 'B', 'J', 'M', 'L', 'ST', 'SA', 'D', 'S')
+
+    def operation(kind, rd, src):
+        return {
+            'A': f'addi x{rd}, x{src}, 0',
+            'B': f'bne x{src}, x{src}, 1f',
+            'J': f'jalr x{rd}, 0(x{src})',
+            'M': f'mul x{rd}, x{src}, x26',
+            'L': f'lw x{rd}, 0(x{src})',
+            'ST': f'sw x{src}, 4(x8)',
+            'SA': f'sw x3, 4(x{src})',
+            'D': f'div x{rd}, x{src}, x26',
+            'S': f'csrrw x{rd}, mscratch, x{src}',
+        }[kind]
+
+    for older in kinds:
+        for younger in kinds:
+            for relation in ('RAW', 'WAW', 'WAR', 'x0'):
+                target = '1f' if 'J' in (older, younger) else 'rand_data'
+                prep = [f'la x25, {target}', 'li x26, 1', 'csrw mscratch, x25',
+                        'sw x25, 0(x8)', 'addi x12, x25, 0', 'addi x13, x8, 0']
+                # Spike does not log raw data for load-to-x0; V01 rejects it.
+                # Keep x0 as consumer here; load-to-x0 is in signature/unit tests.
+                old_rd = 0 if relation == 'x0' and older != 'L' else 12
+                new_rd = 13
+                old_src = 8 if older in ('L', 'SA') else 25
+                new_src = 25 if younger == 'J' else (8 if younger in ('L', 'SA') else 3)
+                if relation == 'RAW':
+                    new_src = 12
+                elif relation == 'WAW':
+                    new_rd = 12
+                elif relation == 'WAR':
+                    old_src = 13
+                    if older == 'J':
+                        prep[-1] = 'addi x13, x25, 0'
+                elif younger not in ('J', 'L', 'SA'):
+                    new_src = 0
+                motifs.append([f'# types={older}/{younger} relation={relation}', *prep,
+                               '.balign 8', operation(older, old_rd, old_src),
+                               operation(younger, new_rd, new_src), '1:'])
     body = []
     order = list(range(len(motifs)))
     for block in range(blocks):
