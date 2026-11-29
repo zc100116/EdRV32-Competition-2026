@@ -2,9 +2,9 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | v0.4 |
-| 日期 | 2026-11-28 |
-| 状态 | 已确认（用户 2026-11-28 决定接口冻结与配置收敛；v0.4 后端结构由用户授权协调者定稿）；C10、F03、F06 仍待实测 |
+| 版本 | v0.5 |
+| 日期 | 2026-11-29 |
+| 状态 | 已确认（用户 2026-11-28 决定接口冻结与配置收敛；v0.4 后端结构由用户授权协调者定稿；v0.5 TAGE训练结构由用户 2026-11-29 确认）；C10、F03、F06 仍待实测 |
 | 范围 | 独立可移植 CPU v2 IP：整数核、L1 I$/D$ 及控制器、可选 FPU 集成 |
 | 关联文档 | docs/spec/fpu-spec.md、docs/testplan/cpu-v2-testplan.md、docs/testplan/fpu-testplan.md、docs/plan/cpu-v2-plan.md；docs/design/2026-11-27-cpu-v2-architecture.md 第四轮；docs/design/2026-11-27-cpu-v2-fpu.md 第二版；docs/spec/edrv32-soc-spec.md |
 
@@ -92,7 +92,7 @@ L为整数LSU，D为DIV，P为FP算术/转换/FP访存，S为CSR/系统/FENCE；
 | edrv32_cpu2_top | 外部AXI/APB/IRQ、模块连线；CPU1/3/4.3 |
 | edrv32_cpu2_frontend | F1/F2 PC、重定向、双bank/RAS恢复；CPU5.1/5.5 |
 | edrv32_cpu2_predictor | fast gshare/BTB/RAS；CPU5.4/5.5 |
-| edrv32_cpu2_tage / edrv32_cpu2_tage_update | 仅双发射TAGE查询/训练/待写；CPU5.4/C08；既有探针必须扩展到固定4×512几何 |
+| edrv32_cpu2_tage / edrv32_cpu2_tage_update | 仅双发射TAGE查询/训练/待处理项；CPU5.4/C08；既有探针必须扩展到固定4×512几何 |
 | edrv32_cpu2_fetch | I$物理bank拼合/owner候选；CPU5.2/5.5；既有探针拆出IB职责 |
 | edrv32_cpu2_ib | 按发射宽度固定头、在途信用和候选维护；CPU5.2/5.5 |
 | edrv32_cpu2_decode / edrv32_cpu2_issue | 译码、配对/整数及FP记分牌、源捕获；CPU2/5.1–5.3/5.6 |
@@ -122,7 +122,7 @@ L为整数LSU，D为DIV，P为FP算术/转换/FP访存，S为CSR/系统/FENCE；
 
 ### 3.3 前端、IB、发射与预测器
 
-每条IB记录保存PC/指令/取指异常和快速预测快照；owner候选及TAGE token/4表字段只在双发射保存，4表字段按表分别传递，不能把长历史原样塞入IB。RAS快照必须分字段保存，内容/指针/计数的单/双发射位宽见3.1；两个字从同一原快照按程序顺序应用call/return，F2纠正重新应用保留前缀动作。
+每条IB记录保存PC/指令/取指异常和快速预测快照；owner候选只在双发射保存；TAGE token/4表字段只在双发射写入快照表，按表分别传递，IB不保存TAGE/base索引；不能把长历史原样塞入IB。RAS快照必须分字段保存，内容/指针/计数的单/双发射位宽见3.1；两个字从同一原快照按程序顺序应用call/return，F2纠正重新应用保留前缀动作。
 
 | 信号词干（加方向后缀） | 方向 | 位宽 | 语义/握手/取消 |
 |---|---|---:|---|
@@ -457,13 +457,13 @@ MUL/MULH/MULHSU/MULHU必须用33×33有符号乘法覆盖，APM输出必须直�
 
 TAGE必须在F1快速gshare外增加同步RAM基表4096×2和4张512×16标签表；F2选择最长匹配provider、次长alternate，无匹配用基表，方向不同必须纠正一拍。四表历史长度固定为(4,12,32,96)；每项tag10、计数3、usefulness2、valid1，共16bit。索引/标签必须采用分段XOR折叠，长历史必须注册折叠。
 
-只有有F1查询token的存活条件分支必须训练TAGE和推进其过滤历史，BTB冷miss不得训练该状态；fast gshare必须按全部解析条件分支更新。每表及基表必须有独立1R1W训练副本，D预读当前行；EX/MEM按年龄更新并镜像写预测副本。每拍单写，一个待写项必须吸收老MEM/年轻EX碰撞；待写项已占用且同拍MEM与EX都训练时，按待写项>MEM>EX优先，EX的表写入必须丢弃（过滤历史仍照常推进），不得停顿或增加待写项；fast gshare与BTB的单写+单待写同样适用此规则，GHR仍按全部解析条件分支推进；查询必须旁路待写项，index/tag命中在F1计算并注册，F2末级合并。误预测最多向更长表分配一项，分配压力下降低候选usefulness；具体编码/折叠和分配顺序必须如下。
+只有有F1查询token的存活条件分支必须训练TAGE和推进其过滤历史，BTB冷miss不得训练该状态；fast gshare必须按全部解析条件分支更新。每表及基表必须有独立1R1W训练副本，不得在D级预读。TAGE训练必须每拍最多处理一条，只设一个更新单元和一个待处理项Q（保存尚未计算的事件）：第t拍解析的EX/MEM事件在t末寄存；t+1用已寄存事件的索引读训练副本；t+2捕获各表当前行；t+3计算，在t+3末写训练副本并镜像写预测副本，从t+3的F1查询起可见；Q中的事件从被选中读表的那一拍起，按相同间隔推进。Q有效时必须先处理Q，同拍到达的一条进入Q；MEM、EX都到达时MEM进入Q，EX的表写入必须丢弃。Q为空时先处理MEM，同拍的EX进入Q。选择和读地址必须只依据Q有效位和已寄存事件是否存在，取消只影响事件是否有效。不得停顿或增加待处理项；过滤历史照常推进，与表写入是否丢弃无关。行捕获必须旁路同址的当拍更新结果和上一拍已寄存的写入。F1查询必须与当拍更新事件的index/tag并行比较并注册，F2末级合并：分配或provider命中时覆盖方向，只减usefulness的写入不覆盖；base表按同址覆盖。fast gshare与BTB仍为单写+单待写：待写项已占用且同拍MEM与EX都训练时，按待写项>MEM>EX优先，EX的表写入必须丢弃，GHR仍按全部解析条件分支推进，查询必须旁路待写项；F1计算的index/tag命中必须注册。误预测最多向更长表分配一项，分配压力下降低候选usefulness；具体编码/折叠和分配顺序必须如下。
 
 令w=9、E=512，fold_w为所有w位分段XOR，h为该表截取历史；index=((pc>>2)^fold_w(h))&(E-1)，tag=((pc>>(w+2))^fold_10(h)^fold_9(h>>1))&1023，base=(pc>>2)&4095。
 
 行编码 `{valid,tag[9:0],counter[2:0],usefulness[1:0]}`；初始invalid/counter0/u0，base/fast为01；软复位清历史/查询valid，方向RAM不并行复位，沿旧核上电初始化规则。最长匹配provider，次长alternate，无匹配用base；counter≥4预测taken，base≥2预测taken。provider从0表示base、1..4表示短到长表。
 
-训练用D预读的当前行和同址老更新旁路；base饱和2bit更新，provider当前tag仍匹配才饱和3bit更新；仅预测与alternate不同才按预测正确与否增/减u。误预测按provider之后短到长查找，第一个invalid或u0项分配，counter=taken?4:3、u0；此前遇到的忙项u减1，最多分配一项。过滤历史只推进存活且有F1 token的条件分支，fast按全部解析条件分支。
+训练用上文捕获并旁路后的当前行；base饱和2bit更新，provider当前tag仍匹配才饱和3bit更新；仅预测与alternate不同才按预测正确与否增/减u。误预测按provider之后短到长查找，第一个invalid或u0项分配，counter=taken?4:3、u0；此前遇到的忙项u减1，最多分配一项。过滤历史只推进存活且有F1 token的条件分支，fast按全部解析条件分支。
 
 ### 5.5 取指与 L1
 
@@ -555,3 +555,4 @@ FPU延迟/II和资源实测未决项必须见fpu-spec F03/F06；验证性能阈�
 | 2026-11-28 | v0.4 | 用户授权协调者定稿后端重写结构（docs/design/2026-11-28-cpu2-backend-microarch.md）：预测快照集中为sid索引快照表（用户选定）；完成队列按写口分组每拍全收、去掉固定延迟单元反压、单一最老异常寄存器；发射只依据寄存信用、EX/MEM只因等load真实数据停留。D$读口（3.7）与IB直通（5.1）按该记录第9节的模型数据另行定稿 |
 | 2026-11-28 | v0.4 | D$读口：单发射单读口、双发射数据4 bank+tag每读口一份（M03模型：相对理想读口CoreMark W2 +0.471%，其余≤0.033%）；协调者按用户授权定稿 |
 | 2026-11-28 | v0.4 | early结果单项保留：EX停留期间D$保留最新一项early读出（35FF），解决"early失败→EX停2拍→后一early过期"的自维持链（R1视觉W2实测）；协调者按用户授权定稿 |
+| 2026-11-29 | v0.5 | 用户确认：TAGE取消D预读，解析后读表，每拍处理一条，另设一个待处理项，IB不再保存TAGE/base索引；训练从第t+3拍的查询起可见，比参考模型晚2拍，周期差计入0.2%验收，参考模型默认值不变；fast gshare与BTB规则不变（docs/design/2026-11-29-cpu2-predictor-microarch.md 5.1） |

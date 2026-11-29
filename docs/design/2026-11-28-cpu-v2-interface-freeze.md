@@ -90,9 +90,9 @@ ASIC交付等延迟1R1W复制宏接口，32×32异步RF或原生4R2W等价宏；
 
 行编码 `{valid,tag[9:0],counter[2:0],usefulness[1:0]}`；初始invalid/counter0/u0，base/fast为01；软复位清历史/查询valid，方向RAM不并行复位，沿旧核上电初始化规则。最长匹配provider，次长alternate，无匹配用base；counter≥4预测taken，base≥2预测taken。provider从0表示base、1..K表示短到长表。
 
-训练用D预读的当前行和同址老更新旁路；base饱和2bit更新，provider当前tag仍匹配才饱和3bit更新；仅预测与alternate不同才按预测正确与否增/减u。误预测按provider之后短到长查找，第一个invalid或u0项分配，counter=taken?4:3、u0；此前遇到的忙项u减1，最多分配一项。过滤历史只推进存活且有F1 token的条件分支，fast按全部解析条件分支。
+（2026-11-29 更新：D 预读已取消，改为解析后读表，见 cpu-v2-spec v0.5 的 5.4；本段其余编码和更新规则不变。）训练用D预读的当前行和同址老更新旁路；base饱和2bit更新，provider当前tag仍匹配才饱和3bit更新；仅预测与alternate不同才按预测正确与否增/减u。误预测按provider之后短到长查找，第一个invalid或u0项分配，counter=taken?4:3、u0；此前遇到的忙项u减1，最多分配一项。过滤历史只推进存活且有F1 token的条件分支，fast按全部解析条件分支。
 
-MEM老、EX年轻同拍更新，单待写bundle吸收冲突，预测/训练读旁路待写及同沿写；不额外停顿。长折叠注册、F1命中注册，F2末级合并；额外副本资源已在第四轮估算，卡110验证满配4×512边界，其他几何须参数回归。
+（2026-11-29 更新：TAGE 的待写 bundle 改为一个未计算的待处理事件，旁路规则见 cpu-v2-spec v0.5 的 5.4。）MEM老、EX年轻同拍更新，单待写bundle吸收冲突，预测/训练读旁路待写及同沿写；不额外停顿。长折叠注册、F1命中注册，F2末级合并；额外副本资源已在第四轮估算，卡110验证满配4×512边界，其他几何须参数回归。
 
 ### C09：提交头中断和长操作取消
 
@@ -424,7 +424,7 @@ j=0,1按年龄，只有一条时在0。所有字段在该退休或陷阱事件�
 
 **配置与物理端口。** 同名模块只有 `ISSUE_WIDTH`/`FPU_FORMAT` 两个参数且不得 ifdef，参数无法删端口；规格中"单发射无 j1/owner/source_wait 端口、NONE 无 FP 端口"按下述口径实现：内部模块物理端口取最大命名集合，逐信号展开、位宽按参数；不适用的配置在模块内 generate 不实例化相关逻辑，输出驱动常量0，输入不读，上层不连接（输入接0）。未读输入用一行 `verilator lint_off UNUSEDSIGNAL` 包住的归并 `unused_w`，六配置 lint 均须0告警。顶层外部端口六配置相同。
 
-**TAGE 的 D 预读（I01）。** issue 在本沿实际发射、带 F1 token 的条件分支，按程序槽 j=0..I−1 送 issue→TAGE：`predict_read{j}_valid`1、`predict_read{j}_tag`T、`predict_read{j}_index{p}`W、`predict_read{j}_tag{p}`10、`predict_read{j}_base_index`12。TAGE 用训练副本同步读，下一沿把各表当前行捕获进以完成 tag 关联的预读记录；记录等待期间侦听每次表写与待写项，同 index 就替换所存行（C08 同址老更新旁路）。EX/MEM 的 `predict_train_*` 按 `predict_train_tag` 找记录训练，provider/alternate/prediction 仍随 train 送来，不在预读时重复发送。TAGE 接 `age_head/cancel_valid/cancel_tag` 清被取消记录，训练完成释放记录。不靠固定拍推进。记录数取发射到 MEM 训练之间最多在途的条件分支数（由流水深度导出，写进 RTL 设计说明，不作参数）。
+**TAGE 的 D 预读（I01，2026-11-29 已取消）。** 用户确认改为解析后读表，`predict_read*` 端口、预读记录和 IB 预读索引全部删除，见 cpu-v2-spec v0.5 的 5.4 和 `2026-11-29-cpu2-predictor-microarch.md` 5.1。以下为原决定：issue 在本沿实际发射、带 F1 token 的条件分支，按程序槽 j=0..I−1 送 issue→TAGE：`predict_read{j}_valid`1、`predict_read{j}_tag`T、`predict_read{j}_index{p}`W、`predict_read{j}_tag{p}`10、`predict_read{j}_base_index`12。TAGE 用训练副本同步读，下一沿把各表当前行捕获进以完成 tag 关联的预读记录；记录等待期间侦听每次表写与待写项，同 index 就替换所存行（C08 同址老更新旁路）。EX/MEM 的 `predict_train_*` 按 `predict_train_tag` 找记录训练，provider/alternate/prediction 仍随 train 送来，不在预读时重复发送。TAGE 接 `age_head/cancel_valid/cancel_tag` 清被取消记录，训练完成释放记录。不靠固定拍推进。记录数取发射到 MEM 训练之间最多在途的条件分支数（由流水深度导出，写进 RTL 设计说明，不作参数）。
 
 **提交侧补充端口（I04）。**
 
@@ -465,7 +465,7 @@ completion 收到 `branch_redirect_valid` 时，若该 tag 之后有存活项，
 
 **F2 纠正 trace（I01）。** frontend→top 增 `f2_redirect_valid`1、`f2_redirect_pc`32（被纠正字 PC）、`f2_redirect_target`32（新取指 PC）、`f2_redirect_cause`2（1 方向、3 非控制），为注册的 F2 纠正当拍；top 转成 `trace_redirect_*`，stage 固定 1，tag 填 0（未分配完成 tag）。只供 trace。
 
-**TAGE 三方写碰撞（I01，用户 2026-11-28 确认）。** 待写项已占用且同拍 MEM、EX 都训练时，优先级待写项 > MEM > EX，EX 的表写入丢弃，过滤历史照常推进；不停顿、不加待写项、不加 ready/信用端口。fast gshare 与 BTB 同样适用，GHR 仍按全部解析条件分支推进。规格 5.4 已补。
+**TAGE 三方写碰撞（I01，用户 2026-11-28 确认；2026-11-29 更新：TAGE 的待写项改为待处理事件，优先级和丢弃规则不变，见 cpu-v2-spec v0.5 的 5.4；fast gshare/BTB 仍按本段）。** 待写项已占用且同拍 MEM、EX 都训练时，优先级待写项 > MEM > EX，EX 的表写入丢弃，过滤历史照常推进；不停顿、不加待写项、不加 ready/信用端口。fast gshare 与 BTB 同样适用，GHR 仍按全部解析条件分支推进。规格 5.4 已补。
 
 **I$ 响应按物理 bank 输出（I01/I05）。** 取代上表 `ic_resp_word{j}_*`：I$→fetch 改为 `ic_resp_bank{b}_way{k}_instr`32、`ic_resp_bank{b}_way_hit`2、`ic_resp_bank{b}_error`1，b=0 偶字 bank、b=1 奇字 bank。双发射命中直接给物理 RAM 输出，miss 返回按 bank 存放；fetch 按物理 bank 查 LVT（选路前并行），再选路，最后按 PC[2] 排成 PC/PC+4，候选 bit4 为 bank 选择（CPU5.2，沿探针）。跨行时奇 bank 来自行 A、偶 bank 来自行 B。单发射 64 位取指同样按 bank 输出（低字 bank0、高字 bank1）。
 
