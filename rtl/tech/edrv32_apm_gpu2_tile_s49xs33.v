@@ -10,7 +10,9 @@ module edrv32_apm_gpu2_tile_s49xs33 (
     // Signed full operands and full product.
     input wire [48:0] a_i,
     input wire [32:0] b_i,
-    output wire [81:0] write_product_o
+    output wire [81:0] write_product_o,
+    // Only for nonnegative 32-bit factors: R(a*b/2^31), same sixth write edge.
+    output wire [32:0] write_q31_o
 );
     wire [191:0] chain_w;
     reg [24:0] x0_r;
@@ -119,6 +121,10 @@ module edrv32_apm_gpu2_tile_s49xs33 (
         term2_r <= term2_w;
     end
     assign write_product_o = sum01_r + term2_r;
+    // Unsigned32 operands have a[48]=0, so term2_r is zero and sum01_r is
+    // already their complete product at edge five. Round that tap directly;
+    // the Newton write path does not traverse the final 82-bit adder as well.
+    assign write_q31_o = sum01_r[63:31] + {32'b0, sum01_r[30]};
     wire unused_w;
     assign unused_w = ^{low0_w[47:16], low1_w[47:16], low2_w[47:16],
         unused_cascade0_w, unused_cascade1_w, unused_cascade2_w,
