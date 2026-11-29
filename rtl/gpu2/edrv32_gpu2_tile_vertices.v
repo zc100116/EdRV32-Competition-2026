@@ -108,9 +108,9 @@ module edrv32_gpu2_tile_vertices (
     reg quiet_r;
     reg [1:0] position_vertex_r;
     wire [63:0] valid_w;
-    wire [3:0] valid_sets_w [0:15];
-    wire [19:0] pin_sets_w [0:15];
-    wire [1:0] fifo_w [0:15];
+    wire [4*(15+1)-1:0] valid_sets_w;
+    wire [20*(15+1)-1:0] pin_sets_w;
+    wire [2*(15+1)-1:0] fifo_w;
     wire [31:0] tags_w [0:3];
     wire [3:0] hits_w;
     wire [3:0] current_valid_w;
@@ -132,8 +132,8 @@ module edrv32_gpu2_tile_vertices (
     wire [9:0] read_address_w [0:3];
     wire [31:0] data_w [0:3];
     wire [31:0] beat_words_w [0:7];
-    wire [31:0] even_word_w [0:3];
-    wire [31:0] odd_word_w [0:3];
+    wire [32*(3+1)-1:0] even_word_w;
+    wire [32*(3+1)-1:0] odd_word_w;
     wire [9:0] fill_address_a_w;
     wire [9:0] fill_address_b_w;
     wire [59:0] handles0_w;
@@ -141,9 +141,9 @@ module edrv32_gpu2_tile_vertices (
     wire [59:0] handles2_w;
     wire [19:0] provoking_w;
     wire [9:0] back_w;
-    wire [5:0] handle0_w [0:9];
-    wire [5:0] handle1_w [0:9];
-    wire [5:0] handle2_w [0:9];
+    wire [6*(9+1)-1:0] handle0_w;
+    wire [6*(9+1)-1:0] handle1_w;
+    wire [6*(9+1)-1:0] handle2_w;
     wire [5:0] position_handle_w;
     wire position_bank_w;
     wire position_issue_w;
@@ -166,10 +166,10 @@ module edrv32_gpu2_tile_vertices (
     wire [3:0] source_release_context_w;
     wire degenerate_release_w;
     assign reference_ready_o = state_r == S_IDLE && !gpu_stop_i;
-    assign current_valid_w = valid_sets_w[set_r];
-    assign current_pins_w = pin_sets_w[set_r];
+    assign current_valid_w = valid_sets_w[(set_r)*4 +: 4];
+    assign current_pins_w = pin_sets_w[(set_r)*20 +: 20];
     assign victim_w = !(&current_valid_w) ? first_four(~current_valid_w) :
-        fifo_victim(free_ways_w,fifo_w[set_r]);
+        fifo_victim(free_ways_w,fifo_w[(set_r)*2 +: 2]);
     assign allocate_w = state_r == S_SELECT && !(|hits_w) &&
         (!(&current_valid_w) || |free_ways_w) && !gpu_stop_i;
     assign publish_w = state_r == S_FILL && pair_r == 2'd3 && beat_last_r && !gpu_stop_i;
@@ -188,8 +188,8 @@ module edrv32_gpu2_tile_vertices (
     assign quiet_o = quiet_r;
     assign fill_address_a_w = {set_r,way_r[1],beat_r,pair_r,1'b0};
     assign fill_address_b_w = {set_r,way_r[1],beat_r,pair_r,1'b1};
-    assign position_handle_w = position_vertex_r == 2'd0 ? handle0_w[context_r] :
-        position_vertex_r == 2'd1 ? handle1_w[context_r] : handle2_w[context_r];
+    assign position_handle_w = position_vertex_r == 2'd0 ? handle0_w[(context_r)*6 +: 6] :
+        position_vertex_r == 2'd1 ? handle1_w[(context_r)*6 +: 6] : handle2_w[(context_r)*6 +: 6];
     assign position_bank_w = position_handle_w[0] ^ position_handle_w[2];
     assign position_issue_w = state_r == S_POS && position_vertex_r != 2'd3 &&
         !row_issue_bank_w[position_bank_w] && !gpu_stop_i;
@@ -334,7 +334,7 @@ module edrv32_gpu2_tile_vertices (
         end
         for (set_index = 0; set_index < 16; set_index = set_index+1) begin : g_set
             reg [1:0] fifo_r;
-            assign fifo_w[set_index] = fifo_r;
+            assign fifo_w[(set_index)*2 +: 2] = fifo_r;
             always @(posedge clk_i) begin
                 if (allocate_w && set_r == set_index) fifo_r <= victim_w + 2'd1;
             end
@@ -346,20 +346,20 @@ module edrv32_gpu2_tile_vertices (
                 wire [2:0] release_degenerate_w;
                 wire [2:0] release_count_w;
                 assign valid_w[set_index*4+way] = valid_r;
-                assign valid_sets_w[set_index][way] = valid_r;
-                assign pin_sets_w[set_index][way*5 +: 5] = pins_r;
+                assign valid_sets_w[(set_index)*4+(way)] = valid_r;
+                assign pin_sets_w[(set_index)*20+(way*5 ) +: 5] = pins_r;
                 assign release_source_w[0] = source_release_w &&
-                    handle0_w[source_release_context_w] == HANDLE;
+                    handle0_w[(source_release_context_w)*6 +: 6] == HANDLE;
                 assign release_source_w[1] = source_release_w &&
-                    handle1_w[source_release_context_w] == HANDLE;
+                    handle1_w[(source_release_context_w)*6 +: 6] == HANDLE;
                 assign release_source_w[2] = source_release_w &&
-                    handle2_w[source_release_context_w] == HANDLE;
+                    handle2_w[(source_release_context_w)*6 +: 6] == HANDLE;
                 assign release_degenerate_w[0] = degenerate_release_w &&
-                    handle0_w[orientation_context_i] == HANDLE;
+                    handle0_w[(orientation_context_i)*6 +: 6] == HANDLE;
                 assign release_degenerate_w[1] = degenerate_release_w &&
-                    handle1_w[orientation_context_i] == HANDLE;
+                    handle1_w[(orientation_context_i)*6 +: 6] == HANDLE;
                 assign release_degenerate_w[2] = degenerate_release_w &&
-                    handle2_w[orientation_context_i] == HANDLE;
+                    handle2_w[(orientation_context_i)*6 +: 6] == HANDLE;
                 assign release_count_w =
                     {2'b0,release_source_w[0]} + {2'b0,release_source_w[1]} +
                     {2'b0,release_source_w[2]} + {2'b0,release_degenerate_w[0]} +
@@ -387,9 +387,9 @@ module edrv32_gpu2_tile_vertices (
             assign handles0_w[context_index*6 +: 6] = handle0_r;
             assign handles1_w[context_index*6 +: 6] = handle1_r;
             assign handles2_w[context_index*6 +: 6] = handle2_r;
-            assign handle0_w[context_index] = handle0_r;
-            assign handle1_w[context_index] = handle1_r;
-            assign handle2_w[context_index] = handle2_r;
+            assign handle0_w[(context_index)*6 +: 6] = handle0_r;
+            assign handle1_w[(context_index)*6 +: 6] = handle1_r;
+            assign handle2_w[(context_index)*6 +: 6] = handle2_r;
             assign provoking_w[context_index*2 +: 2] = provoking_r;
             assign back_w[context_index] = back_r;
             always @(posedge clk_i) begin
@@ -429,8 +429,8 @@ module edrv32_gpu2_tile_vertices (
             assign beat_words_w[port] = beat_data_r[port*32 +: 32];
         end
         for (port = 0; port < 4; port = port+1) begin : g_word_pair
-            assign even_word_w[port] = beat_words_w[port*2];
-            assign odd_word_w[port] = beat_words_w[port*2+1];
+            assign even_word_w[(port)*32 +: 32] = beat_words_w[port*2];
+            assign odd_word_w[(port)*32 +: 32] = beat_words_w[port*2+1];
         end
         for (bank = 0; bank < 2; bank = bank+1) begin : g_bank
             wire write_w;
@@ -444,12 +444,12 @@ module edrv32_gpu2_tile_vertices (
                 .a_en_i(1'b1),
                 .a_write_i(write_w),
                 .a_addr_i(address_a_w),
-                .a_data_i(even_word_w[pair_r]),
+                .a_data_i(even_word_w[(pair_r)*32 +: 32]),
                 .a_data_o(data_w[bank*2]),
                 .b_en_i(1'b1),
                 .b_write_i(write_w),
                 .b_addr_i(address_b_w),
-                .b_data_i(odd_word_w[pair_r]),
+                .b_data_i(odd_word_w[(pair_r)*32 +: 32]),
                 .b_data_o(data_w[bank*2+1])
             );
             for (port = 0; port < 2; port = port+1) begin : g_read

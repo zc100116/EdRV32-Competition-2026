@@ -102,18 +102,18 @@ module edrv32_gpu2_tile_setup_math (
     wire [7359:0] read_data_w;
     wire [12:0] result_valid_w;
     wire [2:0] add_passthrough_w;
-    wire [91:0] even_w [0:39];
-    wire [91:0] odd_w [0:39];
-    wire [31:0] inverse_w [0:9];
-    wire [9:0] inverse_exponent_w [0:9];
-    wire [17:0] dx1_w [0:9];
-    wire [17:0] dy1_w [0:9];
-    wire [17:0] dx2_w [0:9];
-    wire [17:0] dy2_w [0:9];
-    wire [17:0] offset_x_w [0:9];
-    wire [17:0] offset_y_w [0:9];
-    wire [9:0] input_common_w [0:39];
-    wire [9:0] source_common_w [0:39];
+    wire [92*(39+1)-1:0] even_w;
+    wire [92*(39+1)-1:0] odd_w;
+    wire [32*(9+1)-1:0] inverse_w;
+    wire [10*(9+1)-1:0] inverse_exponent_w;
+    wire [18*(9+1)-1:0] dx1_w;
+    wire [18*(9+1)-1:0] dy1_w;
+    wire [18*(9+1)-1:0] dx2_w;
+    wire [18*(9+1)-1:0] dy2_w;
+    wire [18*(9+1)-1:0] offset_x_w;
+    wire [18*(9+1)-1:0] offset_y_w;
+    wire [10*(39+1)-1:0] input_common_w;
+    wire [10*(39+1)-1:0] source_common_w;
     wire [5:0] result_slot_w [0:12];
     wire [4:0] result_operation_w [0:12];
     wire [4:0] result_destination_w [0:12];
@@ -165,18 +165,18 @@ module edrv32_gpu2_tile_setup_math (
         .rd_addr_i(read_address_w),
         .rd_data_o(read_data_w)
     );
-    assign capture_even_o = even_w[capture_slot_i];
-    assign capture_odd_o = odd_w[capture_slot_i];
+    assign capture_even_o = even_w[(capture_slot_i)*92 +: 92];
+    assign capture_odd_o = odd_w[(capture_slot_i)*92 +: 92];
     generate
         for (triangle = 0; triangle < 10; triangle = triangle+1) begin : g_context
-            assign inverse_w[triangle] = inverse_i[triangle*32 +: 32];
-            assign inverse_exponent_w[triangle] = inverse_exponent_i[triangle*10 +: 10];
-            assign dx1_w[triangle] = dx1_i[triangle*18 +: 18];
-            assign dy1_w[triangle] = dy1_i[triangle*18 +: 18];
-            assign dx2_w[triangle] = dx2_i[triangle*18 +: 18];
-            assign dy2_w[triangle] = dy2_i[triangle*18 +: 18];
-            assign offset_x_w[triangle] = offset_x_i[triangle*18 +: 18];
-            assign offset_y_w[triangle] = offset_y_i[triangle*18 +: 18];
+            assign inverse_w[(triangle)*32 +: 32] = inverse_i[triangle*32 +: 32];
+            assign inverse_exponent_w[(triangle)*10 +: 10] = inverse_exponent_i[triangle*10 +: 10];
+            assign dx1_w[(triangle)*18 +: 18] = dx1_i[triangle*18 +: 18];
+            assign dy1_w[(triangle)*18 +: 18] = dy1_i[triangle*18 +: 18];
+            assign dx2_w[(triangle)*18 +: 18] = dx2_i[triangle*18 +: 18];
+            assign dy2_w[(triangle)*18 +: 18] = dy2_i[triangle*18 +: 18];
+            assign offset_x_w[(triangle)*18 +: 18] = offset_x_i[triangle*18 +: 18];
+            assign offset_y_w[(triangle)*18 +: 18] = offset_y_i[triangle*18 +: 18];
         end
         for (slot = 0; slot < 40; slot = slot+1) begin : g_read
             localparam [5:0] SLOT = slot;
@@ -188,8 +188,8 @@ module edrv32_gpu2_tile_setup_math (
                 read_odd_w[slot*4 +: 4];
             assign read_address_w[slot*8 +: 4] = even_address_w;
             assign read_address_w[slot*8+4 +: 4] = odd_address_w;
-            assign even_w[slot] = read_data_w[slot*184 +: 92];
-            assign odd_w[slot] = read_data_w[slot*184+92 +: 92];
+            assign even_w[(slot)*92 +: 92] = read_data_w[slot*184 +: 92];
+            assign odd_w[(slot)*92 +: 92] = read_data_w[slot*184+92 +: 92];
         end
         for (port = 0; port < 3; port = port+1) begin : g_input
             edrv32_ram_gpu2_tile_64x32 u_words (
@@ -244,8 +244,8 @@ module edrv32_gpu2_tile_setup_math (
         assign result_slot_w[0] = last_w[15:10];
         assign result_operation_w[0] = last_w[9:5];
         assign result_destination_w[0] = last_w[4:0];
-        assign first_even_w = even_w[first_slot_w];
-        assign first_odd_w = odd_w[first_slot_w];
+        assign first_even_w = even_w[(first_slot_w)*92 +: 92];
+        assign first_odd_w = odd_w[(first_slot_w)*92 +: 92];
         wire [91:0] source_w;
         wire [47:0] mantissa_w;
         wire [9:0] exponent_w;
@@ -328,8 +328,8 @@ module edrv32_gpu2_tile_setup_math (
         assign result_slot_w[1] = last_w[15:10];
         assign result_operation_w[1] = last_w[9:5];
         assign result_destination_w[1] = last_w[4:0];
-        assign first_even_w = even_w[first_slot_w];
-        assign first_odd_w = odd_w[first_slot_w];
+        assign first_even_w = even_w[(first_slot_w)*92 +: 92];
+        assign first_odd_w = odd_w[(first_slot_w)*92 +: 92];
         wire [91:0] source_w;
         wire [47:0] mantissa_w;
         wire [9:0] exponent_w;
@@ -396,8 +396,8 @@ module edrv32_gpu2_tile_setup_math (
         assign result_slot_w[2] = last_w[15:10];
         assign result_operation_w[2] = last_w[9:5];
         assign result_destination_w[2] = last_w[4:0];
-        assign first_even_w = even_w[first_slot_w];
-        assign first_odd_w = odd_w[first_slot_w];
+        assign first_even_w = even_w[(first_slot_w)*92 +: 92];
+        assign first_odd_w = odd_w[(first_slot_w)*92 +: 92];
         wire [91:0] source_w;
         wire [47:0] mantissa_w;
         wire [9:0] exponent_w;
@@ -464,15 +464,15 @@ module edrv32_gpu2_tile_setup_math (
         assign result_slot_w[3] = last_w[15:10];
         assign result_operation_w[3] = last_w[9:5];
         assign result_destination_w[3] = last_w[4:0];
-        wire [91:0] even_words_w [0:9];
-        wire [91:0] odd_words_w [0:9];
+        wire [92*(9+1)-1:0] even_words_w;
+        wire [92*(9+1)-1:0] odd_words_w;
         genvar record;
         for (record = 0; record < 10; record = record+1) begin : g_read
-            assign even_words_w[record] = even_w[record*4+0];
-            assign odd_words_w[record] = odd_w[record*4+0];
+            assign even_words_w[(record)*92 +: 92] = even_w[(record*4+0)*92 +: 92];
+            assign odd_words_w[(record)*92 +: 92] = odd_w[(record*4+0)*92 +: 92];
         end
-        assign first_even_w = even_words_w[first_context_w];
-        assign first_odd_w = odd_words_w[first_context_w];
+        assign first_even_w = even_words_w[(first_context_w)*92 +: 92];
+        assign first_odd_w = odd_words_w[(first_context_w)*92 +: 92];
         reg [48:0] a_w;
         reg [32:0] b_w;
         reg [9:0] ea_w;
@@ -491,45 +491,51 @@ module edrv32_gpu2_tile_setup_math (
                 5'd6: begin
                     a_w = first_even_w[48:0];
                     ea_w = first_even_w[91:82];
-                    b_w = {{15{dy2_w[first_context_w][17]}},dy2_w[first_context_w]};
+                    b_w = {{15{dy2_w[(first_context_w)*18+(17)]}},dy2_w[(first_context_w)*18 +:
+                        18]};
                 end
                 5'd7: begin
                     a_w = first_odd_w[48:0];
                     ea_w = first_odd_w[91:82];
-                    b_w = {{15{dy1_w[first_context_w][17]}},dy1_w[first_context_w]};
+                    b_w = {{15{dy1_w[(first_context_w)*18+(17)]}},dy1_w[(first_context_w)*18 +:
+                        18]};
                 end
                 5'd8: begin
                     a_w = first_even_w[48:0];
                     ea_w = first_even_w[91:82];
-                    b_w = {{15{dx2_w[first_context_w][17]}},dx2_w[first_context_w]};
+                    b_w = {{15{dx2_w[(first_context_w)*18+(17)]}},dx2_w[(first_context_w)*18 +:
+                        18]};
                 end
                 5'd9: begin
                     a_w = first_odd_w[48:0];
                     ea_w = first_odd_w[91:82];
-                    b_w = {{15{dx1_w[first_context_w][17]}},dx1_w[first_context_w]};
+                    b_w = {{15{dx1_w[(first_context_w)*18+(17)]}},dx1_w[(first_context_w)*18 +:
+                        18]};
                 end
                 5'd14: begin
                     a_w = {first_even_w[47],first_even_w[47:0]};
                     ea_w = first_even_w[91:82];
-                    b_w = {1'b0,inverse_w[first_context_w]};
-                    eb_w = inverse_exponent_w[first_context_w];
+                    b_w = {1'b0,inverse_w[(first_context_w)*32 +: 32]};
+                    eb_w = inverse_exponent_w[(first_context_w)*10 +: 10];
                 end
                 5'd15: begin
                     a_w = {first_odd_w[47],first_odd_w[47:0]};
                     ea_w = first_odd_w[91:82];
-                    b_w = {1'b0,inverse_w[first_context_w]};
-                    eb_w = inverse_exponent_w[first_context_w];
+                    b_w = {1'b0,inverse_w[(first_context_w)*32 +: 32]};
+                    eb_w = inverse_exponent_w[(first_context_w)*10 +: 10];
                 end
                 5'd18: begin
                     a_w = {first_even_w[47],first_even_w[47:0]};
                     ea_w = first_even_w[91:82];
-                    b_w = {{15{offset_x_w[first_context_w][17]}},offset_x_w[first_context_w]};
+                    b_w = {{15{offset_x_w[(first_context_w)*18+(17)]}},
+                        offset_x_w[(first_context_w)*18 +: 18]};
                     eb_w = -10'd4;
                 end
                 5'd19: begin
                     a_w = {first_odd_w[47],first_odd_w[47:0]};
                     ea_w = first_odd_w[91:82];
-                    b_w = {{15{offset_y_w[first_context_w][17]}},offset_y_w[first_context_w]};
+                    b_w = {{15{offset_y_w[(first_context_w)*18+(17)]}},
+                        offset_y_w[(first_context_w)*18 +: 18]};
                     eb_w = -10'd4;
                 end
                 default: begin end
@@ -597,15 +603,15 @@ module edrv32_gpu2_tile_setup_math (
         assign result_slot_w[4] = last_w[15:10];
         assign result_operation_w[4] = last_w[9:5];
         assign result_destination_w[4] = last_w[4:0];
-        wire [91:0] even_words_w [0:9];
-        wire [91:0] odd_words_w [0:9];
+        wire [92*(9+1)-1:0] even_words_w;
+        wire [92*(9+1)-1:0] odd_words_w;
         genvar record;
         for (record = 0; record < 10; record = record+1) begin : g_read
-            assign even_words_w[record] = even_w[record*4+1];
-            assign odd_words_w[record] = odd_w[record*4+1];
+            assign even_words_w[(record)*92 +: 92] = even_w[(record*4+1)*92 +: 92];
+            assign odd_words_w[(record)*92 +: 92] = odd_w[(record*4+1)*92 +: 92];
         end
-        assign first_even_w = even_words_w[first_context_w];
-        assign first_odd_w = odd_words_w[first_context_w];
+        assign first_even_w = even_words_w[(first_context_w)*92 +: 92];
+        assign first_odd_w = odd_words_w[(first_context_w)*92 +: 92];
         reg [48:0] a_w;
         reg [32:0] b_w;
         reg [9:0] ea_w;
@@ -624,45 +630,51 @@ module edrv32_gpu2_tile_setup_math (
                 5'd6: begin
                     a_w = first_even_w[48:0];
                     ea_w = first_even_w[91:82];
-                    b_w = {{15{dy2_w[first_context_w][17]}},dy2_w[first_context_w]};
+                    b_w = {{15{dy2_w[(first_context_w)*18+(17)]}},dy2_w[(first_context_w)*18 +:
+                        18]};
                 end
                 5'd7: begin
                     a_w = first_odd_w[48:0];
                     ea_w = first_odd_w[91:82];
-                    b_w = {{15{dy1_w[first_context_w][17]}},dy1_w[first_context_w]};
+                    b_w = {{15{dy1_w[(first_context_w)*18+(17)]}},dy1_w[(first_context_w)*18 +:
+                        18]};
                 end
                 5'd8: begin
                     a_w = first_even_w[48:0];
                     ea_w = first_even_w[91:82];
-                    b_w = {{15{dx2_w[first_context_w][17]}},dx2_w[first_context_w]};
+                    b_w = {{15{dx2_w[(first_context_w)*18+(17)]}},dx2_w[(first_context_w)*18 +:
+                        18]};
                 end
                 5'd9: begin
                     a_w = first_odd_w[48:0];
                     ea_w = first_odd_w[91:82];
-                    b_w = {{15{dx1_w[first_context_w][17]}},dx1_w[first_context_w]};
+                    b_w = {{15{dx1_w[(first_context_w)*18+(17)]}},dx1_w[(first_context_w)*18 +:
+                        18]};
                 end
                 5'd14: begin
                     a_w = {first_even_w[47],first_even_w[47:0]};
                     ea_w = first_even_w[91:82];
-                    b_w = {1'b0,inverse_w[first_context_w]};
-                    eb_w = inverse_exponent_w[first_context_w];
+                    b_w = {1'b0,inverse_w[(first_context_w)*32 +: 32]};
+                    eb_w = inverse_exponent_w[(first_context_w)*10 +: 10];
                 end
                 5'd15: begin
                     a_w = {first_odd_w[47],first_odd_w[47:0]};
                     ea_w = first_odd_w[91:82];
-                    b_w = {1'b0,inverse_w[first_context_w]};
-                    eb_w = inverse_exponent_w[first_context_w];
+                    b_w = {1'b0,inverse_w[(first_context_w)*32 +: 32]};
+                    eb_w = inverse_exponent_w[(first_context_w)*10 +: 10];
                 end
                 5'd18: begin
                     a_w = {first_even_w[47],first_even_w[47:0]};
                     ea_w = first_even_w[91:82];
-                    b_w = {{15{offset_x_w[first_context_w][17]}},offset_x_w[first_context_w]};
+                    b_w = {{15{offset_x_w[(first_context_w)*18+(17)]}},
+                        offset_x_w[(first_context_w)*18 +: 18]};
                     eb_w = -10'd4;
                 end
                 5'd19: begin
                     a_w = {first_odd_w[47],first_odd_w[47:0]};
                     ea_w = first_odd_w[91:82];
-                    b_w = {{15{offset_y_w[first_context_w][17]}},offset_y_w[first_context_w]};
+                    b_w = {{15{offset_y_w[(first_context_w)*18+(17)]}},
+                        offset_y_w[(first_context_w)*18 +: 18]};
                     eb_w = -10'd4;
                 end
                 default: begin end
@@ -730,15 +742,15 @@ module edrv32_gpu2_tile_setup_math (
         assign result_slot_w[5] = last_w[15:10];
         assign result_operation_w[5] = last_w[9:5];
         assign result_destination_w[5] = last_w[4:0];
-        wire [91:0] even_words_w [0:9];
-        wire [91:0] odd_words_w [0:9];
+        wire [92*(9+1)-1:0] even_words_w;
+        wire [92*(9+1)-1:0] odd_words_w;
         genvar record;
         for (record = 0; record < 10; record = record+1) begin : g_read
-            assign even_words_w[record] = even_w[record*4+2];
-            assign odd_words_w[record] = odd_w[record*4+2];
+            assign even_words_w[(record)*92 +: 92] = even_w[(record*4+2)*92 +: 92];
+            assign odd_words_w[(record)*92 +: 92] = odd_w[(record*4+2)*92 +: 92];
         end
-        assign first_even_w = even_words_w[first_context_w];
-        assign first_odd_w = odd_words_w[first_context_w];
+        assign first_even_w = even_words_w[(first_context_w)*92 +: 92];
+        assign first_odd_w = odd_words_w[(first_context_w)*92 +: 92];
         reg [48:0] a_w;
         reg [32:0] b_w;
         reg [9:0] ea_w;
@@ -757,45 +769,51 @@ module edrv32_gpu2_tile_setup_math (
                 5'd6: begin
                     a_w = first_even_w[48:0];
                     ea_w = first_even_w[91:82];
-                    b_w = {{15{dy2_w[first_context_w][17]}},dy2_w[first_context_w]};
+                    b_w = {{15{dy2_w[(first_context_w)*18+(17)]}},dy2_w[(first_context_w)*18 +:
+                        18]};
                 end
                 5'd7: begin
                     a_w = first_odd_w[48:0];
                     ea_w = first_odd_w[91:82];
-                    b_w = {{15{dy1_w[first_context_w][17]}},dy1_w[first_context_w]};
+                    b_w = {{15{dy1_w[(first_context_w)*18+(17)]}},dy1_w[(first_context_w)*18 +:
+                        18]};
                 end
                 5'd8: begin
                     a_w = first_even_w[48:0];
                     ea_w = first_even_w[91:82];
-                    b_w = {{15{dx2_w[first_context_w][17]}},dx2_w[first_context_w]};
+                    b_w = {{15{dx2_w[(first_context_w)*18+(17)]}},dx2_w[(first_context_w)*18 +:
+                        18]};
                 end
                 5'd9: begin
                     a_w = first_odd_w[48:0];
                     ea_w = first_odd_w[91:82];
-                    b_w = {{15{dx1_w[first_context_w][17]}},dx1_w[first_context_w]};
+                    b_w = {{15{dx1_w[(first_context_w)*18+(17)]}},dx1_w[(first_context_w)*18 +:
+                        18]};
                 end
                 5'd14: begin
                     a_w = {first_even_w[47],first_even_w[47:0]};
                     ea_w = first_even_w[91:82];
-                    b_w = {1'b0,inverse_w[first_context_w]};
-                    eb_w = inverse_exponent_w[first_context_w];
+                    b_w = {1'b0,inverse_w[(first_context_w)*32 +: 32]};
+                    eb_w = inverse_exponent_w[(first_context_w)*10 +: 10];
                 end
                 5'd15: begin
                     a_w = {first_odd_w[47],first_odd_w[47:0]};
                     ea_w = first_odd_w[91:82];
-                    b_w = {1'b0,inverse_w[first_context_w]};
-                    eb_w = inverse_exponent_w[first_context_w];
+                    b_w = {1'b0,inverse_w[(first_context_w)*32 +: 32]};
+                    eb_w = inverse_exponent_w[(first_context_w)*10 +: 10];
                 end
                 5'd18: begin
                     a_w = {first_even_w[47],first_even_w[47:0]};
                     ea_w = first_even_w[91:82];
-                    b_w = {{15{offset_x_w[first_context_w][17]}},offset_x_w[first_context_w]};
+                    b_w = {{15{offset_x_w[(first_context_w)*18+(17)]}},
+                        offset_x_w[(first_context_w)*18 +: 18]};
                     eb_w = -10'd4;
                 end
                 5'd19: begin
                     a_w = {first_odd_w[47],first_odd_w[47:0]};
                     ea_w = first_odd_w[91:82];
-                    b_w = {{15{offset_y_w[first_context_w][17]}},offset_y_w[first_context_w]};
+                    b_w = {{15{offset_y_w[(first_context_w)*18+(17)]}},
+                        offset_y_w[(first_context_w)*18 +: 18]};
                     eb_w = -10'd4;
                 end
                 default: begin end
@@ -865,15 +883,15 @@ module edrv32_gpu2_tile_setup_math (
         assign result_slot_w[6] = last_w[15:10];
         assign result_operation_w[6] = last_w[9:5];
         assign result_destination_w[6] = last_w[4:0];
-        wire [91:0] even_words_w [0:9];
-        wire [91:0] odd_words_w [0:9];
+        wire [92*(9+1)-1:0] even_words_w;
+        wire [92*(9+1)-1:0] odd_words_w;
         genvar record;
         for (record = 0; record < 10; record = record+1) begin : g_read
-            assign even_words_w[record] = even_w[record*4+3];
-            assign odd_words_w[record] = odd_w[record*4+3];
+            assign even_words_w[(record)*92 +: 92] = even_w[(record*4+3)*92 +: 92];
+            assign odd_words_w[(record)*92 +: 92] = odd_w[(record*4+3)*92 +: 92];
         end
-        assign first_even_w = even_words_w[first_context_w];
-        assign first_odd_w = odd_words_w[first_context_w];
+        assign first_even_w = even_words_w[(first_context_w)*92 +: 92];
+        assign first_odd_w = odd_words_w[(first_context_w)*92 +: 92];
         reg [48:0] a_w;
         reg [32:0] b_w;
         reg [9:0] ea_w;
@@ -898,45 +916,51 @@ module edrv32_gpu2_tile_setup_math (
                 5'd6: begin
                     a_w = first_even_w[48:0];
                     ea_w = first_even_w[91:82];
-                    b_w = {{15{dy2_w[first_context_w][17]}},dy2_w[first_context_w]};
+                    b_w = {{15{dy2_w[(first_context_w)*18+(17)]}},dy2_w[(first_context_w)*18 +:
+                        18]};
                 end
                 5'd7: begin
                     a_w = first_odd_w[48:0];
                     ea_w = first_odd_w[91:82];
-                    b_w = {{15{dy1_w[first_context_w][17]}},dy1_w[first_context_w]};
+                    b_w = {{15{dy1_w[(first_context_w)*18+(17)]}},dy1_w[(first_context_w)*18 +:
+                        18]};
                 end
                 5'd8: begin
                     a_w = first_even_w[48:0];
                     ea_w = first_even_w[91:82];
-                    b_w = {{15{dx2_w[first_context_w][17]}},dx2_w[first_context_w]};
+                    b_w = {{15{dx2_w[(first_context_w)*18+(17)]}},dx2_w[(first_context_w)*18 +:
+                        18]};
                 end
                 5'd9: begin
                     a_w = first_odd_w[48:0];
                     ea_w = first_odd_w[91:82];
-                    b_w = {{15{dx1_w[first_context_w][17]}},dx1_w[first_context_w]};
+                    b_w = {{15{dx1_w[(first_context_w)*18+(17)]}},dx1_w[(first_context_w)*18 +:
+                        18]};
                 end
                 5'd14: begin
                     a_w = {first_even_w[47],first_even_w[47:0]};
                     ea_w = first_even_w[91:82];
-                    b_w = {1'b0,inverse_w[first_context_w]};
-                    eb_w = inverse_exponent_w[first_context_w];
+                    b_w = {1'b0,inverse_w[(first_context_w)*32 +: 32]};
+                    eb_w = inverse_exponent_w[(first_context_w)*10 +: 10];
                 end
                 5'd15: begin
                     a_w = {first_odd_w[47],first_odd_w[47:0]};
                     ea_w = first_odd_w[91:82];
-                    b_w = {1'b0,inverse_w[first_context_w]};
-                    eb_w = inverse_exponent_w[first_context_w];
+                    b_w = {1'b0,inverse_w[(first_context_w)*32 +: 32]};
+                    eb_w = inverse_exponent_w[(first_context_w)*10 +: 10];
                 end
                 5'd18: begin
                     a_w = {first_even_w[47],first_even_w[47:0]};
                     ea_w = first_even_w[91:82];
-                    b_w = {{15{offset_x_w[first_context_w][17]}},offset_x_w[first_context_w]};
+                    b_w = {{15{offset_x_w[(first_context_w)*18+(17)]}},
+                        offset_x_w[(first_context_w)*18 +: 18]};
                     eb_w = -10'd4;
                 end
                 5'd19: begin
                     a_w = {first_odd_w[47],first_odd_w[47:0]};
                     ea_w = first_odd_w[91:82];
-                    b_w = {{15{offset_y_w[first_context_w][17]}},offset_y_w[first_context_w]};
+                    b_w = {{15{offset_y_w[(first_context_w)*18+(17)]}},
+                        offset_y_w[(first_context_w)*18 +: 18]};
                     eb_w = -10'd4;
                 end
                 default: begin end
@@ -1011,8 +1035,8 @@ module edrv32_gpu2_tile_setup_math (
         assign result_slot_w[7] = last_w[15:10];
         assign result_operation_w[7] = last_w[9:5];
         assign result_destination_w[7] = last_w[4:0];
-        assign first_even_w = even_w[first_slot_w];
-        assign first_odd_w = odd_w[first_slot_w];
+        assign first_even_w = even_w[(first_slot_w)*92 +: 92];
+        assign first_odd_w = odd_w[(first_slot_w)*92 +: 92];
         reg [81:0] a_w;
         reg [81:0] b_w;
         reg [9:0] ea_w;
@@ -1074,7 +1098,7 @@ module edrv32_gpu2_tile_setup_math (
             .b_i(b_w),
             .exponent_a_i(ea_w),
             .exponent_b_i(eb_w),
-            .common_exponent_i(input_common_w[first_slot_w]),
+            .common_exponent_i(input_common_w[(first_slot_w)*10 +: 10]),
             .write_valid_o(unused_valid_w),
             .write_sum_o(sum_w),
             .write_exponent_o(exponent_w),
@@ -1130,8 +1154,8 @@ module edrv32_gpu2_tile_setup_math (
         assign result_slot_w[8] = last_w[15:10];
         assign result_operation_w[8] = last_w[9:5];
         assign result_destination_w[8] = last_w[4:0];
-        assign first_even_w = even_w[first_slot_w];
-        assign first_odd_w = odd_w[first_slot_w];
+        assign first_even_w = even_w[(first_slot_w)*92 +: 92];
+        assign first_odd_w = odd_w[(first_slot_w)*92 +: 92];
         reg [81:0] a_w;
         reg [81:0] b_w;
         reg [9:0] ea_w;
@@ -1180,7 +1204,7 @@ module edrv32_gpu2_tile_setup_math (
             .b_i(b_w),
             .exponent_a_i(ea_w),
             .exponent_b_i(eb_w),
-            .common_exponent_i(input_common_w[first_slot_w]),
+            .common_exponent_i(input_common_w[(first_slot_w)*10 +: 10]),
             .write_valid_o(unused_valid_w),
             .write_sum_o(sum_w),
             .write_exponent_o(exponent_w),
@@ -1232,8 +1256,8 @@ module edrv32_gpu2_tile_setup_math (
         assign result_slot_w[9] = last_w[15:10];
         assign result_operation_w[9] = last_w[9:5];
         assign result_destination_w[9] = last_w[4:0];
-        assign first_even_w = even_w[first_slot_w];
-        assign first_odd_w = odd_w[first_slot_w];
+        assign first_even_w = even_w[(first_slot_w)*92 +: 92];
+        assign first_odd_w = odd_w[(first_slot_w)*92 +: 92];
         reg [81:0] a_w;
         reg [81:0] b_w;
         reg [9:0] ea_w;
@@ -1282,7 +1306,7 @@ module edrv32_gpu2_tile_setup_math (
             .b_i(b_w),
             .exponent_a_i(ea_w),
             .exponent_b_i(eb_w),
-            .common_exponent_i(input_common_w[first_slot_w]),
+            .common_exponent_i(input_common_w[(first_slot_w)*10 +: 10]),
             .write_valid_o(unused_valid_w),
             .write_sum_o(sum_w),
             .write_exponent_o(exponent_w),
@@ -1334,8 +1358,8 @@ module edrv32_gpu2_tile_setup_math (
         assign result_slot_w[10] = last_w[15:10];
         assign result_operation_w[10] = last_w[9:5];
         assign result_destination_w[10] = last_w[4:0];
-        assign first_even_w = even_w[first_slot_w];
-        assign first_odd_w = odd_w[first_slot_w];
+        assign first_even_w = even_w[(first_slot_w)*92 +: 92];
+        assign first_odd_w = odd_w[(first_slot_w)*92 +: 92];
         wire [31:0] fp_w;
         wire [7:0] fp_exponent_w;
         wire [23:0] fp_magnitude_w;
@@ -1369,8 +1393,8 @@ module edrv32_gpu2_tile_setup_math (
             (fp_w[31] ? -{24'b0,fp_magnitude_w} : {24'b0,fp_magnitude_w}) : source_w[47:0];
         assign source_exponent_w = first_operation_w < 5'd3 ? fp_physical_w : source_w[91:82];
         assign common_w = first_operation_w < 5'd3 ? fp_normal_w :
-            first_operation_w == 5'd3 ? input_common_w[first_slot_w] :
-                source_common_w[first_slot_w];
+            first_operation_w == 5'd3 ? input_common_w[(first_slot_w)*10 +: 10] :
+                source_common_w[(first_slot_w)*10 +: 10];
         edrv32_gpu2_tile_pack48 u_pack (
             .clk_i(clk_i),
             .rst_n_i(rst_n_i),
@@ -1430,8 +1454,8 @@ module edrv32_gpu2_tile_setup_math (
         assign result_slot_w[11] = last_w[15:10];
         assign result_operation_w[11] = last_w[9:5];
         assign result_destination_w[11] = last_w[4:0];
-        assign first_even_w = even_w[first_slot_w];
-        assign first_odd_w = odd_w[first_slot_w];
+        assign first_even_w = even_w[(first_slot_w)*92 +: 92];
+        assign first_odd_w = odd_w[(first_slot_w)*92 +: 92];
         wire [31:0] fp_w;
         wire [7:0] fp_exponent_w;
         wire [23:0] fp_magnitude_w;
@@ -1465,8 +1489,8 @@ module edrv32_gpu2_tile_setup_math (
             (fp_w[31] ? -{24'b0,fp_magnitude_w} : {24'b0,fp_magnitude_w}) : source_w[47:0];
         assign source_exponent_w = first_operation_w < 5'd3 ? fp_physical_w : source_w[91:82];
         assign common_w = first_operation_w < 5'd3 ? fp_normal_w :
-            first_operation_w == 5'd3 ? input_common_w[first_slot_w] :
-                source_common_w[first_slot_w];
+            first_operation_w == 5'd3 ? input_common_w[(first_slot_w)*10 +: 10] :
+                source_common_w[(first_slot_w)*10 +: 10];
         edrv32_gpu2_tile_pack48 u_pack (
             .clk_i(clk_i),
             .rst_n_i(rst_n_i),
@@ -1526,8 +1550,8 @@ module edrv32_gpu2_tile_setup_math (
         assign result_slot_w[12] = last_w[15:10];
         assign result_operation_w[12] = last_w[9:5];
         assign result_destination_w[12] = last_w[4:0];
-        assign first_even_w = even_w[first_slot_w];
-        assign first_odd_w = odd_w[first_slot_w];
+        assign first_even_w = even_w[(first_slot_w)*92 +: 92];
+        assign first_odd_w = odd_w[(first_slot_w)*92 +: 92];
         wire [31:0] fp_w;
         wire [7:0] fp_exponent_w;
         wire [23:0] fp_magnitude_w;
@@ -1561,8 +1585,8 @@ module edrv32_gpu2_tile_setup_math (
             (fp_w[31] ? -{24'b0,fp_magnitude_w} : {24'b0,fp_magnitude_w}) : source_w[47:0];
         assign source_exponent_w = first_operation_w < 5'd3 ? fp_physical_w : source_w[91:82];
         assign common_w = first_operation_w < 5'd3 ? fp_normal_w :
-            first_operation_w == 5'd3 ? input_common_w[first_slot_w] :
-                source_common_w[first_slot_w];
+            first_operation_w == 5'd3 ? input_common_w[(first_slot_w)*10 +: 10] :
+                source_common_w[(first_slot_w)*10 +: 10];
         edrv32_gpu2_tile_pack48 u_pack (
             .clk_i(clk_i),
             .rst_n_i(rst_n_i),
@@ -1710,8 +1734,9 @@ module edrv32_gpu2_tile_setup_math (
                 ({10{source_select_w[1]}} & result_key_w[1]) | ({10{source_select_w[2]}} &
                 result_key_w[2]);
             assign incoming_pass_w = |(pass_select_w & add_passthrough_w);
-            assign input_common_w[slot] = input_exponent_r;
-            assign source_common_w[slot] = source_nonzero_r ? source_key_r - 10'd47 : 10'b0;
+            assign input_common_w[(slot)*10 +: 10] = input_exponent_r;
+            assign source_common_w[(slot)*10 +: 10] = source_nonzero_r ? source_key_r - 10'd47 :
+                10'b0;
             assign passthrough_w[slot] = passthrough_r;
             always @(posedge clk_i) begin
                 if (row_valid_i && row_slot_i == SLOT) begin

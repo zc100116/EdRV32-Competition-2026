@@ -38,14 +38,14 @@ module edrv32_gpu2_tile_cache_tags #(
     genvar segment;
     generate
         for (way = 0; way < 4; way = way+1) begin : g_way
-            wire [19:0] data0_w [0:SEGMENTS-1];
-            wire [19:0] data1_w [0:SEGMENTS-1];
+            wire [20*(SEGMENTS-1+1)-1:0] data0_w;
+            wire [20*(SEGMENTS-1+1)-1:0] data1_w;
             if (SEGMENTS == 1) begin : g_one
-                assign read_tags_o[way*20 +: 20] = data0_w[0];
-                assign read_tags_o[80+way*20 +: 20] = data1_w[0];
+                assign read_tags_o[way*20 +: 20] = data0_w[(0)*20 +: 20];
+                assign read_tags_o[80+way*20 +: 20] = data1_w[(0)*20 +: 20];
             end else begin : g_multiple
-                assign read_tags_o[way*20 +: 20] = data0_w[unused_chunk0_r];
-                assign read_tags_o[80+way*20 +: 20] = data1_w[unused_chunk1_r];
+                assign read_tags_o[way*20 +: 20] = data0_w[(unused_chunk0_r)*20 +: 20];
+                assign read_tags_o[80+way*20 +: 20] = data1_w[(unused_chunk1_r)*20 +: 20];
             end
             for (segment = 0; segment < SEGMENTS; segment = segment+1) begin : g_segment
                 localparam [1:0] SEGMENT = segment;
@@ -58,7 +58,7 @@ module edrv32_gpu2_tile_cache_tags #(
                     .wr_data_i(write_data_i),
                     .rd_en_i(1'b1),
                     .rd_addr_i(read_set_i[7:0]),
-                    .rd_data_o(data0_w[segment])
+                    .rd_data_o(data0_w[(segment)*20 +: 20])
                 );
                 edrv32_ram_gpu2_tile_256x20 u_copy1 (
                     .clk_i(clk_i),
@@ -67,12 +67,12 @@ module edrv32_gpu2_tile_cache_tags #(
                     .wr_data_i(write_data_i),
                     .rd_en_i(1'b1),
                     .rd_addr_i(read_set_i[17:10]),
-                    .rd_data_o(data1_w[segment])
+                    .rd_data_o(data1_w[(segment)*20 +: 20])
                 );
             end
         end
     endgenerate
-    wire [1:0] fifo_w [0:SEGMENTS-1];
+    wire [2*(SEGMENTS-1+1)-1:0] fifo_w;
     generate
         for (segment = 0; segment < SEGMENTS; segment = segment+1) begin : g_fifo
             localparam [1:0] SEGMENT = segment;
@@ -83,13 +83,13 @@ module edrv32_gpu2_tile_cache_tags #(
                 .wr_data_i(fifo_data_i),
                 .rd_en_i(1'b1),
                 .rd_addr_i(fifo_set_i[7:0]),
-                .rd_data_o(fifo_w[segment])
+                .rd_data_o(fifo_w[(segment)*2 +: 2])
             );
         end
         if (SEGMENTS == 1) begin : g_fifo_one
-            assign fifo_data_o = fifo_w[0];
+            assign fifo_data_o = fifo_w[(0)*2 +: 2];
         end else begin : g_fifo_multiple
-            assign fifo_data_o = fifo_w[unused_fifo_chunk_r];
+            assign fifo_data_o = fifo_w[(unused_fifo_chunk_r)*2 +: 2];
         end
     endgenerate
     wire unused_w;
