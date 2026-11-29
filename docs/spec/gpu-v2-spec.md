@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | v0.6 |
+| 版本 | v0.7 |
 | 日期 | 2026-11-29 |
 | 状态 | 草案；供协调者审核，不替代正在上板的 gpu-spec v0.6 |
 | 范围 | GPU v2 IP、原生命令、ES 1.1 驱动及桌面 GL 1.x 兼容层的边界 |
@@ -63,7 +63,7 @@ FBO、NPOT、各向异性、matrix palette、stipple 不在本轮目标。桌面
 
 ### 2.2 原生命令与状态包
 
-命令必须以小端存于 DDR，列表基址初值 64 B 对齐；每条头部 32 B，负载由地址引用。以下编码/字段布局为 **[待定 G2-03]** 的推荐初值，不与 v0.6 二进制兼容。状态包必须捕获不可变 draw 版本，包含顶点程序/常量、纹理描述符、viewport/scissor、光栅、env、雾、像素和目标状态。GPU 不得在回放时读取已经被 N+1 覆盖的 N 全局状态。
+几何命令和像素命令必须放在同一条命令列表中，由 DESC_BASE、DESC_COUNT 和 DOORBELL 启动，并按列表顺序译码；两侧怎样并行见第 5 节。命令必须以小端存于 DDR，列表基址初值 64 B 对齐；每条头部 32 B，负载由地址引用。以下编码/字段布局为 **[待定 G2-03]** 的推荐初值，不与 v0.6 二进制兼容。状态包必须捕获不可变 draw 版本，包含顶点程序/常量、纹理描述符、viewport/scissor、光栅、env、雾、像素和目标状态。GPU 不得在回放时读取已经被 N+1 覆盖的 N 全局状态。
 
 头部初值：word0=[7:0] opcode、[8] slot、其余 0；word1=draw/state ID；word2=payload 地址；word3=payload 字节数；word4..7=下表命令参数。固定头和各负载必须由协调者维护的寄存器/格式描述生成 RTL/C/Python 定义。
 
@@ -72,15 +72,15 @@ FBO、NPOT、各向异性、matrix palette、stipple 不在本轮目标。桌面
 | 0x01 | STATE | state ID、状态包地址/长度；发布后只影响后续 draw |
 | 0x02 | PROGRAM | 程序地址、行数、入口；装入当前状态对应微码 |
 | 0x03 | CONSTANTS | vec4 常量地址、首索引、数量；draw 期间不可变 |
-| 0x10 | FRAME_BEGIN | slot、frame_id、目标描述符、顶点/bin 内存区域；建立本槽所有权 |
+| 0x10 | FRAME_BEGIN | slot、frame_id、目标描述符、顶点/bin 内存区域；槽所需的地址全部由本命令的负载给出；槽为 FREE 后建立本槽所有权 |
 | 0x11 | CLEAR | C/D/S 值和 enable、scissor、各写 mask；必须按命令顺序 bin |
 | 0x20 | DRAW_ARRAYS | primitive、first/count、输入描述符、state ID |
 | 0x21 | DRAW_ELEMENTS | primitive、index 地址/type/count、输入描述符、state ID |
 | 0x22 | DRAW_QUAD | 可选快通道记录地址/count；仅使能配置可用 |
 | 0x30 | BIN_SEAL | slot；写出全部列表尾块；此前几何和 bin 写响应完成后槽 ready |
-| 0x31 | TILE_RENDER | slot、tile 范围；依次读取封存 bin、load、setup、绘制、store |
+| 0x31 | TILE_RENDER | slot、tile 范围；交给像素侧排队，依次读取封存 bin、load、setup、绘制、store |
 | 0x40 | MATERIALIZE | 目标、矩形、序列号；此前影响区域的所有 tile 必须物化 |
-| 0x41 | FRAME_END | slot、frame_id；最后 tile 读完且目标 B 响应完成后退休 |
+| 0x41 | FRAME_END | slot、frame_id；随本槽的 TILE_RENDER 按顺序交给像素侧，不阻塞后续译码；最后 tile 读完且目标 B 响应完成后退休 |
 | 0x42 | FENCE | 序列号；此前命令所有写响应完成后发布完成 |
 
 状态包各字段组推荐初值如下，块内位偏移/长度属于 **[待定 G2-03]**；每组必须有独立的布局定义，不能只传GL状态指针。
@@ -266,7 +266,6 @@ quad 快通道、后处理 AA 可配置，默认必须关闭。对象运动/碰�
 |---|---|---|---|---|
 | 0x000 | ID | RO | 0x0006_0200（初值） | TYPE=6、VERSION=0x0200 |
 | 0x004–0x07C | 公共引擎寄存器 | 按SoC | 按SoC | CTRL/STATUS/IRQ/DESC/DOORBELL/DONE_COUNT/PERF 等按公共表，不重分配 |
-| 0x100/104 | SLOT0_DESC/SLOT1_DESC | RW | 0 | 两槽 DDR 描述符地址 |
 | 0x108 | SLOT_STATUS | RO | 0 | 初值每槽2位：FREE/BUILD/READY/RENDER；完成回FREE |
 | 0x10C | RETIRED_FRAME | RO | 0 | 最近已完成目标写响应的 frame_id |
 | 0x110 | MATERIALIZED_SEQ | RO | 0 | 最近完成物化的序列号 |
@@ -277,6 +276,13 @@ PERF[0..15] 初值：busy、变换顶点、裁后非退化三角形、tile引用
 ## 5. 行为与时序
 
 槽必须按 FREE→BUILD→READY→RENDER→FREE 工作。BIN_SEAL 必须等待本槽几何/bin 写响应；像素侧必须只读 READY/RENDER 槽。N 像素读槽 A 时，N+1 几何可写槽 B；不得复制顶点/setup/纹理算术 lane。M-9 下 setup 属于 tile 消费侧，必须在像素处理前为每引用重建；不能沿用旧 M-7 把每源 setup 预写 DDR 的时序。
+
+命令必须按列表顺序译码，按以下规则交给两侧：
+
+- 几何命令按列表顺序交给几何侧。TILE_RENDER 进入像素侧队列后，译码必须继续；像素侧按列表中的顺序执行，并且必须等到本槽 BIN_SEAL 完成后才能开始。队列最多保存两条 TILE_RENDER，每个帧槽一条。一个槽在释放前能否有多条 TILE_RENDER，与区间模型一起确定 **[待定 G2-03]**。
+- FRAME_END 必须排在本槽最后一条 TILE_RENDER 之后，并按列表顺序交给像素侧，不得阻塞后续命令的译码。像素侧处理完本帧且最后一个目标 B 响应返回后，必须更新 RETIRED_FRAME，并把槽恢复为 FREE。
+- 译码到 FRAME_BEGIN 时，如果指定的槽不是 FREE，必须停止译码并等待。几何侧已经接收的命令和像素侧的任务必须继续执行，不得等待译码。软件必须先提交会释放该槽的 FRAME_END，再提交复用该槽的 FRAME_BEGIN。
+- 译码到 FENCE 时，必须等此前所有命令及其写响应完成，再发布序列号并继续译码。需要两帧重叠时，不要在两帧之间放 FENCE；软件通过 RETIRED_FRAME 判断一帧是否完成。
 
 帧完成必须在最后 tile 消费且目标最后 B 响应后发布；槽不得在几何完成时回收。每槽必须持有 bin、顶点、索引和状态版本，容量按实际裁剪扩增和 draw 数分配，平面表容量必须为0。命令和状态更新必须保持串行可见结果。双槽资源调度/同帧 setup 与像素的交叠 **[待定 G2-08]**。
 
@@ -342,7 +348,7 @@ ABORT 必须停止取新命令，等已发 AXI 事务完成后回 IDLE；目标�
 |---|---|---|
 | G2-01 | 200MHz设计/150保底、W256有效η=.55、GPU份额1.5GB/s | PDS小探针→整片P&R→板测 |
 | G2-02 | 公开范围：viewport1280×720、point/line[1,1]、桌面函数集合见2.1 | API清单/点线模型完成、驱动Task前 |
-| G2-03 | 原生命令/状态包/寄存器/AXI ID/错误编码初值见2.2/3/4/6 | 驱动与模型联合评审，RTL并行前 |
+| G2-03 | 已确认：一条按序译码的命令列表，删除两个槽描述符寄存器；待定：忙时提交、区间、状态包、mip 和缓存失效，以及逐位编码，其余初值见2.2/3/4/6 | 驱动与模型联合评审，RTL并行前 |
 | G2-04 | 已确认：64B主记录和双面光照的32B扩展布局，保持FP32；顶点 cache 如何存放两种记录归G2-05 | 全ES状态字段枚举和跨tile逐位模型、bin RTL前 |
 | G2-05 | 已确认：12B列表项直接存顶点地址，64B块存5项；待定：尾块缓冲bank和端口、顶点cache组织、真实流量 | 格式原型和实际DDR字节计数、bin RTL前 |
 | G2-06 | 1024×(64+控制)；控制初值14×8，总176有效位/5DRM | 静态排程编码、所有状态容量验证、顶点RTL前 |
@@ -363,3 +369,4 @@ ABORT 必须停止取新命令，等已发 AXI 事务完成后回 IDLE；目标�
 | 2026-11-29 | v0.4 | tile列表改为12 B项直接存三个顶点地址，每个64 B块存5项，取消源三角形编号、索引表和段头；定稿主记录和扩展记录的布局，一般q进入主记录，只有双面光照使用扩展；cache身份、BIN_SEAL、flat裁剪以及第7节的流量和帧时间同步更新。用户2026-11-29确认，依据 docs/design/2026-11-29-gpu-v2-contracts.md |
 | 2026-11-29 | v0.5 | 2.6 第3～5条写明零值的处理：选择公共指数时不看零值，全部为零时指数取0；一个加数为零时，加法结果等于另一个加数。此前 N48 的 (0,0) 会抬高公共指数，使含零属性的插值出错。用户2026-11-29确认，依据 docs/debug/2026-11-29-gpu2-setup-zero-exponent.md |
 | 2026-11-29 | v0.6 | 2.8 的 A 纹理展开由 (1,1,1,A) 改为 ES 1.1.12 表 3.14 规定的 (0,0,0,A)；只影响 COMBINE 读取 A 纹理的颜色，传统环境模式不变。用户2026-11-29确认 |
+| 2026-11-29 | v0.7 | 几何和像素命令使用同一条列表：TILE_RENDER 进入最多两项的像素侧队列，FRAME_END 不阻塞译码，补充 FRAME_BEGIN 和 FENCE 的等待规则；删除 SLOT0_DESC/SLOT1_DESC。用户2026-11-29确认使用一条列表，依据 docs/design/2026-11-29-gpu-v2-contracts.md |
