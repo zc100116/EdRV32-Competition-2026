@@ -434,24 +434,48 @@ module edrv32_cpu2_completion #(
     reg [T-1:0] exception_tag_r;
     reg [3:0] exception_cause_r;
     reg [31:0] exception_tval_r;
-    wire [3:0] exception_input_w = write_accept_w & write_exception_w;
-    wire first_pair0_w = exception_input_w[0] &&
-        (!exception_input_w[1] || write_age_w[0] <= write_age_w[1]);
-    wire first_pair1_w = exception_input_w[2] &&
-        (!exception_input_w[3] || write_age_w[2] <= write_age_w[3]);
-    wire [1:0] first_index_w = first_pair0_w ? 2'd0 : 2'd1;
-    wire [1:0] second_index_w = first_pair1_w ? 2'd2 : 2'd3;
-    wire first_valid_w = |exception_input_w[1:0];
-    wire second_valid_w = |exception_input_w[3:2];
-    wire select_first_w = first_valid_w && (!second_valid_w ||
-        write_age_w[first_index_w] <= write_age_w[second_index_w]);
-    wire [1:0] exception_index_w = select_first_w ? first_index_w : second_index_w;
+    wire [2:0] exception_input_w = {
+        write_accept_w[3] && write_exception_w[3],
+        write_accept_w[1] && write_exception_w[1],
+        write_accept_w[0] && write_exception_w[0]};
     wire [T-1:0] exception_age_w = exception_tag_r-head_r;
     wire exception_cancel_w = cancel_valid_o && exception_valid_r &&
         exception_age_w >= cancel_distance_w;
-    wire exception_replace_w = (first_valid_w || second_valid_w) &&
-        (!exception_valid_r || exception_cancel_w ||
-            write_age_w[exception_index_w] < exception_age_w);
+    wire exception_available_w = !exception_valid_r || exception_cancel_w;
+    // Microarchitecture 7.2: W2 has six age comparisons, W1 has three.
+    // Late exception flags only gate the final one-hot selection.
+    wire exception_order01_w;
+    wire exception_order03_w = write_age_w[0] <= async_write_age_w;
+    wire exception_order13_w;
+    wire exception_older0_w;
+    wire exception_older3_w;
+    wire [2:0] exception_select_w;
+    assign exception_older0_w = write_age_w[0] < exception_age_w;
+    assign exception_older3_w = async_write_age_w < exception_age_w;
+    generate
+        if (ISSUE_WIDTH == 2) begin : g_exception_dual
+            assign exception_order01_w = write_age_w[0] <= write_age_w[1];
+            assign exception_order13_w = write_age_w[1] <= async_write_age_w;
+            wire exception_older1_w = write_age_w[1] < exception_age_w;
+            assign exception_select_w[1] = exception_input_w[1] &&
+                (!exception_input_w[0] || !exception_order01_w) &&
+                (!exception_input_w[2] || exception_order13_w) &&
+                (exception_available_w || exception_older1_w);
+        end else begin : g_exception_single
+            assign exception_order01_w = 1'b0;
+            assign exception_order13_w = 1'b0;
+            assign exception_select_w[1] = 1'b0;
+        end
+    endgenerate
+    assign exception_select_w[0] = exception_input_w[0] &&
+        (!exception_input_w[1] || exception_order01_w) &&
+        (!exception_input_w[2] || exception_order03_w) &&
+        (exception_available_w || exception_older0_w);
+    assign exception_select_w[2] = exception_input_w[2] &&
+        (!exception_input_w[0] || !exception_order03_w) &&
+        (!exception_input_w[1] || !exception_order13_w) &&
+        (exception_available_w || exception_older3_w);
+    wire exception_replace_w = |exception_select_w;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i)
             exception_valid_r <= 1'b0;
@@ -462,9 +486,18 @@ module edrv32_cpu2_completion #(
     end
     always @(posedge clk_i) begin
         if (exception_replace_w) begin
-            exception_tag_r <= write_tag_w[exception_index_w];
-            exception_cause_r <= write_cause_w[exception_index_w];
-            exception_tval_r <= write_tval_w[exception_index_w];
+            exception_tag_r <=
+                ({T{exception_select_w[0]}} & write_tag_w[0]) |
+                ({T{exception_select_w[1]}} & write_tag_w[1]) |
+                ({T{exception_select_w[2]}} & async_write_tag_w);
+            exception_cause_r <=
+                ({4{exception_select_w[0]}} & write_cause_w[0]) |
+                ({4{exception_select_w[1]}} & write_cause_w[1]) |
+                ({4{exception_select_w[2]}} & async_write_cause_w);
+            exception_tval_r <=
+                ({32{exception_select_w[0]}} & write_tval_w[0]) |
+                ({32{exception_select_w[1]}} & write_tval_w[1]) |
+                ({32{exception_select_w[2]}} & async_write_tval_w);
         end
     end
     wire [T-1:0] read_tag_w [0:READS-1];

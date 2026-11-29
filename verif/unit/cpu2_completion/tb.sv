@@ -332,6 +332,55 @@ module check_completion #(
         lsu_async_complete_device_i = 0;
         lsu_trace_valid_i = 0;
     endtask
+    task reset_exception_case(input integer head_value);
+        @(negedge clk_i);
+        clear_results();
+        retire_count_i = 0;
+        allocate_valid_i = 0;
+        commit_cancel_valid_i = 0;
+        branch_redirect_valid_i = 0;
+        rst_n_i = 0;
+        tick();
+        @(negedge clk_i); rst_n_i = 1;
+        for (int tag_value = 0; tag_value < head_value; tag_value++) begin
+            allocate_one(tag_value, 2*tag_value, 1, 0);
+            @(negedge clk_i);
+            pipeline0_complete_valid_i = 1;
+            pipeline0_complete_tag_i = T'(tag_value);
+            tick();
+            clear_results();
+            @(negedge clk_i); retire_count_i = 1;
+            tick();
+            retire_count_i = 0;
+        end
+        for (int offset = 0; offset < 3; offset++)
+            allocate_one((head_value+offset)%N, 2*offset, 1, 0);
+    endtask
+    task exception_result(input integer port_value, input integer tag_value);
+        case (port_value)
+            0: begin
+                pipeline0_complete_valid_i = 1;
+                pipeline0_complete_tag_i = T'(tag_value);
+                pipeline0_complete_exception_i = 1;
+                pipeline0_complete_cause_i = 2;
+                pipeline0_complete_tval_i = 32'h110;
+            end
+            1: begin
+                pipeline1_complete_valid_i = 1;
+                pipeline1_complete_tag_i = T'(tag_value);
+                pipeline1_complete_exception_i = 1;
+                pipeline1_complete_cause_i = 0;
+                pipeline1_complete_tval_i = 32'h220;
+            end
+            default: begin
+                lsu_async_complete_valid_i = 1;
+                lsu_async_complete_tag_i = T'(tag_value);
+                lsu_async_complete_exception_i = 1;
+                lsu_async_complete_cause_i = 5;
+                lsu_async_complete_tval_i = 32'h330;
+            end
+        endcase
+    endtask
     task query(input integer tag_value, input logic [B-1:0] expected);
         source0_valid_i = 1;
         source0_tag_i = T'(tag_value);
@@ -582,6 +631,51 @@ module check_completion #(
             #1; check(unused_cancel_valid_o && cancel_stale_count_o == (T+1)'(writer),
                 "cancel stale count excludes only non-writing redirect itself");
             tick(); branch_redirect_valid_i=0;
+        end
+        // Every exception source wins once, including ages across the tag wrap.
+        for (int wrap = 0; wrap < 2; wrap++) begin
+            for (int oldest = 0; oldest < (ISSUE_WIDTH == 2 ? 3 : 2); oldest++) begin
+                int head_value;
+                int oldest_port;
+                head_value = wrap != 0 ? N-2 : 0;
+                oldest_port = ISSUE_WIDTH == 1 && oldest == 1 ? 2 : oldest;
+                reset_exception_case(head_value);
+                @(negedge clk_i);
+                if (ISSUE_WIDTH == 2) begin
+                    for (int source = 0; source < 3; source++)
+                        exception_result(source, (head_value+(source-oldest+3)%3)%N);
+                end else begin
+                    exception_result(0, (head_value+oldest)%N);
+                    exception_result(2, (head_value+1-oldest)%N);
+                end
+                tick();
+                clear_results();
+                check(unused_head0_exception_o && unused_head0_tag_o == T'(head_value) &&
+                    unused_head0_cause_o == (oldest_port == 0 ? 2 : oldest_port == 1 ? 0 : 5) &&
+                    unused_head0_tval_o == (oldest_port == 0 ? 32'h110 :
+                    oldest_port == 1 ? 32'h220 : 32'h330), "oldest exception source and wrap");
+            end
+        end
+        // A younger new exception cannot replace the existing oldest record.
+        reset_exception_case(0);
+        @(negedge clk_i); exception_result(0, 0);
+        tick(); clear_results();
+        @(negedge clk_i); exception_result(2, 2);
+        tick(); clear_results();
+        check(unused_head0_cause_o == 2 && unused_head0_tval_o == 32'h110,
+            "younger exception preserves existing oldest");
+        // An older new exception wins with or without canceling the old record.
+        for (int canceled = 0; canceled < 2; canceled++) begin
+            reset_exception_case(N-2);
+            @(negedge clk_i); exception_result(2, 0);
+            tick(); clear_results();
+            @(negedge clk_i);
+            commit_cancel_valid_i = 1'(canceled);
+            commit_cancel_tag_i = 0;
+            exception_result(0, N-2);
+            tick(); clear_results(); commit_cancel_valid_i = 0;
+            check(unused_head0_exception_o && unused_head0_cause_o == 2 &&
+                unused_head0_tval_o == 32'h110, "older exception replaces existing record");
         end
         finished = 1;
     end
