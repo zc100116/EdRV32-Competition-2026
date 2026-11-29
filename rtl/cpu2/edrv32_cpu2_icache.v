@@ -167,10 +167,21 @@ module edrv32_cpu2_icache #(
         pipe_bank0_addr_r[31:ROM_BITS] == EDRV32_ROM_BASE[31:ROM_BITS]);
     assign pma_error1_w = !(cacheable1_w ||
         pipe_bank1_addr_r[31:ROM_BITS] == EDRV32_ROM_BASE[31:ROM_BITS]);
-    assign hit0_w = {tag0_w[1][18] && tag0_w[1][17:0] == pipe_bank0_addr_r[31:14],
-                    tag0_w[0][18] && tag0_w[0][17:0] == pipe_bank0_addr_r[31:14]};
-    assign hit1_w = {tag1_w[1][18] && tag1_w[1][17:0] == pipe_bank1_addr_r[31:14],
-                    tag1_w[0][18] && tag1_w[0][17:0] == pipe_bank1_addr_r[31:14]};
+    // An XOR difference is zero exactly when adding (2^18-1) has no carry.
+    // Keep the tag comparison on the fast carry path before the way selector.
+    genvar compare_way;
+    generate
+        for (compare_way = 0; compare_way < 2;
+            compare_way = compare_way+1) begin : g_tag_compare
+            wire [18:0] unequal0_w = {1'b0,
+                (tag0_w[compare_way][17:0] ^ pipe_bank0_addr_r[31:14])} + 19'h3ffff;
+            wire [18:0] unequal1_w = {1'b0,
+                (tag1_w[compare_way][17:0] ^ pipe_bank1_addr_r[31:14])} + 19'h3ffff;
+            wire unused_carry_w = ^{unequal0_w[17:0], unequal1_w[17:0]};
+            assign hit0_w[compare_way] = tag0_w[compare_way][18] && !unequal0_w[18];
+            assign hit1_w[compare_way] = tag1_w[compare_way][18] && !unequal1_w[18];
+        end
+    endgenerate
     assign complete0_w = done0_r[pipe_slot_r] || pma_error0_w ||
         (cacheable0_w && |hit0_w);
     assign complete1_w = done1_r[pipe_slot_r] || pma_error1_w ||
