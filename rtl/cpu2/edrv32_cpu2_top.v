@@ -67,7 +67,7 @@ module edrv32_cpu2_top #(
     output wire [63:0] debug_o
 );
     localparam T = ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3;
-    localparam SID = ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5;
+    localparam SID = 6;
     localparam GID = SID-1;
     wire id1_valid_w;
     wire id1_slot_w;
@@ -85,7 +85,7 @@ module edrv32_cpu2_top #(
     wire [T-1:0] hpm_load2_tag_w;
     wire hpm_div_run_valid_w;
     wire [T-1:0] hpm_div_run_tag_w;
-    wire [$clog2((ISSUE_WIDTH == 2 ? 8 : 4)+5)-1:0] ib_count_w;
+    wire [4-1:0] ib_count_w;
     wire [1:0] frontend_active_w;
     wire [31:0] oldest_pc_w;
     wire [1:0] snapshot_retire_group_count_w;

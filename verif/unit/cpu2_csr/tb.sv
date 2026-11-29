@@ -192,19 +192,16 @@ module check_csr #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE")
         write_csr(12'h301,0); read_csr(12'h301,0,32'h40001100 |
             (FPU_FORMAT=="NONE" ? 0:32'h20) | (FPU_FORMAT=="FD" ? 32'h8:0));
         write_csr(12'h320,32'hffffffff);
-        read_csr(12'h320,0,ISSUE_WIDTH==1 ? 32'h1d:32'h7fd);
+        read_csr(12'h320,0,32'h7fd);
         write_csr(12'hb00,32'hffffffff); write_csr(12'hb80,7);
         read_csr(12'hc00,0,32'hffffffff); read_csr(12'hc80,0,7);
         write_csr(12'hb02,55); read_csr(12'hc02,0,55);
-        for(k=0;k<(ISSUE_WIDTH==1 ? 2:8);k=k+1) begin
+        for(k=0;k<8;k=k+1) begin
             write_csr(12'(32'h323+k),5); read_csr(12'(32'h323+k),0,5);
             write_csr(12'(32'hb03+k),32'(100+k));
             write_csr(12'(32'hb83+k),32'(200+k));
             read_csr(12'(32'hc03+k),0,32'(100+k));
             read_csr(12'(32'hc83+k),0,32'(200+k));
-        end
-        if(ISSUE_WIDTH==1) begin
-            read_csr(12'h325,1,0); read_csr(12'hb05,1,0); read_csr(12'hc85,1,0);
         end
         mtime_i=64'h123456789abcdef0;
         read_csr(12'hc01,0,32'h9abcdef0); read_csr(12'hc81,0,32'h12345678);

@@ -4,9 +4,9 @@ module tb #(
     parameter [31:0] FPU_FORMAT = "NONE"
 );
     localparam TAG_BITS = (ISSUE_WIDTH == 2 || FPU_FORMAT == "FD") ? 4 : 3;
-    localparam SID = TAG_BITS+2;
-    localparam RAS_BITS = ISSUE_WIDTH == 2 ? 256 : 128;
-    localparam RAS_PTR_BITS = ISSUE_WIDTH == 2 ? 3 : 2;
+    localparam SID = 6;
+    localparam RAS_BITS = 256;
+    localparam RAS_PTR_BITS = 3;
     localparam RAS_COUNT_BITS = RAS_PTR_BITS+1;
     reg clk_i;
     reg rst_n_i;
@@ -269,7 +269,7 @@ module tb #(
         cancel_tag_i = '0;
         tick(); rst_n_i = 1; tick();
     end endtask
-    localparam CAPACITY = ISSUE_WIDTH == 2 ? 12 : 8;
+    localparam CAPACITY = 12;
     integer seed = 708;
     function automatic integer random_next;
         seed = seed * 1664525 + 1013904223;
@@ -318,7 +318,7 @@ module tb #(
                 if (dut.u_snapshot.restore_ras_count_o != 0 ||
                     dut.u_snapshot.restore_ras_ptr_o != 0)
                     $fatal(1,"cold RAS group snapshot cycle=%0d", cycles);
-                if (ISSUE_WIDTH == 2) begin
+                begin
                     if (unused_snapshot_ex_provider_o != 0 || unused_snapshot_ex_alternate_o != 0 ||
                         unused_snapshot_ex_base_index_o != 12'(resident_pc[0] >> 2))
                         $fatal(1,"cold TAGE metadata cycle=%0d",cycles);
@@ -718,6 +718,40 @@ module tb #(
                 $fatal(1,"missing EX/MEM snapshot training coverage");
             $display("snapshot training EX=%0d MEM=%0d",ex_snapshot_checks,mem_snapshot_checks);
         end
+        if(ISSUE_WIDTH==1) begin
+            // CV08/v0.7: aligned low/even and high/odd words have independent
+            // BTB directions. Both taken selects low; low not-taken selects high.
+            for(integer low_taken=0;low_taken<2;low_taken++) begin
+                fetch_stop_i=1;ic_resp_valid_i=0;ib_remove_count_i=0;
+                rst_n_i=0;tick();rst_n_i=1;
+                train('hc000,low_taken!=0 ? 2 : 0,'hd000,4095,0);
+                train('hc004,2,'he000,4095,0);
+                repeat(3) tick();
+                redirect_valid_i=1;redirect_pc_i='hc000;fetch_stop_i=0;
+                #1;
+                if(!ic_req_valid_o || ic_req_addr_o!='hc000)
+                    $fatal(1,"W1 aligned two-word request");
+                tick();redirect_valid_i=0;fetch_stop_i=1;
+                ic_resp_bank0_way0_instr_i=low_taken!=0 ? 32'h00008067 : 32'h00000063;
+                ic_resp_bank1_way0_instr_i=32'h00008067;
+                ic_resp_bank0_way_hit_i=1;ic_resp_bank1_way_hit_i=1;
+                ic_resp_valid_i=1;#1;
+                if(dut.context_count_w!=(low_taken!=0 ? 1 : 2) ||
+                   dut.final_next_pc_w!=(low_taken!=0 ? 'hd000 : 'he000))
+                    $fatal(1,"W1 oldest taken selection low=%0d",low_taken);
+                tick();ic_resp_valid_i=0;
+                if(!ib_head0_valid_o || ib_head0_pc_o!='hc000 ||
+                   ib_head0_predict_taken_o!==1'(low_taken))
+                    $fatal(1,"W1 low word prediction");
+                if(low_taken==0) begin
+                    ib_remove_count_i=1;tick();ib_remove_count_i=0;
+                    if(!ib_head0_valid_o || ib_head0_pc_o!='hc004 ||
+                       !ib_head0_predict_taken_o || ib_head0_predict_target_o!='he000)
+                        $fatal(1,"W1 high word independent BTB prediction");
+                end
+            end
+            if(ex_snapshot_checks==0) $fatal(1,"missing W1 EX snapshot training");
+        end
         $display("PASS CV08 frontend ISSUE_WIDTH=%0d: credits, errors, cross-line delays, owner/WB, redirect and F2 RAS prefix",ISSUE_WIDTH);
         $finish;
     end
@@ -726,7 +760,7 @@ module tb #(
     integer ex_snapshot_checks=0;
     integer mem_snapshot_checks=0;
     // CV07: the frontend boundary captures the selected snapshot, then feeds TAGE.
-    generate if (ISSUE_WIDTH == 2) begin : g_train_boundary_check
+    generate begin : g_train_boundary_check
         reg [92:0] ex_snapshot;
         reg ex_valid;
         always @(posedge clk_i) begin

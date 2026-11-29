@@ -3,8 +3,8 @@
 module tb;
     parameter ISSUE_WIDTH = 2;
     parameter [31:0] FPU_FORMAT = "NONE";
-    localparam SID = (ISSUE_WIDTH == 2 || FPU_FORMAT == "FD") ? 6 : 5;
-    localparam [3:0] CAPACITY = ISSUE_WIDTH == 2 ? 12 : 8;
+    localparam SID = 6;
+    localparam [3:0] CAPACITY = 12;
     reg clk_i;
     reg rst_n_i;
     reg fetch_push_valid_i;
@@ -55,7 +55,7 @@ module tb;
     wire ib_head1_predict_taken_o;
     wire [32-1:0] ib_head1_predict_target_o;
     wire [SID-1:0] ib_head1_sid_o;
-    wire [$clog2((ISSUE_WIDTH == 2 ? 8 : 4)+5)-1:0] ib_count_o;
+    wire [4-1:0] ib_count_o;
     wire [1-1:0] unused_ib_head0_group_last_o;
     wire [1-1:0] unused_ib_head1_group_last_o;
     edrv32_cpu2_ib #(.ISSUE_WIDTH(ISSUE_WIDTH), .FPU_FORMAT(FPU_FORMAT)) dut (

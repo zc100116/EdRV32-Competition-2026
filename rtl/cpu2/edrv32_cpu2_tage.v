@@ -137,8 +137,8 @@ module edrv32_cpu2_tage #(
     wire mem_update_w;
     wire [TAG_BITS-1:0] mem_age_w;
     wire [TAG_BITS-1:0] cancel_age_w;
-    reg q_valid_r;
-    reg [93:0] q_event_r;
+    wire q_valid_r;
+    wire [93:0] q_event_r;
     wire q_next_valid_w;
     wire ex_present_w;
     wire mem_present_w;
@@ -212,7 +212,8 @@ module edrv32_cpu2_tage #(
     // spec 5.4: pending > MEM > EX; a dropped EX still advances filtered history.
     assign mem_taken_i = mem_predict_train_taken_i;
     assign mem_age_w = mem_predict_train_tag_i - age_head_i;
-    assign mem_update_w = mem_predict_train_valid_i && mem_predict_train_token_i &&
+    assign mem_update_w = ISSUE_WIDTH == 2 && mem_predict_train_valid_i &&
+        mem_predict_train_token_i &&
         !(cancel_valid_i && (mem_age_w >= cancel_age_w));
     assign cancel_age_w = cancel_tag_i - age_head_i;
     always @(*) begin
@@ -233,15 +234,25 @@ module edrv32_cpu2_tage #(
     assign mem_event_w = {mem_taken_i, mem_provider_r, mem_prediction_r, mem_alternate_r,
         mem_indices_r, mem_tags_r, mem_base_index_r};
     assign q_source_w = q_valid_r && mem_present_w ? mem_event_w : ex_event_w;
-    always @(posedge clk_i or negedge rst_n_i) begin
-        if (!rst_n_i)
-            q_valid_r <= 1'b0;
-        else
-            q_valid_r <= q_next_valid_w;
-    end
-    always @(posedge clk_i) begin
-        q_event_r <= q_source_w;
-    end
+    generate
+        if (ISSUE_WIDTH == 2) begin : g_pending
+            reg valid_r;
+            reg [93:0] pending_event_r;
+            always @(posedge clk_i or negedge rst_n_i) begin
+                if (!rst_n_i) valid_r <= 1'b0;
+                else valid_r <= q_next_valid_w;
+            end
+            always @(posedge clk_i) begin
+                pending_event_r <= q_source_w;
+            end
+            assign q_valid_r = valid_r;
+            assign q_event_r = pending_event_r;
+        end else begin : g_ex_only
+            assign q_valid_r = 1'b0;
+            assign q_event_r = 94'd0;
+            wire unused_pending_w = &{1'b0, q_next_valid_w, q_source_w};
+        end
+    endgenerate
     reg capture_valid_r;
     reg [93:0] capture_event_r;
     wire [63:0] capture_rows_w;
@@ -256,7 +267,8 @@ module edrv32_cpu2_tage #(
     reg [1:0] previous_base_r;
     // spec 5.4: cancellation affects validity, never source or RAM address selection.
     assign ex_present_w = ex_predict_train_valid_i && ex_predict_train_token_i;
-    assign mem_present_w = mem_predict_train_valid_i && mem_predict_train_token_i;
+    assign mem_present_w = ISSUE_WIDTH == 2 && mem_predict_train_valid_i &&
+        mem_predict_train_token_i;
     assign read_valid_w = q_valid_r || mem_present_w || ex_present_w;
     assign read_indices_w = q_valid_r ? q_event_r[87:52] :
         mem_present_w ? mem_indices_r : ex_indices_r;

@@ -55,11 +55,11 @@ module edrv32_cpu2_csr #(
     output wire [1:0] trace_fs_o
 );
     localparam T = ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3;
-    localparam H = ISSUE_WIDTH == 1 ? 2 : 8;
+    localparam H = 8;
     localparam [31:0] MISA = 32'h40001100 |
         (FPU_FORMAT == "NONE" ? 32'b0 : 32'h20) |
         (FPU_FORMAT == "FD" ? 32'h8 : 32'b0);
-    localparam [31:0] INHIBIT_MASK = ISSUE_WIDTH == 1 ? 32'h1d : 32'h7fd;
+    localparam [31:0] INHIBIT_MASK = 32'h7fd;
     reg mie_enable_r;
     reg mpie_r;
     reg [1:0] fs_r;
@@ -518,10 +518,6 @@ module edrv32_cpu2_csr #(
                         count_r <= count_r + {62'b0, increment_w};
                 end
             end
-        end
-        for (h = H; h < 8; h = h + 1) begin : g_absent_hpm
-            assign event_select_w[h] = 5'b0;
-            assign hpm_count_w[h] = 64'b0;
         end
     endgenerate
     // Architectural observation after this edge's ordered updates.

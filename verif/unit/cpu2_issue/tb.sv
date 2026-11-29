@@ -2,7 +2,7 @@
 module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
     localparam T=ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3;
     localparam B=FPU_FORMAT=="FD"?64:32;
-    localparam SID=ISSUE_WIDTH==2||FPU_FORMAT=="FD"?6:5;
+    localparam SID=6;
     logic hpm_load0_valid_i;
     logic [T-1:0] hpm_load0_tag_i;
     logic hpm_load1_valid_i;

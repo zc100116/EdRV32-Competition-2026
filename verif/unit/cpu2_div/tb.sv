@@ -125,7 +125,7 @@ module tb;
             while (aa != 0) begin la = la + 1; aa = aa >> 1; end
             while (bb != 0) begin lb = lb + 1; bb = bb >> 1; end
             k = la >= lb ? la - lb + 1 : 0;
-            expected_latency = 3 + (ISSUE_WIDTH == 1 ? k : (k+1)/2);
+            expected_latency = 3 + ((k+1)/2);
             if (b == 0 || (!op[0] && a == 32'h80000000 && b == 32'hffffffff))
                 expected_latency = 2;
         end
@@ -250,7 +250,7 @@ module tb;
         send(32'hffffffff, 32'd1, 3'd5, 0);
         before_accept = accepted_cycle[0];
         send(32'd123, 32'd7, 3'd5, 1);
-        if (accepted_cycle[1] - before_accept != (ISSUE_WIDTH == 1 ? 35 : 19))
+        if (accepted_cycle[1] - before_accept != 19)
             $fatal(1, "FAIL DIV initiation interval");
         drain();
         exact_latency = 0;

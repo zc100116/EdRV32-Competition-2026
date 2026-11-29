@@ -99,14 +99,14 @@ module edrv32_cpu2_frontend #(
     frontend_active_o,
     oldest_pc_o
 );
-    localparam SID = (ISSUE_WIDTH == 2 || FPU_FORMAT == "FD") ? 6 : 5;
+    localparam SID = 6;
     localparam GID = SID-1;
     localparam TAG_BITS = (ISSUE_WIDTH == 2 || FPU_FORMAT == "FD") ? 4 : 3;
-    localparam RAS_PTR_BITS = (ISSUE_WIDTH == 2) ? 3 : 2;
+    localparam RAS_PTR_BITS = 3;
     localparam RAS_COUNT_BITS = RAS_PTR_BITS+1;
 
     // Clock and domain reset.
-    output wire [$clog2((ISSUE_WIDTH == 2 ? 8 : 4)+5)-1:0] ib_count_o;
+    output wire [4-1:0] ib_count_o;
     output wire [1:0] frontend_active_o;
     output wire [31:0] oldest_pc_o;
     assign frontend_active_o = {predict_slot_valid_r, ic_req_valid_o};
@@ -833,7 +833,7 @@ module edrv32_cpu2_frontend #(
     assign fast_next_pc_w = fast0_taken_w ? fast0_target_w :
         fast1_taken_w ? fast1_target_w : sequential_pc_w;
     generate
-        if (ISSUE_WIDTH == 2) begin : g_tage
+        begin : g_tage
             edrv32_cpu2_tage #(
                 .ISSUE_WIDTH(ISSUE_WIDTH),
                 .FPU_FORMAT(FPU_FORMAT)
@@ -887,14 +887,6 @@ module edrv32_cpu2_frontend #(
                 .cancel_valid_i(cancel_valid_i),
                 .cancel_tag_i(cancel_tag_i)
             );
-        end else begin : g_no_tage
-            assign tage_valid_w = 1'b0;
-            assign tage_prediction_w = 2'd0;
-            assign tage_alternate_w = 2'd0;
-            assign tage_provider_w = 6'd0;
-            assign tage_indices_w = 72'd0;
-            assign tage_tags_w = 80'd0;
-            assign tage_base_w = 24'd0;
         end
     endgenerate
     assign context_base_pc_w = head_r ? saved_base_pc_w[32 +: 32] : saved_base_pc_w[0 +: 32];
@@ -1249,12 +1241,11 @@ module edrv32_cpu2_frontend #(
     endgenerate
     assign context0_pc_w = context_base_pc_w;
     assign context0_predict_taken_w = (context0_raw_taken_w || direct_jal_w[0]) && word0_control_w;
-    assign context0_raw_taken_w = (context_0_hit_w && context_0_type_w == 3'd0 &&
-        ISSUE_WIDTH == 2) ?
+    assign context0_raw_taken_w = (context_0_hit_w && context_0_type_w == 3'd0) ?
         current0_prediction_w : context_0_taken_w;
     assign context0_predict_target_w = direct_jal_w[0] ?
         direct_target_w[0 +: 32] : context_0_target_w;
-    assign context0_predict_token_w = (ISSUE_WIDTH == 2) && context_0_hit_w && context_0_type_w
+    assign context0_predict_token_w = context_0_hit_w && context_0_type_w
         == 3'd0;
     assign context0_predict_provider_w = current0_provider_w;
     assign context0_predict_alternate_w = current0_alternate_w;
@@ -1284,13 +1275,12 @@ module edrv32_cpu2_frontend #(
         tage_base_w[12*0 +: 12] : context_0_tage_base_w;
     assign context1_pc_w = context_base_pc_w + 32'd4;
     assign context1_predict_taken_w = (context1_raw_taken_w || direct_jal_w[1]) && word1_control_w;
-    assign context1_raw_taken_w = (context_1_hit_w && context_1_type_w == 3'd0 &&
-        ISSUE_WIDTH == 2) ?
+    assign context1_raw_taken_w = (context_1_hit_w && context_1_type_w == 3'd0) ?
         current1_prediction_w : context_1_taken_w;
     assign context1_predict_target_w = direct_jal_w[1] ? direct_target_w[32 +: 32] :
         (context_1_type_w == 3'd4 || context_1_type_w == 3'd5) && context_0_ras_count_w != 0 ?
         context_ras_top_w : context_1_target_w;
-    assign context1_predict_token_w = (ISSUE_WIDTH == 2) && context_1_hit_w && context_1_type_w
+    assign context1_predict_token_w = context_1_hit_w && context_1_type_w
         == 3'd0;
     assign context1_predict_provider_w = current1_provider_w;
     assign context1_predict_alternate_w = current1_alternate_w;

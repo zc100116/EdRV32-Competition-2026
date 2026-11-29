@@ -63,15 +63,15 @@ module edrv32_cpu2_ib #(
     ib_head1_group_last_o,
     ib_count_o
 );
-    localparam SID = (ISSUE_WIDTH == 2 || FPU_FORMAT == "FD") ? 6 : 5;
-    localparam PHYSICAL = ISSUE_WIDTH == 2 ? 12 : 8;
-    localparam PT = ISSUE_WIDTH == 2 ? 4 : 3;
+    localparam SID = 6;
+    localparam PHYSICAL = 12;
+    localparam PT = 4;
     localparam ROW = PT-1;
     localparam CONTROL = 22;
     localparam PAYLOAD = 99+CONTROL+SID;
     localparam CHUNKS = (PAYLOAD+31)/32;
     localparam [PT:0] WRAP = PHYSICAL;
-    localparam [3:0] CAPACITY = ISSUE_WIDTH == 2 ? 4'd12 : 4'd8;
+    localparam [3:0] CAPACITY = 4'd12;
     input wire clk_i;
     input wire rst_n_i;
     input wire fetch_push_valid_i;
@@ -126,7 +126,7 @@ module edrv32_cpu2_ib #(
     output wire [32-1:0] ib_head1_predict_target_o;
     output wire [SID-1:0] ib_head1_sid_o;
     output wire [1-1:0] ib_head1_group_last_o;
-    output wire [$clog2((ISSUE_WIDTH == 2 ? 8 : 4)+5)-1:0] ib_count_o;
+    output wire [4-1:0] ib_count_o;
 
     reg [PT-1:0] head_r;
     reg [PT-1:0] tail_r;
@@ -404,6 +404,8 @@ module edrv32_cpu2_ib #(
                 assign corrected_w[2+bank] = 5'd0;
                 assign corrected_w[4+bank] = 5'd0;
                 assign corrected_w[6+bank] = 5'd0;
+                assign corrected_w[8+bank] = 5'd0;
+                assign corrected_w[10+bank] = 5'd0;
             end
         end
     endgenerate

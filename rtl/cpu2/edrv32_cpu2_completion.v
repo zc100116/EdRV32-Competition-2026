@@ -37,7 +37,7 @@ module edrv32_cpu2_completion #(
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] commit_cancel_tag_i,
     input wire branch_redirect_valid_i,
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] branch_redirect_tag_i,
-    input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] branch_redirect_sid_i,
+    input wire [6-1:0] branch_redirect_sid_i,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] age_head_o,
     output wire cancel_valid_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] cancel_tag_o,
@@ -45,7 +45,7 @@ module edrv32_cpu2_completion #(
     output wire [2-1:0] snapshot_retire_group_count_o,
     output wire snapshot_cancel_valid_o,
     output wire snapshot_cancel_all_o,
-    output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1-1:0] snapshot_cancel_gid_o,
+    output wire [6-1-1:0] snapshot_cancel_gid_o,
     output wire snapshot_cancel_keep_group_o,
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] allocate0_tag_i,
     input wire [32-1:0] allocate0_pc_i,
@@ -55,7 +55,7 @@ module edrv32_cpu2_completion #(
     input wire allocate0_store_i,
     input wire allocate0_divide_i,
     input wire allocate0_double_beat_i,
-    input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] allocate0_sid_i,
+    input wire [6-1:0] allocate0_sid_i,
     input wire allocate0_group_last_i,
     output wire head0_valid_o,
     output wire head0_done_o,
@@ -85,7 +85,7 @@ module edrv32_cpu2_completion #(
     input wire allocate1_store_i,
     input wire allocate1_divide_i,
     input wire allocate1_double_beat_i,
-    input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] allocate1_sid_i,
+    input wire [6-1:0] allocate1_sid_i,
     input wire allocate1_group_last_i,
     output wire head1_valid_o,
     output wire head1_done_o,
@@ -149,7 +149,7 @@ module edrv32_cpu2_completion #(
     localparam T = ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3;
     localparam N = 1 << T;
     localparam B = FPU_FORMAT == "FD" ? 64 : 32;
-    localparam SID = T+2;
+    localparam SID = 6;
     localparam S = FPU_FORMAT == "F" ? (ISSUE_WIDTH == 2 ? 5 : 3) : 2*ISSUE_WIDTH;
     localparam READS = S+ISSUE_WIDTH;
     localparam [T:0] DEPTH = {1'b1, {T{1'b0}}};

@@ -7,7 +7,7 @@ module check_completion #(
     localparam T = ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3;
     localparam N = 1 << T;
     localparam B = FPU_FORMAT == "FD" ? 64 : 32;
-    localparam SID = T+2;
+    localparam SID = 6;
     logic clk_i;
     logic rst_n_i;
     logic lsu_async_complete_valid_i;
@@ -38,14 +38,14 @@ module check_completion #(
     logic [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] commit_cancel_tag_i;
     logic branch_redirect_valid_i;
     logic [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] branch_redirect_tag_i;
-    logic [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] branch_redirect_sid_i;
+    logic [6-1:0] branch_redirect_sid_i;
     wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] unused_age_head_o;
     wire unused_cancel_valid_o;
     wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] unused_cancel_tag_o;
     wire [2-1:0] unused_snapshot_retire_group_count_o;
     wire unused_snapshot_cancel_valid_o;
     wire unused_snapshot_cancel_all_o;
-    wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1-1:0] unused_snapshot_cancel_gid_o;
+    wire [6-1-1:0] unused_snapshot_cancel_gid_o;
     wire unused_snapshot_cancel_keep_group_o;
     logic [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] allocate0_tag_i;
     logic [32-1:0] allocate0_pc_i;
@@ -56,7 +56,7 @@ module check_completion #(
     logic allocate0_store_i;
     logic allocate0_divide_i;
     logic allocate0_double_beat_i;
-    logic [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] allocate0_sid_i;
+    logic [6-1:0] allocate0_sid_i;
     logic allocate0_group_last_i;
     wire unused_head0_valid_o;
     wire unused_head0_done_o;
@@ -86,7 +86,7 @@ module check_completion #(
     logic allocate1_store_i;
     logic allocate1_divide_i;
     logic allocate1_double_beat_i;
-    logic [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] allocate1_sid_i;
+    logic [6-1:0] allocate1_sid_i;
     logic allocate1_group_last_i;
     wire unused_head1_valid_o;
     wire unused_head1_done_o;

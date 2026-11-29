@@ -1,7 +1,7 @@
 // R1 EX/MEM branch oracle: oldest registered redirect, shared compare and RAS action.
 module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
     localparam T=ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3;
-    localparam SID=ISSUE_WIDTH==2||FPU_FORMAT=="FD"?6:5;
+    localparam SID=6;
     logic clk_i;
     logic rst_n_i;
     logic [T-1:0] age_head_i;

@@ -55,9 +55,9 @@ module edrv32_cpu2_predictor #(
     cancel_tag_i
 );
     localparam TAG_BITS = (ISSUE_WIDTH == 2 || FPU_FORMAT == "FD") ? 4 : 3;
-    localparam RAS_DEPTH = (ISSUE_WIDTH == 2) ? 8 : 4;
+    localparam RAS_DEPTH = 8;
     localparam RAS_BITS = 32*RAS_DEPTH;
-    localparam RAS_PTR_BITS = (ISSUE_WIDTH == 2) ? 3 : 2;
+    localparam RAS_PTR_BITS = 3;
     localparam RAS_COUNT_BITS = RAS_PTR_BITS+1;
     localparam [RAS_COUNT_BITS-1:0] RAS_LIMIT = {1'b1, {RAS_PTR_BITS{1'b0}}};
 
@@ -181,29 +181,6 @@ module edrv32_cpu2_predictor #(
 
 
 
-    wire [63:0] shared_valid_w;
-    generate
-        if (ISSUE_WIDTH == 1) begin : g_shared_valid
-            reg [63:0] valid_r;
-            wire clear_w;
-            wire [5:0] clear_addr_w;
-            assign clear_w = clear0_valid_i || clear1_valid_i;
-            assign clear_addr_w = clear0_pc_i[8:3];
-            always @(posedge clk_i or negedge rst_n_i) begin
-                if (!rst_n_i)
-                    valid_r <= 64'd0;
-                else begin
-                    if (write_valid_w)
-                        valid_r[write_pc_w[8:3]] <= 1'b1;
-                    if (clear_w)
-                        valid_r[clear_addr_w] <= 1'b0;
-                end
-            end
-            assign shared_valid_w = valid_r;
-        end else begin : g_no_shared_valid
-            assign shared_valid_w = 64'd0;
-        end
-    endgenerate
     assign ex_age_w = ex_predict_train_tag_i - age_head_i;
     assign mem_age_w = mem_predict_train_tag_i - age_head_i;
     assign cancel_age_w = cancel_tag_i - age_head_i;
@@ -318,23 +295,13 @@ module edrv32_cpu2_predictor #(
                 fast_pending_valid_r &&
                     fast_pending_index_r == query_index_w[word] ? fast_pending_counter_r :
                 fast_data_w[2*word +: 2];
-            if (ISSUE_WIDTH == 2) begin : g_banked
-                // The two logical words read opposite physical parity banks.
-                assign selected_pc_w = pc_w[2] == (word != 0) ? pc_w : query_pc_w[1-word];
-                assign read_addr_w = selected_pc_w[8:3];
-                assign write_addr_w = write_pc_w[8:3];
-                assign write_tag_w = {1'b0, write_pc_w[31:9]};
-                assign bank_write_w = write_valid_w && write_pc_w[2] == (word != 0);
-                assign tag_w = {1'b0, pc_w[31:9]};
-            end else begin : g_replicated
-                // CPU5.5: 64 aligned groups; freed tag bit stores the control word position.
-                assign selected_pc_w = pc_w;
-                assign read_addr_w = pc_w[8:3];
-                assign write_addr_w = write_pc_w[8:3];
-                assign write_tag_w = {write_pc_w[31:9], write_pc_w[2]};
-                assign bank_write_w = write_valid_w;
-                assign tag_w = {pc_w[31:9], pc_w[2]};
-            end
+            // The two logical words read opposite physical parity banks.
+            assign selected_pc_w = pc_w[2] == (word != 0) ? pc_w : query_pc_w[1-word];
+            assign read_addr_w = selected_pc_w[8:3];
+            assign write_addr_w = write_pc_w[8:3];
+            assign write_tag_w = {1'b0, write_pc_w[31:9]};
+            assign bank_write_w = write_valid_w && write_pc_w[2] == (word != 0);
+            assign tag_w = {1'b0, pc_w[31:9]};
             edrv32_ram_cpu2_btb u_btb (
                 .clk_i(clk_i),
                 .wr_en_i(bank_write_w),
@@ -344,7 +311,7 @@ module edrv32_cpu2_predictor #(
                 .rd_data_o(data_w)
             );
             wire [63:0] valid_bits_w;
-            if (ISSUE_WIDTH == 2) begin : g_valid
+            begin : g_valid
                 reg [63:0] valid_r;
                 wire clear_w;
                 wire [5:0] clear_addr_w;
@@ -363,25 +330,18 @@ module edrv32_cpu2_predictor #(
                     end
                 end
                 assign valid_bits_w = valid_r;
-            end else begin : g_shared
-                assign valid_bits_w = shared_valid_w;
             end
             assign bank_data_w[59*word +: 59] = data_w;
             assign bank_valid_w[word] = valid_bits_w[read_addr_w];
-            if (ISSUE_WIDTH == 2) begin : g_route
+            begin : g_route
                 assign selected_data_w = pc_w[2] ? bank_data_w[59 +: 59] : bank_data_w[0 +: 59];
                 assign selected_valid_w = pc_w[2] ? bank_valid_w[1] : bank_valid_w[0];
-            end else begin : g_direct
-                assign selected_data_w = data_w;
-                assign selected_valid_w = valid_bits_w[read_addr_w];
             end
             wire [23:0] pending_tag_w;
             wire pending_hit_w;
-            assign pending_tag_w = (ISSUE_WIDTH == 2) ? {1'b0, pending_pc_r[31:9]} :
-                {pending_pc_r[31:9], pending_pc_r[2]};
+            assign pending_tag_w = {1'b0, pending_pc_r[31:9]};
             // F1 reads the state preceding this edge; only registered pending writes bypass.
-            assign pending_hit_w = pending_valid_r && ((ISSUE_WIDTH == 2) ?
-                pending_pc_r[8:2] == pc_w[8:2] : pending_pc_r[8:3] == pc_w[8:3]);
+            assign pending_hit_w = pending_valid_r && pending_pc_r[8:2] == pc_w[8:2];
             assign query_btb_w[word] = pending_hit_w ?
                 {pending_tag_w, pending_type_r, pending_target_r} : selected_data_w;
             assign valid_w = pending_hit_w || selected_valid_w;
@@ -511,5 +471,5 @@ module edrv32_cpu2_predictor #(
     assign unused_w = ^{unused_fast_current_w, unused_train_current_w,
         fast_data_w[2], fast_data_w[0], query_tag_w[0], query_tag_w[1], write_pc_w[1:0],
             bank_data_w, bank_valid_w,
-        clear0_pc_i, clear1_pc_i, shared_valid_w};
+        clear0_pc_i, clear1_pc_i};
 endmodule

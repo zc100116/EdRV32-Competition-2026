@@ -4,7 +4,8 @@ Run `python3 tools/regress.py smoke --path verif/unit/cpu2_div -j 1` from the re
 The six configurations cover ISSUE_WIDTH=1/2 and FPU_FORMAT=NONE/F/FD.
 The independent 64-bit reference checks all four instructions, all input-sign pairs,
 bit lengths 0..32, zero divisors, overflow, 1600 deterministic random operations per configuration,
-normal latency 3+n, special latency 2, normal II=L, backpressure, wrap, cancellation and tag reuse.
+normal radix-4 latency 3+ceil(k/2) in both widths, special latency 2, normal II=L,
+backpressure, wrap, cancellation and tag reuse.
 Cancellation covers E0, preparation, each iteration, correction, special completion and held results.
 
 For a generic LUT6 reference (carry chains are expanded into LUTs):

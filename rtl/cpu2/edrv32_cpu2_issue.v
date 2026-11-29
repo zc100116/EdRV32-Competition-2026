@@ -54,7 +54,7 @@ module edrv32_cpu2_issue #(
     input wire [5-1:0] ib_head0_candidates_i,
     input wire ib_head0_predict_taken_i,
     input wire [32-1:0] ib_head0_predict_target_i,
-    input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] ib_head0_sid_i,
+    input wire [6-1:0] ib_head0_sid_i,
     input wire ib_head0_group_last_i,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] allocate0_tag_o,
     output wire [32-1:0] allocate0_pc_o,
@@ -64,7 +64,7 @@ module edrv32_cpu2_issue #(
     output wire allocate0_store_o,
     output wire allocate0_divide_o,
     output wire allocate0_double_beat_o,
-    output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] allocate0_sid_o,
+    output wire [6-1:0] allocate0_sid_o,
     output wire allocate0_group_last_o,
     output wire execute0_valid_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] execute0_tag_o,
@@ -85,7 +85,7 @@ module edrv32_cpu2_issue #(
     output wire [4-1:0] execute0_cause_o,
     output wire [32-1:0] execute0_tval_o,
     output wire execute0_predict_taken_o,
-    output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] execute0_sid_o,
+    output wire [6-1:0] execute0_sid_o,
     output wire [3-1:0] execute0_rm_o,
     output wire [2*(FPU_FORMAT == "FD" ? 64 : 32)-1:0] id0_source1_data_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] execute0_source1_tag_o,
@@ -113,7 +113,7 @@ module edrv32_cpu2_issue #(
     input wire [5-1:0] ib_head1_candidates_i,
     input wire ib_head1_predict_taken_i,
     input wire [32-1:0] ib_head1_predict_target_i,
-    input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] ib_head1_sid_i,
+    input wire [6-1:0] ib_head1_sid_i,
     input wire ib_head1_group_last_i,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] allocate1_tag_o,
     output wire [32-1:0] allocate1_pc_o,
@@ -123,7 +123,7 @@ module edrv32_cpu2_issue #(
     output wire allocate1_store_o,
     output wire allocate1_divide_o,
     output wire allocate1_double_beat_o,
-    output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] allocate1_sid_o,
+    output wire [6-1:0] allocate1_sid_o,
     output wire allocate1_group_last_o,
     output wire execute1_valid_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] execute1_tag_o,
@@ -144,7 +144,7 @@ module edrv32_cpu2_issue #(
     output wire [4-1:0] execute1_cause_o,
     output wire [32-1:0] execute1_tval_o,
     output wire execute1_predict_taken_o,
-    output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] execute1_sid_o,
+    output wire [6-1:0] execute1_sid_o,
     output wire [3-1:0] execute1_rm_o,
     output wire [2*(FPU_FORMAT == "FD" ? 64 : 32)-1:0] id1_source1_data_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] execute1_source1_tag_o,
@@ -218,7 +218,7 @@ module edrv32_cpu2_issue #(
 );
     localparam T = ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3;
     localparam B = FPU_FORMAT == "FD" ? 64 : 32;
-    localparam SID = ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5;
+    localparam SID = 6;
     localparam N = 2**T;
     localparam [T:0] N_COUNT = N;
     reg [T-1:0] tail_r;

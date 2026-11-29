@@ -4,7 +4,7 @@ module tb #(
     parameter [31:0] FPU_FORMAT = "NONE"
 );
     localparam TAG_BITS = (ISSUE_WIDTH == 2 || FPU_FORMAT == "FD") ? 4 : 3;
-    localparam RAS_PTR_BITS = ISSUE_WIDTH == 2 ? 3 : 2;
+    localparam RAS_PTR_BITS = 3;
     localparam RAS_COUNT_BITS = RAS_PTR_BITS+1;
     reg clk_i;
     reg rst_n_i;
@@ -137,8 +137,8 @@ module tb #(
         cancel_tag_i = '0;
         tick(); rst_n_i = 1; tick();
     end endtask
-    localparam BTB_ENTRIES = ISSUE_WIDTH == 2 ? 128 : 64;
-    localparam RAS_DEPTH = ISSUE_WIDTH == 2 ? 8 : 4;
+    localparam BTB_ENTRIES = 128;
+    localparam RAS_DEPTH = 8;
     reg [1:0] counters [0:4095];
     bit btb_valid [0:127];
     integer btb_pc [0:127];
@@ -164,7 +164,7 @@ module tb #(
                          input integer unused_index_value,input bit outcome);
         integer unused_idx;
         begin
-            unused_idx = (address >> (ISSUE_WIDTH == 1 ? 3 : 2))&(BTB_ENTRIES-1);
+            unused_idx = (address >> 2)&(BTB_ENTRIES-1);
             btb_valid[unused_idx] = 1;
             btb_pc[unused_idx] = address;
             btb_target[unused_idx] = target;
@@ -225,7 +225,7 @@ module tb #(
             #1;
             for (integer word_number = 0; word_number < 2; word_number++) begin
                 pc_value = group_address + 4*word_number;
-                unused_idx = (pc_value >> (ISSUE_WIDTH == 1 ? 3 : 2))&(BTB_ENTRIES-1);
+                unused_idx = (pc_value >> 2)&(BTB_ENTRIES-1);
                 fast_index = ((pc_value >> 2)^int'(history))&4095;
                 hit = btb_valid[unused_idx] && btb_pc[unused_idx] == pc_value;
                 kind = hit ? btb_type[unused_idx] : 0;
@@ -335,8 +335,8 @@ module tb #(
                             pc='hb000+f*16+word_pos*128;
                             clear0_pc_i=32'(pc);clear1_pc_i=32'(pc+4);
                             clear0_valid_i=1;clear1_valid_i=1;
-                            btb_valid[(pc>>(ISSUE_WIDTH==1 ? 3:2))&(BTB_ENTRIES-1)]=0;
-                            btb_valid[((pc+4)>>(ISSUE_WIDTH==1 ? 3:2))&(BTB_ENTRIES-1)]=0;
+                            btb_valid[(pc>>2)&(BTB_ENTRIES-1)]=0;
+                            btb_valid[((pc+4)>>2)&(BTB_ENTRIES-1)]=0;
                             tick();clear0_valid_i=0;clear1_valid_i=0;
                             action_type=f==0 ? 1 : f==1 ? 3 : f==2 ? 4 : 5;
                             train_one(pc+word_pos*4,action_type,0,1);

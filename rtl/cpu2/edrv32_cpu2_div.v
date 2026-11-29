@@ -53,7 +53,7 @@ module edrv32_cpu2_div #(
     localparam S_ALIGN = 3'd2;
     localparam S_ITERATE = 3'd3;
     localparam S_CORRECT = 3'd4;
-    localparam DIGIT_BITS = ISSUE_WIDTH == 1 ? 1 : 2;
+    localparam DIGIT_BITS = 2;
     reg [2:0] state_r;
     reg [TAG_WIDTH-1:0] tag_r;
     reg [31:0] src1_r;
@@ -68,7 +68,7 @@ module edrv32_cpu2_div #(
     reg [31:0] magnitude_b_r;
     reg [5:0] rounds_r;
     reg [4:0] alignment_r;
-    reg [4:0] difference_r;
+    reg [4:1] difference_r;
     reg zero_work_r;
     reg [34:0] triple_b_r;
     reg [31:0] remainder_r;
@@ -169,10 +169,10 @@ module edrv32_cpu2_div #(
     always @(*) begin
         next_remainder_w = remainder_r;
         digit_w = 2'd0;
-        if (ISSUE_WIDTH == 2 && !subtract_three_w[34]) begin
+        if (!subtract_three_w[34]) begin
             next_remainder_w = subtract_three_w[31:0];
             digit_w = 2'd3;
-        end else if (ISSUE_WIDTH == 2 && !subtract_two_w[34]) begin
+        end else if (!subtract_two_w[34]) begin
             next_remainder_w = subtract_two_w[31:0];
             digit_w = 2'd2;
         end else if (!subtract_one_w[34]) begin
@@ -235,9 +235,9 @@ module edrv32_cpu2_div #(
         if (state_r == S_PREPARE) begin
             quotient_negative_r <= signed_r && (src1_r[31] ^ src2_r[31]);
             remainder_negative_r <= signed_r && src1_r[31];
-            difference_r <= difference_w;
+            difference_r <= difference_w[4:1];
             zero_work_r <= zero_work_w;
-            alignment_r <= ISSUE_WIDTH == 1 ? difference_w : {difference_w[4:1], 1'b0};
+            alignment_r <= {difference_w[4:1], 1'b0};
             triple_b_r <= {3'b0, magnitude_b_r} + {2'b0, magnitude_b_r, 1'b0};
             special_r <= special_w;
             special_data_r <= remainder_select_r ?
@@ -250,8 +250,7 @@ module edrv32_cpu2_div #(
             divisor_r <= {3'b0, magnitude_b_r} << alignment_r;
             divisor_three_r <= triple_b_r << alignment_r;
             rounds_r <= zero_work_r ? 6'b0 :
-                (ISSUE_WIDTH == 1 ? {1'b0, difference_r} + 6'd1 :
-                {2'b0, difference_r[4:1]} + 6'd1);
+                {2'b0, difference_r[4:1]} + 6'd1;
         end
         if (state_r == S_ITERATE) begin
             rounds_r <= rounds_r - 6'd1;
@@ -267,7 +266,7 @@ module edrv32_cpu2_div #(
         end
     end
     wire unused_w = ^{div_req_instr_i[31:14], div_req_instr_i[11:0],
-        subtract_one_w[33:32], subtract_two_w[33:32], subtract_three_w[33:32]};
+        difference_w[0], subtract_one_w[33:32], subtract_two_w[33:32], subtract_three_w[33:32]};
     assign hpm_run_valid_o = state_r != S_IDLE;
     assign hpm_run_tag_o = tag_r;
 endmodule

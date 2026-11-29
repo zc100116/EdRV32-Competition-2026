@@ -3,7 +3,7 @@ module tb #(
     parameter ISSUE_WIDTH = 2,
     parameter [31:0] FPU_FORMAT = "NONE"
 );
-    localparam GID = ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 5 : 4;
+    localparam GID = 5;
     localparam DEPTH = 1 << GID;
     logic clk;
     initial clk = 0;
@@ -13,11 +13,11 @@ module tb #(
     logic [2-1:0] retire_group_count;
     logic cancel_valid;
     logic cancel_all;
-    logic [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 5 : 4)-1:0] cancel_gid;
+    logic [(5)-1:0] cancel_gid;
     logic cancel_keep_group;
-    wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] unused_write0_sid;
-    wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] unused_write1_sid;
-    wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 5 : 4)+1-1:0] unused_credit;
+    wire [6-1:0] unused_write0_sid;
+    wire [6-1:0] unused_write1_sid;
+    wire [(5)+1-1:0] unused_credit;
     logic write0_token;
     logic [3-1:0] write0_provider;
     logic write0_alternate;
@@ -46,12 +46,12 @@ module tb #(
     logic [12-1:0] write1_fast_index;
     logic [31:0] write_ras_top;
     wire [31:0] unused_restore_ras_top;
-    logic [ISSUE_WIDTH+1-1:0] write_ras_ptr;
-    wire [ISSUE_WIDTH+1-1:0] unused_restore_ras_ptr;
-    logic [ISSUE_WIDTH+2-1:0] write_ras_count;
-    wire [ISSUE_WIDTH+2-1:0] unused_restore_ras_count;
+    logic [3-1:0] write_ras_ptr;
+    wire [3-1:0] unused_restore_ras_ptr;
+    logic [4-1:0] write_ras_count;
+    wire [4-1:0] unused_restore_ras_count;
     logic [GID-1:0] expected_head_gid;
-    logic [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] ex_sid;
+    logic [6-1:0] ex_sid;
     wire unused_ex_token;
     wire [3-1:0] unused_ex_provider;
     wire unused_ex_alternate;
@@ -65,7 +65,7 @@ module tb #(
     wire [10-1:0] unused_ex_tag3;
     wire [12-1:0] unused_ex_base_index;
     wire [12-1:0] unused_ex_fast_index;
-    logic [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] mem_sid;
+    logic [6-1:0] mem_sid;
     wire unused_mem_token;
     wire [3-1:0] unused_mem_provider;
     wire unused_mem_alternate;
@@ -79,7 +79,7 @@ module tb #(
     wire [10-1:0] unused_mem_tag3;
     wire [12-1:0] unused_mem_base_index;
     wire [12-1:0] unused_mem_fast_index;
-    logic [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] restore_sid;
+    logic [6-1:0] restore_sid;
     edrv32_cpu2_snapshot #(
         .ISSUE_WIDTH(ISSUE_WIDTH),
         .FPU_FORMAT(FPU_FORMAT)
@@ -226,6 +226,15 @@ module tb #(
             unused_restore_ras_top != write_ras_top || unused_restore_ras_ptr != 2 ||
             unused_restore_ras_count != 3)
             $fatal(1, "group-entry RAS/word0 read mismatch");
+        if (!unused_ex_token || unused_ex_index2 != 9'h15a)
+            $fatal(1, "EX TAGE snapshot fields missing");
+        ex_sid=1;
+        #1;
+        if (unused_ex_provider != 4 || unused_ex_tag3 != 10'h2ac ||
+            unused_ex_fast_index != 12'h456)
+            $fatal(1, "EX word1 TAGE snapshot selection mismatch");
+        ex_sid=0;
+        #1;
         if (ISSUE_WIDTH == 2 && (unused_mem_fast_index != 12'h456 ||
             !unused_ex_token || unused_mem_provider != 4 ||
             unused_ex_index2 != 9'h15a || unused_mem_tag3 != 10'h2ac))
@@ -272,8 +281,8 @@ module tb #(
             ex_sid = unused_write0_sid;
             restore_sid = unused_write1_sid;
             write_ras_top = 32'h80001000 + 32'(n*4);
-            write_ras_ptr = (ISSUE_WIDTH+1)'(n);
-            write_ras_count = (ISSUE_WIDTH+2)'(n%(4*ISSUE_WIDTH+1));
+            write_ras_ptr = (3)'(n);
+            write_ras_count = 4'(n%9);
             tick();
             if (unused_restore_ras_top !== write_ras_top ||
                 unused_restore_ras_ptr !== write_ras_ptr ||

@@ -9,7 +9,7 @@ from ipc_structures import Direction, FUSIONS, Macro
 from analyze import Instruction
 from memory_system import MemorySystem
 from pipe_model import (CompletionWindow, INORDER_VARIANTS, Predictor, Record, SLOT_CAUSES,
-                        StoreQueue, fill_ib,
+                        StoreQueue, fill_ib, fetch_request,
                         simulate, early_address_allowed, lcb_allowed)
 from collections import deque
 from v2_round4_structures import LoadMerge, QueuedOwners, RamTage, fold
@@ -29,6 +29,31 @@ def run(instructions, variant='V0', **options):
 
 
 class Pipeline(unittest.TestCase):
+    def test_aligned_word_indexed_btb(self):
+        # CPU v2 v0.7: both words retain their own BTB entry and direction.
+        predictor = Predictor(128, 4096, 4, 8, gshare_pc_shift=2)
+        lower = instruction(0x100, 'branch', target=0x200)
+        upper = instruction(0x104, 'branch', target=0x300)
+        predictor.btb[64] = (lower, 0x200)
+        predictor.btb[65] = (upper, 0x300)
+        predictor.pht[64] = 1
+        predictor.pht[65] = 3
+        response, target, cross, _ = fetch_request(
+            predictor, 0x100, None, btb_word_index=True)
+        self.assertEqual([address for address, _ in response], [0x100, 0x102, 0x104, 0x106])
+        self.assertEqual([query[0][0].pc for _, query in response],
+                         [0x100, 0x100, 0x104, 0x104])
+        self.assertEqual(target, 0x300)
+        self.assertIsNone(cross)
+        predictor.pht[64] = 3
+        response, target, _, _ = fetch_request(predictor, 0x100, None, btb_word_index=True)
+        self.assertEqual([address for address, _ in response], [0x100, 0x102])
+        self.assertEqual(target, 0x200)
+        # A recovery into the high word never extends the aligned group.
+        response, target, _, _ = fetch_request(predictor, 0x104, None, btb_word_index=True)
+        self.assertEqual([address for address, _ in response], [0x104, 0x106])
+        self.assertEqual(target, 0x300)
+
     def test_memory_system_read_miss(self):
         memory = MemorySystem()
         record = Record(instruction(0, 'load', rd=1), False, False, 0, 0, ())

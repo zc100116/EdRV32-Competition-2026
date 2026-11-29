@@ -338,13 +338,14 @@ def program_and_trace(out):
 
 
 def fetch_request(predictor, pc, cross, group_bytes=8, dual_query=False,
-                  query_override=None, unaligned=False, bank_queries=None):
+                  query_override=None, unaligned=False, bank_queries=None,
+                  btb_word_index=False):
     """F1 hit request, including group truncation and a crossing instruction tail."""
     query = predictor.query(pc)
     first_query = query
     second_query = None
-    midpoint = pc + 4 if unaligned else (pc & -group_bytes) + 8
-    dual_query |= unaligned
+    midpoint = pc + 4 if unaligned else (pc & -group_bytes) + (4 if btb_word_index else 8)
+    dual_query |= unaligned or btb_word_index
     if dual_query and pc < midpoint and cross is None:
         second_query = predictor.query(midpoint)
         if not query[1] and second_query[1]:
@@ -352,7 +353,7 @@ def fetch_request(predictor, pc, cross, group_bytes=8, dual_query=False,
     if bank_queries is not None:
         first_query, second_query = bank_queries
         query = first_query if first_query[1] or not second_query[1] else second_query
-    if unaligned and second_query:
+    if (unaligned or btb_word_index) and second_query:
         # Retain both simultaneous RAM reads even when the first taken branch
         # truncates the returned instructions. F2 corrects both saved decisions.
         saved = SavedHistory(first_query[3])
@@ -361,7 +362,7 @@ def fetch_request(predictor, pc, cross, group_bytes=8, dual_query=False,
         first_query = (*first_query[:3], saved, first_query[4])
     group_end = pc + group_bytes if unaligned else (pc & -group_bytes) + group_bytes
     if query_override is not None:
-        if unaligned and second_query:
+        if (unaligned or btb_word_index) and second_query:
             if query_override[0][0].pc >= midpoint:
                 second_query = query_override
             else:
@@ -469,7 +470,8 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
              fixed_predictions=None, unaligned_fetch=False, load_merge=None,
              completion_entries=None, completion_addresses=None, completion_same_cycle_credit=False,
              completion_head_authorization=False, store_queue_model=False, store_queue_entries=0,
-             dcache_read_port='ideal', ib_bypass=True, memory_system=None):
+             dcache_read_port='ideal', ib_bypass=True, memory_system=None,
+             btb_word_index=False):
     if memory_system is not None:
         store_queue_model = True
         store_queue_entries = 4
@@ -502,7 +504,8 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
     btb = btb if btb_entries is None else btb_entries
     pht = pht if gshare_entries is None else gshare_entries
     ras = ras if ras_entries is None else ras_entries
-    predictor = Predictor(btb, pht, 4 if unaligned_fetch else 8 if dual_query else group_bytes, ras,
+    predictor = Predictor(btb, pht, 4 if unaligned_fetch or btb_word_index else
+                          8 if dual_query else group_bytes, ras,
                           gshare_pc_shift, direction_predictor, registered_control, second_level)
     experimental = dict(lcb_branches=0, lcb_misses=0, fused=0, early_loads=0,
                         loads=0, adjacent_load_base=0, serial_pairs=0,
@@ -694,7 +697,7 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                              predictor.history, predictor.snapshot())
                     break
         return fetch_request(predictor, pc, cross, group_bytes, dual_query, query,
-                             unaligned_fetch)
+                             unaligned_fetch, btb_word_index=btb_word_index)
 
     def refill_ideal():
         nonlocal front_cursor, ideal_group, ideal_query, tail_pc
@@ -1306,7 +1309,7 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
             if second_level and pending:
                 pc = pending[0][0]
                 meta = pending[0][1]
-                if unaligned_fetch:
+                if unaligned_fetch or btb_word_index:
                     meta = next((m for _, m in pending if m[0] and
                                  getattr(m[3], 'second', m[1]) != m[1]), meta)
                     banks = getattr(pending[0][1][3], 'banks', None)
@@ -1317,8 +1320,9 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                             corrected_banks = tuple((q[0], getattr(q[3], 'second', q[1]),
                                                      *q[2:]) for q in banks)
                             pending, fetch_pc, cross_target, corrected_query = fetch_request(
-                                predictor, pc, None, group_bytes, unaligned=True,
-                                bank_queries=corrected_banks)
+                                predictor, pc, None, group_bytes,
+                                unaligned=unaligned_fetch if btb_word_index else True,
+                                bank_queries=corrected_banks, btb_word_index=btb_word_index)
                             # A first-word correction can expose or discard a
                             # second-word call/return. Replace its F1 RAS action.
                             predictor.restore_snapshot(banks[0][4])
@@ -1332,7 +1336,7 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                     corrected = (entry, second, target, history, checkpoint)
                     pending, fetch_pc, cross_target, _ = fetch_request(
                         predictor, pc, None, group_bytes, query_override=corrected,
-                        unaligned=unaligned_fetch)
+                        unaligned=unaligned_fetch, btb_word_index=btb_word_index)
                     correction = True
                     if active:
                         experimental['f2_corrections'] += 1

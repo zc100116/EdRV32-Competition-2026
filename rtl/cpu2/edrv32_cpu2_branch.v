@@ -29,7 +29,7 @@ module edrv32_cpu2_branch #(
     input wire ex0_predict_taken_i,
     input wire id0_valid_i,
     input wire [31:0] id0_predict_target_i,
-    input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] ex0_sid_i,
+    input wire [6-1:0] ex0_sid_i,
     input wire mem0_valid_i,
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] mem0_tag_i,
     input wire mem0_branch_ready_i,
@@ -48,7 +48,7 @@ module edrv32_cpu2_branch #(
     input wire ex1_predict_taken_i,
     input wire id1_valid_i,
     input wire [31:0] id1_predict_target_i,
-    input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] ex1_sid_i,
+    input wire [6-1:0] ex1_sid_i,
     input wire mem1_valid_i,
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] mem1_tag_i,
     input wire mem1_branch_ready_i,
@@ -61,7 +61,7 @@ module edrv32_cpu2_branch #(
     output wire [32-1:0] ex_predict_train_target_o,
     output wire [3-1:0] ex_predict_train_type_o,
     output wire ex_predict_train_prediction_o,
-    output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] snapshot_ex_sid_o,
+    output wire [6-1:0] snapshot_ex_sid_o,
     output wire mem_predict_train_valid_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] mem_predict_train_tag_o,
     output wire [32-1:0] mem_predict_train_pc_o,
@@ -69,11 +69,11 @@ module edrv32_cpu2_branch #(
     output wire [32-1:0] mem_predict_train_target_o,
     output wire [3-1:0] mem_predict_train_type_o,
     output wire mem_predict_train_prediction_o,
-    output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] snapshot_mem_sid_o,
+    output wire [6-1:0] snapshot_mem_sid_o,
     output wire branch_redirect_valid_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] branch_redirect_tag_o,
     output wire [32-1:0] branch_redirect_pc_o,
-    output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] branch_redirect_sid_o,
+    output wire [6-1:0] branch_redirect_sid_o,
     output wire branch_redirect_ras_pop_o,
     output wire branch_redirect_ras_push_o,
     output wire [32-1:0] branch_redirect_link_o,
@@ -83,7 +83,7 @@ module edrv32_cpu2_branch #(
     output wire [2-1:0] debug_mem_valid_o
 );
     localparam T = ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3;
-    localparam SID = ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5;
+    localparam SID = 6;
     reg [31:0] ex0_predict_target_r;
     always @(posedge clk_i) begin
         if (id0_valid_i) ex0_predict_target_r <= id0_predict_target_i;

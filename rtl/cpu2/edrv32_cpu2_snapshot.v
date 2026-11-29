@@ -13,11 +13,11 @@ module edrv32_cpu2_snapshot #(
     input wire [2-1:0] retire_group_count_i,
     input wire cancel_valid_i,
     input wire cancel_all_i,
-    input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 5 : 4)-1:0] cancel_gid_i,
+    input wire [5-1:0] cancel_gid_i,
     input wire cancel_keep_group_i,
-    output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] write0_sid_o,
-    output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] write1_sid_o,
-    output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 5 : 4)+1-1:0] credit_o,
+    output wire [6-1:0] write0_sid_o,
+    output wire [6-1:0] write1_sid_o,
+    output wire [5+1-1:0] credit_o,
     input wire write0_token_i,
     input wire [3-1:0] write0_provider_i,
     input wire write0_alternate_i,
@@ -46,11 +46,11 @@ module edrv32_cpu2_snapshot #(
     input wire [12-1:0] write1_fast_index_i,
     input wire [31:0] write_ras_top_i,
     output wire [31:0] restore_ras_top_o,
-    input wire [ISSUE_WIDTH+1-1:0] write_ras_ptr_i,
-    output wire [ISSUE_WIDTH+1-1:0] restore_ras_ptr_o,
-    input wire [ISSUE_WIDTH+2-1:0] write_ras_count_i,
-    output wire [ISSUE_WIDTH+2-1:0] restore_ras_count_o,
-    input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] ex_sid_i,
+    input wire [3-1:0] write_ras_ptr_i,
+    output wire [3-1:0] restore_ras_ptr_o,
+    input wire [4-1:0] write_ras_count_i,
+    output wire [4-1:0] restore_ras_count_o,
+    input wire [6-1:0] ex_sid_i,
     output wire ex_token_o,
     output wire [3-1:0] ex_provider_o,
     output wire ex_alternate_o,
@@ -64,7 +64,7 @@ module edrv32_cpu2_snapshot #(
     output wire [10-1:0] ex_tag3_o,
     output wire [12-1:0] ex_base_index_o,
     output wire [12-1:0] ex_fast_index_o,
-    input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] mem_sid_i,
+    input wire [6-1:0] mem_sid_i,
     output wire mem_token_o,
     output wire [3-1:0] mem_provider_o,
     output wire mem_alternate_o,
@@ -78,14 +78,15 @@ module edrv32_cpu2_snapshot #(
     output wire [10-1:0] mem_tag3_o,
     output wire [12-1:0] mem_base_index_o,
     output wire [12-1:0] mem_fast_index_o,
-    input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] restore_sid_i
+    input wire [6-1:0] restore_sid_i
 );
-    localparam GID = (ISSUE_WIDTH == 2 || FPU_FORMAT == "FD") ? 5 : 4;
+    wire unused_config_w = &{1'b0, FPU_FORMAT};
+    localparam GID = 5;
     localparam SID = GID+1;
-    localparam TRAIN = ISSUE_WIDTH == 2 ? 105 : 12;
+    localparam TRAIN = 105;
     localparam READS = ISSUE_WIDTH == 2 ? 2 : 1;
-    localparam PTR_BITS = ISSUE_WIDTH+1;
-    localparam COUNT_BITS = ISSUE_WIDTH+2;
+    localparam PTR_BITS = 3;
+    localparam COUNT_BITS = 4;
     localparam CTRL = PTR_BITS+COUNT_BITS;
     localparam [GID:0] DEPTH = {1'b1, {GID{1'b0}}};
     reg [GID-1:0] head_r;
@@ -120,68 +121,26 @@ module edrv32_cpu2_snapshot #(
     wire [TRAIN-1:0] train_write_w [0:1];
     wire [TRAIN-1:0] train_ex_w;
     wire [TRAIN-1:0] unused_train_mem_w;
-    generate
-        if (ISSUE_WIDTH == 2) begin : g_full_training
-            assign train_write_w[0] = {
-                write0_token_i, write0_provider_i, write0_alternate_i,
-                write0_index0_i, write0_index1_i, write0_index2_i, write0_index3_i,
-                write0_tag0_i, write0_tag1_i, write0_tag2_i, write0_tag3_i,
-                write0_base_index_i, write0_fast_index_i};
-            assign train_write_w[1] = {
-                write1_token_i, write1_provider_i, write1_alternate_i,
-                write1_index0_i, write1_index1_i, write1_index2_i, write1_index3_i,
-                write1_tag0_i, write1_tag1_i, write1_tag2_i, write1_tag3_i,
-                write1_base_index_i, write1_fast_index_i};
-            assign {
-                ex_token_o, ex_provider_o, ex_alternate_o,
-                ex_index0_o, ex_index1_o, ex_index2_o, ex_index3_o,
-                ex_tag0_o, ex_tag1_o, ex_tag2_o, ex_tag3_o,
-                ex_base_index_o, ex_fast_index_o} = train_ex_w;
-            assign {
-                mem_token_o, mem_provider_o, mem_alternate_o,
-                mem_index0_o, mem_index1_o, mem_index2_o, mem_index3_o,
-                mem_tag0_o, mem_tag1_o, mem_tag2_o, mem_tag3_o,
-                mem_base_index_o, mem_fast_index_o} = unused_train_mem_w;
-        end else begin : g_small_training
-            wire unused_training_w = &{1'b0,
-                write0_token_i, write0_provider_i, write0_alternate_i,
-                write0_index0_i, write0_index1_i, write0_index2_i,
-                write0_index3_i, write0_tag0_i, write0_tag1_i,
-                write0_tag2_i, write0_tag3_i, write0_base_index_i,
-                write1_token_i, write1_provider_i, write1_alternate_i,
-                write1_index0_i, write1_index1_i, write1_index2_i,
-                write1_index3_i, write1_tag0_i, write1_tag1_i,
-                write1_tag2_i, write1_tag3_i, write1_base_index_i};
-            assign train_write_w[0] = write0_fast_index_i;
-            assign train_write_w[1] = write1_fast_index_i;
-            assign ex_fast_index_o = train_ex_w;
-            assign mem_fast_index_o = 12'd0;
-            assign ex_token_o = 1'd0;
-            assign ex_provider_o = 3'd0;
-            assign ex_alternate_o = 1'd0;
-            assign ex_index0_o = 9'd0;
-            assign ex_index1_o = 9'd0;
-            assign ex_index2_o = 9'd0;
-            assign ex_index3_o = 9'd0;
-            assign ex_tag0_o = 10'd0;
-            assign ex_tag1_o = 10'd0;
-            assign ex_tag2_o = 10'd0;
-            assign ex_tag3_o = 10'd0;
-            assign ex_base_index_o = 12'd0;
-            assign mem_token_o = 1'd0;
-            assign mem_provider_o = 3'd0;
-            assign mem_alternate_o = 1'd0;
-            assign mem_index0_o = 9'd0;
-            assign mem_index1_o = 9'd0;
-            assign mem_index2_o = 9'd0;
-            assign mem_index3_o = 9'd0;
-            assign mem_tag0_o = 10'd0;
-            assign mem_tag1_o = 10'd0;
-            assign mem_tag2_o = 10'd0;
-            assign mem_tag3_o = 10'd0;
-            assign mem_base_index_o = 12'd0;
-        end
-    endgenerate
+    assign train_write_w[0] = {
+        write0_token_i, write0_provider_i, write0_alternate_i,
+        write0_index0_i, write0_index1_i, write0_index2_i, write0_index3_i,
+        write0_tag0_i, write0_tag1_i, write0_tag2_i, write0_tag3_i,
+        write0_base_index_i, write0_fast_index_i};
+    assign train_write_w[1] = {
+        write1_token_i, write1_provider_i, write1_alternate_i,
+        write1_index0_i, write1_index1_i, write1_index2_i, write1_index3_i,
+        write1_tag0_i, write1_tag1_i, write1_tag2_i, write1_tag3_i,
+        write1_base_index_i, write1_fast_index_i};
+    assign {
+        ex_token_o, ex_provider_o, ex_alternate_o,
+        ex_index0_o, ex_index1_o, ex_index2_o, ex_index3_o,
+        ex_tag0_o, ex_tag1_o, ex_tag2_o, ex_tag3_o,
+        ex_base_index_o, ex_fast_index_o} = train_ex_w;
+    assign {
+        mem_token_o, mem_provider_o, mem_alternate_o,
+        mem_index0_o, mem_index1_o, mem_index2_o, mem_index3_o,
+        mem_tag0_o, mem_tag1_o, mem_tag2_o, mem_tag3_o,
+        mem_base_index_o, mem_fast_index_o} = unused_train_mem_w;
     wire [TRAIN-1:0] train_read_w [0:1];
     assign train_ex_w = train_read_w[0];
     assign unused_train_mem_w = train_read_w[1];

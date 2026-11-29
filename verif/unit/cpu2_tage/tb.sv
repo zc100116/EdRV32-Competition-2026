@@ -1,8 +1,8 @@
 // File: tb.sv; Spec: cpu-v2-spec 5.4 / CV07.
 // Description: independent per-cycle table, history and query model with physical mirror checks.
 // Clock: clk_sys; training inputs represent the frontend training register outputs.
-module tb #(parameter [31:0] FPU_FORMAT="NONE");
-    localparam TAG_BITS=4;
+module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
+    localparam TAG_BITS=ISSUE_WIDTH==2 || FPU_FORMAT=="FD" ? 4 : 3;
     localparam LATENCY=2;
     integer seed=329145;
     integer junk;
@@ -121,7 +121,7 @@ module tb #(parameter [31:0] FPU_FORMAT="NONE");
     logic [TAG_BITS-1:0] age_head_i;
     logic cancel_valid_i;
     logic [TAG_BITS-1:0] cancel_tag_i;
-    edrv32_cpu2_tage #(.FPU_FORMAT(FPU_FORMAT)) dut(
+    edrv32_cpu2_tage #(.ISSUE_WIDTH(ISSUE_WIDTH), .FPU_FORMAT(FPU_FORMAT)) dut(
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
         .f1_valid_i(f1_valid_i),
@@ -247,7 +247,7 @@ module tb #(parameter [31:0] FPU_FORMAT="NONE");
     task automatic train_ex(input integer id);
         ex_predict_train_valid_i=(id>=0);
         if (id>=0) begin
-            ex_predict_train_tag_i=4'(id);
+            ex_predict_train_tag_i=TAG_BITS'(id);
             ex_predict_train_taken_i=events[id].taken;
             ex_predict_train_provider_i=events[id].provider;
             ex_predict_train_prediction_i=events[id].prediction;
@@ -266,7 +266,7 @@ module tb #(parameter [31:0] FPU_FORMAT="NONE");
     task automatic train_mem(input integer id);
         mem_predict_train_valid_i=(id>=0);
         if (id>=0) begin
-            mem_predict_train_tag_i=4'(id);
+            mem_predict_train_tag_i=TAG_BITS'(id);
             mem_predict_train_taken_i=events[id].taken;
             mem_predict_train_provider_i=events[id].provider;
             mem_predict_train_prediction_i=events[id].prediction;
@@ -286,8 +286,13 @@ module tb #(parameter [31:0] FPU_FORMAT="NONE");
     task automatic drive(input integer mem_id, input integer ex_id,
         input bit cancel_ex, input bit cancel_both);
         @(negedge clk_i);
+        // v0.7 W1 has only the EX event; keep the same independent row model.
+        if (ISSUE_WIDTH == 1) begin
+            if (ex_id < 0) ex_id=mem_id;
+            mem_id=-1;
+        end
         train_mem(mem_id); train_ex(ex_id);
-        cancel_valid_i=cancel_ex; cancel_tag_i=cancel_both ? 4'd0 : 4'(ex_id);
+        cancel_valid_i=cancel_ex; cancel_tag_i=cancel_both ? TAG_BITS'(0) : TAG_BITS'(ex_id);
         f1_valid_i=1; f1_pc_i=random_queries && cycle[0] ?
             (32'($urandom)&32'h001ffffc) : 32'(shared_index)*4;
         mv=(mem_id>=0) && mem_predict_train_token_i && !(cancel_ex && (cancel_both || mem_id>=ex_id));
@@ -572,12 +577,12 @@ module tb #(parameter [31:0] FPU_FORMAT="NONE");
             repeat(4) drive(-1,-1,0,0);
         end
         if (trainings<29000 || allocations==0 || provider_hits==0 || pressure_only==0 ||
-            q_both==0 || q_one==0 || dropped==0 || canceled==0)
+            (ISSUE_WIDTH==2 && (q_both==0 || q_one==0 || dropped==0)) || canceled==0)
             $fatal(1,"coverage missing training=%0d allocate=%0d provider=%0d pressure=%0d",
                 trainings,allocations,provider_hits,pressure_only);
         for (integer q=0;q<2;q++) for(integer a=1;a<4;a++) begin
             $display("arrival Q=%0d MEM/EX=%0d count=%0d",q,a,arrivals[q][a]);
-            if(arrivals[q][a]==0) $fatal(1,"missing arrival case");
+            if((ISSUE_WIDTH==2 || (q==0 && a==1)) && arrivals[q][a]==0) $fatal(1,"missing arrival case");
         end
         if (both_canceled==0 || tag_current==0 || tag_previous==0 ||
             current_base_bypass==0 || previous_base_bypass==0)

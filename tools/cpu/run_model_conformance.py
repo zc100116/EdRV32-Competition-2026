@@ -38,6 +38,7 @@ from run_v2_round2 import divider_cycles
 from run_v2_round4 import BASES, EXPERIMENTS
 from run_frontend_t2_eval import IcacheProbe
 from v2_round4_structures import RamTage
+from run_v2_single import configuration as single_configuration
 
 
 def execute(command, log=None, cwd=ROOT):
@@ -101,7 +102,7 @@ def compile_cores(lint=False):
 def model(directory, width, entries, **diagnostics):
     program, names, trace = program_and_trace(directory)
     addresses = memory_trace(directory, program, trace)
-    options = dict(BASES['small' if width == 1 else 'full'])
+    options = single_configuration() if width == 1 else dict(BASES['full'])
     if width == 2:
         changes = dict(EXPERIMENTS['combo4-zba'])
         tage = changes.pop('tage')
@@ -109,7 +110,7 @@ def model(directory, width, entries, **diagnostics):
         changes.pop('zba')
         options.update(changes, direction_predictor=RamTage(*tage), second_level=True)
     options.update(division_cycles=divider_cycles(directory, program, trace,
-                   'early-div' if width == 1 else 'radix4-early', complete_schedule=True),
+                   'radix4-early', complete_schedule=True),
                    completion_entries=entries, completion_addresses=addresses,
                    dcache_read_port='single_tag' if width == 1 else 'banked4', ib_bypass=True,
                    frontend_probe=IcacheProbe(1), frontend_registered_margin=True)
