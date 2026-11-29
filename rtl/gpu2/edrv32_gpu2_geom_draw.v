@@ -87,6 +87,7 @@ module edrv32_gpu2_geom_draw (
     localparam B_QNEXT = 6'd7;
     localparam B_WAIT_DONE = 6'd8;
     localparam B_QCLASS = 6'd10;
+    localparam B_META_DECIDE = 6'd11;
     localparam S_COPY_READ = 6'd34;
     localparam S_COPY_WRITE = 6'd35;
     localparam S_CLIP_START = 6'd36;
@@ -296,7 +297,9 @@ module edrv32_gpu2_geom_draw (
     wire post_raw_return_ready_w;
     wire [5:0] post_raw_slot_w;
     wire [2:0] post_raw_field_w;
-    reg [127:0] post_raw_data_w;
+    wire [127:0] post_raw_data_w;
+    (* keep = "true" *) reg [127:0] clip_post_data_w;
+    (* keep = "true", syn_preserve = 1 *) reg [7:0] post_source_clip_mask_r;
     wire post_math_valid_w;
     wire post_math_ready_w;
     wire [4:0] post_math_op_w;
@@ -635,10 +638,10 @@ module edrv32_gpu2_geom_draw (
             clip_host_write_addr_w = {final_bank_r, final_vertex_r, 3'd7};
             clip_host_write_data_w = post_metadata_data_w;
         end
-        post_raw_data_w = post_source_clip_w ? clip_host_data_w : cache_effective_w;
-        if (post_source_clip_w && geometry_r[12][11] && clipped_r) begin
-            if (clip_read_field_r == 1) post_raw_data_w = provoking_color_r;
-            if (clip_read_field_r == 2) post_raw_data_w = provoking_back_r;
+        clip_post_data_w = clip_host_data_w;
+        if (geometry_r[12][11] && clipped_r) begin
+            if (clip_read_field_r == 1) clip_post_data_w = provoking_color_r;
+            if (clip_read_field_r == 2) clip_post_data_w = provoking_back_r;
         end
         math_request_valid_w = clip_math_valid_w && clip_math_ready_w;
         math_request_op_w = clip_math_op_w;
@@ -718,6 +721,19 @@ module edrv32_gpu2_geom_draw (
     genvar batch;
     genvar bank;
     genvar attribute;
+    genvar raw_region;
+    generate
+        for (raw_region = 0; raw_region < 8; raw_region = raw_region + 1) begin : g_raw_source
+            // Flat-color selection stays on the clip FF side. Each regional
+            // source-select copy drives sixteen data muxes, without an added edge.
+            assign post_raw_data_w[raw_region*16 +: 16] = post_source_clip_mask_r[raw_region]
+                ? clip_post_data_w[raw_region*16 +: 16] : cache_effective_w[raw_region*16 +: 16];
+        end
+    endgenerate
+    always @(posedge clk_i) begin
+        if (post_start_w && post_ready_w)
+            post_source_clip_mask_r <= {8{backend_state_r == B_SLOW_START}};
+    end
     generate
         for (batch = 0; batch < 3; batch = batch + 1) begin : g_batch
             localparam [1:0] INDEX = batch;
@@ -1296,11 +1312,12 @@ module edrv32_gpu2_geom_draw (
                             emit_vertex_r <= 2'd0;
                             field_r <= 3'd0;
                             final_count_r <= {2'b0, size_r};
-                            if (all_inside_r && primitive_metadata_w[96])
-                                backend_state_r <= size_r == 3 ? S_AREA : S_BBOX;
-                            else backend_state_r <= original_done_r
-                                ? S_COPY_READ : B_WAIT_ORIGINAL;
+                            backend_state_r <= B_META_DECIDE;
                         end
+                    end
+                    B_META_DECIDE: begin
+                        if (all_inside_r) backend_state_r <= size_r == 3 ? S_AREA : S_BBOX;
+                        else backend_state_r <= original_done_r ? S_COPY_READ : B_WAIT_ORIGINAL;
                     end
                     B_WAIT_ORIGINAL: if (original_done_r) backend_state_r <= S_COPY_READ;
                     S_COPY_READ: if (backend_read_w) backend_state_r <= S_COPY_WRITE;
