@@ -7,7 +7,9 @@ import unittest
 
 from ipc_structures import Direction, FUSIONS, Macro
 from analyze import Instruction
-from pipe_model import (CompletionWindow, INORDER_VARIANTS, Predictor, Record, SLOT_CAUSES, fill_ib,
+from memory_system import MemorySystem
+from pipe_model import (CompletionWindow, INORDER_VARIANTS, Predictor, Record, SLOT_CAUSES,
+                        StoreQueue, fill_ib,
                         simulate, early_address_allowed, lcb_allowed)
 from collections import deque
 from v2_round4_structures import LoadMerge, QueuedOwners, RamTage, fold
@@ -27,6 +29,66 @@ def run(instructions, variant='V0', **options):
 
 
 class Pipeline(unittest.TestCase):
+    def test_memory_system_read_miss(self):
+        memory = MemorySystem()
+        record = Record(instruction(0, 'load', rd=1), False, False, 0, 0, ())
+        record.completion_order = 0
+        entry = [record, 2, False, 1]
+        memory.submit(record, 0x80000000, 0, entry, 1)
+        memory.edge(0, StoreQueue(4, 2))
+        self.assertEqual(record.lsu_ready, 8)  # accept -> complete line -> response
+        self.assertEqual(entry[1], 9)  # registered completion -> retirement
+        self.assertEqual(memory.statistics()['memory_dcache_misses'], 1)
+        early_memory = MemorySystem()
+        early = replace(record, early_load=True, lsu_ready=None)
+        early_entry = [early, 2, False, 1]
+        early_memory.submit(early, 0x80000000, 0, early_entry, 1)
+        early_memory.edge(1, StoreQueue(4, 2))
+        self.assertFalse(early.early_load)
+        self.assertEqual(early.lsu_ready, 9)  # failed ID probe retries in EX
+
+        stream = [instruction(0), instruction(4, 'load', rd=1),
+                  instruction(8, sources=(1,)), instruction(12)]
+        options = dict(issue_width=1, perfect_frontend=True, perfect_prediction=True,
+                       completion_addresses=[0, 0x80000000, 0, 0, 0])
+        cold = run(stream, memory_system=MemorySystem(), **options)
+        warm_memory = MemorySystem()
+        warm_memory.dcache.access(0x80000000)
+        warm = run(stream, memory_system=warm_memory, **options)
+        self.assertEqual(cold['cycles'] - warm['cycles'], 7)
+        # W2's existing bank scheduler can grant an ordinary and early hit together.
+        hit_memory = MemorySystem()
+        hit_memory.dcache.access(0x80000000)
+        ordinary = replace(record, issue_tick=0, completion_order=0)
+        ordinary_entry = [ordinary, 3, False, 1]
+        hit_memory.submit(ordinary, 0x80000000, 1, ordinary_entry, 2)
+        hit_memory.edge(1, StoreQueue(4, 2))
+        early = replace(record, issue_tick=1, completion_order=1, early_load=True)
+        early_entry = [early, 3, False, 1]
+        hit_memory.submit(early, 0x80000004, 1, early_entry, 2)
+        hit_memory.edge(1, StoreQueue(4, 2))
+        self.assertTrue(early.early_load)
+        self.assertEqual((ordinary.lsu_ready, early.lsu_ready), (2, 2))
+
+    def test_memory_system_dirty_replacement(self):
+        memory = MemorySystem()
+        cache = memory.dcache
+        self.assertEqual(cache.access(0x80000000), 7)
+        cache.commit(0x80000000)
+        self.assertEqual(cache.access(0x80004000), 7)
+        cache.commit(0x80004000)
+        self.assertEqual(cache.access(0x80000000), 0)  # way 1 is now the LRU victim
+        record = Record(instruction(0, 'load', rd=1), False, False, 0, 0, ())
+        record.completion_order = 0
+        entry = [record, 2, False, 1]
+        memory.submit(record, 0x80008000, 0, entry, 1)
+        memory.edge(0, StoreQueue(4, 2))
+        self.assertEqual(record.lsu_ready, 19)  # clean refill 8 + writeback 11
+        self.assertEqual(entry[1], 20)
+        self.assertEqual(cache.writebacks, 1)
+        self.assertEqual(cache.lookup(0x80004000)[1], None)
+        self.assertEqual(cache.lookup(0x80000000)[1], 0)
+
     def test_ib_bypass_no_early(self):
         stream = [instruction(0, 'load', rd=1, sources=(2,)),
                   instruction(4, sources=(1,)),

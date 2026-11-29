@@ -32,6 +32,7 @@ sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT / 'tools/cpu/eval'))
 from regress import expand_files
 from pipe_model import program_and_trace, simulate
+from memory_system import MemorySystem
 from ooo_model import memory_trace
 from run_v2_round2 import divider_cycles
 from run_v2_round4 import BASES, EXPERIMENTS
@@ -172,6 +173,11 @@ def run(names):
                 key = f'model_w{width}' + ('_n4' if entries else '')
                 (directory / (key + '.json')).write_text(json.dumps(result, indent=2) + '\n')
                 row[key] = result['cycles']
+            result = model(directory, width, 8 if width == 1 else 16,
+                           memory_system=MemorySystem())
+            key = f'model_w{width}_memory'
+            (directory / (key + '.json')).write_text(json.dumps(result, indent=2) + '\n')
+            row[key] = result['cycles']
         for target in ('w1', 'w2', 'old'):
             command = [str(OUT / target / 'obj/sim'), '+MEM_HEX=' + str(directory / 'mem.hex'),
                        f'+TOHOST_ADDR={names["tohost"]:x}',

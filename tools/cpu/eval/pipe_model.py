@@ -128,7 +128,7 @@ class StoreQueue:
     an early load at issue. A conflicting load holds only the local LSU.
     """
 
-    def __init__(self, capacity, load_latency):
+    def __init__(self, capacity, load_latency, memory_system=None):
         self.capacity = capacity or float('inf')
         self.credit = self.capacity
         self.entries = deque()
@@ -139,6 +139,7 @@ class StoreQueue:
         self.full_cycles = 0
         self.buffer_until = 0
         self.read_addresses = []
+        self.memory_system = memory_system
 
     def conflicts(self, address, beats=1):
         words = {address // 4 + beat for beat in range(beats)}
@@ -186,13 +187,19 @@ class StoreQueue:
                 record.lsu_ready = tick + self.load_latency + beats - 2
                 record.result_latency = record.lsu_ready - record.issue_tick
                 entry[1] = record.lsu_ready + 1
+            if self.memory_system is not None and not self.conflicts(address, beats):
+                ready = (record.lsu_ready if waited else
+                         record.issue_tick + record.result_latency)
+                self.memory_system.submit(record, address, tick, entry, ready)
         self.loads = remaining
 
     def edge(self, tick, active):
         self.read_addresses = []
         self.credit = self.capacity - len(self.entries)
         if self.entries and self.entries[0][2]:
-            self.entries.popleft()
+            _, word, _ = self.entries.popleft()
+            if self.memory_system is not None:
+                self.memory_system.dcache.commit(word * 4)
             self.buffer_until = tick + 1
         self.advance_loads(tick, active)
 
@@ -462,7 +469,11 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
              fixed_predictions=None, unaligned_fetch=False, load_merge=None,
              completion_entries=None, completion_addresses=None, completion_same_cycle_credit=False,
              completion_head_authorization=False, store_queue_model=False, store_queue_entries=0,
-             dcache_read_port='ideal', ib_bypass=True):
+             dcache_read_port='ideal', ib_bypass=True, memory_system=None):
+    if memory_system is not None:
+        store_queue_model = True
+        store_queue_entries = 4
+        completion_entries = 8 if issue_width == 1 else 16
     if fusion:
         program, trace = fuse_program(program, trace, fusion, begin, end)
     changes = INORDER_VARIANTS.get(variant, {})
@@ -499,7 +510,8 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                         f2_corrections=0, control_misses=0)
     window = (CompletionWindow(completion_entries, issue_width, completion_same_cycle_credit)
               if completion_entries or completion_head_authorization or store_queue_model else None)
-    stores = StoreQueue(store_queue_entries, load_latency) if store_queue_model else None
+    stores = (StoreQueue(store_queue_entries, load_latency, memory_system)
+              if store_queue_model else None)
     read_banks = {'ideal': 0, 'single': 1, 'single_tag': 1,
                   'banked2': 2, 'banked4': 4}[dcache_read_port]
     early_read_blocks = 0
@@ -545,6 +557,7 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
     decode_pending = []
     line_targets = [None] * 128
     fetch_delay = 0
+    instruction_ready = 0
     ideal_wait = 0
     oracle_cursor = 0
     front_cursor = 0
@@ -570,6 +583,8 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
             return bool(stores.entries or tick < stores.buffer_until)
         if instruction.kind not in {'load', 'store'}:
             return False
+        if memory_system is not None and len(memory_system.outstanding) >= 2:
+            return True
         if stores.loads:
             return True
         if instruction.kind == 'store' and index < len(trace):
@@ -649,8 +664,12 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
         return False, False, False
 
     def request(pc, cross):
-        nonlocal oracle_cursor, fetch_delay
-        if frontend_probe is not None:
+        nonlocal oracle_cursor, fetch_delay, instruction_ready
+        if memory_system is not None:
+            last = pc + group_bytes - 1 if unaligned_fetch else (
+                pc & -group_bytes) + group_bytes - 1
+            instruction_ready = memory_system.fetch(pc, tick, last)
+        elif frontend_probe is not None:
             fetch_delay += frontend_probe.query(pc, active)
             if unaligned_fetch and pc // 32 != (pc + 7) // 32:
                 fetch_delay += frontend_probe.query(pc + 4, active)
@@ -774,6 +793,8 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
         retired_late = [0, 0, 0]
         if stores:
             stores.edge(tick, active)
+        if memory_system is not None:
+            memory_system.edge(tick, stores)
         retirement = window.edge(tick) if window else w2 if registered_control else w
         if stores:
             stores.commit(retirement)
@@ -784,6 +805,8 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                 prediction_capture[record.trace_index] = (record.hit, record.taken, record.target)
             if frontend_probe is not None and record.instruction.bits == 0x0000100f:
                 frontend_probe.invalidate()
+            if memory_system is not None and record.instruction.bits == 0x0000100f:
+                memory_system.invalidate()
             ending |= pc == end
             active |= pc == begin
             retired_controls += record.instruction.kind in CONTROL
@@ -1220,9 +1243,14 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                 if stores and not device and record.trace_index >= 0:
                     if inst.kind == 'store':
                         stores.allocate(record, address, beats)
+                        if memory_system is not None:
+                            memory_system.submit(record, address, tick + int(decode_split) + 1,
+                                                 window.entries[-1], tick + latency)
                     elif inst.kind == 'load':
                         stores.load(record, address, tick, window.entries[-1],
                                     int(decode_split), active)
+        if memory_system is not None:
+            memory_system.edge(tick, stores)
 
         # F2 can append the arriving hit and drain two instructions into IB in the same cycle.
         decision = m_redirect or redirect or d_redirect
@@ -1232,6 +1260,9 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
             if stores:
                 stores.cancel_after(applied_redirect[1] if applied_redirect else
                                     m_redirect or redirect or d_redirect)
+            if memory_system is not None:
+                memory_system.cancel_after(applied_redirect[1] if applied_redirect else
+                                           m_redirect or redirect or d_redirect)
         decision_stage = 'm' if m_redirect else 'e' if redirect else 'd'
         if decode_split and decision_stage in {'e', 'm'} and decision:
             decode_pending = []
@@ -1255,7 +1286,8 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
             if flush:
                 timeline.append((tick, 'redirect', flush.instruction.pc, flush_stage))
         query = None
-        if not flush and not perfect_frontend and replay is None:
+        if not flush and not perfect_frontend and replay is None and (
+                memory_system is None or tick >= instruction_ready):
             correction = False
             if second_level and pending:
                 pc = pending[0][0]
@@ -1527,6 +1559,8 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
                       store_queue_load_wait_cycles=stores.wait_cycles,
                       store_queue_full_cycles=stores.full_cycles)
     result.update(experimental)
+    if memory_system is not None:
+        result.update(memory_system.statistics())
     if read_banks:
         result['early_read_blocks'] = early_read_blocks
     if not ib_bypass:
