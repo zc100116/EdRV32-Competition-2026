@@ -39,3 +39,4 @@
 ../gpu2/edrv32_gpu2_tile_texel_axis.v
 ../gpu2/edrv32_gpu2_tile_mip_bases.v
 ../gpu2/edrv32_gpu2_tile_texel_address.v
+../gpu2/edrv32_gpu2_tile_texture_address.v
