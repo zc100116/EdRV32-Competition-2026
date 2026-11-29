@@ -105,6 +105,13 @@ P 按 FRAME_END 的 tile 范围、行优先顺序发出；tile 内容在 P 的 t
 
 仲裁优先级初值：tile store > tile load > T 纹理 > T 列表 > G 读 > G 写 > 命令列表，按事务轮转防止饿死；P worker 可按实测调整，写进报告。
 
+### 4.6 物理端口命名（2026-11-29 补充，三包共同遵守）
+
+- 三个包顶层的时钟和复位均为 `clk_i`、`rst_n_i`。
+- 流接口信号名为上文的名字加方向后缀，例如 T 包的 `frag_valid_o`、P 包的 `frag_valid_i`；控制电平同理（`gpu_stop_i/_o`、`geom_quiet_o`、`geom_idle_o`、`geom_slot_ready_valid_o`、`geom_slot_ready_slot_o`）。
+- 片元流两槽字段按槽打平，槽 0 在低位：`frag_x[11:0]`、`frag_y[11:0]`、`frag_depth[47:0]`、`frag_primary[63:0]`、`frag_tex0[63:0]`、`frag_tex1[63:0]`、`frag_fog[25:0]`、`frag_coverage[15:0]`，以及 `frag_kind[2:0]`、`frag_lane_valid[1:0]`。状态和 clear 的地址放在 `frag_primary[31:0]`，不另设 frag_addr 端口。
+- 存储器口词干：G 读口 `grd_`、G 写口 `gwr_`、T 列表读口 `tlist_`、T 纹理读口 `ttex_`。读口信号为 `<词干>arvalid_o/arready_i/araddr_o[31:0]/arlen_o[3:0]`、`<词干>rvalid_i/rready_o/rdata_i[255:0]/rresp_i[1:0]/rlast_i`；写口为 `<词干>awvalid_o/awready_i/awaddr_o[31:0]/awlen_o[3:0]`、`<词干>wvalid_o/wready_i/wdata_o[255:0]/wstrb_o[31:0]/wlast_o`、`<词干>bvalid_i/bready_o/bresp_i[1:0]`。size=5、INCR 固定，不设端口。
+
 ## 5. 由各包在本包内定稿的待定项（初值）
 
 | 项 | 归属 | 初值 |
