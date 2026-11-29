@@ -45,14 +45,14 @@ module edrv32_gpu2_pix_color (
     reg [4:0] result_pointer_r;
     reg feedback_valid_r;
     reg fog_valid_r;
-    (* keep = "true", syn_preserve = 1 *) reg [4:0] captured_slot_r;
-    (* keep = "true", syn_preserve = 1 *) reg [63:0] captured_color_r;
-    (* keep = "true", syn_preserve = 1 *) reg [63:0] captured_primary_r;
-    (* keep = "true", syn_preserve = 1 *) reg [63:0] captured_tex1_r;
+    (* keep *) reg [4:0] captured_slot_r;
+    (* keep *) reg [63:0] captured_color_r;
+    (* keep *) reg [63:0] captured_primary_r;
+    (* keep *) reg [63:0] captured_tex1_r;
     reg configuration_ready_r;
-    (* keep = "true" *) wire [2:0] feedback_decode_w;
-    (* keep = "true", syn_preserve = 1 *) reg [25:0] captured_factor_r;
-    (* keep = "true", syn_preserve = 1 *) reg [15:0] captured_coverage_r;
+    (* keep *) wire [2:0] feedback_decode_w;
+    (* keep *) reg [25:0] captured_factor_r;
+    (* keep *) reg [15:0] captured_coverage_r;
     reg [59:0] env_tag_r;
     reg [24:0] fog_tag_r;
     wire accept_w;
@@ -142,7 +142,7 @@ module edrv32_gpu2_pix_color (
         for (lane = 0; lane < 2; lane = lane + 1) begin : g_lane
             wire [95:0] selected_arguments_w;
             wire [11:0] selected_functions_w;
-            (* keep = "true", syn_preserve = 1 *) reg [3:0] scale_r;
+            (* keep *) reg [3:0] scale_r;
             wire [3:0] first_scale_w;
             wire [3:0] feedback_scale_w;
             genvar c;
@@ -160,9 +160,9 @@ module edrv32_gpu2_pix_color (
                 wire [2:0] feedback_invert_w;
                 wire [2:0] first_functions_w;
                 wire [2:0] feedback_functions_w;
-                (* keep = "true", syn_preserve = 1 *) reg [33:0] profile_r;
-                (* keep = "true", syn_preserve = 1 *) reg [2:0] feedback_r;
-                (* keep = "true", syn_preserve = 1 *) reg first_tex0_r;
+                (* keep *) reg [33:0] profile_r;
+                (* keep *) reg [2:0] feedback_r;
+                (* keep *) reg first_tex0_r;
                 wire [15:0] previous_w;
                 wire [15:0] texture_w;
                 wire [15:0] primary_w;
@@ -186,7 +186,7 @@ module edrv32_gpu2_pix_color (
                 );
                 // These state profiles precede operand selection by one existing edge.
                 // Process keep also retains distinct FF cells in the Yosys reference.
-                (* keep = "true" *) always @(posedge clk_i) begin
+                (* keep *) always @(posedge clk_i) begin
                     first_tex0_r <= env0_enable_i;
                     profile_r <= feedback_decode_w[0] ?
                         {env1_constant_i[31:24], env1_constant_i[c*8 +: 8],
@@ -194,7 +194,7 @@ module edrv32_gpu2_pix_color (
                         {env_constant_w[31:24], env_constant_w[c*8 +: 8],
                         first_functions_w, first_invert_w, first_selectors_w};
                 end
-                (* keep = "true" *) always @(posedge clk_i or negedge rst_n_i) begin
+                (* keep *) always @(posedge clk_i or negedge rst_n_i) begin
                     if (!rst_n_i) feedback_r <= 3'b0;
                     else if (stop_i) feedback_r <= 3'b0;
                     else feedback_r <= feedback_decode_w;
@@ -257,7 +257,7 @@ module edrv32_gpu2_pix_color (
     // Explicit RAM/ALU capture boundary. PDS may physically pack these FFs into
     // the LUTRAM DOLQ sites (mem_doreg); that launch is captured_*_r, not the
     // asynchronous RAM data pin. Retain the stage across synthesis optimization.
-    (* keep = "true" *) always @(posedge clk_i) begin
+    (* keep *) always @(posedge clk_i) begin
         captured_slot_r <= env_tag_r[58:54];
         captured_color_r <= env_color_w;
         captured_primary_r <= unused_env_metadata_w[63:0];

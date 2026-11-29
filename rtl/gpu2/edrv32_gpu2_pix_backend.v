@@ -93,7 +93,7 @@ module edrv32_gpu2_pix_backend #(
     reg clear_issue_last_r;
     reg clear_issue_valid_r;
     reg clear_scan_done_r;
-    (* keep = "true", syn_preserve = 1 *) reg clear_mode_r;
+    (* keep *) reg clear_mode_r;
     reg [4:0] tile_x_r;
     reg [4:0] tile_y_r;
     reg [4:0] tile_x0_r;
@@ -255,7 +255,7 @@ module edrv32_gpu2_pix_backend #(
         end
     end
     // The remaining clear mode only selects metadata, not color/depth operands.
-    (* keep = "true" *) always @(posedge clk_i or negedge rst_n_i) begin
+    (* keep *) always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             clear_mode_r <= 1'b0;
         end else if (cancel_w || clear_end_w) begin

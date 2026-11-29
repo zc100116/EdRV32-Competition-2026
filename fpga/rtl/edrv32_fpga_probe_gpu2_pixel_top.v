@@ -56,12 +56,12 @@ module edrv32_fpga_probe_gpu2_pixel_top #(
     reg [13:0] operations_r;
     reg rgba8_r;
     reg depth24_r;
-    (* keep = "true", syn_preserve = 1 *) reg [2*COLOR_BITS-1:0] color_observed_r;
-    (* keep = "true", syn_preserve = 1 *) reg [2*DEPTH_BITS-1:0] depth_observed_r;
-    (* keep = "true", syn_preserve = 1 *) reg [15:0] stencil_observed_r;
-    (* keep = "true", syn_preserve = 1 *) reg [1:0] passed_observed_r;
-    (* keep = "true", syn_preserve = 1 *) reg ready_observed_r;
-    (* keep = "true", syn_preserve = 1 *) reg quiet_observed_r;
+    (* keep *) reg [2*COLOR_BITS-1:0] color_observed_r;
+    (* keep *) reg [2*DEPTH_BITS-1:0] depth_observed_r;
+    (* keep *) reg [15:0] stencil_observed_r;
+    (* keep *) reg [1:0] passed_observed_r;
+    (* keep *) reg ready_observed_r;
+    (* keep *) reg quiet_observed_r;
     reg fold_r;
     genvar stream;
     genvar lane;
@@ -115,7 +115,7 @@ module edrv32_fpga_probe_gpu2_pixel_top #(
     generate
         for (stream = 0; stream < 14; stream = stream + 1) begin : g_stimulus
             localparam SEED = 32'h1234abcd ^ (32'h9e3779b9 * stream);
-            (* keep = "true", syn_preserve = 1 *) reg [31:0] word_r;
+            (* keep *) reg [31:0] word_r;
             always @(posedge clk_i or negedge rst_n_i) begin
                 if (!rst_n_i) word_r <= SEED;
                 else word_r <= {word_r[30:0], word_r[31] ^ word_r[21] ^ word_r[1] ^ word_r[0]};

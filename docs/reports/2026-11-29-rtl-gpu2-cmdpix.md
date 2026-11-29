@@ -44,16 +44,16 @@
 - 分配对照：command 650/700、regs 1000/1000、pixel 4400/4600、target 500/650、DMA 2800/2100、unpack 500/900。
 - 代理regs LUT比子额多256，首轮PDS为840/770在子额内；pixel/target代理不能替代PDS映射。DMA扣3份address后加arb约2265 LUT/2021 FF；真实分项按PDS。
 - 全P RAM→捕获最深2级；APM输入≤4裸级（env自身0），跨lane选择路径0；RMW metadata写端仍有5–6级可选优化。
-- 卡117R2的mem_doreg/DOLQ输出网名为captured_tex1_r，是已有capture FF被打包进LUTRAM；原异步RAM→capture仅接线，本轮保留边界。
+- 卡117R2的mem_doreg/DOLQ输出网名为captured_tex1_r，是已有capture FF被打包进LUTRAM；原异步RAM→capture仅接线，通用keep保留该边界。
 - [卡117第二轮](2026-11-30-timing-gpu2-cmdpix-probe.md#第二轮片元流-fifo-固定-headclear-入口dma-地址步进)：12582c2f6，202.1MHz（首轮185.8）、P本体7658 LUT/8693 FF，430 LUT差额基本收回。
 - 28 APM=env8+雾/coverage8+RGB565 blend12；完整RGBA8为32；tile DRM随C/D=16/16、16/24、32/16、32/24为5/6/7/8。
 - 总线按事务轮转；同源读保持顺序，读AR/R和写AW/W/B独立；R/W各2拍缓冲，错误集中上报ERR2并排空已接收事务。
 - FIFO去read_r读mux；clear后继留tail、空head装clear值，恢复沿取回后继；ROI提前1对，状态/clear操作在已有quiet边界寄存。
 - DMA行步进寄存后在已有ROW周期更新origin；ADD_SIGNED的−128移入既有base0对齐级，不增拍；env仍10沿、II1。
 - 资源：未改单元沿用resources_final/round2.log，本轮八单元见`build/grp/resources_margin.log`；均在build/grp/，真实新PPA待整GPU测。
-- APB→head是实际SOFT_RST控制路径；CTRL位已在原setup沿预译码，保持access沿复位。包捕获16个本地使能各驱16位，去掉总线R-valid→256位CE路径。
+- APB→head是实际SOFT_RST控制路径；CTRL位已在原setup沿预译码，保持access沿复位。通用keep保留16个本地使能各驱16位，解决response_head/R-valid→256位packet CE路径。
 - `python3 verif/block/gpu2_cmdpix/check_probe.py`：4.545ns探针、本体同为28 APM/5 tile18/3 queue16×32/13 pixel32×32；FENCE像素quiet先寄存，其他条件仍实时检查。
-- 探针代理10056 LUT6/10909 FF，较P本体+268 LUT/+2193 FF；日志`build/grp/check_probe_margin.log`与`build/grp/cmdpix_probe/`。
+- 探针代理10056 LUT6/10909 FF，较P本体+268 LUT/+2193 FF；探针keep保留全部观察；日志`build/grp/check_probe_margin.log`与`build/grp/cmdpix_probe/`。
 
 ## 验证与实测吞吐
 
@@ -72,7 +72,7 @@
 - 实测512对不同地址：RMW写回跨度512拍、首次12拍；完整单纹理跨度512拍、首次29拍，均2pixel/拍。
 - 双env共享池跨度1018拍，1024/1018=1.005894pixel/拍，首次40拍；整P四格式输入/输出均2pixel/拍，非DDR/G/T端到端帧率。
 - `python3 verif/block/gpu2_cmdpix/check.py`：本轮P默认/全格式及顶层lint -Wall 0告警、SCC=0；25文件风格0告警；`check_margin.log`。
-- `check_lanes.py`：每lane141个profile位无合并/跨lane选择路径；像素逐值与第四轮探针回归均PASS。
+- 通用keep检查：`resources.py pix_color cmd_control`及`check_lanes.py`确认141位/lane无合并、跨lane路径0；本轮见resources_keep/check_keep.log。
 
 ## 未做项
 

@@ -190,8 +190,8 @@ module edrv32_gpu2_cmd_control (
     generate
         for (packet_region = 0; packet_region < 16; packet_region = packet_region + 1)
             begin : g_packet_capture
-            (* keep = "true", syn_preserve = 1 *) reg read_capture_r;
-            (* keep = "true" *) always @(posedge clk_i or negedge rst_n_i) begin
+            (* keep *) reg read_capture_r;
+            (* keep *) always @(posedge clk_i or negedge rst_n_i) begin
                 if (!rst_n_i) read_capture_r <= 1'b0;
                 else if (soft_reset_i) read_capture_r <= 1'b0;
                 else if (cmd_arvalid_o && cmd_arready_i) read_capture_r <= 1'b1;
