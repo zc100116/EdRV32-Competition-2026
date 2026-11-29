@@ -45,6 +45,9 @@ SIM_MODE 行为模型同样为三沿有符号完整积；不把 APM 内部寄存
 | tests、stencil、logic | 0 | 0 | 组合 |
 | 合计 | 16 | 32 | 各路径 II1 |
 
+上表为完整 RGBA8 路径的逻辑例化数。默认 RGB565 构建不存目标 alpha，综合可剪去
+blend alpha 的两乘积（每 lane 2 APM）；实际 APM 数按 PDS 报告，32 是完整功能上限。
+
 ## 观察边界和报告
 
 14 个独立 32 位 LFSR 产生输入；每个 epoch 先逐对初始化完整 tile，再捕获一份合法像素状态，
@@ -55,7 +58,7 @@ SIM_MODE 行为模型同样为三沿有符号完整积；不把 APM 内部寄存
 观察 FF 带 keep/syn_preserve。不要给算术路径设 false path 或 multicycle。
 报告分别列 u_path.u_color、u_path.u_rmw、u_path.u_buffer，以及内部各 lane 的
 u_env/u_fog/u_blend/u_tests/u_logic；顶层另含激励、状态 epoch 控制和观察逻辑。
-默认预期 32 APM、5 DRM；实际 LUT/FF/APM/DRM、最差普通 LUT 与进位级数、
+默认 5 DRM，逻辑例化最多 32 APM（窄目标可剪枝）；实际 LUT/FF/APM/DRM、最差普通 LUT 与进位级数、
 220 MHz WNS/路径原文均由 PDS 回传。裸 Yosys LUT4 仅是代理，不代替 PDS 结果。
 
 验证入口 `python3 verif/unit/gpu2_pix_path/run.py`：四种物理布局、九种运行时格式组合，
