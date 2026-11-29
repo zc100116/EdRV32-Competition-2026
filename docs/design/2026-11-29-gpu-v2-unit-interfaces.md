@@ -1,0 +1,136 @@
+# GPU v2 RTL 分包和包间接口冻结（G-M01 补充）
+
+| 项 | 内容 |
+|---|---|
+| 日期 | 2026-11-29 |
+| 状态 | 讨论中：分包已由用户确认（三包）；包间接口由协调者按规格 v0.26 起草，待用户确认后冻结 |
+| 关联 | docs/spec/gpu-v2-spec.md v0.26；docs/design/2026-11-29-gpu-v2-contracts.md；docs/design/2026-11-27-gpu-v2-architecture.md 3.10（资源分配）；docs/design/2026-11-29-gpu-v2-probe-review.md（探针延迟） |
+
+## 1. 背景和问题
+
+规格已冻结 GPU 对外的 APB/AXI256 端口和全部 DDR 格式（命令、状态包、顶点记录、tile 列表、目标描述符、clear 记录），但内部单元之间没有接口。CLAUDE.md 11.4 要求并行开发前先冻结接口。用户 2026-11-29 确认按"一个 worker 负责一整块"合成三包（原计划 G-R01～R11）。本记录只冻结**包与包之间**的接口；包内单元接口由该包 worker 自行定义并写进本包报告，不跨包使用。
+
+## 2. 约束
+
+- 全部在 clk_gpu 单时钟域、同一同步释放复位；包间不跨时钟域。
+- 优先级：性能＞频率＞面积；设计频率 200 MHz、保底 150 MHz（G2-01）。包间信号全部寄存输出，ready 只来自寄存状态（与 CPU 规则相同）。
+- 包之间只传规格已定义的数据；DDR 格式不在包间重复打包。
+- 每包对 Python v2 模型逐位一致；包级测试在包边界上比较（第 6 节）。
+
+## 3. 三包划分
+
+| 包 | 内容（原计划项） | 资源分配初值（架构 3.10 v2 默认，LUT/FF/APM/DRM） |
+|---|---|---|
+| G 几何 | 几何命令执行（STATE 几何包、PROGRAM、CONSTANTS、FRAME_BEGIN 取目标描述符、CLEAR 追加、DRAW_* 取数/索引 cache/图元装配）、顶点引擎 4 lane/14 context、SFU、裁剪/投影/剔除、bin（尾块缓冲、列表块与顶点记录写出）；R01/R02/R03/R05 | geometry 8500/6200/8/3 + bin_cache 1800/1600/0/8 + 读写 DMA 份额 |
+| T tile 侧 | tile 列表遍历、顶点记录/像素状态包读取、setup（4 池/10 在途/80 bank）、光栅（双 lane、三角形、width1 点线和 smooth 覆盖）、透视/LOD、纹理（cache、寻址、过滤）；R04/R06/R07/R08 | setup 4300/5400/32/2 + raster 3300/4300/0/0 + perspective 5500/6000/12/1 + texture 7500/6200/76/1 + texture_ram 600/450/0/16 |
+| P 命令/像素 | APB 寄存器、命令列表 DMA/译码、双槽与像素侧队列、tile 调度、env/COMBINE/雾/coverage alpha/全部像素运算、tile 缓冲 load/store/clear、AXI 仲裁与错误/ABORT、IRQ；R09/R10/R11 | command 650/700 + regs 1000/1000 + pixel 4400/4600/27/0 + target 500/650/0/5 + read/write DMA 2800/2100 + unpack 500/900 |
+
+顶层 `edrv32_gpu2_top` 由 P 包 worker 连线（它拥有 AXI 和 APB 端口）。
+
+## 4. 包间接口
+
+所有流接口为 valid/ready，传输在 valid&&ready 的沿完成；payload 在 valid 为 1 且未被接收期间保持不变。
+
+### 4.1 P→G 几何命令流
+
+| 信号 | 位宽 | 说明 |
+|---|---|---|
+| gcmd_valid / gcmd_ready | 1/1 | |
+| gcmd_data | 256 | 原样的 32 B 命令（规格 2.2 布局）。P 只转发 STATE、PROGRAM、CONSTANTS、FRAME_BEGIN、CLEAR、DRAW_*、FRAME_END，按列表顺序 |
+
+G 自己经 G 的读口读取命令引用的负载（几何包、程序、常量、目标描述符、clear 记录、索引和属性数组）。FENCE、TEX_INVALIDATE 不送 G。
+
+| G→P 状态 | 位宽 | 说明 |
+|---|---|---|
+| geom_slot_ready_valid / geom_slot_ready_slot | 1/1 | 单拍脉冲：该槽的 FRAME_END 尾块和此前全部几何写的 B 响应都已返回（规格 5：槽可置 READY） |
+| geom_idle | 1 | 寄存电平：没有已接收未完成的命令，且全部写响应已返回；P 用于 FENCE |
+
+### 4.2 P→T tile 任务流
+
+| 信号 | 位宽 | 说明 |
+|---|---|---|
+| tjob_valid / tjob_ready | 1/1 | |
+| tjob_kind | 1 | 0 tile、1 TEX_INVALIDATE（T 在此前全部 tile 的采样完成后清纹理 cache 有效位，再接收下一项） |
+| tjob_tile_x / tjob_tile_y | 5/5 | tile 坐标 |
+| tjob_bin_base | 32 | 本槽目标描述符 w7 |
+| tjob_target_w / tjob_target_h | 12/12 | 目标描述符 w5 宽高（T 用于目标范围裁剪） |
+| tjob_depth24 | 1 | 目标描述符 w5[25]：0 D16、1 D24（T 按此量化深度） |
+
+P 按 FRAME_END 的 tile 范围、行优先顺序发出；tile 内容在 P 的 tile 缓冲完成 load 之前，P 用 frag_ready 反压 T，T 不需要知道 load。
+
+### 4.3 T→P 片元流
+
+| 信号 | 位宽 | 说明 |
+|---|---|---|
+| frag_valid / frag_ready | 1/1 | 每拍一项；一项含 2 个片元槽，对应规格第 7 节单纹理 2 pixel/拍 |
+| frag_kind | 3 | 0 片元、1 像素状态、2 clear、3 tile 结束；其余保留 |
+| frag_lane_valid | 2 | 片元项中两个槽各自有效；[0] 为较老的一个。同一项的两个片元必须属于同一图元（因而像素不同）；其他 kind 只用槽 0 |
+以下片元字段每槽一份（×2）：
+
+| 信号 | 位宽 | 说明 |
+|---|---|---|
+| 片元：frag_x / frag_y | 6/6 | tile 内坐标 |
+| 片元：frag_depth | 24 | 已加 PolygonOffset、按目标深度格式量化并夹取的整数（D16 用低 16 位，规格 2.6 第 10 条、2.9） |
+| 片元：frag_primary | 32 | PRIMARY RGBA8（已选正/背面颜色，已夹取并 R(c*255)） |
+| 片元：frag_tex0 / frag_tex1 | 32/32 | 各纹理单元过滤后的 RGBA8，已按 base format 展开；单元禁用时为 0 |
+| 片元：frag_fog | 13 | Q12 雾因子 |
+| 片元：frag_coverage | 8 | smooth 覆盖 c（规格 2.7）；非 smooth 为 255；c=0 不发 |
+| 像素状态：frag_addr | 32 | 像素状态包地址；P 自己读该 128 B 包取 env/雾/像素运算字段 |
+| clear：frag_addr | 32 | clear 记录地址；P 自己读 32 B 记录并执行 |
+
+- T 只发出目标范围和 scissor 内、覆盖的像素；helper 像素只在 T 内参与 LOD，不发出。
+- 顺序：同一 tile 内按列表项顺序，同一图元内按 T 的光栅顺序；状态和 clear 项在列表中的位置保持不变。每个 tile 以一项"tile 结束"收尾，P 收到后开始 store（若需要）。
+- 同像素连续 RMW 的顺序由 P 保证（规格 2.9 第 8 条）。
+- 每槽片元 payload 共 6+6+24+32+32+32+13+8=153 位，一项两槽 306 位；状态/clear 的 frag_addr 复用槽 0 的 frag_primary 位段，由 frag_kind 区分。
+- 双纹理或三线性时 T 按实际服务率发出，单槽项是正常情况。
+
+### 4.4 P→G、P→T 控制
+
+| 信号 | 位宽 | 说明 |
+|---|---|---|
+| gpu_stop | 1 | 寄存电平：ABORT 或 AXI 非 OKAY（规格 6）。G、T 停止接收新的流项、不再发新的总线请求，已发事务照常完成 |
+| geom_quiet / tile_quiet | 1/1 | G、T→P 寄存电平：没有在途总线事务。P 等两者为 1 且自身空闲后回 IDLE |
+
+### 4.5 包到 P 的内部存储器口
+
+每个口是 AXI256 的子集：INCR、size=5（32 B/beat）、len 0–15，地址按 32 B 对齐，无 ID（P 的仲裁器分配外部 ID 并保证每口读返回、写响应按该口的发出顺序）；rresp/bresp 原样返回。
+
+| 口 | 方向 | 用途 |
+|---|---|---|
+| G 读口 | 读 | 命令负载、目标描述符、索引、属性数组 |
+| G 写口 | 写 | 顶点/裁剪记录、列表块 |
+| T 列表读口 | 读 | 列表块、顶点记录、像素状态包 |
+| T 纹理读口 | 读 | 纹理 64 B line 填充 |
+| P 内部口 | 读/写 | 命令列表、像素状态包、clear 记录、tile load/store |
+
+仲裁优先级初值：tile store > tile load > T 纹理 > T 列表 > G 读 > G 写 > 命令列表，按事务轮转防止饿死；P worker 可按实测调整，写进报告。
+
+## 5. 由各包在本包内定稿的待定项（初值）
+
+| 项 | 归属 | 初值 |
+|---|---|---|
+| G2-05 尾块缓冲 bank/端口、顶点 cache 组织 | G | 规格初值：8 个 32 位字 bank×480 行；顶点 cache 组织由 G 定，报告真实命中率 |
+| G2-06 排程控制布局、常量隔离 | G | 规格初值 14×8 控制位；CONSTANTS 等在途顶点全部完成后再写 |
+| G2-08 setup 字段/地址/捕获时序 | T | 10 在途×4 活动属性×2 bank、每 bank 深 16，读 1+捕获 1 拍；报告 RTL 实测平均/尾部气泡和首包 |
+| G2-10 纹理 cache | T | 64 KiB、4 bank、64 B line、4 路 FIFO 替换、同 line 在途 miss 合并 |
+| 像素侧队列深度（G2-08） | P | 4 项 |
+| setup 的 64 项 RCP 种子表 | T | T 内复制一份（与 SFU 同源常量），不跨包共享 SFU 读口（避免 G/T 端口耦合；面积为一张 64 项小表） |
+
+## 6. 验证方式
+
+- 每包 worker 自己写包内单元测试，并在包边界上用 Python v2 模型逐位比较：G 比较写出的顶点记录和列表块字节；T 以列表块/顶点记录/状态包为输入，比较片元流；P 以片元流为输入，比较目标字节、寄存器读值和 IRQ。边界期望由测试适配器调用 Python 模型函数生成，不修改模型。
+- 整 GPU 由独立验证 worker（G-V01）用 Python/C 模型比较整帧，不读 RTL。
+- 点和线的 Python 模型由单独的模型任务补齐（规格 2.7 G2-09 表内容），T 的点线部分在其后接入。
+
+## 7. 决策
+
+待用户确认第 4 节接口和第 5 节初值归属后冻结，并据此写三包任务书。
+
+## 8. 影响
+
+- 规格：第 3 节加一句"内部包间接口见本记录"；不改对外端口。
+- 实施方案：G-R01～R11 合并为 G-RG、G-RT、G-RP 三项，加点线模型 G-M07。
+
+## 9. 状态
+
+讨论中。
