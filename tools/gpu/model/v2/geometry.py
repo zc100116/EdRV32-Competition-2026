@@ -239,11 +239,13 @@ def emit(frame, points, provoking):
         if flags & (1 << 13) and ((flags >> 14) & (1 if front else 2)):
             return
     xs, ys = zip(*(p.screen for p in points))
-    if len(points) == 1:
+    smooth_point = len(points) == 1 and words(frame.ddr, frame.state.pixel_address, 1)[0] & 2
+    if len(points) == 1 and not smooth_point:
         bounds = (xs[0] // 16, ys[0] // 16, xs[0] // 16, ys[0] // 16)
     else:
-        bounds = (-((8 - min(xs)) // 16), -((8 - min(ys)) // 16),
-                  (max(xs) - 8) // 16, (max(ys) - 8) // 16)
+        expand = 16 if len(points) < 3 else 0
+        bounds = (-((8 - min(xs) + expand) // 16), -((8 - min(ys) + expand) // 16),
+                  (max(xs) + expand - 8) // 16, (max(ys) + expand - 8) // 16)
     scissor = frame.state.scissor if frame.state.packet[17] & (1 << 24) else None
     kind = {3: 0, 2: 1, 1: 2}[len(points)]
     item = entry(kind, [p.address for p in points], provoking if kind == 0 else 0)

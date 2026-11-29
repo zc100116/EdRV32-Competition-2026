@@ -80,6 +80,47 @@ def compare(image_path, actions_path, result_path):
     return len(actual)
 
 
+def point_line_scenes():
+    """Full command replay: clipping, expanded bins, strips/loops and pixel state."""
+    from tools.gpu.emu2 import encode
+    from tools.gpu.model.v2 import selftest_gpu as sg
+    from tools.gpu.model.v2.selftest_points_lines import LINE_CASES
+    total = byte_count = 0
+    fixtures = [(name, 1, (a, b)) for name, a, b in LINE_CASES]
+    fixtures += [('point', 0, (p,)) for p in ((8, 8), (16, 16), (0, 0), (128, 128))]
+    fixtures += [('strip', 3, ((8, 8), (56, 8), (56, 56), (8, 56))),
+                 ('loop', 2, ((8, 8), (56, 8), (56, 56), (8, 56))),
+                 ('tile_line', 1, ((1000, 1000), (1064, 1048))),
+                 ('tile_point', 0, ((1024, 1024),))]
+    for name, primitive, positions in fixtures:
+        for mode in range(4):
+            size = 66 if name.startswith('tile') else 8
+            scene = sg.Scene(size, size, textured=True, interpolated=True)
+            ordered = tuple(reversed(positions)) if mode & 2 else positions
+            coords = [(x/(8*size)-1, 1-y/(8*size), 0, 1) for x, y in ordered]
+            scene.d.write(scene.input, sg.pack([sg.bits(v) for p in coords for v in p]))
+            state = list(struct.unpack('<32I', scene.d.read(scene.pixel, 128)))
+            state[0] |= (mode & 1) << (1 if primitive == 0 else 2)
+            state[0] |= 1 << 14 | 1 << 15 | 8 | (mode & 3) << 4
+            state[6] = 7 | 255 << 11 | 255 << 19
+            state[7] = 3 << 3 | 6 << 6 | 7 << 10
+            if mode & 2:
+                state[0] |= 1
+                state[1], state[2] = 1 | 1 << 12, (size-2) | (size-2) << 12
+            scene.d.write(scene.pixel, sg.pack(state))
+            cmds = scene.commands()
+            cmds[-3] = sg.command(0x20, p=primitive, count=len(positions))
+            scene.d.write(0x6000, b''.join(cmds))
+            seq = [(0, 32, 0x6000), (0, 36, len(cmds)), (0, 40, 0), (1, 0, 0),
+                   (2, scene.target, 0), (3, scene.vertex, 0x22000)]
+            encode.image(BUILD/'points-lines.segments', scene.d, 8*1024*1024)
+            encode.actions(BUILD/'points-lines.actions', seq)
+            byte_count += compare(BUILD/'points-lines.segments', BUILD/'points-lines.actions',
+                                  BUILD/'points-lines.result')
+            total += 1
+    return total, byte_count
+
+
 if __name__ == '__main__':
     if len(sys.argv) != 3:
         raise SystemExit('usage: compare.py DDR.segments ACTIONS.bin')

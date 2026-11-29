@@ -1,4 +1,4 @@
-/* gpu2_emu.c — gpu-v2-spec v0.25 §§2–6, Python model/v2 arithmetic port.
+/* gpu2_emu.c — gpu-v2-spec v0.33 + G-M07 §§2–6, Python model/v2 arithmetic port.
  * Exact integer FP32, source48 and ordered DDR rendering. No clock domain.
  */
 #include "gpu2_emu.h"
@@ -475,10 +475,11 @@ static void emit(struct gpu2_emu *g, Frame *f, Vertex *p, int n, int provoking)
     }
     int kind = 3 - n;
     item[0] |= (uint32_t)kind << 27 | (uint32_t)(kind ? 0 : provoking) << 30;
-    if (n == 1) {
+    if (n == 1 && !(readn(g, g->pixel_address, 4) & 2)) {
         x0 = x1 = floor_div(x0, 16);
         y0 = y1 = floor_div(y0, 16);
     } else {
+        if (n < 3) { x0 -= 16; y0 -= 16; x1 += 16; y1 += 16; }
         x0 = -floor_div(8 - x0, 16); y0 = -floor_div(8 - y0, 16);
         x1 = floor_div(x1 - 8, 16); y1 = floor_div(y1 - 8, 16);
     }
@@ -602,25 +603,32 @@ static BF inverse_area(I area)
         y = shift(y * (((I)2 << 31) - shift(m * y, 31)), 31);
     return (BF){y, -31 - k};
 }
-static Plane source48(XY *vertices, BF *v, XY anchor)
+static Plane source_primitive(XY *vertices, BF *v, XY anchor, int n)
 {
-    XY a = vertices[0], b = vertices[1], c = vertices[2];
+    if (n == 1) {
+        BF a = normal(v[0].m, v[0].e, 47);
+        return (Plane){a.m, 0, 0, a.e};
+    }
+    XY a = vertices[0], b = vertices[1], c = n == 3 ? vertices[2] : (XY){0, 0};
     BF attrs[3] = {v[0], v[1], v[2]};
-    if (edge(a, b, c) < 0) {
+    if (n == 3 && edge(a, b, c) < 0) {
         XY t = b; b = c; c = t;
         BF t2 = attrs[1]; attrs[1] = attrs[2]; attrs[2] = t2;
     }
-    BF inv = inverse_area(edge(a, b, c));
+    I dx = b.x-a.x, dy = b.y-a.y;
+    BF inv = inverse_area(n == 3 ? edge(a, b, c) : dx*dx + dy*dy);
     int e = 0, seen = 0;
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < n; ++i) {
         attrs[i] = normal(attrs[i].m, attrs[i].e, 47);
         if (attrs[i].m && (!seen || attrs[i].e > e)) { e = attrs[i].e; seen = 1; }
     }
     I v0 = shift(attrs[0].m, e - attrs[0].e);
     I d1 = shift(attrs[1].m, e - attrs[1].e) - v0;
     I d2 = shift(attrs[2].m, e - attrs[2].e) - v0;
-    BF gx = times(normal(d1*(c.y-a.y) - d2*(b.y-a.y), e + 4, 47), inv);
-    BF gy = times(normal((b.x-a.x)*d2 - (c.x-a.x)*d1, e + 4, 47), inv);
+    I nx = n == 3 ? d1*(c.y-a.y) - d2*dy : d1*dx;
+    I ny = n == 3 ? dx*d2 - (c.x-a.x)*d1 : d1*dy;
+    BF gx = times(normal(nx, e + 4, 47), inv);
+    BF gy = times(normal(ny, e + 4, 47), inv);
     BF px = times(gx, (BF){16*anchor.x + 8 - a.x, -4});
     BF py = times(gy, (BF){16*anchor.y + 8 - a.y, -4});
     BF start = plus((BF){v0, e}, plus(px, py));
@@ -976,35 +984,103 @@ static int covered(XY *v, int x, int y)
     }
     return 1;
 }
-static void triangle(struct gpu2_emu *g, Target *t, Pixel *buffer, XY origin,
-                     uint32_t *item, uint32_t *state)
+typedef struct { I n[3], den; } Parameter;
+static int parameter_compare(Parameter a, Parameter b)
+{
+    for (int i = 0; i < 3; ++i) {
+        I d = a.n[i]*b.den - b.n[i]*a.den;
+        if (d) return d > 0 ? 1 : -1;
+    }
+    return 0;
+}
+static int diamond(XY a, XY b, int x, int y)
+{
+    Parameter lo = {{0,0,0},1}, hi = {{1,0,0},1};
+    int end_inside = 1;
+    for (int sign = 1; sign >= -1; sign -= 2) {
+        I start = a.x+sign*a.y, end = b.x+sign*b.y;
+        I center = 16*(I)x+8+sign*(16*(I)y+8), delta = end-start;
+        Parameter lower = {{center-8,1,-sign},1}, upper = {{center+8,1,-sign},1};
+        Parameter ep = {{end,0,0},1}, ap = {{start,0,0},1};
+        end_inside &= parameter_compare(lower,ep) < 0 && parameter_compare(ep,upper) < 0;
+        if (!delta) {
+            if (parameter_compare(lower,ap) >= 0 || parameter_compare(ap,upper) >= 0)
+                return 0;
+            continue;
+        }
+        Parameter p = {{center-8-start,1,-sign},delta};
+        Parameter q = {{center+8-start,1,-sign},delta};
+        if (delta < 0) {
+            Parameter tmp = p; p = q; q = tmp;
+            p.den = q.den = -delta;
+            for (int i = 0; i < 3; ++i) { p.n[i] = -p.n[i]; q.n[i] = -q.n[i]; }
+        }
+        if (parameter_compare(p,lo) > 0) lo = p;
+        if (parameter_compare(q,hi) < 0) hi = q;
+    }
+    return !end_inside && parameter_compare(lo,hi) < 0;
+}
+static int point_line_coverage(XY *v, int n, uint32_t flags, uint32_t reciprocal,
+                               int x, int y)
+{
+    XY a = v[0], p = {16*x+8,16*y+8};
+    if (n == 1) {
+        if (!(flags & 2)) return x == floor_div(a.x,16) && y == floor_div(a.y,16) ? 255 : 0;
+        I dx = p.x-a.x, dy = p.y-a.y, q = dx*dx+dy*dy;
+        return q < 256 ? TP[(int)(q >> 2)] : 0;
+    }
+    XY b = v[1];
+    if (!(flags & 4)) return diamond(a,b,x,y) ? 255 : 0;
+    I dx = b.x-a.x, dy = b.y-a.y;
+    int axis = magnitude(dx) >= magnitude(dy) ? 0 : 1;
+    I major = axis ? y : x, da = axis ? dy : dx, db = axis ? dx : dy;
+    I am = axis ? a.y : a.x, an = axis ? a.x : a.y;
+    I numerator = an*da+(16*major+8-am)*db;
+    if (da < 0) { da = -da; numerator = -numerator; }
+    I projected = numerator >= 0 ? numerator/da : -((-numerator+da-1)/da);
+    int minor = (int)floor_div((int64_t)projected,16);
+    int active = 0;
+    for (int k = minor-2; k <= minor+2; ++k)
+        active |= diamond(a,b,axis ? k : x,axis ? y : k);
+    if (!active) return 0;
+    uint32_t e = pack(edge(a,b,p),-8,0);
+    uint32_t d2 = mul32(mul32(e,e),reciprocal);
+    if (d2 >= 0x3f800000) return 0;
+    BF d = finite(d2);
+    int power = d.e+6;
+    int k = power >= 0 ? (int)(d.m << power) :
+            power <= -128 ? 0 : (int)(d.m >> -power);
+    return TL[k];
+}
+static void primitive(struct gpu2_emu *g, Target *t, Pixel *buffer, XY origin,
+                      uint32_t *item, uint32_t *state, int n)
 {
     uint32_t records[3][16], attributes[12][3] = {{0}};
     XY v[3];
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < n; ++i) {
         uint32_t a = (item[i] & 0x7ffffff)*32;
         words(g, a, records[i], 16);
         v[i] = (XY){(int32_t)records[i][0], (int32_t)records[i][1]};
     }
-    I area = edge(v[0],v[1],v[2]);
-    if (!area) return;
+    I area = n == 3 ? edge(v[0],v[1],v[2]) : 1;
+    if (!area || (n == 2 && v[0].x == v[1].x && v[0].y == v[1].y)) return;
     uint32_t f = state[0];
-    int back = (area > 0) != !!(f & (1 << 9));
+    int back = n == 3 && (area > 0) != !!(f & (1 << 9));
     uint32_t colors[3][4];
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < n; ++i) {
         if ((f & (1 << 8)) && back)
             words(g, (item[i] & 0x7ffffff)*32+64, colors[i], 4);
         else memcpy(colors[i], records[i]+10, 16);
     }
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < n; ++i) {
         attributes[0][i] = records[i][2];
         for (int c = 0; c < 4; ++c)
-            attributes[1+c][i] = colors[f & 128 ? (int)(item[0] >> 30) : i][c];
+            attributes[1+c][i] = colors[f & 128 ? (n == 3 ? (int)(item[0] >> 30) : n-1) : i][c];
         attributes[5][i] = records[i][14];
         for (int c = 0; c < 6; ++c) attributes[6+c][i] = records[i][4+c];
     }
     XY anchor = v[0];
-    for (int i = 1; i < 3; ++i) {
+    for (int i = 1; i < n; ++i) {
         if (v[i].x < anchor.x) anchor.x = v[i].x;
         if (v[i].y < anchor.y) anchor.y = v[i].y;
     }
@@ -1013,12 +1089,20 @@ static void triangle(struct gpu2_emu *g, Target *t, Pixel *buffer, XY origin,
     for (int a = 0; a < 12; ++a) {
         BF values[3];
         for (int i = 0; i < 3; ++i) values[i] = finite(attributes[a][i]);
-        planes[a] = source48(v,values,anchor);
+        planes[a] = source_primitive(v,values,anchor,n);
         planes[a].s += (origin.x-anchor.x)*planes[a].gx + (origin.y-anchor.y)*planes[a].gy;
+    }
+    uint32_t reciprocal = 0;
+    if (n == 2 && (f & 4)) {
+        I dx = v[1].x-v[0].x, dy = v[1].y-v[0].y;
+        reciprocal = sfu(10,pack(dx*dx+dy*dy,-8,0));
     }
     for (int yy = 0; yy < 64; ++yy) for (int xx = 0; xx < 64; ++xx) {
         int x = (int)origin.x+xx, y = (int)origin.y+yy;
-        if (x >= t->width || y >= t->height || !covered(v,x,y)) continue;
+        if (x >= t->width || y >= t->height) continue;
+        int coverage = n == 3 ? (covered(v,x,y) ? 255 : 0) :
+                       point_line_coverage(v,n,f,reciprocal,x,y);
+        if (!coverage) continue;
         if ((f & 1) && !rectangle(state[1],state[2],x,y)) continue;
         int primary[4], color[4];
         for (int c = 0; c < 4; ++c) primary[c] = quantize(evaluate(planes[1+c],origin,x,y),8);
@@ -1031,6 +1115,15 @@ static void triangle(struct gpu2_emu *g, Target *t, Pixel *buffer, XY origin,
             for (int i = 0; i < 4; ++i) uv(p,origin,(x&~1)+(i&1),(y&~1)+(i>>1),quad[i]);
             int lambda = lod(quad,1 << (tex[0] >> 7 & 15),1 << (tex[0] >> 11 & 15));
             uv(p,origin,x,y,coord);
+            if (n == 1 && (f & 8) && (f & (1 << (4+unit)))) {
+                for (int i = 0; i < 4; ++i) {
+                    quad[i][0] = (BF){16*((x&~1)+(i&1))+16-v[0].x,-4};
+                    quad[i][1] = (BF){16*((y&~1)+(i>>1))+16-v[0].y,-4};
+                }
+                coord[0] = (BF){16*x+16-v[0].x,-4};
+                coord[1] = (BF){16*y+16-v[0].y,-4};
+                lambda = lod(quad,1 << (tex[0] >> 7 & 15),1 << (tex[0] >> 11 & 15));
+            }
             int tex_color[4]; sample(g,tex,coord,lambda,tex_color);
             environment(color,tex_color,primary,tex);
         }
@@ -1042,8 +1135,10 @@ static void triangle(struct gpu2_emu *g, Target *t, Pixel *buffer, XY origin,
             for (int c = 0; c < 3; ++c)
                 color[c] = (q*color[c]+(4096-q)*(int)(state[5] >> (8+8*c) & 255)+2048)/4096;
         }
+        color[3] = (color[3]*coverage+127)/255;
         BF z = evaluate(planes[0],origin,x,y);
-        int d = f & 64 ? offset_depth(z,planes[0],state[3],state[4],t->bits) : quantize(z,t->bits);
+        int d = n == 3 && (f & 64) ? offset_depth(z,planes[0],state[3],state[4],t->bits) :
+                quantize(z,t->bits);
         int i = yy*64+xx;
         buffer[i] = fragment(buffer[i],t,state,color,d);
     }
@@ -1070,10 +1165,8 @@ static void render(struct gpu2_emu *g, uint32_t target_address, uint32_t range)
                     uint32_t *item = w+3*i, a = (item[0] & 0x7ffffff)*32;
                     int kind = item[0] >> 27 & 7;
                     if (kind == 3) words(g,a,state,32);
-                    else if (kind == 0) triangle(g,&t,buffer,origin,item,state);
-                    else if (kind == 1 || kind == 2) {
-                        fprintf(stderr,"gpu2 G2-09 line/point coverage\n"); abort();
-                    } else if (kind == 4) {
+                    else if (kind <= 2) primitive(g,&t,buffer,origin,item,state,3-kind);
+                    else if (kind == 4) {
                         uint32_t clear[8]; words(g,a,clear,8);
                         int color[4]; rgba(clear[0],color);
                         for (int c = 0; c < (t.rgba ? 4 : 3); ++c) {

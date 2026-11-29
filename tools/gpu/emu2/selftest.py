@@ -16,6 +16,7 @@ from tools.gpu.model.v2 import fp32, sfu, setup, geometry, tile, env, texture, v
 from tools.gpu.model.v2 import selftest_gpu as sg, selftest_bin as sb
 from tools.gpu.model.v2 import selftest_tile as st, selftest_pixel as sp
 from tools.gpu.model.v2 import selftest_geometry as sx
+from tools.gpu.model.v2 import selftest_points_lines as sl
 
 BUILD = compare.BUILD
 LIB = C.CDLL(str(BUILD / 'test.so'))
@@ -37,7 +38,7 @@ LIB.gpu2_test_fma.argtypes = [U32, U32, U32]
 LIB.gpu2_test_fma.restype = U32
 LIB.gpu2_test_sfu.argtypes = [C.c_int, U32]
 LIB.gpu2_test_sfu.restype = U32
-LIB.gpu2_test_source.argtypes = [C.POINTER(I64)] * 3
+LIB.gpu2_test_source.argtypes = [C.POINTER(I64)] * 3 + [C.c_int]
 LIB.gpu2_test_uv.argtypes = [C.POINTER(I64)] * 2
 LIB.gpu2_test_lod.argtypes = [C.POINTER(I64), C.c_int, C.c_int]
 LIB.gpu2_test_env.argtypes = [C.POINTER(C.c_int)] * 3 + [P32]
@@ -101,7 +102,7 @@ def install_arithmetic():
         xy = (I64 * 6)(*(c for p in vertices for c in p))
         vals = (I64 * 9)(*(c for v in values for c in (v.m & ((1 << 64)-1), v.m >> 64, v.e)))
         result = (I64 * 7)()
-        LIB.gpu2_test_source(xy, vals, result)
+        LIB.gpu2_test_source(xy, vals, result, len(vertices))
         actual = tuple((result[2*i] & ((1 << 64)-1)) + (result[2*i+1] << 64)
                        for i in range(3)) + (result[6],)
         equal('source48', actual, out)
@@ -244,7 +245,6 @@ def install_tile():
 
     def render(ddr, target_address, tile_range):
         native = Native(ddr)
-        # Python must retain its defined exception for G2-09.
         try:
             result = original(ddr, target_address, tile_range)
             span = sum(v << s for v, s in zip(tile_range, (0, 5, 10, 15)))
@@ -376,27 +376,8 @@ def directed_commands():
 
 def expected_failures():
     import subprocess
-    for prim in (0, 1):
-        scene = sg.Scene()
-        scene.d.write(scene.input, sg.pack([sg.bits(v) for p in
-                      ((-.5, .5, 0, 1), (.5, -.5, 0, 1)) for v in p]))
-        cmds = scene.commands()
-        cmds[-3] = sg.command(0x20, p=prim, count=2)
-        scene.d.write(0x6000, b''.join(cmds))
-        seq = [(0, 32, 0x6000), (0, 36, len(cmds)), (0, 40, 0), (1, 0, 0)]
-        encode.image(BUILD/'error.segments', scene.d, SIZE)
-        encode.actions(BUILD/'error.actions', seq)
-        try:
-            compare.oracle(BUILD/'error.segments', BUILD/'error.actions')
-        except NotImplementedError as error:
-            assert 'G2-09' in str(error)
-        else:
-            raise AssertionError('Python accepted G2-09 coverage')
-        result = subprocess.run([str(BUILD/'gpu2-emu'), str(BUILD/'error.segments'),
-                                 str(BUILD/'error.actions'), str(BUILD/'error.result')],
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        assert result.returncode != 0 and b'G2-09' in result.stderr, result
-        COUNTS['G2-09 explicit failures'] += 1
+    scene = sg.Scene()
+    encode.image(BUILD/'error.segments', scene.d, SIZE)
     encode.actions(BUILD/'error.actions', [(0, 32, SIZE-16), (0, 36, 1),
                                          (0, 40, 0), (1, 0, 0)])
     result = subprocess.run([str(BUILD/'gpu2-emu'), str(BUILD/'error.segments'),
@@ -481,6 +462,7 @@ def main():
     sb.main()
     install_tile()
     st.main()
+    sl.main()
     sx.main()
     sfu_limits()
     sp.main()
@@ -488,6 +470,9 @@ def main():
     directed_commands()
     expected_failures()
     pixel_commands()
+    scenes, byte_count = compare.point_line_scenes()
+    COUNTS['point/line CLI scenes'] += scenes
+    COUNTS['CLI compared bytes'] += byte_count
     print('PASS C/Python v2', dict(COUNTS), flush=True)
 
 

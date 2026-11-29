@@ -462,16 +462,6 @@ def test_triangles():
             assert s.read(x, y)[0] == expected, (cw, reverse, flat, provoking, x, y,
                                                  s.read(x, y)[0], expected)
         count += 1
-    for kind in (1, 2):
-        s = Scene()
-        s.list(0, [s.item(kind, 0x4000)])
-        try:
-            s.render()
-        except NotImplementedError as error:
-            assert str(error) == 'G2-09 line/point coverage'
-        else:
-            raise AssertionError('line/point must remain G2-09')
-        count += 1
     return count
 
 

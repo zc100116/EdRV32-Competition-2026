@@ -1,6 +1,6 @@
 # GPU v2 C functional emulator
 
-This is the C11 port of `tools/gpu/model/v2/`, for `gpu-v2-spec.md` v0.25.
+This is the C11 port of `tools/gpu/model/v2/`, for `gpu-v2-spec.md` v0.33 plus confirmed G-M07 coverage rules.
 The v0.3 emulator in `tools/gpu/emu/` remains independent and unchanged.
 Only the C11 standard library and compiler `__int128` are used; no host floating
 point arithmetic, external libraries, threads, cycle scheduler or texture cache.
@@ -16,8 +16,12 @@ order. This matches Python `Gpu`, including sticky error/IRQ and ABORT behavior.
 FRAME_END renders synchronously. Unimplemented registers, including PERF, read
 zero, as in Python. CAPS is `0x23`. PROGRAM scheduling bytes are ignored.
 Undefined command opcodes, including disabled DRAW_QUAD, produce ERR_CODE=1.
-Line/point coverage prints `G2-09 line/point coverage` and aborts, matching the
-Python model's explicit `NotImplementedError`; no substitute coverage is used.
+Width-one points and diamond-exit lines use Q4 integer coverage and half-open
+endpoints. Smooth points use squared Q4 distance; smooth lines use FP32 squared
+distance with one setup RCP. Both use the generated 64-entry UNORM8 tables in
+`model/v2/coverage_tables.py`, mirrored in `tables.inc`. Point sprite replacement
+is independent for each texture unit; line Z/color/fog are screen linear and
+texture coordinates use the existing perspective and helper LOD arithmetic.
 DDR accesses outside the caller's allocation print zero-based command index,
 physical address and length, then `abort()`. They are host errors, not AXI faults.
 
@@ -81,5 +85,8 @@ translation unit for direct FP32/SFU/source48, geometry-tail and tile comparison
 it is excluded from the public library and CLI. Geometry test instruction objects
 are encoded using physical registers/constants. Complete command fixtures also
 cover all texture formats/MIN/MAG pairs, both units, COMBINE functions, all vertex
-opcodes, segmented readback, queued lists, ABORT and opcode/coverage failures.
-Expected results always come from the unmodified Python v2 model.
+opcodes, segmented readback, queued lists, ABORT and opcode failures.
+`compare.point_line_scenes()` adds 76 command scenes for points, lines, strips,
+loops, smooth coverage, texture, scissor, clipping and tile boundaries. The
+point/line selftest also checks rational diamond intersections and hand-derived
+coverage/interpolation/texture values. Differential expectations come from Python v2.

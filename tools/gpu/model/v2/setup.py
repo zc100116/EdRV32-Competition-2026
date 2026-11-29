@@ -68,20 +68,31 @@ def anchor(vertices):
 
 
 def source48(vertices, values):
-    """Triangle vertices and their three BF attributes -> (S,gx,gy,e)."""
-    a, b, c = vertices
-    if edge(a, b, c) < 0:
+    """One to three vertices and their BF attributes -> (S,gx,gy,e)."""
+    if len(vertices) == 1:
+        v = normal(values[0].m, values[0].e)
+        return v.m, 0, 0, v.e
+    a, b = vertices[:2]
+    c = vertices[2] if len(vertices) == 3 else None
+    if c is not None and edge(a, b, c) < 0:
         b, c = c, b
         values = (values[0], values[2], values[1])
-    inv = inverse_area(edge(a, b, c))
+    inv = inverse_area(edge(a, b, c) if c is not None else
+                       (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2)
     attrs = [normal(v.m, v.e) for v in values]
     e = max((v.e for v in attrs if v.m), default=0)
-    v0, v1, v2 = [shift(v.m, e - v.e) for v in attrs]
+    aligned = [shift(v.m, e - v.e) for v in attrs]
+    v0, v1 = aligned[:2]
+    v2 = aligned[2] if c is not None else 0
     d1, d2 = v1 - v0, v2 - v0
     dx1, dy1 = b[0] - a[0], b[1] - a[1]
-    dx2, dy2 = c[0] - a[0], c[1] - a[1]
-    gx = times(normal(d1 * dy2 - d2 * dy1, e + 4), inv)
-    gy = times(normal(dx1 * d2 - dx2 * d1, e + 4), inv)
+    if c is None:
+        nx, ny = d1 * dx1, d1 * dy1
+    else:
+        dx2, dy2 = c[0] - a[0], c[1] - a[1]
+        nx, ny = d1 * dy2 - d2 * dy1, dx1 * d2 - dx2 * d1
+    gx = times(normal(nx, e + 4), inv)
+    gy = times(normal(ny, e + 4), inv)
     ax, ay = anchor(vertices)
     px = times(gx, BF(16 * ax + 8 - a[0], -4))
     py = times(gy, BF(16 * ay + 8 - a[1], -4))

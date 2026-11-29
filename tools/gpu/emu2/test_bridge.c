@@ -8,21 +8,21 @@ uint32_t gpu2_test_fma(uint32_t a, uint32_t b, uint32_t c) { return fma32(a,b,c)
 uint32_t gpu2_test_sfu(int op, uint32_t a) { return sfu(op,a); }
 void gpu2_test_done(struct gpu2_emu *g, uint32_t n) { g->done_count = n; }
 void gpu2_test_render(struct gpu2_emu *g, uint32_t a, uint32_t range) { render(g,a,range); }
-void gpu2_test_source(const int64_t *xy, const int64_t *values, int64_t *out)
+void gpu2_test_source(const int64_t *xy, const int64_t *values, int64_t *out, int n)
 {
-    XY v[3]; BF b[3];
-    for (int i = 0; i < 3; ++i) {
+    XY v[3] = {{0}}; BF b[3] = {{0}};
+    for (int i = 0; i < n; ++i) {
         v[i] = (XY){xy[2*i],xy[2*i+1]};
         b[i] = (BF){(I)(uint64_t)values[3*i] | (I)values[3*i+1]*((I)1<<64),
                     (int)values[3*i+2]};
     }
     XY anchor = v[0];
-    for (int i = 1; i < 3; ++i) {
+    for (int i = 1; i < n; ++i) {
         if (v[i].x < anchor.x) anchor.x = v[i].x;
         if (v[i].y < anchor.y) anchor.y = v[i].y;
     }
     anchor.x = floor_div(anchor.x,1024)*64; anchor.y = floor_div(anchor.y,1024)*64;
-    Plane p = source48(v,b,anchor);
+    Plane p = source_primitive(v,b,anchor,n);
     I fields[3] = {p.s,p.gx,p.gy};
     for (int i = 0; i < 3; ++i) {
         out[2*i] = (int64_t)fields[i]; out[2*i+1] = (int64_t)(fields[i]>>64);

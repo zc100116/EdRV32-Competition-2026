@@ -167,21 +167,21 @@ def clear(ddr, address, target, buffer):
         buffer[x, y] = pixel.Pixel(c, d, s)
 
 
-def triangle(ddr, addresses, provoking, state, target, origin, buffer):
+def primitive(ddr, addresses, provoking, state, target, origin, buffer):
     records = [words(ddr, address, 16) for address in addresses]
     vertices = tuple(tuple(v - (1 << 32) if v & (1 << 31) else v for v in r[:2])
                      for r in records)
-    area = raster.edge(*vertices)
-    if not area:
+    area = raster.edge(*vertices) if len(vertices) == 3 else 1
+    if not area or len(vertices) == 2 and vertices[0] == vertices[1]:
         return
-    back = (area > 0) != bool(state.flags & (1 << 9))
-    if state.flags & (1 << 8):
+    back = len(vertices) == 3 and (area > 0) != bool(state.flags & (1 << 9))
+    if len(vertices) == 3 and state.flags & (1 << 8):
         backs = [words(ddr, a + 64, 8)[:4] for a in addresses]
         colors = backs if back else [r[10:14] for r in records]
     else:
         colors = [r[10:14] for r in records]
     if state.flags & 128:
-        colors = [colors[provoking]] * 3
+        colors = [colors[provoking]] * len(vertices)
     attributes = {'z': [r[2] for r in records]}
     attributes.update({f'c{c}': [v[c] for v in colors] for c in range(4)})
     if state.flags & (1 << 10):
@@ -200,14 +200,19 @@ def triangle(ddr, addresses, provoking, state, target, origin, buffer):
         return setup.evaluate(planes[name], origin, x, y)
 
     def uv(unit, x, y):
+        if len(vertices) == 1 and state.flags & 8 and state.flags & (1 << (4 + unit)):
+            return (setup.BF(16 * x + 16 - vertices[0][0], -4),
+                    setup.BF(16 * y + 16 - vertices[0][1], -4))
         return persp.coordinates(*(evaluate(f'{unit}{c}', x, y) for c in ('s', 't', 'q')))
 
     lods = {}
     z = planes['z']
     gx, gy = (pixel.exact(setup.BF(v, z[3])) for v in z[1:3])
+    coverage = raster.coverage(vertices, state.flags)
     for y in range(origin[1], origin[1] + 64):
         for x in range(origin[0], origin[0] + 64):
-            if not raster.covered(vertices, x, y):
+            c = coverage(x, y)
+            if not c:
                 continue
             if (x, y) not in buffer or (state.flags & 1 and not inside(state.scissor, x, y)):
                 continue
@@ -229,9 +234,11 @@ def triangle(ddr, addresses, provoking, state, target, origin, buffer):
                                   primary, t.combine)
             if state.flags & (1 << 10):
                 color = pixel.fog(color, pixel.exact(evaluate('fog', x, y)), state.fog_rgb)
+            color = color[:3] + (pixel.nearest(pixel.Fraction(color[3] * c, 255)),)
             value = pixel.exact(evaluate('z', x, y))
             depth = (pixel.depth(value, gx, gy, state.factor, state.units, target.depth_bits)
-                     if state.flags & 64 else pixel.quantize(value, target.depth_bits))
+                     if len(vertices) == 3 and state.flags & 64
+                     else pixel.quantize(value, target.depth_bits))
             old = buffer[x, y]
             source = pixel.output(color, target.color_format)
             blended = (pixel.blend(color, pixel.destination_rgba8(old.color, target.color_format),
@@ -263,9 +270,10 @@ def render_frame(ddr, target_address, tile_range):
                     elif kind == 4:
                         clear(ddr, addresses[0], target, buffer)
                     elif kind == 0:
-                        triangle(ddr, addresses, entry[0] >> 30, state, target, origin, buffer)
+                        primitive(ddr, addresses, entry[0] >> 30, state, target, origin, buffer)
                     elif kind in (1, 2):
-                        raise NotImplementedError('G2-09 line/point coverage')
+                        primitive(ddr, addresses[:3 - kind], 2 - kind,
+                                  state, target, origin, buffer)
                 block = (w[15] & ((1 << 26) - 1)) * 64
             for (x, y), value in buffer.items():
                 target.write(ddr, x, y, value)

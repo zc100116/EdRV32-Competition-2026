@@ -164,7 +164,7 @@ def record_tests():
     frame.ddr.reads.clear()
     g.draw(frame, 0, [0], program, constants)
     equal('fetch', frame.cache[0].outputs['position'], vec(.5, .5, 0, 1))
-    equal('fetch', frame.ddr.reads, [(INPUT, 8), (INPUT + 0x2000, 16)])
+    equal('fetch', frame.ddr.reads, [(INPUT, 8), (INPUT + 0x2000, 16), (PIXEL, 4)])
     # Every one of the six attributes is fetched with its own stride/count.
     frame, _, _, state = fixture([vec(0, 0, 0, 1)])
     program = []
@@ -180,7 +180,7 @@ def record_tests():
     frame.ddr.reads.clear()
     g.draw(frame, 0, [2], program, {})
     equal('fetch', frame.ddr.reads,
-          [(INPUT + 0x3000 + k * 64 + 40, 4 * (k % 4 + 1)) for k in range(6)])
+          [(INPUT + 0x3000 + k * 64 + 40, 4 * (k % 4 + 1)) for k in range(6)] + [(PIXEL, 4)])
     # Entry rows count the flat LOOP/body/ENDLOOP instruction sequence.
     frame, program, constants, state = fixture([vec(0, 0, 0, 1)])
     code = [v.Instruction('LOAD_ATTR', 'unused', key='normal'), program[0],
@@ -436,12 +436,11 @@ def bin_tests():
              ((63, 63, 64, 64), (64, 64, 0, 1), [])]
     for bounds, scissor, expected in cases:
         equal('bin-bounds', list(g.tile_indices(frame, bounds, scissor)), expected)
-    # Horizontal lines: +/-1 Q4 from pixel centers at 63 and 64. The integer
-    # ceil/floor formula gives no row except when the line is on a center.
+    # Width-one line bins expand each Q4 axis by 16, including off-center rows.
     for low, high, sy, expected in ((1015, 1033, 8, [0, 1]),
-                                   (1017, 1031, 8, []), (1016, 1032, 8, [0, 1]),
-                                   (1015, 1017, 8, [0]), (1031, 1033, 8, [1]),
-                                   (0, 2048, 7, []), (0, 2048, 9, [])):
+                                   (1017, 1031, 8, [0, 1]), (1016, 1032, 8, [0, 1]),
+                                   (1015, 1017, 8, [0, 1]), (1031, 1033, 8, [0, 1]),
+                                   (0, 2048, 7, [0, 1]), (0, 2048, 9, [0, 1])):
         frame, _, _, _ = fixture([])
         points = [g.Vertex({}, VERTEX, (low, sy)), g.Vertex({}, VERTEX + 64, (high, sy))]
         g.emit(frame, points, 1)
@@ -458,6 +457,14 @@ def bin_tests():
             tile.items.clear()
         g.emit(frame, [g.Vertex({}, VERTEX, (sx, sy))], 0)
         equal('bin-point', [i for i, tile in enumerate(frame.binner.tiles) if tile.items],
+              expected)
+    # Smooth centers expand before bin/scissor intersection, including both tile axes.
+    for sx, sy, expected in ((1024, 1024, [0, 1, 2, 3]), (1023, 8, [0, 1]),
+                             (2048, 2048, [3]), (-16, 8, [])):
+        frame, _, _, _ = fixture([])
+        frame.ddr.write(PIXEL, packed([2]))
+        g.emit(frame, [g.Vertex({}, VERTEX, (sx, sy))], 0)
+        equal('bin-smooth-point', [i for i, tile in enumerate(frame.binner.tiles) if tile.items],
               expected)
     # State is per tile; CLEAR does not change the latest pixel address.
     frame, program, constants, state = fixture([vec(-.5, .5, 0, 1)])
