@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | v0.31 |
+| 版本 | v0.32 |
 | 日期 | 2026-11-29 |
 | 状态 | 草案；供协调者审核，不替代正在上板的 gpu-spec v0.6 |
 | 范围 | GPU v2 IP、原生命令、ES 1.1 驱动及桌面 GL 1.x 兼容层的边界 |
@@ -337,7 +337,7 @@ quad 快通道、后处理 AA 可配置，默认必须关闭。对象运动/碰�
 
 ## 4. 寄存器
 
-公共寄存器必须沿用 edrv32-soc-spec §7.1；下列私有分配和 VERSION 已定稿。所有 RW 控制复位为0；数据 RAM 不复位。CTRL.SOFT_RST 必须使全部寄存器（含 CTRL.ENABLE、IRQ_EN/IRQ_STAT、ERR_CODE、DONE_COUNT、RETIRED_FRAME、FENCE_SEQ、PERF、槽状态）和全部控制状态、cache/记录有效位回到硬件复位值，数据 RAM 不复位；驱动只能在 STATUS.IDLE=1 时写 SOFT_RST（BUSY 时先 ABORT 等 IDLE），硬件不检查写入时机。
+公共寄存器必须沿用 edrv32-soc-spec §7.1；下列私有分配和 VERSION 已定稿。所有 RW 控制复位为0；数据 RAM 不复位。CTRL.SOFT_RST 必须使全部寄存器（含 CTRL.ENABLE、IRQ_EN/IRQ_STAT、ERR_CODE、DONE_COUNT、RETIRED_FRAME、FENCE_SEQ、PERF、槽状态）和命令侧控制状态回到硬件复位值，数据 RAM 不复位。IDLE 时几何和 tile 侧没有需要清除的状态（索引缓存每条 DRAW 清空、tile 顶点 cache 随槽复用清除、记录区随 FRAME_BEGIN 重新计数），SOFT_RST 不作用于它们；纹理 cache 有效位不受 SOFT_RST 影响，需要时驱动在下一条列表开头发 TEX_INVALIDATE。驱动只能在 STATUS.IDLE=1 时写 SOFT_RST（BUSY 时先 ABORT 等 IDLE），硬件不检查写入时机。
 
 | 偏移 | 名称 | 访问 | 复位 | 位域/行为 |
 |---|---|---|---|---|
@@ -487,3 +487,4 @@ ABORT 必须停止取新命令，同时放弃全部未完成的列表（最多�
 | 2026-11-29 | v0.29 | 写明 MIN/MAX 选中 NaN 时输出 0x7FC00000；MOV、SELECT 为按位复制、不改写 NaN（G-RG 发现模型与 2.4 不一致，模型和 C 模拟器同步修正） |
 | 2026-11-29 | v0.30 | 2.6.6 内部累加由 signed60 改为 signed62，tile 相对差每轴 7 位（G-RT 用模型复现：v0.28 合法 4096 viewport 下 T 超过 signed61，截断/饱和后 LOD 错误；源 S/gx/gy signed48、指数 10、bank 和包间接口不变） |
 | 2026-11-29 | v0.31 | 4 节写明 CTRL.SOFT_RST 等同控制复位（全部寄存器和有效位回复位值、数据 RAM 不复位），只在 IDLE 时使用（G-RP 提出，模型此前未定义） |
+| 2026-11-29 | v0.32 | SOFT_RST 只作用于寄存器和命令侧控制状态，不加几何/tile 包的复位口；纹理 cache 由驱动按需 TEX_INVALIDATE（避免全包同步清除的高扇出网，接口第 4 节不变） |
