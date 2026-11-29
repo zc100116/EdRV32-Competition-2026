@@ -36,3 +36,6 @@
 ../gpu2/edrv32_gpu2_tile_decode.v
 ../gpu2/edrv32_gpu2_tile_filter.v
 ../gpu2/edrv32_gpu2_tile_mip.v
+../gpu2/edrv32_gpu2_tile_texel_axis.v
+../gpu2/edrv32_gpu2_tile_mip_bases.v
+../gpu2/edrv32_gpu2_tile_texel_address.v
