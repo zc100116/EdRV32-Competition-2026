@@ -2,14 +2,15 @@
 // Spec: gpu-soc-testplan 2, ST-08--14; gpu-soc-spec 3-6; CLAUDE.md 9.2.
 // Description: Boot ROM transfers control to a preloaded SRAM connection test.
 //              External DDR uses the shared model; UART and SIM_EXIT are observed.
-// Clock domains: sys=125, mem=125, pix=74.25, gpu=180, aud=12.288, ETH=125 MHz.
+// Clock domains: sys=100, mem=125, pix=74.25, gpu=100, aud=12.288 MHz.
+// ETH RX/TX: 125 MHz only after the PHY reset output is released.
 `timescale 1ns/1ps
 /* verilator lint_off BLKSEQ */
 module edrv32_gpu_soc_tb;
     reg clk_sys_i;
     initial begin
         clk_sys_i = 0;
-        forever #4 clk_sys_i = ~clk_sys_i;
+        forever #5 clk_sys_i = ~clk_sys_i;
     end
     reg clk_mem_i;
     initial begin
@@ -29,17 +30,27 @@ module edrv32_gpu_soc_tb;
     reg clk_gpu_i;
     initial begin
         clk_gpu_i = 0;
-        forever #2.777778 clk_gpu_i = ~clk_gpu_i;
+        #2;
+        forever #5 clk_gpu_i = ~clk_gpu_i;
     end
+    wire eth_phy_rst_n_o;
     reg eth_rx_clk_i;
     initial begin
         eth_rx_clk_i = 0;
-        forever #4 eth_rx_clk_i = ~eth_rx_clk_i;
+        forever begin
+            wait (eth_phy_rst_n_o);
+            #4;
+            eth_rx_clk_i = eth_phy_rst_n_o && !eth_rx_clk_i;
+        end
     end
     reg eth_tx_clk_i;
     initial begin
         eth_tx_clk_i = 0;
-        forever #4 eth_tx_clk_i = ~eth_tx_clk_i;
+        forever begin
+            wait (eth_phy_rst_n_o);
+            #4;
+            eth_tx_clk_i = eth_phy_rst_n_o && !eth_tx_clk_i;
+        end
     end
     reg rst_n_i = 0;
     reg mem_ready_i = 0;
@@ -89,7 +100,6 @@ module edrv32_gpu_soc_tb;
     wire unused_eth_mdio_o;
     wire unused_eth_mdio_oe_o;
     wire eth_mdio_i = 1'b1;
-    wire unused_eth_phy_rst_n_o;
     wire uart0_rx_i;
     wire uart0_tx_o;
     reg [15:0] gpio_i = 16'hffff;
@@ -162,7 +172,7 @@ module edrv32_gpu_soc_tb;
         .eth_mdio_o(unused_eth_mdio_o),
         .eth_mdio_oe_o(unused_eth_mdio_oe_o),
         .eth_mdio_i(eth_mdio_i),
-        .eth_phy_rst_n_o(unused_eth_phy_rst_n_o),
+        .eth_phy_rst_n_o(eth_phy_rst_n_o),
 
         // Public CPU debug observation.
         .debug_o(unused_debug_o)
@@ -293,6 +303,9 @@ module edrv32_gpu_soc_tb;
                 $fatal(1, "FAIL soc SIM_EXIT=%h at %0t",
                     u_dut.unused_sim_exit_code_w, $time);
             begin
+                if (case_number == 8 && u_uart.frame_errors != 0)
+                    $fatal(1, "FAIL ST-08 UART frame_errors expected=0 actual=%0d time=%0t",
+                        u_uart.frame_errors, $time);
                 if (!checks_complete)
                     $fatal(1, "FAIL ST-%02d external checks incomplete time=%0t",
                         case_number, $time);

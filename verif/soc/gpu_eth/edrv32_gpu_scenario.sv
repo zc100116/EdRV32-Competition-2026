@@ -80,13 +80,10 @@ module edrv32_gpu_scenario (
             end else loader_arp_seen = 1;
         end
     end
-    // Retain visual SC-18 functional-test acceleration; B1 covers physical timing.
-    // GPU SYS is 125 MHz: divider 256 gives 7.8125 Mbaud (16 * SYS / divider).
+    // Retain the visual SC-18 CLINT acceleration for BIOS PHY wait intervals.
     reg [63:0] bios_next_time;
     initial begin
         #1;
-        force $root.edrv32_gpu_soc_tb.u_dut.u_sys.u_uart.baud_div_r = 24'd256;
-        $root.edrv32_gpu_soc_tb.u_uart.baud = 7812500.0;
         forever begin
             @(negedge $root.edrv32_gpu_soc_tb.clk_sys_i);
             if ($root.edrv32_gpu_soc_tb.u_dut.u_sys.u_clint.axi_arvalid_i &&

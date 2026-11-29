@@ -3,11 +3,13 @@
 // Description: Self-checking APB and multi-clock reset sequencing tests.
 // Clock: clk_sys.
 module tb;
-    `include "edrv32_soc_map.vh"
-    reg clk = 0;
+    reg clk;
     reg rst_n = 0;
     reg mem_ready = 0;
-    always #5 clk = ~clk;
+    initial begin
+        clk = 0;
+        forever #5 clk = ~clk;
+    end
     reg [11:0] apb_paddr = 0;
     reg apb_psel = 0;
     reg apb_penable = 0;
@@ -76,7 +78,7 @@ module tb;
         #1;
         if (apb_prdata !== expected_value)
             $fatal(1, "FAIL APB addr=%h expected=%h actual=%h at %0t",
-                   addr, expected_value, apb_prdata, $time);
+                addr, expected_value, apb_prdata, $time);
         check(apb_pready && !apb_pslverr, "APB read response");
         tick();
         @(negedge clk); apb_psel = 0; apb_penable = 0;
@@ -86,7 +88,7 @@ module tb;
         @(negedge clk); rst_n = 1;
         rd('h000, 'h00060001);
         rd('h004, 'hED320002);
-        rd('h008, EDRV32_CLK_SYS_HZ);
+        rd('h008, 100000000);
         rd('h00C, 0);
         @(negedge clk); mem_ready = 1;
         repeat (4) tick(); rd('h00C, 1);
