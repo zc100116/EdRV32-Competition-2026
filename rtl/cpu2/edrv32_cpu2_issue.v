@@ -1036,6 +1036,7 @@ module edrv32_cpu2_issue #(
             reg valid_r;
             reg [T-1:0] tag_r;
             reg [31:0] instr_r;
+            reg [31:0] imm_r;
             reg [16:0] control_r;
             reg [2:0] class_r;
             reg late_r;
@@ -1059,6 +1060,7 @@ module edrv32_cpu2_issue #(
                 if (take_w) begin
                     tag_r <= slot_w ? slot_tag_w[1] : slot_tag_w[0];
                     instr_r <= slot_w ? ib_head1_instr_i : ib_head0_instr_i;
+                    imm_r <= slot_w ? d_imm_w[1] : d_imm_w[0];
                     control_r <= slot_w ? d_alu_control_w[1] : d_alu_control_w[0];
                     class_r <= d_class_w[slot_w];
                     late_r <= (slot_w ? late1_w : late0_w);
@@ -1138,15 +1140,8 @@ module edrv32_cpu2_issue #(
             assign execute0_predict_taken_o = predict_taken_r;
             assign execute0_sid_o = sid_r;
             assign execute0_rm_o = rm_r;
-            assign execute0_imm_o = instr_r[6:0] == 7'h37 || instr_r[6:0] == 7'h17 ?
-                {instr_r[31:12], 12'd0} :
-                instr_r[6:0] == 7'h6f ? {{11{instr_r[31]}}, instr_r[31], instr_r[19:12],
-                    instr_r[20], instr_r[30:21], 1'b0} :
-                instr_r[6:0] == 7'h63 ? {{19{instr_r[31]}}, instr_r[31], instr_r[7],
-                    instr_r[30:25], instr_r[11:8], 1'b0} :
-                instr_r[6:0] == 7'h23 || instr_r[6:0] == 7'h27 ?
-                    {{20{instr_r[31]}}, instr_r[31:25], instr_r[11:7]} :
-                    {{20{instr_r[31]}}, instr_r[31:20]};
+            // Microarchitecture 6.5: immediate assembly precedes the ID/EX edge.
+            assign execute0_imm_o = imm_r;
             assign ex_valid_w[0] = execute0_valid_o;
             assign ex_tag_w[0] = execute0_tag_o;
             assign ex_class_w[0] = execute0_class_o;
@@ -1214,6 +1209,7 @@ module edrv32_cpu2_issue #(
             reg valid_r;
             reg [T-1:0] tag_r;
             reg [31:0] instr_r;
+            reg [31:0] imm_r;
             reg [16:0] control_r;
             reg [2:0] class_r;
             reg late_r;
@@ -1233,6 +1229,7 @@ module edrv32_cpu2_issue #(
                 if (take_w) begin
                     tag_r <= slot_w ? slot_tag_w[1] : slot_tag_w[0];
                     instr_r <= slot_w ? ib_head1_instr_i : ib_head0_instr_i;
+                    imm_r <= slot_w ? d_imm_w[1] : d_imm_w[0];
                     control_r <= slot_w ? d_alu_control_w[1] : d_alu_control_w[0];
                     class_r <= d_class_w[slot_w];
                     late_r <= (slot_w ? late1_w : late0_w);
@@ -1305,15 +1302,8 @@ module edrv32_cpu2_issue #(
             assign execute1_predict_taken_o = predict_taken_r;
             assign execute1_sid_o = sid_r;
             assign execute1_rm_o = rm_r;
-            assign execute1_imm_o = instr_r[6:0] == 7'h37 || instr_r[6:0] == 7'h17 ?
-                {instr_r[31:12], 12'd0} :
-                instr_r[6:0] == 7'h6f ? {{11{instr_r[31]}}, instr_r[31], instr_r[19:12],
-                    instr_r[20], instr_r[30:21], 1'b0} :
-                instr_r[6:0] == 7'h63 ? {{19{instr_r[31]}}, instr_r[31], instr_r[7],
-                    instr_r[30:25], instr_r[11:8], 1'b0} :
-                instr_r[6:0] == 7'h23 || instr_r[6:0] == 7'h27 ?
-                    {{20{instr_r[31]}}, instr_r[31:25], instr_r[11:7]} :
-                    {{20{instr_r[31]}}, instr_r[31:20]};
+            // Microarchitecture 6.5: immediate assembly precedes the ID/EX edge.
+            assign execute1_imm_o = imm_r;
             assign ex_valid_w[1] = execute1_valid_o;
             assign ex_tag_w[1] = execute1_tag_o;
             assign ex_class_w[1] = execute1_class_o;

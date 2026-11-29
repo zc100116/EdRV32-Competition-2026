@@ -762,6 +762,25 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
             if (execute0_valid_o || execute1_valid_o)
                 $fatal(1,"EX item repeated after independent consumption");
         end
+        // CPU 5.2: the selected instruction carries its immediate across ID/EX.
+        reset(); head0(32'hfef00093); tick();
+        if (!execute0_valid_o || execute0_imm_o !== 32'hffffffef)
+            $fatal(1,"ADDI immediate expected ffffffef, actual=%h",execute0_imm_o);
+        reset(); head0(32'h123450b7); tick();
+        if (!execute0_valid_o || execute0_imm_o !== 32'h12345000)
+            $fatal(1,"LUI immediate expected 12345000, actual=%h",execute0_imm_o);
+        reset(); head0(32'h12345097); tick();
+        if (!execute0_valid_o || execute0_imm_o !== 32'h12345000)
+            $fatal(1,"AUIPC immediate expected 12345000, actual=%h",execute0_imm_o);
+        reset(); head0(32'h008000ef); tick();
+        if (!execute0_valid_o || execute0_imm_o !== 32'd8)
+            $fatal(1,"JAL immediate expected 8, actual=%h",execute0_imm_o);
+        reset(); head0(32'h00208463); tick();
+        if (!execute0_valid_o || execute0_imm_o !== 32'd8)
+            $fatal(1,"branch immediate expected 8, actual=%h",execute0_imm_o);
+        reset(); head0(32'hfe20a823); tick();
+        if (!execute0_valid_o || execute0_imm_o !== 32'hfffffff0)
+            $fatal(1,"store immediate expected fffffff0, actual=%h",execute0_imm_o);
         $display("PASS CPU2 ID width=%0d format=%h",ISSUE_WIDTH,FPU_FORMAT);
         $finish;
     end
