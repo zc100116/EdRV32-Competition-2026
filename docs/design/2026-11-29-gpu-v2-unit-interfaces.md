@@ -125,7 +125,7 @@ P 按 FRAME_END 的 tile 范围、行优先顺序发出；tile 内容在 P 的 t
 
 | 项 | 归属 | 初值 |
 |---|---|---|
-| G2-05 尾块缓冲 bank/端口、顶点 cache 组织 | G | 规格初值：8 个 32 位字 bank×480 行；顶点 cache 组织由 G 定，报告真实命中率 |
+| G2-05 尾块缓冲 bank/端口、顶点 cache 组织 | G | 规格初值：8 个 32 位字 bank×480 行；2026-11-30 协调者批准 G 改为 4 个 64 位 bank×480 行（4 个 512×72 SDP），腾出的 DRM 用作输出 cache 和 bin metadata，G 合计 27 DRM；顶点 cache 组织由 G 定，报告真实命中率 |
 | G2-06 排程控制布局、常量隔离 | G | 规格初值 14×8 控制位；CONSTANTS 等在途顶点全部完成后再写 |
 | G2-08 setup 字段/地址/捕获时序 | T | 10 在途×4 活动属性×2 bank、每 bank 深 16，读 1+捕获 1 拍；报告 RTL 实测平均/尾部气泡和首包 |
 | G2-10 纹理 cache | T | 64 KiB、4 bank、64 B line、4 路 FIFO 替换、同 line 在途 miss 合并 |
