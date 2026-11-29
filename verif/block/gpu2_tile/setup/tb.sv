@@ -17,6 +17,13 @@ module tb;
     reg [6:0] header_tile_x_i = '0;
     reg [6:0] header_tile_y_i = '0;
     reg header_clockwise_i = '0;
+    reg offset_valid_i = '0;
+    wire offset_ready_o;
+    reg [3:0] offset_context_i = '0;
+    reg [48:0] offset_a_i = '0;
+    reg [32:0] offset_b_i = '0;
+    wire offset_result_valid_o;
+    wire [81:0] offset_product_o;
     wire request_valid_o;
     reg request_ready_i = '0;
     wire [5:0] request_slot_o;
@@ -75,6 +82,13 @@ module tb;
         .header_tile_x_i(header_tile_x_i),
         .header_tile_y_i(header_tile_y_i),
         .header_clockwise_i(header_clockwise_i),
+        .offset_valid_i(offset_valid_i),
+        .offset_ready_o(offset_ready_o),
+        .offset_context_i(offset_context_i),
+        .offset_a_i(offset_a_i),
+        .offset_b_i(offset_b_i),
+        .offset_result_valid_o(offset_result_valid_o),
+        .offset_product_o(offset_product_o),
         .request_valid_o(request_valid_o),
         .request_ready_i(request_ready_i),
         .request_slot_o(request_slot_o),
@@ -149,6 +163,7 @@ module tb;
     integer cycles=0;
     integer first_cycle=0;
     integer maximum_gap=0;
+    reg [81:0] expected_offset_product;
     always @(posedge clk_i) if(rst_n_i) begin
         cycles++;
         if(cycles>500000) $fatal(1,"setup timeout admitted=%0d retired=%0d",admitted,retired);
@@ -318,6 +333,43 @@ module tb;
                  ATTRIBUTES,count,checked,first_cycle);
         $display("setup_no_DDR steady=%0d cycles/%0d triangles max_gap=%0d",
                  finish_cycle[count-11]-finish_cycle[9],count-20,maximum_gap);
+        reference_attributes_i=16'h0004;
+        reference_valid_i=1;
+        header_valid_i=1;
+        header_context_i=reference_context_o;
+        header_dx1_i=factors[0][0];header_dy1_i=factors[0][1];
+        header_dx2_i=factors[0][2];header_dy2_i=factors[0][3];
+        header_offset_x_i=factors[0][4];header_offset_y_i=factors[0][5];
+        header_tile_x_i=0;header_tile_y_i=0;
+        request_ready_i=1;
+        @(negedge clk_i);
+        reference_valid_i=0;header_valid_i=0;
+        while(!request_valid_o) @(negedge clk_i);
+        source_slot_i=request_slot_o;source_attribute_i=request_attribute_o;
+        source_values_i=values[2];source_valid_i=1;
+        @(negedge clk_i);
+        source_valid_i=0;
+        while(!head_ready_o) @(negedge clk_i);
+        offset_context_i=head_context_o;
+        offset_a_i={1'b0,expected[2][95:48]};
+        if(expected[2][95]) offset_a_i=-$signed({expected[2][95],expected[2][95:48]});
+        for(k=0;k<2;k++) begin
+            offset_b_i=k==0?33'h000c00000:-33'sh000c00000;
+            expected_offset_product=$signed(offset_a_i)*$signed(offset_b_i);
+            while(!offset_ready_o) @(negedge clk_i);
+            offset_valid_i=1;
+            @(negedge clk_i);
+            offset_valid_i=0;
+            while(!offset_result_valid_o) @(negedge clk_i);
+            if(offset_product_o!==expected_offset_product)
+                $fatal(1,"shared offset pool product got=%h expected=%h",offset_product_o,
+                       expected_offset_product);
+            @(negedge clk_i);
+        end
+        head_retire_i=1;
+        @(negedge clk_i);
+        head_retire_i=0;
+        $display("PASS setup_shared_offset products=2");
         $finish;
     end
 endmodule

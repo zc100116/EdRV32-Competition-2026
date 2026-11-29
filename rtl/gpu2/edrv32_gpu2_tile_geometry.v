@@ -20,6 +20,13 @@ module edrv32_gpu2_tile_geometry (
     input wire release_valid_i,
     input wire [3:0] release_context_i,
     input wire [3:0] head_context_i,
+    input wire offset_valid_i,
+    output wire offset_ready_o,
+    input wire [3:0] offset_context_i,
+    input wire [48:0] offset_a_i,
+    input wire [32:0] offset_b_i,
+    output wire offset_result_valid_o,
+    output wire [81:0] offset_product_o,
     output wire reserve_mul_o,
     output wire geometry_mul_valid_o,
     output wire [3:0] geometry_mul_context_o,
@@ -109,6 +116,33 @@ module edrv32_gpu2_tile_geometry (
     wire [31:0] mantissa_w [0:9];
     wire [31:0] inverse_w [0:9];
     wire [32:0] term_w [0:9];
+    reg offset_pending_r;
+    reg offset_busy_r;
+    reg [3:0] offset_context_r;
+    reg [48:0] offset_a_r;
+    reg [32:0] offset_b_r;
+    wire choose_offset_w;
+    wire offset_fire_w;
+    assign offset_ready_o = !offset_busy_r;
+    assign offset_fire_w = offset_valid_i && offset_ready_o && !gpu_stop_i;
+    assign offset_result_valid_o = result_mul_valid_i && result_mul_operation_i == 5'd18;
+    assign offset_product_o = result_mul_product_i;
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin offset_pending_r <= 1'b0; offset_busy_r <= 1'b0; end
+        else if (gpu_stop_i) begin offset_pending_r <= 1'b0; offset_busy_r <= 1'b0; end
+        else begin
+            if (offset_fire_w) begin
+                offset_pending_r <= 1'b1; offset_busy_r <= 1'b1;
+            end else if (choose_offset_w) offset_pending_r <= 1'b0;
+            if (offset_result_valid_o) offset_busy_r <= 1'b0;
+        end
+    end
+    always @(posedge clk_i) begin
+        if (offset_fire_w) begin
+            offset_context_r <= offset_context_i;
+            offset_a_r <= offset_a_i; offset_b_r <= offset_b_i;
+        end
+    end
     wire [39:0] mul_eligible_w;
     wire [4:0] mul_operation_w [0:9];
     wire [23:0] mul_ranks_w;
@@ -123,8 +157,9 @@ module edrv32_gpu2_tile_geometry (
         .valid_o(mul_rank_valid_w),
         .slot_o(mul_ranks_w)
     );
-    assign mul_selected_context_w = mul_ranks_w[5:2];
-    assign reserve_mul_o = mul_rank_valid_w[0] && !gpu_stop_i;
+    assign mul_selected_context_w = choose_offset_w ? offset_context_r :
+        mul_ranks_w[5:2];
+    assign reserve_mul_o = (mul_rank_valid_w[0] || choose_offset_w) && !gpu_stop_i;
     assign geometry_mul_valid_o = mul_valid_r;
     assign geometry_mul_context_o = mul_context_r;
     assign geometry_mul_operation_o = mul_operation_r;
@@ -135,7 +170,8 @@ module edrv32_gpu2_tile_geometry (
     end
     always @(posedge clk_i) begin
         mul_context_r <= mul_selected_context_w;
-        mul_operation_r <= mul_operation_w[mul_selected_context_w];
+        mul_operation_r <= choose_offset_w ? 5'd18 :
+            mul_operation_w[mul_selected_context_w];
     end
     wire [39:0] add_eligible_w;
     wire [4:0] add_operation_w [0:9];
@@ -193,6 +229,7 @@ module edrv32_gpu2_tile_geometry (
         area_context_r <= area_selected_context_w;
         area_operation_r <= area_operation_w[area_selected_context_w];
     end
+    assign choose_offset_w = offset_pending_r && !mul_rank_valid_w[0] && !gpu_stop_i;
     genvar context_index;
     generate
         for (context_index = 0; context_index < 10; context_index = context_index+1) begin
@@ -256,6 +293,7 @@ module edrv32_gpu2_tile_geometry (
             assign completed_w[0] = mul_result_w &&
                 result_mul_operation_i == 5'd0;
             assign selected_w[0] = reserve_mul_o &&
+                !choose_offset_w &&
                 mul_selected_context_w == context_index &&
                 mul_operation_w[context_index] == 5'd0;
             assign ready_w[0] = valid_r && !issued_r[0] &&
@@ -263,6 +301,7 @@ module edrv32_gpu2_tile_geometry (
             assign completed_w[1] = mul_result_w &&
                 result_mul_operation_i == 5'd1;
             assign selected_w[1] = reserve_mul_o &&
+                !choose_offset_w &&
                 mul_selected_context_w == context_index &&
                 mul_operation_w[context_index] == 5'd1;
             assign ready_w[1] = valid_r && !issued_r[1] &&
@@ -284,6 +323,7 @@ module edrv32_gpu2_tile_geometry (
             assign completed_w[4] = mul_result_w &&
                 result_mul_operation_i == 5'd4;
             assign selected_w[4] = reserve_mul_o &&
+                !choose_offset_w &&
                 mul_selected_context_w == context_index &&
                 mul_operation_w[context_index] == 5'd4;
             assign ready_w[4] = valid_r && !issued_r[4] &&
@@ -298,6 +338,7 @@ module edrv32_gpu2_tile_geometry (
             assign completed_w[6] = mul_result_w &&
                 result_mul_operation_i == 5'd6;
             assign selected_w[6] = reserve_mul_o &&
+                !choose_offset_w &&
                 mul_selected_context_w == context_index &&
                 mul_operation_w[context_index] == 5'd6;
             assign ready_w[6] = valid_r && !issued_r[6] &&
@@ -305,6 +346,7 @@ module edrv32_gpu2_tile_geometry (
             assign completed_w[7] = mul_result_w &&
                 result_mul_operation_i == 5'd7;
             assign selected_w[7] = reserve_mul_o &&
+                !choose_offset_w &&
                 mul_selected_context_w == context_index &&
                 mul_operation_w[context_index] == 5'd7;
             assign ready_w[7] = valid_r && !issued_r[7] &&
@@ -319,6 +361,7 @@ module edrv32_gpu2_tile_geometry (
             assign completed_w[9] = mul_result_w &&
                 result_mul_operation_i == 5'd9;
             assign selected_w[9] = reserve_mul_o &&
+                !choose_offset_w &&
                 mul_selected_context_w == context_index &&
                 mul_operation_w[context_index] == 5'd9;
             assign ready_w[9] = valid_r && !issued_r[9] &&
@@ -326,6 +369,7 @@ module edrv32_gpu2_tile_geometry (
             assign completed_w[10] = mul_result_w &&
                 result_mul_operation_i == 5'd10;
             assign selected_w[10] = reserve_mul_o &&
+                !choose_offset_w &&
                 mul_selected_context_w == context_index &&
                 mul_operation_w[context_index] == 5'd10;
             assign ready_w[10] = valid_r && !issued_r[10] &&
@@ -333,6 +377,7 @@ module edrv32_gpu2_tile_geometry (
             assign completed_w[11] = mul_result_w &&
                 result_mul_operation_i == 5'd11;
             assign selected_w[11] = reserve_mul_o &&
+                !choose_offset_w &&
                 mul_selected_context_w == context_index &&
                 mul_operation_w[context_index] == 5'd11;
             assign ready_w[11] = valid_r && !issued_r[11] &&
@@ -340,6 +385,7 @@ module edrv32_gpu2_tile_geometry (
             assign completed_w[12] = mul_result_w &&
                 result_mul_operation_i == 5'd12;
             assign selected_w[12] = reserve_mul_o &&
+                !choose_offset_w &&
                 mul_selected_context_w == context_index &&
                 mul_operation_w[context_index] == 5'd12;
             assign ready_w[12] = valid_r && !issued_r[12] &&
@@ -347,6 +393,7 @@ module edrv32_gpu2_tile_geometry (
             assign completed_w[13] = mul_result_w &&
                 result_mul_operation_i == 5'd13;
             assign selected_w[13] = reserve_mul_o &&
+                !choose_offset_w &&
                 mul_selected_context_w == context_index &&
                 mul_operation_w[context_index] == 5'd13;
             assign ready_w[13] = valid_r && !issued_r[13] &&
@@ -609,6 +656,7 @@ module edrv32_gpu2_tile_geometry (
                 mul_a_w = {17'b0,inverse_w[mul_context_r]};
                 mul_b_w = term_w[mul_context_r];
             end
+            5'd18: begin mul_a_w = offset_a_r; mul_b_w = offset_b_r; end
             default: begin end
         endcase
     end

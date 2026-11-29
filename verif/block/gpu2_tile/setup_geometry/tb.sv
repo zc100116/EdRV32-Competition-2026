@@ -144,6 +144,13 @@ module tb;
     reg geo_header_clockwise_i = '0;
     reg context_release = '0;
     reg [3:0] context_release_id = '0;
+    reg geo_offset_valid_i = '0;
+    wire geo_offset_ready_o;
+    reg [3:0] geo_offset_context_i = '0;
+    reg [48:0] geo_offset_a_i = '0;
+    reg [32:0] geo_offset_b_i = '0;
+    wire geo_offset_result_valid_o;
+    wire [81:0] geo_offset_product_o;
     wire [9:0] geo_raster_ready_o;
     wire [9:0] geo_degenerate_o;
     wire [139:0] geo_tile_relative_o;
@@ -179,6 +186,13 @@ module tb;
         .release_valid_i(context_release),
         .release_context_i(context_release_id),
         .head_context_i(head_context_i),
+        .offset_valid_i(geo_offset_valid_i),
+        .offset_ready_o(geo_offset_ready_o),
+        .offset_context_i(geo_offset_context_i),
+        .offset_a_i(geo_offset_a_i),
+        .offset_b_i(geo_offset_b_i),
+        .offset_result_valid_o(geo_offset_result_valid_o),
+        .offset_product_o(geo_offset_product_o),
         .reserve_mul_o(reserve_mul_i),
         .geometry_mul_valid_o(geometry_mul_valid_i),
         .geometry_mul_context_o(geometry_mul_context_i),
