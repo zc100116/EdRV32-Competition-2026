@@ -12,17 +12,17 @@ module edrv32_gpu2_sfu (
     output reg req_ready_o,
     input wire [1:0] req_op_i,
     input wire [31:0] req_data_i,
-    input wire [4:0] req_tag_i,
+    input wire [14:0] req_tag_i,
 
     // Two independently backpressured completion ports; RF arbitration is external.
     output wire resp0_valid_o,
     input wire resp0_ready_i,
     output wire [31:0] resp0_data_o,
-    output wire [4:0] resp0_tag_o,
+    output wire [14:0] resp0_tag_o,
     output wire resp1_valid_o,
     input wire resp1_ready_i,
     output wire [31:0] resp1_data_o,
-    output wire [4:0] resp1_tag_o,
+    output wire [14:0] resp1_tag_o,
 
     // Setup owns the independent RCP seed read port; one-cycle enabled read.
     input wire setup_en_i,
@@ -38,11 +38,13 @@ module edrv32_gpu2_sfu (
     reg [86:0] valid_r;
     reg [4:0] id_r [0:86];
     reg [1:0] op_r [0:86];
-    reg [4:0] tag_r [0:4];
+    reg [14:0] caller_tag_r;
+    (* keep = "true", syn_preserve = 1 *) reg [9:0] caller_write_address_r;
+    (* keep = "true", syn_preserve = 1 *) reg [1:0] caller_write_r;
     // Same-edge roots separate eight field-bank writes from the two metadata copies.
     (* keep = "true", syn_preserve = 1 *) reg [1:0] front_commit_r;
-    (* keep = "true", syn_preserve = 1 *) reg [9:0] front_id_r;
-    (* keep = "true", syn_preserve = 1 *) reg [3:0] meta_write_r;
+    (* keep = "true", syn_preserve = 1 *) reg [14:0] front_id_r;
+    (* keep = "true", syn_preserve = 1 *) reg [1:0] meta_write_r;
     assign accept_w = req_valid_i && req_ready_o;
     assign response_pop_w = {resp1_valid_o && resp1_ready_i, resp0_valid_o && resp0_ready_i};
     assign outstanding_next_w = outstanding_r + {5'b0, accept_w}
@@ -55,7 +57,8 @@ module edrv32_gpu2_sfu (
             allocate_r <= 5'b0;
             valid_r <= 87'b0;
             front_commit_r <= 2'b0;
-            meta_write_r <= 4'b0;
+            meta_write_r <= 2'b0;
+            caller_write_r <= 2'b0;
         end else begin
             phase_r <= phase_r + 2'd1;
             outstanding_r <= outstanding_next_w;
@@ -63,13 +66,15 @@ module edrv32_gpu2_sfu (
             allocate_r <= allocate_r + {4'b0, accept_w};
             valid_r <= {valid_r[85:0], accept_w};
             front_commit_r <= {2{valid_r[3]}};
-            meta_write_r <= {4{valid_r[3]}};
+            meta_write_r <= {2{valid_r[3]}};
+            caller_write_r <= {2{accept_w}};
         end
     end
     always @(posedge clk_i) begin
         id_r[0] <= allocate_r;
         op_r[0] <= req_op_i;
-        tag_r[0] <= req_tag_i;
+        caller_tag_r <= req_tag_i;
+        caller_write_address_r <= {2{allocate_r}};
         id_r[1] <= id_r[0];
         op_r[1] <= op_r[0];
         id_r[2] <= id_r[1];
@@ -242,11 +247,7 @@ module edrv32_gpu2_sfu (
         op_r[85] <= op_r[84];
         id_r[86] <= id_r[85];
         op_r[86] <= op_r[85];
-        tag_r[1] <= tag_r[0];
-        tag_r[2] <= tag_r[1];
-        tag_r[3] <= tag_r[2];
-        tag_r[4] <= tag_r[3];
-        front_id_r <= {id_r[3], id_r[3]};
+        front_id_r <= {3{id_r[3]}};
     end
     wire [5:0] table_index_w;
     wire [31:0] front0_w;
@@ -312,12 +313,12 @@ module edrv32_gpu2_sfu (
     wire [31:0] front1_w;
     wire [31:0] front2_w;
     wire [2:0] front_class_w;
-    wire [20:0] front_meta_w;
+    wire [15:0] front_meta_w;
     assign front1_w = op_r[4] == 2'd2 ? second_seed_r : first_seed_r;
     assign front2_w = first_seed_r;
     assign front_class_w = unused_front_special_data_w[22] ? 3'd4
         : {1'b0, unused_front_special_data_w[30], unused_front_special_data_w[31]};
-    assign front_meta_w = {tag_r[4], front_class_w, front_special_w,
+    assign front_meta_w = {front_class_w, front_special_w,
         front_exp_fma_w, front_sign_w, front_scale_w};
     wire [1:0] unused_issue_valid_w;
     wire [9:0] unused_issue_id_w;
@@ -336,7 +337,7 @@ module edrv32_gpu2_sfu (
     wire [255:0] field_data_w;
     wire [223:0] result_raw_w;
     wire [13:0] result_forward_w;
-    wire [41:0] meta_data_w;
+    wire [31:0] meta_data_w;
     // Eleven-edge engines: distinct modulo-four phases and scratch write phases.
     // Prefetch offsets5/18/29/40/52/63/75/86 retain II4 for every opcode mix.
     wire [3:0] engine0_events_w;
@@ -553,25 +554,25 @@ module edrv32_gpu2_sfu (
             always @(posedge clk_i) begin
                 metadata_address_r <= metadata_ahead_w[engine*5 +: 5];
             end
-            wire [20:0] meta_read_w;
-            wire [20:0] metadata_peek_w;
+            wire [15:0] meta_read_w;
+            wire [15:0] metadata_peek_w;
             assign metadata_peek_w = front_commit_r[1]
                 && front_id_r[9:5] == prefetch_id_w[engine*5 +: 5]
                 ? front_meta_w : meta_read_w;
-            assign meta_read_w = meta_data_w[engine*21 +: 21];
+            assign meta_read_w = meta_data_w[engine*16 +: 16];
             edrv32_ram_gpu2_sfu_meta u_meta (
                 .clk_i(clk_i),
-                .wr_en_i(meta_write_r[engine*2 +: 2]),
-                .wr_addr_i(front_id_r[9:5]),
+                .wr_en_i(meta_write_r[engine]),
+                .wr_addr_i(front_id_r[(engine+1)*5 +: 5]),
                 .wr_data_i(front_meta_w),
                 .rd_addr_i(metadata_address_r),
-                .rd_data_o(meta_data_w[engine*21 +: 21])
+                .rd_data_o(meta_data_w[engine*16 +: 16])
             );
             reg issue_valid_r;
             reg [4:0] issue_id_r;
             reg [1:0] issue_op_r;
             reg [2:0] issue_slot_r;
-            reg [19:0] issue_meta_r;
+            reg [14:0] issue_meta_r;
             always @(posedge clk_i or negedge rst_n_i) begin
                 if (!rst_n_i) issue_valid_r <= 1'b0;
                 else issue_valid_r <= prefetch_valid_w[engine];
@@ -580,7 +581,7 @@ module edrv32_gpu2_sfu (
                 issue_id_r <= prefetch_id_w[engine*5 +: 5];
                 issue_op_r <= prefetch_op_w[engine*2 +: 2];
                 issue_slot_r <= prefetch_slot_w[engine*3 +: 3];
-                issue_meta_r <= {metadata_peek_w[20:12], metadata_peek_w[10:0]};
+                issue_meta_r <= {metadata_peek_w[15:12], metadata_peek_w[10:0]};
             end
             assign unused_issue_valid_w[engine] = issue_valid_r;
             assign unused_issue_id_w[engine*5 +: 5] = issue_id_r;
@@ -975,7 +976,7 @@ module edrv32_gpu2_sfu (
             reg [54:0] complete_id_r;
             reg [32:0] complete_slot_r;
             reg [21:0] complete_op_r;
-            reg [219:0] complete_meta_r;
+            reg [164:0] complete_meta_r;
             always @(posedge clk_i or negedge rst_n_i) begin
                 if (!rst_n_i) complete_valid_r <= 11'b0;
                 else complete_valid_r <= {complete_valid_r[9:0], issue_valid_r};
@@ -984,7 +985,7 @@ module edrv32_gpu2_sfu (
                 complete_id_r <= {complete_id_r[49:0], issue_id_r};
                 complete_slot_r <= {complete_slot_r[29:0], issue_slot_r};
                 complete_op_r <= {complete_op_r[19:0], issue_op_r};
-                complete_meta_r <= {complete_meta_r[199:0],
+                complete_meta_r <= {complete_meta_r[149:0],
                     issue_meta_r};
             end
             assign complete_valid_w[engine] = complete_valid_r[10];
@@ -995,11 +996,11 @@ module edrv32_gpu2_sfu (
             assign ahead_valid_w[engine] = complete_valid_r[9];
             assign ahead_id_w[engine*5 +: 5] = complete_id_r[49:45];
             assign ahead_slot_w[engine*3 +: 3] = complete_slot_r[29:27];
-            wire [19:0] return_meta_w;
+            wire [14:0] return_meta_w;
             wire [2:0] return_class_w;
             wire [31:0] special_data_w;
             wire terminal_w;
-            assign return_meta_w = complete_meta_r[219:200];
+            assign return_meta_w = complete_meta_r[164:150];
             assign return_class_w = return_meta_w[14:12];
             assign special_data_w = return_class_w[2] ? 32'h7fc00000
                 : {return_class_w[0], return_class_w[1] ? 8'hff : 8'b0, 23'b0};
@@ -1020,17 +1021,45 @@ module edrv32_gpu2_sfu (
             );
             reg [1:0] scale_valid_r;
             (* keep = "true", syn_preserve = 1 *) reg [2:0] queue_write_r;
-            reg [9:0] scale_tag_r;
+            // The full caller tag stays in RAM until the original scale edge.
+            // Its address is captured beside complete_id, before the async read.
+            reg [29:0] scale_tag_r;
+            (* keep = "true", syn_preserve = 1 *) reg [4:0] caller_read_address_r;
+            wire [15:0] caller_read_data_w;
+            wire unused_caller_padding_w;
+            assign unused_caller_padding_w = caller_read_data_w[15];
+            edrv32_ram_gpu2_sfu_word16 u_caller_tag (
+                .clk_i(clk_i),
+                .wr_en_i(caller_write_r[engine]),
+                .wr_addr_i(caller_write_address_r[engine*5 +: 5]),
+                .wr_data_i({1'b0, caller_tag_r}),
+                .rd_addr_i(caller_read_address_r),
+                .rd_data_o(caller_read_data_w)
+            );
             reg [5:0] count_r;
             reg [4:0] wr_r;
             reg [4:0] rd_r;
             wire pop_w;
             wire push_w;
-            wire [36:0] queue_w;
+            wire [46:0] queue_w;
+            reg [46:0] queue_head_r;
+            wire [46:0] queue_push_w;
+            wire [5:0] count_next_w;
+            wire [4:0] wr_next_w;
+            wire [4:0] rd_next_w;
+            wire [4:0] prefetch_next_w;
+            (* keep = "true", syn_preserve = 1 *) reg [14:0] queue_wr_address_r;
+            (* keep = "true", syn_preserve = 1 *) reg [14:0] queue_rd_address_r;
+            (* keep = "true", syn_preserve = 1 *) reg [2:0] queue_single_r;
             wire queue_valid_w;
             assign queue_valid_w = count_r != 0;
             assign pop_w = response_pop_w[engine];
             assign push_w = scale_valid_r[1];
+            assign queue_push_w = {scale_tag_r[29:15], scaled_w};
+            assign count_next_w = count_r + {5'b0, push_w} - {5'b0, pop_w};
+            assign wr_next_w = wr_r + {4'b0, push_w};
+            assign rd_next_w = rd_r + {4'b0, pop_w};
+            assign prefetch_next_w = rd_next_w + 5'd1;
             always @(posedge clk_i or negedge rst_n_i) begin
                 if (!rst_n_i) begin
                     scale_valid_r <= 2'b0;
@@ -1038,33 +1067,48 @@ module edrv32_gpu2_sfu (
                     count_r <= 6'b0;
                     wr_r <= 5'b0;
                     rd_r <= 5'b0;
+                    queue_wr_address_r <= 15'b0;
+                    queue_rd_address_r <= {3{5'd1}};
+                    queue_single_r <= 3'b111;
                 end else begin
                     scale_valid_r <= {scale_valid_r[0], terminal_w};
                     queue_write_r <= {3{scale_valid_r[0]}};
-                    count_r <= count_r + {5'b0, push_w} - {5'b0, pop_w};
-                    wr_r <= wr_r + {4'b0, push_w};
-                    rd_r <= rd_r + {4'b0, pop_w};
+                    count_r <= count_next_w;
+                    wr_r <= wr_next_w;
+                    rd_r <= rd_next_w;
+                    queue_wr_address_r <= {3{wr_next_w}};
+                    queue_rd_address_r <= {3{prefetch_next_w}};
+                    queue_single_r <= {3{count_next_w <= 6'd1}};
                 end
             end
             always @(posedge clk_i) begin
-                scale_tag_r <= {scale_tag_r[4:0], return_meta_w[19:15]};
+                caller_read_address_r <= complete_id_r[49:45];
+                scale_tag_r <= {scale_tag_r[14:0], caller_read_data_w[14:0]};
+                if (!queue_valid_w || response_pop_w[engine]) begin
+                    queue_head_r[15:0] <= queue_single_r[0]
+                        ? queue_push_w[15:0] : queue_w[15:0];
+                    queue_head_r[31:16] <= queue_single_r[1]
+                        ? queue_push_w[31:16] : queue_w[31:16];
+                    queue_head_r[46:32] <= queue_single_r[2]
+                        ? queue_push_w[46:32] : queue_w[46:32];
+                end
             end
             edrv32_ram_gpu2_sfu_queue u_queue (
                 .clk_i(clk_i),
                 .wr_en_i(queue_write_r),
-                .wr_addr_i(wr_r),
-                .wr_data_i({scale_tag_r[9:5], scaled_w}),
-                .rd_addr_i(rd_r),
+                .wr_addr_i(queue_wr_address_r),
+                .wr_data_i(queue_push_w),
+                .rd_addr_i(queue_rd_address_r),
                 .rd_data_o(queue_w)
             );
             if (engine == 0) begin : g_resp0
                 assign resp0_valid_o = queue_valid_w;
-                assign resp0_data_o = queue_w[31:0];
-                assign resp0_tag_o = queue_w[36:32];
+                assign resp0_data_o = queue_head_r[31:0];
+                assign resp0_tag_o = queue_head_r[46:32];
             end else begin : g_resp1
                 assign resp1_valid_o = queue_valid_w;
-                assign resp1_data_o = queue_w[31:0];
-                assign resp1_tag_o = queue_w[36:32];
+                assign resp1_data_o = queue_head_r[31:0];
+                assign resp1_tag_o = queue_head_r[46:32];
             end
         end
     endgenerate

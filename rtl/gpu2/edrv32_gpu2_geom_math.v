@@ -85,14 +85,9 @@ module edrv32_gpu2_geom_math (
     wire sfu1_valid_w;
     wire [31:0] sfu0_data_w;
     wire [31:0] sfu1_data_w;
-    wire [4:0] sfu0_id_w;
-    wire [4:0] sfu1_id_w;
+    wire [14:0] sfu0_tag_w;
+    wire [14:0] sfu1_tag_w;
     wire [31:0] unused_seed_w;
-    reg [4:0] sfu_allocate_r;
-    always @(posedge clk_i or negedge rst_n_i) begin
-        if (!rst_n_i) sfu_allocate_r <= 5'b0;
-        else if (accept_w && is_sfu_w) sfu_allocate_r <= sfu_allocate_r + 5'd1;
-    end
     edrv32_gpu2_sfu u_sfu (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
@@ -100,38 +95,18 @@ module edrv32_gpu2_geom_math (
         .req_ready_o(sfu_ready_w),
         .req_op_i(sfu_op_i),
         .req_data_i(sfu_data_i),
-        .req_tag_i(sfu_allocate_r),
+        .req_tag_i({req_owner_i, req_tag_i}),
         .resp0_valid_o(sfu0_valid_w),
         .resp0_ready_i(1'b1),
         .resp0_data_o(sfu0_data_w),
-        .resp0_tag_o(sfu0_id_w),
+        .resp0_tag_o(sfu0_tag_w),
         .resp1_valid_o(sfu1_valid_w),
         .resp1_ready_i(1'b1),
         .resp1_data_o(sfu1_data_w),
-        .resp1_tag_o(sfu1_id_w),
+        .resp1_tag_o(sfu1_tag_w),
         .setup_en_i(1'b0),
         .setup_index_i(6'b0),
         .setup_seed_o(unused_seed_w)
-    );
-    wire [15:0] sfu0_tag_w;
-    wire [15:0] sfu1_tag_w;
-    wire unused_tag_padding_w;
-    assign unused_tag_padding_w = ^{sfu0_tag_w[15], sfu1_tag_w[15]};
-    edrv32_ram_gpu2_sfu_word16 u_sfu_tag0 (
-        .clk_i(clk_i),
-        .wr_en_i(accept_w && is_sfu_w),
-        .wr_addr_i(sfu_allocate_r),
-        .wr_data_i({1'b0, req_owner_i, req_tag_i}),
-        .rd_addr_i(sfu0_id_w),
-        .rd_data_o(sfu0_tag_w)
-    );
-    edrv32_ram_gpu2_sfu_word16 u_sfu_tag1 (
-        .clk_i(clk_i),
-        .wr_en_i(accept_w && is_sfu_w),
-        .wr_addr_i(sfu_allocate_r),
-        .wr_data_i({1'b0, req_owner_i, req_tag_i}),
-        .rd_addr_i(sfu1_id_w),
-        .rd_data_o(sfu1_tag_w)
     );
     reg [2:0] short_valid_r;
     wire [127:0] short_data_w;

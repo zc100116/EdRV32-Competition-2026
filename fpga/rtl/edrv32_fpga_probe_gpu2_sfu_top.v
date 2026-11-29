@@ -14,8 +14,8 @@ module edrv32_fpga_probe_gpu2_sfu_top (
     wire valid1_w;
     wire [31:0] data0_w;
     wire [31:0] data1_w;
-    wire [4:0] tag0_w;
-    wire [4:0] tag1_w;
+    wire [14:0] tag0_w;
+    wire [14:0] tag1_w;
     wire [31:0] setup_seed_w;
     // LFSRs are stimulus control state; arithmetic/data registers are not reset.
     always @(posedge clk_i or negedge rst_n_i) begin
@@ -36,7 +36,7 @@ module edrv32_fpga_probe_gpu2_sfu_top (
         .req_ready_o(unused_req_ready_w),
         .req_op_i(control_lfsr_r[2:1]),
         .req_data_i(request_lfsr_r),
-        .req_tag_i(control_lfsr_r[7:3]),
+        .req_tag_i(control_lfsr_r[31:17]),
         .resp0_valid_o(valid0_w),
         .resp0_ready_i(control_lfsr_r[8]),
         .resp0_data_o(data0_w),
@@ -50,7 +50,7 @@ module edrv32_fpga_probe_gpu2_sfu_top (
         .setup_seed_o(setup_seed_w)
     );
     always @(posedge clk_i) begin
-        fold_o <= setup_seed_w ^ {22'b0, tag0_w, tag1_w}
+        fold_o <= setup_seed_w ^ {2'b0, tag0_w, tag1_w}
             ^ (valid0_w && control_lfsr_r[8] ? data0_w : 32'b0)
             ^ (valid1_w && control_lfsr_r[9] ? data1_w : 32'b0);
     end

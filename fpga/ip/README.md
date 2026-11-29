@@ -209,8 +209,8 @@ GPU v2 setup/存储探针（G-P03/G-P04，220 MHz；APM 直接例化 GTP_APM_E2�
 
 | ip_rom_gpu2_sfu | [创建说明](ip_rom_gpu2_sfu.md) | SFU/setup共享1024×32 TDP种子ROM，1DRM |
 | ip_ram_gpu2_sfu_scratch | [创建说明](ip_ram_gpu2_sfu_scratch.md) | GP-A2原14DRM对照；当前SFU改用下面的LUTRAM复合包装 |
-| ip_lutram_gpu2_sfu_word16 | [创建说明](ip_lutram_gpu2_sfu_word16.md) | SFU metadata/返回队列16位区域，6份32×16 |
-| ip_lutram_gpu2_sfu_word5 | [创建说明](ip_lutram_gpu2_sfu_word5.md) | SFU metadata/返回tag区域，4份32×5 |
+| ip_lutram_gpu2_sfu_word16 | [创建说明](ip_lutram_gpu2_sfu_word16.md) | SFU flags/caller-tag/返回队列10份32×16，scratch另28份 |
+| ip_lutram_gpu2_sfu_word5 | [创建说明](ip_lutram_gpu2_sfu_word5.md) | 旧32×5区域；当前G/SFU不再例化，IP几何未改 |
 | Geometry RF32 composite | [创建说明](ip_ram_gpu2_geom_rf32.md) | 12个既有1024×36 SDP，RF/常量同端口，保持原读边沿 |
 | Geometry SFU32 composite | [创建说明](ip_lutram_gpu2_geom_sfu32.md) | 14×32×32 scratch，28个既有LUTRAM及同步读，替代14DRM |
 
