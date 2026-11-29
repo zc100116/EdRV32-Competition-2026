@@ -50,10 +50,18 @@ module edrv32_gpu2_tile_interpolate (
             reg [47:0] gy_r;
             reg [49:0] next_top_r;
             reg [9:0] exponent_r;
-            wire [61:0] next_row_w;
+            wire row_end_w;
+            wire [61:0] advance_a_w;
+            wire [61:0] advance_b_w;
+            wire [61:0] advanced_w;
             wire [61:0] lane1_w;
             wire [123:0] values_w;
-            assign next_row_w = row_r + {{13{gy_r[47]}},gy_r,1'b0};
+            assign row_end_w = pair_y_i[0] && pair_x_i == 6'd62;
+            assign advance_a_w = row_end_w ? row_r : current_r;
+            assign advance_b_w = !pair_y_i[0] ? {{14{gy_r[47]}},gy_r} :
+                row_end_w ? {{13{gy_r[47]}},gy_r,1'b0} :
+                {{12{next_top_r[49]}},next_top_r};
+            assign advanced_w = advance_a_w + advance_b_w;
             assign lane1_w = current_r + {{14{gx_r[47]}},gx_r};
             assign values_w = {lane1_w,current_r};
             always @(posedge clk_i) begin
@@ -66,11 +74,8 @@ module edrv32_gpu2_tile_interpolate (
                     next_top_r <= {load_gx_i[47],load_gx_i,1'b0} -
                         {{2{load_gy_i[47]}},load_gy_i};
                 end else if (advance_i) begin
-                    if (!pair_y_i[0]) current_r <= current_r + {{14{gy_r[47]}},gy_r};
-                    else if (pair_x_i == 6'd62) begin
-                        current_r <= next_row_w;
-                        row_r <= next_row_w;
-                    end else current_r <= current_r + {{12{next_top_r[49]}},next_top_r};
+                    current_r <= advanced_w;
+                    if (row_end_w) row_r <= advanced_w;
                 end
             end
             if (attribute == 0) begin : g_depth
