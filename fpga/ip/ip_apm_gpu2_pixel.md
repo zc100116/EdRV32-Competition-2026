@@ -30,7 +30,7 @@ SIM_MODE 行为模型同样为三沿有符号完整积；不把 APM 内部寄存
 | env/COMBINE | 4 | 8 | 9 沿 |
 | fog RGB | 3 | 6 | 与 coverage 合计 5 沿 |
 | coverage alpha | 1 | 2 | 同上 |
-| BlendFunc | 8 | 16 | 8 沿 |
+| BlendFunc | 8 | 16 | 9 沿（卡 116 后因子选择提前寄存） |
 | tests、stencil、logic | 0 | 0 | 组合 |
 | 合计 | 16 | 32 | 各路径 II1 |
 

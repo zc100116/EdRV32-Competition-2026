@@ -1,7 +1,7 @@
 // File: edrv32_gpu2_pix_blend.v
 // Spec: gpu-v2-spec 2.9 steps 6-7, target formats in 2.2.
 // Description: Eight products/lane, exact two-product blend and direct target rounding.
-//              Eight sampling edges, II1; RGB565 destination alpha is always 255.
+//              Nine sampling edges, II1; registered factor selection drives APM X/Y.
 // Clock domain: clk_gpu.
 module edrv32_gpu2_pix_blend (
     // Clock and validity; all arithmetic data registers are unreset.
@@ -24,8 +24,8 @@ module edrv32_gpu2_pix_blend (
     wire [3:0] destination_factor_w;
     wire [7:0] result_w [0:3];
     wire [31:0] result_wide_w;
-    reg [7:0] valid_r;
-    reg [7:0] rgba8_r;
+    reg [8:0] valid_r;
+    reg [8:0] rgba8_r;
     genvar c;
 
     function [7:0] factor;
@@ -62,20 +62,24 @@ module edrv32_gpu2_pix_blend (
     assign source_factor_w = enable_i ? source_factor_i : 4'd1;
     assign destination_factor_w = enable_i ? destination_factor_i : 4'd0;
     assign result_wide_w = {result_w[3], result_w[2], result_w[1], result_w[0]};
-    assign color_o = rgba8_r[7] ? result_wide_w :
+    assign color_o = rgba8_r[8] ? result_wide_w :
                     {16'b0, result_wide_w[4:0], result_wide_w[13:8], result_wide_w[20:16]};
-    assign valid_o = valid_r[7];
+    assign valid_o = valid_r[8];
     always @(posedge clk_i or negedge rst_n_i) begin
-        if (!rst_n_i) valid_r <= 8'b0;
-        else valid_r <= {valid_r[6:0], valid_i};
+        if (!rst_n_i) valid_r <= 9'b0;
+        else valid_r <= {valid_r[7:0], valid_i};
     end
-    always @(posedge clk_i) rgba8_r <= {rgba8_r[6:0], rgba8_i};
+    always @(posedge clk_i) rgba8_r <= {rgba8_r[7:0], rgba8_i};
 
     generate
         // Four channels, two full products/channel; no independently rounded terms.
         for (c = 0; c < 4; c = c + 1) begin : g_channel
             wire [7:0] source_factor_byte_w;
             wire [7:0] destination_factor_byte_w;
+            reg [7:0] source_r;
+            reg [7:0] destination_r;
+            reg [7:0] source_factor_r;
+            reg [7:0] destination_factor_r;
             wire [47:0] unused_source_product_w;
             wire [47:0] unused_destination_product_w;
             wire [47:0] unused_source_cascade_w;
@@ -102,8 +106,8 @@ module edrv32_gpu2_pix_blend (
             edrv32_apm_gpu2_setup_head u_source_product (
                 .clk_i(clk_i),
                 .enable_i(1'b1),
-                .x_i({17'b0, source_i[c*8 +: 8]}),
-                .y_i({10'b0, source_factor_byte_w}),
+                .x_i({17'b0, source_r}),
+                .y_i({10'b0, source_factor_r}),
                 .unused_cpi_i(48'b0),
                 .cpo_o(unused_source_cascade_w),
                 .p_o(unused_source_product_w)
@@ -111,8 +115,8 @@ module edrv32_gpu2_pix_blend (
             edrv32_apm_gpu2_setup_head u_destination_product (
                 .clk_i(clk_i),
                 .enable_i(1'b1),
-                .x_i({17'b0, destination_w[c*8 +: 8]}),
-                .y_i({10'b0, destination_factor_byte_w}),
+                .x_i({17'b0, destination_r}),
+                .y_i({10'b0, destination_factor_r}),
                 .unused_cpi_i(48'b0),
                 .cpo_o(unused_destination_cascade_w),
                 .p_o(unused_destination_product_w)
@@ -128,6 +132,11 @@ module edrv32_gpu2_pix_blend (
             assign unused_rgba_quotient_w = rgba_temp_r + {9'b0, rgba_temp_r[15:8]};
             assign result_w[c] = result_r;
             always @(posedge clk_i) begin
+                // PDS card 116: cut factor/format selection before native X/Y FFs.
+                source_r <= source_i[c*8 +: 8];
+                destination_r <= destination_w[c*8 +: 8];
+                source_factor_r <= source_factor_byte_w;
+                destination_factor_r <= destination_factor_byte_w;
                 sum_r <= sum_w >= 17'd65025 ? 16'd65025 : sum_w[15:0];
                 if (c == 1)
                     numerator_r <= ({6'b0, sum_r} << 6) - {6'b0, sum_r} + 22'd32512;
@@ -138,7 +147,7 @@ module edrv32_gpu2_pix_blend (
                 rgba_temp_r <= {1'b0, sum_r} + 17'd128;
                 rgba0_r <= unused_rgba_quotient_w[15:8];
                 rgba1_r <= rgba0_r;
-                result_r <= rgba8_r[6] ? rgba1_r : unused_final_quotient_w[15:8];
+                result_r <= rgba8_r[7] ? rgba1_r : unused_final_quotient_w[15:8];
             end
         end
     endgenerate
