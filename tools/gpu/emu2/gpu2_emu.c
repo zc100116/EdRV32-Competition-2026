@@ -334,8 +334,12 @@ static Vertex execute(struct gpu2_emu *g, uint32_t index)
             case 2: value[c] = add32(a, b); break;
             case 3: value[c] = mul32(a, b); break;
             case 4: value[c] = fma32(a, b, args[2][c]); break;
-            case 5: value[c] = ka < kb ? a : b; break;
-            case 6: value[c] = ka > kb ? a : b; break;
+            case 5: value[c] = ka < kb ? a : b;
+                if (is_nan(value[c])) value[c] = 0x7fc00000;
+                break;
+            case 6: value[c] = ka > kb ? a : b;
+                if (is_nan(value[c])) value[c] = 0x7fc00000;
+                break;
             case 7: value[c] = a >> 31 ? args[2][c] : b; break;
             default: fprintf(stderr, "gpu2 undefined vertex opcode %d\n", op); abort();
             }
