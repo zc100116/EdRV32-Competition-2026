@@ -1,14 +1,18 @@
 # File: flow_probe_gpu2.tcl
 # Spec: gpu-v2-spec 7; docs/design/2026-11-29-gpu-v2-unit-interfaces.md 7 (bundle PDS probes).
-# Description: Run a GPU v2 probe without generated IP through P&R, no bitstream.
+# Description: Run a GPU v2 probe (optionally with generated IP) through P&R, no bitstream.
 # Clock domain: host Tcl; the probe FDC sets its own clock constraint.
 #
 # Set these Tcl variables in a Windows-local driver, then source this script:
 #   set edrv32_probe_top edrv32_fpga_probe_gpu2_pixel_top
 #   set edrv32_project_dir {G:/orca/EdRV32-FPGA/gpu2_pixel}
+#   set edrv32_ips {ip_ram_gpu2_queue ip_ram_gpu2_tile18 ip_lutram_gpu2_pixel32}
 #   source {G:/orca/EdRV32-Competition-2026/fpga/scripts/flow_probe_gpu2.tcl}
 # Commands and options are the same as flow_probe_cpu2_core.tcl (card 115),
-# which records their manual and pds_shell help sources.
+# which records their manual and pds_shell help sources. edrv32_ips lists the
+# IPs of the probe ({} when none); as in a GUI-managed project each one is
+# <project>/ipcore/<name>/<name>.idf and ip_generate.exe (PDS bin on PATH)
+# writes into that directory.
 
 set edrv32_project_dir [file normalize $edrv32_project_dir]
 file mkdir $edrv32_project_dir
@@ -26,6 +30,15 @@ proc edrv32_stage {name commands} {
 
 edrv32_stage project {
     set_arch -family Logos2 -device PG2L200H -speedgrade -6 -package FBB676
+}
+edrv32_stage ip_generate {
+    foreach ip $edrv32_ips {
+        set idf [file join $edrv32_project_dir ipcore $ip ${ip}.idf]
+        edrv32_stage ip:$ip {
+            puts [exec ip_generate.exe -i $idf]
+            add_design $idf
+        }
+    }
 }
 edrv32_stage compile {
     source [file join $edrv32_repo fpga scripts [string map {edrv32_fpga_ import_} $edrv32_probe_top].tcl]

@@ -422,17 +422,19 @@ module edrv32_cpu2_dcache #(
         pipe_slot_r == head_r && pipe_resolved_w;
     assign dc_resp_valid_o = valid_r[head_r] && !canceled_r[head_r] &&
         (resolved_r[head_r] || response_pipe_w) &&
-        (maint_state_r == M_IDLE || (response_pipe_w ? pipe_device_r || pipe_error_r :
-        result_device_r[head_r] || result_error_r[head_r]));
+        (maint_state_r == M_IDLE || (resolved_r[head_r] ?
+        result_device_r[head_r] || result_error_r[head_r] : pipe_device_r || pipe_error_r));
     assign dc_resp_tag_o = tag_r[head_r];
     assign dc_resp_beat_o = beat_r[head_r];
-    assign dc_resp_way_hit_o = response_pipe_w ?
-        (pipe_device_r || pipe_error_r ? 2'b01 : hit_w) : result_hit_r[head_r];
-    assign dc_resp_way0_data_o = response_pipe_w ? response0_w : result0_r[head_r];
-    assign dc_resp_way1_data_o = response_pipe_w ? response1_w : result1_r[head_r];
-    assign dc_resp_error_o = dc_resp_valid_o &&
-        (response_pipe_w ? pipe_error_r : result_error_r[head_r]);
-    assign dc_resp_device_o = response_pipe_w ? pipe_device_r : result_device_r[head_r];
+    // A valid response is either the saved head or its current pipe lookup.
+    // Select payloads from the registered resolution state, independently of
+    // the current hit/response-valid reduction; invalid payloads are unused.
+    assign dc_resp_way_hit_o = resolved_r[head_r] ? result_hit_r[head_r] :
+        (pipe_device_r || pipe_error_r ? 2'b01 : hit_w);
+    assign dc_resp_way0_data_o = resolved_r[head_r] ? result0_r[head_r] : response0_w;
+    assign dc_resp_way1_data_o = resolved_r[head_r] ? result1_r[head_r] : response1_w;
+    assign dc_resp_error_o = resolved_r[head_r] ? result_error_r[head_r] : pipe_error_r;
+    assign dc_resp_device_o = resolved_r[head_r] ? result_device_r[head_r] : pipe_device_r;
     assign raw0_w = pipe_addr_r[2] ? data0_w[63:32] : data0_w[31:0];
     assign raw1_w = pipe_addr_r[2] ? data1_w[63:32] : data1_w[31:0];
     assign merge_w = pipe_buffer_valid_r && pipe_buffer_addr_r[31:2] == pipe_addr_r[31:2];

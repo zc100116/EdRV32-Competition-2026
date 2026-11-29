@@ -349,6 +349,20 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
                 instruction,a,b,late,expected,pipeline0_complete_data_o);
         idle(); tick();
     endtask
+    task memory_address(input [31:0] instruction, input [31:0] base,
+        input [31:0] offset, input [31:0] expected);
+        @(negedge clk_i); execute0_valid_i=0; id0_valid_i=1; id0_slot_i=0;
+        id0_source1_data_i=B'(base); id0_source2_data_i=B'(32'hdeadbeef);tick();
+        @(negedge clk_i); id0_valid_i=0; execute0_valid_i=1;
+        execute0_class_i=3; execute0_instr_i=instruction; execute0_imm_i=offset;
+        execute0_load_i=!instruction[5]; execute0_store_i=instruction[5];
+        execute0_late_i=0; execute0_early_i=0;
+        execute0_source1_select_i=1; execute0_source2_select_i=1;#1;
+        if(ex0_addr_o!==expected) $fatal(1,"LSU address expected=%h actual=%h",expected,ex0_addr_o);
+        tick();idle();tick();
+        @(negedge clk_i); execute0_class_i=0; execute0_load_i=0; execute0_store_i=0;
+        execute0_imm_i=0;
+    endtask
     initial begin
         rst_n_i='0;
         age_head_i='0;
@@ -428,6 +442,9 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         execute1_source1_mem_select_i=1; execute1_source2_mem_select_i=1;
         repeat (2) tick();
         @(negedge clk_i); rst_n_i=1;
+        memory_address(32'h00002003,32'h10000020,32'hfffffff0,32'h10000010);
+        memory_address(32'h00002023,32'h10000000,32'd20,32'h10000014);
+        memory_address(32'h00004003,32'hfffffff0,32'd32,32'h00000010);
         // Distinct head values check the slot mux at the existing operand register.
         for (int lane=0;lane<ISSUE_WIDTH;lane++) begin
             for (int location=0;location<ISSUE_WIDTH;location++) begin

@@ -431,7 +431,8 @@ module edrv32_cpu2_alu #(
                     (ex_control_r[15] ? ex_less_unsigned_w : ex_less_signed_w)};
             assign ex0_compare_o = {ex_less_unsigned_w,
                 ex_less_signed_w, !(|(ex_src1_r ^ ex_src2_r))};
-            assign ex0_addr_o = ex_result_w;
+            // The LSU consumes this port only for load/store address addition.
+            assign ex0_addr_o = ex_sum_w[31:0];
             reg mem_valid_r;
             reg [T-1:0] mem_tag_r;
             reg [2:0] mem_class_r;
@@ -985,7 +986,7 @@ module edrv32_cpu2_alu #(
                     (ex_control_r[15] ? ex_less_unsigned_w : ex_less_signed_w)};
             assign ex1_compare_o = {ex_less_unsigned_w,
                 ex_less_signed_w, !(|(ex_src1_r ^ ex_src2_r))};
-            assign ex1_addr_o = ex_result_w;
+            assign ex1_addr_o = ex_sum_w[31:0];
             reg mem_valid_r;
             reg [T-1:0] mem_tag_r;
             reg [2:0] mem_class_r;

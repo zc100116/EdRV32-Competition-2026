@@ -1,4 +1,23 @@
-# 卡 116：GPU v2 两 lane 像素算术时序/资源探针（Windows worker 命令行后台运行）
+# 卡 116 第二轮：GPU v2 完整像素通路探针（片元输入 → 像素算术 → tile 缓冲读改写）
+
+第一轮（结果分支 `win/20261129-116-gpu2-pixel-probe` 7d5472d34）只测了两 lane 像素算术：LUT 4329、FF 3559、APM 32、DRM 0、WNS −0.707 ns。本轮按下面各项替换第一轮的对应内容；没有提到的节（环境、第 6 节产物格式、提取脚本、通过判据）照旧。
+
+| 项 | 第二轮内容 |
+|---|---|
+| 代码 | 本轮任务卡提交（`git log -1 --format=%H origin/zc100116/gpu-dev -- tasks/win/20261129-116-gpu2-pixel-probe`）；被测 RTL 为 3679ca1bb（核心 9ae7acc4b、探针 778724c47、tile/RMW d8210e462）。在同一结果分支上继续提交，第一轮的 result.md 和 artifacts 移到 `round1/` 子目录保留 |
+| 顶层/约束/导入/文件列表 | 名字同第一轮；顶层已扩成 `u_path`（`u_color`、`u_rmw`、`u_buffer`）完整链，约束仍是 4.545 ns |
+| IP | 3 种，按 `fpga/ip/<名>.md` 创建：`ip_ram_gpu2_queue`（已有说明，卡 112 生成过）、`ip_ram_gpu2_tile18`（新）、`ip_lutram_gpu2_pixel32`（新）。照卡 115 的做法无界面写 `.idf`，放在 `G:\orca\EdRV32-FPGA\gpu2_pixel\ipcore\<名>\<名>.idf`，用 `ip_generate.exe -i` 生成；生成后逐个核对模块名、端口名、位宽、深度、读延迟与说明一致，不一致就停下 ask。APM 仍用器件原语 GTP_APM_E2，不生成 |
+| 驱动 | `run_pixel.tcl` 在第一轮基础上加一行 `set edrv32_ips {ip_ram_gpu2_queue ip_ram_gpu2_tile18 ip_lutram_gpu2_pixel32}`，流程脚本已支持 `ip_generate` 阶段 |
+| resource_hier.txt | 按 `u_path.u_color` / `u_path.u_rmw` / `u_path.u_buffer` 分层，`u_color` 下再分两 lane 的各个算术单元；单列顶层激励/观察逻辑（LFSR、epoch、初始化/读回、fold）；DRM、APM、分布式 RAM 按实例列出 |
+| result.md | 第 8 节模板加两行：IP 创建方式和核对结果；与第一轮的总量对比 |
+
+预期（Yosys/RTL 估算，仅供核对，不作判据）：默认 16/16 格式下 tile 缓冲 5 DRM；APM 上限 32（窄目标时 blend alpha 乘积可能被剪掉，以 PDS 实测为准）。
+
+---
+
+# 第一轮任务卡（保留供参照）
+
+## 卡 116：GPU v2 两 lane 像素算术时序/资源探针（Windows worker 命令行后台运行）
 
 ## 1. 目标
 

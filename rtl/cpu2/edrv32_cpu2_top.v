@@ -144,6 +144,8 @@ module edrv32_cpu2_top #(
     wire ic_req_ready_w;
     wire [32-1:0] ic_req_addr_w;
     wire ic_resp_valid_w;
+    wire ic_resp_lookup_valid_w;
+    wire ic_resp_lookup_miss_w;
     wire ic_resp_ready_w;
     wire ic_cancel_w;
     wire f2_redirect_valid_w;
@@ -835,6 +837,8 @@ module edrv32_cpu2_top #(
         .ic_req_ready_i(ic_req_ready_w),
         .ic_req_addr_o(ic_req_addr_w),
         .ic_resp_valid_i(ic_resp_valid_w),
+        .ic_resp_lookup_valid_i(ic_resp_lookup_valid_w),
+        .ic_resp_lookup_miss_i(ic_resp_lookup_miss_w),
         .ic_resp_ready_o(ic_resp_ready_w),
         .ic_cancel_o(ic_cancel_w),
         .f2_redirect_valid_o(f2_redirect_valid_w),
@@ -1805,6 +1809,8 @@ module edrv32_cpu2_top #(
         .ic_req_ready_o(ic_req_ready_w),
         .ic_req_addr_i(ic_req_addr_w),
         .ic_resp_valid_o(ic_resp_valid_w),
+        .ic_resp_lookup_valid_o(ic_resp_lookup_valid_w),
+        .ic_resp_lookup_miss_o(ic_resp_lookup_miss_w),
         .ic_resp_ready_i(ic_resp_ready_w),
         .ic_resp_bank0_way0_instr_o(ic_resp_bank0_way0_instr_w),
         .ic_resp_bank0_way0_control_o(ic_resp_bank0_way0_control_w),

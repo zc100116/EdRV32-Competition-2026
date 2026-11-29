@@ -8,13 +8,20 @@ module edrv32_gpu2_setup_normalize (
     input wire clk_i,
     input wire rst_n_i,
     input wire valid_i,
+    input wire passthrough_i,
 
     // Full intermediate and physical exponent.
     input wire [81:0] mantissa_i,
     input wire [9:0] exponent_i,
     output wire valid_o,
     output wire [47:0] mantissa_o,
-    output wire [9:0] exponent_o
+    output wire [9:0] exponent_o,
+
+    // G2-08 A: capture these at the fourth edge directly into scratch.
+    // The original registered outputs remain available to the timing probe.
+    output wire write_valid_o,
+    output wire [47:0] write_mantissa_o,
+    output wire [9:0] write_exponent_o
 );
     reg [3:0] valid_r;
     always @(posedge clk_i or negedge rst_n_i) begin
@@ -27,10 +34,12 @@ module edrv32_gpu2_setup_normalize (
     reg [81:0] s1_magnitude_r;
     reg [9:0] s1_exponent_r;
     reg s1_sign_r;
+    reg s1_passthrough_r;
     always @(posedge clk_i) begin
         s1_magnitude_r <= magnitude_w;
         s1_exponent_r <= exponent_i + 10'd81;
         s1_sign_r <= mantissa_i[81];
+        s1_passthrough_r <= passthrough_i;
     end
     // Balanced count/hit tree; every count is independent of the shifting data.
     wire [127:0] padded_w;
@@ -606,6 +615,10 @@ module edrv32_gpu2_setup_normalize (
     assign hit_128_0_w = hit_64_0_w | hit_64_1_w;
     assign count_128_0_w = hit_64_0_w ? {1'b0, count_64_0_w}
         : {1'b1, count_64_1_w};
+    // spec 2.6.4: an ADD with one zero operand preserves the other's BF tuple.
+    // Count 81 returns the original signed48 field at its unchanged exponent.
+    wire [6:0] effective_count_w;
+    assign effective_count_w = s1_passthrough_r ? 7'd81 : count_128_0_w;
     reg [81:0] s2_magnitude_r;
     (* keep = "true", syn_preserve = 1 *) reg [55:0] s2_shift_r;
     reg [9:0] s2_exponent_r;
@@ -613,8 +626,8 @@ module edrv32_gpu2_setup_normalize (
     reg s2_zero_r;
     always @(posedge clk_i) begin
         s2_magnitude_r <= s1_magnitude_r;
-        s2_shift_r <= {8{count_128_0_w}};
-        s2_exponent_r <= s1_exponent_r - {3'b0, count_128_0_w};
+        s2_shift_r <= {8{effective_count_w}};
+        s2_exponent_r <= s1_exponent_r - {3'b0, effective_count_w};
         s2_sign_r <= s1_sign_r;
         s2_zero_r <= !hit_128_0_w;
     end
@@ -656,10 +669,13 @@ module edrv32_gpu2_setup_normalize (
     assign normalized_w = rounded_w[47] ? {1'b0, rounded_w[47:1]} : rounded_w;
     reg [47:0] mantissa_r;
     reg [9:0] result_exponent_r;
+    assign write_valid_o = valid_r[2];
+    assign write_mantissa_o = shifted_sign_r ? -normalized_w : normalized_w;
+    assign write_exponent_o = shifted_zero_r ? 10'b0 :
+        shifted_exponent_r + {9'b0, rounded_w[47]};
     always @(posedge clk_i) begin
-        mantissa_r <= shifted_sign_r ? -normalized_w : normalized_w;
-        result_exponent_r <= shifted_zero_r ? 10'b0 :
-            shifted_exponent_r + {9'b0, rounded_w[47]};
+        mantissa_r <= write_mantissa_o;
+        result_exponent_r <= write_exponent_o;
     end
     assign valid_o = valid_r[3];
     assign mantissa_o = mantissa_r;

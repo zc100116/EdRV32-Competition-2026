@@ -8,18 +8,18 @@ module edrv32_gpu2_tile_raster (
     input wire clk_i,
     input wire rst_n_i,
 
-    // One triangle; signed67 edges and signed37 per-pixel increments.
+    // v0.28: signed18 relative coordinates give signed37 edges and signed22 steps.
     input wire triangle_valid_i,
     output wire triangle_ready_o,
-    input wire [66:0] edge0_i,
-    input wire [66:0] edge1_i,
-    input wire [66:0] edge2_i,
-    input wire [36:0] step_x0_i,
-    input wire [36:0] step_x1_i,
-    input wire [36:0] step_x2_i,
-    input wire [36:0] step_y0_i,
-    input wire [36:0] step_y1_i,
-    input wire [36:0] step_y2_i,
+    input wire [36:0] edge0_i,
+    input wire [36:0] edge1_i,
+    input wire [36:0] edge2_i,
+    input wire [21:0] step_x0_i,
+    input wire [21:0] step_x1_i,
+    input wire [21:0] step_x2_i,
+    input wire [21:0] step_y0_i,
+    input wire [21:0] step_y1_i,
+    input wire [21:0] step_y2_i,
     input wire [2:0] top_left_i,
     input wire [4:0] tile_x_i,
     input wire [4:0] tile_y_i,
@@ -46,21 +46,21 @@ module edrv32_gpu2_tile_raster (
     reg pair_valid_r;
     reg [4:0] column_r;
     reg [5:0] row_r;
-    reg [66:0] edge0_r;
-    reg [66:0] edge1_r;
-    reg [66:0] edge2_r;
-    reg [66:0] row_edge0_r;
-    reg [66:0] row_edge1_r;
-    reg [66:0] row_edge2_r;
-    reg [36:0] step_x0_r;
-    reg [36:0] step_x1_r;
-    reg [36:0] step_x2_r;
-    reg [36:0] step_y0_r;
-    reg [36:0] step_y1_r;
-    reg [36:0] step_y2_r;
-    reg [38:0] next_quad0_r;
-    reg [38:0] next_quad1_r;
-    reg [38:0] next_quad2_r;
+    reg [36:0] edge0_r;
+    reg [36:0] edge1_r;
+    reg [36:0] edge2_r;
+    reg [36:0] row_edge0_r;
+    reg [36:0] row_edge1_r;
+    reg [36:0] row_edge2_r;
+    reg [21:0] step_x0_r;
+    reg [21:0] step_x1_r;
+    reg [21:0] step_x2_r;
+    reg [21:0] step_y0_r;
+    reg [21:0] step_y1_r;
+    reg [21:0] step_y2_r;
+    reg [23:0] next_quad0_r;
+    reg [23:0] next_quad1_r;
+    reg [23:0] next_quad2_r;
     reg [2:0] top_left_r;
     reg [4:0] tile_x_r;
     reg [4:0] tile_y_r;
@@ -85,22 +85,22 @@ module edrv32_gpu2_tile_raster (
     assign final_w = column_r == 5'd31 && row_r == 6'd63;
 
     // Three lane-one edge adders; lane zero uses the accumulated edge directly.
-    wire [66:0] lane1_edge0_w;
-    wire [66:0] lane1_edge1_w;
-    wire [66:0] lane1_edge2_w;
-    assign lane1_edge0_w = edge0_r + {{30{step_x0_r[36]}}, step_x0_r};
-    assign lane1_edge1_w = edge1_r + {{30{step_x1_r[36]}}, step_x1_r};
-    assign lane1_edge2_w = edge2_r + {{30{step_x2_r[36]}}, step_x2_r};
+    wire [36:0] lane1_edge0_w;
+    wire [36:0] lane1_edge1_w;
+    wire [36:0] lane1_edge2_w;
+    assign lane1_edge0_w = edge0_r + {{15{step_x0_r[21]}}, step_x0_r};
+    assign lane1_edge1_w = edge1_r + {{15{step_x1_r[21]}}, step_x1_r};
+    assign lane1_edge2_w = edge2_r + {{15{step_x2_r[21]}}, step_x2_r};
     wire lane0_inside_w;
     wire lane1_inside_w;
     assign lane0_inside_w =
-        !edge0_r[66] && (edge0_r != 67'b0 || top_left_r[0]) &&
-        !edge1_r[66] && (edge1_r != 67'b0 || top_left_r[1]) &&
-        !edge2_r[66] && (edge2_r != 67'b0 || top_left_r[2]);
+        !edge0_r[36] && (edge0_r != 37'b0 || top_left_r[0]) &&
+        !edge1_r[36] && (edge1_r != 37'b0 || top_left_r[1]) &&
+        !edge2_r[36] && (edge2_r != 37'b0 || top_left_r[2]);
     assign lane1_inside_w =
-        !lane1_edge0_w[66] && (lane1_edge0_w != 67'b0 || top_left_r[0]) &&
-        !lane1_edge1_w[66] && (lane1_edge1_w != 67'b0 || top_left_r[1]) &&
-        !lane1_edge2_w[66] && (lane1_edge2_w != 67'b0 || top_left_r[2]);
+        !lane1_edge0_w[36] && (lane1_edge0_w != 37'b0 || top_left_r[0]) &&
+        !lane1_edge1_w[36] && (lane1_edge1_w != 37'b0 || top_left_r[1]) &&
+        !lane1_edge2_w[36] && (lane1_edge2_w != 37'b0 || top_left_r[2]);
 
     wire [11:0] global_x0_w;
     wire [11:0] global_x1_w;
@@ -119,28 +119,28 @@ module edrv32_gpu2_tile_raster (
         (global_x1_w >= scissor_x_r && {1'b0, global_x1_w} < scissor_end_x_r));
 
     wire next_row_w;
-    wire [66:0] base0_w;
-    wire [66:0] base1_w;
-    wire [66:0] base2_w;
-    wire [66:0] delta0_w;
-    wire [66:0] delta1_w;
-    wire [66:0] delta2_w;
-    wire [66:0] next_edge0_w;
-    wire [66:0] next_edge1_w;
-    wire [66:0] next_edge2_w;
+    wire [36:0] base0_w;
+    wire [36:0] base1_w;
+    wire [36:0] base2_w;
+    wire [36:0] delta0_w;
+    wire [36:0] delta1_w;
+    wire [36:0] delta2_w;
+    wire [36:0] next_edge0_w;
+    wire [36:0] next_edge1_w;
+    wire [36:0] next_edge2_w;
     assign next_row_w = row_r[0] && column_r == 5'd31;
     assign base0_w = next_row_w ? row_edge0_r : edge0_r;
     assign base1_w = next_row_w ? row_edge1_r : edge1_r;
     assign base2_w = next_row_w ? row_edge2_r : edge2_r;
-    assign delta0_w = !row_r[0] ? {{30{step_y0_r[36]}}, step_y0_r} :
-        next_row_w ? {{29{step_y0_r[36]}}, step_y0_r, 1'b0} :
-        {{28{next_quad0_r[38]}}, next_quad0_r};
-    assign delta1_w = !row_r[0] ? {{30{step_y1_r[36]}}, step_y1_r} :
-        next_row_w ? {{29{step_y1_r[36]}}, step_y1_r, 1'b0} :
-        {{28{next_quad1_r[38]}}, next_quad1_r};
-    assign delta2_w = !row_r[0] ? {{30{step_y2_r[36]}}, step_y2_r} :
-        next_row_w ? {{29{step_y2_r[36]}}, step_y2_r, 1'b0} :
-        {{28{next_quad2_r[38]}}, next_quad2_r};
+    assign delta0_w = !row_r[0] ? {{15{step_y0_r[21]}}, step_y0_r} :
+        next_row_w ? {{14{step_y0_r[21]}}, step_y0_r, 1'b0} :
+        {{13{next_quad0_r[23]}}, next_quad0_r};
+    assign delta1_w = !row_r[0] ? {{15{step_y1_r[21]}}, step_y1_r} :
+        next_row_w ? {{14{step_y1_r[21]}}, step_y1_r, 1'b0} :
+        {{13{next_quad1_r[23]}}, next_quad1_r};
+    assign delta2_w = !row_r[0] ? {{15{step_y2_r[21]}}, step_y2_r} :
+        next_row_w ? {{14{step_y2_r[21]}}, step_y2_r, 1'b0} :
+        {{13{next_quad2_r[23]}}, next_quad2_r};
     assign next_edge0_w = base0_w + delta0_w;
     assign next_edge1_w = base1_w + delta1_w;
     assign next_edge2_w = base2_w + delta2_w;
@@ -193,12 +193,12 @@ module edrv32_gpu2_tile_raster (
             step_y0_r <= step_y0_i;
             step_y1_r <= step_y1_i;
             step_y2_r <= step_y2_i;
-            next_quad0_r <= {step_x0_i[36], step_x0_i, 1'b0} -
-                {{2{step_y0_i[36]}}, step_y0_i};
-            next_quad1_r <= {step_x1_i[36], step_x1_i, 1'b0} -
-                {{2{step_y1_i[36]}}, step_y1_i};
-            next_quad2_r <= {step_x2_i[36], step_x2_i, 1'b0} -
-                {{2{step_y2_i[36]}}, step_y2_i};
+            next_quad0_r <= {step_x0_i[21], step_x0_i, 1'b0} -
+                {{2{step_y0_i[21]}}, step_y0_i};
+            next_quad1_r <= {step_x1_i[21], step_x1_i, 1'b0} -
+                {{2{step_y1_i[21]}}, step_y1_i};
+            next_quad2_r <= {step_x2_i[21], step_x2_i, 1'b0} -
+                {{2{step_y2_i[21]}}, step_y2_i};
             top_left_r <= top_left_i;
             tile_x_r <= tile_x_i;
             tile_y_r <= tile_y_i;

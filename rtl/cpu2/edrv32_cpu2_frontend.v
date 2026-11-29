@@ -64,6 +64,8 @@ module edrv32_cpu2_frontend #(
     ic_req_ready_i,
     ic_req_addr_o,
     ic_resp_valid_i,
+    ic_resp_lookup_valid_i,
+    ic_resp_lookup_miss_i,
     ic_resp_ready_o,
     ic_cancel_o,
     f2_redirect_valid_o,
@@ -203,6 +205,8 @@ module edrv32_cpu2_frontend #(
     input wire ic_req_ready_i;
     output wire [32-1:0] ic_req_addr_o;
     input wire ic_resp_valid_i;
+    input wire ic_resp_lookup_valid_i;
+    input wire ic_resp_lookup_miss_i;
     output wire ic_resp_ready_o;
     output wire ic_cancel_o;
     // Registered correction event for top-level trace (stage=1, unallocated tag=0).
@@ -613,7 +617,7 @@ module edrv32_cpu2_frontend #(
         final_next_pc_w != context_fast_next_w;
     assign ib_credit_o = credit_w;
     assign response_w = ic_resp_valid_i && ic_resp_ready_o;
-    assign fetch_response_w = ic_resp_valid_i && !flush_w && !correction_r;
+    assign fetch_response_w = ic_resp_lookup_valid_i && !flush_w && !correction_r;
     assign ic_resp_ready_o = fetch_ready_w && !flush_w && !correction_r;
     // Program-order PC used only when completion and IB contain no instruction.
     // Select next state here so consuming a response cannot expose its stale PC.
@@ -1447,7 +1451,7 @@ module edrv32_cpu2_frontend #(
     ) u_snapshot (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
-        .write_valid_i(push_valid_w && push_ready_w),
+        .write_valid_i(response_w),
         .retire_group_count_i(snapshot_retire_group_count_i),
         .cancel_valid_i(snapshot_cancel_valid_i),
         .cancel_all_i(snapshot_cancel_all_i),
@@ -1524,6 +1528,7 @@ module edrv32_cpu2_frontend #(
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
         .fetch_push_valid_i(push_valid_w),
+        .fetch_push_miss_i(ic_resp_lookup_miss_i && fetch_response_w && contexts_r != 0),
         .fetch_push_ready_o(push_ready_w),
         .fetch_push_count_i(push_count_w),
         .fetch_push0_pc_i(push0_pc_w),

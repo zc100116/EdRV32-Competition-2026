@@ -1,5 +1,7 @@
 # File: import_probe_gpu2_pixel_top.tcl
-# IP configuration: fpga/ip/ip_apm_gpu2_pixel.md; no generated IP is required.
+# IPs: ip_ram_gpu2_queue, ip_ram_gpu2_tile18, ip_lutram_gpu2_pixel32.
+# Creation: fpga/ip/ip_{ram_gpu2_queue,ram_gpu2_tile18,lutram_gpu2_pixel32}.md.
+# APM configuration: fpga/ip/ip_apm_gpu2_pixel.md.
 # Run in the PDS Tcl console from the FPGA project directory EdRV32-FPGA/<project>.
 # APM primitives come from the PG2L200H device library.
 set edrv32_repo [file normalize ../../EdRV32-Competition-2026]

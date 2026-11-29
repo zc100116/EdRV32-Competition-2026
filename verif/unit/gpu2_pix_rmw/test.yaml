@@ -1,0 +1,10 @@
+top: tb
+files: files.f
+defines: SIM_MODE
+parameters:
+software:
+timeout: 240
+pass: PASS
+tier: full perf
+simulator: verilator
+runner: python3 verif/unit/gpu2_pix_rmw/run.py

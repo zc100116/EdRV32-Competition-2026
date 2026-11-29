@@ -60,9 +60,9 @@ module tb;
             @(negedge clk);
         end
         valid = 0;
-        repeat (10) @(negedge clk);
+        repeat (11) @(negedge clk);
         if (received != sent) $fatal(1, "FAIL blend sent=%0d received=%0d", sent, received);
-        $display("PASS blend vectors=%0d II=1 latency=8 sampling edges", received);
+        $display("PASS blend vectors=%0d II=1 latency=9 sampling edges", received);
         $finish;
     end
 endmodule

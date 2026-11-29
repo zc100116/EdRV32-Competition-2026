@@ -17,8 +17,8 @@ def generate(path):
         (((0, 0), (1023, 1022), (1024, 1023)), (0, 0), (64, 64), None),
         (((-1024, -1024), (2048, -1024), (-1024, 2048)),
          (0, 0), (63, 47), (7, 5, 25, 17)),
-        (((-(1 << 31), -(1 << 31)), ((1 << 31)-1, -(1 << 31)),
-          (0, (1 << 31)-1)), (19, 11), (1280, 720), None),
+        (((-32768, -32768), (32768, -32768), (0, 32768)),
+         (19, 11), (1280, 720), None),
     ]
     # Shared edges through pixel centers, translated across a tile boundary.
     for delta in (-1, 0, 1):
@@ -42,9 +42,9 @@ def generate(path):
             vertices = raster.positive(vertices)
             center = tile[0] * 1024 + 8, tile[1] * 1024 + 8
             edges = tuple(zip(vertices, vertices[1:] + vertices[:1]))
-            fields = [raster.edge(a, b, center) & ((1 << 67)-1) for a, b in edges]
-            fields += [(-(b[1]-a[1]) * 16) & ((1 << 37)-1) for a, b in edges]
-            fields += [((b[0]-a[0]) * 16) & ((1 << 37)-1) for a, b in edges]
+            fields = [raster.edge(a, b, center) & ((1 << 37)-1) for a, b in edges]
+            fields += [(-(b[1]-a[1]) * 16) & ((1 << 22)-1) for a, b in edges]
+            fields += [((b[0]-a[0]) * 16) & ((1 << 22)-1) for a, b in edges]
             fields += [sum(int(raster.top_left(a, b)) << k
                            for k, (a, b) in enumerate(edges))]
             fields += [*tile, *target, int(scissor is not None),

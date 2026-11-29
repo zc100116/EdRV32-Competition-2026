@@ -15,6 +15,8 @@ module edrv32_cpu2_icache #(
     output wire ic_req_ready_o,
     input wire [31:0] ic_req_addr_i,
     output wire ic_resp_valid_o,
+    output wire ic_resp_lookup_valid_o,
+    output wire ic_resp_lookup_miss_o,
     input wire ic_resp_ready_i,
     output wire [31:0] ic_resp_bank0_way0_instr_o,
     output wire [21:0] ic_resp_bank0_way0_control_o,
@@ -190,6 +192,10 @@ module edrv32_cpu2_icache #(
     assign response_pipe_w = pipe_use_w && pipe_slot_r == head_r;
     assign ic_resp_valid_o = valid_r[head_r] &&
         ((done0_r[head_r] && done1_r[head_r]) || (response_pipe_w && pipe_complete_w));
+    // Admission assumes a hit. Only the registered miss result can revoke it.
+    assign ic_resp_lookup_valid_o = valid_r[head_r] &&
+        ((done0_r[head_r] && done1_r[head_r]) || response_pipe_w);
+    assign ic_resp_lookup_miss_o = ic_resp_lookup_valid_o && !ic_resp_valid_o;
     assign pop_w = ic_resp_valid_o && ic_resp_ready_i;
     assign ic_resp_bank0_way0_instr_o = response_pipe_w && !done0_r[head_r] ?
         data_w[0] : word00_r[head_r][31:0];

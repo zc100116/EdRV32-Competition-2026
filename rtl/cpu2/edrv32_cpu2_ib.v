@@ -9,6 +9,7 @@ module edrv32_cpu2_ib #(
     clk_i,
     rst_n_i,
     fetch_push_valid_i,
+    fetch_push_miss_i,
     fetch_push_ready_o,
     fetch_push_count_i,
     fetch_push0_pc_i,
@@ -76,6 +77,7 @@ module edrv32_cpu2_ib #(
     input wire clk_i;
     input wire rst_n_i;
     input wire fetch_push_valid_i;
+    input wire fetch_push_miss_i;
     output wire fetch_push_ready_o;
     input wire [2-1:0] fetch_push_count_i;
     input wire [32-1:0] fetch_push0_pc_i;
@@ -135,6 +137,23 @@ module edrv32_cpu2_ib #(
     reg [PT-1:0] tail_r;
     reg [3:0] count_r;
     reg [3:0] credit_r;
+    reg rollback_valid_r;
+    reg [PT-1:0] rollback_tail_r;
+    reg [1:0] rollback_count_r;
+    // A failed newest group never receives a snapshot allocation. Keep its
+    // original two-entry request reservation for the later refill response.
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i)
+            rollback_valid_r <= 1'b0;
+        else if (frontend_flush_i)
+            rollback_valid_r <= 1'b0;
+        else
+            rollback_valid_r <= fetch_push_miss_i;
+    end
+    always @(posedge clk_i) begin
+        rollback_tail_r <= tail_r;
+        rollback_count_r <= fetch_push_count_i;
+    end
     wire [1:0] pushed_w = fetch_push_valid_i ? fetch_push_count_i : 2'd0;
     wire [3:0] count_next_w = count_r + {2'b0,pushed_w} - {2'b0,ib_remove_count_i};
     wire empty_w = count_r == 4'd0;
@@ -175,8 +194,9 @@ module edrv32_cpu2_ib #(
     assign ib_credit_o = credit_r;
     assign ib_count_o = count_r;
     // Spec 5.1: an enqueue becomes visible to ID only after its capture edge.
-    assign ib_head0_valid_o = !empty_w;
-    assign ib_head1_valid_o = ISSUE_WIDTH == 2 && count_r >= 4'd2;
+    assign ib_head0_valid_o = !empty_w && !rollback_valid_r;
+    assign ib_head1_valid_o = ISSUE_WIDTH == 2 && count_r >= 4'd2 &&
+        !rollback_valid_r;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             head_r <= {PT{1'b0}};
@@ -190,11 +210,12 @@ module edrv32_cpu2_ib #(
             credit_r <= CAPACITY - {2'b0,reserve_valid_i,1'b0};
         end else begin
             head_r <= head_next_w;
-            tail_r <= tail_next_w;
-            count_r <= count_next_w;
+            tail_r <= rollback_valid_r ? rollback_tail_r : tail_next_w;
+            count_r <= rollback_valid_r ? count_r - {2'b0,rollback_count_r} : count_next_w;
             credit_r <= credit_r + {2'b0,ib_remove_count_i} -
                 {2'b0,reserve_valid_i,1'b0} + {1'b0,reserve_cancel_count_i,1'b0} +
-                (fetch_push_valid_i ? 4'd2-{2'b0,fetch_push_count_i} : 4'd0);
+                (fetch_push_valid_i ? 4'd2-{2'b0,fetch_push_count_i} : 4'd0) -
+                (rollback_valid_r ? 4'd2-{2'b0,rollback_count_r} : 4'd0);
         end
     end
     assign incoming_w[0] = {fetch_push0_control_i, fetch_push0_pc_i,
@@ -298,20 +319,33 @@ module edrv32_cpu2_ib #(
     endgenerate
     generate
         if (ISSUE_WIDTH == 2) begin : g_dual_head
+            // Registered head/count form every possible next candidate record
+            // in parallel. ID removal only selects the completed alternatives.
+            wire [19:0] candidates_by_offset_w;
+            genvar candidate_offset;
+            for (candidate_offset = 0; candidate_offset < 4;
+                candidate_offset = candidate_offset+1) begin : g_candidate_offset
+                localparam [1:0] OFFSET = candidate_offset;
+                wire from_input_w = {2'b0,OFFSET} >= count_r;
+                wire input_slot_w = OFFSET[0] ^ count_r[0];
+                wire [PT-1:0] position_w = advance(head_r,OFFSET);
+                assign candidates_by_offset_w[5*candidate_offset +: 5] = from_input_w ?
+                    (input_slot_w ? fetch_push1_candidates_i : fetch_push0_candidates_i) :
+                    corrected_w[position_w];
+            end
             assign ib_head0_candidates_o = head_candidates_w[0];
             assign ib_head1_candidates_o = head_candidates_w[1];
             for (bank = 0; bank < 2; bank = bank+1) begin : g_cache
                 localparam [2:0] RANK = bank;
-                localparam [1:0] ADVANCE = bank;
                 reg [PAYLOAD-1:0] payload_r;
                 reg [4:0] candidates_r;
                 wire [2:0] offset_w = {1'b0,ib_remove_count_i} + RANK;
                 wire from_input_w = {1'b0,offset_w} >= count_r;
-                wire [PT-1:0] position_w = advance(head_next_w,ADVANCE);
+                wire position_w = head_next_w[0] ^ (bank == 1);
                 reg [PAYLOAD-1:0] next_payload_w;
                 wire input_slot_w = offset_w[0] ^ count_r[0];
                 wire [1:0] payload_source_w = {from_input_w,
-                    from_input_w ? input_slot_w : position_w[0]};
+                    from_input_w ? input_slot_w : position_w};
                 always @(*) begin
                     if (bank == 0 && !from_input_w && ib_remove_count_i == 1)
                         next_payload_w = cached_w[1];
@@ -329,9 +363,11 @@ module edrv32_cpu2_ib #(
                     // The enable never depends on the current cache response.
                     if (from_input_w || ib_remove_count_i != 0)
                         payload_r <= next_payload_w;
-                    candidates_r <= from_input_w ?
-                        (input_slot_w ? fetch_push1_candidates_i : fetch_push0_candidates_i) :
-                        corrected_w[position_w];
+                    case (ib_remove_count_i)
+                        2'd0: candidates_r <= candidates_by_offset_w[5*bank +: 5];
+                        2'd1: candidates_r <= candidates_by_offset_w[5*(bank+1) +: 5];
+                        default: candidates_r <= candidates_by_offset_w[5*(bank+2) +: 5];
+                    endcase
                 end
                 assign cached_w[bank] = payload_r;
                 assign head_candidates_w[bank] = candidates_r;

@@ -47,6 +47,7 @@ module tb #(
     reg ic_req_ready_i;
     wire [32-1:0] ic_req_addr_o;
     reg ic_resp_valid_i;
+    reg lookup_miss_inject;
     wire ic_resp_ready_o;
     wire ic_cancel_o;
     reg [32-1:0] ic_resp_bank0_way0_instr_i;
@@ -242,6 +243,8 @@ module tb #(
         .ic_req_ready_i(ic_req_ready_i),
         .ic_req_addr_o(ic_req_addr_o),
         .ic_resp_valid_i(ic_resp_valid_i),
+        .ic_resp_lookup_valid_i(ic_resp_valid_i || lookup_miss_inject),
+        .ic_resp_lookup_miss_i(lookup_miss_inject),
         .ic_resp_ready_o(ic_resp_ready_o),
         .ic_cancel_o(ic_cancel_o),
         .f2_redirect_valid_o(f2_redirect_valid_o),
@@ -309,6 +312,7 @@ module tb #(
         wb1_rd_i = '0;
         ic_req_ready_i = '0;
         ic_resp_valid_i = '0;
+        lookup_miss_inject = 0;
         ic_resp_bank0_way0_instr_i = '0;
         ic_resp_bank0_way1_instr_i = '0;
         ic_resp_bank1_way0_instr_i = '0;
@@ -821,6 +825,33 @@ module tb #(
             end
             if(ex_snapshot_checks==0) $fatal(1,"missing W1 EX snapshot training");
         end
+        // A speculative cold lookup neither pops the request context nor
+        // allocates a snapshot; its refill uses the same retained SID.
+        initialize();fetch_stop_i=0;ic_req_ready_i=1;
+        redirect_valid_i=1;redirect_pc_i='h9000;#1;
+        if(!ic_req_valid_o || ic_req_addr_o!='h9000)
+            $fatal(1,"missing miss-test request");
+        tick();redirect_valid_i=0;fetch_stop_i=1;
+        ic_resp_bank0_way0_instr_i=32'h00100513;
+        ic_resp_bank1_way0_instr_i=32'h00200593;
+        ic_resp_bank0_way_hit_i=0;ic_resp_bank1_way_hit_i=0;
+        lookup_miss_inject=1;tick();lookup_miss_inject=0;
+        if(ib_head0_valid_o || ib_head1_valid_o || f2_redirect_valid_o)
+            $fatal(1,"provisional miss issued or corrected F2");
+        tick();
+        if(ib_credit_o!=CAPACITY-2 || ib_head0_valid_o)
+            $fatal(1,"provisional miss changed the request reservation");
+        ic_resp_bank0_way_hit_i=1;ic_resp_bank1_way_hit_i=1;
+        ic_resp_valid_i=1;tick();ic_resp_valid_i=0;
+        if(!ib_head0_valid_o || ib_head0_pc_o!='h9000 || ib_head0_sid_o!=0)
+            $fatal(1,"miss refill lost context or allocated an extra snapshot");
+        ib_remove_count_i=1;tick();ib_remove_count_i=0;
+        if(!ib_head0_valid_o || ib_head0_pc_o!='h9004 || ib_head0_sid_o!=1)
+            $fatal(1,"miss refill suffix or snapshot slot changed");
+        ib_remove_count_i=1;tick();ib_remove_count_i=0;
+        if(ib_head0_valid_o || ib_credit_o!=CAPACITY)
+            $fatal(1,"frontend miss/refill leaked IB credit");
+        $display("PASS provisional frontend miss/refill retained snapshot");
         $display("PASS CV08 frontend ISSUE_WIDTH=%0d: credits, errors, cross-line delays, owner/WB, redirect and F2 RAS prefix",ISSUE_WIDTH);
         $finish;
     end

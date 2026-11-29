@@ -1,0 +1,66 @@
+# GPU v2 命令/像素包 RTL（开发中）
+
+- 状态：像素通路已完成逐值回归；命令/总线/DDR 调度和整 GPU 集成尚未完成。
+- 依据：gpu-v2-spec 的像素/目标格式条款、冻结包接口 4.1–4.7、gpu2_common。
+- 算术：`8e10e46ad`；env 单写点 `687149b0a`；blend 输入寄存 `2baca224c`。
+- 回归文件列表修正 `68bc6fa70`；tile/RMW `d8210e462`；完整像素路径 `9ae7acc4b`。
+- 完整 PDS 探针 `778724c47`；本报告后的完整包提交和新实测结果将在完成时补入。
+
+## 已实现结构与包内接口
+
+| 单元 | 数据与控制 | 结构 |
+|---|---|---|
+| pix_env | 单 lane RGBA8、enable/base/mode/constant/combine、valid | 4 APM、9 沿、II1 |
+| pix_fog | RGBA8、Q12 f、fog RGB、coverage、valid | 3 fog+1 coverage APM、5 沿、II1 |
+| pix_blend | RGBA8 source、native destination、两个因子、格式、valid | 完整两积和；因子/操作数先寄存；9 沿、II1 |
+| pix_tests/logic | alpha/depth/stencil 状态与旧值、native C | 8 比较函数、6 模板操作、16 logic、mask |
+| pix_color | 两槽原始片元→两槽 post-color valid/ready | 共享 env0/env1 反馈，保留 PRIMARY；32 metadata 信用 |
+| pix_rmw | post-color、depth、pair address、lane valid→RAM 读写 | read+capture；11 项同字冒险比较；16 深 metadata RAM |
+| pix_buffer | 11 位 pair 地址、两槽原生 C/D/S | x 奇偶逻辑 bank 共址；2048×18 物理列紧密拼接 |
+| pix_path | 片元/状态输入、load/store maintenance 端口、quiet/passed | 状态和 maintenance 只在 quiet 边界切换 |
+
+- pair 地址为 `{y[5:0],x[5:1]}`；无效 lane 的 C/D/S 保留，重复同字等待最后 RAM 写沿。
+- 前端 env/header/result 分组独立读 RAM，共10份32×32，无完整 metadata 读副本。
+- env/fog 的 ABORT flush 清 valid；数据、RAM 和算术寄存器不复位。
+- C/D=16/16、16/24、32/16、32/24 分别使用5/6/7/8个 tile DRM 列。
+- 32信用是片元在途数据存储；FRAME_END/TEX_INVALIDATE 的4项命令队列尚未集成。
+- 仲裁策略：AXI 仲裁 RTL 仍在工作区，事务轮转与错误/排空的功能验证未完成。
+
+## 验证与吞吐
+
+- 仿真：独立目录，Verilator 5.051，`--binary --timing -j 1`；RTL lint `-Wall`、风格0告警。
+- `python3 verif/unit/gpu2_pix_env/run.py env`：10432项 env/COMBINE PASS。
+- 同一 runner 的 `fog`/`blend`/`ops`：3584/9728/24576项 PASS，覆盖全部合法因子/函数。
+- `python3 verif/unit/gpu2_pix_rmw/run.py`：四种物理构建、九种运行时组合，检查13824对 C/D/S。
+- `python3 verif/unit/gpu2_pix_path/run.py`：四构建/九运行时组合，98595条记录、30528对 C/D/S PASS。
+- 完整路径覆盖双 env PRIMARY/PREVIOUS、单 lane、同字连写、mask、ABORT 后重启及地址2047。
+- 512对不同地址且双槽有效：RMW 写回跨度512拍，2 pixel/拍，首次输入到写回12拍。
+- 完整路径单纹理/无纹理：跨度512拍，2 pixel/拍，首次28拍。
+- 双纹理共享池：跨度1022拍，1024/1022=1.001957 pixel/拍，首次38拍。
+- 吞吐来自 RTL 事件计数；目标 DDR load/store 和 G/T 采样服务时间尚未包含。
+- 原始日志：`build/grp/rmw_regression.log`、`path_16_16.log`、`path_16_24.log`、`path_32_16.log`、`path_32_24.log`。
+- `python3 verif/unit/gpu2_pix_env/check_loops.py`：完整探针含 RAM/APM 行为，check 0问题、SCC=0。
+
+## 资源、时序与分配额
+
+- 旧算术基准的 Yosys LUT4代理（`verif/unit/gpu2_pix_env/synth.py`，8e10e46ad）：
+
+| 每 lane 单元 | LUT4/FF/APM/DRM | 裸代理最差级数 |
+|---|---|---:|
+| env | 1954/678/4/0 | 16 |
+| fog+coverage | 139/149/4/0 | 7 |
+| blend（输入寄存前） | 1235/500/8/0 | 12 |
+| tests / logic | 189/0/0/0；64/0/0/0 | 10 / 2 |
+
+- 裸代理包含进位链映射；旧两 lane 合计7162 LUT4，不等同 PDS 普通 LUT 级数。
+- 卡116旧算术探针：4329 LUT/3559 FF/32 APM/0 DRM（含激励/观察），WNS−0.707ns@220MHz，估算190.4MHz。
+- 旧最差 blend 因子→APM 路径已按 `2baca224c` 增加一级寄存；当前完整链 PDS 结果待回传。
+- 分配额：pixel 4400 LUT/4600 FF/32 APM（批准值）；target 500 LUT/650 FF/默认5 DRM。
+- 当前完整链的实际资源、普通 LUT/进位级数与上述硬上限的对照待卡116第二轮；不据旧数宣告达标。
+- 窄目标可剪去未存储的 blend alpha 乘积；32 APM 为完整 RGBA8 功能上限，实际按 PDS。
+
+## 尚未完成
+
+- APB/命令 DMA/双列表/双槽/4项像素命令队列、tile/clear/load/store、AXI 仲裁/错误/IRQ 集成验证。
+- gpu2_cmdpix/gpu2_top、两份正式 GPU 文件列表、G/T 行为替身包级比较、整 GPU 纹理三角形冒烟。
+- 当前各单元最终 Yosys 资源/级数、完整通路 PDS 校准、包内最终结构/仲裁报告。

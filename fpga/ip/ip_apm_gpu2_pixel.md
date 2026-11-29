@@ -1,14 +1,25 @@
-# GPU v2 两 lane 像素算术 APM 探针
+# GPU v2 两 lane 完整像素通路探针
 
-基础算术提交：`8e10e46ad`。顶层 `edrv32_fpga_probe_gpu2_pixel_top`，
+基础算术提交：`8e10e46ad`；blend APM 输入寄存为 `2baca224c`。
+顶层 `edrv32_fpga_probe_gpu2_pixel_top`，
 源列表 `rtl/filelists/gpu2_probe_pixel.f`，220 MHz 约束为 4.545 ns。
-每 lane 独立例化 env、fog/coverage、blend、tests 和 logic；它们是并列被测路径，
-不包含 tile RAM、RMW 调度或两个纹理阶段之间的反馈调度。
+当前为 `片元对→共享 env0/env1→fog/coverage→tile RAM 读改写` 完整路径，
+包含 32 信用 metadata、双纹理反馈、11 项 RMW 地址冒险比较和 native C/D/S tile 缓冲。
+不包含命令/APB/AXI、DDR load/store 或几何/纹理采样器；输入已经是过滤后的 RGBA8。
+默认 COLOR_BITS/DEPTH_BITS=16/16，另外支持 16/24、32/16、32/24 构建。
 
 ## IP 与固定配置
 
-仅复用 `rtl/tech/edrv32_apm_gpu2_setup_head.v`，不需要 IP Compiler 生成任何 IP。
+乘法复用 `rtl/tech/edrv32_apm_gpu2_setup_head.v`，无需生成乘法 IP。
 PDS 工程选 PG2L200H-6/FBB676，保留器件库 `GTP_APM_E2`；导入脚本定义 `FPGA_MODE`。
+
+另需在工程中生成或复用以下三种 RAM IP，创建选项和端口见各自说明：
+
+| IP | 默认实例数 | 用途与说明 |
+|---|---:|---|
+| ip_ram_gpu2_queue | 3 | RMW metadata 16×32，[说明](ip_ram_gpu2_queue.md)；其他 C/D 构建为4/4/5份 |
+| ip_ram_gpu2_tile18 | 5 | tile 2048×18，[说明](ip_ram_gpu2_tile18.md)；其他 C/D 构建为6/7/8份 |
+| ip_lutram_gpu2_pixel32 | 10 | 前端 metadata/result 32×32，[说明](ip_lutram_gpu2_pixel32.md) |
 
 | 配置 | 值 |
 |---|---|
@@ -30,16 +41,29 @@ SIM_MODE 行为模型同样为三沿有符号完整积；不把 APM 内部寄存
 | env/COMBINE | 4 | 8 | 9 沿 |
 | fog RGB | 3 | 6 | 与 coverage 合计 5 沿 |
 | coverage alpha | 1 | 2 | 同上 |
-| BlendFunc | 8 | 16 | 8 沿 |
+| BlendFunc | 8 | 16 | 9 沿（卡 116 后因子选择提前寄存） |
 | tests、stencil、logic | 0 | 0 | 组合 |
 | 合计 | 16 | 32 | 各路径 II1 |
 
+上表为完整 RGBA8 路径的逻辑例化数。默认 RGB565 构建不存目标 alpha，综合可剪去
+blend alpha 的两乘积（每 lane 2 APM）；实际 APM 数按 PDS 报告，32 是完整功能上限。
+
 ## 观察边界和报告
 
-每 lane 七个独立 32 位 LFSR 产生本地输入，合法枚举转换也先寄存；各 DUT 输出端口
-逐口、完整位宽寄存，再以两级寄存 XOR 折叠为单管脚 fold_o。观察 FF 带 keep/syn_preserve，
-防止折叠逻辑越过 DUT 输出边界。不要给算术路径设 false path 或 multicycle。
-报告应分别列顶层总量与各 lane 的 u_env/u_fog/u_blend/u_tests/u_logic 层次量；
-顶层另含激励和观察 FF，不能把总量直接当作像素核心资源。
-本探针预期 32 APM、0 DRM；实际 LUT/FF/APM/DRM、最差普通 LUT 与进位级数、
+14 个独立 32 位 LFSR 产生输入；每个 epoch 先逐对初始化完整 tile，再捕获一份合法像素状态，
+保持状态不变，接受 64 对片元，等待整条路径 quiet 后逐对读回整个 tile，再开始下个 epoch。
+纹理 base format 展开、Q12 雾因子和非零 coverage 先寄存，再送入像素路径。
+源只在 ready 边沿发出 valid，不保留未接收的负载；不会改变被反压期间的有效负载。
+全部 C/D/S 读回和 ready/quiet/passed 端口逐口完整寄存，再两级寄存 XOR 折叠至 fold_o；
+观察 FF 带 keep/syn_preserve。不要给算术路径设 false path 或 multicycle。
+报告分别列 u_path.u_color、u_path.u_rmw、u_path.u_buffer，以及内部各 lane 的
+u_env/u_fog/u_blend/u_tests/u_logic；顶层另含激励、状态 epoch 控制和观察逻辑。
+默认 5 DRM，逻辑例化最多 32 APM（窄目标可剪枝）；实际 LUT/FF/APM/DRM、最差普通 LUT 与进位级数、
 220 MHz WNS/路径原文均由 PDS 回传。裸 Yosys LUT4 仅是代理，不代替 PDS 结果。
+
+验证入口 `python3 verif/unit/gpu2_pix_path/run.py`：四种物理布局、九种运行时格式组合，
+对 Python env/pixel 模型逐值检查 C/D/S，包括状态 drain、同字冒险、单 lane、掩码和 ABORT。
+512 对不同地址的实测：单纹理/无纹理 2 pixel/拍、首次接收到写回 28 拍；
+双纹理共享 env 池，512 对写回跨度 1022 拍、首次 38 拍。
+`python3 verif/unit/gpu2_pix_env/check_loops.py` 对完整探针及实际 SIM_MODE RAM/APM 行为
+展开后检查组合 SCC；厂商 constant-probe 告警是否仍出现，由本轮原生 PDS 报告确认。

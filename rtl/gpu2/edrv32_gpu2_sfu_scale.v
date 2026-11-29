@@ -23,7 +23,7 @@ module edrv32_gpu2_sfu_scale (
     assign shift_w = exponent_w >= -11'sd126 ? 5'd0
         : delta_w > 11'sd24 ? 5'd25 : delta_w[4:0];
     // Keep guard and jam separate; split the five shift muxes across the existing two edges.
-    wire [25:0] low_shift_w [0:2];
+    wire [25:0] low_shift_w [0:2] /* verilator split_var */;
     assign low_shift_w[0] = {1'b1, data_i[22:0], 2'b0};
     genvar low_stage;
     genvar low_bit;
@@ -61,7 +61,7 @@ module edrv32_gpu2_sfu_scale (
         s1_special_r <= special_i;
         s1_special_data_r <= special_data_i;
     end
-    wire [25:0] high_shift_w [0:3];
+    wire [25:0] high_shift_w [0:3] /* verilator split_var */;
     assign high_shift_w[0] = s1_partial_r;
     genvar high_stage;
     genvar high_bit;

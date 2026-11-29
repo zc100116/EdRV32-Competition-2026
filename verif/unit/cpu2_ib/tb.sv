@@ -8,6 +8,7 @@ module tb;
     reg clk_i;
     reg rst_n_i;
     reg fetch_push_valid_i;
+    reg fetch_push_miss_i;
     wire fetch_push_ready_o;
     reg [2-1:0] fetch_push_count_i;
     reg [32-1:0] fetch_push0_pc_i;
@@ -66,6 +67,7 @@ module tb;
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
         .fetch_push_valid_i(fetch_push_valid_i),
+        .fetch_push_miss_i(fetch_push_miss_i),
         .fetch_push_ready_o(fetch_push_ready_o),
         .fetch_push_count_i(fetch_push_count_i),
         .fetch_push0_pc_i(fetch_push0_pc_i),
@@ -283,6 +285,7 @@ module tb;
         clk_i='0;
         rst_n_i='0;
         fetch_push_valid_i='0;
+        fetch_push_miss_i=0;
         fetch_push_count_i='0;
         fetch_push0_pc_i='0;
         fetch_push0_instr_i='0;
@@ -349,6 +352,53 @@ module tb;
         fetch_push_valid_i=0;ib_remove_count_i=0;
         if(ib_count_o!=0 || ib_credit_o!=CAPACITY)
             $fatal(1,"FAIL recovery consumed group credit");
+        // Reject only the newest provisional group; older payloads and the
+        // original F1 reservation survive until the successful refill response.
+        for (int resident=0; resident<=10; resident++) begin
+            for (int failed=1; failed<=2; failed++) begin
+                int removed;
+                int retained;
+                frontend_flush_i=1;tick();frontend_flush_i=0;
+                for (int old=0;old<resident;old++) begin
+                    reserve();payload();fetch_push_count_i=1;
+                    fetch_push0_pc_i=32'h80000100+32'(4*old);
+                    tick();fetch_push_valid_i=0;
+                end
+                reserve();payload();fetch_push_count_i=2'(failed);
+                fetch_push0_pc_i=32'hdead0000;fetch_push1_pc_i=32'hdead0004;
+                removed=resident!=0 ? 1 : 0;
+                retained=resident-removed;
+                ib_remove_count_i=2'(removed);fetch_push_miss_i=1;
+                tick();fetch_push_valid_i=0;fetch_push_miss_i=0;ib_remove_count_i=0;
+                if(ib_head0_valid_o || ib_head1_valid_o)
+                    $fatal(1,"provisional miss reached ID resident=%0d",resident);
+                tick();
+                if(ib_count_o!=4'(retained) || ib_credit_o!=4'(12-retained-2))
+                    $fatal(1,"miss rollback count/credit resident=%0d failed=%0d",resident,failed);
+                if(retained!=0 && (!ib_head0_valid_o ||
+                    ib_head0_pc_o!=32'h80000100+32'(4*removed)))
+                    $fatal(1,"rollback lost an older head");
+                payload();fetch_push_count_i=2'(failed);
+                fetch_push0_pc_i=32'h80000200;fetch_push1_pc_i=32'h80000204;
+                tick();fetch_push_valid_i=0;
+                if(ib_count_o!=4'(retained+failed) ||
+                    ib_credit_o!=4'(12-retained-failed))
+                    $fatal(1,"refill consumed a second reservation");
+                for(int n=0;n<retained;n++) begin
+                    if(!ib_head0_valid_o || ib_head0_pc_o!=32'h80000100+32'(4*(n+removed)))
+                        $fatal(1,"miss rollback reordered an older word");
+                    ib_remove_count_i=1;tick();ib_remove_count_i=0;
+                end
+                for(int n=0;n<failed;n++) begin
+                    if(!ib_head0_valid_o || ib_head0_pc_o!=32'h80000200+32'(4*n))
+                        $fatal(1,"refill retained provisional payload");
+                    ib_remove_count_i=1;tick();ib_remove_count_i=0;
+                end
+                if(ib_count_o!=0 || ib_credit_o!=CAPACITY)
+                    $fatal(1,"miss rollback leaked a reservation");
+            end
+        end
+        $display("PASS provisional miss rollback 22 resident/group cases");
         random_ring();
         $display("PASS CV08 IB incoming capture width=%0d",ISSUE_WIDTH);$finish;
     end

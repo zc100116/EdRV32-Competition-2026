@@ -93,20 +93,22 @@ def dot(a, b, count=4):
 
 
 def ordered(word):
-    """Comparison key for finite ordinary values (G2-07 specials remain study-only)."""
+    """Spec 2.4 total-order key on the bit pattern: -0 < +0, NaN beyond same-sign Inf."""
     return ~word if word >> 31 else word | 0x80000000
 
 
 def minimum(a, b):
-    """MIN for finite ordinary inputs; no special-value contract is implied."""
-    return a if ordered(a) < ordered(b) else b
+    """Spec 2.4 MIN: total-order selection; a selected NaN is a NaN result (0x7FC00000)."""
+    word = a if ordered(a) < ordered(b) else b
+    return 0x7fc00000 if nan(word) else word
 
 
 def maximum(a, b):
-    """MAX for finite ordinary inputs; no special-value contract is implied."""
-    return a if ordered(a) > ordered(b) else b
+    """Spec 2.4 MAX: total-order selection; a selected NaN is a NaN result (0x7FC00000)."""
+    word = a if ordered(a) > ordered(b) else b
+    return 0x7fc00000 if nan(word) else word
 
 
 def select(condition, yes, no):
-    """SELECT for finite ordinary condition, testing condition >= 0."""
+    """Spec 2.4 SELECT: copies the chosen source bits unchanged (sign bit 0 -> yes)."""
     return no if condition >> 31 else yes

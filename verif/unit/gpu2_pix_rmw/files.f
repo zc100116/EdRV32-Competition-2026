@@ -1,0 +1,12 @@
++incdir+../../../rtl/include
+../../../rtl/tech/edrv32_apm_gpu2_setup_head.v
+../../../rtl/tech/edrv32_ram_gpu2_queue.v
+../../../rtl/tech/edrv32_ram_gpu2_tile18.v
+../../../rtl/gpu2/edrv32_gpu2_pix_buffer.v
+../../../rtl/gpu2/edrv32_gpu2_pix_compare.v
+../../../rtl/gpu2/edrv32_gpu2_pix_stencil.v
+../../../rtl/gpu2/edrv32_gpu2_pix_tests.v
+../../../rtl/gpu2/edrv32_gpu2_pix_blend.v
+../../../rtl/gpu2/edrv32_gpu2_pix_logic.v
+../../../rtl/gpu2/edrv32_gpu2_pix_rmw.v
+tb.sv

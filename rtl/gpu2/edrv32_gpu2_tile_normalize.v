@@ -1,5 +1,5 @@
 // File: edrv32_gpu2_tile_normalize.v
-// Spec: gpu-v2-spec 2.6.9, N18 applied directly to signed60 T/e.
+// Spec: gpu-v2-spec 2.6.9, N18 applied directly to signed62 T/e.
 // Description: Absolute-value boundary followed by the existing exact P18 normalizer.
 //              Four clocks, II1; zero is canonical and halfway rounds away from zero.
 // Clock domain: clk_gpu.
@@ -10,7 +10,7 @@ module edrv32_gpu2_tile_normalize (
 
     // Plane evaluation T/e, without an intervening FP32 conversion.
     input wire valid_i,
-    input wire [59:0] mantissa_i,
+    input wire [61:0] mantissa_i,
     input wire [9:0] exponent_i,
 
     // e[28:19], sign[18], magnitude[17:0]; zero is 29'b0.
@@ -22,16 +22,16 @@ module edrv32_gpu2_tile_normalize (
         if (!rst_n_i) valid_r <= 4'b0;
         else valid_r <= {valid_r[2:0], valid_i};
     end
-    reg [59:0] magnitude_r;
+    reg [61:0] magnitude_r;
     reg sign_r;
     reg [9:0] exponent_r;
     always @(posedge clk_i) begin
-        magnitude_r <= mantissa_i[59] ? -mantissa_i : mantissa_i;
-        sign_r <= mantissa_i[59];
+        magnitude_r <= mantissa_i[61] ? -mantissa_i : mantissa_i;
+        sign_r <= mantissa_i[61];
         exponent_r <= exponent_i;
     end
     edrv32_gpu_perspective_normal #(
-        .WIDTH(60)
+        .WIDTH(62)
     ) u_normal (
         .clk_i(clk_i),
         .en_i(1'b1),

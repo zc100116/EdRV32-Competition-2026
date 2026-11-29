@@ -9,6 +9,8 @@ module tb # (parameter ISSUE_WIDTH = 2, parameter [31:0] FPU_FORMAT = "NONE");
     wire ic_req_ready_o;
     reg [31:0] ic_req_addr_i = 0;
     wire ic_resp_valid_o;
+    wire ic_resp_lookup_valid_o;
+    wire ic_resp_lookup_miss_o;
     reg ic_resp_ready_i = 0;
     wire [31:0] ic_resp_bank0_way0_instr_o;
     wire [21:0] ic_resp_bank0_way0_control_o;
@@ -117,6 +119,8 @@ module tb # (parameter ISSUE_WIDTH = 2, parameter [31:0] FPU_FORMAT = "NONE");
         .ic_req_ready_o(ic_req_ready_o),
         .ic_req_addr_i(ic_req_addr_i),
         .ic_resp_valid_o(ic_resp_valid_o),
+        .ic_resp_lookup_valid_o(ic_resp_lookup_valid_o),
+        .ic_resp_lookup_miss_o(ic_resp_lookup_miss_o),
         .ic_resp_ready_i(ic_resp_ready_i),
         .ic_resp_bank0_way0_instr_o(ic_resp_bank0_way0_instr_o),
         .ic_resp_bank0_way0_control_o(ic_resp_bank0_way0_control_o),
@@ -175,6 +179,10 @@ module tb # (parameter ISSUE_WIDTH = 2, parameter [31:0] FPU_FORMAT = "NONE");
     always @(posedge clk_i) begin
         cycles <= cycles + 1;
         if (ic_miss_event_o) misses <= misses + 1;
+        if (ic_resp_lookup_miss_o && (!ic_resp_lookup_valid_o || ic_resp_valid_o))
+            $fatal(1,"invalid provisional miss association");
+        if (ic_resp_valid_o && !ic_resp_lookup_valid_o)
+            $fatal(1,"completed response absent from lookup admission");
         if (ic_cancel_i) pull = push;
         if (ic_req_valid_i && ic_req_ready_o) begin
             queue_addr[push % 128] = ic_req_addr_i;
