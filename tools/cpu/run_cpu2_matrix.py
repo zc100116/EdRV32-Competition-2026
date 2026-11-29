@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import random
 import re
+import shlex
 import subprocess
 import sys
 
@@ -19,7 +20,7 @@ from run_spike import symbols
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'build/cpu2_matrix'
 sys.path.insert(0, str(ROOT / 'tools'))
-from regress import expand_files
+from regress import expand_files, read_test, run_test
 
 
 def simulator(width, fmt, trace, lint=False):
@@ -131,6 +132,14 @@ def illegal_fp(d_only=False):
 def execute(case):
     width, fmt = case['width'], case['format']
     kind = case['kind']
+    if kind == 'unit':
+        path = ROOT / case['test']
+        fields = read_test(path)
+        for engine in shlex.split(fields['simulator']):
+            if not run_test(path, fields, engine, 'full', jobs=1, builds={}):
+                raise RuntimeError(f'{path}: {engine} failed')
+        print('PASS unit ' + case['name'])
+        return
     if kind in ('build', 'lint'):
         for trace in (False, True):
             simulator(width, fmt, trace, lint=kind == 'lint')

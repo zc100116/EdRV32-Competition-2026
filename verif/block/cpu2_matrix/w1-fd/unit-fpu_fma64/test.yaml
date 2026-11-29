@@ -1,0 +1,17 @@
+top: tb
+files: files.f
+defines: SIM_MODE
+parameters: ISSUE_WIDTH=1 FPU_FORMAT=FD
+software: 
+source_test: verif/unit/cpu2_fpu_fma64/test.yaml
+timeout: 600
+pass: PASS
+simulator: runner
+tier: pending-F07
+planned_tier: full
+status: 待 F07
+coverage: FV06 FV07 FV09 FV16
+group: cpu2-matrix-unit-cpu2_fpu_fma64
+seed: n/a
+generator: blocks=0 delay=0 retire_budget=0
+runner: python3 tools/cpu/run_cpu2_matrix.py verif/block/cpu2_matrix/w1-fd/unit-fpu_fma64/case.json

@@ -3,6 +3,7 @@
 # Materialize test.yaml cases for the real-core B1 regression.
 """Generate B1 descriptors, or CPU2 six-configuration descriptors with --cpu2."""
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -80,16 +81,27 @@ def cpu2():
         directory = dest / f'w{case["width"]}-{case["format"].lower()}' / case['name']
         directory.mkdir(parents=True, exist_ok=True)
         (directory / 'case.json').write_text(json.dumps(case, indent=2) + '\n')
-        (directory / 'files.f').write_text('-f ../../files.f\n')
+        files = '-f ../../files.f\n'
+        if case['kind'] == 'unit':
+            source_test = ROOT / case['test']
+            source_files = next(line.split(':', 1)[1].strip()
+                                for line in source_test.read_text().splitlines()
+                                if line.startswith('files:'))
+            files = '-f ' + os.path.relpath(source_test.parent / source_files, directory) + '\n'
+        (directory / 'files.f').write_text(files)
         runner = f'python3 tools/cpu/run_cpu2_matrix.py {directory.relative_to(ROOT)}/case.json'
+        group = (f'cpu2-matrix-unit-{Path(case["test"]).parts[2]}' if case['kind'] == 'unit'
+                 else f'cpu2-matrix-w{case["width"]}-{case["format"].lower()}')
+        software = case.get('source', '' if case['kind'] == 'unit' else 'generated:' + case['kind'])
+        source_line = f'source_test: {case["test"]}\n' if case['kind'] == 'unit' else ''
         (directory / 'test.yaml').write_text(
             'top: tb\nfiles: files.f\ndefines: SIM_MODE\n'
             f'parameters: ISSUE_WIDTH={case["width"]} FPU_FORMAT={case["format"]}\n'
-            f'software: {case.get("source", "generated:" + case["kind"])}\n'
+            f'software: {software}\n{source_line}'
             f'timeout: {60 if tier == "smoke" else 600}\npass: PASS\nsimulator: runner\n'
             f'tier: {"pending-F07" if pending else tier}\nplanned_tier: {tier}\n'
             f'status: {"待 F07" if pending else "active"}\ncoverage: {coverage}\n'
-            f'group: cpu2-matrix-w{case["width"]}-{case["format"].lower()}\n'
+            f'group: {group}\n'
             f'seed: {case.get("seed", "n/a")}\n'
             f'generator: blocks={case.get("blocks", 0)} delay={case.get("delay", 0)} '
             f'retire_budget={case.get("retire_budget", 0)}\nrunner: {runner}\n')
@@ -135,6 +147,49 @@ def cpu2():
                           image=f'build/coord/r1-b-observe/{workload}/mem.hex',
                           begin=begin, end=end, input_commit='1a26a7924'),
                      'perf', 'CV15 CV16 FV17 FV18', pending)
+            variant = f'w{width}_{fmt.lower()}'
+            split = variant if width == 1 or fmt != 'NONE' else ''
+            cache = variant if width == 1 else {'NONE': 'none', 'F': 'f', 'FD': 'fd'}[fmt]
+            front = f'width{width}' if fmt == 'NONE' else variant
+            tage = (variant if width == 1 else
+                    {'NONE': '', 'F': 'format_f', 'FD': 'format_fd'}[fmt])
+            unit_cases = {
+                'decode': ({'NONE': '', 'F': 'f', 'FD': 'fd'}[fmt], 'CV01 FV01 FV03'),
+                'issue': (split, 'CV02 CV05 FV10'),
+                'rf': ('single' if width == 1 else '', 'CV03'),
+                'id_agu': (split, 'CV04'),
+                'alu': (split, 'CV05'),
+                'branch': (split, 'CV07 CV14'),
+                'mul': (variant, 'CV06'),
+                'div': (variant, 'CV06'),
+                'predictor': (front, 'CV07'),
+                'tage': (tage, 'CV07'),
+                'frontend': (front, 'CV08'),
+                'ib': (f'width{width}', 'CV08'),
+                'snapshot': (split, 'CV08'),
+                'completion': ('', 'CV09 FV11 FV12'),
+                'commit': ('', 'CV09 CV10 CV14 FV13 FV15'),
+                'csr': ('', 'CV10 FV03 FV13'),
+                'icache': (f'issue{width}', 'CV11'),
+                'dcache': (cache, 'CV11 CV12'),
+                'lsu': (cache, 'CV11 CV14 FV14'),
+                'cache_ctrl': ('', 'CV12'),
+                'trace_check': (f'i{width}_{fmt.lower()}', 'CV16 FV18'),
+            }
+            if fmt != 'NONE':
+                for module in ('fma32', 'short', 'convert', 'divsqrt'):
+                    unit_cases['fpu_' + module] = ('', 'FV02 FV04 FV05 FV06 FV07 FV08 FV09 FV16')
+                if fmt == 'FD':
+                    unit_cases['fpu_fma64'] = ('', 'FV06 FV07 FV09 FV16')
+            for module, (suffix, coverage) in unit_cases.items():
+                test = Path('verif/unit/cpu2_' + module) / suffix / 'test.yaml'
+                emit(dict(base, kind='unit', name='unit-' + module, test=str(test)),
+                     'smoke' if module in ('rf', 'commit', 'cache_ctrl') else 'full',
+                     coverage, pending)
+                if module.startswith('fpu_'):
+                    emit(dict(base, kind='unit', name='unit-' + module + '-full',
+                              test=str(test.parent / 'full/test.yaml')),
+                         'full', coverage, pending)
     print('PASS generated CPU2 six-configuration descriptors')
 
 

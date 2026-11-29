@@ -8,11 +8,17 @@ and Spike 520a5f1. Generated ELF/images/logs remain under `build/cpu2_matrix/`.
 Regenerate descriptors with `python3 tools/cpu/generate_regress.py --cpu2`.
 Run `python3 tools/regress.py smoke --path verif/block/cpu2_matrix -j 1` on sim-vm.
 Use `full` or `perf` with the same path for those tiers. Each width/format has its
-own regression group, binaries, programs and source directory. A descriptor's
+own core regression group, binaries, programs and source directory. Reused unit
+tests group by unit family so shared unit build directories run serially. A descriptor's
 `case.json` is the exact runner input; seed, block count, bus delay and retirement
 budget are also recorded in `test.yaml`. Smoke runs one 160-block random stream;
 full adds seeds 0..9, each 1024 blocks with >=10000 always-retired body instructions.
 Synchronous traps resume at the next four-byte instruction and do not end a seed.
+`unit-*` descriptors run the exact existing test.yaml for that configuration;
+smoke includes RF, interrupt/commit and APB maintenance checks. Full adds all
+integer unit families and the V01 checker, and registers both short and long FP
+numerical families for F/FD. Thus the matrix full entry includes those tests,
+without requiring a separate manually selected unit regression.
 
 The pinned arch-test 3.10.0 upstream commit is
 `fc32e41d49480fd99ba0a192dfff9c3319b44873`. I/M/Zifencei and exactly the three

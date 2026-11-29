@@ -1,0 +1,17 @@
+top: tb
+files: files.f
+defines: SIM_MODE
+parameters: ISSUE_WIDTH=1 FPU_FORMAT=FD
+software: 
+source_test: verif/unit/cpu2_id_agu/w1_fd/test.yaml
+timeout: 600
+pass: PASS
+simulator: runner
+tier: pending-F07
+planned_tier: full
+status: 待 F07
+coverage: CV04
+group: cpu2-matrix-unit-cpu2_id_agu
+seed: n/a
+generator: blocks=0 delay=0 retire_budget=0
+runner: python3 tools/cpu/run_cpu2_matrix.py verif/block/cpu2_matrix/w1-fd/unit-id_agu/case.json
