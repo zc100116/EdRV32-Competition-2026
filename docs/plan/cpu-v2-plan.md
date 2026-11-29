@@ -74,7 +74,7 @@
 | L-W2 | 合入预测器补丁后 W2 NONE 三个长程序总周期，对照正式参考（只测量） | D | R2-T、R2-B 合入 | 三程序各一次，表格对照冻结 B 和参考 | gpu-dev（只读导出） | [x] 728f5c729（docs/reports/2026-11-29-perf-cpu2-w2-long.md）：RTL 1633199/1370538/552011，比参考多 0.90%/3.63%/2.93%，与冻结 B 只差 +291/−22/+25 拍；超过 0.2% 线，待归因 |
 | W2-GAP | W2 与参考模型逐指令对齐，找出 0.90%/3.63%/2.93% 差距的来源并逐类对照设计条款（只分析） | D | L-W2 | 视觉、渲染 RTL 与模型各一次，CoreMark 用 P-CYC 保留数据；前 10 类有结论，未归因单列 | gpu-dev（只读导出） | [x] 6d6e84317（docs/reports/2026-11-29-perf-cpu2-w2-gap.md）：三程序逐条对齐；未发现 RTL 违反已规定代价；主要来源为模型用未来 lsu_ready 挡 ID（不符 6.1/6.3）和停留范围（设计未规定），无关指令被连带推迟的宽松上限视觉 11.9%、渲染 0.54%、CoreMark≈0；另有模型 DIV 信用/完成路径比设计快（E 类） |
 | P-CORE2 | 整核 PDS 时序探针准备：更新 core1/core2 探针、IP 清单与说明核对、pds_shell 后台流程脚本；随后发 Windows 卡由 Windows worker 命令行跑 | D→W | W1F | 风格检查 0、Yosys 代理两顶层完整展开；flow 脚本命令出自手册；IP 生成方式明确 | gpu-dev 共用工作树 | [~] 准备完成 aa8626b29（报告 docs/reports/2026-11-29-timing-cpu2-core-probe-prep.md；Yosys 代理 W1/W2 逻辑 LUT 13521/21570、FF 7232/9469、最差 28/33 级）；卡 115（57c1214e9）已推送，Windows worker 后台执行（ctx_420e7d62ea3e） |
-| R2-P | W2 load 等待时另一条管线独立前进：隔离副本原型，视觉/渲染/CoreMark 各一次 + Yosys 级数（不改正式 RTL） | D | W2-GAP | 推导经协调者确认；补丁与测量交用户结合卡 115 决定 | gpu-dev（build/r2p） | [~] 2026-11-29 派发 |
+| R2-P | W2 load 等待时另一条管线独立前进：隔离副本原型，视觉/渲染/CoreMark 各一次 + Yosys 级数（不改正式 RTL） | D | W2-GAP | 推导经协调者确认；补丁与测量交用户结合卡 115 决定 | gpu-dev（build/r2p） | [x] 9bc2007bf（docs/reports/2026-11-29-perf-cpu2-pipe-advance.md，补丁 build/r2p/r2p.patch 基于 d37829d09）：视觉 1370538→1359710（−0.79%）、渲染 −0.05%、CoreMark −0.01%；Yosys 整核 LUT 25159→25060、FF 不变，控制路径级数不变（基线 17 级仍超 7）；是否采用与 R2-E、停留范围一起待用户结合卡 115 决定 |
 | F07 | FPU top 集成：请求路由、结果经异步口、FD 第三源 collector 与物理 FP RF 读口绑定，F/FD 整核回归 | D | R1 | 协调者结构说明；F/FD 两宽 full、FPU 测试计划档位 | — | [ ] |
 
 ### 3.4 FPU 单元、验证与整数核集成
