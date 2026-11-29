@@ -42,3 +42,8 @@
 ../gpu2/edrv32_gpu2_tile_texture_address.v
 ../gpu2/edrv32_gpu2_tile_mip_mix.v
 ../gpu2/edrv32_gpu2_tile_cache_index.v
+../tech/edrv32_ram_gpu2_tile_256x2.v
+../tech/edrv32_ram_gpu2_tile_256x20.v
+../tech/edrv32_ram_gpu2_tile_data.v
+../gpu2/edrv32_gpu2_tile_cache_data.v
+../gpu2/edrv32_gpu2_tile_cache_tags.v
