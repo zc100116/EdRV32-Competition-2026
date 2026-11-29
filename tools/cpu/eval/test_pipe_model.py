@@ -36,8 +36,8 @@ class Pipeline(unittest.TestCase):
         entry = [record, 2, False, 1]
         memory.submit(record, 0x80000000, 0, entry, 1)
         memory.edge(0, StoreQueue(4, 2))
-        self.assertEqual(record.lsu_ready, 8)  # accept -> complete line -> response
-        self.assertEqual(entry[1], 9)  # registered completion -> retirement
+        self.assertEqual(record.lsu_ready, 10)  # refill + async register + operand capture
+        self.assertEqual(entry[1], 9)  # registered done -> next-edge retirement
         self.assertEqual(memory.statistics()['memory_dcache_misses'], 1)
         early_memory = MemorySystem()
         early = replace(record, early_load=True, lsu_ready=None)
@@ -45,7 +45,7 @@ class Pipeline(unittest.TestCase):
         early_memory.submit(early, 0x80000000, 0, early_entry, 1)
         early_memory.edge(1, StoreQueue(4, 2))
         self.assertFalse(early.early_load)
-        self.assertEqual(early.lsu_ready, 9)  # failed ID probe retries in EX
+        self.assertEqual(early.lsu_ready, 11)  # failed ID probe retries in EX
 
         stream = [instruction(0), instruction(4, 'load', rd=1),
                   instruction(8, sources=(1,)), instruction(12)]
@@ -69,6 +69,20 @@ class Pipeline(unittest.TestCase):
         hit_memory.edge(1, StoreQueue(4, 2))
         self.assertTrue(early.early_load)
         self.assertEqual((ordinary.lsu_ready, early.lsu_ready), (2, 2))
+        delayed = replace(ordinary, completion_order=2, lsu_ready=None)
+        delayed_entry = [delayed, 3, False, 1]
+        hit_memory.submit(delayed, 0x80000008, 1, delayed_entry, 2)
+        hit_memory.edge(3, StoreQueue(4, 2))
+        # A hit returning after its MEM slot also uses S_COMPLETE/async.
+        self.assertEqual((delayed.lsu_ready, delayed_entry[1]), (6, 5))
+        double_memory = MemorySystem()
+        double_memory.dcache.access(0x80000000)
+        double = replace(record, instruction=replace(record.instruction, bits=0x00003007))
+        double_entry = [double, 4, False, 2]
+        double_memory.submit(double, 0x80000000, 1, double_entry, 3)
+        double_memory.edge(1, StoreQueue(4, 2))
+        # The second beat of an FD load misses the fixed MEM completion slot.
+        self.assertEqual((double.lsu_ready, double_entry[1]), (5, 4))
 
     def test_memory_system_dirty_replacement(self):
         memory = MemorySystem()
@@ -83,11 +97,84 @@ class Pipeline(unittest.TestCase):
         entry = [record, 2, False, 1]
         memory.submit(record, 0x80008000, 0, entry, 1)
         memory.edge(0, StoreQueue(4, 2))
-        self.assertEqual(record.lsu_ready, 19)  # clean refill 8 + writeback 11
+        self.assertEqual(record.lsu_ready, 21)  # refill 8 + writeback 11 + async 2
         self.assertEqual(entry[1], 20)
         self.assertEqual(cache.writebacks, 1)
         self.assertEqual(cache.lookup(0x80004000)[1], None)
         self.assertEqual(cache.lookup(0x80000000)[1], 0)
+
+    def test_memory_system_r1_dependent_misses(self):
+        # R1 CASE39: identical warm-up, marker PCs and 64 ordinary lw/add pairs.
+        # Keep this fixture independent of generated ELF/Spike files.
+        from run_v2_round4 import BASES, EXPERIMENTS
+        from run_frontend_t2_eval import IcacheProbe
+
+        base = 0x80000000
+        words = {offset: 0x13 for offset in range(0, 0x540, 4)}
+        prefix = (0x00000417, 0x54040413, 0x12345a37, 0x678a0a13,
+                  0x00700a93, 0x00100b13, 0x45000e6f, 0x03000e6f,
+                  0x040000ef, 0x00040493, 0x00100513)
+        words.update({4 * i: word for i, word in enumerate(prefix)})
+        words.update({0x30: 0x030000ef, 0x4c: 0x00040493,
+                      0x50: 0x00100513, 0x54: 0x000e0067,
+                      0x460: 0x00008067, 0x4e8: 0x000e0067})
+        body = (0x00040293, 0x0002a503, 0x014505b3, 0x40040413)
+        for i in range(256):
+            words[0x60 + i * 4] = body[i % 4]
+        program = {}
+        for offset, word in words.items():
+            pc = base + offset
+            opcode = word & 127
+            rd, rs1, rs2 = (word >> 7) & 31, (word >> 15) & 31, (word >> 20) & 31
+            kind = {0x6f: 'jal', 0x67: 'jalr', 3: 'load'}.get(opcode, 'alu')
+            sources = (() if opcode in (0x17, 0x37, 0x6f) else
+                       (rs1, rs2) if opcode == 0x33 else (rs1,))
+            target = {0x18: 0x468, 0x1c: 0x4c, 0x20: 0x60, 0x30: 0x60}.get(offset, 0)
+            program[pc] = Instruction(pc, word, 4, kind, rd, sources,
+                                      base + target if kind == 'jal' else 0,
+                                      kind == 'jalr' and rs1 in (1, 5),
+                                      kind in ('jal', 'jalr') and rd in (1, 5))
+        kernel = list(range(0x60, 0x464, 4))
+        offsets = (list(range(0, 0x1c, 4)) + list(range(0x468, 0x4ec, 4)) +
+                   [0x1c, 0x4c, 0x50, 0x54, 0x20] + kernel +
+                   [0x24, 0x28, 0x2c, 0x30] + kernel + [0x34])
+        trace = [base + pc for pc in offsets]
+        addresses = []
+        address = base + 0x540
+        for pc in trace:
+            addresses.append(address if program[pc].kind == 'load' else 0)
+            address += 1024 * (program[pc].kind == 'load')
+        for width, rtl in ((1, 898), (2, 770)):
+            options = dict(BASES['small' if width == 1 else 'full'])
+            if width == 2:
+                changes = dict(EXPERIMENTS['combo4-zba'])
+                tage = changes.pop('tage')
+                changes.pop('rf')
+                changes.pop('zba')
+                options.update(changes, direction_predictor=RamTage(*tage), second_level=True)
+            result = simulate(program, trace, base + 0x30, base + 0x34, 'V3s',
+                              completion_addresses=addresses, memory_system=MemorySystem(),
+                              dcache_read_port='single_tag' if width == 1 else 'banked4',
+                              frontend_probe=IcacheProbe(1), frontend_registered_margin=True,
+                              **options)
+            self.assertEqual(result['early_loads'], 0)
+            self.assertEqual(result['memory_dcache_misses'], 128)  # warm + timed 64 misses
+            # R1 has a one-edge segment-boundary difference; compare against
+            # the measured RTL expectations with that boundary tolerance.
+            self.assertLessEqual(abs(result['cycles'] - rtl), 1)
+
+    def test_memory_system_miss_without_consumer(self):
+        memory = MemorySystem()
+        window = CompletionWindow(8, 1)
+        record = Record(instruction(0, 'load', rd=1), False, False, 0, 0, ())
+        window.allocate(record, 0, 1)
+        memory.submit(record, 0x80000000, 0, window.entries[0], 1)
+        memory.edge(0, StoreQueue(4, 2))
+        # Existing completion at 8, retirement at 9; operand capture at 10.
+        # The waiting-operand capture edge never adds another retirement edge.
+        self.assertEqual(window.edge(8), [])
+        self.assertEqual(window.edge(9), [record])
+        self.assertEqual(record.lsu_ready, 10)
 
     def test_ib_bypass_no_early(self):
         stream = [instruction(0, 'load', rd=1, sources=(2,)),

@@ -5,6 +5,10 @@
 from collections import deque
 
 
+# Backend microarchitecture 6.3/7: async write register, then waiting operand capture.
+ASYNC_LOAD_RESULT_EDGES = 2
+
+
 class Cache:
     """32 KiB, two ways, 512 sets; invalid-first then the RTL one-bit LRU."""
 
@@ -99,9 +103,18 @@ class MemorySystem:
         # Hit-port conflicts are already scheduled by pipe_model's W1/W2 bank
         # rules. Only refill/writeback blocks both an EX and an ID hit query.
         self.data_until = tick + 1 + extra if extra else tick
-        record.lsu_ready = max(ready, tick + 1) + extra
+        response = max(ready, tick + 1) + extra
+        # lsu.v fixed_w only delivers a response still in MEM; later loads use
+        # S_COMPLETE and the asynchronous port (queued hits and second beats too).
+        double_load = (record.instruction.bits & 0x7f == 0x07 and
+                       (record.instruction.bits >> 12) & 7 == 3)
+        asynchronous = record.instruction.kind == 'load' and (
+            response > ready or record.lsu_waited or double_load)
+        record.lsu_ready = response + ASYNC_LOAD_RESULT_EDGES * asynchronous
         record.result_latency = record.lsu_ready - record.issue_tick
-        entry[1] = record.lsu_ready + 1
+        # The existing completion edge already captures done. Retirement sees it
+        # next edge; waiting operand capture must not delay an independent retire.
+        entry[1] = response + 1
 
     def cancel_after(self, record):
         self.requests = deque(r for r in self.requests

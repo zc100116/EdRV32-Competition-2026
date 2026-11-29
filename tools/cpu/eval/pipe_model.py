@@ -973,7 +973,15 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
         if stores:
             # Waiting loads may outlive E/M/W. Walk in order for WAW priority.
             youngest = {}
-            for record, _, _, _ in window.entries:
+            producers = [r for r, _, _, _ in window.entries]
+            if memory_system is not None:
+                # A waiting operand can capture the async result after its load
+                # has retired; retain that source until the capture edge.
+                producers = sorted(
+                    {r.completion_order: r for r in
+                     producers + memory_system.outstanding}.values(),
+                    key=lambda r: r.completion_order)
+            for record in producers:
                 for destination in destinations(record.instruction):
                     if destination:
                         youngest[destination] = record
