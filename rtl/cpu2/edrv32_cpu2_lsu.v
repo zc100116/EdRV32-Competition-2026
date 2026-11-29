@@ -579,7 +579,7 @@ module edrv32_cpu2_lsu #(
             for (sq_chunk = 0; sq_chunk < (SQ_PAYLOAD+15)/16; sq_chunk = sq_chunk+1) begin : g_data
                 localparam CHUNK_WIDTH = SQ_PAYLOAD-sq_chunk*16 < 16 ?
                     SQ_PAYLOAD-sq_chunk*16 : 16;
-                (* syn_preserve = 1, syn_keep = 1 *) reg enable_r;
+                (* keep = "true", syn_preserve = 1, syn_keep = 1 *) reg enable_r;
                 reg [CHUNK_WIDTH-1:0] data_r;
                 always @(posedge clk_i or negedge rst_n_i) begin
                     if (!rst_n_i) enable_r <= 1'b1;
