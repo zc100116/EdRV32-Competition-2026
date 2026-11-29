@@ -6,15 +6,15 @@
 # Set these Tcl variables in a Windows-local driver, then source this script:
 #   set edrv32_probe 1
 #   set edrv32_project_dir {C:/codex_project/EdRV32-FPGA/cpu2_core1}
-#   set edrv32_ip_dir {C:/codex_project/EdRV32-FPGA/cpu2_ips/ipcore}
+#   set edrv32_ip_dir {C:/codex_project/EdRV32-FPGA/cpu2_core1/ipcore}
 #   source {C:/codex_project/EdRV32-Competition-2026/fpga/scripts/flow_probe_cpu2_core.tcl}
 # PDS User Guide 5.3: -file driver.tcl -work_dir <project> -project_name <name>
 # creates the project. Pass the same project directory here and to -work_dir.
 # The installed pds_shell.exe help confirms these options (2022.2-SP6.1,
 # build 138931; Windows help captured in build/coord/pds-cli-help.txt).
-# Run with PDS bin on PATH so ip_generate.exe is available. The IP directory
-# contains <module>/<module>.idf for every IP below, created first in the GUI
-# per fpga/ip/*.md and CLAUDE.md 8. Generated files remain outside the checkout.
+# Run with PDS bin on PATH so ip_generate.exe is available. As in a GUI-managed
+# project, the IP directory is <project>/ipcore and holds <module>/<module>.idf
+# for every IP below (fpga/ip/*.md); ip_generate writes into each instance dir.
 # PDS 4.4 only refers to IP_Compiler_User_Guide; TODO-WIN: consult that PDF for
 # first-instance CLI creation/-f syntax. This flow regenerates existing IDFs.
 

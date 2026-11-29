@@ -20,7 +20,7 @@
 
 PDS 2022.2-SP6.1（`G:\Program\pango\PDS_2022.2-SP6.1\bin`），PG2L200H-6 FBB676。
 
-**目录约定**：仓库检出为 `G:\orca\EdRV32-Competition-2026`；工程放在 `G:\orca\EdRV32-FPGA\cpu2_core1`、`G:\orca\EdRV32-FPGA\cpu2_core2`，使导入脚本的 `../../EdRV32-Competition-2026` 正好指向仓库检出；IP 放在 `G:\orca\EdRV32-FPGA\cpu2_ips\<IP名>\<IP名>.idf`（两工程共用）。运行期间仓库检出必须停在本卡分支。
+**目录约定**：仓库检出为 `G:\orca\EdRV32-Competition-2026`；工程放在 `G:\orca\EdRV32-FPGA\cpu2_core1`、`G:\orca\EdRV32-FPGA\cpu2_core2`，使导入脚本的 `../../EdRV32-Competition-2026` 正好指向仓库检出；按 GUI 管理工程的方式，所有文件都在各自工程目录下：IP 的 `.idf` 和初始化文件放在 `<工程>\ipcore\<IP名>\`（IP Compiler 在工程中新建 IP 的默认位置），`ip_generate.exe` 的输出就落在该目录，不自定义输出位置；两个工程各自生成自己需要的 IP。运行期间仓库检出必须停在本卡分支。
 
 ## 4. 需要的 IP
 
@@ -41,7 +41,7 @@ W1 共 11 种、W2 共 12 种，清单和几何见 `docs/reports/2026-11-29-timi
 | 5 | 工程 1 完成后，同样跑工程 2（不要两个同时跑，避免占满内存） |
 | 6 | 从各工程的原生报告中整理第 6 节的产物；找不到的字段写"未取得"，不要推算 |
 | 7 | 提交 `result.md` 和 `artifacts/`，提交信息 `win: 115 results`，只推送 `win/20261129-115-cpu2-core-probes` |
-| 8 | **清理**：删除驱动脚本以外的临时文件（解压、复制、转换过程中产生的中间文件和临时目录）。工程目录 `cpu2_core1/2` 和 `cpu2_ips` 保留，供下一轮重跑；仓库检出切回 `main`，确认没有未提交改动 |
+| 8 | **清理**：删除驱动脚本以外的临时文件（解压、复制、转换过程中产生的中间文件和临时目录）。工程目录 `cpu2_core1/2`（含 ipcore）保留，供下一轮重跑；仓库检出切回 `main`，确认没有未提交改动 |
 
 ## 6. 产物（`tasks/win/20261129-115-cpu2-core-probes/artifacts/core{1,2}/`）
 
