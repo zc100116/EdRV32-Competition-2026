@@ -62,3 +62,9 @@ Yosys 裸 LUT4 代理两 lane 合计 7162 LUT4；PDS 实测总计 4329 LUT（含
 - 时序：第 48 轮布通。Slow WNS −1.782 ns，估算 158.1 MHz，比第二轮（−1.053 ns / 178.6 MHz）差。
 - 最差路径：前 200 条里，136 条从探针顶层的 `env1_mode_r`、42 条从 `env0_enable_r` 出发，到两 lane `u_env` 的 APM X 输入或 `base0/1_r`。最差一条 8 级，依次经过：env 模式选择 → `u_first_arguments` 选择信号（扇出 64）→ 另一 lane 的 `selected_arguments` → 减法进位链 → x 操作数选择 → APM X。布线占 67.5%。
 - 资源：LUT 4605（+358）、FF 4382（+136）、APM 28、DRM 5、分布式 RAM 181；u_color 3104/1990（+325/+136），lane0/lane1 u_env 725/688、717/650（不对称已消除）。
+
+## 第四轮：env 选择预译码、减法后寄存
+
+- 被测 RTL 5b875edc6；任务卡 47ccc70a0；Windows 测试 HEAD 2f7d1742a，结果分支 d13da9f31（第三轮产物在 `round3/`）。条件同前。
+- 时序：第 41 轮布通。Slow WNS −0.063 ns、TNS −0.124 ns、WHS 0.102，估算 217.0 MHz（第三轮 158.1，第二轮 178.6）。违例只有两条，都从探针激励的 SRL 移位寄存器 `g_stimulus[*].word_r` 到 `u_env` 的 `base_input_r`，5–6 级；被测通路内部的路径都满足 220 MHz。前 200 条按起点归类：`u_rmw` 的 `source1_r`/`depth1_r` 到 metadata RAM（5–6 级）34 条，状态寄存器到 `profile_r`（2–3 级）24 条，其余为 `profile_r`/env metadata RAM 到 `base_input_r`。
+- 资源：LUT 4416、FF 4887、APM 28、DRM 5、分布式 RAM 181；u_color 2898/2495，lane0/lane1 u_env 789/815、784/797，u_rmw 1279/1448。相对第二轮 LUT +169、FF +641（逐 lane/通道复制选择寄存器、减法后寄存）。扣除激励约 166 LUT / 945 FF 后约 4250 / 3942，在 P 的 pixel+target 额度 4900/5250 以内，APM 在已批准的 32 以内。
