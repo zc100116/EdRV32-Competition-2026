@@ -7,6 +7,7 @@ module edrv32_gpu2_pix_env (
     // Clock and control validity; payload registers are not reset.
     input wire clk_i,
     input wire rst_n_i,
+    input wire flush_i,
     input wire valid_i,
     output wire valid_o,
 
@@ -54,6 +55,7 @@ module edrv32_gpu2_pix_env (
     assign color_o = {result_w[3], result_w[2], result_w[1], result_w[0]};
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) valid_r <= 9'b0;
+        else if (flush_i) valid_r <= 9'b0;
         else valid_r <= {valid_r[7:0], valid_i};
     end
     always @(posedge clk_i) begin

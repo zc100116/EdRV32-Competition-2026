@@ -28,6 +28,7 @@ module tb;
     edrv32_gpu2_pix_env u_dut (
         .clk_i(clk),
         .rst_n_i(rst_n),
+        .flush_i(1'b0),
         .valid_i(valid),
         .valid_o(result_valid),
         .previous_i(previous_color),
