@@ -18,7 +18,6 @@ module tb #(
     wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] unused_write0_sid;
     wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] unused_write1_sid;
     wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 5 : 4)+1-1:0] unused_credit;
-    logic [2-1:0] write_slot0_action;
     logic write0_token;
     logic [3-1:0] write0_provider;
     logic write0_alternate;
@@ -45,13 +44,12 @@ module tb #(
     logic [10-1:0] write1_tag3;
     logic [12-1:0] write1_base_index;
     logic [12-1:0] write1_fast_index;
-    logic [128*ISSUE_WIDTH-1:0] write_ras_data;
-    wire [128*ISSUE_WIDTH-1:0] unused_restore_ras_data;
+    logic [31:0] write_ras_top;
+    wire [31:0] unused_restore_ras_top;
     logic [ISSUE_WIDTH+1-1:0] write_ras_ptr;
     wire [ISSUE_WIDTH+1-1:0] unused_restore_ras_ptr;
     logic [ISSUE_WIDTH+2-1:0] write_ras_count;
     wire [ISSUE_WIDTH+2-1:0] unused_restore_ras_count;
-    wire [2-1:0] unused_restore_slot0_action;
     logic [GID-1:0] expected_head_gid;
     logic [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] ex_sid;
     wire unused_ex_token;
@@ -97,7 +95,6 @@ module tb #(
         .write0_sid_o(unused_write0_sid),
         .write1_sid_o(unused_write1_sid),
         .credit_o(unused_credit),
-        .write_slot0_action_i(write_slot0_action),
         .write0_token_i(write0_token),
         .write0_provider_i(write0_provider),
         .write0_alternate_i(write0_alternate),
@@ -124,13 +121,12 @@ module tb #(
         .write1_tag3_i(write1_tag3),
         .write1_base_index_i(write1_base_index),
         .write1_fast_index_i(write1_fast_index),
-        .write_ras_data_i(write_ras_data),
-        .restore_ras_data_o(unused_restore_ras_data),
+        .write_ras_top_i(write_ras_top),
+        .restore_ras_top_o(unused_restore_ras_top),
         .write_ras_ptr_i(write_ras_ptr),
         .restore_ras_ptr_o(unused_restore_ras_ptr),
         .write_ras_count_i(write_ras_count),
         .restore_ras_count_o(unused_restore_ras_count),
-        .restore_slot0_action_o(unused_restore_slot0_action),
         .ex_sid_i(ex_sid),
         .ex_token_o(unused_ex_token),
         .ex_provider_o(unused_ex_provider),
@@ -173,7 +169,6 @@ module tb #(
         cancel_valid = '0;
         cancel_gid = '0;
         cancel_keep_group = '0;
-        write_slot0_action = '0;
         write0_token = '0;
         write0_provider = '0;
         write0_alternate = '0;
@@ -200,7 +195,7 @@ module tb #(
         write1_tag3 = '0;
         write1_base_index = '0;
         write1_fast_index = '0;
-        write_ras_data = '0;
+        write_ras_top = '0;
         write_ras_ptr = '0;
         write_ras_count = '0;
         ex_sid = '0;
@@ -221,16 +216,15 @@ module tb #(
         write1_provider = 3'd4;
         write0_index2 = 9'h15a;
         write1_tag3 = 10'h2ac;
-        write_ras_data = {ISSUE_WIDTH{128'h0123456789abcdef0011223344556677}};
+        write_ras_top = 32'h44556677;
         write_ras_ptr = 2;
         write_ras_count = 3;
-        write_slot0_action = 2;
         tick();
         if (unused_credit != DEPTH-1 || unused_write0_sid != 2)
             $fatal(1, "fetch-group allocation mismatch");
         if (unused_ex_fast_index != 12'h123 ||
-            unused_restore_ras_data != write_ras_data || unused_restore_ras_ptr != 2 ||
-            unused_restore_ras_count != 3 || unused_restore_slot0_action != 2)
+            unused_restore_ras_top != write_ras_top || unused_restore_ras_ptr != 2 ||
+            unused_restore_ras_count != 3)
             $fatal(1, "group-entry RAS/word0 read mismatch");
         if (ISSUE_WIDTH == 2 && (unused_mem_fast_index != 12'h456 ||
             !unused_ex_token || unused_mem_provider != 4 ||
@@ -276,7 +270,15 @@ module tb #(
             retire_group_count = 1;
             write0_fast_index = 12'(n);
             ex_sid = unused_write0_sid;
+            restore_sid = unused_write1_sid;
+            write_ras_top = 32'h80001000 + 32'(n*4);
+            write_ras_ptr = (ISSUE_WIDTH+1)'(n);
+            write_ras_count = (ISSUE_WIDTH+2)'(n%(4*ISSUE_WIDTH+1));
             tick();
+            if (unused_restore_ras_top !== write_ras_top ||
+                unused_restore_ras_ptr !== write_ras_ptr ||
+                unused_restore_ras_count !== write_ras_count)
+                $fatal(1,"wrapped RAS group mismatch n=%0d",n);
             if (unused_credit != DEPTH-1 || unused_ex_fast_index != 12'(n))
                 $fatal(1, "wrapped group retirement/allocation mismatch n=%0d", n);
         end

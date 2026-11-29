@@ -127,7 +127,7 @@ module tb #(
         .snapshot_cancel_all_i(1'b1),
         .snapshot_cancel_gid_i('0),
         .snapshot_cancel_keep_group_i('0),
-        .branch_redirect_sid_i(ib_head0_sid_o),
+        .branch_redirect_sid_i(restore_test_enable ? restore_test_sid : ib_head0_sid_o),
         .snapshot_ex_sid_i(ib_head0_sid_o),
         .snapshot_mem_sid_i(ib_head1_sid_o),
         .ib_head0_group_last_o(unused_ib_head0_group_last_o),
@@ -577,6 +577,13 @@ module tb #(
             if (!ic_cancel_o || !ib_head1_valid_o || ib_head0_predict_taken_o ||
                 !ib_head1_predict_taken_o || ib_head1_predict_target_o != 8712)
                 $fatal(1,"F2 not-taken must expose younger call");
+            if(!dut.u_predictor.ras_restore_valid_i ||
+               dut.u_predictor.ras_restore_top_i !== dut.correction_ras_top_r ||
+               dut.u_predictor.ras_restore_ptr_i != 0 ||
+               dut.u_predictor.ras_restore_count_i != 0 ||
+               dut.u_predictor.ras_restore_pop_i || !dut.u_predictor.ras_restore_push_i ||
+               dut.u_predictor.ras_restore_link_i != 8200)
+                $fatal(1,"F2 exposed-prefix restore must reach predictor with the slot1 call");
             tick();
             if (ib_credit_o != CAPACITY-2) $fatal(1,"F2 expose must return younger reservation");
             fetch_stop_i = 0;#1;
@@ -651,7 +658,45 @@ module tb #(
         tick();ic_resp_valid_i=0;fetch_stop_i=0;#1;
         if(!f2_redirect_valid_o || !ic_req_valid_o || ic_req_addr_o!='ha008)
             $fatal(1,"cold JAL recovery F1 must use registered target");
+        if (!dut.u_predictor.ras_restore_valid_i ||
+            !dut.u_predictor.ras_restore_push_i || dut.u_predictor.ras_restore_pop_i ||
+            dut.u_predictor.ras_restore_count_i != 0 ||
+            dut.u_predictor.ras_restore_link_i != 'ha004)
+            $fatal(1,"F2 cold-call correction must apply the retained call from group entry");
         tick();fetch_stop_i=1;
+        // A second call starts with a nonempty RAS. Save its group entry,
+        // then recover either sid slot: slot1 must never replay the slot0 call.
+        ic_resp_bank0_way0_instr_i=32'h000080e7;
+        ic_resp_bank1_way0_instr_i=32'h00000013;
+        ic_resp_valid_i=1;#1;
+        if(dut.context_count_w!=2 || dut.final_taken_w)
+            $fatal(1,"cold JALR group must retain both slots for the redirect test");
+        restore_test_sid=dut.snapshot_write0_sid_w;
+        tick();ic_resp_valid_i=0;
+        tick();
+        restore_test_enable=1;
+        for(integer slot_number=0;slot_number<2;slot_number++) begin
+            restore_test_sid[0]=1'(slot_number);
+            for(integer action=0;action<4;action++) begin
+                branch_redirect_valid_i=1;
+                branch_redirect_pc_i='hd000;
+                branch_redirect_ras_pop_i=1'(action>>1);
+                branch_redirect_ras_push_i=1'(action);
+                branch_redirect_link_i='hd004;
+                #1;
+                if(!dut.u_predictor.ras_restore_valid_i ||
+                   dut.u_predictor.ras_restore_top_i!='ha004 ||
+                   dut.u_predictor.ras_restore_ptr_i!=1 ||
+                   dut.u_predictor.ras_restore_count_i!=1 ||
+                   dut.u_predictor.ras_restore_pop_i!==1'(action>>1) ||
+                   dut.u_predictor.ras_restore_push_i!==1'(action) ||
+                   dut.u_predictor.ras_restore_link_i!='hd004)
+                    $fatal(1,"branch group-entry restore slot=%0d action=%0d",slot_number,action);
+                tick();branch_redirect_valid_i=0;
+            end
+        end
+        restore_test_enable=0;
+        branch_redirect_ras_pop_i=0;branch_redirect_ras_push_i=0;
         begin
             reg [31:0] held_pc;
             #1;held_pc=ic_req_addr_o;
@@ -676,6 +721,8 @@ module tb #(
         $display("PASS CV08 frontend ISSUE_WIDTH=%0d: credits, errors, cross-line delays, owner/WB, redirect and F2 RAS prefix",ISSUE_WIDTH);
         $finish;
     end
+    reg restore_test_enable=0;
+    reg [SID-1:0] restore_test_sid=0;
     integer ex_snapshot_checks=0;
     integer mem_snapshot_checks=0;
     // CV07: the frontend boundary captures the selected snapshot, then feeds TAGE.

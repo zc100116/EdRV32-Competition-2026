@@ -102,10 +102,8 @@ module edrv32_cpu2_frontend #(
     localparam SID = (ISSUE_WIDTH == 2 || FPU_FORMAT == "FD") ? 6 : 5;
     localparam GID = SID-1;
     localparam TAG_BITS = (ISSUE_WIDTH == 2 || FPU_FORMAT == "FD") ? 4 : 3;
-    localparam RAS_BITS = (ISSUE_WIDTH == 2) ? 256 : 128;
     localparam RAS_PTR_BITS = (ISSUE_WIDTH == 2) ? 3 : 2;
     localparam RAS_COUNT_BITS = RAS_PTR_BITS+1;
-    localparam [RAS_COUNT_BITS-1:0] RAS_LIMIT = {1'b1, {RAS_PTR_BITS{1'b0}}};
 
     // Clock and domain reset.
     output wire [$clog2((ISSUE_WIDTH == 2 ? 8 : 4)+5)-1:0] ib_count_o;
@@ -354,7 +352,7 @@ module edrv32_cpu2_frontend #(
     wire context0_raw_taken_w;
     wire context1_raw_taken_w;
     wire [31:0] correction_pc_r;
-    wire [RAS_BITS-1:0] correction_ras_data_r;
+    wire [31:0] correction_ras_top_r;
     reg [RAS_PTR_BITS-1:0] correction_ras_ptr_r;
     reg [RAS_COUNT_BITS-1:0] correction_ras_count_r;
     reg correction_pop_r;
@@ -375,7 +373,7 @@ module edrv32_cpu2_frontend #(
     wire fetch_response_w;
     wire query_skip_w;
     wire ras_restore_valid_w;
-    wire [RAS_BITS-1:0] ras_restore_data_w;
+    wire [31:0] ras_restore_top_w;
     wire [RAS_PTR_BITS-1:0] ras_restore_ptr_w;
     wire [RAS_COUNT_BITS-1:0] ras_restore_count_w;
     wire ras_restore_pop_w;
@@ -386,7 +384,6 @@ module edrv32_cpu2_frontend #(
     wire [32-1:0] fast0_target_w;
     wire [3-1:0] fast0_type_w;
     wire [12-1:0] fast0_fast_index_w;
-    wire [RAS_BITS-1:0] fast0_ras_data_w;
     wire [RAS_PTR_BITS-1:0] fast0_ras_ptr_w;
     wire [RAS_COUNT_BITS-1:0] fast0_ras_count_w;
     wire [1-1:0] fast1_hit_w;
@@ -394,9 +391,6 @@ module edrv32_cpu2_frontend #(
     wire [32-1:0] fast1_target_w;
     wire [3-1:0] fast1_type_w;
     wire [12-1:0] fast1_fast_index_w;
-    wire [RAS_BITS-1:0] fast1_ras_data_w;
-    wire [RAS_PTR_BITS-1:0] fast1_ras_ptr_w;
-    wire [RAS_COUNT_BITS-1:0] fast1_ras_count_w;
     wire tage_valid_w;
     wire [1:0] tage_prediction_w;
     wire [1:0] tage_alternate_w;
@@ -420,8 +414,6 @@ module edrv32_cpu2_frontend #(
     wire [3-1:0] context_0_type_w;
     wire [2*12-1:0] saved_0_fast_index_w;
     wire [12-1:0] context_0_fast_index_w;
-    wire [2*RAS_BITS-1:0] saved_0_ras_data_w;
-    wire [RAS_BITS-1:0] context_0_ras_data_w;
     wire [2*RAS_PTR_BITS-1:0] saved_0_ras_ptr_w;
     wire [RAS_PTR_BITS-1:0] context_0_ras_ptr_w;
     wire [2*RAS_COUNT_BITS-1:0] saved_0_ras_count_w;
@@ -477,7 +469,6 @@ module edrv32_cpu2_frontend #(
     wire [10-1:0] context0_predict_tag3_w;
     wire [12-1:0] context0_predict_base_index_w;
     wire [12-1:0] context0_predict_fast_index_w;
-    wire [RAS_BITS-1:0] context0_ras_data_w;
     wire [RAS_PTR_BITS-1:0] context0_ras_ptr_w;
     wire [RAS_COUNT_BITS-1:0] context0_ras_count_w;
     wire [1-1:0] current0_prediction_w;
@@ -567,50 +558,17 @@ module edrv32_cpu2_frontend #(
     genvar clear1_pc_part;
     wire [32-1:0] correction_pc_capture_w;
     genvar correction_pc_part;
-    wire [RAS_BITS-1:0] correction_ras_data_capture_w;
-    genvar correction_ras_data_part;
+    wire [31:0] correction_ras_top_capture_w;
+    genvar correction_ras_top_part;
     wire [32-1:0] correction_link_capture_w;
     genvar correction_link_part;
 
     wire [SID-1:0] snapshot_write0_sid_w;
     wire [SID-1:0] snapshot_write1_sid_w;
     wire [GID:0] unused_snapshot_credit_w;
-    wire [RAS_BITS-1:0] snapshot_ras_data_w;
+    wire [31:0] snapshot_ras_top_w;
     wire [RAS_PTR_BITS-1:0] snapshot_ras_ptr_w;
     wire [RAS_COUNT_BITS-1:0] snapshot_ras_count_w;
-    wire [1:0] snapshot_slot0_action_w;
-    wire [RAS_BITS-1:0] branch_restore_ras_data_w;
-    wire [RAS_PTR_BITS-1:0] branch_restore_ras_ptr_w;
-    wire [RAS_COUNT_BITS-1:0] branch_restore_ras_count_w;
-    wire prefix_pop_w = branch_redirect_sid_i[0] && snapshot_slot0_action_w[1] &&
-        snapshot_ras_count_w != 0;
-    wire prefix_push_w = branch_redirect_sid_i[0] && snapshot_slot0_action_w[0];
-    wire [RAS_PTR_BITS-1:0] prefix_write_ptr_w = snapshot_ras_ptr_w -
-        {{(RAS_PTR_BITS-1){1'b0}}, prefix_pop_w};
-    wire [31:0] prefix_link_w = branch_redirect_link_i - 32'd4;
-    assign branch_restore_ras_ptr_w = prefix_write_ptr_w +
-        {{(RAS_PTR_BITS-1){1'b0}}, prefix_push_w};
-    assign branch_restore_ras_count_w = prefix_push_w ?
-        ((prefix_pop_w || snapshot_ras_count_w == RAS_LIMIT) ? snapshot_ras_count_w :
-        snapshot_ras_count_w + 1'b1) : snapshot_ras_count_w -
-        {{(RAS_COUNT_BITS-1){1'b0}}, prefix_pop_w};
-    genvar prefix_entry;
-    generate
-        for (prefix_entry = 0; prefix_entry < 4*ISSUE_WIDTH;
-            prefix_entry = prefix_entry+1) begin : g_snapshot_prefix
-            assign branch_restore_ras_data_w[32*prefix_entry +: 32] =
-                prefix_push_w && prefix_write_ptr_w == prefix_entry ? prefix_link_w :
-                snapshot_ras_data_w[32*prefix_entry +: 32];
-        end
-    endgenerate
-    wire slot0_control_w = push0_instr_w[6:0] == 7'h6f ||
-        push0_instr_w[6:0] == 7'h67;
-    wire slot0_rd_link_w = push0_instr_w[11:7] == 5'd1 || push0_instr_w[11:7] == 5'd5;
-    wire slot0_rs1_link_w = push0_instr_w[19:15] == 5'd1 ||
-        push0_instr_w[19:15] == 5'd5;
-    wire slot0_pop_w = push0_instr_w[6:0] == 7'h67 && slot0_rs1_link_w &&
-        (!slot0_rd_link_w || push0_instr_w[19:15] != push0_instr_w[11:7]);
-    wire slot0_push_w = slot0_control_w && slot0_rd_link_w;
     assign flush_w = frontend_flush_i || redirect_valid_i ||
         commit_redirect_valid_i || branch_redirect_valid_i;
     // Registered recovery targets can start F1 while old contexts are canceled.
@@ -778,19 +736,19 @@ module edrv32_cpu2_frontend #(
             assign correction_pc_r[16*correction_pc_part +: WIDTH] = data_r;
         end
     endgenerate
-    assign correction_ras_data_capture_w = context0_ras_data_w;
+    assign correction_ras_top_capture_w = context_ras_top_w;
     generate
-        for (correction_ras_data_part = 0; correction_ras_data_part < (RAS_BITS+15)/16;
-            correction_ras_data_part = correction_ras_data_part + 1) begin :
-                g_correction_ras_data_slice
-            localparam WIDTH = (RAS_BITS-16*correction_ras_data_part < 16) ?
-                RAS_BITS-16*correction_ras_data_part : 16;
+        for (correction_ras_top_part = 0; correction_ras_top_part < 2;
+            correction_ras_top_part = correction_ras_top_part + 1) begin :
+                g_correction_ras_top_slice
+            localparam WIDTH = (32-16*correction_ras_top_part < 16) ?
+                32-16*correction_ras_top_part : 16;
             reg [WIDTH-1:0] data_r;
             always @(posedge clk_i) begin
                 if (response_w)
-                    data_r <= correction_ras_data_capture_w[16*correction_ras_data_part +: WIDTH];
+                    data_r <= correction_ras_top_capture_w[16*correction_ras_top_part +: WIDTH];
             end
-            assign correction_ras_data_r[16*correction_ras_data_part +: WIDTH] = data_r;
+            assign correction_ras_top_r[16*correction_ras_top_part +: WIDTH] = data_r;
         end
     endgenerate
     assign correction_link_capture_w = final_link_w;
@@ -809,12 +767,12 @@ module edrv32_cpu2_frontend #(
     endgenerate
     assign ras_restore_valid_w = branch_redirect_valid_i && !commit_redirect_valid_i ||
         correction_r && !flush_w;
-    assign ras_restore_data_w = branch_redirect_valid_i ?
-        branch_restore_ras_data_w : correction_ras_data_r;
+    assign ras_restore_top_w = branch_redirect_valid_i ?
+        snapshot_ras_top_w : correction_ras_top_r;
     assign ras_restore_ptr_w = branch_redirect_valid_i ?
-        branch_restore_ras_ptr_w : correction_ras_ptr_r;
+        snapshot_ras_ptr_w : correction_ras_ptr_r;
     assign ras_restore_count_w = branch_redirect_valid_i ?
-        branch_restore_ras_count_w : correction_ras_count_r;
+        snapshot_ras_count_w : correction_ras_count_r;
     assign ras_restore_pop_w = branch_redirect_valid_i ?
         branch_redirect_ras_pop_i : correction_pop_r;
     assign ras_restore_push_w = branch_redirect_valid_i ?
@@ -839,7 +797,6 @@ module edrv32_cpu2_frontend #(
         .fast0_target_o(fast0_target_w),
         .fast0_type_o(fast0_type_w),
         .fast0_fast_index_o(fast0_fast_index_w),
-        .fast0_ras_data_o(fast0_ras_data_w),
         .fast0_ras_ptr_o(fast0_ras_ptr_w),
         .fast0_ras_count_o(fast0_ras_count_w),
         .fast0_ras_top_o(fast0_ras_top_w),
@@ -848,11 +805,8 @@ module edrv32_cpu2_frontend #(
         .fast1_target_o(fast1_target_w),
         .fast1_type_o(fast1_type_w),
         .fast1_fast_index_o(fast1_fast_index_w),
-        .fast1_ras_data_o(fast1_ras_data_w),
-        .fast1_ras_ptr_o(fast1_ras_ptr_w),
-        .fast1_ras_count_o(fast1_ras_count_w),
         .ras_restore_valid_i(ras_restore_valid_w),
-        .ras_restore_data_i(ras_restore_data_w),
+        .ras_restore_top_i(ras_restore_top_w),
         .ras_restore_ptr_i(ras_restore_ptr_w),
         .ras_restore_count_i(ras_restore_count_w),
         .ras_restore_pop_i(ras_restore_pop_w),
@@ -952,8 +906,6 @@ module edrv32_cpu2_frontend #(
     assign context_0_type_w = head_r ? saved_0_type_w[3 +: 3] : saved_0_type_w[0 +: 3];
     assign context_0_fast_index_w = head_r ? saved_0_fast_index_w[12 +: 12] :
         saved_0_fast_index_w[0 +: 12];
-    assign context_0_ras_data_w = head_r ? saved_0_ras_data_w[RAS_BITS +: RAS_BITS] :
-        saved_0_ras_data_w[0 +: RAS_BITS];
     assign context_0_ras_ptr_w = head_r ? saved_0_ras_ptr_w[RAS_PTR_BITS +: RAS_PTR_BITS] :
         saved_0_ras_ptr_w[0 +: RAS_PTR_BITS];
     assign context_0_ras_count_w = head_r ? saved_0_ras_count_w[RAS_COUNT_BITS +:
@@ -1079,22 +1031,6 @@ module edrv32_cpu2_frontend #(
                     word0_fast_index_r <= fast0_fast_index_w;
             end
             assign saved_0_fast_index_w[12*slot +: 12] = word0_fast_index_r;
-            wire [RAS_BITS-1:0] word0_ras_data_r;
-            wire [RAS_BITS-1:0] word0_ras_data_capture_w;
-            assign word0_ras_data_capture_w = fast0_ras_data_w;
-            genvar word0_ras_data_part;
-            for (word0_ras_data_part = 0; word0_ras_data_part < (RAS_BITS+15)/16;
-                word0_ras_data_part = word0_ras_data_part + 1) begin : g_word0_ras_data_slice
-                localparam WIDTH = (RAS_BITS-16*word0_ras_data_part < 16) ?
-                    RAS_BITS-16*word0_ras_data_part : 16;
-                reg [WIDTH-1:0] data_r;
-                always @(posedge clk_i) begin
-                    if (request_w && request_slot_w == SLOT)
-                        data_r <= word0_ras_data_capture_w[16*word0_ras_data_part +: WIDTH];
-                end
-                assign word0_ras_data_r[16*word0_ras_data_part +: WIDTH] = data_r;
-            end
-            assign saved_0_ras_data_w[RAS_BITS*slot +: RAS_BITS] = word0_ras_data_r;
             wire [RAS_PTR_BITS-1:0] word0_ras_ptr_r;
             wire [RAS_PTR_BITS-1:0] word0_ras_ptr_capture_w;
             assign word0_ras_ptr_capture_w = fast0_ras_ptr_w;
@@ -1332,7 +1268,6 @@ module edrv32_cpu2_frontend #(
     assign context0_predict_tag3_w = current0_tags_w[30 +: 10];
     assign context0_predict_base_index_w = current0_base_w;
     assign context0_predict_fast_index_w = context_0_fast_index_w;
-    assign context0_ras_data_w = context_0_ras_data_w;
     assign context0_ras_ptr_w = context_0_ras_ptr_w;
     assign context0_ras_count_w = context_0_ras_count_w;
     assign current0_prediction_w = predict_slot_valid_r && predict_slot_r == head_r ?
@@ -1515,15 +1450,13 @@ module edrv32_cpu2_frontend #(
         .write0_sid_o(snapshot_write0_sid_w),
         .write1_sid_o(snapshot_write1_sid_w),
         .credit_o(unused_snapshot_credit_w),
-        .write_slot0_action_i({slot0_pop_w, slot0_push_w}),
-        .write_ras_data_i(context0_ras_data_w),
+        .write_ras_top_i(context_ras_top_w),
         .write_ras_ptr_i(context0_ras_ptr_w),
         .write_ras_count_i(context0_ras_count_w),
         .restore_sid_i(branch_redirect_sid_i),
-        .restore_ras_data_o(snapshot_ras_data_w),
+        .restore_ras_top_o(snapshot_ras_top_w),
         .restore_ras_ptr_o(snapshot_ras_ptr_w),
         .restore_ras_count_o(snapshot_ras_count_w),
-        .restore_slot0_action_o(snapshot_slot0_action_w),
         .write0_token_i(push0_predict_token_w),
         .write0_provider_i(push0_predict_provider_w),
         .write0_alternate_i(push0_predict_alternate_w),
@@ -1640,7 +1573,6 @@ module edrv32_cpu2_frontend #(
         .ib_count_o(ib_count_o)
     );
     assign unused_w = ^{branch_redirect_tag_i, tage_valid_w, correction_cause_r,
-        fast1_ras_data_w, fast1_ras_ptr_w, fast1_ras_count_w,
         ex_predict_train_token_r, ex_predict_train_provider_r,
             ex_predict_train_prediction_r, ex_predict_train_alternate_r,
             ex_predict_train_index0_r, ex_predict_train_index1_r, ex_predict_train_index2_r,

@@ -1,6 +1,6 @@
 // File: edrv32_cpu2_predictor.v
 // Spec: cpu-v2-spec 3.3, 5.4, 5.5 and interface-freeze RAS recovery supplement.
-// Description: Fixed gshare4096, grouped/word-indexed BTB and speculative full-snapshot RAS.
+// Description: Fixed gshare4096, grouped/word-indexed BTB and speculative top-only-restore RAS.
 // Private fast outputs are the F1 context; restore applies pop before push.
 // Clock domain: clk_sys.
 module edrv32_cpu2_predictor #(
@@ -21,7 +21,6 @@ module edrv32_cpu2_predictor #(
     fast0_target_o,
     fast0_type_o,
     fast0_fast_index_o,
-    fast0_ras_data_o,
     fast0_ras_ptr_o,
     fast0_ras_count_o,
     fast0_ras_top_o,
@@ -30,11 +29,8 @@ module edrv32_cpu2_predictor #(
     fast1_target_o,
     fast1_type_o,
     fast1_fast_index_o,
-    fast1_ras_data_o,
-    fast1_ras_ptr_o,
-    fast1_ras_count_o,
     ras_restore_valid_i,
-    ras_restore_data_i,
+    ras_restore_top_i,
     ras_restore_ptr_i,
     ras_restore_count_i,
     ras_restore_pop_i,
@@ -86,7 +82,6 @@ module edrv32_cpu2_predictor #(
     output wire [32-1:0] fast0_target_o;
     output wire [3-1:0] fast0_type_o;
     output wire [12-1:0] fast0_fast_index_o;
-    output wire [RAS_BITS-1:0] fast0_ras_data_o;
     output wire [RAS_PTR_BITS-1:0] fast0_ras_ptr_o;
     output wire [RAS_COUNT_BITS-1:0] fast0_ras_count_o;
     output wire [31:0] fast0_ras_top_o;
@@ -95,13 +90,10 @@ module edrv32_cpu2_predictor #(
     output wire [32-1:0] fast1_target_o;
     output wire [3-1:0] fast1_type_o;
     output wire [12-1:0] fast1_fast_index_o;
-    output wire [RAS_BITS-1:0] fast1_ras_data_o;
-    output wire [RAS_PTR_BITS-1:0] fast1_ras_ptr_o;
-    output wire [RAS_COUNT_BITS-1:0] fast1_ras_count_o;
 
-    // Private recovery replaces F1 acceptance: restore all words, then pop before push.
+    // Private recovery restores top/ptr/count, then pop before push; F1 follows recovery.
     input wire ras_restore_valid_i;
-    input wire [RAS_BITS-1:0] ras_restore_data_i;
+    input wire [31:0] ras_restore_top_i;
     input wire [RAS_PTR_BITS-1:0] ras_restore_ptr_i;
     input wire [RAS_COUNT_BITS-1:0] ras_restore_count_i;
     input wire ras_restore_pop_i;
@@ -174,17 +166,13 @@ module edrv32_cpu2_predictor #(
     wire [RAS_BITS-1:0] ras_data0_w;
     wire [RAS_PTR_BITS-1:0] ras_ptr0_w;
     wire [RAS_COUNT_BITS-1:0] ras_count0_w;
-    wire [RAS_BITS-1:0] ras_data1_w;
-    wire [RAS_PTR_BITS-1:0] ras_ptr1_w;
-    wire [RAS_COUNT_BITS-1:0] ras_count1_w;
-    wire [RAS_BITS-1:0] ras_data2_w;
-    wire [RAS_PTR_BITS-1:0] ras_ptr2_w;
-    wire [RAS_COUNT_BITS-1:0] ras_count2_w;
     wire taken0_w;
     wire taken1_w;
     wire [63:0] target_w;
     wire restore_pop_w;
     wire [RAS_PTR_BITS-1:0] restore_write_ptr_w;
+    wire [RAS_PTR_BITS-1:0] restore_top_ptr_w;
+    assign restore_top_ptr_w = ras_restore_ptr_i - 1'b1;
     genvar ras_entry;
     wire [RAS_BITS-1:0] ras_data_w_out;
     wire unused_w;
@@ -193,6 +181,29 @@ module edrv32_cpu2_predictor #(
 
 
 
+    wire [63:0] shared_valid_w;
+    generate
+        if (ISSUE_WIDTH == 1) begin : g_shared_valid
+            reg [63:0] valid_r;
+            wire clear_w;
+            wire [5:0] clear_addr_w;
+            assign clear_w = clear0_valid_i || clear1_valid_i;
+            assign clear_addr_w = clear0_pc_i[8:3];
+            always @(posedge clk_i or negedge rst_n_i) begin
+                if (!rst_n_i)
+                    valid_r <= 64'd0;
+                else begin
+                    if (write_valid_w)
+                        valid_r[write_pc_w[8:3]] <= 1'b1;
+                    if (clear_w)
+                        valid_r[clear_addr_w] <= 1'b0;
+                end
+            end
+            assign shared_valid_w = valid_r;
+        end else begin : g_no_shared_valid
+            assign shared_valid_w = 64'd0;
+        end
+    endgenerate
     assign ex_age_w = ex_predict_train_tag_i - age_head_i;
     assign mem_age_w = mem_predict_train_tag_i - age_head_i;
     assign cancel_age_w = cancel_tag_i - age_head_i;
@@ -298,21 +309,12 @@ module edrv32_cpu2_predictor #(
             wire [23:0] write_tag_w;
             wire bank_write_w;
             wire valid_w;
-            reg [63:0] valid_r;
-            wire [5:0] clear0_addr_w;
-            wire [5:0] clear1_addr_w;
-            assign clear0_addr_w = clear0_pc_i[8:3];
-            assign clear1_addr_w = clear1_pc_i[8:3];
             wire [31:0] selected_pc_w;
             wire [58:0] selected_data_w;
             wire selected_valid_w;
             assign pc_w = query_pc_w[word];
             assign query_index_w[word] = pc_w[13:2] ^ history_r;
             assign query_counter_w[word] =
-                fast_ex_table_update_w &&
-                    ex_predict_train_fast_index_i == query_index_w[word] ? ex_counter_w :
-                fast_mem_update_w &&
-                    mem_predict_train_fast_index_i == query_index_w[word] ? mem_counter_w :
                 fast_pending_valid_r &&
                     fast_pending_index_r == query_index_w[word] ? fast_pending_counter_r :
                 fast_data_w[2*word +: 2];
@@ -341,26 +343,37 @@ module edrv32_cpu2_predictor #(
                 .rd_addr_i(read_addr_w),
                 .rd_data_o(data_w)
             );
-            always @(posedge clk_i or negedge rst_n_i) begin
-                if (!rst_n_i)
-                    valid_r <= 64'd0;
-                else begin
-                    if (bank_write_w)
-                        valid_r[write_addr_w] <= 1'b1;
-                    if (clear0_valid_i && (ISSUE_WIDTH == 1 || clear0_pc_i[2] == (word != 0)))
-                        valid_r[clear0_addr_w] <= 1'b0;
-                    if (clear1_valid_i && (ISSUE_WIDTH == 1 || clear1_pc_i[2] == (word != 0)))
-                        valid_r[clear1_addr_w] <= 1'b0;
+            wire [63:0] valid_bits_w;
+            if (ISSUE_WIDTH == 2) begin : g_valid
+                reg [63:0] valid_r;
+                wire clear_w;
+                wire [5:0] clear_addr_w;
+                assign clear_w = (clear0_valid_i && clear0_pc_i[2] == (word != 0)) ||
+                    (clear1_valid_i && clear1_pc_i[2] == (word != 0));
+                assign clear_addr_w = clear0_pc_i[2] == (word != 0) ?
+                    clear0_pc_i[8:3] : clear1_pc_i[8:3];
+                always @(posedge clk_i or negedge rst_n_i) begin
+                    if (!rst_n_i)
+                        valid_r <= 64'd0;
+                    else begin
+                        if (bank_write_w)
+                            valid_r[write_addr_w] <= 1'b1;
+                        if (clear_w)
+                            valid_r[clear_addr_w] <= 1'b0;
+                    end
                 end
+                assign valid_bits_w = valid_r;
+            end else begin : g_shared
+                assign valid_bits_w = shared_valid_w;
             end
             assign bank_data_w[59*word +: 59] = data_w;
-            assign bank_valid_w[word] = valid_r[read_addr_w];
+            assign bank_valid_w[word] = valid_bits_w[read_addr_w];
             if (ISSUE_WIDTH == 2) begin : g_route
                 assign selected_data_w = pc_w[2] ? bank_data_w[59 +: 59] : bank_data_w[0 +: 59];
                 assign selected_valid_w = pc_w[2] ? bank_valid_w[1] : bank_valid_w[0];
             end else begin : g_direct
                 assign selected_data_w = data_w;
-                assign selected_valid_w = valid_r[read_addr_w];
+                assign selected_valid_w = valid_bits_w[read_addr_w];
             end
             wire [23:0] pending_tag_w;
             wire pending_hit_w;
@@ -391,101 +404,57 @@ module edrv32_cpu2_predictor #(
     assign ras_data0_w = ras_restore_valid_i ? restore_data_w : ras_data_r;
     assign ras_ptr0_w = ras_restore_valid_i ? restore_ptr_w : ras_ptr_r;
     assign ras_count0_w = ras_restore_valid_i ? restore_count_w : ras_count_r;
+    wire [31:0] ras_words_w [0:RAS_DEPTH-1];
+    wire [RAS_PTR_BITS-1:0] top_ptr_w;
+    wire [31:0] top_w;
+    wire [2:0] type0_w;
+    wire [2:0] type1_w;
+    wire raw_taken1_w;
+    wire selected_pop_w;
+    wire selected_push_w;
+    wire [31:0] selected_link_w;
+    wire [RAS_PTR_BITS-1:0] selected_write_ptr_w;
+    wire [RAS_PTR_BITS-1:0] next_ptr_w;
+    wire [RAS_COUNT_BITS-1:0] next_count_w;
+    wire [RAS_BITS-1:0] next_data_w;
+    assign type0_w = query_btb_w[0][34:32];
+    assign type1_w = query_btb_w[1][34:32];
+    assign taken0_w = !query_skip0_i && query_hit_w[0] &&
+        (type0_w != 3'd0 || query_counter_w[0][1]);
+    assign raw_taken1_w = query_hit_w[1] &&
+        (type1_w != 3'd0 || query_counter_w[1][1]);
+    assign taken1_w = !taken0_w && raw_taken1_w;
+    assign selected_pop_w = ras_count0_w != 0 &&
+        ((taken0_w && (type0_w == 3'd4 || type0_w == 3'd5)) ||
+        (taken1_w && (type1_w == 3'd4 || type1_w == 3'd5)));
+    assign selected_push_w = (taken0_w && (type0_w == 3'd3 || type0_w == 3'd5)) ||
+        (taken1_w && (type1_w == 3'd3 || type1_w == 3'd5));
+    assign selected_link_w = taken0_w ? query_pc_w[1] : query_pc_w[1] + 32'd4;
+    assign selected_write_ptr_w = ras_ptr0_w -
+        {{(RAS_PTR_BITS-1){1'b0}}, selected_pop_w};
+    assign next_ptr_w = selected_write_ptr_w +
+        {{(RAS_PTR_BITS-1){1'b0}}, selected_push_w};
+    assign next_count_w = selected_push_w ?
+        (selected_pop_w || ras_count0_w == RAS_LIMIT ? ras_count0_w : ras_count0_w + 1'b1) :
+        ras_count0_w - {{(RAS_COUNT_BITS-1){1'b0}}, selected_pop_w};
+    assign top_ptr_w = ras_restore_valid_i ? ras_restore_ptr_i - 2'd2 :
+        ras_ptr_r - 1'b1;
     generate
-        begin : g_ras_step0
-            wire [58:0] btb_w;
-            wire [1:0] counter_w;
-            wire [RAS_PTR_BITS-1:0] top_ptr_w;
-            wire pop_w;
-            wire push_w;
-            wire active_w;
-            wire [31:0] top_w;
-            wire [RAS_PTR_BITS-1:0] pointer_w;
-            wire [RAS_PTR_BITS-1:0] write_ptr_w;
-            wire [RAS_COUNT_BITS-1:0] count_w;
-            wire unused_ras_w;
-            assign unused_ras_w = ^{btb_w[58:35], counter_w[0]};
-            assign btb_w = query_btb_w[0];
-            assign counter_w = query_counter_w[0];
-            assign pointer_w = ras_ptr0_w;
-            assign count_w = ras_count0_w;
-            assign top_ptr_w = pointer_w - {{(RAS_PTR_BITS-1){1'b0}}, 1'b1};
-            assign active_w = !query_skip0_i;
-            assign taken0_w = active_w && query_hit_w[0] &&
-                (btb_w[34:32] != 3'd0 || counter_w[1]);
-            assign pop_w = taken0_w && count_w != 0 &&
-                (btb_w[34:32] == 3'd4 || btb_w[34:32] == 3'd5);
-            assign push_w = taken0_w &&
-                (btb_w[34:32] == 3'd3 || btb_w[34:32] == 3'd5);
-            assign write_ptr_w = pointer_w - {{(RAS_PTR_BITS-1){1'b0}}, pop_w};
-            assign ras_ptr1_w = write_ptr_w + {{(RAS_PTR_BITS-1){1'b0}}, push_w};
-            assign ras_count1_w = push_w ?
-                (pop_w || count_w == RAS_LIMIT ? count_w : count_w + 1'b1) :
-                (pop_w ? count_w - 1'b1 : count_w);
-            wire [31:0] top_words_w [0:RAS_DEPTH-1];
-            genvar entry;
-            for (entry = 0; entry < RAS_DEPTH; entry = entry + 1) begin : g_entry
-                wire [RAS_BITS-1:0] prior_data_w;
-                wire unused_data_w;
-                assign unused_data_w = ^prior_data_w;
-                assign prior_data_w = ras_data0_w;
-                assign top_words_w[entry] = prior_data_w[32*entry +: 32];
-                assign ras_data1_w[32*entry +: 32] = push_w && write_ptr_w == entry ?
-                    query_pc_w[0] + 32'd4 : top_words_w[entry];
-            end
-            assign top_w = top_words_w[top_ptr_w];
-            assign fast0_ras_top_o = top_w;
-            assign target_w[0 +: 32] =
-                (btb_w[34:32] == 3'd4 || btb_w[34:32] == 3'd5) && count_w != 0 ?
-                top_w : btb_w[31:0];
-        end
-        begin : g_ras_step1
-            wire [58:0] btb_w;
-            wire [1:0] counter_w;
-            wire [RAS_PTR_BITS-1:0] top_ptr_w;
-            wire pop_w;
-            wire push_w;
-            wire active_w;
-            wire [31:0] top_w;
-            wire [RAS_PTR_BITS-1:0] pointer_w;
-            wire [RAS_PTR_BITS-1:0] write_ptr_w;
-            wire [RAS_COUNT_BITS-1:0] count_w;
-            wire unused_ras_w;
-            assign unused_ras_w = ^{btb_w[58:35], counter_w[0]};
-            assign btb_w = query_btb_w[1];
-            assign counter_w = query_counter_w[1];
-            assign pointer_w = ras_ptr1_w;
-            assign count_w = ras_count1_w;
-            assign top_ptr_w = pointer_w - {{(RAS_PTR_BITS-1){1'b0}}, 1'b1};
-            assign active_w = !taken0_w;
-            assign taken1_w = active_w && query_hit_w[1] &&
-                (btb_w[34:32] != 3'd0 || counter_w[1]);
-            assign pop_w = taken1_w && count_w != 0 &&
-                (btb_w[34:32] == 3'd4 || btb_w[34:32] == 3'd5);
-            assign push_w = taken1_w &&
-                (btb_w[34:32] == 3'd3 || btb_w[34:32] == 3'd5);
-            assign write_ptr_w = pointer_w - {{(RAS_PTR_BITS-1){1'b0}}, pop_w};
-            assign ras_ptr2_w = write_ptr_w + {{(RAS_PTR_BITS-1){1'b0}}, push_w};
-            assign ras_count2_w = push_w ?
-                (pop_w || count_w == RAS_LIMIT ? count_w : count_w + 1'b1) :
-                (pop_w ? count_w - 1'b1 : count_w);
-            wire [31:0] top_words_w [0:RAS_DEPTH-1];
-            genvar entry;
-            for (entry = 0; entry < RAS_DEPTH; entry = entry + 1) begin : g_entry
-                wire [RAS_BITS-1:0] prior_data_w;
-                wire unused_data_w;
-                assign unused_data_w = ^prior_data_w;
-                assign prior_data_w = ras_data1_w;
-                assign top_words_w[entry] = prior_data_w[32*entry +: 32];
-                assign ras_data2_w[32*entry +: 32] = push_w && write_ptr_w == entry ?
-                    query_pc_w[1] + 32'd4 : top_words_w[entry];
-            end
-            assign top_w = top_words_w[top_ptr_w];
-            assign target_w[32 +: 32] =
-                (btb_w[34:32] == 3'd4 || btb_w[34:32] == 3'd5) && count_w != 0 ?
-                top_w : btb_w[31:0];
+        for (ras_entry = 0; ras_entry < RAS_DEPTH; ras_entry = ras_entry + 1) begin : g_top
+            assign ras_words_w[ras_entry] = ras_data_r[32*ras_entry +: 32];
+            assign next_data_w[32*ras_entry +: 32] = selected_push_w &&
+                selected_write_ptr_w == ras_entry ? selected_link_w :
+                ras_data0_w[32*ras_entry +: 32];
         end
     endgenerate
+    assign top_w = ras_restore_valid_i ?
+        (ras_restore_push_i ? ras_restore_link_i :
+        restore_pop_w ? ras_words_w[top_ptr_w] : ras_restore_top_i) : ras_words_w[top_ptr_w];
+    assign fast0_ras_top_o = top_w;
+    assign target_w[0 +: 32] = (type0_w == 3'd4 || type0_w == 3'd5) &&
+        ras_count0_w != 0 ? top_w : query_btb_w[0][31:0];
+    assign target_w[32 +: 32] = (type1_w == 3'd4 || type1_w == 3'd5) &&
+        ras_count0_w != 0 ? top_w : query_btb_w[1][31:0];
     assign restore_pop_w = ras_restore_pop_i && ras_restore_count_i != 0;
     assign restore_write_ptr_w = ras_restore_ptr_i - {{(RAS_PTR_BITS-1){1'b0}}, restore_pop_w};
     always @(posedge clk_i or negedge rst_n_i) begin
@@ -496,8 +465,8 @@ module edrv32_cpu2_predictor #(
             ras_ptr_r <= restore_ptr_w;
             ras_count_r <= restore_count_w;
         end else if (predict_req_valid_i) begin
-            ras_ptr_r <= ras_ptr2_w;
-            ras_count_r <= ras_count2_w;
+            ras_ptr_r <= next_ptr_w;
+            ras_count_r <= next_count_w;
         end
     end
     generate
@@ -505,14 +474,17 @@ module edrv32_cpu2_predictor #(
             wire [RAS_BITS-1:0] advanced_w;
             wire unused_data_w;
             assign unused_data_w = ^advanced_w;
-            assign advanced_w = ras_data2_w;
+            assign advanced_w = next_data_w;
             genvar half;
             for (half = 0; half < 2; half = half + 1) begin : g_half
                 reg [15:0] data_r;
                 assign restore_data_w[32*ras_entry+16*half +: 16] =
                     ras_restore_push_i && restore_write_ptr_w == ras_entry ?
                     ras_restore_link_i[16*half +: 16] :
-                    ras_restore_data_i[32*ras_entry+16*half +: 16];
+                    ras_restore_count_i != 0 &&
+                    restore_top_ptr_w == ras_entry ?
+                    ras_restore_top_i[16*half +: 16] :
+                    ras_data_r[32*ras_entry+16*half +: 16];
                 always @(posedge clk_i) begin
                     if (ras_restore_valid_i || predict_req_valid_i)
                         data_r <= predict_req_valid_i ? advanced_w[32*ras_entry+16*half +: 16] :
@@ -528,7 +500,6 @@ module edrv32_cpu2_predictor #(
     assign fast0_target_o = target_w[0 +: 32];
     assign fast0_type_o = query_btb_w[0][34:32];
     assign fast0_fast_index_o = query_index_w[0];
-    assign fast0_ras_data_o = ras_data0_w;
     assign fast0_ras_ptr_o = ras_ptr0_w;
     assign fast0_ras_count_o = ras_count0_w;
     assign fast1_hit_o = query_hit_w[1];
@@ -537,11 +508,8 @@ module edrv32_cpu2_predictor #(
     assign fast1_target_o = target_w[32 +: 32];
     assign fast1_type_o = query_btb_w[1][34:32];
     assign fast1_fast_index_o = query_index_w[1];
-    assign fast1_ras_data_o = ras_data1_w;
-    assign fast1_ras_ptr_o = ras_ptr1_w;
-    assign fast1_ras_count_o = ras_count1_w;
     assign unused_w = ^{unused_fast_current_w, unused_train_current_w,
         fast_data_w[2], fast_data_w[0], query_tag_w[0], query_tag_w[1], write_pc_w[1:0],
             bank_data_w, bank_valid_w,
-        clear0_pc_i, clear1_pc_i};
+        clear0_pc_i, clear1_pc_i, shared_valid_w};
 endmodule

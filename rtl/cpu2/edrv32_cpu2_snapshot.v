@@ -1,7 +1,7 @@
 // File: edrv32_cpu2_snapshot.v
 // Spec: cpu-v2-spec 3.3; backend microarchitecture 5 (R1 group snapshots).
 // Description: One LUTRAM row per fetch group, with EX/MEM training read copies.
-// Group-entry RAS and slot0 action share one recovery read port; no bank routing.
+// Group-entry RAS top, pointer and count share one recovery read port.
 // Clock domain: clk_sys.
 module edrv32_cpu2_snapshot #(
     parameter ISSUE_WIDTH = 2,
@@ -18,7 +18,6 @@ module edrv32_cpu2_snapshot #(
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] write0_sid_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] write1_sid_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 5 : 4)+1-1:0] credit_o,
-    input wire [2-1:0] write_slot0_action_i,
     input wire write0_token_i,
     input wire [3-1:0] write0_provider_i,
     input wire write0_alternate_i,
@@ -45,13 +44,12 @@ module edrv32_cpu2_snapshot #(
     input wire [10-1:0] write1_tag3_i,
     input wire [12-1:0] write1_base_index_i,
     input wire [12-1:0] write1_fast_index_i,
-    input wire [128*ISSUE_WIDTH-1:0] write_ras_data_i,
-    output wire [128*ISSUE_WIDTH-1:0] restore_ras_data_o,
+    input wire [31:0] write_ras_top_i,
+    output wire [31:0] restore_ras_top_o,
     input wire [ISSUE_WIDTH+1-1:0] write_ras_ptr_i,
     output wire [ISSUE_WIDTH+1-1:0] restore_ras_ptr_o,
     input wire [ISSUE_WIDTH+2-1:0] write_ras_count_i,
     output wire [ISSUE_WIDTH+2-1:0] restore_ras_count_o,
-    output wire [2-1:0] restore_slot0_action_o,
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] ex_sid_i,
     output wire ex_token_o,
     output wire [3-1:0] ex_provider_o,
@@ -86,10 +84,9 @@ module edrv32_cpu2_snapshot #(
     localparam SID = GID+1;
     localparam TRAIN = ISSUE_WIDTH == 2 ? 105 : 12;
     localparam READS = ISSUE_WIDTH == 2 ? 2 : 1;
-    localparam RAS_BITS = 128*ISSUE_WIDTH;
     localparam PTR_BITS = ISSUE_WIDTH+1;
     localparam COUNT_BITS = ISSUE_WIDTH+2;
-    localparam CTRL = PTR_BITS+COUNT_BITS+2;
+    localparam CTRL = PTR_BITS+COUNT_BITS;
     localparam [GID:0] DEPTH = {1'b1, {GID{1'b0}}};
     reg [GID-1:0] head_r;
     reg [GID-1:0] tail_r;
@@ -223,30 +220,23 @@ module edrv32_cpu2_snapshot #(
     wire unused_restore_slot_w = restore_sid_i[0];
     wire [CTRL-1:0] restore_ctrl_w;
     wire [31:0] unused_ctrl_data_w;
-    generate
-        for (word = 0; word < RAS_BITS/32; word = word+1) begin : g_ras_word
-            wire [31:0] data_w;
-            edrv32_ram_cpu2_rf u_ram (
-                .clk_i(clk_i),
-                .wr_en_i(write_w),
-                .wr_addr_i(write_addr_w),
-                .wr_data_i(write_ras_data_i[32*word +: 32]),
-                .rd_addr_i(restore_addr_w),
-                .rd_data_o(data_w)
-            );
-            assign restore_ras_data_o[32*word +: 32] = data_w;
-        end
-    endgenerate
+    edrv32_ram_cpu2_rf u_ras_top (
+        .clk_i(clk_i),
+        .wr_en_i(write_w),
+        .wr_addr_i(write_addr_w),
+        .wr_data_i(write_ras_top_i),
+        .rd_addr_i(restore_addr_w),
+        .rd_data_o(restore_ras_top_o)
+    );
     edrv32_ram_cpu2_rf u_ras_ctrl (
         .clk_i(clk_i),
         .wr_en_i(write_w),
         .wr_addr_i(write_addr_w),
-        .wr_data_i({{(32-CTRL){1'b0}}, write_ras_ptr_i, write_ras_count_i,
-            write_slot0_action_i}),
+        .wr_data_i({{(32-CTRL){1'b0}}, write_ras_ptr_i, write_ras_count_i}),
         .rd_addr_i(restore_addr_w),
         .rd_data_o(unused_ctrl_data_w)
     );
     assign restore_ctrl_w = unused_ctrl_data_w[CTRL-1:0];
-    assign {restore_ras_ptr_o, restore_ras_count_o, restore_slot0_action_o} =
+    assign {restore_ras_ptr_o, restore_ras_count_o} =
         restore_ctrl_w;
 endmodule
