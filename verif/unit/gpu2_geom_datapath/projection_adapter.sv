@@ -91,6 +91,7 @@ module projection_adapter (
         .stage_write_data_o(write_data),
         .raw_request_o(),
         .raw_grant_i(1'b1),
+        .raw_capture_i(1'b0),
         .raw_slot_o(),
         .raw_field_o(raw_field),
         .raw_data_i(raw_data),

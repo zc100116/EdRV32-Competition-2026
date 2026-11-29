@@ -333,6 +333,13 @@ module edrv32_gpu2_geom_draw (
     reg [8:0] cache_write_addr_w;
     reg [127:0] cache_write_data_w;
     wire cache_post_write_w;
+    reg [1:0] cache_read_phase_r;
+    reg [1:0] cache_read_owner_r;
+    reg [1:0] cache_read_client_w;
+    wire cache_read_request_w;
+    wire cache_read_accept_w;
+    wire cache_read_consumed_w;
+    (* keep = "true", syn_preserve = 1 *) reg [7:0] cache_read_mask_r;
     wire [127:0] primitive_metadata_w;
     wire [127:0] copy_source_w;
     wire clip_host_available_w;
@@ -438,7 +445,7 @@ module edrv32_gpu2_geom_draw (
     assign backend_cache_request_w = (backend_state_r == B_META
         && primitive_metadata_ready_w && !primitive_saved_w)
         || (backend_state_r == S_COPY_READ && !primitive_saved_w);
-    assign backend_cache_grant_w = backend_cache_request_w;
+    assign backend_cache_grant_w = cache_read_phase_r == 2'd3 && cache_read_owner_r == 2'd2;
     assign backend_read_w = backend_state_r == B_META
         ? primitive_metadata_ready_w && (primitive_saved_w || backend_cache_grant_w)
         : backend_state_r == S_COPY_READ && (primitive_saved_w || backend_cache_grant_w);
@@ -447,12 +454,15 @@ module edrv32_gpu2_geom_draw (
     assign clip_host_available_w = !clip_running_r;
     assign fan_index_w = emit_vertex_r == 0 ? 4'd0
         : size_r == 3 ? fan_r + {2'b0, emit_vertex_r} - 4'd1 : {2'b0, emit_vertex_r};
-    assign cache_effective_w = cache_read_addr_w[2:0] == 7
-        || output_mask_r[cache_read_addr_w[2:0]] ? cache_data_w : 128'b0;
     assign post_raw_ready_w = post_source_clip_w ? clip_host_available_w
-        : !backend_cache_request_w;
-    assign front_save_read_ready_w = !backend_cache_request_w
-        && !(post_raw_valid_w && !post_source_clip_w);
+        : cache_read_phase_r == 2'd3 && cache_read_owner_r == 2'd1;
+    assign front_save_read_ready_w = cache_read_phase_r == 2'd3 && cache_read_owner_r == 2'd0;
+    assign cache_read_request_w = backend_cache_request_w || front_save_read_valid_w
+        || (post_raw_valid_w && !post_source_clip_w);
+    assign cache_read_accept_w = cache_read_phase_r == 2'd0 && cache_read_request_w;
+    assign cache_read_consumed_w = cache_read_owner_r == 2'd2 ? backend_cache_request_w
+        : cache_read_owner_r == 2'd1 ? post_raw_valid_w && !post_source_clip_w
+        : front_save_read_valid_w;
     assign front_save_write_ready_w = clip_host_available_w
         && backend_state_r != S_COPY_WRITE && !(post_metadata_valid_w && post_source_clip_w);
     assign cache_post_write_w = post_metadata_valid_w && !post_source_clip_w && !vertex_store_w;
@@ -509,10 +519,15 @@ module edrv32_gpu2_geom_draw (
             stage_read_addr_w = {1'b0, vertex_batch_r[5],
                 attribute_context_w, vertex_attr_index_w};
         cache_read_addr_w = {front_save_slot_w, front_save_field_w};
-        if (post_raw_valid_w && !post_source_clip_w)
+        cache_read_client_w = 2'd0;
+        if (post_raw_valid_w && !post_source_clip_w) begin
             cache_read_addr_w = {post_raw_slot_w, post_raw_field_w};
-        if (backend_cache_request_w)
+            cache_read_client_w = 2'd1;
+        end
+        if (backend_cache_request_w) begin
             cache_read_addr_w = {primitive_slot_w, backend_state_r == B_META ? 3'd7 : field_r};
+            cache_read_client_w = 2'd2;
+        end
         cache_write_addr_w = {post_metadata_slot_w, 3'd7};
         cache_write_data_w = post_metadata_data_w;
         if (vertex_store_w) begin
@@ -758,12 +773,41 @@ module edrv32_gpu2_geom_draw (
             assign stage_data_w[column*64 +: 64] = stage_full_w[column*72 +: 64];
         end
     endgenerate
+    genvar cache_region;
+    generate
+        for (cache_region = 0; cache_region < 8; cache_region = cache_region+1)
+            begin : g_cache_mask
+            assign cache_effective_w[cache_region*16 +: 16] = cache_read_mask_r[cache_region]
+                ? cache_data_w[cache_region*16 +: 16] : 16'b0;
+        end
+    endgenerate
+    always @(posedge clk_i or negedge unit_rst_n_w) begin
+        if (!unit_rst_n_w) cache_read_phase_r <= 2'd0;
+        else begin
+            case (cache_read_phase_r)
+                2'd0: if (cache_read_accept_w) cache_read_phase_r <= 2'd1;
+                2'd1: cache_read_phase_r <= 2'd2;
+                2'd2: cache_read_phase_r <= 2'd3;
+                2'd3: if (cache_read_consumed_w) cache_read_phase_r <= 2'd0;
+                default: cache_read_phase_r <= 2'd0;
+            endcase
+        end
+    end
+    always @(posedge clk_i) begin
+        if (cache_read_accept_w) begin
+            cache_read_owner_r <= cache_read_client_w;
+            cache_read_mask_r <= {8{cache_read_addr_w[2:0] == 7
+                || output_mask_r[cache_read_addr_w[2:0]]}};
+        end
+    end
     edrv32_gpu2_geom_fields u_cache (
         .clk_i(clk_i),
+        .rst_n_i(unit_rst_n_w),
         .wr_en_i(cache_write_w),
         .wr_addr_i(cache_write_addr_w),
         .wr_data_i(cache_write_data_w),
         .rd_addr_i(cache_read_addr_w),
+        .rd_enable_i(cache_read_accept_w),
         .rd_data_o(cache_data_w)
     );
     edrv32_gpu2_geom_vertex u_vertex (
@@ -858,6 +902,7 @@ module edrv32_gpu2_geom_draw (
         .stage_write_data_o(post_stage_data_w),
         .raw_request_o(post_raw_valid_w),
         .raw_grant_i(post_raw_ready_w),
+        .raw_capture_i(cache_read_accept_w && cache_read_client_w == 2'd1),
         .raw_slot_o(post_raw_slot_w),
         .raw_field_o(post_raw_field_w),
         .raw_data_i(post_raw_data_w),

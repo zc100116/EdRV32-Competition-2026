@@ -151,6 +151,24 @@ module tb;
         .geom_quiet_o(quiet),
         .perf_geom_o(perf)
     );
+    reg post_cache_pending = 0;
+    reg [8:0] post_cache_field;
+    always @(posedge clk) begin
+        if (!rst_n || stop) post_cache_pending <= 0;
+        else begin
+            if (post_cache_pending) begin
+                if ({u_dut.u_draw.post_raw_slot_w, u_dut.u_draw.post_raw_field_w}
+                        !== post_cache_field)
+                    $fatal(1, "post field changed while cache read was pending");
+                if (u_dut.u_draw.post_raw_valid_w && u_dut.u_draw.post_raw_ready_w)
+                    post_cache_pending <= 0;
+            end
+            if (u_dut.u_draw.cache_read_accept_w && u_dut.u_draw.cache_read_client_w == 1) begin
+                post_cache_pending <= 1;
+                post_cache_field <= {u_dut.u_draw.post_raw_slot_w, u_dut.u_draw.post_raw_field_w};
+            end
+        end
+    end
     always @(negedge clk) begin
         random_state = {random_state[30:0], random_state[31] ^ random_state[21]
                         ^ random_state[1] ^ random_state[0]};

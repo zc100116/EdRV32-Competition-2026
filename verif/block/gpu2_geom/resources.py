@@ -24,6 +24,7 @@ macros = {
     'edrv32_ram_gpu2_sfu_word16': (0, 0, 8),
     'edrv32_ram_gpu2_sfu_word5': (0, 0, 3),
     'edrv32_ram_gpu2_geom_word16': (0, 0, 128),
+    'edrv32_ram_gpu2_geom_word16_64': (0, 0, 16),
     'edrv32_ram_gpu2_geom_word16_128': (0, 0, 32),
     'edrv32_ram_gpu2_geom_word16_256': (0, 0, 64),
 }

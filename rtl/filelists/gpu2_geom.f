@@ -14,6 +14,7 @@
 ../tech/edrv32_ram_gpu2_sdp72.v
 ../tech/edrv32_ram_gpu2_geom_rf32.v
 ../tech/edrv32_ram_gpu2_geom_word16.v
+../tech/edrv32_ram_gpu2_geom_word16_64.v
 ../tech/edrv32_ram_gpu2_geom_word16_128.v
 ../tech/edrv32_ram_gpu2_geom_word16_256.v
 ../tech/edrv32_apm_gpu2_geom_s18xs18.v

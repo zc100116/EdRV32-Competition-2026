@@ -27,6 +27,7 @@ module edrv32_gpu2_geom_post (
     output wire [127:0] stage_write_data_o,
     output wire raw_request_o,
     input wire raw_grant_i,
+    input wire raw_capture_i,
     output wire [5:0] raw_slot_o,
     output wire [2:0] raw_field_o,
     input wire [127:0] raw_data_i,
@@ -122,6 +123,9 @@ module edrv32_gpu2_geom_post (
     wire raw_operand_w;
     wire raw_pack_w;
     wire raw_fire_w;
+    reg raw_locked_r;
+    reg raw_operand_r;
+    wire raw_pack_conflict_w;
     wire prepare_w;
     wire prepare_rcp_w;
     wire [3:0] prepare_context_w;
@@ -290,16 +294,30 @@ module edrv32_gpu2_geom_post (
         : selected_phase_r != 4 && !memory_operand_r
             && (operand_space_w || selected_phase_r == 9))
         && !(pack_write_w && pack_row_r == 0 && selected_phase_r >= 3 && !selected_rcp_r);
-    assign raw_operand_w = candidate_raw_w;
+    assign raw_operand_w = raw_locked_r ? raw_operand_r : candidate_raw_w;
     assign raw_pack_w = active_r && !raw_operand_w
         && (pack_state_r == P_COLOR || pack_state_r == P_FOG || pack_state_r == P_BACK);
-    assign raw_request_o = raw_operand_w || raw_pack_w;
+    assign raw_pack_conflict_w = raw_operand_w && !selected_rcp_r
+        && selected_phase_r >= 3 && pack_write_w && pack_row_r == 0;
+    assign raw_request_o = (raw_operand_w || raw_pack_w) && !raw_pack_conflict_w;
     assign raw_slot_o = raw_operand_w ? selected_slot_r : pack_slot_r;
     assign raw_field_o = raw_operand_w
         ? (selected_rcp_r ? 3'd0 : candidate_user_w ? 3'd6 : cursor_w[3:0] == 4'd5 ? 3'd3
             : cursor_w[3:0] == 4'd6 ? 3'd4 : 3'd0)
         : pack_state_r == P_COLOR ? 3'd1 : pack_state_r == P_FOG ? 3'd5 : 3'd2;
     assign raw_fire_w = raw_request_o && raw_grant_i;
+    // Keep the accepted operand/packing choice until the distributed read
+    // returns. The pack writer can temporarily own the reciprocal read address.
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) raw_locked_r <= 1'b0;
+        else begin
+            if (raw_capture_i) raw_locked_r <= 1'b1;
+            if (raw_fire_w) raw_locked_r <= 1'b0;
+        end
+    end
+    always @(posedge clk_i) begin
+        if (raw_capture_i) raw_operand_r <= raw_operand_w;
+    end
     assign read_fire_w = stage_read_request_o && stage_read_grant_i;
     assign prepare_rcp_w = raw_fire_w && raw_operand_w && selected_rcp_r;
     assign prepare_w = (raw_fire_w && raw_operand_w && !candidate_user_w && !selected_rcp_r)
