@@ -9,7 +9,7 @@
 `1ed9995a8` 种子DRM；`1cd24cee1` log；`1c9aae844` 差分；`5c4eb95e4` 窄窗口；`8846bd1e4` quad LOD；`4cc34e0a1` RCP64。
 `4df3ce32b` Q31；`7c8adb5e1` pack48；`849b09ea0` 透视；`7d80ad2a1`/`672ff7526` 寻址；
 `b20721cf5` mip混合；`47af9ae3f` 索引；`40eed5fc9` cache RAM；`4554c0922` 读调度；`fb1f90b58` 共享地址；`4522c7337` 完整cache子块。
-`d8facfae5` N48源key；`6b6317c62` 4池/80bank调度；`580c808b2` 几何；`88c4c68b6` 上下文/系数RAM；`9ac62231e` FP32行；`25becf0ff` 顶点cache。
+`d8facfae5` N48源key；`6b6317c62` 4池/80bank；`580c808b2` 几何；`88c4c68b6` 系数RAM；`9ac62231e` FP32行；`25becf0ff` 顶点cache；`fc467f33f` 插值。
 | 包内单元 | 内部接口/结构 | 已测时序 |
 |---|---|---|
 | list | tile任务→按序(kind,provoking,3地址)；64B列表读，1在途 | 块链接/顺序/stop通过 |
@@ -33,7 +33,7 @@ RTL无DDR setup：11/16属性稳态3485/92、4977/92拍，约3.960/2.773M/s@150�
 | 数据通路/前端测试 | 结果（均逐位模型比对） |
 |---|---|
 | raster / filter | PASS，42×2048对/4401过滤+10240解码+2160 MIN/MAG/mip |
-| normalize / relocate / quantize | PASS，4731/4552/4960；含4096 viewport/helper溢出用例 |
+| normalize / relocate / quantize / interpolate | PASS，4731/4552/4960/196608对；含4096 viewport/helper溢出、64行切换/停顿 |
 | setup_area / pack48 | PASS，6629/25632；全部64种子、FP32入站融合、共同指数、同第4沿写 |
 | normalize48 / multiply / add | PASS，4810/8305/6192；4/6/2沿、旧值碰撞；另4172个Q31结果同第6沿 |
 | inverse18_pair / coordinates18 | PASS，262145对+262145完整积/5096组一般正负Q |
@@ -50,7 +50,7 @@ RTL无DDR setup：11/16属性稳态3485/92、4977/92拍，约3.960/2.773M/s@150�
 
 | 单元 | Yosys LUT6/FF/APM/DRM | 泛用LUT6 ltp级 |
 |---|---|---:|
-| list / raster | 333/658/0/0；819/538/0/0 | 8 / 16 |
+| list / raster / interpolate / vertices | 333/658/0/0；819/538/0/0；4742/3348/0/0；2923+128估算LR/1531/0/2 | 8 / 16 / 26 / 11 |
 | relocate | 1309/810/0/0 | 22 |
 | normalize（窄窗口） / normalize48 | 324/178/0/0；713/258/0/0 | 13 / 17 |
 | setup_area | 272/150/0/0 | 8 |
@@ -64,7 +64,7 @@ RTL无DDR setup：11/16属性稳态3485/92、4977/92拍，约3.960/2.773M/s@150�
 命令`synth -top <单元> -flatten -lut 6; stat; ltp -noff`；APM/ROM包装用`read_verilog -lib`。
 APM/DRM为包装实例数，真实PDS待测；泛用ltp含进位链/黑盒路径，不能据此宣称≤7普通LUT通过。
 v0.30重定位增480 LUT/217 FF、4拍/ltp22不变；`v28_accumulator.py`证明helper在signed61使LOD -1280→2303。
-资源尚非完整分配额验收：setup4300/5400/32/2已按A待重定；raster3300/4300/0/0、
+资源尚非完整分配额验收：setup4300/5400/32/2已按A待重定；raster3300/4300/0/0（含插值代理5561 LUT超额）、
 perspective5500/6000/12/1、texture7500/6200/76/1、texture_ram600/450/0/16仍为硬额。
 仍需setup吞吐优化、状态/完整采样/PolygonOffset/顶层/PERF、同DDR期望片元流包测；完整单双纹理率未测。
 顶点cache每tile接收同拍清有效位，16x32 tag读地址直接来自set寄存器；命中率/PERF14待完整T测；点线尚未接入。
