@@ -33,8 +33,6 @@ module edrv32_cpu2_issue #(
     input wire div_credit_i,
     input wire lsu_credit_i,
     input wire fp_credit_i,
-    input wire early_read_busy_i,
-    input wire [1:0] early_read_bank_i,
     output wire allocate_valid_o,
     output wire [2-1:0] allocate_count_o,
     output wire [2-1:0] ib_remove_count_o,
@@ -855,15 +853,8 @@ module edrv32_cpu2_issue #(
     assign source4_domain_o = operand_domain_w[4];
     assign source4_tag_o = producer_w[4];
     wire [1:0] eligible_early_w;
-    wire [1:0] agu_eligible_w;
     wire [31:0] early_addr_w [0:1];
-    // The candidate is independent of pairing. Only the AGU low four bits feed
-    // this registered ordinary-read reservation; cache hit/ready never enters ID.
-    wire [1:0] candidate_bank_w = d_load_w[0] ? early_addr_w[0][3:2] :
-        early_addr_w[1][3:2];
-    wire early_bank_credit_w = ISSUE_WIDTH == 1 || !early_read_busy_i ||
-        candidate_bank_w != early_read_bank_i;
-    assign eligible_early_w = agu_eligible_w & {2{early_bank_credit_w}};
+    // CPU 3.7/5.2: bank arbitration stays in D$; it cannot change ID pairing.
     wire [2:0] raw_w;
     wire late0_w;
     wire late1_w;
@@ -924,7 +915,7 @@ module edrv32_cpu2_issue #(
         .wb1_valid_i(wb1_valid_i),
         .wb1_rd_i(wb1_rd_i),
         .wb1_data_i(wb1_data_i),
-        .id_eligible_o(agu_eligible_w[0]),
+        .id_eligible_o(eligible_early_w[0]),
         .id_addr_o(early_addr_w[0]),
         .early_req_valid_o(unused_early0_valid_w),
         .early_req_addr_o(unused_early0_addr_w),
@@ -967,7 +958,7 @@ module edrv32_cpu2_issue #(
         .wb1_valid_i(wb1_valid_i),
         .wb1_rd_i(wb1_rd_i),
         .wb1_data_i(wb1_data_i),
-        .id_eligible_o(agu_eligible_w[1]),
+        .id_eligible_o(eligible_early_w[1]),
         .id_addr_o(early_addr_w[1]),
         .early_req_valid_o(unused_early1_valid_w),
         .early_req_addr_o(unused_early1_addr_w),

@@ -70,8 +70,6 @@ module edrv32_cpu2_lsu #(
 
     // Dcache preparation and beat completion.
     // Project ordinary reads from registered reservations, before cache arbitration.
-    output wire early_read_busy_o,
-    output wire [1:0] early_read_bank_o,
     output wire dc_req_valid_o,
     input wire dc_req_ready_i,
     output wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] dc_req_tag_o,
@@ -487,14 +485,6 @@ module edrv32_cpu2_lsu #(
     assign commit_lsu_ready_o = state_r == S_AUTHORIZE && lsu_store_drained_o;
     assign commit_lsu_done_valid_o = state_r == S_NOTIFY;
     assign commit_lsu_done_tag_o = tag_r;
-    wire reserve_active_w = state_r == S_REQUEST;
-    wire reserve_queue_w = queue_request_w;
-    wire reserve_entry_w = entry_valid_r;
-    assign early_read_busy_o = ISSUE_WIDTH == 2 &&
-        (reserve_active_w ? !store_r :
-        reserve_queue_w ? !queue_store_r : reserve_entry_w && !entry_store_r);
-    assign early_read_bank_o = reserve_active_w ? beat_addr_w[3:2] :
-        reserve_queue_w ? queue_addr_r[3:2] : lsu_req_addr_i[3:2];
     assign dc_req_valid_o = ordinary_valid_w && !front_conflict_w;
     assign dc_req_tag_o = state_r == S_REQUEST ? tag_r :
         queue_request_w ? queue_tag_r : lsu_req_tag_i;

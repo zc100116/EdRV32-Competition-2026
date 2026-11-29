@@ -46,10 +46,6 @@ module edrv32_cpu2_dcache #(
     output wire [31:0] dc_done_data_o,
 
     // Registered LSU/replay reservations for the ID bank credit.
-    input wire early_read_busy_i,
-    input wire [1:0] early_read_bank_i,
-    output wire early_read_busy_o,
-    output wire [1:0] early_read_bank_o,
 
     // Shared-port early query.
     input wire dc_early_valid_i,
@@ -372,12 +368,6 @@ module edrv32_cpu2_dcache #(
     assign replay_w = !refresh_busy_r && !pipe_valid_r && array_free_w && valid_r[head_r] &&
         !resolved_r[head_r];
     assign early_tag_match_w = early_valid_r && early_tag_r == dc_req_tag_i;
-    // The ID hint alone does not reserve a successful early lookup. Use its
-    // registered grant/tag/cacheability; the live RAM hit stays outside ID.
-    assign early_read_busy_o = ISSUE_WIDTH == 2 &&
-        (replay_w ? !store_r[head_r] : early_read_busy_i &&
-        !(dc_req_early_i && early_tag_match_w && early_grant_r && early_cached_r));
-    assign early_read_bank_o = replay_w ? addr_r[head_r][3:2] : early_read_bank_i;
     assign refresh_needed_w = pending_stale_r[commit_index_w] &&
         pending_store_r[commit_index_w] && !pending_device_r[commit_index_w];
     assign refresh_failed_w = refresh_error_r && refresh_index_r == commit_index_w;

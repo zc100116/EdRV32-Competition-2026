@@ -62,9 +62,7 @@ def main():
     for row in rows:
         if row['ic_miss_cycles'] or row['dc_miss_cycles']:
             raise ValueError('bank audit is not warm: '+str(row))
-        if row['rtl'] > row['model']+2:
-            raise ValueError('bank audit exceeds model allowance: '+str(row))
-    print('PASS warm bank reservations: both architectural traces and cycle budgets.')
+    print('PASS hot bank arbitration: architectural traces match; cycle counts reported.')
 
 
 if __name__ == '__main__':

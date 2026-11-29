@@ -32,8 +32,11 @@ cached store values in software after stop_time.
 Model W1 uses `BASES['small']`; W2 uses `BASES['full']` plus `EXPERIMENTS['combo4-zba']`,
 including the fresh RAM TAGE predictor. Both preserve `IcacheProbe(1)`, the registered frontend
 margin and C07's operand-dependent DIV schedule. R1 sets `dcache_read_port='single_tag'`
-for W1 (M06 includes store preparation on its shared tag port), `'banked4'` for W2, and `ib_bypass=True` for both widths, matching the
-coordinator's M03/M04 configuration without modifying model defaults. Primary columns use original defaults
+for W1 (M06 includes store preparation on its shared tag port) and `'banked4'` for W2.
+The original R1 results used IB bypass; CPU v2 spec v0.8 and TC1 now require registered
+IB heads, with no bypass option. Bank failure cannot combinationally change ID
+qualification or pairing; D$ arbitrates the older ordinary read and reports early
+failure, and a paired late consumer waits locally for the real result. Primary R1 columns used original defaults
 `completion_entries=0`, as confirmed by the coordinator; extra N4 columns diagnose the frozen
 four-entry completion window. Existing model files and defaults are never edited by this runner.
 N4 is a diagnostic approximation and is not expected to match every RTL retirement edge.
@@ -95,6 +98,7 @@ measurements; the hierarchy resource table uses the same mapping as its path tab
 R1 adds `python3 verif/block/cpu2_core/perf/audit_early_bank.py` after building
 the conformance cores. CASE=38 repeats a pending-base ordinary load, an RF-base
 load and its dependent ALU, with the second load on the same or a different word
-bank. Both images check Spike traces, zero timed cache misses, and model+2 cycles;
+bank. Both images check Spike traces and zero timed cache misses; cycle differences
+are reported without an admission threshold (TC1 decision msg_755ca859bca6).
 `build/cpu2-early-bank/results.json` records cycles and EX/MEM operand waits.
 The standard 38 conformance streams and model defaults are unchanged.
