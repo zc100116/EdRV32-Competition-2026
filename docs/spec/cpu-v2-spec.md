@@ -92,7 +92,7 @@ L为整数LSU，D为DIV，P为FP算术/转换/FP访存，S为CSR/系统/FENCE；
 | edrv32_cpu2_top | 外部AXI/APB/IRQ、模块连线；CPU1/3/4.3 |
 | edrv32_cpu2_frontend | F1/F2 PC、重定向、双bank/RAS恢复；CPU5.1/5.5 |
 | edrv32_cpu2_predictor | fast gshare/BTB/RAS；CPU5.4/5.5 |
-| edrv32_cpu2_tage / edrv32_cpu2_tage_update | 仅双发射TAGE查询/训练/待处理项；CPU5.4/C08；既有探针必须扩展到固定4×512几何 |
+| edrv32_cpu2_tage / edrv32_cpu2_tage_update | TAGE查询/训练（两种配置），待处理项仅双发射；CPU5.4/C08；既有探针必须扩展到固定4×512几何 |
 | edrv32_cpu2_fetch | I$物理bank拼合/owner候选；CPU5.2/5.5；既有探针拆出IB职责 |
 | edrv32_cpu2_ib | 按发射宽度固定头、在途信用和候选维护；CPU5.2/5.5 |
 | edrv32_cpu2_decode / edrv32_cpu2_issue | 译码、配对/整数及FP记分牌、源捕获；CPU2/5.1–5.3/5.6 |
@@ -131,11 +131,11 @@ L为整数LSU，D为DIV，P为FP算术/转换/FP访存，S为CSR/系统/FENCE；
 | fetch_push{j}_pc / instr | fetch→IB | 各32 | j=0,1，程序顺序 |
 | fetch_push{j}_error | fetch→IB | 1 | 该字访问错误，后继不覆盖老字异常 |
 | fetch_push{j}_candidates（仅双发射） | fetch→IB | 5 | 两物理路的rs1/rs2 owner各2bit+bank选择1bit |
-| fetch_push{j}_predict_taken / predict_target / predict_token | fetch→IB | 1/32/1 | 方向/目标；token仅双发射，表示有F1查询 |
-| fetch_push{j}_predict_provider / predict_alternate（仅双发射） | fetch→IB | 3/1 | 0为base，1..4最长表 |
-| fetch_push{j}_predict_index{p} / predict_tag{p}（仅双发射） | fetch→IB | 9/10 | p=0..3，查询时快照 |
-| fetch_push{j}_predict_base_index / predict_fast_index | fetch→IB | 12/12 | base_index仅双发射；fast_index用于两种配置的gshare训练 |
-| fetch_push{j}_ras_top / ras_ptr / ras_count | fetch→快照表 | 单32/2/3；双32/3/4 | 发射后只由控制指令携带快照 |
+| fetch_push{j}_predict_taken / predict_target / predict_token | fetch→IB | 1/32/1 | 方向/目标；token表示有F1查询 |
+| fetch_push{j}_predict_provider / predict_alternate | fetch→IB | 3/1 | 0为base，1..4最长表 |
+| fetch_push{j}_predict_index{p} / predict_tag{p} | fetch→IB | 9/10 | p=0..3，查询时快照 |
+| fetch_push{j}_predict_base_index / predict_fast_index | fetch→IB | 12/12 | 两种配置；fast_index用于gshare训练 |
+| fetch_push{j}_ras_top / ras_ptr / ras_count | fetch→快照表 | 32/3/4 | 发射后只由控制指令携带快照 |
 | ib_head{j}_valid | IB→decode/issue | 1 | 单发射一头/双发射双头，无ready组合回IF |
 | ib_head{j}_各字段 | IB→decode/issue | 同上逐字段 | 词干由fetch_push替换ib_head，读头不弹出 |
 | ib_remove_count | issue→IB | 2 | 当沿实际分配/执行接受的连续老前缀0..1（单发射）或0..2（双发射） |
