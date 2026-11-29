@@ -1,11 +1,18 @@
-# GPU v2 纹理与像素数值参考（G-M03a）
+# GPU v2 纹理与像素数值参考（G-M03a/G-M03b）
 
-- 代码 commit：`cce617f3d`；规格基线 `1ea7cd6fd` 的 gpu-v2-spec v0.1 §2.8/2.9/2.10、testplan §4.1；工作期间 v0.4 未改变这些算法。
+- 规格：gpu-v2-spec v0.6 §2.8/2.9/2.10、testplan v0.6 VT12/§4.1；原候选比较代码 commit `cce617f3d`，本次修正代码 commit `9c654c34a`。
 - 环境：sim-vm，Python 3.8.16，16 核，开始时 available=12384 MiB；独立目录、最多两个 nice=10 计算进程；无 RTL/整帧仿真或综合。
 - 原始逐候选结果：`build/gm03a-c5e3fd097433/study.jsonl`（不提交）；254 项、48,869,760 组输入，包含每项完整误差直方图、最坏输入、结果和算术次数。
-- 在 VM 上复制上述 commit 的代码后，从仓库根目录复现：`python3 -B -m tools.gpu.model.v2.selftest_pixel`。
+- 自检复现：检出对应代码 commit，从仓库根目录运行 `flock /tmp/edrv32-sim.lock python3 -B -m tools.gpu.model.v2.selftest_pixel`；原 G-M03a 在 VM，G-M03b 在本机。
 - 候选复现：`python3 -B tools/gpu/study/g2_pixel_options.py > study.jsonl`；二输入均穷举 65536 组，多输入均全边界笛卡尔积加至少 200000 随机组，种子 20261129（维度/深度位宽派生见脚本）。
 - Python AST、100 列/无 Tab 检查、`git diff --cached --check` 均通过；仅 Python 文件，RTL lint 不适用。
+- G-M03b：A8 改为 `(0,0,0,A)`；原自检与旧规格同用错误的 `(255,255,255,A)`，所以此前未发现。其他格式及已有位复制测试不变。
+- 新增独立 ES 1.1.12 表3.14 五行期望表：A8/L8/LA88/RGB8/RGBA8 共2816例；逐通道穷举0..255，其余通道取互不相同的固定值，期望不调用 decode。
+- 旧代码提取：`git show cce617f3d:tools/gpu/model/v2/texture.py > build/gm03b/texture_before.py`；仅保存于 build/gm03b/。
+- 前后对照命令：`flock /tmp/edrv32-sim.lock env PYTHONPATH=. python3 -B build/gm03b/check_base_formats.py <texture路径>`；旧路径为上行，新路径为 tools/gpu/model/v2/texture.py。
+- 对照结果：旧代码仅A8失败，256/256不符，其他2560例全通过；修正后2816例全通过；日志 build/gm03b/{before,after}.log。
+- 本机 Python 3.12.3 加 flock 跑一次上述 selftest_pixel：PASS，base_formats=2816/formats=264448/texture=28944/env=983040/pixel=52064；8.30秒、峰值15488 KiB；日志 build/gm03b/selftest.{log,time}；未重跑候选比较。
+- COMBINE 舍入仍待 G2-11 定稿，未加入 env.py；读取 A 纹理颜色及反相 operand 测试留待定稿后实现；传统 env 测试通过。
 
 ## G2-10
 
