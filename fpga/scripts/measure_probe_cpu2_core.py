@@ -65,7 +65,7 @@ def main():
     parser.add_argument('issue', type=int, choices=(1, 2))
     args = parser.parse_args()
     top = f'edrv32_fpga_probe_cpu2_core{args.issue}_top'
-    output = ROOT / 'build/probe_cpu2_core' / f'core{args.issue}'
+    output = ROOT / 'build/pcore2' / f'core{args.issue}'
     output.mkdir(parents=True, exist_ok=True)
     models = output / 'ip_models.v'
     models.write_text(ip_models())

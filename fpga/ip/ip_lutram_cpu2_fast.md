@@ -6,7 +6,7 @@
 | Module Name | `ip_lutram_cpu2_fast` |
 | 包装 | `rtl/tech/edrv32_ram_cpu2_fast.v` |
 | 器件 | PG2L200H-6 |
-| 使用者/实例数 | gshare四bank×三读副本，共12 |
+| 使用者/实例数 | 每个 fast 包装为四bank×三读副本，共12；W1/W2 predictor 均例化两个包装（预测/训练） |
 | Write/Read Width | 2 / 2 |
 | Write/Read Depth | 1024 / 1024（地址 10 位） |
 | 时钟 | 同一个 clk_sys，上升沿，同步整字写 |
@@ -25,4 +25,5 @@
 生成后回传端口声明、选项截图与资源报告；端口不同由协调者修订包装连接，不改生成文件。
 
 逻辑4096×2：包装按地址[11:10]分成4个1024×2 IP；两查询与训练读各复制一份，共12实例。
+`u_fast` 与 `u_fast_training` 各例化上述结构，展开共24实例；未使用读口的副本由综合优化。
 初始化文件：`python -c "open('ip_lutram_cpu2_fast.dat','w').write('1\n' * 1024)"`。

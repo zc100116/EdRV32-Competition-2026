@@ -6,7 +6,7 @@
 | Module Name | `ip_ram_cpu2_cache_tag` |
 | 包装 | `rtl/tech/edrv32_ram_cpu2_cache_tag.v` |
 | 器件 | PG2L200H-6 |
-| 使用者/实例数 | I$×4、D$×2 |
+| 使用者/实例数 | W1 I$×2；W2 I$×4（2 路×2 查询副本）；D$ 使用 dtag 宏 |
 | Write/Read Width | 19 / 19 |
 | Write/Read Depth | 512 / 512（地址 9 位） |
 | 时钟 | 同一个 clk_sys，上升沿，同步整字写 |

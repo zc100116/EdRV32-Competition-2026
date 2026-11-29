@@ -6,8 +6,8 @@
 | Module Name | `ip_ram_cpu2_cache_data64` |
 | 包装 | `rtl/tech/edrv32_ram_cpu2_cache_data64.v` |
 | 器件 | PG2L200H-6 |
-| 用途 | D$每路数据、单发射I$每路数据 |
-| 使用者/实例数 | D$×2（每路一块）；单发射 I$×2 |
+| 用途 | W1 D$和I$每路数据；W2 D$使用 cache_word_bank 宏 |
+| 使用者/实例数 | W1 D$×2、I$×2，共4；W2 不用 |
 | Write/Read Width | 64 / 64 |
 | Write/Read Depth | 2048 / 2048（地址 11 位） |
 | 时钟 | 同一个 clk_sys，上升沿，同步写 |

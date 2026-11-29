@@ -6,7 +6,7 @@
 | Module Name | `ip_ram_cpu2_cache_data` |
 | 包装 | `rtl/tech/edrv32_ram_cpu2_cache_data.v` |
 | 器件 | PG2L200H-6 |
-| 使用者/实例数 | I$×4、D$×4 |
+| 使用者/实例数 | W2 I$×4（2 路×奇偶字 bank）；W1 不用；D$ 不用此宏 |
 | Write/Read Width | 32 / 32 |
 | Write/Read Depth | 2048 / 2048（地址 11 位） |
 | 时钟 | 同一个 clk_sys，上升沿，同步整字写 |
