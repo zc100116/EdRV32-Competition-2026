@@ -281,7 +281,6 @@ module edrv32_cpu2_dcache #(
     wire [1:0] early_tag_write_conflict_w;
     wire early_array_write_w;
     wire [29:0] early_conflict_word_w;
-    wire [T-1:0] early_cancel_tag_w;
     wire early_cancel_w;
     wire early_consume_w;
     wire [19:0] early_tag_way_w [0:1];
@@ -486,9 +485,10 @@ module edrv32_cpu2_dcache #(
     assign early_array_write_w = |early_tag_write_conflict_w ||
         (data_write_w && data_write_addr_w[10:2] == early_addr_r[13:5]);
     assign early_conflict_word_w = early_addr_r[31:2];
-    assign early_cancel_tag_w = dc_early_valid_i ? dc_early_tag_i : early_tag_r;
+    // CPU 5.1: ID suppresses new queries whenever the shared cancel is valid.
+    // Cancellation therefore only examines the already registered query tag.
     assign early_cancel_w = dc_cancel_valid_i &&
-        (early_cancel_tag_w-dc_age_head_i) >= cancel_age_w;
+        (early_tag_r-dc_age_head_i) >= cancel_age_w;
     assign early_consume_w = accept_w && dc_req_early_i && early_valid_r &&
         early_tag_r == dc_req_tag_i;
     assign dc_early_hit_o = early_valid_r && early_grant_r && early_cached_r &&
@@ -779,7 +779,7 @@ module edrv32_cpu2_dcache #(
                 early_held_r <= 1'b0;
             end
             if (dc_early_valid_i) begin
-                early_valid_r <= !early_cancel_w;
+                early_valid_r <= 1'b1;
                 early_grant_r <= early_read_w &&
                     !(buffer_valid_r && buffer_addr_r[31:2] == dc_early_addr_i[31:2]);
                 early_held_r <= 1'b0;

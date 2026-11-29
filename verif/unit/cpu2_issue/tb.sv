@@ -602,6 +602,10 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         if (allocate_valid_o || early_req_valid_o) $fatal(1,"LSU credit ignored");
         lsu_credit_i=1; #1;
         if (!early_req_valid_o || !lsu_id_valid_o) $fatal(1,"actual early allocation");
+        cancel_valid_i=1; #1;
+        if (allocate_valid_o || early_req_valid_o || lsu_id_valid_o)
+            $fatal(1,"shared cancellation allowed a new ID early query");
+        cancel_valid_i=0; #1;
         if (ISSUE_WIDTH == 2) begin
             ib_head1_valid_i=1; ib_head1_instr_i=32'h00028333; #1;
             if (!early_req_valid_o || allocate_count_o!=2)
