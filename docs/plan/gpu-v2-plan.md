@@ -73,8 +73,8 @@
 | G-R11 | 原生命令/APB寄存器、双槽控制、状态版本、完成/中断/ABORT | RTL Codex Sol/medium；共享定义协调者 | G-M04 | VT01/02/17/18，两个边界错误，无内部额外检查；退休与所有权严格正确 | task-gpu-v2-command | [—] 并入三包（用户 2026-11-29），见 G-RG/G-RT/G-RP |
 | G-RG | 几何包：几何命令执行、顶点引擎、SFU、裁剪/投影/剔除、bin（原 R01/R02/R03/R05） | RTL Codex Sol/medium | G-M04、包间接口冻结（docs/design/2026-11-29-gpu-v2-unit-interfaces.md） | 包级测试与 Python 逐字节一致；D1 顶点稳态周期报告；Yosys 参考对分配额；随后包级 PDS 探针 | gpu-dev（build/coord/grg.md） | [~] 2026-11-29 派发（ctx_4d72309b6eeb） |
 | G-RT | tile 侧包：列表遍历、setup、光栅（含点线）、透视/LOD、纹理（原 R04/R06/R07/R08） | RTL Codex Sol/medium | 同上；点线依赖 G-M07 | 包级片元流与 Python 逐位一致；setup 服务率、片元率、G2-08 气泡、cache miss 实测；随后包级 PDS 探针 | gpu-dev（build/coord/grt.md） | [~] 2026-11-29 派发（ctx_56c28f8f7cfa） |
-| G-RP | 命令/像素包：APB、命令、双槽、tile 调度、像素运算、tile 缓冲、AXI 仲裁、GPU 顶层（原 R09/R10/R11） | RTL Codex Sol/medium | 同上 | 包级目标字节/寄存器/IRQ 与 Python 一致；像素吞吐；三包完成后顶层冒烟；随后包级 PDS 探针 | gpu-dev（build/coord/grp.md） | [~] 2026-11-29 派发（ctx_7a18933fc316） |
-| G-M07 | 功能模型补齐点线（diamond-exit、smooth 距离查表 TP/TL），C 模拟器同步 | 模型Codex Sol/medium | 规格 v0.26 G2-09 | 推导经协调者确认；Python/C 点线场景逐字节一致；表和运算顺序写入规格附表 | gpu-dev（build/coord/gm07.md） | [ ] 任务书已写，本机内存允许时派发 |
+| G-RP | 命令/像素包：APB、命令、双槽、tile 调度、像素运算、tile 缓冲、AXI 仲裁、GPU 顶层（原 R09/R10/R11） | RTL Codex Sol/medium | 同上 | 包级目标字节/寄存器/IRQ 与 Python 一致；像素吞吐；三包完成后顶层冒烟；随后包级 PDS 探针 | gpu-dev（build/coord/grp.md） | [x] 完成（0258f487b，整 GPU 三包冒烟 8926 拍通过；卡 117 第二轮 202.1 MHz、本体约 7658 LUT/8693 FF；点线待 G-M07/T）|
+| G-M07 | 功能模型补齐点线（diamond-exit、smooth 距离查表 TP/TL），C 模拟器同步 | 模型Codex Sol/medium | 规格 v0.26 G2-09 | 推导经协调者确认；Python/C 点线场景逐字节一致；表和运算顺序写入规格附表 | gpu-dev（build/coord/gm07.md） | [~] ctx_3ac74f2656db|
 | G-V01 | 独立GPU模块/SoC TB与API fixture适配 | 独立验证Codex Sol/medium，不读被测RTL | G-M04、冻结接口 | 按VT01–25实现计划内测试和字段映射；模块比较Python，SoC含P3/PLIC/BSP | task-gpu-v2-block-verif | [ ] |
 | G-I01 | RTL集成与独立TB联调、默认档回归、参数构建 | 集成Codex Sol/medium；协调者审查 | G-R01..11、G-V01 | smoke/full/perf、所有逐位比较；失败分RTL/测试/规格归因，规格歧义先问 | task-gpu-v2-integrate | [ ] |
 
@@ -168,3 +168,4 @@ G-D04为可选功能待办，若用户决定本版关闭且不实施，协调者
 | 2026-11-30 | v0.1 | 卡 119 完成（f869882fa）：T 纹理 cache 152.2 MHz、6670 LUT/2533 FF/16 DRM，超 texture 硬上限；G-RT 先完成 T 顶层，再给 cache 结构方案（目标约 3000 LUT）。卡 117 第二轮下发（ctx_d31da743e3d4） |
 | 2026-11-30 | v0.1 | 卡 117 第二轮完成（a9a499a81）：整 P 包 202.1 MHz、本体约 7658 LUT/8693 FF；剩余 RAM 出口 7 级等四项交 G-RP，在整 GPU 集成后一起复测 |
 | 2026-11-30 | v0.1 | G-RT T 三角形顶层交付（ff0fe3ac5，包级 203 项片元比较通过，双线性 2/三线性 1 pixel/拍）；G-RP 开始整 GPU 三角形冒烟；T 整包探针准备中。G-RG 尾块 4×64 bank 获批（G 27 DRM） |
+| 2026-11-30 | v0.1 | 整 GPU 三包真实冒烟通过（0258f487b：单纹理三角形一帧 8926 拍，5376 字节/88 寄存器/64 PERF/4 IRQ 与模型一致）；G-RP 结项；G-M07 派发（ctx_3ac74f2656db） |
