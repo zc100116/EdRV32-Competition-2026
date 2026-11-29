@@ -5,7 +5,7 @@
 module edrv32_cpu2_trace_check #(
     parameter ISSUE_WIDTH = 2,
     parameter string FPU_FORMAT = "FD",
-    localparam T = FPU_FORMAT == "NONE" ? 2 : (FPU_FORMAT == "F" ? 3 : 4)
+    localparam T = ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3
 ) (
     // Clock, reset and caller-controlled end of test.
     input wire clk_i,
@@ -90,6 +90,7 @@ module edrv32_cpu2_trace_check #(
     integer cycle_r;
     integer retire_r;
     integer kind;
+    integer seed;
     string path;
     logic have_arch;
     logic [32-1:0] expected_pc;
@@ -116,24 +117,16 @@ module edrv32_cpu2_trace_check #(
         logic [31:0] data;
         logic [3:0] mask;
     } store_beat;
-    store_beat cache_expected[$];
-    store_beat cache_actual[$];
     store_beat trace_beats[$];
     store_beat bfm_beats[$];
     store_beat trace_beat;
     store_beat bfm_beat;
 
-    // SoC 6.1 PMA: SRAM 64KiB and DDR 1GiB are the two cacheable regions.
-    function automatic logic cacheable(input logic [31:0] addr);
-        cacheable = (addr >= 32'h10000000 && addr < 32'h10010000) ||
-                    (addr >= 32'h80000000 && addr < 32'hc0000000);
-    endfunction
-
     task automatic compare(input string field, input logic [63:0] expected_value,
                             input logic [63:0] actual_value);
         if (actual_value !== expected_value) begin
-            $display("FAIL field=%s expected=%h actual=%h retire=%0d time=%0t",
-                        field, expected_value, actual_value, retire_r, $time);
+            $display("FAIL field=%s pc=%08x expected=%h actual=%h retire=%0d cycle=%0d seed=%0d",
+                        field, retired_pc, expected_value, actual_value, retire_r, cycle_r, seed);
             $fatal(1, "trace mismatch");
         end
     endtask
@@ -178,6 +171,7 @@ module edrv32_cpu2_trace_check #(
     endtask
 
     initial begin
+        if (!$value$plusargs("SEED=%d", seed)) seed = 0;
         if (!$value$plusargs("TRACE_EXPECT=%s", path)) $fatal(1, "FAIL missing TRACE_EXPECT");
         arch_fd = $fopen(path, "r");
         if (arch_fd == 0) $fatal(1, "FAIL cannot open %s", path);
@@ -198,6 +192,7 @@ module edrv32_cpu2_trace_check #(
                     compare("valid_age_order", 1, 64'(trace_valid_i != ISSUE_WIDTH'(2)));
                 for (integer slot = 0; slot < ISSUE_WIDTH; slot = slot + 1) begin
                     if (trace_valid_i[slot]) begin
+                        retired_pc = trace_pc_i[slot*32 +: 32];
                         compare("retire_present", 1, 64'(have_arch));
                         compare("event_kind", 1, 64'(kind));
                         compare("pc", 64'(expected_pc),
@@ -243,17 +238,6 @@ module edrv32_cpu2_trace_check #(
                                     64'(trace_redirect_target_i));
                         if (FPU_FORMAT == "NONE")
                             compare("flags_none", 0, 64'(trace_flags_i[slot*5 +: 5]));
-                        if (expected_mem_valid && expected_mem_store &&
-                            cacheable(expected_mem_addr)) begin
-                            bfm_beat = '{expected_mem_addr, expected_mem_data[31:0],
-                                            expected_mem_mask[3:0]};
-                            cache_expected.push_back(bfm_beat);
-                            if (expected_mem_mask == 8'hff) begin
-                                bfm_beat = '{expected_mem_addr + 32'd4,
-                                                expected_mem_data[63:32], 4'hf};
-                                cache_expected.push_back(bfm_beat);
-                            end
-                        end
                         retire_r = retire_r + 1;
                         // Preserve post-event state through read_arch of the next record.
                         check_fflags = expected_fflags;
@@ -263,6 +247,7 @@ module edrv32_cpu2_trace_check #(
                     end
                 end
                 if (trace_trap_i) begin
+                    retired_pc = trace_trap_pc_i;
                     compare("trap_present", 1, 64'(have_arch));
                     compare("event_kind", 2, 64'(kind));
                     compare("cause", 64'(expected_cause), 64'(trace_cause_i));
@@ -326,10 +311,7 @@ module edrv32_cpu2_trace_check #(
                     trace_beat = '{trace_mem_effect_addr_i,
                                     trace_mem_effect_data_i, trace_mem_effect_mask_i};
                     compare("mem_effect_tag", 0, 64'($isunknown(trace_mem_effect_tag_i)));
-                    if (cacheable(trace_mem_effect_addr_i))
-                        cache_actual.push_back(trace_beat);
-                    else
-                        trace_beats.push_back(trace_beat);
+                    trace_beats.push_back(trace_beat);
                 end
                 if (bfm_valid_i) begin
                     bfm_beat = '{bfm_addr_i, bfm_data_i, bfm_mask_i};
@@ -342,17 +324,8 @@ module edrv32_cpu2_trace_check #(
                     compare("mem_effect_data", 64'(bfm_beat.data), 64'(trace_beat.data));
                     compare("mem_effect_mask", 64'(bfm_beat.mask), 64'(trace_beat.mask));
                 end
-                while (cache_actual.size() != 0 && cache_expected.size() != 0) begin
-                    trace_beat = cache_actual.pop_front();
-                    bfm_beat = cache_expected.pop_front();
-                    compare("cache_effect_addr", 64'(bfm_beat.addr), 64'(trace_beat.addr));
-                    compare("cache_effect_data", 64'(bfm_beat.data), 64'(trace_beat.data));
-                    compare("cache_effect_mask", 64'(bfm_beat.mask), 64'(trace_beat.mask));
-                end
                 cycle_r = cycle_r + 1;
                 if (finish_i) begin
-                    compare("cache_effect_missing", 0, 64'(cache_expected.size()));
-                    compare("cache_effect_extra", 0, 64'(cache_actual.size()));
                     compare("architectural_eof", 0, 64'(have_arch));
                     compare("mem_effect_missing", 0, 64'(bfm_beats.size()));
                     compare("mem_effect_extra", 0, 64'(trace_beats.size()));

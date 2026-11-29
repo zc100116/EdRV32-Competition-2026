@@ -161,22 +161,18 @@ def make_vectors(width, fmt):
                         rd_domain=0, csr_valid=1, csr_addr=3 if fmt != 'NONE' else 0x340,
                         csr_data=0x44 if fmt != 'NONE' else 0x123)
     emit(cycle(), csr)
-    # Cacheable effects compare to Spike architectural stores, including both D beats.
+    # Cached stores have retirement records, but no trace_mem_effect (CPU spec 3.11).
     cached = retirement(0x80000100, instr=0x00103027 if fmt == 'FD' else 0x00102023,
                         rd_domain=0, mem_valid=1, mem_store=1, mem_addr=0x10000000,
                         mem_data=0x1122334455667788 if fmt == 'FD' else 0x55667788,
                         mem_mask=255 if fmt == 'FD' else 15)
     values = cycle()
-    effect(values, 0x10000000, 0x55667788)
     emit(values, cached)
-    if fmt == 'FD':
-        effect(cycle(), 0x10000004, 0x11223344)
     byte = retirement(0x80000104, instr=0x001001a3, rd_domain=0,
                         mem_valid=1, mem_store=1, mem_addr=0x10000003,
                         mem_data=0xa5, mem_mask=1)
     values = cycle()
     emit(values, byte)
-    effect(values, 0x10000003, 0xa5, mask=1)
     # Known same-edge retired branch relation; older in-flight redirects belong to V02.
     branch = retirement(0x80000018, instr=0x00000463, rd_domain=0)
     branch['next_pc'] = 0x80000020
@@ -341,10 +337,10 @@ def main():
                 mutations.append(('effect_' + key, index, 'mem_effect_' + key, 1,
                                     'mem_effect_' + key))
             cached = next(i for i, values in enumerate(cycles)
-                            if values['mem_effect_addr'] == 0x10000000)
+                            if values['mem_addr'] == 0x10000000)
             for key in ('addr', 'data', 'mask'):
-                mutations.append(('cache_effect_' + key, cached, 'mem_effect_' + key,
-                                    1, 'cache_effect_' + key))
+                mutations.append(('cached_store_' + key, cached, 'mem_' + key,
+                                    1, 'mem_' + key))
             index = next(i for i, values in enumerate(cycles) if values['redirect_stage'] == 1)
             mutations += [('f2_tag', index, 'redirect_tag', 1, 'redirect_tag'),
                             ('f2_cause', index, 'redirect_cause', 1, 'redirect_cause'),
@@ -373,16 +369,6 @@ def main():
                 slot = int(width == 2)
                 mutations.append(('fp_upper_result', fp, 'rd_data', 1 << (64*slot + 63),
                                     'rd_data'))
-            for name, key, diagnostic, cached_only in [
-                    ('missing_device_effect', 'mem_effect_valid', 'mem_effect_missing', False),
-                    ('missing_cache_effect', 'mem_effect_valid', 'cache_effect_missing', True)]:
-                bad = deepcopy(cycles)
-                for values in bad:
-                    cached_addr = 0x10000000 <= values['mem_effect_addr'] < 0x10010000
-                    if cached_addr == cached_only:
-                        values[key] = 0
-                run_case(obj / 'sim', folder, name, bad, diagnostic)
-                total += 1
             for name, index, key, delta, diagnostic in mutations:
                 bad = deepcopy(cycles)
                 bad[index][key] ^= delta
@@ -397,13 +383,14 @@ def main():
                 total += 1
             for name, key, diagnostic in [('missing_trap', 'trap', 'architectural_eof'),
                                             ('missing_effect', 'mem_effect_valid',
-                                            'cache_effect_missing')]:
+                                            'mem_effect_missing'),
+                                            ('missing_bfm', 'bfm_valid', 'mem_effect_extra')]:
                 bad = deepcopy(cycles)
                 for values in bad:
                     values[key] = 0
                 run_case(obj / 'sim', folder, name, bad, diagnostic)
                 total += 1
-            print(f'PASS ISSUE_WIDTH={width} FPU_FORMAT={fmt}: good + {len(mutations)+6} negatives')
+            print(f'PASS ISSUE_WIDTH={width} FPU_FORMAT={fmt}: good + {len(mutations)+5} negatives')
     print(f'PASS cpu2_trace_check smoke: {total} simulations, zero lint warnings')
 
 

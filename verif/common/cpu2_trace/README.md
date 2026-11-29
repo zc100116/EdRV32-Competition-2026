@@ -4,7 +4,8 @@
 cache arrays, or implementation expressions. Connect every `trace_*_i` to the corresponding
 CPU top-level internal `trace_*_w` wire; [the self-test bench](../../unit/cpu2_trace_check/tb.sv)
 provides a complete named-port example. Only `ISSUE_WIDTH=1/2` and
-`FPU_FORMAT="NONE"/"F"/"FD"` select configurations. Tag width is 2/3/4 respectively.
+`FPU_FORMAT="NONE"/"F"/"FD"` select configurations. Tag width is 3 for W1 NONE/F,
+and 4 for W1 FD and every W2 configuration (CPU spec 2.2 v0.7).
 The physical source ports are source0..4, with unused ports tied to zero; the active
 source counts are NONE 2/4, F 3/5, FD 2/4 for single/dual issue.
 
@@ -57,12 +58,12 @@ byte lanes using original address[2:0], and emit low-aligned data/mask. Emit an 
 when the memory model actually changes bytes; the failed high beat emits none. BFM and
 trace can arrive on different cycles. No tag association is required or invented.
 
-For cacheable stores, compare trace effects against Spike's successful architectural store
-records, splitting D into low then high 32-bit beats. SoC 6.1's cacheable regions are SRAM
-0x10000000..0x1000ffff and DDR 0x80000000..0xbfffffff. Independent queues permit effects
-before retirement. Final external cache memory/writeback correctness belongs to CV11's
-byte memory model, not a one-to-one comparison between an instruction store and a cache
-line writeback. Device FSD partial writes never require a fabricated retirement record.
+Cacheable stores compare retirement `trace_mem_*` against Spike's architectural store
+records, including all 64 bits of D. CPU spec 3.11 reserves `trace_mem_effect_*` for
+device/uncached store beats; a cached store must not be required to emit such a beat.
+Final external cache memory/writeback correctness belongs to CV11's byte memory model,
+not a one-to-one comparison between an instruction store and a cache line writeback.
+Device FSD partial writes never require a fabricated retirement record.
 
 The expected text file is selected by `+TRACE_EXPECT=path`. All tokens are hexadecimal,
 with no header/comments. Each line is one event:
@@ -130,7 +131,7 @@ build logs and do not turn into regression failures.
 Coverage includes dual retirement, the younger slot's PC/rd, older retirement with a
 same-cycle younger trap, integer high-half zero, FP f0 and FD high result bits, accumulated
 fflags/frm/FS, CSR valid/address/value, load raw bytes before sign extension, store original
-address/data/size mask, cached low/high D beats, device effects on different cycles, and
+address/data/size mask, cached D retirement data/mask, device effects on different cycles, and
 FSD low-beat success followed by high-beat fault with no FSD retirement. Every compared
 payload family has negative mutations; missing/extra retirement/effects, F2 tag/cause/stage,
 same-cycle retired redirect target, and source-port/domain legality are also exercised.

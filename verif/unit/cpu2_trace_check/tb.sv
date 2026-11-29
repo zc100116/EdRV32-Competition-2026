@@ -5,7 +5,7 @@
 module tb #(
     parameter ISSUE_WIDTH = 2,
     parameter string FPU_FORMAT = "FD",
-    localparam T = FPU_FORMAT == "NONE" ? 2 : (FPU_FORMAT == "F" ? 3 : 4)
+    localparam T = ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3
 );
     reg clk_i;
     reg rst_n_i = 0;
