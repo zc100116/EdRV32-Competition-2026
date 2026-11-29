@@ -362,14 +362,14 @@ module edrv32_gpu2_fp32_scalar (
             : s7_forward_r[56] ? addend_sign_r[6] : product_sign_r[6];
     end
     wire [55:0] s9_shift_w;
-    wire [55:0] s9_left_w [2:6] /* verilator split_var */;
-    wire [55:0] s9_right_w [2:6] /* verilator split_var */;
-    assign s9_left_w[2] = s8_magnitude_r;
-    assign s9_right_w[2] = s8_magnitude_r;
+    wire [55:0] s9_left_w [0:6] /* verilator split_var */;
+    wire [55:0] s9_right_w [0:6] /* verilator split_var */;
+    assign s9_left_w[0] = s8_magnitude_r;
+    assign s9_right_w[0] = s8_magnitude_r;
     genvar shift_stage;
     genvar shift_bit;
     generate
-        for (shift_stage = 2; shift_stage < 6; shift_stage = shift_stage+1) begin : g_shift
+        for (shift_stage = 0; shift_stage < 6; shift_stage = shift_stage+1) begin : g_shift
             localparam STEP = 1 << shift_stage;
             for (shift_bit = 0; shift_bit < 56; shift_bit = shift_bit+1) begin : g_bit
                 localparam CONTROL = (shift_bit / 7)*6 + shift_stage;
@@ -400,9 +400,6 @@ module edrv32_gpu2_fp32_scalar (
         end
     endgenerate
     reg [55:0] s9_partial_r;
-    reg [3:0] s9_sticky_groups_r;
-    (* keep = "true", syn_preserve = 1 *) reg [15:0] s9_low_shift_r;
-    (* keep = "true", syn_preserve = 1 *) reg [7:0] s9_right_r;
     wire [23:0] s10_mantissa_w;
     wire s10_increment_w;
     reg [7:0] s9_biased_r;
@@ -411,14 +408,8 @@ module edrv32_gpu2_fp32_scalar (
     reg s9_sign_r;
     reg s9_zero_r;
     always @(posedge clk_i) begin
-        // Move the last two normalization muxes into E10's short RNE/pack segment.
+        // Complete normalization here; the final edge only rounds and packs.
         s9_partial_r <= s9_shift_w;
-        s9_sticky_groups_r <= {|s9_shift_w[27:21], |s9_shift_w[20:14],
-            |s9_shift_w[13:7], |s9_shift_w[6:0]};
-        s9_low_shift_r <= {s8_shift_r[43:42], s8_shift_r[37:36],
-            s8_shift_r[31:30], s8_shift_r[25:24], s8_shift_r[19:18],
-            s8_shift_r[13:12], s8_shift_r[7:6], s8_shift_r[1:0]};
-        s9_right_r <= s8_right_r;
         // Bias and classify before rounding. E10 then has one eight-bit
         // carry increment rather than serial signed increment/bias/compare.
         s9_biased_r <= s8_exp_r < -10'sd126 ? 8'd1 : s8_exp_r[7:0] + 8'd127;
@@ -427,42 +418,9 @@ module edrv32_gpu2_fp32_scalar (
         s9_sign_r <= s8_sign_r;
         s9_zero_r <= s8_zero_r;
     end
-    wire [55:0] s10_left_w [0:2] /* verilator split_var */;
-    wire [55:0] s10_right_w [0:2] /* verilator split_var */;
-    wire [55:0] unused_s10_normal_w;
-    assign s10_left_w[0] = s9_partial_r;
-    assign s10_right_w[0] = s9_partial_r;
-    genvar low_stage;
-    genvar low_bit;
-    generate
-        for (low_stage = 0; low_stage < 2; low_stage = low_stage+1) begin : g_low_shift
-            localparam STEP = 1 << low_stage;
-            for (low_bit = 0; low_bit < 56; low_bit = low_bit+1) begin : g_bit
-                localparam CONTROL = (low_bit/7)*2 + low_stage;
-                if (low_bit >= STEP) begin : g_left_data
-                    assign s10_left_w[low_stage+1][low_bit] = s9_low_shift_r[CONTROL]
-                        ? s10_left_w[low_stage][low_bit-STEP] : s10_left_w[low_stage][low_bit];
-                end else begin : g_left_zero
-                    assign s10_left_w[low_stage+1][low_bit] = !s9_low_shift_r[CONTROL]
-                        && s10_left_w[low_stage][low_bit];
-                end
-                if (low_bit+STEP < 56) begin : g_right_data
-                    assign s10_right_w[low_stage+1][low_bit] = s9_low_shift_r[CONTROL]
-                        ? s10_right_w[low_stage][low_bit+STEP] : s10_right_w[low_stage][low_bit];
-                end else begin : g_right_zero
-                    assign s10_right_w[low_stage+1][low_bit] = !s9_low_shift_r[CONTROL]
-                        && s10_right_w[low_stage][low_bit];
-                end
-            end
-        end
-        for (low_bit = 0; low_bit < 56; low_bit = low_bit+1) begin : g_low_direction
-            assign unused_s10_normal_w[low_bit] = s9_right_r[low_bit/7]
-                ? s10_right_w[2][low_bit] : s10_left_w[2][low_bit];
-        end
-    endgenerate
-    assign s10_mantissa_w = unused_s10_normal_w[55:32];
-    assign s10_increment_w = unused_s10_normal_w[31]
-        && (unused_s10_normal_w[32] || (|unused_s10_normal_w[30:24]) || (|s9_sticky_groups_r));
+    assign s10_mantissa_w = s9_partial_r[55:32];
+    assign s10_increment_w = s9_partial_r[31]
+        && (s9_partial_r[32] || (|s9_partial_r[30:0]));
     wire [24:0] s10_rounded_w;
     wire [7:0] s10_biased_w;
     assign s10_rounded_w = {1'b0, s10_mantissa_w} + {24'b0, s10_increment_w};
