@@ -28,7 +28,7 @@ module edrv32_periph_sysctrl_gpu (
 );
     // Other users of the generated map need its remaining constants.
     /* verilator lint_off UNUSEDPARAM */
-    `include "edrv32_soc_map.vh"
+    `include "edrv32_gpu_soc_map.vh"
     /* verilator lint_on UNUSEDPARAM */
     reg [31:0] scratch0_r;
     reg [31:0] scratch1_r;

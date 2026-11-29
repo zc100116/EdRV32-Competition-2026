@@ -13,9 +13,9 @@
 ../bus/edrv32_bus_apb_decoder.v
 ../periph/edrv32_periph_clint.v
 ../periph/edrv32_periph_plic.v
-../periph/edrv32_periph_uart.v
+../periph/edrv32_periph_uart_gpu.v
 ../periph/edrv32_periph_gpio.v
-../periph/edrv32_periph_i2c.v
+../periph/edrv32_periph_i2c_gpu.v
 ../periph/edrv32_periph_sysctrl_gpu.v
 ../soc/edrv32_soc_reset_ctrl_gpu.v
 ../soc/edrv32_sys_subsys_gpu.v

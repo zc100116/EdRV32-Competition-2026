@@ -1156,7 +1156,7 @@ module edrv32_sys_subsys_gpu (
         .slot_pslverr_i(media_apb_pslverr_i)
     );
 
-    edrv32_periph_uart u_uart (
+    edrv32_periph_uart_gpu u_uart (
         // Clock and reset.
         .clk_i(clk_sys_i),
         .rst_n_i(rst_sys_uart_n_w),
@@ -1205,7 +1205,7 @@ module edrv32_sys_subsys_gpu (
         .irq_o(irq_gpio_w)
     );
 
-    edrv32_periph_i2c u_i2c (
+    edrv32_periph_i2c_gpu u_i2c (
         // Clock and reset.
         .clk_i(clk_sys_i),
         .rst_n_i(rst_sys_i2c_n_w),
