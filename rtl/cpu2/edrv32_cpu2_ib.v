@@ -9,6 +9,7 @@ module edrv32_cpu2_ib #(
     clk_i,
     rst_n_i,
     fetch_push_valid_i,
+    fetch_push_miss_i,
     fetch_push_ready_o,
     fetch_push_count_i,
     fetch_push0_pc_i,
@@ -76,6 +77,7 @@ module edrv32_cpu2_ib #(
     input wire clk_i;
     input wire rst_n_i;
     input wire fetch_push_valid_i;
+    input wire fetch_push_miss_i;
     output wire fetch_push_ready_o;
     input wire [2-1:0] fetch_push_count_i;
     input wire [32-1:0] fetch_push0_pc_i;
@@ -135,6 +137,23 @@ module edrv32_cpu2_ib #(
     reg [PT-1:0] tail_r;
     reg [3:0] count_r;
     reg [3:0] credit_r;
+    reg rollback_valid_r;
+    reg [PT-1:0] rollback_tail_r;
+    reg [1:0] rollback_count_r;
+    // A failed newest group never receives a snapshot allocation. Keep its
+    // original two-entry request reservation for the later refill response.
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i)
+            rollback_valid_r <= 1'b0;
+        else if (frontend_flush_i)
+            rollback_valid_r <= 1'b0;
+        else
+            rollback_valid_r <= fetch_push_miss_i;
+    end
+    always @(posedge clk_i) begin
+        rollback_tail_r <= tail_r;
+        rollback_count_r <= fetch_push_count_i;
+    end
     wire [1:0] pushed_w = fetch_push_valid_i ? fetch_push_count_i : 2'd0;
     wire [3:0] count_next_w = count_r + {2'b0,pushed_w} - {2'b0,ib_remove_count_i};
     wire empty_w = count_r == 4'd0;
@@ -175,8 +194,9 @@ module edrv32_cpu2_ib #(
     assign ib_credit_o = credit_r;
     assign ib_count_o = count_r;
     // Spec 5.1: an enqueue becomes visible to ID only after its capture edge.
-    assign ib_head0_valid_o = !empty_w;
-    assign ib_head1_valid_o = ISSUE_WIDTH == 2 && count_r >= 4'd2;
+    assign ib_head0_valid_o = !empty_w && !rollback_valid_r;
+    assign ib_head1_valid_o = ISSUE_WIDTH == 2 && count_r >= 4'd2 &&
+        !rollback_valid_r;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             head_r <= {PT{1'b0}};
@@ -190,11 +210,12 @@ module edrv32_cpu2_ib #(
             credit_r <= CAPACITY - {2'b0,reserve_valid_i,1'b0};
         end else begin
             head_r <= head_next_w;
-            tail_r <= tail_next_w;
-            count_r <= count_next_w;
+            tail_r <= rollback_valid_r ? rollback_tail_r : tail_next_w;
+            count_r <= rollback_valid_r ? count_r - {2'b0,rollback_count_r} : count_next_w;
             credit_r <= credit_r + {2'b0,ib_remove_count_i} -
                 {2'b0,reserve_valid_i,1'b0} + {1'b0,reserve_cancel_count_i,1'b0} +
-                (fetch_push_valid_i ? 4'd2-{2'b0,fetch_push_count_i} : 4'd0);
+                (fetch_push_valid_i ? 4'd2-{2'b0,fetch_push_count_i} : 4'd0) -
+                (rollback_valid_r ? 4'd2-{2'b0,rollback_count_r} : 4'd0);
         end
     end
     assign incoming_w[0] = {fetch_push0_control_i, fetch_push0_pc_i,
