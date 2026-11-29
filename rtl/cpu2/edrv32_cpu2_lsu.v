@@ -32,7 +32,13 @@ module edrv32_cpu2_lsu #(
     input wire mem0_valid_i,
     input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] mem0_tag_i,
     output wire lsu_mem_valid_o,
-    output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] lsu_mem_data_o,
+    output wire [1:0] lsu_mem_context_o,
+    output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] lsu_mem_load0_o,
+    output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] lsu_mem_load1_o,
+    output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] lsu_mem_store_data_o,
+    output wire lsu_mem_store_o,
+    output wire lsu_mem_load_o,
+    output wire [1:0] lsu_mem_select_o,
     output wire lsu_mem_exception_o,
     output wire [3:0] lsu_mem_cause_o,
     output wire [31:0] lsu_mem_tval_o,
@@ -80,7 +86,9 @@ module edrv32_cpu2_lsu #(
     output wire [31:0] dc_req_data_o,
     output wire [3:0] dc_req_mask_o,
     output wire dc_req_early_o,
-    input wire dc_resp_valid_i,
+    input wire [1:0] dc_resp_context_i,
+    input wire [1:0] dc_resp_match_i,
+    input wire dc_resp_known_way1_i,
     output wire dc_resp_ready_o,
     input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] dc_resp_tag_i,
     input wire dc_resp_beat_i,
@@ -108,7 +116,10 @@ module edrv32_cpu2_lsu #(
     output wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] dc_early_tag_o,
     input wire dc_early_resp_valid_i,
     input wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] dc_early_resp_tag_i,
-    input wire [1:0] dc_early_hit_i,
+    input wire [1:0] dc_early_known_hit_i,
+    input wire dc_early_lookup_i,
+    input wire [1:0] dc_early_match_i,
+    input wire dc_early_data_live_i,
     input wire [31:0] dc_early_way0_data_i,
     input wire [31:0] dc_early_way1_data_i,
 
@@ -120,6 +131,8 @@ module edrv32_cpu2_lsu #(
     output wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] dc_cancel_tag_o,
     output wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] dc_age_head_o
 );
+    wire dc_resp_valid_i = dc_resp_context_i[0] ||
+        (dc_resp_context_i[1] && |dc_resp_match_i);
     localparam T = ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3;
     localparam B = FPU_FORMAT == "FD" ? 64 : 32;
     reg entry_valid_r;
@@ -142,7 +155,8 @@ module edrv32_cpu2_lsu #(
     wire [B-1:0] lsu_req_store_data_i;
     wire lsu_req_early_i;
     wire entry_transfer_w;
-    wire [B-1:0] lsu_complete_data_o;
+    wire [B-1:0] held_complete_data_w;
+    wire [31:0] held_extended_w;
     wire lsu_complete_exception_o;
     wire [3:0] lsu_complete_cause_o;
     wire [31:0] lsu_complete_tval_o;
@@ -192,7 +206,6 @@ module edrv32_cpu2_lsu #(
     reg queue_early_r;
     wire overlap_w;
     wire input_fire_w;
-    wire input_cancel_w;
     wire queue_cancel_w;
     wire active_end_w;
     wire queue_promote_w;
@@ -259,8 +272,6 @@ module edrv32_cpu2_lsu #(
     wire complete_device_w;
     wire complete_exception_w;
     wire complete_access_w;
-    wire [31:0] complete_low_w;
-    wire [31:0] complete_high_w;
     wire [3:0] req_mask_w;
     wire early_block_w;
     wire early_associate_w;
@@ -273,9 +284,6 @@ module edrv32_cpu2_lsu #(
     wire [31:0] beat_addr_w;
     wire [31:0] response_data_w;
     wire [31:0] selected_store_w;
-    reg [31:0] extended_load_w;
-    wire [31:0] early_selected_w;
-    reg [31:0] early_extended_w;
     wire [3:0] mask_w;
     wire unused_w;
     genvar sq;
@@ -330,17 +338,24 @@ module edrv32_cpu2_lsu #(
     // One registered lookahead entry absorbs a response/miss or completion stall.
     // Ready depends only on these local capacity/state registers.
     assign final_w = state_r == S_DONE;
-    assign fixed_w = response_complete_w && mem0_valid_i && mem0_tag_i == tag_r &&
-        !complete_device_w;
+    wire fixed_context_w = state_r == S_RESPONSE &&
+        (dc_resp_error_i || !double_r || beat_r) && mem0_valid_i &&
+        mem0_tag_i == tag_r && !complete_device_w;
+    assign lsu_mem_context_o = dc_resp_context_i & {2{fixed_context_w}};
+    assign fixed_w = lsu_mem_context_o[0] ||
+        (lsu_mem_context_o[1] && |dc_resp_match_i);
     assign lsu_mem_valid_o = fixed_w;
-    assign lsu_mem_data_o = lsu_complete_data_o;
+    assign lsu_mem_store_data_o = store_data_r;
+    assign lsu_mem_store_o = store_r && state_r == S_RESPONSE;
+    assign lsu_mem_load_o = !store_r && state_r == S_RESPONSE;
+    assign lsu_mem_select_o = {dc_resp_context_i[1], dc_resp_known_way1_i};
     assign lsu_mem_exception_o = lsu_complete_exception_o;
     assign lsu_mem_cause_o = lsu_complete_cause_o;
     assign lsu_mem_tval_o = lsu_complete_tval_o;
     // Late results use the existing S_COMPLETE payload hold before age arbitration.
     assign lsu_async_complete_valid_o = final_w || state_r == S_COMPLETE;
     assign lsu_async_complete_tag_o = tag_r;
-    assign lsu_async_complete_data_o = lsu_complete_data_o;
+    assign lsu_async_complete_data_o = held_complete_data_w;
     assign lsu_async_complete_exception_o = final_w ? done_error_r : lsu_complete_exception_o;
     assign lsu_async_complete_cause_o = final_w ?
         (store_r ? 4'd7 : 4'd5) : lsu_complete_cause_o;
@@ -348,7 +363,7 @@ module edrv32_cpu2_lsu #(
     assign lsu_async_complete_device_o = !final_w && lsu_complete_device_o &&
         !lsu_complete_exception_o;
     assign lsu_complete_ready_i = fixed_w || lsu_async_complete_ready_i;
-    assign lsu_trace_valid_o = input_fire_w && !input_cancel_w;
+    assign lsu_trace_valid_o = input_fire_w;
     assign lsu_trace_tag_o = lsu_req_tag_i;
     assign lsu_trace_addr_o = lsu_req_addr_i;
     // Four beat records separate cache preparation from irrevocable draining.
@@ -374,51 +389,135 @@ module edrv32_cpu2_lsu #(
         dc_resp_way0_data_i;
     assign mask_w = (double_r || fp_r || funct3_r[1]) ? 4'hf :
         funct3_r[0] ? 4'h3 : 4'h1;
+    wire [31:0] fixed_word_w [0:1];
+    wire [31:0] fixed_integer_w [0:1];
+    assign fixed_word_w[0] = dc_resp_way0_data_i;
+    assign fixed_word_w[1] = dc_resp_way1_data_i;
+    wire integer_case_w = !store_r && !fp_r;
+    wire byte_w = !funct3_r[1] && !funct3_r[0];
+    wire byte_sign_w = byte_w && !funct3_r[2];
+    wire half_sign_w = !funct3_r[1] && funct3_r[0] && !funct3_r[2];
+    genvar fixed_way;
     generate
+        for (fixed_way = 0; fixed_way < 2; fixed_way = fixed_way+1) begin : g_fixed_format
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_load_format u_format (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .word_i(fixed_word_w[fixed_way]),
+                .integer_i(integer_case_w),
+                .byte_i(byte_w),
+                .word_select_i(funct3_r[1]),
+                .byte_sign_i(byte_sign_w),
+                .half_sign_i(half_sign_w),
+                .data_o(fixed_integer_w[fixed_way])
+            );
+        end
         if (FPU_FORMAT == "FD") begin : g_double
             assign selected_store_w = beat_r ? store_data_r[63:32] : store_data_r[31:0];
-            assign lsu_complete_data_o = store_r ? store_data_r : fp_r ?
-                (double_r ? {complete_high_w, complete_low_w} :
-                {32'hffff_ffff, complete_low_w}) :
-                {32'd0, extended_load_w};
+            assign lsu_mem_load0_o = fp_r ? (double_r ?
+                {dc_resp_way0_data_i, low_r} : {32'hffff_ffff, dc_resp_way0_data_i}) :
+                {32'd0, fixed_integer_w[0]};
+            assign lsu_mem_load1_o = fp_r ? (double_r ?
+                {dc_resp_way1_data_i, low_r} : {32'hffff_ffff, dc_resp_way1_data_i}) :
+                {32'd0, fixed_integer_w[1]};
         end else begin : g_single
-            wire unused_high_w;
-            assign unused_high_w = ^{high_r, complete_high_w};
             assign selected_store_w = store_data_r;
-            assign lsu_complete_data_o = store_r ? store_data_r :
-                fp_r ? complete_low_w : extended_load_w;
+            assign lsu_mem_load0_o = fp_r ? dc_resp_way0_data_i : fixed_integer_w[0];
+            assign lsu_mem_load1_o = fp_r ? dc_resp_way1_data_i : fixed_integer_w[1];
         end
     endgenerate
-    always @(*) begin
-        extended_load_w = complete_low_w;
-        case (funct3_r)
-            3'd0: extended_load_w = {{24{complete_low_w[7]}}, complete_low_w[7:0]};
-            3'd1: extended_load_w = {{16{complete_low_w[15]}}, complete_low_w[15:0]};
-            3'd4: extended_load_w = {24'd0, complete_low_w[7:0]};
-            3'd5: extended_load_w = {16'd0, complete_low_w[15:0]};
-            default: extended_load_w = complete_low_w;
-        endcase
-    end
-    assign early_selected_w = dc_early_hit_i[1] ? dc_early_way1_data_i :
-        dc_early_way0_data_i;
-    always @(*) begin
-        early_extended_w = early_selected_w;
-        case (early_funct3_w)
-            3'd0: early_extended_w = {{24{early_selected_w[7]}}, early_selected_w[7:0]};
-            3'd1: early_extended_w = {{16{early_selected_w[15]}}, early_selected_w[15:0]};
-            3'd4: early_extended_w = {24'd0, early_selected_w[7:0]};
-            3'd5: early_extended_w = {16'd0, early_selected_w[15:0]};
-            default: early_extended_w = early_selected_w;
-        endcase
-    end
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_load_format u_held_format (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .word_i(low_r),
+        .integer_i(integer_case_w),
+        .byte_i(byte_w),
+        .word_select_i(funct3_r[1]),
+        .byte_sign_i(byte_sign_w),
+        .half_sign_i(half_sign_w),
+        .data_o(held_extended_w)
+    );
+    wire [B-1:0] held_load_data_w;
+    generate
+        if (FPU_FORMAT == "FD") begin : g_held_double
+            assign held_load_data_w = fp_r ? (double_r ? {high_r, low_r} :
+                {32'hffff_ffff, low_r}) : {32'd0, held_extended_w};
+        end else begin : g_held_single
+            wire unused_high_w = ^high_r;
+            assign held_load_data_w = fp_r ? low_r : held_extended_w;
+        end
+    endgenerate
+    genvar held_part;
+    generate
+        for (held_part = 0; held_part < B/16; held_part = held_part+1) begin : g_held_payload
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_payload_leaf16 u_store (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i(held_load_data_w[16*held_part +: 16]),
+                .data1_i(store_data_r[16*held_part +: 16]),
+                .live_i(lsu_async_complete_valid_o),
+                .known_way1_i(1'b0),
+                .late_way1_i(store_r),
+                .data_o(held_complete_data_w[16*held_part +: 16])
+            );
+        end
+    endgenerate
+    wire early_delivery_w = !early_blocked_r && early_associate_w;
+    wire [31:0] early_words_w [0:1];
+    wire [31:0] early_formatted_w [0:1];
+    wire [31:0] early_capture_w;
+    assign early_words_w[0] = dc_early_way0_data_i;
+    assign early_words_w[1] = dc_early_way1_data_i;
+    wire early_byte_w = !early_funct3_w[1] && !early_funct3_w[0];
+    wire early_byte_sign_w = early_byte_w && !early_funct3_w[2];
+    wire early_half_sign_w = !early_funct3_w[1] && early_funct3_w[0] && !early_funct3_w[2];
+    genvar early_way;
+    genvar early_part;
+    generate
+        for (early_way = 0; early_way < 2; early_way = early_way+1) begin : g_early_format
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_load_format u_format (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .word_i(early_words_w[early_way]),
+                .integer_i(early_delivery_w),
+                .byte_i(early_byte_w),
+                .word_select_i(early_funct3_w[1]),
+                .byte_sign_i(early_byte_sign_w),
+                .half_sign_i(early_half_sign_w),
+                .data_o(early_formatted_w[early_way])
+            );
+        end
+        for (early_part = 0; early_part < 2; early_part = early_part+1) begin : g_early_capture
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_payload_leaf16 u_way (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i(early_formatted_w[0][16*early_part +: 16]),
+                .data1_i(early_formatted_w[1][16*early_part +: 16]),
+                .live_i(dc_early_data_live_i),
+                .known_way1_i(1'b0),
+                .late_way1_i(dc_early_match_i[1]),
+                .data_o(early_capture_w[16*early_part +: 16])
+            );
+        end
+    endgenerate
+    wire [7:0] early_hit_next_w;
+    wire early_known_hit_w = early_delivery_w && |dc_early_known_hit_i;
+    wire early_lookup_hit_w = early_delivery_w && dc_early_lookup_i;
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_early_hit (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({7'd0, early_known_hit_w}),
+        .data1_i({7'd0, early_known_hit_w || early_lookup_hit_w}),
+        .select_i(|dc_early_match_i),
+        .data_o(early_hit_next_w)
+    );
+    wire unused_early_hit_w = ^early_hit_next_w[7:1];
     assign response_complete_w = state_r == S_RESPONSE && dc_resp_valid_i &&
         (dc_resp_error_i || !double_r || beat_r);
     // Response validity controls acceptance, not the payload source mux.
     // S_RESPONSE selects the current cache payload; held completions use
     // the existing local registers. Device beat acknowledgments update those
     // registers before S_DONE exposes the asynchronous result.
-    assign complete_low_w = state_r == S_RESPONSE && !beat_r ? response_data_w : low_r;
-    assign complete_high_w = state_r == S_RESPONSE && beat_r ? response_data_w : high_r;
     assign complete_device_w = device_r || (state_r == S_RESPONSE && dc_resp_device_i);
     assign complete_exception_w = state_r == S_RESPONSE ? dc_resp_error_i : exception_r;
     assign complete_access_w = state_r == S_RESPONSE ? dc_resp_error_i : done_error_r;
@@ -440,8 +539,6 @@ module edrv32_cpu2_lsu #(
     assign lsu_req_ready_o = store_space_w &&
         (state_r == S_IDLE || (overlap_w && !queue_valid_r));
     assign input_fire_w = lsu_req_valid_i && lsu_req_ready_o;
-    assign input_cancel_w = cancel_valid_i &&
-        ((lsu_req_tag_i - age_head_i) >= cancel_age_w);
     assign queue_cancel_w = cancel_valid_i &&
         ((queue_tag_r - age_head_i) >= cancel_age_w);
     assign active_end_w =
@@ -451,9 +548,11 @@ module edrv32_cpu2_lsu #(
         (exception_r || !device_r)) ||
         (state_r == S_NOTIFY && commit_lsu_done_ready_i);
     assign queue_promote_w = active_end_w && queue_valid_r && !queue_cancel_w && !cancel_w;
-    assign input_active_w = input_fire_w && (state_r == S_IDLE || active_end_w) &&
-        !input_cancel_w && !(cancel_w && state_r != S_IDLE);
-    assign input_queued_w = input_fire_w && !input_active_w && !input_cancel_w && !cancel_w;
+    // entry_cancel_w already qualifies every input transfer at the same tag.
+    assign input_active_w = input_fire_w &&
+        (state_r == S_IDLE || (active_end_w && !cancel_w));
+    assign input_queued_w = input_fire_w && state_r != S_IDLE &&
+        !active_end_w && !cancel_w;
     assign queue_request_w = queue_valid_r && !queue_sent_r &&
         (overlap_w || queue_started_r);
     assign front_request_w = queue_request_w || input_fire_w;
@@ -536,7 +635,7 @@ module edrv32_cpu2_lsu #(
 
     assign lsu_store_drained_o = sq_committed_count_r == 0;
     assign front_age_w = dc_req_tag_o - age_head_i;
-    assign store_input_w = input_fire_w && req_store_w && !misaligned_w && !input_cancel_w;
+    assign store_input_w = input_fire_w && req_store_w && !misaligned_w;
     assign prepared_store_w = prepared_response_w && prepared_response_store_w && !cancel_w;
     assign sq_enqueue_w = prepared_store_w && !dc_resp_device_i && !dc_resp_error_i;
     assign prepared_release_w = !prepared_store_w ? 2'd0 :
@@ -677,9 +776,7 @@ module edrv32_cpu2_lsu #(
             if (cancel_valid_i &&
                 ((early_result_tag_w - age_head_i) >= cancel_age_w))
                 early_valid_r <= 1'b0;
-            if ((cancel_w && state_r != S_IDLE) ||
-                (state_r == S_IDLE && lsu_req_valid_i && cancel_valid_i &&
-                ((lsu_req_tag_i - age_head_i) >= cancel_age_w))) begin
+            if (cancel_w && state_r != S_IDLE) begin
                 state_r <= S_IDLE;
                 queue_valid_r <= 1'b0;
                 active_store_left_r <= 2'd0;
@@ -810,8 +907,8 @@ module edrv32_cpu2_lsu #(
         end
         early_blocked_tag_r <= early_req_tag_i;
         early_tag_r <= early_result_tag_w;
-        early_hit_r <= !early_blocked_r && early_associate_w && |dc_early_hit_i;
-        early_data_r <= early_blocked_r ? 32'd0 : early_extended_w;
+        early_hit_r <= early_hit_next_w[0];
+        early_data_r <= early_capture_w;
     end
     assign hpm_load0_valid_o = state_r != S_IDLE && !store_r;
     assign hpm_load0_tag_o = tag_r;

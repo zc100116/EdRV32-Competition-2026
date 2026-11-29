@@ -7,6 +7,7 @@ module edrv32_cpu2_completion #(
     parameter ISSUE_WIDTH = 2,
     parameter [31:0] FPU_FORMAT = "NONE"
 ) (
+    input wire [1:0] memory_match_i,
     input wire clk_i,
     input wire rst_n_i,
     input wire lsu_async_complete_valid_i,
@@ -127,13 +128,13 @@ module edrv32_cpu2_completion #(
     input wire source4_valid_i,
     output wire source4_ready_o,
     output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] source4_data_o,
-    input wire pipeline0_complete_valid_i,
+    input wire [1:0] pipeline0_complete_context_i,
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] pipeline0_complete_tag_i,
     input wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] pipeline0_complete_data_i,
     input wire pipeline0_complete_exception_i,
     input wire [4-1:0] pipeline0_complete_cause_i,
     input wire [32-1:0] pipeline0_complete_tval_i,
-    input wire pipeline1_complete_valid_i,
+    input wire [1:0] pipeline1_complete_context_i,
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] pipeline1_complete_tag_i,
     input wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] pipeline1_complete_data_i,
     input wire pipeline1_complete_exception_i,
@@ -233,7 +234,13 @@ module edrv32_cpu2_completion #(
     assign lsu_async_complete_ready_o = async_write_valid_w && async_select_w == 0;
     assign div_complete_ready_o = async_write_valid_w && async_select_w == 1;
     assign fp_resp_ready_o = async_write_valid_w && async_select_w == 2;
-    wire [3:0] write_valid_w;
+    wire [1:0] write_context_w [0:3];
+    wire [3:0] write_known_w;
+    wire [3:0] write_lookup_w;
+    assign write_context_w[0] = pipeline0_complete_context_i;
+    assign write_context_w[1] = pipeline1_complete_context_i;
+    assign write_context_w[2] = {1'b0, mul_complete_valid_i};
+    assign write_context_w[3] = {1'b0, async_write_valid_w};
     wire [T-1:0] write_tag_w [0:3];
     wire [B-1:0] write_data_w [0:3];
     wire [4:0] write_flags_w [0:3];
@@ -243,7 +250,6 @@ module edrv32_cpu2_completion #(
     wire [3:0] write_device_w;
     wire [T-1:0] write_age_w [0:3];
     wire [3:0] write_accept_w;
-    assign write_valid_w[0] = pipeline0_complete_valid_i;
     assign write_tag_w[0] = pipeline0_complete_tag_i;
     assign write_data_w[0] = pipeline0_complete_data_i;
     assign write_flags_w[0] = 5'd0;
@@ -251,7 +257,6 @@ module edrv32_cpu2_completion #(
     assign write_cause_w[0] = pipeline0_complete_cause_i;
     assign write_tval_w[0] = pipeline0_complete_tval_i;
     assign write_device_w[0] = 1'b0;
-    assign write_valid_w[1] = (ISSUE_WIDTH == 2) && pipeline1_complete_valid_i;
     assign write_tag_w[1] = pipeline1_complete_tag_i;
     assign write_data_w[1] = pipeline1_complete_data_i;
     assign write_flags_w[1] = 5'd0;
@@ -259,7 +264,6 @@ module edrv32_cpu2_completion #(
     assign write_cause_w[1] = pipeline1_complete_cause_i;
     assign write_tval_w[1] = pipeline1_complete_tval_i;
     assign write_device_w[1] = 1'b0;
-    assign write_valid_w[2] = mul_complete_valid_i;
     assign write_tag_w[2] = mul_complete_tag_i;
     assign write_data_w[2] = mul_complete_data_i;
     assign write_flags_w[2] = 5'd0;
@@ -267,7 +271,6 @@ module edrv32_cpu2_completion #(
     assign write_cause_w[2] = 4'd0;
     assign write_tval_w[2] = 32'd0;
     assign write_device_w[2] = 1'b0;
-    assign write_valid_w[3] = async_write_valid_w;
     assign write_tag_w[3] = async_write_tag_w;
     assign write_data_w[3] = async_write_data_w;
     assign write_flags_w[3] = async_write_flags_w;
@@ -284,8 +287,12 @@ module edrv32_cpu2_completion #(
             end else begin : g_pipeline_age
                 assign write_age_w[writer] = write_tag_w[writer]-head_r;
             end
-            assign write_accept_w[writer] = write_valid_w[writer] &&
-                !(cancel_valid_o && write_age_w[writer] >= cancel_distance_w);
+            wire permitted_w = !(cancel_valid_o &&
+                write_age_w[writer] >= cancel_distance_w);
+            assign write_known_w[writer] = write_context_w[writer][0] && permitted_w;
+            assign write_lookup_w[writer] = write_context_w[writer][1] && permitted_w;
+            assign write_accept_w[writer] = write_known_w[writer] ||
+                (write_lookup_w[writer] && |memory_match_i);
         end
     endgenerate
     wire [31:0] allocate_instr_w [0:1];
@@ -347,19 +354,23 @@ module edrv32_cpu2_completion #(
     generate
         for (entry = 0; entry < N; entry = entry+1) begin : g_entry
             localparam [T-1:0] TAG = entry;
-            wire slot1_w = allocate1_tag_i == TAG;
+            wire slot1_w = ISSUE_WIDTH == 2 && allocate1_tag_i == TAG;
             wire allocate0_w = allocate_w && allocate0_tag_i == TAG;
-            wire allocate1_w = allocate_w && allocate_count_i[1] && slot1_w;
+            wire allocate1_w = ISSUE_WIDTH == 2 && allocate_w && allocate_count_i[1] && slot1_w;
             wire allocated_w = allocate0_w || allocate1_w;
             wire [3:0] accept_w;
+            wire [3:0] known_accept_w;
+            wire [3:0] lookup_accept_w;
             for (writer = 0; writer < 4; writer = writer+1) begin : g_accept
-                assign accept_w[writer] = write_accept_w[writer] &&
+                assign known_accept_w[writer] = write_known_w[writer] &&
                     write_tag_w[writer] == TAG;
+                assign lookup_accept_w[writer] = write_lookup_w[writer] &&
+                    write_tag_w[writer] == TAG;
+                assign accept_w[writer] = known_accept_w[writer] ||
+                    (lookup_accept_w[writer] && |memory_match_i);
             end
             wire [1:0] write_owner_w = {accept_w[2] || accept_w[3],
                 accept_w[1] || accept_w[3]};
-            wire write_prepare_w = (accept_w[0] && write_device_w[0]) ||
-                (accept_w[3] && write_device_w[3]);
             reg done_r;
             reg exception_r;
             reg device_r;
@@ -384,19 +395,26 @@ module edrv32_cpu2_completion #(
             assign double_beat_w[entry] = double_beat_r;
             assign sid_w[entry] = sid_r;
             assign group_last_w[entry] = group_last_r;
+            wire known_prepare_w = (known_accept_w[0] && write_device_w[0]) ||
+                (known_accept_w[3] && write_device_w[3]);
+            // The late context denotes a cache hit, with neither a device
+            // preparation nor a synchronous exception. All faults are known events.
+            wire done_known_w = !allocated_w && !known_prepare_w &&
+                ((|known_accept_w) || done_r);
+            wire done_lookup_w = !allocated_w && !known_prepare_w &&
+                (|lookup_accept_w);
+            wire exception_known_w = !allocated_w && ((|known_accept_w) ?
+                |(known_accept_w & write_exception_w) : exception_r);
+            wire device_known_w = !allocated_w && (device_r || known_prepare_w);
             always @(posedge clk_i or negedge rst_n_i) begin
                 if (!rst_n_i) begin
                     done_r <= 1'b0;
                     exception_r <= 1'b0;
                     device_r <= 1'b0;
-                end else if (allocated_w) begin
-                    done_r <= 1'b0;
-                    exception_r <= 1'b0;
-                    device_r <= 1'b0;
-                end else if (|accept_w) begin
-                    done_r <= !write_prepare_w;
-                    exception_r <= |(accept_w & write_exception_w);
-                    device_r <= device_r || write_prepare_w;
+                end else begin
+                    done_r <= done_known_w || (done_lookup_w && |memory_match_i);
+                    exception_r <= exception_known_w;
+                    device_r <= device_known_w;
                 end
             end
             always @(posedge clk_i) begin
@@ -440,9 +458,9 @@ module edrv32_cpu2_completion #(
     reg [3:0] exception_cause_r;
     reg [31:0] exception_tval_r;
     wire [2:0] exception_input_w = {
-        write_accept_w[3] && write_exception_w[3],
-        write_accept_w[1] && write_exception_w[1],
-        write_accept_w[0] && write_exception_w[0]};
+        write_known_w[3] && write_exception_w[3],
+        write_known_w[1] && write_exception_w[1],
+        write_known_w[0] && write_exception_w[0]};
     wire [T-1:0] exception_age_w = exception_tag_r-head_r;
     wire exception_cancel_w = cancel_valid_o && exception_valid_r &&
         exception_age_w >= cancel_distance_w;
@@ -547,7 +565,10 @@ module edrv32_cpu2_completion #(
             localparam ACTIVE = writer != 1 || ISSUE_WIDTH == 2;
             if (ACTIVE) begin : g_active
                 wire [4:0] write_addr_w = {{(5-T){1'b0}}, write_tag_w[writer]};
-                wire write_data_valid_w = write_accept_w[writer] && !write_device_w[writer];
+                wire data_known_w = write_known_w[writer] && !write_device_w[writer];
+                wire data_lookup_w = write_lookup_w[writer] && !write_device_w[writer];
+                wire write_data_valid_w = data_known_w ||
+                    (data_lookup_w && |memory_match_i);
                 for (read_port = 0; read_port < READS;
                     read_port = read_port+1) begin : g_copy
                     wire [4:0] read_addr_w = {{(5-T){1'b0}}, read_tag_w[read_port]};
@@ -799,7 +820,10 @@ module edrv32_cpu2_completion #(
         (commit_cancel_record_w ? unused_cancel_sid_w[SID-1:1] : after_serial_gid_w) :
         branch_redirect_sid_i[SID-1:1];
     assign snapshot_cancel_keep_group_o = !commit_cancel_valid_i && branch_redirect_valid_i;
-    wire unused_configuration_w = ^{source_valid_w,
+    wire unused_configuration_w = ^{allocate1_tag_i, allocate1_pc_i, allocate1_instr_i,
+        allocate1_rd_i, allocate1_dest_i, allocate1_store_i, allocate1_divide_i,
+        allocate1_double_beat_i, allocate1_sid_i, allocate1_group_last_i,
+        allocate_kind_w[1],write_accept_w[2:0], source_valid_w,
         source_tag_w[0], source_tag_w[1], source_tag_w[2], source_tag_w[3], source_tag_w[4],
         write_flags_w[0], write_flags_w[1], write_flags_w[2], write_flags_w[3], write_device_w,
         branch_redirect_sid_i[0]};

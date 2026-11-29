@@ -22,6 +22,9 @@ module edrv32_cpu2_dcache #(
     input wire [3:0] dc_req_mask_i,
     input wire dc_req_early_i,
     output wire dc_resp_valid_o,
+    output wire [1:0] dc_resp_context_o,
+    output wire [1:0] dc_resp_match_o,
+    output wire dc_resp_known_way1_o,
     input wire dc_resp_ready_i,
     output wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] dc_resp_tag_o,
     output wire dc_resp_beat_o,
@@ -54,6 +57,10 @@ module edrv32_cpu2_dcache #(
     output wire dc_early_resp_valid_o,
     output wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] dc_early_resp_tag_o,
     output wire [1:0] dc_early_hit_o,
+    output wire [1:0] dc_early_known_hit_o,
+    output wire dc_early_lookup_o,
+    output wire [1:0] dc_early_match_o,
+    output wire dc_early_data_live_o,
     output wire [31:0] dc_early_way0_data_o,
     output wire [31:0] dc_early_way1_data_o,
 
@@ -230,8 +237,8 @@ module edrv32_cpu2_dcache #(
     reg [31:0] wb_addr_r;
     reg [31:0] segment_dirty_r;
     reg [2:0] maint_cmd_r;
-    reg [32:0] maint_start_r;
-    reg [32:0] maint_end_r;
+    reg [26:0] maint_start_r;
+    reg [28:0] maint_end_r;
     reg [8:0] maint_idx_r;
     reg [9:0] maint_left_r;
     reg maint_fence_r;
@@ -287,10 +294,10 @@ module edrv32_cpu2_dcache #(
     wire [19:0] early_tag_way_w [0:1];
     wire [63:0] early_data_way_w [0:1];
     wire [1:0] hit_w;
-    wire [18:0] tag_unequal0_w;
-    wire [18:0] tag_unequal1_w;
-    wire [18:0] early_tag_unequal0_w;
-    wire [18:0] early_tag_unequal1_w;
+    wire [19:0] tag_unequal0_w;
+    wire [19:0] tag_unequal1_w;
+    wire [19:0] early_tag_unequal0_w;
+    wire [19:0] early_tag_unequal1_w;
     wire response_saved_w;
     wire response_lookup_w;
     wire response_cached_w;
@@ -417,11 +424,11 @@ module edrv32_cpu2_dcache #(
     assign pipe_use_w = pipe_valid_r && (pipe_refresh_r || !resolved_r[pipe_slot_r]);
     // Carry reduction keeps each RAM tag comparison to one ordinary LUT
     // before its final validity/response qualification.
-    assign tag_unequal0_w = {1'b0, (tag0_w[17:0] ^ pipe_addr_r[31:14])} + 19'h3ffff;
-    assign tag_unequal1_w = {1'b0, (tag1_w[17:0] ^ pipe_addr_r[31:14])} + 19'h3ffff;
+    assign tag_unequal0_w = {1'b0, !tag0_w[19], (tag0_w[17:0] ^ pipe_addr_r[31:14])} + 20'h7ffff;
+    assign tag_unequal1_w = {1'b0, !tag1_w[19], (tag1_w[17:0] ^ pipe_addr_r[31:14])} + 20'h7ffff;
     assign hit_w = pipe_early_r ? pipe_early_hit_r :
-        {tag1_w[19] && !tag_unequal1_w[18],
-        tag0_w[19] && !tag_unequal0_w[18]};
+        {!tag_unequal1_w[19],
+        !tag_unequal0_w[19]};
     // A blocked older miss owns replay; younger lookups cannot start a fill/preparation.
     assign pipe_ordered_w = pipe_refresh_r || pipe_slot_r == head_r ||
         !valid_r[head_r] || resolved_r[head_r];
@@ -453,10 +460,12 @@ module edrv32_cpu2_dcache #(
     (* keep = "true", syn_keep = 1 *) wire response_registered_w = response_saved_w ||
         (response_lookup_w && (pipe_device_r || pipe_error_r)) ||
         (response_cached_w && pipe_early_r && |pipe_early_hit_r);
-    assign dc_resp_valid_o = response_registered_w ||
-        (response_normal_w &&
-        ((tag0_w[19] && !tag_unequal0_w[18]) ||
-        (tag1_w[19] && !tag_unequal1_w[18])));
+    assign dc_resp_context_o = {response_normal_w, response_registered_w};
+    assign dc_resp_match_o = {!tag_unequal1_w[19], !tag_unequal0_w[19]};
+    assign dc_resp_valid_o = dc_resp_context_o[0] ||
+        (dc_resp_context_o[1] && |dc_resp_match_o);
+    assign dc_resp_known_way1_o = resolved_r[head_r] ? result_hit_r[head_r][1] :
+        !(pipe_device_r || pipe_error_r) && pipe_early_hit_r[1];
     assign dc_resp_tag_o = tag_r[head_r];
     assign dc_resp_beat_o = beat_r[head_r];
     // A valid response is either the saved head or its current pipe lookup.
@@ -526,12 +535,14 @@ module edrv32_cpu2_dcache #(
     assign dc_early_resp_valid_o = early_valid_r;
     assign dc_early_resp_tag_o = early_tag_r;
     assign early_tag_unequal0_w =
-        {1'b0, (early_tag_way_w[0][17:0] ^ early_addr_r[31:14])} + 19'h3ffff;
+        {1'b0, !early_tag_way_w[0][19],
+        (early_tag_way_w[0][17:0] ^ early_addr_r[31:14])} + 20'h7ffff;
     assign early_tag_unequal1_w =
-        {1'b0, (early_tag_way_w[1][17:0] ^ early_addr_r[31:14])} + 19'h3ffff;
+        {1'b0, !early_tag_way_w[1][19],
+        (early_tag_way_w[1][17:0] ^ early_addr_r[31:14])} + 20'h7ffff;
     assign early_hit_w = {
-        early_tag_way_w[1][19] && !early_tag_unequal1_w[18],
-        early_tag_way_w[0][19] && !early_tag_unequal0_w[18]};
+        !early_tag_unequal1_w[19],
+        !early_tag_unequal0_w[19]};
     // Early hits require array_free_w: scan, refill, writeback and
     // maintenance tag writes are excluded by registered state. The write
     // buffer is the only remaining writer and updates its tag set as well.
@@ -552,8 +563,12 @@ module edrv32_cpu2_dcache #(
     assign early_reuse_w = early_valid_r && early_grant_r && early_cached_r &&
         !(|early_conflict_w) && array_free_w && !maint_accept_w && !fence_accept_w &&
         !early_buffer_write_w;
-    assign dc_early_hit_o = early_reuse_w ?
-        (early_held_r ? early_held_hit_r : early_hit_w) : 2'b00;
+    assign dc_early_known_hit_o = early_reuse_w && early_held_r ? early_held_hit_r : 2'b00;
+    assign dc_early_lookup_o = early_reuse_w && !early_held_r;
+    assign dc_early_match_o = early_hit_w;
+    assign dc_early_data_live_o = !early_held_r;
+    assign dc_early_hit_o = dc_early_known_hit_o |
+        ({2{dc_early_lookup_o}} & dc_early_match_o);
     assign early_shift0_w = early_data_way_w[0] >>
         {(ISSUE_WIDTH == 1 && early_addr_r[2]),early_addr_r[1:0],3'd0};
     assign dc_early_way0_data_o = early_held_r ? early_held_data_r : early_shift0_w[31:0];
@@ -577,11 +592,11 @@ module edrv32_cpu2_dcache #(
     assign maint_line0_w = {tag0_w[17:0], maint_idx_r, 5'd0};
     assign maint_line1_w = {tag1_w[17:0], maint_idx_r, 5'd0};
     assign maint_match0_w = tag0_w[19] && (maint_cmd_r == 4 ||
-        ({1'b0, maint_line0_w} < maint_end_r &&
-        {1'b0, maint_line0_w} + 33'd32 > maint_start_r));
+        ({2'b0, tag0_w[17:0], maint_idx_r} < maint_end_r &&
+        {tag0_w[17:0], maint_idx_r} >= maint_start_r));
     assign maint_match1_w = tag1_w[19] && (maint_cmd_r == 4 ||
-        ({1'b0, maint_line1_w} < maint_end_r &&
-        {1'b0, maint_line1_w} + 33'd32 > maint_start_r));
+        ({2'b0, tag1_w[17:0], maint_idx_r} < maint_end_r &&
+        {tag1_w[17:0], maint_idx_r} >= maint_start_r));
     assign maint_clean_w = maint_cmd_r != 2;
     assign maint_inv_w = maint_cmd_r == 2 || maint_cmd_r == 3;
     assign maint_clear0_w = maint_state_r == M_CHECK && state_r == S_IDLE &&
@@ -632,8 +647,8 @@ module edrv32_cpu2_dcache #(
     assign axi_wlast_o = device_state_r == D_WRITE || bus_beat_r == 3;
     assign axi_wvalid_o = device_state_r == D_WRITE ? !device_w_r : state_r == S_WB_DATA;
     assign axi_bready_o = device_state_r == D_B ? done_space_w : state_r == S_WB_B;
-    assign unused_w = ^{tag_unequal0_w[17:0], tag_unequal1_w[17:0],
-        early_tag_unequal0_w[17:0], early_tag_unequal1_w[17:0],
+    assign unused_w = ^{tag_unequal0_w[18:0], tag_unequal1_w[18:0],
+        early_tag_unequal0_w[18:0], early_tag_unequal1_w[18:0],
         dc_req_data_i, dc_req_mask_i, axi_rid_i, axi_bid_i,
         miss_addr_r[1:0],
         pipe_buffer_addr_r[1:0], early_shift0_w[63:32], early_shift1_w[63:32],
@@ -785,6 +800,23 @@ module edrv32_cpu2_dcache #(
     assign early_held_next_w = early_cancel_w || early_consume_w ||
         early_array_write_w || maint_accept_w || fence_accept_w || dc_early_valid_i ?
         1'b0 : early_valid_r ? 1'b1 : early_held_r;
+    wire [31:0] early_capture_data_w;
+    genvar capture_half;
+    generate
+        for (capture_half = 0; capture_half < 2;
+            capture_half = capture_half+1) begin : g_capture_way
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_payload_leaf16 u_way (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i(early_shift0_w[16*capture_half +: 16]),
+                .data1_i(early_shift1_w[16*capture_half +: 16]),
+                .live_i(early_valid_r && !early_held_r),
+                .known_way1_i(1'b0),
+                .late_way1_i(dc_early_match_o[1]),
+                .data_o(early_capture_data_w[16*capture_half +: 16])
+            );
+        end
+    endgenerate
     genvar meta_part;
     generate
         if (ISSUE_WIDTH == 1) begin : g_shared_early_lru
@@ -1048,9 +1080,8 @@ module edrv32_cpu2_dcache #(
                         if (device_state_r == D_IDLE && !commit_device_w) begin
                             if (maint_tag1_r[19:18] == 2'b11 && maint_clean_w &&
                                 (maint_cmd_r == 4 ||
-                                ({1'b0, maint_tag1_r[17:0], maint_idx_r, 5'd0} < maint_end_r &&
-                                {1'b0, maint_tag1_r[17:0], maint_idx_r, 5'd0} + 33'd32 >
-                                maint_start_r))) begin
+                                ({2'b0, maint_tag1_r[17:0], maint_idx_r} < maint_end_r &&
+                                {maint_tag1_r[17:0], maint_idx_r} >= maint_start_r))) begin
                                 state_r <= S_WB_AR;
                                 bus_beat_r <= 2'd0;
                                 wb_maint_r <= 1'b1;
@@ -1143,7 +1174,7 @@ module edrv32_cpu2_dcache #(
                 dc_early_addr_i[31:DDR_BITS] == EDRV32_DDR_BASE[31:DDR_BITS];
         end
         if (early_valid_r && !early_held_r) begin
-            early_held_data_r <= early_hit_w[1] ? early_shift1_w[31:0] : early_shift0_w[31:0];
+            early_held_data_r <= early_capture_data_w;
             early_held_hit_r <= early_hit_w;
         end
         if (pipe_use_w && pipe_resolved_w && !pipe_refresh_r) begin
@@ -1222,8 +1253,8 @@ module edrv32_cpu2_dcache #(
         if (maint_accept_w || fence_accept_w) begin
             maint_cmd_r <= fence_accept_w ? (dc_fence_clean_all_i ? 3'd4 : 3'd0) :
                 maint_cmd_i;
-            maint_start_r <= {1'b0, maint_addr_i};
-            maint_end_r <= range_end_w;
+            maint_start_r <= maint_addr_i[31:5];
+            maint_end_r <= range_lines_w[28:0];
             maint_idx_r <= (fence_accept_w || maint_cmd_i == 4) ? 9'd0 : maint_addr_i[13:5];
             maint_left_r <= (fence_accept_w || maint_cmd_i == 4) ? 10'd512 :
                 maint_size_i == 0 ? 10'd0 : range_count_w >= 512 ? 10'd512 :

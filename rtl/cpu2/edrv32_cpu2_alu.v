@@ -26,8 +26,14 @@ module edrv32_cpu2_alu #(
     input wire [32-1:0] ex_branch_link_i,
     input wire ex_branch_exception_i,
     input wire mem_branch_exception_i,
-    input wire lsu_mem_valid_i,
-    input wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] lsu_mem_data_i,
+    input wire [1:0] lsu_mem_context_i,
+    input wire [1:0] memory_match_i,
+    input wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] lsu_mem_load0_i,
+    input wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] lsu_mem_load1_i,
+    input wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] lsu_mem_store_data_i,
+    input wire lsu_mem_store_i,
+    input wire lsu_mem_load_i,
+    input wire [1:0] lsu_mem_select_i,
     input wire lsu_mem_exception_i,
     input wire [4-1:0] lsu_mem_cause_i,
     input wire [32-1:0] lsu_mem_tval_i,
@@ -82,6 +88,7 @@ module edrv32_cpu2_alu #(
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] memwb0_forward_tag_o,
     output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] memwb0_forward_data_o,
     output wire pipeline0_complete_valid_o,
+    output wire [1:0] pipeline0_complete_context_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] pipeline0_complete_tag_o,
     output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] pipeline0_complete_data_o,
     output wire pipeline0_complete_exception_o,
@@ -130,6 +137,7 @@ module edrv32_cpu2_alu #(
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] memwb1_forward_tag_o,
     output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] memwb1_forward_data_o,
     output wire pipeline1_complete_valid_o,
+    output wire [1:0] pipeline1_complete_context_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] pipeline1_complete_tag_o,
     output wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] pipeline1_complete_data_o,
     output wire pipeline1_complete_exception_o,
@@ -175,7 +183,7 @@ module edrv32_cpu2_alu #(
                 ex_async_hit_w,ex_memwb_hit_w};
             wire [3-1:0] ex_class_w = execute0_class_i;
             wire [32-1:0] ex_imm_r = execute0_imm_i;
-    wire ex_late_w = ISSUE_WIDTH == 2 && execute0_late_i;
+            wire ex_late_w = ISSUE_WIDTH == 2 && execute0_late_i;
             wire ex_load_w = execute0_load_i;
             wire ex_store_w = execute0_store_i;
             wire ex_early_w = execute0_early_i;
@@ -792,9 +800,14 @@ module edrv32_cpu2_alu #(
             wire branch_w = mem_class_r == 1 || mem_class_r == 2;
             wire csr_w = mem_result_select_r[1];
             wire ordinary_w = mem_class_r == 0 || branch_w || mem_exception_r;
-            wire memory_complete_w = mem_memory_r && lsu_mem_valid_i;
-            wire result_valid_w = mem_consume_w &&
-                (ordinary_w || memory_complete_w || (csr_w && csr_complete_valid_i));
+            wire [1:0] result_context_w;
+            assign result_context_w[0] = mem_consume_w &&
+                (ordinary_w || (mem_memory_r && lsu_mem_context_i[0]) ||
+                (csr_w && csr_complete_valid_i));
+            assign result_context_w[1] = mem_consume_w && mem_memory_r &&
+                lsu_mem_context_i[1];
+            wire result_valid_w = result_context_w[0] ||
+                (result_context_w[1] && |memory_match_i);
             wire branch_exception_w = branch_w && mem_late_r && mem_branch_exception_i;
             wire result_exception_w = mem_exception_r || branch_exception_w ||
                 (mem_memory_r && lsu_mem_exception_i) ||
@@ -803,21 +816,66 @@ module edrv32_cpu2_alu #(
                 csr_w ? csr_complete_cause_i : mem_cause_r;
             wire [31:0] result_tval_w = mem_memory_r ? lsu_mem_tval_i :
                 csr_w ? csr_complete_tval_i : mem_result_r;
-            wire [B-1:0] result_data_w =
-                ({B{mem_result_select_r[2]}} & lsu_mem_data_i) |
+            wire [B-1:0] result_data_w;
+            wire [B-1:0] nonmemory_data_w =
                 ({B{mem_result_select_r[1]}} & csr_complete_data_i) |
                 ({B{mem_result_select_r[0]}} & {{(B-32){1'b0}},late_result_w}) |
                 ({B{mem_result_select_r[3]}} & {{(B-32){1'b0}},mem_result_r});
+            wire [B-1:0] common_data_w;
+            wire [B-1:0] candidate0_w;
+            wire [B-1:0] candidate1_w;
+            genvar payload_part;
+            for (payload_part = 0; payload_part < B/16;
+                payload_part = payload_part+1) begin : g_payload
+                (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_payload_leaf16 u_store (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i(nonmemory_data_w[16*payload_part +: 16]),
+                    .data1_i(lsu_mem_store_data_i[16*payload_part +: 16]),
+                    .live_i(mem_memory_r),
+                    .known_way1_i(1'b0),
+                    .late_way1_i(lsu_mem_store_i),
+                    .data_o(common_data_w[16*payload_part +: 16])
+                );
+                (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_payload_leaf16 u_load0 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i(common_data_w[16*payload_part +: 16]),
+                    .data1_i(lsu_mem_load0_i[16*payload_part +: 16]),
+                    .live_i(mem_memory_r),
+                    .known_way1_i(1'b0),
+                    .late_way1_i(lsu_mem_load_i),
+                    .data_o(candidate0_w[16*payload_part +: 16])
+                );
+                (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_payload_leaf16 u_load1 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i(common_data_w[16*payload_part +: 16]),
+                    .data1_i(lsu_mem_load1_i[16*payload_part +: 16]),
+                    .live_i(mem_memory_r),
+                    .known_way1_i(1'b0),
+                    .late_way1_i(lsu_mem_load_i),
+                    .data_o(candidate1_w[16*payload_part +: 16])
+                );
+                (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_payload_leaf16 u_way (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i(candidate0_w[16*payload_part +: 16]),
+                    .data1_i(candidate1_w[16*payload_part +: 16]),
+                    .live_i(lsu_mem_select_i[1]),
+                    .known_way1_i(lsu_mem_select_i[0]),
+                    .late_way1_i(memory_match_i[1]),
+                    .data_o(result_data_w[16*payload_part +: 16])
+                );
+            end
             reg wb_valid_r;
             reg [T-1:0] wb_tag_r;
             reg [B-1:0] wb_data_r;
             always @(posedge clk_i or negedge rst_n_i) begin
                 if (!rst_n_i)
                     wb_valid_r <= 1'b0;
-                else if (mem_consume_w)
-                    wb_valid_r <= result_valid_w;
                 else
-                    wb_valid_r <= 1'b0;
+                    wb_valid_r <= result_valid_w;
             end
             always @(posedge clk_i) begin
                 if (mem_consume_w) begin
@@ -844,6 +902,7 @@ module edrv32_cpu2_alu #(
             assign mem0_branch_ready_o = mem_consume_w && branch_w && mem_late_r;
             assign mem0_branch_target_o = mem_result_r;
             assign pipeline0_complete_valid_o = result_valid_w;
+            assign pipeline0_complete_context_o = result_context_w;
             assign pipeline0_complete_tag_o = mem_tag_r;
             assign pipeline0_complete_data_o = result_data_w;
             assign pipeline0_complete_exception_o = result_exception_w;
@@ -875,6 +934,7 @@ module edrv32_cpu2_alu #(
             assign mem0_src2_o = {32{1'b0}};
             assign mem0_branch_target_o = {32{1'b0}};
             assign pipeline0_complete_valid_o = 1'b0;
+            assign pipeline0_complete_context_o = 2'b00;
             assign pipeline0_complete_tag_o = {T{1'b0}};
             assign pipeline0_complete_data_o = {B{1'b0}};
             assign pipeline0_complete_exception_o = 1'b0;
@@ -1448,9 +1508,14 @@ module edrv32_cpu2_alu #(
             wire branch_w = mem_class_r == 1 || mem_class_r == 2;
             wire csr_w = mem_result_select_r[1];
             wire ordinary_w = mem_class_r == 0 || branch_w || mem_exception_r;
-            wire memory_complete_w = mem_memory_r && lsu_mem_valid_i;
-            wire result_valid_w = mem_consume_w &&
-                (ordinary_w || memory_complete_w || (csr_w && csr_complete_valid_i));
+            wire [1:0] result_context_w;
+            assign result_context_w[0] = mem_consume_w &&
+                (ordinary_w || (mem_memory_r && lsu_mem_context_i[0]) ||
+                (csr_w && csr_complete_valid_i));
+            assign result_context_w[1] = mem_consume_w && mem_memory_r &&
+                lsu_mem_context_i[1];
+            wire result_valid_w = result_context_w[0] ||
+                (result_context_w[1] && |memory_match_i);
             wire branch_exception_w = branch_w && mem_late_r && mem_branch_exception_i;
             wire result_exception_w = mem_exception_r || branch_exception_w ||
                 (mem_memory_r && lsu_mem_exception_i) ||
@@ -1460,7 +1525,6 @@ module edrv32_cpu2_alu #(
             wire [31:0] result_tval_w = mem_memory_r ? lsu_mem_tval_i :
                 csr_w ? csr_complete_tval_i : mem_result_r;
             wire [B-1:0] result_data_w =
-                ({B{mem_result_select_r[2]}} & lsu_mem_data_i) |
                 ({B{mem_result_select_r[1]}} & csr_complete_data_i) |
                 ({B{mem_result_select_r[0]}} & {{(B-32){1'b0}},late_result_w}) |
                 ({B{mem_result_select_r[3]}} & {{(B-32){1'b0}},mem_result_r});
@@ -1470,10 +1534,8 @@ module edrv32_cpu2_alu #(
             always @(posedge clk_i or negedge rst_n_i) begin
                 if (!rst_n_i)
                     wb_valid_r <= 1'b0;
-                else if (mem_consume_w)
-                    wb_valid_r <= result_valid_w;
                 else
-                    wb_valid_r <= 1'b0;
+                    wb_valid_r <= result_valid_w;
             end
             always @(posedge clk_i) begin
                 if (mem_consume_w) begin
@@ -1499,6 +1561,7 @@ module edrv32_cpu2_alu #(
             assign mem1_branch_ready_o = mem_consume_w && branch_w && mem_late_r;
             assign mem1_branch_target_o = mem_result_r;
             assign pipeline1_complete_valid_o = result_valid_w;
+            assign pipeline1_complete_context_o = result_context_w;
             assign pipeline1_complete_tag_o = mem_tag_r;
             assign pipeline1_complete_data_o = result_data_w;
             assign pipeline1_complete_exception_o = result_exception_w;
@@ -1530,6 +1593,7 @@ module edrv32_cpu2_alu #(
             assign mem1_src2_o = {32{1'b0}};
             assign mem1_branch_target_o = {32{1'b0}};
             assign pipeline1_complete_valid_o = 1'b0;
+            assign pipeline1_complete_context_o = 2'b00;
             assign pipeline1_complete_tag_o = {T{1'b0}};
             assign pipeline1_complete_data_o = {B{1'b0}};
             assign pipeline1_complete_exception_o = 1'b0;
@@ -1548,7 +1612,9 @@ module edrv32_cpu2_alu #(
         early_resp_data_i, mul_forward_valid_i, mul_forward_data_i,
         async_forward_valid_i, async_forward_tag_i, async_forward_data_i,
         ex_branch_target_i, ex_branch_link_i, ex_branch_exception_i,
-        mem_branch_exception_i, lsu_mem_valid_i, lsu_mem_data_i,
+        mem_branch_exception_i, lsu_mem_context_i, memory_match_i,
+        lsu_mem_load0_i, lsu_mem_load1_i, lsu_mem_store_data_i,
+        lsu_mem_store_i, lsu_mem_load_i, lsu_mem_select_i,
         lsu_mem_exception_i, lsu_mem_cause_i, lsu_mem_tval_i,
         csr_complete_valid_i, csr_complete_data_i, csr_complete_exception_i,
         csr_complete_cause_i, csr_complete_tval_i, execute0_valid_i,

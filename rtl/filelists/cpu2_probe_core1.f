@@ -24,6 +24,10 @@
 ../cpu2/edrv32_cpu2_frontend.v
 ../cpu2/edrv32_cpu2_decode.v
 ../cpu2/edrv32_cpu2_id_agu.v
+../cpu/edrv32_cpu2_late_mux8.v
+../cpu/edrv32_cpu2_payload_leaf16.v
+../cpu/edrv32_cpu2_signed_fill.v
+../cpu/edrv32_cpu2_load_format.v
 ../cpu2/edrv32_cpu2_alu.v
 ../cpu2/edrv32_cpu2_branch.v
 ../cpu2/edrv32_cpu2_mul.v

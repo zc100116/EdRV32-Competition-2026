@@ -18,6 +18,12 @@ module tb #(parameter ISSUE_WIDTH=2, parameter FORMAT=2);
     logic [T-1:0] mem0_tag_i;
     wire lsu_mem_valid_o;
     wire [B-1:0] lsu_mem_data_o;
+    wire [B-1:0] load0_w, load1_w, store_data_w;
+    wire store_w, load_w;
+    wire [1:0] select_w;
+    assign lsu_mem_data_o = store_w ? store_data_w :
+        ((select_w[1] ? dc_resp_way_hit_i[1] : select_w[0]) ? load1_w : load0_w);
+    wire unused_load_w = load_w;
     wire lsu_mem_exception_o;
     wire [3:0] lsu_mem_cause_o;
     wire [31:0] lsu_mem_tval_o;
@@ -162,8 +168,10 @@ module tb #(parameter ISSUE_WIDTH=2, parameter FORMAT=2);
         .lsu_ex_store_data_i(lsu_ex_store_data_i),
         .mem0_valid_i(mem0_valid_i),
         .mem0_tag_i(mem0_tag_i),
-        .lsu_mem_valid_o(lsu_mem_valid_o),
-        .lsu_mem_data_o(lsu_mem_data_o),
+        .lsu_mem_valid_o(lsu_mem_valid_o), .lsu_mem_context_o(),
+        .lsu_mem_load0_o(load0_w), .lsu_mem_load1_o(load1_w),
+        .lsu_mem_store_data_o(store_data_w), .lsu_mem_store_o(store_w),
+        .lsu_mem_load_o(load_w), .lsu_mem_select_o(select_w),
         .lsu_mem_exception_o(lsu_mem_exception_o),
         .lsu_mem_cause_o(lsu_mem_cause_o),
         .lsu_mem_tval_o(lsu_mem_tval_o),
@@ -203,7 +211,10 @@ module tb #(parameter ISSUE_WIDTH=2, parameter FORMAT=2);
         .dc_req_data_o(dc_req_data_o),
         .dc_req_mask_o(dc_req_mask_o),
         .dc_req_early_o(dc_req_early_o),
-        .dc_resp_valid_i(dc_resp_valid_i),
+        .dc_resp_context_i({!(dc_resp_error_i || dc_resp_device_i),
+            dc_resp_valid_i && (dc_resp_error_i || dc_resp_device_i)}),
+        .dc_resp_match_i(dc_resp_way_hit_i & {2{dc_resp_valid_i && !(dc_resp_error_i || dc_resp_device_i)}}),
+        .dc_resp_known_way1_i(dc_resp_way_hit_i[1]),
         .dc_resp_ready_o(dc_resp_ready_o),
         .dc_resp_tag_i(dc_resp_tag_i),
         .dc_resp_beat_i(dc_resp_beat_i),
@@ -229,7 +240,8 @@ module tb #(parameter ISSUE_WIDTH=2, parameter FORMAT=2);
         .dc_early_tag_o(dc_early_tag_o),
         .dc_early_resp_valid_i(dc_early_resp_valid_i),
         .dc_early_resp_tag_i(dc_early_resp_tag_i),
-        .dc_early_hit_i(dc_early_hit_i),
+        .dc_early_known_hit_i(dc_early_hit_i), .dc_early_lookup_i(1'b0),
+        .dc_early_match_i(2'b00), .dc_early_data_live_i(1'b0),
         .dc_early_way0_data_i(dc_early_way0_data_i),
         .dc_early_way1_data_i(dc_early_way1_data_i),
         .age_head_i(age_head_i),

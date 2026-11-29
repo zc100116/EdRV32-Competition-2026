@@ -152,6 +152,9 @@ module check_completion #(
         .ISSUE_WIDTH(ISSUE_WIDTH),
         .FPU_FORMAT(FPU_FORMAT)
     ) dut (
+        .memory_match_i({1'b0,
+            (pipeline0_complete_valid_i && !pipeline0_complete_exception_i) ||
+            (pipeline1_complete_valid_i && !pipeline1_complete_exception_i)}),
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
         .lsu_async_complete_valid_i(lsu_async_complete_valid_i),
@@ -272,13 +275,17 @@ module check_completion #(
         .source4_valid_i(source4_valid_i),
         .source4_ready_o(unused_source4_ready_o),
         .source4_data_o(unused_source4_data_o),
-        .pipeline0_complete_valid_i(pipeline0_complete_valid_i),
+        .pipeline0_complete_context_i({
+            pipeline0_complete_valid_i && !pipeline0_complete_exception_i,
+            pipeline0_complete_valid_i && pipeline0_complete_exception_i}),
         .pipeline0_complete_tag_i(pipeline0_complete_tag_i),
         .pipeline0_complete_data_i(pipeline0_complete_data_i),
         .pipeline0_complete_exception_i(pipeline0_complete_exception_i),
         .pipeline0_complete_cause_i(pipeline0_complete_cause_i),
         .pipeline0_complete_tval_i(pipeline0_complete_tval_i),
-        .pipeline1_complete_valid_i(pipeline1_complete_valid_i),
+        .pipeline1_complete_context_i({
+            pipeline1_complete_valid_i && !pipeline1_complete_exception_i,
+            pipeline1_complete_valid_i && pipeline1_complete_exception_i}),
         .pipeline1_complete_tag_i(pipeline1_complete_tag_i),
         .pipeline1_complete_data_i(pipeline1_complete_data_i),
         .pipeline1_complete_exception_i(pipeline1_complete_exception_i),

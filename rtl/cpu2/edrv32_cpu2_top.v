@@ -353,7 +353,17 @@ module edrv32_cpu2_top #(
     wire ex_branch_exception_w;
     wire mem_branch_exception_w;
     wire lsu_mem_valid_w;
-    wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] lsu_mem_data_w;
+    wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] lsu_mem_load0_w;
+    wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] lsu_mem_load1_w;
+    wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] lsu_mem_store_data_w;
+    wire lsu_mem_store_w;
+    wire lsu_mem_load_w;
+    wire [1:0] lsu_mem_select_w;
+    wire dc_resp_known_way1_w;
+    wire [1:0] dc_early_known_hit_w;
+    wire dc_early_lookup_w;
+    wire [1:0] dc_early_match_w;
+    wire dc_early_data_live_w;
     wire lsu_mem_exception_w;
     wire [4-1:0] lsu_mem_cause_w;
     wire [32-1:0] lsu_mem_tval_w;
@@ -572,6 +582,11 @@ module edrv32_cpu2_top #(
     wire [3:0] dc_req_mask_w;
     wire dc_req_early_w;
     wire dc_resp_valid_w;
+    wire [1:0] dc_resp_context_w;
+    wire [1:0] dc_resp_match_w;
+    wire [1:0] lsu_mem_context_w;
+    wire [1:0] pipeline0_complete_context_w;
+    wire [1:0] pipeline1_complete_context_w;
     wire dc_resp_ready_w;
     wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] dc_resp_tag_w;
     wire dc_resp_beat_w;
@@ -1137,8 +1152,14 @@ module edrv32_cpu2_top #(
         .ex_branch_link_i(ex_branch_link_w),
         .ex_branch_exception_i(ex_branch_exception_w),
         .mem_branch_exception_i(mem_branch_exception_w),
-        .lsu_mem_valid_i(lsu_mem_valid_w),
-        .lsu_mem_data_i(lsu_mem_data_w),
+        .lsu_mem_context_i(lsu_mem_context_w),
+        .memory_match_i(dc_resp_match_w),
+        .lsu_mem_load0_i(lsu_mem_load0_w),
+        .lsu_mem_load1_i(lsu_mem_load1_w),
+        .lsu_mem_store_data_i(lsu_mem_store_data_w),
+        .lsu_mem_store_i(lsu_mem_store_w),
+        .lsu_mem_load_i(lsu_mem_load_w),
+        .lsu_mem_select_i(lsu_mem_select_w),
         .lsu_mem_exception_i(lsu_mem_exception_w),
         .lsu_mem_cause_i(lsu_mem_cause_w),
         .lsu_mem_tval_i(lsu_mem_tval_w),
@@ -1193,6 +1214,7 @@ module edrv32_cpu2_top #(
         .memwb0_forward_tag_o(memwb0_forward_tag_w),
         .memwb0_forward_data_o(memwb0_forward_data_w),
         .pipeline0_complete_valid_o(pipeline0_complete_valid_w),
+        .pipeline0_complete_context_o(pipeline0_complete_context_w),
         .pipeline0_complete_tag_o(pipeline0_complete_tag_w),
         .pipeline0_complete_data_o(pipeline0_complete_data_w),
         .pipeline0_complete_exception_o(pipeline0_complete_exception_w),
@@ -1241,6 +1263,7 @@ module edrv32_cpu2_top #(
         .memwb1_forward_tag_o(memwb1_forward_tag_w),
         .memwb1_forward_data_o(memwb1_forward_data_w),
         .pipeline1_complete_valid_o(pipeline1_complete_valid_w),
+        .pipeline1_complete_context_o(pipeline1_complete_context_w),
         .pipeline1_complete_tag_o(pipeline1_complete_tag_w),
         .pipeline1_complete_data_o(pipeline1_complete_data_w),
         .pipeline1_complete_exception_o(pipeline1_complete_exception_w),
@@ -1387,6 +1410,7 @@ module edrv32_cpu2_top #(
     ) u_completion (
         .clk_i(clk_i),
         .rst_n_i(rst_commit_cache_n_w),
+        .memory_match_i(dc_resp_match_w),
         .lsu_async_complete_valid_i(lsu_async_complete_valid_w),
         .lsu_async_complete_tag_i(lsu_async_complete_tag_w),
         .lsu_async_complete_data_i(lsu_async_complete_data_w),
@@ -1505,13 +1529,13 @@ module edrv32_cpu2_top #(
         .source4_valid_i(source4_valid_w),
         .source4_ready_o(source4_ready_w),
         .source4_data_o(source4_data_w),
-        .pipeline0_complete_valid_i(pipeline0_complete_valid_w),
+        .pipeline0_complete_context_i(pipeline0_complete_context_w),
         .pipeline0_complete_tag_i(pipeline0_complete_tag_w),
         .pipeline0_complete_data_i(pipeline0_complete_data_w),
         .pipeline0_complete_exception_i(pipeline0_complete_exception_w),
         .pipeline0_complete_cause_i(pipeline0_complete_cause_w),
         .pipeline0_complete_tval_i(pipeline0_complete_tval_w),
-        .pipeline1_complete_valid_i(pipeline1_complete_valid_w),
+        .pipeline1_complete_context_i(pipeline1_complete_context_w),
         .pipeline1_complete_tag_i(pipeline1_complete_tag_w),
         .pipeline1_complete_data_i(pipeline1_complete_data_w),
         .pipeline1_complete_exception_i(pipeline1_complete_exception_w),
@@ -1723,7 +1747,13 @@ module edrv32_cpu2_top #(
         .mem0_valid_i(mem0_valid_w),
         .mem0_tag_i(mem0_tag_w),
         .lsu_mem_valid_o(lsu_mem_valid_w),
-        .lsu_mem_data_o(lsu_mem_data_w),
+        .lsu_mem_context_o(lsu_mem_context_w),
+        .lsu_mem_load0_o(lsu_mem_load0_w),
+        .lsu_mem_load1_o(lsu_mem_load1_w),
+        .lsu_mem_store_data_o(lsu_mem_store_data_w),
+        .lsu_mem_store_o(lsu_mem_store_w),
+        .lsu_mem_load_o(lsu_mem_load_w),
+        .lsu_mem_select_o(lsu_mem_select_w),
         .lsu_mem_exception_o(lsu_mem_exception_w),
         .lsu_mem_cause_o(lsu_mem_cause_w),
         .lsu_mem_tval_o(lsu_mem_tval_w),
@@ -1763,7 +1793,9 @@ module edrv32_cpu2_top #(
         .dc_req_data_o(dc_req_data_w),
         .dc_req_mask_o(dc_req_mask_w),
         .dc_req_early_o(dc_req_early_w),
-        .dc_resp_valid_i(dc_resp_valid_w),
+        .dc_resp_context_i(dc_resp_context_w),
+        .dc_resp_match_i(dc_resp_match_w),
+        .dc_resp_known_way1_i(dc_resp_known_way1_w),
         .dc_resp_ready_o(dc_resp_ready_w),
         .dc_resp_tag_i(dc_resp_tag_w),
         .dc_resp_beat_i(dc_resp_beat_w),
@@ -1789,7 +1821,10 @@ module edrv32_cpu2_top #(
         .dc_early_tag_o(dc_early_tag_w),
         .dc_early_resp_valid_i(dc_early_resp_valid_w),
         .dc_early_resp_tag_i(dc_early_resp_tag_w),
-        .dc_early_hit_i(dc_early_hit_w),
+        .dc_early_known_hit_i(dc_early_known_hit_w),
+        .dc_early_lookup_i(dc_early_lookup_w),
+        .dc_early_match_i(dc_early_match_w),
+        .dc_early_data_live_i(dc_early_data_live_w),
         .dc_early_way0_data_i(dc_early_way0_data_w),
         .dc_early_way1_data_i(dc_early_way1_data_w),
         .age_head_i(age_head_w),
@@ -1861,6 +1896,9 @@ module edrv32_cpu2_top #(
         .dc_req_mask_i(dc_req_mask_w),
         .dc_req_early_i(dc_req_early_w),
         .dc_resp_valid_o(dc_resp_valid_w),
+        .dc_resp_context_o(dc_resp_context_w),
+        .dc_resp_match_o(dc_resp_match_w),
+        .dc_resp_known_way1_o(dc_resp_known_way1_w),
         .dc_resp_ready_i(dc_resp_ready_w),
         .dc_resp_tag_o(dc_resp_tag_w),
         .dc_resp_beat_o(dc_resp_beat_w),
@@ -1887,6 +1925,10 @@ module edrv32_cpu2_top #(
         .dc_early_resp_valid_o(dc_early_resp_valid_w),
         .dc_early_resp_tag_o(dc_early_resp_tag_w),
         .dc_early_hit_o(dc_early_hit_w),
+        .dc_early_known_hit_o(dc_early_known_hit_w),
+        .dc_early_lookup_o(dc_early_lookup_w),
+        .dc_early_match_o(dc_early_match_w),
+        .dc_early_data_live_o(dc_early_data_live_w),
         .dc_early_way0_data_o(dc_early_way0_data_w),
         .dc_early_way1_data_o(dc_early_way1_data_w),
         .axi_arid_o(dc_axi_arid_o),
@@ -2222,7 +2264,8 @@ module edrv32_cpu2_top #(
         ex_branch_exception_w,
         mem_branch_exception_w,
         lsu_mem_valid_w,
-        lsu_mem_data_w,
+        lsu_mem_load0_w, lsu_mem_load1_w, lsu_mem_store_data_w,
+        lsu_mem_store_w, lsu_mem_load_w, lsu_mem_select_w,
         lsu_mem_exception_w,
         lsu_mem_cause_w,
         lsu_mem_tval_w,

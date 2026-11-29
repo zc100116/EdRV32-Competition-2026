@@ -20,12 +20,15 @@ from tools.synth.netlist_paths import analyze, is_lut, is_ff, is_lutram, is_srl,
 
 def hierarchy_counts(design, top):
     counts = defaultdict(Counter)
+    # Stateless return helpers belong to the CPU2 module instantiating them.
+    helpers = {'edrv32_cpu2_late_mux8', 'edrv32_cpu2_payload_leaf16',
+               'edrv32_cpu2_signed_fill', 'edrv32_cpu2_load_format'}
 
     def visit(kind, owner):
         module = design['modules'][kind]
         hdlname = module.get('attributes', {}).get('hdlname', kind)
         match = re.search(r'edrv32_cpu2_\w+', hdlname)
-        if match:
+        if match and match[0] not in helpers:
             owner = match[0]
         for cell in module['cells'].values():
             typ = cell['type']
@@ -316,7 +319,9 @@ def main():
         # for resource budgets while exposing every cross-module timing path.
         timing_script = out/'timing.ys'
         timing_script.write_text(f'read_json {out}/xc7.json\n'
-                                 f'hierarchy -top {top}\nflatten\n'
+                                 f'hierarchy -top {top}\n'
+                                 'setattr -mod -unset keep_hierarchy\n'
+                                 'setattr -unset keep_hierarchy */c:*\nflatten\n'
                                  f'write_json {out}/timing.json\n')
         with (out/'timing.log').open('w') as log:
             subprocess.run(['yosys', '-Q', '-T', '-s', str(timing_script)], cwd=ROOT,
