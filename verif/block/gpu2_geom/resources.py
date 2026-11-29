@@ -66,6 +66,10 @@ for top in tops:
     cells = design['cells']
     lut = sum(c['type'].startswith('LUT') for c in cells.values())
     ff = sum(c['type'].startswith('FD') for c in cells.values())
+    # XC7 compresses fixed-tap FF pipelines into SRL16E cells. Also report the
+    # equivalent pipeline FF count; PG2L PDS can implement these as fabric FF.
+    srl_ff = sum(1 + sum(int(c['connections']['A'+str(i)][0]) << i for i in range(4))
+                 for c in cells.values() if c['type'] == 'SRL16E')
     apm, drm, lr = (sum(macros.get(c['type'], (0, 0, 0))[i] for c in cells.values())
                     for i in range(3))
     lut += lr
@@ -83,7 +87,7 @@ for top in tops:
         inputs, outputs = [], []
         for name, bits in cell['connections'].items():
             (outputs if cell['port_directions'][name] == 'output' else inputs).extend(bits)
-        if cell['type'] in macros or cell['type'].startswith('FD'):
+        if cell['type'] in macros or cell['type'].startswith(('FD', 'SRL')):
             depth.update((bit, 0) for bit in outputs)
             endpoints.extend(inputs)
         else:
@@ -104,7 +108,8 @@ for top in tops:
         combinational = pending
     levels = max((depth.get(bit, 0) for bit in endpoints), default=0)
     instances = {kind: sum(c['type'] == kind for c in cells.values()) for kind in macros}
-    row = dict(top=top, lut=lut, ff=ff, apm=apm, drm=drm, lutram=lr, lut_levels=levels,
+    row = dict(top=top, lut=lut, ff=ff, srl_ff=srl_ff, ff_with_srl=ff+srl_ff,
+               apm=apm, drm=drm, lutram=lr, lut_levels=levels,
                ip_instances={kind: count for kind, count in instances.items() if count})
     output.with_suffix('.result.json').write_text(json.dumps(row, indent=2) + '\n')
     print(json.dumps(row), flush=True)

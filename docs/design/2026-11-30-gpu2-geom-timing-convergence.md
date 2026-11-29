@@ -25,13 +25,13 @@ B只使用既有ip_ram_gpu2_sdp72，无byte-enable新IP；半字读改写保留�
 | 6 post（FF收益） | 删除只写内部metadata、未被消费的Z outcode两位 | 最多28FF及少量选择LUT，需检查flat/快照所有内部消费者 | 目标0新增拍；未实施，不能把未消费假设当已验证结果 |
 ## 决策
 本轮先在原G2-05尾块结构内执行A，利用SFU必要的寄存读地址/操作数切分抵消FF；B及可选清单只交用户决定，不实施。
-### SFU返回标签切分提案（待授权，未实施）
+### SFU返回标签切分（已批准并实施）
 现有5bit返回ID从SFU队列异步读后，再查G的两份32×16 caller-tag RAM，形成两个串联异步RAM；RF/clip/post数据选择继而超过RAM出口2级。
 提议SFU回显完整15bit `{owner, tag14}`，内部32-entry分配ID仍5bit、II4及56/79/102/91拍不变，G外部4.1/4.4/4.5不变。
 将G的两份caller-tag RAM搬到SFU内：accept时捕获15bit tag/两份5bit分配ID及两份write-enable，下一沿写；每engine从已寄存complete_id前一stage预取tag并在原scale_tag捕获沿采样，无额外结果拍。
 SFU metadata去掉原5bit caller-tag，21→16bit；issue_meta20→15、complete_meta220→165bit，完整tag只走两级scale_tag和47bit返回队列，不随所有中间算术预约移位。
-返回队列同native实现预取下一项/寄存队首，三个16bit区域读写地址独立FF；第三区域15bit tag用现有word16代替word5。需要修改已有tech meta/queue包装和旧SFU probe的端口适配，超出当前明确授权文件清单，故先ask。
-估算：两份原tag RAM迁移不增加容量，metadata每份省3个代理LUTRAM，队列每份增加5个代理LUTRAM，净约+4代理LUTRAM；约−63FF的tag/metadata重排抵消94个队首FF及地址/区域选择FF后，净约+80–150FF，实际以Yosys/PDS为准。
+返回队列同native实现预取下一项/寄存队首，三个16bit区域读写地址独立FF；第三区域15bit tag用现有word16代替word5。协调者msg_b35ce9573573已批准结构及tech meta/queue、旧probe、对应IP说明文件归属；b680c9ee1已实施。
+实测：两份tag RAM迁移不增加容量，metadata每份省3代理LR、队列每份增加5，净+4代理LR；FD数+216但SRL等效FF−220，整个tag批净−4等效FF，优于原+80–150估计；仍需PDS核实。
 替代是保留SFU的5bit回显，在G的第二次tag查找之后再加结果拍；这改变静态返回排程/后续依赖边沿，且RAM地址仍需提前寄存，因此推荐完整tag随队列返回。
 ## 影响
 选择B会偏离G2-05尾块bank初值，修改bin/fields、内部读应答与文件列表/IP实例清单；不改变4.1/4.4/4.5端口或记录/列表分配顺序。

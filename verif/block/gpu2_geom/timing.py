@@ -7,7 +7,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[3]
 top = sys.argv[1] if len(sys.argv) > 1 else 'edrv32_gpu2_geom'
-base = ROOT / 'build/grg/resources' / top
+base = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / 'build/grg/resources' / top
 design = json.loads(base.with_suffix('.json').read_text())['modules'][top]
 cells = design['cells']
 labels = {}
@@ -35,7 +35,10 @@ for name, cell in cells.items():
     macro = kind.startswith('edrv32_')
     memory = macro and ('ram_' in kind or 'rom_' in kind)
     asynchronous = memory and ('queue' in kind or 'word16' in kind or 'word5' in kind)
-    if kind.startswith('FD') or macro:
+    # synth_xilinx folds fixed-tap FF chains into SRL16E/SRLC32E cells. Their
+    # D-to-Q path crosses clock edges; treating them as ordinary combinational
+    # cells incorrectly joins several pipeline stages into one timing cone.
+    if kind.startswith('FD') or kind.startswith('SRL') or macro:
         for pin, bits in cell['connections'].items():
             if cell['port_directions'][pin] == 'input' and pin not in ('C', 'CLK', 'clk_i', 'CLR', 'PRE'):
                 if asynchronous and pin == 'rd_addr_i':
