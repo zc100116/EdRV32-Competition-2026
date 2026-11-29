@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | v0.16 |
+| 版本 | v0.17 |
 | 日期 | 2026-11-29 |
 | 状态 | 草案；供协调者审核，不替代正在上板的 gpu-spec v0.6 |
 | 范围 | GPU v2 IP、原生命令、ES 1.1 驱动及桌面 GL 1.x 兼容层的边界 |
@@ -127,7 +127,7 @@ FBO、NPOT、各向异性、matrix palette、stipple 不在本轮目标。桌面
 | COMBINE 函数 | RGB 0–7：REPLACE、MODULATE、ADD、ADD_SIGNED、INTERPOLATE、SUBTRACT、DOT3_RGB、DOT3_RGBA；alpha 只用 0–5 |
 | COMBINE source / operand | source 0–3：TEXTURE、CONSTANT、PRIMARY_COLOR、PREVIOUS；RGB operand 0–3：SRC_COLOR、ONE_MINUS_SRC_COLOR、SRC_ALPHA、ONE_MINUS_SRC_ALPHA；alpha operand 0 SRC_ALPHA、1 ONE_MINUS_SRC_ALPHA |
 
-纹理的全部 mip 级必须按固定规则连续存放，各级偏移和 pitch 由硬件从第 0 级地址、log2 宽高和内部格式推导；行和块的排列规则 **[待定 G2-10]**。驱动必须按该规则分配内存，并负责单级重新上传。纹理 cache 必须以 DDR 地址作为身份，不得使用应用对象名或对象版本；内存内容改变后的旧行由 TEX_INVALIDATE 清除。
+纹理的全部 mip 级必须按固定规则连续存放，各级偏移由硬件从第 0 级地址、log2 宽高和内部格式推导，排列规则如下：每纹素字节数 b 为 RGBA8888、RGB888 取 4（RGB888 的第 4 字节写 0），LA88、RGB565、RGBA4444、RGBA5551 取 2，L8、A8 取 1。每级按 64 B 块存放，块内为 BW×BH 个纹素：b=1 为 8×8，b=2 为 8×4，b=4 为 4×4。第 k 级尺寸 `w=max(1,W>>k)`、`h=max(1,H>>k)`，每行 `ceil(w/BW)` 块、共 `ceil(h/BH)` 行块，块按行优先排列；纹素 (x,y) 位于块 `(y/BH)*ceil(w/BW)+x/BW`，块内偏移 `((y%BH)*BW+x%BW)*b`。第 0 级从描述符地址开始，第 k+1 级紧接第 k 级之后。驱动必须按该规则分配内存，并负责单级重新上传。纹理 cache 必须以 DDR 地址作为身份，不得使用应用对象名或对象版本；内存内容改变后的旧行由 TEX_INVALIDATE 清除。
 
 **目标描述符**（32 B，FRAME_BEGIN 引用）：w0 颜色基址、w1 深度基址、w2 模板基址（仅 D16+S8 使用）；w3[15:0] 颜色 pitch 字节数；w4[15:0] 深度 pitch、[31:16] 模板 pitch；w5[11:0] 宽、[23:12] 高、[24] 颜色格式（0 RGB565、1 RGBA8888）、[25] 深度模板格式（0 D16 加独立 S8、1 D24S8 打包）、[26]/[27]/[28] 载入 C/D/S、[29]/[30]/[31] 写出 C/D/S；w6 变换后顶点区域基址（128 B 对齐）；w7 bin 基址（64 B 对齐，不得为 0）。各区域容量由驱动按实际裁剪扩增和 draw 数分配，硬件不检查。
 
@@ -430,3 +430,4 @@ ABORT 必须停止取新命令，同时放弃全部未完成的列表（最多�
 | 2026-11-29 | v0.14 | 写入逐位布局初值：32 B 命令头和各命令字段；BIN_SEAL、TILE_RENDER 并入 FRAME_END（写出尾块、按 tile 范围渲染、退休），slot 只在 FRAME_BEGIN 中给出；几何状态包 128 B，含 6 个输入属性的地址/stride/分量数、程序入口、剔除、viewport、DepthRange 和 bin 用的 scissor，程序和常量仍由 PROGRAM/CONSTANTS 装入；未启用数组用 stride 0 指向当前值；像素状态包、目标描述符和 clear 记录的逐位布局及枚举编码；私有寄存器改为 0x100–0x110，新增 FENCE_SEQ，FRAME_END 完成置 IRQ_STAT.FRAME。7 种图元改由硬件装配（F02），图元编码等于 GL 枚举值。没有重大性能/资源权衡的选择由协调者按用户2026-11-29的规则决定，依据 docs/design/2026-11-29-gpu-v2-encoding.md |
 | 2026-11-29 | v0.15 | G2-03 定稿：v0.14 的命令、状态包、目标描述符、clear 记录、私有寄存器和错误码确认；AXI ID 宽度按 SoC AXI256 定义。用户2026-11-29确认 |
 | 2026-11-29 | v0.16 | 数值规则：FP32 支持非正规数、NaN 统一为 0x7FC00000，MIN/MAX 按位模式全序、SELECT 只看符号位；投影按 RCP、MUL、折叠 FMA 后 RNE 到 Q4；透视归一化零值规则同 setup，q=0 输出 0；裁剪交点用每边一次 RCP 和逐级 FP32 的对称式；env/COMBINE 和 BlendFunc 完整求和后一次 R；雾因子 Q12 一次 R；coverage 一次 R；输出从精确值一次 R 到目标位宽；PolygonOffset r=1/(2^D−1) 与 Z 合并量化。没有重大性能/资源权衡，按用户2026-11-29的规则取推荐项，依据 docs/reports/2026-11-29-precision-gpu2-geometry.md、docs/reports/2026-11-29-precision-gpu2-pixel.md |
+| 2026-11-29 | v0.17 | 纹理按 64 B 块存放（8 位纹素 8×8、16 位 8×4、32 位 4×4，RGB888 占 4 字节），各级紧接存放；双线性 2×2 读取多数落在一个 cache 行。没有重大性能/资源权衡，按用户2026-11-29的规则取推荐项 |
