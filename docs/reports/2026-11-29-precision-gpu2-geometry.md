@@ -1,49 +1,54 @@
-# GPU v2 几何数值参考模型 G-M02a
+# GPU v2 几何数值参考模型 G-M02a/G-M02b
 
-- 版本：本报告所在提交；输入基线 `1ea7cd6fda8e92f0cf1ed3bc1e276f501623e416`，规格 v0.1 §2.4–2.7、testplan §4.1。
-- 环境：`sim-vm`，Python 3.9.25，16 核；启动时 available 12538 MiB；最多两个单进程 Python，无 RTL/综合任务。
-- 正式模型：FP32 位模式算术、M6 固定表 SFU、内存指令解释、source48/整数重定位、三角形 top-left 覆盖；仅 Python 标准库。
-- 总验收：`PATH=/usr/bin:$PATH python3 -B -m tools.gpu.model.v2.selftest_geometry` 输出 `PASS`。
-- 本机仅 AST/100 列/无 Tab 小检查（flock），7 个 Python 文件通过；纯 Python 无适用的 Verilog lint。
+- 版本：代码 `f8ebfa6b9`，旧 setup `dd68c62aa`；规格 v0.5 §2.4–2.7、testplan v0.5 §4.1/VT09；仅 Python 标准库。
+- 环境：sim-vm，Python 3.9.25，16 核，启动 available 13060 MiB；完整自检单进程；无 RTL/综合/整帧任务。
+- `python3 -B -m tools.gpu.model.v2.selftest_geometry` 完整 PASS；末次增量仅复核补齐的旧语料位宽断言，setup_tests PASS。
+- 本机仅 flock 下 AST/100列/无Tab/git diff --check 及新测试每类12样本，通过；纯 Python 无适用的 Verilog lint。
 
-## 逐位结果
+## 独立精度测试与先验验收界
 
-- FP32：200000 组三元随机输入，600000 次 ADD/MUL/FMA；1350 组定向输入；20000 组 DP3/DP4；独立 Fraction 参考零差异。
-- 定向含次正规、溢出、抵消、中点和零符号；M-8 staged 抵消为 `0`，单 FMA 为 `0xa8800000`（−2^-46）。
-- SFU：原始 M5/M6 与 gpu2_sfu 单测参考共 448380 个请求，全部逐位一致，无删样本、无 clamp。
-- 保留 RCP/RSQ/EXP 各 20000、LOG 20254 的原始流及全部复合/顶点调用；额外补回 M6 原汇总跳过的 12405 对 underflow、49620 请求。
-- M6 pow：narrow 20000 normal；broad 7595 normal / 12405 underflow，分别保留；这里只判断参考间逐位相等，不宣称整体表达式 1e-5 界。
-- 输出分类：EXP 非零指数 129898、次正规/零 43670；LOG 非零指数（含 Inf）171838、零 1470；RCP 47168、RSQ 54336 为非零指数。
-- 顶点：14 变体×128，种子 20261127；1792 组输入及物理寄存器版本、额外 loop 共 3585 次比较，与 M-8 staged 零差异。
-- 原程序实际覆盖 LOAD_ATTR/LOAD_CONST/STORE_VERTEX/END、MOV/ADD/MUL/FMA/MIN/MAX/SELECT、DP3/DP4、RCP/RSQ/LOG2/EXP2。
-- M5 的 CMP 和双源 SSA MOV 仅在自检适配器降为普通 ADD/SELECT/MOV，不增加正式 ISA；loop/相对常量、mask/modifier 另与手算期望比较。
-- setup：39 三角形、两分母、7918 边界/helper 探针、624 源属性记录、780 整数恒等式，全部零差异。
-- 相邻 tile 的源 (S,gx,gy,e) 相同；signed60 重定位、逐行/逐 lane 增量等于直接整数求值；补测反向顶点排序也零差异。
-- N48 中点/进位、FP32 属性转换、D16/D24/RGBA8 输出量化与独立 Fraction/手算期望一致。
-- 覆盖：189375 个独立展开边函数探针零差异；随机矩形两种对角剖分的 40794 像素均恰好覆盖一次，含退化、细长图元。
+- `setup_precision_tests`：FP32 位模式直接转 Fraction，Q4 原顶点的精确有向面积给出重心权重，精确值为三原属性加权和；参考不调用 setup 算术或 M5/M6 系数。
+- 随机种子20261129，每类3000三角形；Q4坐标 x∈[0,20480)、y∈[0,11520)，|A|≥4096；属性为 FP32(±uniform(.5,1)×2^randrange(-20,8))，零/常数替换规则同原 study。
+- 每个三角形测重心附近像素及其 x+64 像素（先 relocate），共24000随机探针；按重心权重非负区分内/外，误差除以 M=max|原FP32属性|。
+- 以下界先由舍入规则推导，再逐输入比较；表中界是公式在该输入集的最大值，绝非测得误差的倍数或统一放宽阈值。
+- N48及属性对齐误差取 u=2^-46：N48绝对误差≤u|输入|，对齐误差≤Mu；带3保护位加法误差≤2u(|a|+|b|)。
+- 倒数：中点64项FP32种子归一残差 r0<1/127；Q31内/外舍入令 r_next≤r²+2^-29（y<1.01）。
+- 两轮后 r2≤((1/127²+2^-29)²+2^-29)；加面积Q31规格化相对误差≤2^-32及交叉项，总相对误差 ρ<2^-27。
+- 令 Lx=16(|dy1|+|dy2|)/|A|，Ly=16(|dx1|+|dx2|)/|A|；全宽分子相减后仅一次N48，故梯度误差 Ex=MLx(4ρ+16u)、Ey=MLy(4ρ+16u) 为保守上界。
+- h 为源锚点中心至顶点0的像素距离绝对值，p 为待测像素至锚点的整数距离绝对值；Gx=2MLx+Ex，Gy=2MLy+Ey，C=M+hxGx+hyGy。
+- 两局部乘积、局部加法和最终加法的N48/对齐误差合并：E0=Mu+hxEx+hyEy+16uC；公共指数量化每字段误差≤P=u·max(C+E0,Gx,Gy)，含进位后重新量化。
+- 整数重定位/像素累加无舍入，最终验收界 B=(E0+pxEx+pyEy+(1+px+py)P)/M；使用精确 Fraction 逐输入断言 error/M≤B。
+- 全零另断言记录 `(0,0,0,0)`；常数另断言 gx=gy=0 且每点值精确等于原FP32常数，不使用相对误差界替代这些判据。
 
-## 待定候选（仅 study；不替规格定稿）
+| 类别（每类3000） | 旧最大误差 内/外 | 新最大误差 内/外 | 先验界最大值 内/外 |
+|---|---|---|---|
+| 无0 | 3.46614e-9 / 2.45580e-7 | 3.46614e-9 / 2.45580e-7 | 2.57488e-4 / 2.05829e-3 |
+| 一个0 | 0.949826 / 25.2315 | 2.68622e-9 / 6.48527e-8 | 1.05253e-4 / 1.11394e-4 |
+| 两个0 | 0.898417 / 963.233 | 2.35164e-9 / 3.67194e-7 | 3.23054e-5 / 9.44036e-4 |
+| 常数 | 0 / 0 | 0 / 0 | 精确相等 |
 
-- 命令：`python3 -B -m tools.gpu.study.g2_geometry_options > options.json`；种子 20261129；JSON 包含全部特殊值表及最坏输入。
-- clip 12000 条跨面边：完整分子/分母后一次商 RNE / 分别 FP32 乘减及分母 RNE / 单边 FMA 分子；与反向遍历比较。
-- 三候选相对精确商的最大绝对误差为 31.8499552 / 90.2186757 / 89.3898655；最大非零相对误差 5.88567e-8 / 4.35426e-6 / 8.20028e-6。
-- 与精确商一次 RNE 差异为 0 / 4560 / 4185；反向逐位差异 0 / 0 / 2498；因此不推荐非对称 FMA 分子。
-- 最大绝对误差输入 (a,b,da,db)：wide `(4636757c,4e4bee20,c59764ad,405d1962)`；staged `(ce438a7e,c4fd3340,c7586d5b,4a970bd6)`；FMA `(4e4a005a,4b5e02a0,bc04d280,448bac48)`。
-- 成本：wide 为 2 完整积+2 完整差+1 RNE 除法；staged 为 2 MUL+2 ADD+除法；FMA 为 1 MUL+1 FMA+1 ADD+除法。
-- 推荐保留对称完整中间量再商 RNE；wide 的指数对齐宽度和除法资源须另评估，本次无硬件面积结论。
-- 投影 13548 组（12000 随机+1548 中点/邻点）：SFU RCP 后分别 MUL/ADD、先 ADD 再 FMA、折叠视口 FMA。
-- 三候选最大 Q4 前绝对误差 0.00318045 / 0.00247401 / 0.00234175；Q4 差异 48 / 46 / 45，最坏均 1 个 Q4 单位；精确中点自身差异均 0。
-- 最坏输入 (X,W,VPx,VPw)：`(48a857fb,48d2887f,706,1805)` / `(411557c3,41288fa3,856,1813)` / `(3fba4a47,3ff99ef7,799,1966)`。
-- 以上 Q4 按半数远离零候选比较；精确值的 RNE/远离零量化在 260 例不同。Y 对 −Y 使用同一表达式。
-- 不含共享 RCP 的成本：2 MUL+2 ADD / 1 MUL+1 ADD+1 FMA / 1 MUL+1 FMA；推荐折叠 FMA，scale/bias 每视口预计算。
-- MIN/MAX：qNaN/sNaN/±0/±1 全交叉 36 对×2 操作；NaN 传播 / 优先数字 / 有序比较取第二源三候选，成对差异 32 / 42 / 26。
-- SELECT：比较有序 >=0、仅符号位、NaN 传播三候选；−0 分别选 true/false/true，正 NaN 分别 false/true/NaN；完整输出在 JSON。
-- 推荐 MIN/MAX 优先数字且 min(−0,+0)=−0/max=+0，SELECT 有序 >=0；成本为比较+分类+选择，尚未定稿。
-- 规格需明确：“交点分子与分母各在哪些位置舍入，商是否正确 RNE，以及中间位宽”；“投影 SFU/MUL/FMA 次序及 Q4 中点规则”。
-- 规格需明确：“MIN/MAX/SELECT 的 qNaN payload、sNaN quieting、零符号与条件比较规则”；目前只对 IEEE 初值报告，特殊值最终契约不记 PASS。
+- 零值顶点0/1/2计数：一个0为981/990/1029；两个0为1988/1993/2019，均覆盖三个位置；源S/gx/gy signed48、e signed10、重定位S及像素累加 signed60 全通过。
+- 定向三角形(160,160)/(1600,320)/(320,1760)，像素(40,40)及(104,40)：属性(0,.25,1)的旧/新最大归一误差0.256882/8.13228e-11，(0,.5,.5)为1.22978/2.17823e-10。
+- 同三角形全0物理误差旧/新均0，但旧记录指数−47不符全零记录规则；FP32(1.2345×2^-32)、FP32(1.2345×2^-60)常数旧误差2.41412e-6、1，新误差均0。
+- 旧模型新测试退出1（12008项失败），修复后全通过；只改§2.6第3、5条零值指数选择，plus原处理未改，study脚本已删除。
+
+## 保留的逐位验收与原研究结果
+
+- 原M5/M6/M8自检和语料全部保留：setup 39三角形×两分母、624源记录、7918探针、780整数恒等式与旧结果零差异；无受影响旧用例，无需替换期望值。
+- 以前的零差异没有覆盖含0的FP32输入；整数属性语料不能证明小数平面的独立精度。反向排序、整数重定位/行/lane增量、N48中点/进位和输出量化仍通过。
+- FP32独立Fraction：200000组随机、600000次ADD/MUL/FMA、1350定向、20000组DP，零差异；含次正规/溢出/中点/零符号，staged抵消0而FMA为−2^-46。
+- SFU原M5/M6/unit共448380请求逐位一致，含12405对underflow补回的49620请求；broad pow 7595 normal/12405 underflow保留，不以clamp隐藏误差。
+- SFU输出分类：EXP非零/次正规零129898/43670，LOG非零含Inf/零171838/1470，RCP47168、RSQ54336；不宣称复合pow整体1e-5界。
+- 顶点14×128，种子20261127，共3585比较，与M8 staged零差异；CMP/SSA MOV仅自检降为ADD/SELECT/MOV，loop/相对常量/mask/modifier另手算。
+- 光栅189375展开边函数探针零差异；两种矩形对角剖分40794像素恰覆盖一次；含退化、细长。以上本次完整自检均PASS。
+- 原G-M02a候选研究（基线1ea7cd6，seed20261129，未重跑）：clip12000，wide/staged/FMA最大绝对误差31.8499552/90.2186757/89.3898655，最大相对误差5.88567e-8/4.35426e-6/8.20028e-6。
+- clip与精确商一次RNE差异0/4560/4185，反向差异0/0/2498；成本2积2差1除/2MUL2ADD1除/1MUL1FMA1ADD1除；推荐对称完整中间量，未定稿。
+- 投影13548组，SFU后分步/先ADD再FMA/折叠FMA：最大Q4前绝对误差.00318045/.00247401/.00234175，Q4差异48/46/45，最多1单位，中点差异0；RNE/远离零有260差异。
+- 投影不含RCP成本2MUL2ADD/1MUL1ADD1FMA/1MUL1FMA，推荐折叠FMA；MIN/MAX三候选成对差异32/42/26，推荐优先数字及有序SELECT>=0，均仍study候选。
 
 ## 复现与未做
 
-- 从仓库根目录运行上述两个命令；VM 独立目录 `~/gm02a-task-e6c69d4e961d`；本机原始日志/JSON 在 `build/gm02a/`，不提交。
-- 最终增量复核命令：`python3 -B -c 'from tools.gpu.model.v2.selftest_geometry import setup_tests; setup_tests()'`；vertex_tests 同法，仅复核新增排序/SSA 降低。
-- 不做 §2.6.9 T/e→UV、点线、64 位指令编码、静态排程/上下文定稿、命令/状态/顶点/bin/DDR 字节格式。
+- VM独立目录 `~/gm02b-task-f66e77e5` 已清理；原始日志及旧模型在本机 `build/gm02b/{before,after,widths}.log`、`setup_before.py`，不提交；旧脚本历史复现见调试记录§2。
+- 新测试：上述完整命令；增量 `python3 -B -c 'from tools.gpu.model.v2.selftest_geometry import setup_tests; setup_tests()'`；原候选 `python3 -B -m tools.gpu.study.g2_geometry_options`，历史JSON在build/gm02a。
+- 旧测试先 `git show dd68c62aa:tools/gpu/model/v2/setup.py > build/gm02b/setup_before.py`，再 `python3 -B -c "import importlib.util as i,sys; from tools.gpu.model.v2 import selftest_geometry as t; s=i.spec_from_file_location('tools.gpu.model.v2.before','build/gm02b/setup_before.py'); m=i.module_from_spec(s); sys.modules[s.name]=m; s.loader.exec_module(m); t.setup=m; t.setup_precision_tests()"`，预期失败。
+- 未做§2.6.9 T/e→UV、clip/投影/特殊值契约定稿、点线、64位指令编码、排程/上下文定稿、命令/状态/顶点/bin/DDR字节格式及硬件资源时序；候选不写入正式模型。
