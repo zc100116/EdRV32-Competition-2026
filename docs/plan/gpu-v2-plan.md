@@ -4,7 +4,7 @@
 |---|---|
 | 版本 / 日期 | v0.1 / 2026-11-27 |
 | 状态 | 草案；探针G-P01～P04已有PDS数据，G-P05并行度已由用户确认；G-M02a/G-M03a已派发；完整RTL尚未开始 |
-| 对应文档 | docs/spec/gpu-v2-spec.md、docs/testplan/gpu-v2-testplan.md v0.3 |
+| 对应文档 | docs/spec/gpu-v2-spec.md、docs/testplan/gpu-v2-testplan.md v0.4 |
 | 决策依据 | 用户批准进入规格阶段；GPU v2架构M-9最终推荐及M-8/M-6单元结论 |
 
 ## 1. 目标和完成标准
@@ -45,14 +45,14 @@
 
 | 编号 | 内容 | 执行者（角色/模型） | 依赖 | 验收标准 | 分支或任务卡初值 | 状态 |
 |---|---|---|---|---|---|---|
-| G-M01 | 冻结原生命令、状态包、全属性顶点/bin/目标格式与单元接口 | 协调者Claude，模型/驱动接口评审Codex Sol/medium | G-P05 | 逐字段编码可生成，64B一般q/双面完整性明确；索引表/段头流量更新；G2-02..06关闭到可实现版本 | task-gpu-v2-contracts | [~] 2026-11-29 协调者开始（docs/design/2026-11-29-gpu-v2-contracts.md）：用户已确认64 B主记录加按draw状态的32 B扩展（规格v0.3）；下一项是tile列表格式（G2-05），推荐直接存顶点地址，等用户确认 |
+| G-M01 | 冻结原生命令、状态包、全属性顶点/bin/目标格式与单元接口 | 协调者Claude，模型/驱动接口评审Codex Sol/medium | G-P05 | 逐字段编码可生成，一般q/双面完整性明确；列表流量更新；G2-02..06关闭到可实现版本 | task-gpu-v2-contracts | [~] 2026-11-29 协调者开始（docs/design/2026-11-29-gpu-v2-contracts.md）：用户已确认64 B主记录加按draw状态的32 B扩展（规格v0.3）；tile列表直接存顶点地址，顶点布局同时确定（规格v0.4）；尾块缓冲和cache组织仍待逐拍核对，下一项是命令、状态包和寄存器（G2-03） |
 | G-M02 | Python v2逐位模型：顶点/SFU/clip/source48与完整图元覆盖 | 模型Codex Sol/medium | G-M01 | VT04–11的逐位向量、M5/M6全部原语料与780恒等式；特殊值/负分母按定稿契约 | task-gpu-v2-model-geometry | [ ] |
 | G-M02a | G-M02中不依赖命令/顶点格式的部分：FP32、SFU、顶点指令执行、source48 setup/重定位、三角形覆盖；裁剪/投影/特殊值只比较候选 | 模型Codex Sol/medium | 规格已唯一确定的算法，不依赖G-M01 | selftest_geometry通过；M5/M6/M8语料零差异；docs/reports/2026-11-29-precision-gpu2-geometry.md | 共用gpu-dev，只改归属文件 | [~] task_e6c69d4e961d / ctx_12030af2b059（2026-11-29） |
 | G-M03 | Python v2逐位模型：cache语义、双纹理/env/fog/像素/目标/双槽 | 模型Codex Sol/medium | G-M02 | VT12–18定向期望、所有枚举/顺序、ReadPixels布局；模型自检通过 | task-gpu-v2-model-pixel | [ ] |
 | G-M03a | G-M03中不依赖目标记录格式的部分：纹理解码/寻址/过滤、像素测试/logic/mask、已确定的env；其余env/雾/blend/量化只比较候选 | 模型Codex Sol/medium | 规格已唯一确定的算法，不依赖G-M01、G-M02 | selftest_pixel通过；docs/reports/2026-11-29-precision-gpu2-pixel.md | 共用gpu-dev，只改归属文件 | [~] task_c5e3fd097433 / ctx_f39de4466ec5（2026-11-29） |
 | G-M04 | PC C模拟器升级v2，接统一格式/命令与API fixture回放 | 模拟器Codex Sol/medium | G-M03 | 同命令/DDR输入与Python最终目标/读回逐位一致；C11 -Wall -Wextra -Werror；旧入口不被误当v2 | task-gpu-v2-emu | [ ] |
 | G-M05 | Mesa ES1环境、piglit PG01–04与API/帧fixture、容差校准 | 验证Codex Sol/medium | G-M04 | 真ES1+软件renderer证据、源码目标实跑、M分类误差与边界报告；V2-01/02由协调者冻结 | task-gpu-v2-api-reference | [ ] |
-| G-M06 | v2事件/周期与DDR/cache trace模型，重算三档和1k/5k/10k预算 | 模型Codex Sol/medium | G-M04 | M9原点复现；v/f/λ实数、扩展记录/索引/段头/物化字节完整，lower/planning/serial分列；不得宣称已板测 | task-gpu-v2-cycle-model | [ ] |
+| G-M06 | v2事件/周期与DDR/cache trace模型，重算三档和1k/5k/10k预算 | 模型Codex Sol/medium | G-M04 | M9原点复现；v/f/λ实数、扩展记录/输入索引/列表状态项和未填满块/物化字节完整，lower/planning/serial分列；不得宣称已板测 | task-gpu-v2-cycle-model | [ ] |
 
 ### 3.3 按单元拆RTL Task
 
@@ -94,8 +94,8 @@ G-D04为可选功能待办，若用户决定本版关闭且不实施，协调者
 | G2-01 | FP32/SFU/setup切拍、实际频率、W256η及GPU带宽份额 | G-P05初定，G-W01最终 | 探针与整片PDS、共享DDR板测；协调者/用户 |
 | G2-02 | 最小限制、point/sprite范围、viewport、桌面兼容函数集合 | G-M01 | API状态清单/ES1要求/驱动支持范围；协调者/用户 |
 | G2-03 | 原生头/负载/状态、APB/错误/AXI身份 | G-M01；G-R11前冻结 | 模型与驱动接口逐字段评审；协调者 |
-| G2-04 | 完整64B布局与一般q/双面表示，禁止FP16 | G-M01并由G-M02实证；G-R05前冻结 | 全状态输出标量计数、逐位精度、DDR重新计费；协调者/用户 |
-| G2-05 | bin段头/源索引表/clear记录、打包burst | G-M01、G-M06 | 真实DDR字节和顺序trace；协调者 |
+| G2-04 | 64B主记录与双面32B扩展已定稿（v0.4），禁止FP16 | G-M02实证逐位精度；G-R05前冻结 | 全状态输出标量计数、逐位精度、DDR重新计费；协调者/用户 |
+| G2-05 | 列表格式已定稿（v0.4）；尾块缓冲bank和端口、顶点cache组织、真实流量 | G-M01、G-M06 | 真实DDR字节和顺序trace；协调者 |
 | G2-06 | 1024行指令/静态控制宽度、C14派生、灯循环 | G-P04/05、G-M01/02；G-R01前冻结 | 最坏状态可装入与发射/返回冲突、DRM端口；协调者 |
 | G2-07 | FP32特殊值、clip/透视舍入、SFU返回延迟 | G-P05、G-M02；G-R01/02/03/07前冻结 | 每节点位结果、M5/M6压力和PDS延迟；协调者/用户 |
 | G2-08 | setup bank字段/端口与tile侧setup/双槽调度 | G-P04/05、G-M06；G-R04/05/11前冻结 | 逐拍bank预约/真实DRM返回，不能只用理想DAG；协调者 |
@@ -112,7 +112,7 @@ G-D04为可选功能待办，若用户决定本版关闭且不实施，协调者
 
 | 风险/当前未决事实 | 应对工作与归属 |
 |---|---|
-| 64B仅证明十一属性的容量提案，一般q/双面可能需要更多字段；M9未做完整格式数值验证 | G-M01/02计数并冻结，G-M06重新计费；不得先用FP16填入 |
+| 顶点记录和列表格式已定稿，但还没有完整的数值验证和真实流量 | G-M02实证逐位精度，G-M06用真实trace重新计费；不得用FP16 |
 | Task旧1024×96与M8 C12行宽不同 | 已获协调者确认用64位指令+待定控制，规格v0.2为14上下文、176有效位/5DRM；G-M02验证压缩可能性 |
 | setup 29.878平均模型依赖80 bank真实地址/端口，M9改为每tile重建 | G-P03/04验证、G-M06按tile消费侧调度；G-R04报告均值/首包/尾部与实际气泡 |
 | 顶点5M/s不等于源三角形5M/s，cold mesh普通setup上限约3.089Mtri/s | G-M06/G-W01分开报告v/f/λ与pixel；不选未批准的专用setup替代四池方案 |
@@ -132,3 +132,4 @@ G-D04为可选功能待办，若用户决定本版关闭且不实施，协调者
 | 2026-11-29 | v0.1 | G-P05按探针实测延迟重算吞吐并形成评审记录；从G-M02/M03中拆出不依赖格式的G-M02a/G-M03a提前派发，G-M02/M03剩余部分和全部RTL的依赖不变 |
 | 2026-11-29 | v0.1 | 用户确认14上下文/10在途，规格和验证方案升级到v0.2；G-M01开始 |
 | 2026-11-29 | v0.1 | 顶点记录大小已确认，规格和验证方案升级到v0.3；tile列表格式待确认 |
+| 2026-11-29 | v0.1 | tile列表和顶点布局已确认，规格和验证方案升级到v0.4；开始整理G2-03 |

@@ -49,12 +49,18 @@ for attrs in (11, 16):
 
 selected = results['probe', 11, 10]
 d1 = vertex.schedule(vertex.compile_state(STATES['D1']), 4, 14)['cycles']
-for label, cv, cs, first in (('M-9', m9.CV, m9.CS, 199),
-                             ('probe 14/10', d1, selected['mean'], selected['first'])):
+# M-9 charges 8 B per tile reference. Inline bins store five 12 B entries per 64 B
+# block, written once and read once: 2*64/5 = 25.6 B per reference. State entries
+# and unfilled blocks are not included.
+for label, cv, cs, first, bin_bytes in (
+        ('M-9', m9.CV, m9.CS, 199, 8),
+        ('probe 14/10', d1, selected['mean'], selected['first'], 8),
+        ('probe 14/10 inline bins', d1, selected['mean'], selected['first'], 25.6)):
     m9.CV, m9.CS = cv, cs
     for v_per_t in (1, 3):
         w = dict(m9.work('tile', v_per_t), first=first)
-        print('frame', label, 'v', v_per_t, 'cs', cs, 'first', first,
+        w['bytes'] += (bin_bytes-8)*m9.F
+        print('frame', label, 'v', v_per_t, 'B/T', round(w['bytes'], 3), 'first', first,
               'limit', [round(m9.rates(w, f, 1.5), 3) for f in (150, 200)],
               {f: [round(m9.frame(w, t, f, 1.5)['planning_ms'], 3)
                    for t in (1000, 5000, 10000)] for f in (150, 200)})
