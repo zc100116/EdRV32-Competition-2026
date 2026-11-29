@@ -359,13 +359,13 @@ module edrv32_cpu2_commit #(
                 assign wb_rd_w[wb_slot] = rd_r;
                 assign wb_data_w[wb_slot] = data_r;
                 assign wb_tag_w[wb_slot] = tag_r;
-                always @(posedge clk_i or negedge rst_n_i) begin
+                (* keep = "true" *) always @(posedge clk_i or negedge rst_n_i) begin
                     if (!rst_n_i)
                         valid_r <= 1'b0;
                     else
                         valid_r <= valid_w;
                 end
-                always @(posedge clk_i) begin
+                (* keep = "true" *) always @(posedge clk_i) begin
                     if (valid_w) begin
                         rd_r <= rd_w;
                         data_r <= data_w;
@@ -377,13 +377,13 @@ module edrv32_cpu2_commit #(
                     (* keep = "true", syn_preserve = 1 *) reg [4:0] rd_copy_r;
                     assign wb_valid_copy_w[wb_slot] = valid_copy_r;
                     assign wb_rd_copy_w[wb_slot] = rd_copy_r;
-                    always @(posedge clk_i or negedge rst_n_i) begin
+                    (* keep = "true" *) always @(posedge clk_i or negedge rst_n_i) begin
                         if (!rst_n_i)
                             valid_copy_r <= 1'b0;
                         else
                             valid_copy_r <= valid_w;
                     end
-                    always @(posedge clk_i) begin
+                    (* keep = "true" *) always @(posedge clk_i) begin
                         if (valid_w)
                             rd_copy_r <= rd_w;
                     end
