@@ -1,0 +1,39 @@
+# GPU v2 G 时序收敛结构选择
+## 背景和问题
+卡118（DUT250d7952a+a9ca1e228）PDS前200条均跨batch描述字、post选择与cache异步读，最差17级/69.6MHz；要求整包全部端点收敛，不能仅修前200条。
+本轮必须保持完整D1中间256顶点≤37.9拍/顶点、14APM、≤28DRM、G本体≤28600LUT/25000FF；可选减面积项只列，未实施。
+PDS层次原文u_geom为28803LUT/23752FF；bin+clear_bbox+draw为28612LUT/23311FF，差额是包顶控制。以下按更严格的整个u_geom目标计，不隐藏包顶。
+## 约束
+外部接口与DDR字节格式、64项全相联FIFO、14context静态排程、4lane/2SFU保持；G2-05尾块初值为8×1024×36、32位word独立写，偏离需先ask。
+异步LUTRAM的地址路径必须穿过寄存器，普通逻辑≤7级、RAM出口≤2级；地址根≤8、叶≤16。现cache地址单网扇出1026。
+## 时序方案选择（未实施存储重排）
+| 方案 | 结构/资源（估计，非测量） | 周期和风险 |
+|---|---|---|
+| A：保留LUTRAM cache | 拆成64×16原生叶，读slot地址每叶6FF、64叶，另有区域根/字段选择/响应寄存；写地址在STORE入源阶段预先分发，metadata独立第7字段bank；clip同样分片 | cache读/应答需多级寄存；cache+clip新增地址/控制FF约1500–2000；先将SFU scratch数据捕获retime为5位地址（结构省854FF），再将field/result整组捕获移到三操作数选择之后（结构再省约288FF，保持原边沿），抵消地址复制；额外字段选择LUT须实测 |
+| B：尾块4×64位+同步cache（仅候选，须批准） | bin改4×512×72，两个32位word分别放72位的两个36位半字；尾块仍480有效行。腾出4DRM，cache以2×512×72保存512×128，合计DRM28→26；cache的1024个PDS LUTRAM LUT释放，同步输出提供读应答保持 | 96位item恰为一个完整64位字及一个半字。对半字的RMW读安排在既有S_CHECK沿，S_INSERT沿写，与metadata检查重叠，目标不增加append周期；flush两次32B读取和DDR格式不变。整个D1需RTL实测，不以容量/周期估计宣称达标 |
+B只使用既有ip_ram_gpu2_sdp72，无byte-enable新IP；半字读改写保留邻字，未使用尾字在flush时仍按原计数补零。
+同步cache方案避免对1024个物理LUTRAM地址负载增加大量fabric FF；可复用现有copy_data_r作为统一读回应答寄存，ready/owner由寄存状态驱动。
+## 可选减面积清单（只列不做；按估计LUT收益，再列FF收益）
+所有候选的节省均为估计上界/区间；PDS实测子单元仅作为输入，不把删子块数字当整包综合净值。周期只列局部结构变化，完整D1均需RTL实测。
+| 排序/模块 | 候选 | 估计LUT/FF节省 | 周期代价及审批 |
+|---|---|---|---|
+| 1 math/SFU | 两个SFU算术engine改一个 | 单个已测1454LUT/1117FF/2APM；加scale/control可能约1600LUT/1200FF，ROM不省 | 当前II4可能变II8，须重排预约/微码；改变既定2SFU结构，用户决定 |
+| 2 index | 64个只用row0的16×32 LUTRAM标签改64×32 FF | 释放实测1024LUTRAM LUT，增加2048FF，比较树不省 | 查询/插入边沿可保持；单独做会突破当前FF余量，不能自行实施 |
+| 3 front | 四个并行32bit属性选择器串成一个，复用buffer低128位逐word组装 | 约288–480LUT（3×32×3至5个LUT/位），新增约2个计数FF | 每vec4从1次选择变4微步，局部+3拍/向量，DDR RREADY可能延后 |
+| 4 math | G专用native输出固定ready，去掉十个16×32返回队列，保留通用probe版本 | PDS队列160LUTRAM LUT（代理80）及估计约100控制/选择LUT；新末级数据/valid162FF减旧指针/计数等129FF，约净增33FF | 可保持12/16边沿；必须重测credit/返回相位，不能改通用FP32背压契约 |
+| 5 SFU（FF收益） | 87级ID/op移位按II4相位压成约22级粗粒度历史，加固定相位tap选择 | 数据历史609FF→约154FF，最多约455FF；加tap mux/区域控制后净值较小，估计增加数十LUT | 目标不变II4/各响应延迟；必须逐tap验证，当前未做 |
+| 6 post（FF收益） | 删除只写内部metadata、未被消费的Z outcode两位 | 最多28FF及少量选择LUT，需检查flat/快照所有内部消费者 | 目标0新增拍；未实施，不能把未消费假设当已验证结果 |
+## 决策
+本轮先在原G2-05尾块结构内执行A，利用SFU必要的寄存读地址/操作数切分抵消FF；B及可选清单只交用户决定，不实施。
+### SFU返回标签切分提案（待授权，未实施）
+现有5bit返回ID从SFU队列异步读后，再查G的两份32×16 caller-tag RAM，形成两个串联异步RAM；RF/clip/post数据选择继而超过RAM出口2级。
+提议SFU回显完整15bit `{owner, tag14}`，内部32-entry分配ID仍5bit、II4及56/79/102/91拍不变，G外部4.1/4.4/4.5不变。
+将G的两份caller-tag RAM搬到SFU内：accept时捕获15bit tag/两份5bit分配ID及两份write-enable，下一沿写；每engine从已寄存complete_id前一stage预取tag并在原scale_tag捕获沿采样，无额外结果拍。
+SFU metadata去掉原5bit caller-tag，21→16bit；issue_meta20→15、complete_meta220→165bit，完整tag只走两级scale_tag和47bit返回队列，不随所有中间算术预约移位。
+返回队列同native实现预取下一项/寄存队首，三个16bit区域读写地址独立FF；第三区域15bit tag用现有word16代替word5。需要修改已有tech meta/queue包装和旧SFU probe的端口适配，超出当前明确授权文件清单，故先ask。
+估算：两份原tag RAM迁移不增加容量，metadata每份省3个代理LUTRAM，队列每份增加5个代理LUTRAM，净约+4代理LUTRAM；约−63FF的tag/metadata重排抵消94个队首FF及地址/区域选择FF后，净约+80–150FF，实际以Yosys/PDS为准。
+替代是保留SFU的5bit回显，在G的第二次tag查找之后再加结果拍；这改变静态返回排程/后续依赖边沿，且RAM地址仍需提前寄存，因此推荐完整tag随队列返回。
+## 影响
+选择B会偏离G2-05尾块bank初值，修改bin/fields、内部读应答与文件列表/IP实例清单；不改变4.1/4.4/4.5端口或记录/列表分配顺序。
+## 状态
+A实施中；尾块bank结构未改，B待用户决定。现有post控制改动在工作区，逐字节回归通过，完整时序仍未通过；测量见同日geometry时序RTL报告。
