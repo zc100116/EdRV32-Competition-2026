@@ -18,7 +18,7 @@ module edrv32_gpu2_tile_cache_data #(
     output wire [7:0] read_valid_o,
     output wire [255:0] read_data_o,
 
-    // Refill owns both ports; no lookup is issued on a refill write edge.
+    // Refill owns both ports; its address mux is shared across all ways.
     input wire fill_valid_i,
     input wire [9:0] fill_set_i,
     input wire [1:0] fill_way_i,
@@ -123,13 +123,13 @@ module edrv32_gpu2_tile_cache_data #(
                         .clk_i(clk_i),
                         .a_en_i(fill_w || a_read_w),
                         .a_write_i(fill_w),
-                        .a_addr_i(fill_w ? {fill_set_i[7:0], fill_beat_i, 1'b0} :
+                        .a_addr_i(fill_valid_i ? {fill_set_i[7:0], fill_beat_i, 1'b0} :
                             {a_set_w[7:0], a_word_w}),
                         .a_data_i(fill_a_w),
                         .a_data_o(a_data_w[INDEX]),
                         .b_en_i(fill_w || b_read_w),
                         .b_write_i(fill_w),
-                        .b_addr_i(fill_w ? {fill_set_i[7:0], fill_beat_i, 1'b1} :
+                        .b_addr_i(fill_valid_i ? {fill_set_i[7:0], fill_beat_i, 1'b1} :
                             {b_set_w[7:0], b_word_w}),
                         .b_data_i(fill_b_w),
                         .b_data_o(b_data_w[INDEX])
