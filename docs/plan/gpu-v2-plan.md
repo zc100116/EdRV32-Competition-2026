@@ -3,7 +3,7 @@
 | 项 | 内容 |
 |---|---|
 | 版本 / 日期 | v0.1 / 2026-11-27 |
-| 状态 | 草案；所有实施Task尚未开始 |
+| 状态 | 草案；探针G-P01～P04已有PDS数据，G-P05等用户确认并行度；G-M02a/G-M03a已派发；完整RTL尚未开始 |
 | 对应文档 | docs/spec/gpu-v2-spec.md、docs/testplan/gpu-v2-testplan.md v0.1 |
 | 决策依据 | 用户批准进入规格阶段；GPU v2架构M-9最终推荐及M-8/M-6单元结论 |
 
@@ -13,7 +13,7 @@
 
 完成必须满足：规格行为定稿、配套验证方案smoke/full/perf通过；D1无背压150MHz顶点≥5M/s和11属性setup≥5M次/s；1k/5k/10k实际帧时间、DDR/cache统计、资源和PDS/上板结果可复现。不得把5M顶点或setup次/s改称任意独立三角形5M/s。对未达到的目标必须如实记录，由协调者推动修订与用户确认。
 
-本方案中的任务状态全部为[ ]；它描述后续工作，不表示已经获准实现/合入。每行对应一个Orca Task或Windows任务卡；具体Task五项内容由协调者按该行展开，编码/共享接口必须先冻结再派并行实现。
+任务状态以第3节各行为准；列出任务不表示已经获准实现/合入。每行对应一个Orca Task或Windows任务卡；具体Task五项内容由协调者按该行展开，编码/共享接口必须先冻结再派并行实现。
 
 ## 2. 前置条件
 
@@ -39,7 +39,7 @@
 | G-P02 | 小表SFU、II4混合预约、setup独立RCP表读口探针 | RTL Codex Sol/medium；Windows用户+Codex Sol/medium | G-P00 | M5/M6原语料逐位、512混合无预约冲突；实测延迟/时序、1DRM映射与scratch端口/资源 | task-gpu-v2-probe-sfu；Windows子卡sfu | [~] 卡 112：137.8 MHz；GP-C2 已切拍 RCP/RSQ/LOG/EXP 56/79/102/91（II4）；卡 113：204.8 MHz；卡 114：214.5 MHz（WNS −0.118 @220，剩余违例都在共用标量 E8，见 GP-C4），待 G-P05 |
 | G-P03 | source48 setup规格化/49×33完整积/60位整数重定位探针 | RTL Codex Sol/medium；Windows用户+Codex Sol/medium | G-P00 | area1/近共线/抵消/64边界与Python一致；完整积低位保留；200/150MHz资源与时序 | task-gpu-v2-probe-setup-arith；Windows子卡setup | [~] 卡 112：114.5 MHz（N48 首拍 27 级）；GP-C2 已切拍 N48 4 拍；卡 113：249.8 MHz，220 MHz 约束满足 |
 | G-P04 | RF/常量/program与setup72×92 bank的DRM映射/读写捕获探针 | RTL Codex Sol/medium；Windows用户+Codex Sol/medium | G-P00 | 单写入点、真实IP延迟/同址语义、最坏并发读写和bank冲突trace；实测DRM/CLMS/FF；核实C12行宽初值 | task-gpu-v2-probe-banks；Windows子卡banks | [x] 卡 112：DRM 版 243.8 MHz/159 DRM，LUTRAM 版 259.9 MHz/15 DRM+3312 LR；同址旧值 ModelSim PASS；映射待 G2-08 |
-| G-P05 | 审核四探针、修订延迟/资源/频率及算法/端口定稿项 | 协调者Claude | G-P01..04 | 原始报告与commit齐全；G2-01/06/07/08写入已确认结论或明确剩余待定，不删除失败样本 | task-gpu-v2-probe-review | [ ] |
+| G-P05 | 审核四探针、修订延迟/资源/频率及算法/端口定稿项 | 协调者Claude | G-P01..04 | 原始报告与commit齐全；G2-01/06/07/08写入已确认结论或明确剩余待定，不删除失败样本 | task-gpu-v2-probe-review | [~] 评审记录 docs/design/2026-11-29-gpu-v2-probe-review.md，重算脚本 tools/gpu/study/p05_latency.py。按实测延迟，12上下文/9在途在150 MHz下为顶点4.986M、setup 4.644M次/s，均低于5M；推荐14上下文/10在途（5.000M/5.020M），等用户确认后改规格。GP-C4待PDS复测；G2-07/08未关闭 |
 
 ### 3.2 Python模型与PC模拟器升级
 
@@ -47,7 +47,9 @@
 |---|---|---|---|---|---|---|
 | G-M01 | 冻结原生命令、状态包、全属性顶点/bin/目标格式与单元接口 | 协调者Claude，模型/驱动接口评审Codex Sol/medium | G-P05 | 逐字段编码可生成，64B一般q/双面完整性明确；索引表/段头流量更新；G2-02..06关闭到可实现版本 | task-gpu-v2-contracts | [ ] |
 | G-M02 | Python v2逐位模型：顶点/SFU/clip/source48与完整图元覆盖 | 模型Codex Sol/medium | G-M01 | VT04–11的逐位向量、M5/M6全部原语料与780恒等式；特殊值/负分母按定稿契约 | task-gpu-v2-model-geometry | [ ] |
+| G-M02a | G-M02中不依赖命令/顶点格式的部分：FP32、SFU、顶点指令执行、source48 setup/重定位、三角形覆盖；裁剪/投影/特殊值只比较候选 | 模型Codex Sol/medium | 规格已唯一确定的算法，不依赖G-M01 | selftest_geometry通过；M5/M6/M8语料零差异；docs/reports/2026-11-29-precision-gpu2-geometry.md | 共用gpu-dev，只改归属文件 | [~] task_e6c69d4e961d / ctx_12030af2b059（2026-11-29） |
 | G-M03 | Python v2逐位模型：cache语义、双纹理/env/fog/像素/目标/双槽 | 模型Codex Sol/medium | G-M02 | VT12–18定向期望、所有枚举/顺序、ReadPixels布局；模型自检通过 | task-gpu-v2-model-pixel | [ ] |
+| G-M03a | G-M03中不依赖目标记录格式的部分：纹理解码/寻址/过滤、像素测试/logic/mask、已确定的env；其余env/雾/blend/量化只比较候选 | 模型Codex Sol/medium | 规格已唯一确定的算法，不依赖G-M01、G-M02 | selftest_pixel通过；docs/reports/2026-11-29-precision-gpu2-pixel.md | 共用gpu-dev，只改归属文件 | [~] task_c5e3fd097433 / ctx_f39de4466ec5（2026-11-29） |
 | G-M04 | PC C模拟器升级v2，接统一格式/命令与API fixture回放 | 模拟器Codex Sol/medium | G-M03 | 同命令/DDR输入与Python最终目标/读回逐位一致；C11 -Wall -Wextra -Werror；旧入口不被误当v2 | task-gpu-v2-emu | [ ] |
 | G-M05 | Mesa ES1环境、piglit PG01–04与API/帧fixture、容差校准 | 验证Codex Sol/medium | G-M04 | 真ES1+软件renderer证据、源码目标实跑、M分类误差与边界报告；V2-01/02由协调者冻结 | task-gpu-v2-api-reference | [ ] |
 | G-M06 | v2事件/周期与DDR/cache trace模型，重算三档和1k/5k/10k预算 | 模型Codex Sol/medium | G-M04 | M9原点复现；v/f/λ实数、扩展记录/索引/段头/物化字节完整，lower/planning/serial分列；不得宣称已板测 | task-gpu-v2-cycle-model | [ ] |
@@ -127,3 +129,4 @@ G-D04为可选功能待办，若用户决定本版关闭且不实施，协调者
 | 日期 | 版本 | 内容 |
 |---|---|---|
 | 2026-11-27 | v0.1 | 初稿；顺序为PDS四小探针→Python/PC模型→单元RTL与独立验证→驱动/兼容层→整片/上板；所有Task为[ ]；登记G2/V2定稿时机 |
+| 2026-11-29 | v0.1 | G-P05按探针实测延迟重算吞吐并形成评审记录；从G-M02/M03中拆出不依赖格式的G-M02a/G-M03a提前派发，G-M02/M03剩余部分和全部RTL的依赖不变 |
