@@ -1,4 +1,6 @@
-"""CPU v2 5.1/5.2 and BE6.3 / R2-P directed timing checks."""
+# File: test_model_load_hold.py; Spec: cpu-v2 5.1-5.4, backend 6.3/7.1; Clock: host.
+# Check local operand waits, independent lane progress and registered DIV completion.
+"""Directed checks of the confirmed M-CONF timing derivation."""
 from dataclasses import replace
 import unittest
 from unittest.mock import patch

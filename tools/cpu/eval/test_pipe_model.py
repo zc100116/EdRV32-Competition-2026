@@ -1002,7 +1002,8 @@ class Pipeline(unittest.TestCase):
         result = simulate(program, [0, 4, 32, 36], 4, 36, 'V3s', timeline=timeline,
                           **dict(S3, early_address=0))
         self.assertEqual(result['lcb_misses'], 1)
-        self.assertEqual(result['cycles'], 7 + IB_REFILL_EDGE)  # branch + five lost cycles + successor.
+        # Branch + five lost cycles + registered IB refill + successor.
+        self.assertEqual(result['cycles'], 7 + IB_REFILL_EDGE)
         resolved = next(e[0] for e in timeline if e[1:2] == ('resolve',) and e[2] == 4)
         applied = next(e[0] for e in timeline if e[1:2] == ('redirect',) and e[2] == 4)
         self.assertEqual(applied, resolved + 1)
@@ -1583,7 +1584,8 @@ class Pipeline(unittest.TestCase):
             program[0] = instruction(0, 'load', rd=10)
             program[4] = instruction(4, 'branch', sources=(10,), target=32)
             result = simulate(program, [0, 4, 32, 36], 4, 36, variant, e_penalty=2)
-            self.assertEqual(result['cycles'], 5 + IB_REFILL_EDGE)  # M recovery falls from four to three.
+            # M recovery falls from four to three; IB still registers the refill.
+            self.assertEqual(result['cycles'], 5 + IB_REFILL_EDGE)
             for latency in (1, 2):
                 stream = [instruction(0, 'mul', rd=10), instruction(4, sources=(10,))]
                 result = run(stream, variant, mul_latency=latency)

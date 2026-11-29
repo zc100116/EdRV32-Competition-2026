@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# File: pipe_model.py; Spec: cpu-spec 2.3, 4.1-4.4, 4.10-4.11, 7.1; Clock: host.
-# Replay Spike commits through a hit-only, cycle-stepped frontend and dual-issue backend.
-# Retain speculative fetch/F1 indices; train surviving E/M controls under C-E7 late execution.
+# File: pipe_model.py; Spec: cpu-v2 5.1-5.4, backend-microarch 6/7; Clock: host.
+# Replay Spike commits through a cycle-stepped frontend and ordered backend.
+# MemorySystem selects CPU v2 local waits; earlier evaluation variants share the frontend.
 """Cycle approximation, with HPM windows defined by retired start_time/stop_time PCs."""
 import argparse
 from bisect import bisect_left, bisect_right
