@@ -1,7 +1,5 @@
 """CPU v2 5.1/5.2 and BE6.3 / R2-P directed timing checks."""
-import json
-from pathlib import Path
-import sys
+from dataclasses import replace
 import unittest
 from unittest.mock import patch
 
@@ -87,6 +85,35 @@ class Directed(unittest.TestCase):
         self.assertIsNone(records[1].async_tick)
         port.edge(6)
         self.assertEqual(records[1].async_tick, 6)
+
+    def test_redirect_preserves_older_held_lane(self):
+        retired = []
+        original = CompletionWindow.edge
+
+        def edge(window, tick):
+            rows = original(window, tick)
+            retired.extend((tick, r) for r in rows)
+            return rows
+
+        prefix = [instruction(pc) for pc in range(0, 32, 4)]
+        body = [instruction(32, 'load', 1),
+                replace(instruction(36, rd=5, sources=(1,)), bits=0x00109293),
+                instruction(40, 'branch', target=48), instruction(48)]
+        timeline = []
+        with patch.object(CompletionWindow, 'edge', edge):
+            result = run(prefix + body, 'V3s', memory_system=MemorySystem(),
+                         issue_width=2, late_execute='alu_branch', late_pair=True,
+                         completion_addresses=[0] * 8 + [0x80000000, 0, 0, 0, 0],
+                         perfect_frontend=True, timeline=timeline)
+        old = next(r for _, r in retired if r.instruction.pc == 36)
+        branch = next(r for _, r in retired if r.instruction.pc == 40)
+        self.assertLess(branch.execution_tick, old.execution_tick)
+        self.assertLess([r.instruction.pc for _, r in retired].index(36),
+                        [r.instruction.pc for _, r in retired].index(40))
+        self.assertEqual(sum(r.instruction.pc == 36 for _, r in retired), 1)
+        self.assertGreater(result['load_hold_ex_cycles'], 0)
+        self.assertTrue(any(event == 'redirect' and row[0] == 40
+                            for _, event, *row in timeline))
 
     def fixture(self, body, addresses, early=False, width=1, warm=True, **options):
         memory = ObservedMemory()
