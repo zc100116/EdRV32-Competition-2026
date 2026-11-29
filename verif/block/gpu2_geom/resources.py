@@ -17,6 +17,7 @@ macros = {
     'edrv32_apm_gpu2_shift16': (1, 0, 0),
     'edrv32_apm_gpu2_geom_s18xs18': (1, 0, 0),
     'edrv32_ram_gpu2_sdp36': (0, 1, 0),
+    'edrv32_ram_gpu2_sdp72': (0, 1, 0),
     'edrv32_rom_gpu2_sfu': (0, 1, 0),
     'edrv32_ram_gpu2_sfu_scratch': (0, 1, 0),
     'edrv32_ram_gpu2_queue': (0, 0, 8),
@@ -41,10 +42,11 @@ for path in expand_files(ROOT / 'rtl/filelists/gpu2_geom.f'):
         sources.append(source)
 tops = sys.argv[1:] or [
     'edrv32_gpu2_geom_assemble', 'edrv32_gpu2_geom_index', 'edrv32_gpu2_geom_math',
-    'edrv32_gpu2_geom_q4', 'edrv32_gpu2_geom_intersect', 'edrv32_gpu2_geom_project',
+    'edrv32_gpu2_geom_q4', 'edrv32_gpu2_geom_intersect',
     'edrv32_gpu2_geom_vertex', 'edrv32_gpu2_geom_clip', 'edrv32_gpu2_geom_area',
     'edrv32_gpu2_geom_bin', 'edrv32_gpu2_geom_write', 'edrv32_gpu2_geom_bbox',
-    'edrv32_gpu2_geom_source', 'edrv32_gpu2_geom_fields', 'edrv32_gpu2_geom_pending',
+    'edrv32_gpu2_geom_source', 'edrv32_gpu2_geom_fields', 'edrv32_gpu2_geom_references',
+    'edrv32_gpu2_geom_front', 'edrv32_gpu2_geom_post',
     'edrv32_gpu2_geom_draw',
     'edrv32_gpu2_geom',
 ]

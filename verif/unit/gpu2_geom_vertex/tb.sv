@@ -18,6 +18,9 @@ module tb;
     wire done;
     wire [3:0] attr_context;
     wire [2:0] attr_index;
+    wire attr_request;
+    reg [127:0] attribute_read;
+    always @(posedge clk) if (attr_request) attribute_read <= attributes[{attr_context, attr_index}];
     wire store_valid;
     wire [3:0] store_context;
     wire [2:0] store_index;
@@ -72,9 +75,10 @@ module tb;
         .done_ready_i(1'b1),
         .attr_context_o(attr_context),
         .attr_index_o(attr_index),
-        .attr_request_o(),
+        .attr_request_o(attr_request),
+        .attr_hold_o(),
         .attr_valid_i(1'b1),
-        .attr_data_i(attributes[{attr_context, attr_index}]),
+        .attr_data_i(attribute_read),
         .store_valid_o(store_valid),
         .store_context_o(store_context),
         .store_index_o(store_index),
@@ -100,11 +104,19 @@ module tb;
         .req_a_i(req_a),
         .req_b_i(req_b),
         .req_c_i(req_c),
+        .req_owner_i(1'b0),
         .req_tag_i(req_tag),
         .resp_valid_o(resp_valid),
         .resp_data_o(resp_data),
         .resp_tag_o(resp_tag),
-        .phase_ready_o(phase_ready)
+        .phase_ready_o(phase_ready),
+        .vector_ready_o(),
+        .background_vec_valid_o(),
+        .background_vec_data_o(),
+        .background_vec_tag_o(),
+        .background_rcp_valid_o(),
+        .background_rcp_data_o(),
+        .background_rcp_tag_o()
     );
     always @(posedge clk) begin
         if (rst_n) global_cycles <= global_cycles + 1;

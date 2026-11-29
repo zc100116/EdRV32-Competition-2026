@@ -25,6 +25,7 @@ module edrv32_gpu2_geom_vertex (
     output wire [3:0] attr_context_o,
     output wire [2:0] attr_index_o,
     output wire attr_request_o,
+    output wire attr_hold_o,
     input wire attr_valid_i,
     input wire [127:0] attr_data_i,
     output wire store_valid_o,
@@ -83,7 +84,6 @@ module edrv32_gpu2_geom_vertex (
     // Synchronous RF outputs replace the former RF capture edge.
     reg source_valid_r;
     reg [4:0] source_op_r;
-    reg [127:0] read1_r;
     (* keep = "true", syn_preserve = 1 *) reg [7:0] source_attribute_r;
     wire [127:0] source1_rf_w;
     reg [13:0] source_tag_r;
@@ -136,7 +136,9 @@ module edrv32_gpu2_geom_vertex (
     assign done_valid_o = state_r == S_DONE;
     assign attr_context_o = context_r;
     assign attr_index_o = instruction_r[32:30];
-    assign attr_request_o = state_r == S_RUN && opcode_w == 5'd14 && wait_r == 0;
+    assign attr_request_o = state_r == S_RUN && opcode_w == 5'd14 && wait_r == 0
+        && (!source_valid_r || operand_space_w);
+    assign attr_hold_o = source_valid_r && source_attribute_r[0] && !source_advance_w;
     assign rf_addr0_w = {context_r, instruction_r[18:14]};
     assign rf_addr1_w = {context_r, instruction_r[34:30]};
     assign rf_addr2_w = {context_r, instruction_r[51:47]};
@@ -186,7 +188,7 @@ module edrv32_gpu2_geom_vertex (
         for (region = 0; region < 8; region = region + 1) begin : g_attribute
             // Select after swizzle/modifiers: the RF read path stays within two LUTs.
             assign source1_w[region*16 +: 16] = source_attribute_r[region]
-                ? read1_r[region*16 +: 16] : source1_rf_w[region*16 +: 16];
+                ? attr_data_i[region*16 +: 16] : source1_rf_w[region*16 +: 16];
         end
         for (bank = 0; bank < PROGRAM_BANKS; bank = bank + 1) begin : g_program
             edrv32_ram_gpu2_sdp36 u_program (
@@ -349,7 +351,6 @@ module edrv32_gpu2_geom_vertex (
             source_op_r <= opcode_w == 5'd14 || opcode_w == 5'd15 || opcode_w == 5'd18
                 ? 5'd1 : opcode_w;
             source_attribute_r <= {8{opcode_w == 5'd14}};
-            if (opcode_w == 5'd14) read1_r <= attr_data_i;
             source_tag_r <= {opcode_w == 5'd15, context_r, instruction_r[9:5],
                 (opcode_w == 5'd15 && instruction_r[9:5] >= 5'd5)
                 ? {3'b0, instruction_r[10]} : instruction_r[13:10]};

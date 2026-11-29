@@ -30,6 +30,7 @@ module tb;
     wire [127:0] proj_math_a;
     wire [127:0] proj_math_b;
     wire [127:0] proj_math_c;
+    wire [13:0] proj_math_tag;
     assign math_req_valid = mode == 0 ? direct_valid
         : mode == 1 ? clip_math_valid : proj_math_valid;
     assign math_req_op = mode == 0 ? direct_op : mode == 1 ? clip_math_op : proj_math_op;
@@ -45,11 +46,19 @@ module tb;
         .req_a_i(math_req_a),
         .req_b_i(math_req_b),
         .req_c_i(math_req_c),
-        .req_tag_i(14'h2abc),
+        .req_owner_i(1'b0),
+        .req_tag_i(mode == 2 ? proj_math_tag : 14'h2abc),
         .resp_valid_o(math_valid),
         .resp_data_o(math_data),
         .resp_tag_o(math_tag),
-        .phase_ready_o()
+        .phase_ready_o(),
+        .vector_ready_o(),
+        .background_vec_valid_o(),
+        .background_vec_data_o(),
+        .background_vec_tag_o(),
+        .background_rcp_valid_o(),
+        .background_rcp_data_o(),
+        .background_rcp_tag_o()
     );
     reg edge_valid = 0;
     wire edge_ready;
@@ -103,7 +112,7 @@ module tb;
     wire proj_last;
     wire signed [31:0] proj_x;
     wire signed [31:0] proj_y;
-    edrv32_gpu2_geom_project u_project (
+    projection_adapter u_project (
         .clk_i(clk),
         .rst_n_i(rst_n),
         .req_valid_i(proj_valid),
@@ -130,6 +139,8 @@ module tb;
         .math_a_o(proj_math_a),
         .math_b_o(proj_math_b),
         .math_c_o(proj_math_c),
+        .math_tag_o(proj_math_tag),
+        .math_tag_i(math_tag),
         .math_valid_i(math_valid && mode == 2),
         .math_data_i(math_data)
     );

@@ -13,9 +13,9 @@ Useful data occupy bits31:0 and bits35:32 are zero. RF rows0..447 contain
 execute after preceding DRAW completion, so constant writes never overlap RF
 writeback. There is no extra arbitration, collision bypass, or version store.
 
-The macro read edge replaces the previous asynchronous RF capture edge. LOAD_ATTR
-retains its existing 128-bit attribute capture and eight regional select flags
-on that same edge. Its identity-swizzled attribute selects after RF swizzle/sign
+The macro read edge replaces the previous asynchronous RF capture edge. LOAD_ATTR uses the synchronous stage RAM read edge and eight regional select
+flags on that same edge; attr_hold retains that RAM result while the operand
+stage cannot advance. Its identity-swizzled attribute selects after RF swizzle/sign
 modifiers, keeping the RAM data path within two LUTs before the operand edge. All RAM
 data and attribute data retain no reset. Behavioral and physical reads hold when
 disabled and agree on old-data read/write collision semantics.

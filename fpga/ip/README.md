@@ -215,3 +215,5 @@ GPU v2 setup/存储探针（G-P03/G-P04，220 MHz；APM 直接例化 GTP_APM_E2�
 | Geometry SFU32 composite | [创建说明](ip_lutram_gpu2_geom_sfu32.md) | 14×32×32 scratch，28个既有LUTRAM及同步读，替代14DRM |
 
 | GPU v2 tile setup APM pool | [结构说明](ip_apm_gpu2_tile_setup.md) | G2-08 A：每池6 APM，末级结果寄存并入scratch第6沿写入 |
+
+| Geometry stage128 composite | [创建说明](ip_ram_gpu2_geom_stage128.md) | 两个既有512×72 SDP，双份属性、三批描述符/图元与14投影context |

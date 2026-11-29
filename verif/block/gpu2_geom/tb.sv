@@ -84,9 +84,10 @@ module tb;
     reg expected_lookup_hit;
     reg [5:0] expected_lookup_slot;
     integer epoch [0:63];
+    integer completed_epoch [0:63];
     integer front_epoch [0:2];
     integer saved_epoch [0:1];
-    integer queue_epoch [0:13][0:2];
+    integer queue_epoch [0:2][0:31][0:2];
     integer lifetime_checks = 0;
     integer cycles = 0;
     integer early_seals = 0;
@@ -106,6 +107,15 @@ module tb;
     integer attribute_beats = 0;
     integer index_beats = 0;
     integer profile_writes = 0;
+    integer front_clocks [0:31];
+    integer frontend_active_cycles = 0;
+    integer backend_active_cycles = 0;
+    integer post_active_cycles = 0;
+    integer victim_wait_cycles = 0;
+    integer backend_math_issues = 0;
+    integer vertex_math_stalls = 0;
+    integer profile_committed = 0;
+    integer middle_start;
     string path;
     edrv32_gpu2_geom u_dut (
         .clk_i(clk),
@@ -144,9 +154,9 @@ module tb;
     always @(negedge clk) begin
         random_state = {random_state[30:0], random_state[31] ^ random_state[21]
                         ^ random_state[1] ^ random_state[0]};
-        arready = !read_pending && random_state[0];
-        awready = !write_pending && !b_pending && random_state[1];
-        wready = write_pending && !b_pending && random_state[2];
+        arready = !read_pending && (profile_action != 0 || random_state[0]);
+        awready = !write_pending && !b_pending && (profile_action != 0 || random_state[1]);
+        wready = write_pending && !b_pending && (profile_action != 0 || random_state[2]);
         rvalid = read_pending && read_delay == 0;
         rlast = read_left == 1;
         for (integer byte_index = 0; byte_index < 32; byte_index++)
@@ -156,35 +166,57 @@ module tb;
     always @(posedge clk) begin
         if (rst_n) begin
             cycles <= cycles + 1;
+            if ($test$plusargs("PROGRESS") && cycles % 10000 == 0) begin
+                $display("DBG clocks=%0d commands=%0d top=%0d G=%0d F=%0d vertices=%0d q=%0d live=%b sealed=%b complete=%b ptr=%0d/%0d/%0d V=%b B=%0d post=%b cursor=%0d pack=%0d/%0d stream=%0d/%0d writes=%0d",
+                         cycles, commands, u_dut.state_r, u_dut.u_draw.state_r,
+                         u_dut.u_draw.u_front.state_r, u_dut.u_draw.u_front.vertices_r,
+                         u_dut.u_draw.u_front.primitives_r, u_dut.u_draw.batch_live_w,
+                         u_dut.u_draw.batch_sealed_w, u_dut.u_draw.batch_complete_w,
+                         u_dut.u_draw.front_pointer_r, u_dut.u_draw.vertex_pointer_r,
+                         u_dut.u_draw.backend_pointer_r, u_dut.u_draw.vertex_running_r,
+                         u_dut.u_draw.backend_state_r, u_dut.u_draw.post_active_w,
+                         u_dut.u_draw.u_post.selected_context_w, u_dut.u_draw.u_post.pack_context_r,
+                         u_dut.u_draw.u_post.pack_state_r, u_dut.u_draw.u_post.stream_context_r,
+                         u_dut.u_draw.u_post.stream_state_r, writes);
+                $fflush();
+            end
             if (profile_action != 0) begin
-                state_clocks[u_dut.u_draw.state_r[5:0]]++;
-                batch_clocks[u_dut.u_draw.state_r[5:0]]++;
-                if (arvalid && arready && u_dut.u_draw.state_r == 7'd17) attribute_ar++;
-                if (rvalid && rready && u_dut.u_draw.state_r == 7'd18) attribute_beats++;
-                if (rvalid && rready && u_dut.u_draw.state_r == 7'd10) index_beats++;
+                state_clocks[u_dut.u_draw.backend_state_r]++;
+                front_clocks[u_dut.u_draw.u_front.state_r]++;
+                if (u_dut.u_draw.u_front.state_r != 0 && u_dut.u_draw.u_front.state_r != 1
+                    && u_dut.u_draw.u_front.state_r != 24) frontend_active_cycles++;
+                if (u_dut.u_draw.backend_running_r) backend_active_cycles++;
+                if (u_dut.u_draw.post_active_w) post_active_cycles++;
+                if (u_dut.u_draw.u_front.state_r == 8
+                    && (u_dut.u_draw.u_front.victim_batches_w != 0
+                        || u_dut.u_draw.u_front.partial_victim_w)) victim_wait_cycles++;
+                if (u_dut.u_draw.math_request_valid_w && u_dut.u_draw.math_ready_w
+                    && u_dut.u_draw.math_owner_w) backend_math_issues++;
+                if (u_dut.u_draw.vertex_math_valid_w && !u_dut.u_draw.vertex_math_ready_w)
+                    vertex_math_stalls++;
+                if (arvalid && arready && u_dut.u_draw.u_front.state_r == 18) attribute_ar++;
+                if (rvalid && rready && u_dut.u_draw.u_front.state_r == 19) attribute_beats++;
+                if (rvalid && rready && u_dut.u_draw.u_front.state_r == 5) index_beats++;
                 if (wvalid && wready) profile_writes++;
-                if (u_dut.u_draw.state_r == 7'd61) begin
-                    if (profile_action == 4 && profile_batch == 7) begin
-                        $write("BATCH action=%0d number=%0d vertices=%0d states=", profile_action,
-                               profile_batch, u_dut.u_draw.batch_count_r);
-                        for (integer state_index = 0; state_index < 63; state_index++)
-                            $write(" %0d:%0d", state_index, batch_clocks[state_index]);
-                        $write("\n");
-                    end
-                    profile_batch++;
-                    for (integer state_index = 0; state_index < 63; state_index++)
-                        batch_clocks[state_index] = 0;
+                if (u_dut.u_draw.post_committed_w && !u_dut.u_draw.post_source_clip_w) begin
+                    profile_committed++;
+                    if (profile_action == 4 && profile_committed == 64) middle_start = cycles;
+                    if (profile_action == 4 && profile_committed == 320)
+                        $display("D1 full middle256 clocks=%0d clocks_per_vertex=%f",
+                                 cycles - middle_start, $itor(cycles - middle_start) / 256.0);
                 end
             end
-            if (!stop && u_dut.u_draw.state_r == 7'd55) begin
-                if (u_dut.u_draw.batch_count_r != 0) batches <= batches + 1;
-                if (u_dut.u_draw.batch_count_r < 14 && u_dut.u_draw.resume_r != 7'd62)
-                    early_seals <= early_seals + 1;
+            if (!stop && u_dut.u_draw.front_seal_w) begin
+                if (u_dut.u_draw.front_seal_vertices_w != 0) batches <= batches + 1;
+                if (u_dut.u_draw.front_early_seal_w) early_seals <= early_seals + 1;
             end
-            if (u_dut.u_draw.front_saved_r != 0 && !u_dut.u_draw.u_clip.host_w
-                && u_dut.u_draw.u_clip.write_enable_w
+            if (!u_dut.u_draw.u_clip.host_w && u_dut.u_draw.u_clip.write_enable_w
                 && u_dut.u_draw.u_clip.write_addr_w[7:3] >= 5'd30)
                 $fatal(1, "clipping overwrites a protected partial primitive snapshot");
+            if (int'(u_dut.u_draw.u_math.vertex_vec_w) + int'(u_dut.u_draw.u_math.vertex_dp_w)
+                + int'(u_dut.u_draw.u_math.vertex_short_w) + int'(u_dut.u_draw.u_math.vertex_sfu0_w)
+                + int'(u_dut.u_draw.u_math.vertex_sfu1_w) > 1)
+                $fatal(1, "vertex static schedule has coincident RF completions");
             // Slot publication and the following FRAME_BEGIN may share this edge.
             if (slot_valid && generation_remaining != 0)
                 $fatal(1, "slot ready with expected bytes remaining: %0d", generation_remaining);
@@ -210,57 +242,68 @@ module tb;
                 generation++;
                 generation_active = 1;
             end
-            if (u_dut.u_draw.draw_start_w)
-                for (integer entry_index = 0; entry_index < 64; entry_index++) epoch[entry_index] = 0;
-            if (u_dut.u_draw.area_valid_w && u_dut.u_draw.state_r == 7'd45) begin
+            if (u_dut.u_draw.front_start_w)
+                for (integer entry_index = 0; entry_index < 64; entry_index++) begin
+                    epoch[entry_index] = 0;
+                    completed_epoch[entry_index] = 0;
+                end
+            if (u_dut.u_draw.area_valid_w && u_dut.u_draw.backend_state_r == 6'd45) begin
                 area_scan = $fscanf(area_stream, "%h\n", expected_area);
                 if (area_scan != 1 || u_dut.u_draw.area_value_w !== expected_area)
                     $fatal(1, "area%0d expected=%h actual=%h", area_count,
                            expected_area, u_dut.u_draw.area_value_w);
                 area_count <= area_count + 1;
             end
-            if (u_dut.u_draw.index_result_valid_w && u_dut.u_draw.state_r == 7'd12) begin
+            if (u_dut.u_draw.u_front.index_valid_w && u_dut.u_draw.u_front.state_r == 5'd7) begin
                 cache_lookups <= cache_lookups + 1;
-                if (u_dut.u_draw.index_hit_w) cache_hits <= cache_hits + 1;
+                if (u_dut.u_draw.u_front.index_hit_w) cache_hits <= cache_hits + 1;
                 lookup_scan = $fscanf(lookup_stream, "%h %h %h\n", expected_lookup_index,
                                       expected_lookup_hit, expected_lookup_slot);
-                if (lookup_scan != 3 || expected_lookup_index !== u_dut.u_draw.input_index_r
-                    || expected_lookup_hit !== u_dut.u_draw.index_hit_w
-                    || (expected_lookup_hit && expected_lookup_slot !== u_dut.u_draw.index_slot_w)
-                    || (!expected_lookup_hit
-                        && expected_lookup_slot !== u_dut.u_draw.index_insert_slot_w))
+                if (lookup_scan != 3 || expected_lookup_index !== u_dut.u_draw.u_front.input_index_r
+                    || expected_lookup_hit !== u_dut.u_draw.u_front.index_hit_w
+                    || expected_lookup_slot !== (u_dut.u_draw.u_front.index_hit_w
+                        ? u_dut.u_draw.u_front.index_slot_w : u_dut.u_draw.u_front.insert_slot_w))
                     $fatal(1, "FIFO lookup%0d expected index%0d hit%b slot%0d, actual index%0d hit%b slot%0d",
                            cache_lookups, expected_lookup_index, expected_lookup_hit, expected_lookup_slot,
-                           u_dut.u_draw.input_index_r, u_dut.u_draw.index_hit_w,
-                           u_dut.u_draw.index_hit_w ? u_dut.u_draw.index_slot_w
-                           : u_dut.u_draw.index_insert_slot_w);
-                if (u_dut.u_draw.index_hit_w)
-                    front_epoch[u_dut.u_draw.vertex_r] = epoch[u_dut.u_draw.index_slot_w];
+                           u_dut.u_draw.u_front.input_index_r, u_dut.u_draw.u_front.index_hit_w,
+                           u_dut.u_draw.u_front.index_hit_w ? u_dut.u_draw.u_front.index_slot_w
+                           : u_dut.u_draw.u_front.insert_slot_w);
+                if (u_dut.u_draw.u_front.index_hit_w)
+                    front_epoch[u_dut.u_draw.u_front.vertex_r] = epoch[u_dut.u_draw.u_front.index_slot_w];
             end
-            if (!stop && u_dut.u_draw.state_r == 7'd53) begin
-                // No queued reference may be overwritten. Current partial operands can be saved.
-                if (u_dut.u_draw.queue_victim_w || u_dut.u_draw.partial_victim_w)
+            if (!stop && u_dut.u_draw.u_front.state_r == 5'd11) begin
+                if (u_dut.u_draw.u_front.victim_batches_w != 0 || u_dut.u_draw.u_front.partial_victim_w)
                     $fatal(1, "FIFO insert overwrites a live unsaved primitive reference");
-                epoch[u_dut.u_draw.front_miss_slot_r]++;
-                front_epoch[u_dut.u_draw.vertex_r] = epoch[u_dut.u_draw.front_miss_slot_r];
+                epoch[u_dut.u_draw.u_front.miss_slot_r]++;
+                front_epoch[u_dut.u_draw.u_front.vertex_r] = epoch[u_dut.u_draw.u_front.miss_slot_r];
             end
-            if (!stop && u_dut.u_draw.state_r == 7'd56 && u_dut.u_draw.field_r == 0)
-                saved_epoch[u_dut.u_draw.save_vertex_r[0]] =
-                    epoch[u_dut.u_draw.slot_r[u_dut.u_draw.save_vertex_r]];
-            if (!stop && u_dut.u_draw.state_r == 7'd54) begin
+            if (u_dut.u_draw.front_save_read_valid_w && u_dut.u_draw.front_save_read_ready_w
+                && u_dut.u_draw.front_save_field_w == 0) begin
+                if (epoch[u_dut.u_draw.front_save_slot_w]
+                    != completed_epoch[u_dut.u_draw.front_save_slot_w])
+                    $fatal(1, "snapshot before vertex output/record metadata completion");
+                saved_epoch[u_dut.u_draw.front_save_vertex_w] = epoch[u_dut.u_draw.front_save_slot_w];
+            end
+            if (!stop && u_dut.u_draw.u_front.state_r == 5'd13
+                && u_dut.u_draw.u_front.stage_write_fire_w) begin
                 for (integer vertex_index = 0; vertex_index < 3; vertex_index++)
-                    queue_epoch[u_dut.u_draw.queue_count_r[3:0]][vertex_index] = front_epoch[vertex_index];
+                    queue_epoch[u_dut.u_draw.u_front.batch_r]
+                        [u_dut.u_draw.u_front.primitives_r[4:0]][vertex_index] = front_epoch[vertex_index];
             end
-            if (!stop && u_dut.u_draw.state_r == 7'd34 && u_dut.u_draw.field_r == 0) begin
-                if (!u_dut.u_draw.emit_saved_r[u_dut.u_draw.emit_vertex_r]) begin
-                    if (epoch[u_dut.u_draw.primitive_slot_w]
-                        != queue_epoch[u_dut.u_draw.queue_read_r][u_dut.u_draw.emit_vertex_r])
+            if (!stop && u_dut.u_draw.backend_state_r == 6'd3 && u_dut.u_draw.backend_read_w) begin
+                if (!u_dut.u_draw.primitive_saved_w) begin
+                    if (epoch[u_dut.u_draw.primitive_slot_w] != queue_epoch[u_dut.u_draw.backend_pointer_r]
+                        [u_dut.u_draw.primitive_r[4:0]][u_dut.u_draw.emit_vertex_r])
                         $fatal(1, "cache generation changed before primitive consumption");
                 end else if (saved_epoch[u_dut.u_draw.emit_vertex_r[0]]
-                    != queue_epoch[u_dut.u_draw.queue_read_r][u_dut.u_draw.emit_vertex_r])
+                    != queue_epoch[u_dut.u_draw.backend_pointer_r]
+                        [u_dut.u_draw.primitive_r[4:0]][u_dut.u_draw.emit_vertex_r])
                     $fatal(1, "partial primitive snapshot has the wrong generation");
                 lifetime_checks <= lifetime_checks + 1;
             end
+            if (u_dut.u_draw.post_committed_w && !u_dut.u_draw.post_source_clip_w)
+                completed_epoch[u_dut.u_draw.post_metadata_slot_w] =
+                    epoch[u_dut.u_draw.post_metadata_slot_w];
             input_misses <= input_misses + {28'b0, perf[19:16]};
             transformed <= transformed + {28'b0, perf[3:0]};
             triangles <= triangles + {28'b0, perf[7:4]};
@@ -279,7 +322,7 @@ module tb;
             if (rvalid && rready) begin
                 read_address <= read_address + 32;
                 read_left <= read_left - 1;
-                read_delay <= random_state[1] ? 2 : 0;
+                read_delay <= profile_action != 0 ? 0 : random_state[1] ? 2 : 0;
                 if (rlast) read_pending <= 0;
             end
             if (awvalid && awready) begin
@@ -309,7 +352,7 @@ module tb;
                 if (wlast) begin
                     write_pending <= 0;
                     b_pending <= 1;
-                    b_delay <= 9;
+                    b_delay <= profile_action != 0 ? 0 : 9;
                 end
             end
             if (b_delay != 0) b_delay <= b_delay - 1;
@@ -353,6 +396,15 @@ module tb;
                     state_clocks[state_index] = 0;
                     batch_clocks[state_index] = 0;
                 end
+                for (integer state_index = 0; state_index < 32; state_index++)
+                    front_clocks[state_index] = 0;
+                frontend_active_cycles = 0;
+                backend_active_cycles = 0;
+                post_active_cycles = 0;
+                victim_wait_cycles = 0;
+                backend_math_issues = 0;
+                vertex_math_stalls = 0;
+                profile_committed = 0;
                 profile_batch = 0;
                 attribute_ar = 0;
                 attribute_beats = 0;
@@ -373,10 +425,17 @@ module tb;
                          vertex_cycles - measure_vertex_cycles, early_seals - measure_seals,
                          batches - measure_batches, cache_lookups - measure_lookups,
                          cache_hits - measure_hits);
-                $write("PROFILE action=%0d attribute_ar=%0d attribute_beats=%0d index_beats=%0d write_beats=%0d states=",
+                $display("STAGES action=%0d front=%0d vertex=%0d backend=%0d post=%0d victim_wait=%0d bg_issues=%0d vertex_math_stalls=%0d",
+                         action, frontend_active_cycles, vertex_cycles - measure_vertex_cycles,
+                         backend_active_cycles, post_active_cycles, victim_wait_cycles,
+                         backend_math_issues, vertex_math_stalls);
+                $write("PROFILE action=%0d attribute_ar=%0d attribute_beats=%0d index_beats=%0d write_beats=%0d Bstates=",
                        action, attribute_ar, attribute_beats, index_beats, profile_writes);
                 for (integer state_index = 0; state_index < 63; state_index++)
                     $write(" %0d:%0d", state_index, state_clocks[state_index]);
+                $write(" Fstates=");
+                for (integer state_index = 0; state_index < 32; state_index++)
+                    $write(" %0d:%0d", state_index, front_clocks[state_index]);
                 $write("\n");
                 profile_action = 0;
             end

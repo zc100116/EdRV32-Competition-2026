@@ -150,7 +150,7 @@ def draw(kind, count, indices=None, action=1):
     else:
         ddr.write(next_index, struct.pack('<' + 'H' * len(indices), *indices))
         command(0x21, next_index, kind, count=len(indices), action=action)
-        next_index += 0x400
+        next_index += ((max(0x400, len(indices) * 2) + 1023) // 1024) * 1024
     ddr.record = True
     g.draw(frame, kind, indices, model_program, constants)
     ddr.record = False
@@ -222,7 +222,7 @@ end(0)
 # Abort after DRAW's first accepted input read, before any record has been produced.
 begin(1)
 command(0x20, p3=4, count=3, action=2)
-lookups.append((0, 0, 0))
+lookups.extend((index, 0, index) for index in range(3))
 begin(1)
 state([(.1, .2, 0, 1)])
 draw(0, 1)
@@ -305,6 +305,28 @@ state(points)
 draw(4, 0, indices, action=6)
 end(1)
 
+# Non-16B array strides, missing components, current values and vectors crossing 32B.
+begin(0)
+points = state([(-.4, -.4, 0, 1), (.4, -.4, 0, 1), (-.4, .4, 0, 1)],
+               components=(4, 3, 1, 4, 4, 2))
+packet = list(frame.state.packet)
+for attr, (stride, offset, components) in enumerate(zip(
+        (20, 12, 28, 36, 0, 8), (28, 20, 12, 28, 8, 24), (4, 3, 1, 4, 4, 2))):
+    original_base = packet[attr * 2]
+    packet[attr * 2] = next_data + offset
+    packet[attr * 2 + 1] = stride | (components - 1) << 8
+    for index in range(len(points) if stride else 1):
+        ddr.write(next_data + offset + index * stride,
+                  ddr.read(original_base + index * 16, components * 4))
+    next_data += 0x1000
+ddr.write(next_state - 128, struct.pack('<32I', *packet))
+frame.state = g.State(tuple(packet), frame.state.pixel_address)
+draw(4, 3)
+next_index += 2
+draw(4, 0, [2, 0, 1])
+next_index -= 2
+end(0)
+
 # Input pages include only command payloads; model writes are overwritten by the scoreboard.
 with (OUT / 'input.hex').open('w') as stream:
     for page, data in sorted(ddr.pages.items()):
@@ -330,4 +352,5 @@ subprocess.run([sys.executable, '-B', 'tools/gpu2/gen_sfu_rom.py'], cwd=ROOT, ch
 subprocess.run(['verilator', '--binary', '--timing', '--timescale', '1ns/1ps', '-j', '1',
                 '--top-module', 'tb', '--Mdir', str(OUT / 'obj'), '-o', 'sim',
                 *expand_files(ROOT / 'verif/block/gpu2_geom/files.f')], cwd=ROOT, check=True)
-subprocess.run([str(OUT / 'obj/sim'), '+DATA=' + str(OUT)], cwd=ROOT, check=True)
+subprocess.run([str(OUT / 'obj/sim'), '+DATA=' + str(OUT)]
+               + (['+PROGRESS'] if '--progress' in sys.argv else []), cwd=ROOT, check=True)

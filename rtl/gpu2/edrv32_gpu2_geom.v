@@ -111,6 +111,13 @@ module edrv32_gpu2_geom (
     wire draw_wlast_w;
     wire draw_bready_w;
     wire draw_write_active_w;
+    // Four local owner roots feed at most five sixteen-bit data selector leaves.
+    (* keep = "true", syn_preserve = 1 *) reg [7:0] write_owner_r;
+    (* keep = "true", syn_preserve = 1 *) reg [18:0] write_draw_leaf_r;
+    reg write_bin_leaf_r;
+    wire [7:0] write_owner_next_w;
+    wire write_draw_w;
+    wire write_bin_w;
     wire bin_begin_ready_w;
     wire bin_append_ready_w;
     wire bin_seal_ready_w;
@@ -144,14 +151,51 @@ module edrv32_gpu2_geom (
     assign grd_araddr_o = state_r == S_DRAW ? draw_araddr_w : {address_r[31:5], 5'b0};
     assign grd_arlen_o = state_r == S_DRAW ? draw_arlen_w : opcode_w == 8'h01 ? 4'd3 : 4'd0;
     assign grd_rready_o = state_r == S_DRAW ? draw_rready_w : 1'b1;
-    assign gwr_awvalid_o = draw_write_active_w ? draw_awvalid_w : bin_awvalid_w;
-    assign gwr_awaddr_o = draw_write_active_w ? draw_awaddr_w : bin_awaddr_w;
-    assign gwr_awlen_o = draw_write_active_w ? draw_awlen_w : bin_awlen_w;
-    assign gwr_wvalid_o = draw_write_active_w ? draw_wvalid_w : bin_wvalid_w;
-    assign gwr_wdata_o = draw_write_active_w ? draw_wdata_w : bin_wdata_w;
-    assign gwr_wstrb_o = draw_write_active_w ? draw_wstrb_w : bin_wstrb_w;
-    assign gwr_wlast_o = draw_write_active_w ? draw_wlast_w : bin_wlast_w;
-    assign gwr_bready_o = draw_write_active_w ? draw_bready_w : bin_bready_w;
+    assign write_draw_w = write_draw_leaf_r[18];
+    assign write_bin_w = write_bin_leaf_r;
+    assign gwr_awvalid_o = (write_draw_w && draw_awvalid_w) || (write_bin_w && bin_awvalid_w);
+    genvar write_region;
+    generate
+        for (write_region = 0; write_region < 16; write_region = write_region + 1) begin : g_wdata
+            assign gwr_wdata_o[write_region*16 +: 16] = write_draw_leaf_r[write_region]
+                ? draw_wdata_w[write_region*16 +: 16] : bin_wdata_w[write_region*16 +: 16];
+        end
+        for (write_region = 16; write_region < 18; write_region = write_region + 1) begin : g_awaddr
+            assign gwr_awaddr_o[(write_region-16)*16 +: 16] = write_draw_leaf_r[write_region]
+                ? draw_awaddr_w[(write_region-16)*16 +: 16]
+                : bin_awaddr_w[(write_region-16)*16 +: 16];
+        end
+    endgenerate
+    assign gwr_awlen_o = write_draw_w ? draw_awlen_w : bin_awlen_w;
+    assign gwr_wvalid_o = (write_draw_w && draw_wvalid_w) || (write_bin_w && bin_wvalid_w);
+    assign gwr_wstrb_o = write_draw_w ? draw_wstrb_w : bin_wstrb_w;
+    assign gwr_wlast_o = write_draw_w ? draw_wlast_w : bin_wlast_w;
+    assign gwr_bready_o = (write_draw_w && draw_bready_w) || (write_bin_w && bin_bready_w);
+    genvar owner_region;
+    generate
+        for (owner_region = 0; owner_region < 4; owner_region = owner_region + 1) begin : g_owner
+            wire [1:0] owner_w;
+            assign owner_w = write_owner_r[owner_region*2 +: 2];
+            assign write_owner_next_w[owner_region*2 +: 2] = gpu_stop_i && !write_pending_r
+                ? 2'd0 : owner_w == 0
+                    ? (draw_awvalid_w && draw_write_active_w ? 2'd1
+                        : bin_awvalid_w ? 2'd2 : 2'd0)
+                    : gwr_bvalid_i && gwr_bready_o ? 2'd0 : owner_w;
+        end
+    endgenerate
+    integer owner_leaf;
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin
+            write_owner_r <= 8'b0;
+            write_draw_leaf_r <= 19'b0;
+            write_bin_leaf_r <= 1'b0;
+        end else begin
+            write_owner_r <= write_owner_next_w;
+            for (owner_leaf = 0; owner_leaf < 19; owner_leaf = owner_leaf + 1)
+                write_draw_leaf_r[owner_leaf] <= write_owner_next_w[(owner_leaf/5)*2 +: 2] == 1;
+            write_bin_leaf_r <= write_owner_next_w[7:6] == 2;
+        end
+    end
     edrv32_gpu2_geom_draw u_draw (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
@@ -197,15 +241,15 @@ module edrv32_gpu2_geom (
         .grd_rresp_i(grd_rresp_i),
         .grd_rlast_i(grd_rlast_i),
         .gwr_awvalid_o(draw_awvalid_w),
-        .gwr_awready_i(gwr_awready_i && draw_write_active_w),
+        .gwr_awready_i(gwr_awready_i && write_draw_w),
         .gwr_awaddr_o(draw_awaddr_w),
         .gwr_awlen_o(draw_awlen_w),
         .gwr_wvalid_o(draw_wvalid_w),
-        .gwr_wready_i(gwr_wready_i && draw_write_active_w),
+        .gwr_wready_i(gwr_wready_i && write_draw_w),
         .gwr_wdata_o(draw_wdata_w),
         .gwr_wstrb_o(draw_wstrb_w),
         .gwr_wlast_o(draw_wlast_w),
-        .gwr_bvalid_i(gwr_bvalid_i && draw_write_active_w),
+        .gwr_bvalid_i(gwr_bvalid_i && write_draw_w),
         .gwr_bready_o(draw_bready_w),
         .gwr_bresp_i(gwr_bresp_i),
         .write_active_o(draw_write_active_w),
@@ -230,15 +274,15 @@ module edrv32_gpu2_geom (
         .seal_ready_o(bin_seal_ready_w),
         .done_o(bin_done_w),
         .gwr_awvalid_o(bin_awvalid_w),
-        .gwr_awready_i(gwr_awready_i && !draw_write_active_w),
+        .gwr_awready_i(gwr_awready_i && write_bin_w),
         .gwr_awaddr_o(bin_awaddr_w),
         .gwr_awlen_o(bin_awlen_w),
         .gwr_wvalid_o(bin_wvalid_w),
-        .gwr_wready_i(gwr_wready_i && !draw_write_active_w),
+        .gwr_wready_i(gwr_wready_i && write_bin_w),
         .gwr_wdata_o(bin_wdata_w),
         .gwr_wstrb_o(bin_wstrb_w),
         .gwr_wlast_o(bin_wlast_w),
-        .gwr_bvalid_i(gwr_bvalid_i && !draw_write_active_w),
+        .gwr_bvalid_i(gwr_bvalid_i && write_bin_w),
         .gwr_bready_o(bin_bready_w),
         .gwr_bresp_i(gwr_bresp_i),
         .gpu_stop_i(gpu_stop_i),
