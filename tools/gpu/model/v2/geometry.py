@@ -1,11 +1,11 @@
 """geometry.py — GPU v2 §2.2–2.5 geometry/frame model; no clock domain.
-G2-06 model interface before instruction encoding: vertex outputs are position,
+Instruction-object program storage: vertex outputs are position,
 color, back_color, tex0, tex1, fog (x), clip (x); input keys are position,
 normal, color, tex0, tex1, point_size. Missing optional outputs mean disabled.
 """
 import struct
 from collections import OrderedDict
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from . import fp32 as f, vertex
 from .sfu import sfu
 from .binner import Binner, entry
@@ -257,12 +257,9 @@ def draw(frame, primitive, indices, program, constants):
     if state.extended:
         frame.vertex_address = (frame.vertex_address + 127) // 128 * 128
         frame.clip_address = (frame.clip_address + 127) // 128 * 128
-    # Entry rows count expanded instructions. Clear inline bodies after expansion
-    # so execute's flatten pass does not expand those LOOP objects a second time.
-    code = [replace(ins, body=()) for ins in vertex.flatten(program)][state.flags & 1023:]
-    used = {ins.key for ins in code[:next((i + 1 for i, ins in enumerate(code)
-                                         if ins.op == 'END'), len(code))]
-            if ins.op == 'LOAD_ATTR'}
+    code = program[state.flags & 1023:]
+    code = code[:next((i + 1 for i, ins in enumerate(code) if ins.op == 'END'), len(code))]
+    used = {ins.key for ins in code if ins.op == 'LOAD_ATTR'}
 
     def fetch(index):
         if index in frame.cache:

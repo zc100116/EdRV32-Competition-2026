@@ -79,8 +79,8 @@ def fixture(positions, flags=0, size=(128, 128), viewport=None, optional=False):
                  'tex1': vec(5, 6, 8, 7), 'fog': vec(.25, 0, 0, 0)}
     for key in (('back_color',) if flags & (1 << 10) else ()) + (
             ('tex0', 'tex1', 'fog') if optional else ()):
-        program += [v.Instruction('LOAD_CONST', key, key=key),
-                    v.Instruction('STORE_VERTEX', args=(v.Source(key),), key=key)]
+        program += [v.Instruction('STORE_VERTEX', args=(v.Source(key, constant=True),),
+                                  key=key)]
     if flags & (1 << 12):
         program += [v.Instruction('STORE_VERTEX', args=(v.Source('p', 'xxxx'),), key='clip')]
     program.append(v.Instruction('END'))
@@ -137,8 +137,8 @@ def record_tests():
     # A following extended draw must skip the 64-byte gap and transfer only 96 B.
     state[12] = 1 << 10
     update(frame, state)
-    program = program[:-1] + [v.Instruction('LOAD_CONST', 'b', key='back_color'),
-                             v.Instruction('STORE_VERTEX', args=(v.Source('b'),),
+    program = program[:-1] + [v.Instruction('STORE_VERTEX',
+                                           args=(v.Source('back_color', constant=True),),
                                            key='back_color'), v.Instruction('END')]
     frame.ddr.write(VERTEX + 224, bytes([0xa5] * 32))
     g.draw(frame, 0, [0], program, constants)
@@ -181,12 +181,12 @@ def record_tests():
     g.draw(frame, 0, [2], program, {})
     equal('fetch', frame.ddr.reads,
           [(INPUT + 0x3000 + k * 64 + 40, 4 * (k % 4 + 1)) for k in range(6)])
-    # Entry row and inline LOOP objects retain vertex.execute's instruction API.
+    # Entry rows count the flat LOOP/body/ENDLOOP instruction sequence.
     frame, program, constants, state = fixture([vec(0, 0, 0, 1)])
-    body = (v.Instruction('ADD', 'p', (v.Source('p'), v.Source('c'))),)
     code = [v.Instruction('LOAD_ATTR', 'unused', key='normal'), program[0],
-            v.Instruction('LOAD_CONST', 'c', key='delta'),
-            v.Instruction('LOOP', count=2, body=body), program[1], v.Instruction('END')]
+            v.Instruction('LOOP', count=2),
+            v.Instruction('ADD', 'p', (v.Source('p'), v.Source('delta', constant=True))),
+            v.Instruction('ENDLOOP'), program[1], v.Instruction('END')]
     state[12] = 1
     update(frame, state)
     g.draw(frame, 0, [0], code, {'delta': vec(.25, 0, 0, 0)})
@@ -344,8 +344,8 @@ def clipping_tests():
     g.draw(frame, 1, [0, 1], program, constants)
     state[12] = 1 << 10
     update(frame, state)
-    program = program[:-1] + [v.Instruction('LOAD_CONST', 'b', key='back_color'),
-                             v.Instruction('STORE_VERTEX', args=(v.Source('b'),),
+    program = program[:-1] + [v.Instruction('STORE_VERTEX',
+                                           args=(v.Source('back_color', constant=True),),
                                            key='back_color'), v.Instruction('END')]
     frame.ddr.writes.clear()
     g.draw(frame, 1, [0, 1], program, constants)

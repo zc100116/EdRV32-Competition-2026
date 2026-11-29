@@ -130,25 +130,37 @@ def vertex_tests():
         v.execute = compare
         # M5 CMP is a study pseudo-op, absent from the ISA. In these fixtures its
         # RHS is zero: lower to ADD(-a,+0), SELECT(-1,+1) to test a>0 exactly.
-        code = [vertex.Instruction('LOAD_CONST', '__one', key='__one'),
-                vertex.Instruction('LOAD_CONST', '__minus_one', key='__minus_one'),
-                vertex.Instruction('LOAD_CONST', '__zero', key='__zero')]
+        code = []
+        constant_sources = {}
+
+        def source(s):
+            return vertex.Source(constant_sources.get(s.reg, s.reg), s.swizzle,
+                                 s.negate, s.absolute, s.reg in constant_sources)
+
         for ins in v.expanded(program):
             counts[ins.op] += 1
+            if ins.op == 'LOAD_CONST':
+                constant_sources[ins.dst] = ins.key
+                continue
+            args = tuple(source(s) for s in ins.args)
+            constant_sources.pop(ins.dst, None)
             if ins.op == 'CMP':
                 a, b = ins.args
                 negative = vertex.Source(a.reg, a.swizzle, not a.negate, a.absolute)
                 code.append(vertex.Instruction('ADD', '__condition',
-                            (negative, vertex.Source('__zero')), mask=ins.mask))
+                            (negative, vertex.Source('__zero', constant=True)), mask=ins.mask))
                 code.append(vertex.Instruction('SELECT', ins.dst,
-                            (vertex.Source('__condition'), vertex.Source('__minus_one'),
-                             vertex.Source('__one')), mask=ins.mask))
+                            (vertex.Source('__condition'),
+                             vertex.Source('__minus_one', constant=True),
+                             vertex.Source('__one', constant=True)), mask=ins.mask))
             elif ins.op == 'MOV' and len(ins.args) == 2:
                 # Study-only SSA MOV(old,new) lowers to two ordinary masked MOVs.
-                code.append(vertex.Instruction('MOV', ins.dst, (ins.args[0],)))
-                code.append(vertex.Instruction('MOV', ins.dst, (ins.args[1],), ins.mask))
+                code.append(vertex.Instruction('MOV', ins.dst, (args[0],)))
+                code.append(vertex.Instruction('MOV', ins.dst, (args[1],), ins.mask))
             else:
-                code.append(vertex.Instruction(ins.op, ins.dst, ins.args, ins.mask, ins.key))
+                if ins.op == 'ADD' and args[0].constant:
+                    args = args[::-1]
+                code.append(vertex.Instruction(ins.op, ins.dst, args, ins.mask, ins.key))
         words = {k: list(map(f.bits, vals)) for k, vals in inputs.items()}
         constants = dict(words, __one=[0x3f800000] * 4,
                          __minus_one=[0xbf800000] * 4, __zero=[0] * 4)
@@ -170,7 +182,7 @@ def vertex_tests():
     code = [I('LOAD_ATTR', 'a', key='a'), I('LOAD_ATTR', 'b', key='b'),
             I('DP4', 'd', (S('a'), S('b')), mask='x'),
             I('STORE_VERTEX', args=(S('d'),), key='dot', mask='x'),
-            I('LOOP', count=3), I('LOAD_CONST_REL', 'c', base=10, stride=2, field=1),
+            I('LOOP', count=3), I('LOAD_CONST_REL', 'c', base=11, stride=2),
             I('ADD', 'a', (S('a'), S('c')), mask='xy'), I('ENDLOOP'),
             I('MOV', 'a', (S('a', 'wzyx', True, True),), mask='zw'),
             I('STORE_VERTEX', args=(S('a'),), key='a'), I('END')]
