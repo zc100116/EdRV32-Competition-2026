@@ -98,18 +98,6 @@ module edrv32_cpu2_top #(
     wire [SID-1:0] snapshot_mem_sid_w;
     wire ib_head0_group_last_w;
     wire ib_head1_group_last_w;
-    wire ib_head0_predict_token_w;
-    wire [9-1:0] ib_head0_predict_index0_w;
-    wire [9-1:0] ib_head0_predict_index1_w;
-    wire [9-1:0] ib_head0_predict_index2_w;
-    wire [9-1:0] ib_head0_predict_index3_w;
-    wire [12-1:0] ib_head0_predict_base_index_w;
-    wire ib_head1_predict_token_w;
-    wire [9-1:0] ib_head1_predict_index0_w;
-    wire [9-1:0] ib_head1_predict_index1_w;
-    wire [9-1:0] ib_head1_predict_index2_w;
-    wire [9-1:0] ib_head1_predict_index3_w;
-    wire [12-1:0] ib_head1_predict_base_index_w;
     wire rst_frontend_n_w;
     wire frontend_flush_w;
     wire redirect_valid_w;
@@ -170,28 +158,6 @@ module edrv32_cpu2_top #(
     wire ic_resp_bank0_error_w;
     wire [2-1:0] ic_resp_bank1_way_hit_w;
     wire ic_resp_bank1_error_w;
-    wire predict_read0_valid_w;
-    wire [T-1:0] predict_read0_tag_w;
-    wire [9-1:0] predict_read0_index0_w;
-    wire [9-1:0] predict_read0_index1_w;
-    wire [9-1:0] predict_read0_index2_w;
-    wire [9-1:0] predict_read0_index3_w;
-    wire [10-1:0] predict_read0_tag0_w;
-    wire [10-1:0] predict_read0_tag1_w;
-    wire [10-1:0] predict_read0_tag2_w;
-    wire [10-1:0] predict_read0_tag3_w;
-    wire [12-1:0] predict_read0_base_index_w;
-    wire predict_read1_valid_w;
-    wire [T-1:0] predict_read1_tag_w;
-    wire [9-1:0] predict_read1_index0_w;
-    wire [9-1:0] predict_read1_index1_w;
-    wire [9-1:0] predict_read1_index2_w;
-    wire [9-1:0] predict_read1_index3_w;
-    wire [10-1:0] predict_read1_tag0_w;
-    wire [10-1:0] predict_read1_tag1_w;
-    wire [10-1:0] predict_read1_tag2_w;
-    wire [10-1:0] predict_read1_tag3_w;
-    wire [12-1:0] predict_read1_base_index_w;
     wire ex_predict_train_valid_w;
     wire [T-1:0] ex_predict_train_tag_w;
     wire [32-1:0] ex_predict_train_pc_w;
@@ -790,14 +756,6 @@ module edrv32_cpu2_top #(
     assign trace_source3_tag_w = source3_tag_w;
     assign trace_source3_domain_w = source3_domain_w;
 
-    assign predict_read0_tag0_w = 10'd0;
-    assign predict_read0_tag1_w = 10'd0;
-    assign predict_read0_tag2_w = 10'd0;
-    assign predict_read0_tag3_w = 10'd0;
-    assign predict_read1_tag0_w = 10'd0;
-    assign predict_read1_tag1_w = 10'd0;
-    assign predict_read1_tag2_w = 10'd0;
-    assign predict_read1_tag3_w = 10'd0;
     edrv32_reset_copy u_reset_frontend (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
@@ -830,18 +788,6 @@ module edrv32_cpu2_top #(
         .snapshot_mem_sid_i(snapshot_mem_sid_w),
         .ib_head0_group_last_o(ib_head0_group_last_w),
         .ib_head1_group_last_o(ib_head1_group_last_w),
-        .ib_head0_predict_token_o(ib_head0_predict_token_w),
-        .ib_head0_predict_index0_o(ib_head0_predict_index0_w),
-        .ib_head0_predict_index1_o(ib_head0_predict_index1_w),
-        .ib_head0_predict_index2_o(ib_head0_predict_index2_w),
-        .ib_head0_predict_index3_o(ib_head0_predict_index3_w),
-        .ib_head0_predict_base_index_o(ib_head0_predict_base_index_w),
-        .ib_head1_predict_token_o(ib_head1_predict_token_w),
-        .ib_head1_predict_index0_o(ib_head1_predict_index0_w),
-        .ib_head1_predict_index1_o(ib_head1_predict_index1_w),
-        .ib_head1_predict_index2_o(ib_head1_predict_index2_w),
-        .ib_head1_predict_index3_o(ib_head1_predict_index3_w),
-        .ib_head1_predict_base_index_o(ib_head1_predict_base_index_w),
         .clk_i(clk_i),
         .rst_n_i(rst_frontend_n_w),
         .frontend_flush_i(frontend_flush_w),
@@ -903,28 +849,6 @@ module edrv32_cpu2_top #(
         .ic_resp_bank0_error_i(ic_resp_bank0_error_w),
         .ic_resp_bank1_way_hit_i(ic_resp_bank1_way_hit_w),
         .ic_resp_bank1_error_i(ic_resp_bank1_error_w),
-        .predict_read0_valid_i(predict_read0_valid_w),
-        .predict_read0_tag_i(predict_read0_tag_w),
-        .predict_read0_index0_i(predict_read0_index0_w),
-        .predict_read0_index1_i(predict_read0_index1_w),
-        .predict_read0_index2_i(predict_read0_index2_w),
-        .predict_read0_index3_i(predict_read0_index3_w),
-        .predict_read0_tag0_i(predict_read0_tag0_w),
-        .predict_read0_tag1_i(predict_read0_tag1_w),
-        .predict_read0_tag2_i(predict_read0_tag2_w),
-        .predict_read0_tag3_i(predict_read0_tag3_w),
-        .predict_read0_base_index_i(predict_read0_base_index_w),
-        .predict_read1_valid_i(predict_read1_valid_w),
-        .predict_read1_tag_i(predict_read1_tag_w),
-        .predict_read1_index0_i(predict_read1_index0_w),
-        .predict_read1_index1_i(predict_read1_index1_w),
-        .predict_read1_index2_i(predict_read1_index2_w),
-        .predict_read1_index3_i(predict_read1_index3_w),
-        .predict_read1_tag0_i(predict_read1_tag0_w),
-        .predict_read1_tag1_i(predict_read1_tag1_w),
-        .predict_read1_tag2_i(predict_read1_tag2_w),
-        .predict_read1_tag3_i(predict_read1_tag3_w),
-        .predict_read1_base_index_i(predict_read1_base_index_w),
         .ex_predict_train_valid_i(ex_predict_train_valid_w),
         .ex_predict_train_tag_i(ex_predict_train_tag_w),
         .ex_predict_train_pc_i(ex_predict_train_pc_w),
@@ -997,19 +921,6 @@ module edrv32_cpu2_top #(
         .ib_head0_predict_target_i(ib_head0_predict_target_w),
         .ib_head0_sid_i(ib_head0_sid_w),
         .ib_head0_group_last_i(ib_head0_group_last_w),
-        .ib_head0_predict_token_i(ib_head0_predict_token_w),
-        .ib_head0_predict_index0_i(ib_head0_predict_index0_w),
-        .ib_head0_predict_index1_i(ib_head0_predict_index1_w),
-        .ib_head0_predict_index2_i(ib_head0_predict_index2_w),
-        .ib_head0_predict_index3_i(ib_head0_predict_index3_w),
-        .ib_head0_predict_base_index_i(ib_head0_predict_base_index_w),
-        .predict_read0_valid_o(predict_read0_valid_w),
-        .predict_read0_tag_o(predict_read0_tag_w),
-        .predict_read0_index0_o(predict_read0_index0_w),
-        .predict_read0_index1_o(predict_read0_index1_w),
-        .predict_read0_index2_o(predict_read0_index2_w),
-        .predict_read0_index3_o(predict_read0_index3_w),
-        .predict_read0_base_index_o(predict_read0_base_index_w),
         .allocate0_tag_o(allocate0_tag_w),
         .allocate0_pc_o(allocate0_pc_w),
         .allocate0_instr_o(allocate0_instr_w),
@@ -1069,19 +980,6 @@ module edrv32_cpu2_top #(
         .ib_head1_predict_target_i(ib_head1_predict_target_w),
         .ib_head1_sid_i(ib_head1_sid_w),
         .ib_head1_group_last_i(ib_head1_group_last_w),
-        .ib_head1_predict_token_i(ib_head1_predict_token_w),
-        .ib_head1_predict_index0_i(ib_head1_predict_index0_w),
-        .ib_head1_predict_index1_i(ib_head1_predict_index1_w),
-        .ib_head1_predict_index2_i(ib_head1_predict_index2_w),
-        .ib_head1_predict_index3_i(ib_head1_predict_index3_w),
-        .ib_head1_predict_base_index_i(ib_head1_predict_base_index_w),
-        .predict_read1_valid_o(predict_read1_valid_w),
-        .predict_read1_tag_o(predict_read1_tag_w),
-        .predict_read1_index0_o(predict_read1_index0_w),
-        .predict_read1_index1_o(predict_read1_index1_w),
-        .predict_read1_index2_o(predict_read1_index2_w),
-        .predict_read1_index3_o(predict_read1_index3_w),
-        .predict_read1_base_index_o(predict_read1_base_index_w),
         .allocate1_tag_o(allocate1_tag_w),
         .allocate1_pc_o(allocate1_pc_w),
         .allocate1_instr_o(allocate1_instr_w),
@@ -2071,18 +1969,6 @@ module edrv32_cpu2_top #(
         snapshot_mem_sid_w,
         ib_head0_group_last_w,
         ib_head1_group_last_w,
-        ib_head0_predict_token_w,
-        ib_head0_predict_index0_w,
-        ib_head0_predict_index1_w,
-        ib_head0_predict_index2_w,
-        ib_head0_predict_index3_w,
-        ib_head0_predict_base_index_w,
-        ib_head1_predict_token_w,
-        ib_head1_predict_index0_w,
-        ib_head1_predict_index1_w,
-        ib_head1_predict_index2_w,
-        ib_head1_predict_index3_w,
-        ib_head1_predict_base_index_w,
         rst_frontend_n_w,
         frontend_flush_w,
         redirect_valid_w,
@@ -2141,28 +2027,6 @@ module edrv32_cpu2_top #(
         ic_resp_bank0_error_w,
         ic_resp_bank1_way_hit_w,
         ic_resp_bank1_error_w,
-        predict_read0_valid_w,
-        predict_read0_tag_w,
-        predict_read0_index0_w,
-        predict_read0_index1_w,
-        predict_read0_index2_w,
-        predict_read0_index3_w,
-        predict_read0_tag0_w,
-        predict_read0_tag1_w,
-        predict_read0_tag2_w,
-        predict_read0_tag3_w,
-        predict_read0_base_index_w,
-        predict_read1_valid_w,
-        predict_read1_tag_w,
-        predict_read1_index0_w,
-        predict_read1_index1_w,
-        predict_read1_index2_w,
-        predict_read1_index3_w,
-        predict_read1_tag0_w,
-        predict_read1_tag1_w,
-        predict_read1_tag2_w,
-        predict_read1_tag3_w,
-        predict_read1_base_index_w,
         ex_predict_train_valid_w,
         ex_predict_train_tag_w,
         ex_predict_train_pc_w,

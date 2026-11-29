@@ -57,28 +57,6 @@ module tb #(
     reg ic_resp_bank0_error_i;
     reg [2-1:0] ic_resp_bank1_way_hit_i;
     reg ic_resp_bank1_error_i;
-    reg predict_read0_valid_i;
-    reg [TAG_BITS-1:0] predict_read0_tag_i;
-    reg [9-1:0] predict_read0_index0_i;
-    reg [9-1:0] predict_read0_index1_i;
-    reg [9-1:0] predict_read0_index2_i;
-    reg [9-1:0] predict_read0_index3_i;
-    reg [10-1:0] predict_read0_tag0_i;
-    reg [10-1:0] predict_read0_tag1_i;
-    reg [10-1:0] predict_read0_tag2_i;
-    reg [10-1:0] predict_read0_tag3_i;
-    reg [12-1:0] predict_read0_base_index_i;
-    reg predict_read1_valid_i;
-    reg [TAG_BITS-1:0] predict_read1_tag_i;
-    reg [9-1:0] predict_read1_index0_i;
-    reg [9-1:0] predict_read1_index1_i;
-    reg [9-1:0] predict_read1_index2_i;
-    reg [9-1:0] predict_read1_index3_i;
-    reg [10-1:0] predict_read1_tag0_i;
-    reg [10-1:0] predict_read1_tag1_i;
-    reg [10-1:0] predict_read1_tag2_i;
-    reg [10-1:0] predict_read1_tag3_i;
-    reg [12-1:0] predict_read1_base_index_i;
     reg ex_predict_train_valid_i;
     reg [TAG_BITS-1:0] ex_predict_train_tag_i;
     reg [32-1:0] ex_predict_train_pc_i;
@@ -135,35 +113,11 @@ module tb #(
     wire unused_ib_head1_group_last_o;
     wire [SID-1:0] ib_head0_sid_o;
     wire [SID-1:0] ib_head1_sid_o;
-    wire unused_ib_head0_predict_token_o;
-    wire [9-1:0] unused_ib_head0_predict_index0_o;
-    wire [9-1:0] unused_ib_head0_predict_index1_o;
-    wire [9-1:0] unused_ib_head0_predict_index2_o;
-    wire [9-1:0] unused_ib_head0_predict_index3_o;
-    wire [12-1:0] unused_ib_head0_predict_base_index_o;
-    wire unused_ib_head1_predict_token_o;
-    wire [9-1:0] unused_ib_head1_predict_index0_o;
-    wire [9-1:0] unused_ib_head1_predict_index1_o;
-    wire [9-1:0] unused_ib_head1_predict_index2_o;
-    wire [9-1:0] unused_ib_head1_predict_index3_o;
-    wire [12-1:0] unused_ib_head1_predict_base_index_o;
     edrv32_cpu2_frontend #(
         .ISSUE_WIDTH(ISSUE_WIDTH),
         .FPU_FORMAT(FPU_FORMAT)
     ) dut (
         .oldest_pc_o(oldest_pc_o),
-        .ib_head0_predict_token_o(unused_ib_head0_predict_token_o),
-        .ib_head0_predict_index0_o(unused_ib_head0_predict_index0_o),
-        .ib_head0_predict_index1_o(unused_ib_head0_predict_index1_o),
-        .ib_head0_predict_index2_o(unused_ib_head0_predict_index2_o),
-        .ib_head0_predict_index3_o(unused_ib_head0_predict_index3_o),
-        .ib_head0_predict_base_index_o(unused_ib_head0_predict_base_index_o),
-        .ib_head1_predict_token_o(unused_ib_head1_predict_token_o),
-        .ib_head1_predict_index0_o(unused_ib_head1_predict_index0_o),
-        .ib_head1_predict_index1_o(unused_ib_head1_predict_index1_o),
-        .ib_head1_predict_index2_o(unused_ib_head1_predict_index2_o),
-        .ib_head1_predict_index3_o(unused_ib_head1_predict_index3_o),
-        .ib_head1_predict_base_index_o(unused_ib_head1_predict_base_index_o),
         .snapshot_retire_group_count_i(
             (frontend_flush_i || redirect_valid_i || commit_redirect_valid_i) ? 2'd0 :
             ({1'b0, ib_remove_count_i != 0 && unused_ib_head0_group_last_o} +
@@ -239,28 +193,6 @@ module tb #(
         .ic_resp_bank0_error_i(ic_resp_bank0_error_i),
         .ic_resp_bank1_way_hit_i(ic_resp_bank1_way_hit_i),
         .ic_resp_bank1_error_i(ic_resp_bank1_error_i),
-        .predict_read0_valid_i(predict_read0_valid_i),
-        .predict_read0_tag_i(predict_read0_tag_i),
-        .predict_read0_index0_i(predict_read0_index0_i),
-        .predict_read0_index1_i(predict_read0_index1_i),
-        .predict_read0_index2_i(predict_read0_index2_i),
-        .predict_read0_index3_i(predict_read0_index3_i),
-        .predict_read0_tag0_i(predict_read0_tag0_i),
-        .predict_read0_tag1_i(predict_read0_tag1_i),
-        .predict_read0_tag2_i(predict_read0_tag2_i),
-        .predict_read0_tag3_i(predict_read0_tag3_i),
-        .predict_read0_base_index_i(predict_read0_base_index_i),
-        .predict_read1_valid_i(predict_read1_valid_i),
-        .predict_read1_tag_i(predict_read1_tag_i),
-        .predict_read1_index0_i(predict_read1_index0_i),
-        .predict_read1_index1_i(predict_read1_index1_i),
-        .predict_read1_index2_i(predict_read1_index2_i),
-        .predict_read1_index3_i(predict_read1_index3_i),
-        .predict_read1_tag0_i(predict_read1_tag0_i),
-        .predict_read1_tag1_i(predict_read1_tag1_i),
-        .predict_read1_tag2_i(predict_read1_tag2_i),
-        .predict_read1_tag3_i(predict_read1_tag3_i),
-        .predict_read1_base_index_i(predict_read1_base_index_i),
         .ex_predict_train_valid_i(ex_predict_train_valid_i),
         .ex_predict_train_tag_i(ex_predict_train_tag_i),
         .ex_predict_train_pc_i(ex_predict_train_pc_i),
@@ -318,28 +250,6 @@ module tb #(
         ic_resp_bank0_error_i = '0;
         ic_resp_bank1_way_hit_i = '0;
         ic_resp_bank1_error_i = '0;
-        predict_read0_valid_i = '0;
-        predict_read0_tag_i = '0;
-        predict_read0_index0_i = '0;
-        predict_read0_index1_i = '0;
-        predict_read0_index2_i = '0;
-        predict_read0_index3_i = '0;
-        predict_read0_tag0_i = '0;
-        predict_read0_tag1_i = '0;
-        predict_read0_tag2_i = '0;
-        predict_read0_tag3_i = '0;
-        predict_read0_base_index_i = '0;
-        predict_read1_valid_i = '0;
-        predict_read1_tag_i = '0;
-        predict_read1_index0_i = '0;
-        predict_read1_index1_i = '0;
-        predict_read1_index2_i = '0;
-        predict_read1_index3_i = '0;
-        predict_read1_tag0_i = '0;
-        predict_read1_tag1_i = '0;
-        predict_read1_tag2_i = '0;
-        predict_read1_tag3_i = '0;
-        predict_read1_base_index_i = '0;
         ex_predict_train_valid_i = '0;
         ex_predict_train_tag_i = '0;
         ex_predict_train_pc_i = '0;
@@ -624,9 +534,7 @@ module tb #(
             commit_redirect_valid_i = 1; commit_redirect_pc_i = 0;
             tick();commit_redirect_valid_i = 0;
             train(4,3,512,0,0);
-            predict_read0_valid_i = 1;
-            predict_read0_tag_i = 0;
-            tick();predict_read0_valid_i = 0;
+            tick();
             train(0,0,100,0,1);
             tick();
             ic_req_ready_i = 1;fetch_stop_i = 0;#1;
@@ -750,7 +658,97 @@ module tb #(
             frontend_flush_i=1;tick();frontend_flush_i=0;#1;
             if(ic_req_addr_o!=held_pc) $fatal(1,"flush without a target must retain PC");
         end
+        if(ISSUE_WIDTH==2) begin
+            @(negedge clk_i);
+            mem_predict_train_valid_i=1;
+            mem_predict_train_type_i=0;
+            mem_predict_train_taken_i=1;
+            mem_predict_train_tag_i=3;
+            #1;
+            if(dut.mem_predict_train_valid_r)
+                $fatal(1,"MEM event bypassed the frontend register");
+            tick();mem_predict_train_valid_i=0;
+            tick();
+            if(ex_snapshot_checks==0 || mem_snapshot_checks==0)
+                $fatal(1,"missing EX/MEM snapshot training coverage");
+            $display("snapshot training EX=%0d MEM=%0d",ex_snapshot_checks,mem_snapshot_checks);
+        end
         $display("PASS CV08 frontend ISSUE_WIDTH=%0d: credits, errors, cross-line delays, owner/WB, redirect and F2 RAS prefix",ISSUE_WIDTH);
         $finish;
     end
+    integer ex_snapshot_checks=0;
+    integer mem_snapshot_checks=0;
+    // CV07: the frontend boundary captures the selected snapshot, then feeds TAGE.
+    generate if (ISSUE_WIDTH == 2) begin : g_train_boundary_check
+        reg [92:0] ex_snapshot;
+        reg ex_valid;
+        always @(posedge clk_i) begin
+            ex_valid = rst_n_i && ex_predict_train_valid_i;
+            ex_snapshot = {dut.snapshot_ex_token_w, dut.snapshot_ex_provider_w,
+                dut.snapshot_ex_alternate_w, dut.snapshot_ex_index0_w, dut.snapshot_ex_index1_w,
+                dut.snapshot_ex_index2_w, dut.snapshot_ex_index3_w, dut.snapshot_ex_tag0_w,
+                dut.snapshot_ex_tag1_w, dut.snapshot_ex_tag2_w, dut.snapshot_ex_tag3_w,
+                dut.snapshot_ex_base_index_w};
+            if(ex_valid) ex_snapshot_checks++;
+            #0.5;
+            if (rst_n_i && dut.g_tage.u_tage.ex_predict_train_valid_i !==
+                (ex_valid && dut.ex_predict_train_type_r == 0))
+                $fatal(1,"ex training register latency");
+            if (ex_valid && ({dut.ex_predict_train_token_r, dut.ex_predict_train_provider_r,
+                dut.ex_predict_train_alternate_r, dut.ex_predict_train_index0_r,
+                dut.ex_predict_train_index1_r, dut.ex_predict_train_index2_r,
+                dut.ex_predict_train_index3_r, dut.ex_predict_train_tag0_r,
+                dut.ex_predict_train_tag1_r, dut.ex_predict_train_tag2_r,
+                dut.ex_predict_train_tag3_r,
+                dut.ex_predict_train_base_index_r} !== ex_snapshot ||
+                {dut.g_tage.u_tage.ex_predict_train_token_i,
+                dut.g_tage.u_tage.ex_predict_train_provider_i,
+                dut.g_tage.u_tage.ex_predict_train_alternate_i,
+                dut.g_tage.u_tage.ex_predict_train_index0_i,
+                dut.g_tage.u_tage.ex_predict_train_index1_i,
+                dut.g_tage.u_tage.ex_predict_train_index2_i,
+                dut.g_tage.u_tage.ex_predict_train_index3_i,
+                dut.g_tage.u_tage.ex_predict_train_tag0_i,
+                dut.g_tage.u_tage.ex_predict_train_tag1_i,
+                dut.g_tage.u_tage.ex_predict_train_tag2_i,
+                dut.g_tage.u_tage.ex_predict_train_tag3_i,
+                dut.g_tage.u_tage.ex_predict_train_base_index_i} !== ex_snapshot))
+                $fatal(1,"ex snapshot training fields");
+        end
+        reg [92:0] mem_snapshot;
+        reg mem_valid;
+        always @(posedge clk_i) begin
+            mem_valid = rst_n_i && mem_predict_train_valid_i;
+            mem_snapshot = {dut.snapshot_mem_token_w, dut.snapshot_mem_provider_w,
+                dut.snapshot_mem_alternate_w, dut.snapshot_mem_index0_w,
+                dut.snapshot_mem_index1_w, dut.snapshot_mem_index2_w, dut.snapshot_mem_index3_w,
+                dut.snapshot_mem_tag0_w, dut.snapshot_mem_tag1_w, dut.snapshot_mem_tag2_w,
+                dut.snapshot_mem_tag3_w, dut.snapshot_mem_base_index_w};
+            if(mem_valid) mem_snapshot_checks++;
+            #0.5;
+            if (rst_n_i && dut.g_tage.u_tage.mem_predict_train_valid_i !==
+                (mem_valid && dut.mem_predict_train_type_r == 0))
+                $fatal(1,"mem training register latency");
+            if (mem_valid && ({dut.mem_predict_train_token_r, dut.mem_predict_train_provider_r,
+                dut.mem_predict_train_alternate_r, dut.mem_predict_train_index0_r,
+                dut.mem_predict_train_index1_r, dut.mem_predict_train_index2_r,
+                dut.mem_predict_train_index3_r, dut.mem_predict_train_tag0_r,
+                dut.mem_predict_train_tag1_r, dut.mem_predict_train_tag2_r,
+                dut.mem_predict_train_tag3_r,
+                dut.mem_predict_train_base_index_r} !== mem_snapshot ||
+                {dut.g_tage.u_tage.mem_predict_train_token_i,
+                dut.g_tage.u_tage.mem_predict_train_provider_i,
+                dut.g_tage.u_tage.mem_predict_train_alternate_i,
+                dut.g_tage.u_tage.mem_predict_train_index0_i,
+                dut.g_tage.u_tage.mem_predict_train_index1_i,
+                dut.g_tage.u_tage.mem_predict_train_index2_i,
+                dut.g_tage.u_tage.mem_predict_train_index3_i,
+                dut.g_tage.u_tage.mem_predict_train_tag0_i,
+                dut.g_tage.u_tage.mem_predict_train_tag1_i,
+                dut.g_tage.u_tage.mem_predict_train_tag2_i,
+                dut.g_tage.u_tage.mem_predict_train_tag3_i,
+                dut.g_tage.u_tage.mem_predict_train_base_index_i} !== mem_snapshot))
+                $fatal(1,"mem snapshot training fields");
+        end
+    end endgenerate
 endmodule

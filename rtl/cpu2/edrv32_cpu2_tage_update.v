@@ -14,6 +14,7 @@ module edrv32_cpu2_tage_update (
     input wire [1:0] base_i,
     output wire [1:0] base_o,
     output wire [63:0] rows_o,
+    output wire [3:0] direction_write_o,
     output wire [3:0] write_o
 );
     wire [3:0] free_w;
@@ -59,6 +60,8 @@ module edrv32_cpu2_tage_update (
                 (row_w[14:5] == tag_w);
             assign pressure_w = (prediction_i != taken_i) && (PROVIDER > provider_i) &&
                 !free_w[table_num] && !prior_allocation_w;
+            assign direction_write_o[table_num] = provider_hit_w ||
+                allocate_w[table_num];
             assign write_o[table_num] = provider_hit_w || pressure_w || allocate_w[table_num];
             assign rows_o[16*table_num +: 16] = allocate_w[table_num] ?
                 {1'b1, tag_w, (taken_i ? 3'd4 : 3'd3), 2'd0} :

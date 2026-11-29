@@ -9,18 +9,6 @@ module edrv32_cpu2_frontend #(
 ) (
     clk_i,
     rst_n_i,
-    ib_head0_predict_token_o,
-    ib_head0_predict_index0_o,
-    ib_head0_predict_index1_o,
-    ib_head0_predict_index2_o,
-    ib_head0_predict_index3_o,
-    ib_head0_predict_base_index_o,
-    ib_head1_predict_token_o,
-    ib_head1_predict_index0_o,
-    ib_head1_predict_index1_o,
-    ib_head1_predict_index2_o,
-    ib_head1_predict_index3_o,
-    ib_head1_predict_base_index_o,
     snapshot_retire_group_count_i,
     snapshot_cancel_valid_i,
     snapshot_cancel_all_i,
@@ -90,28 +78,6 @@ module edrv32_cpu2_frontend #(
     ic_resp_bank0_error_i,
     ic_resp_bank1_way_hit_i,
     ic_resp_bank1_error_i,
-    predict_read0_valid_i,
-    predict_read0_tag_i,
-    predict_read0_index0_i,
-    predict_read0_index1_i,
-    predict_read0_index2_i,
-    predict_read0_index3_i,
-    predict_read0_tag0_i,
-    predict_read0_tag1_i,
-    predict_read0_tag2_i,
-    predict_read0_tag3_i,
-    predict_read0_base_index_i,
-    predict_read1_valid_i,
-    predict_read1_tag_i,
-    predict_read1_index0_i,
-    predict_read1_index1_i,
-    predict_read1_index2_i,
-    predict_read1_index3_i,
-    predict_read1_tag0_i,
-    predict_read1_tag1_i,
-    predict_read1_tag2_i,
-    predict_read1_tag3_i,
-    predict_read1_base_index_i,
     ex_predict_train_valid_i,
     ex_predict_train_tag_i,
     ex_predict_train_pc_i,
@@ -182,18 +148,6 @@ module edrv32_cpu2_frontend #(
     wire [12-1:0] snapshot_mem_fast_index_w;
     output wire ib_head0_group_last_o;
     output wire ib_head1_group_last_o;
-    output wire ib_head0_predict_token_o;
-    output wire [9-1:0] ib_head0_predict_index0_o;
-    output wire [9-1:0] ib_head0_predict_index1_o;
-    output wire [9-1:0] ib_head0_predict_index2_o;
-    output wire [9-1:0] ib_head0_predict_index3_o;
-    output wire [12-1:0] ib_head0_predict_base_index_o;
-    output wire ib_head1_predict_token_o;
-    output wire [9-1:0] ib_head1_predict_index0_o;
-    output wire [9-1:0] ib_head1_predict_index1_o;
-    output wire [9-1:0] ib_head1_predict_index2_o;
-    output wire [9-1:0] ib_head1_predict_index3_o;
-    output wire [12-1:0] ib_head1_predict_base_index_o;
     input wire clk_i;
     input wire rst_n_i;
 
@@ -263,29 +217,6 @@ module edrv32_cpu2_frontend #(
     input wire [2-1:0] ic_resp_bank1_way_hit_i;
     input wire ic_resp_bank1_error_i;
 
-    // Actual conditional issue with an F1 token; D pre-read is associated by completion tag.
-    input wire predict_read0_valid_i;
-    input wire [TAG_BITS-1:0] predict_read0_tag_i;
-    input wire [9-1:0] predict_read0_index0_i;
-    input wire [9-1:0] predict_read0_index1_i;
-    input wire [9-1:0] predict_read0_index2_i;
-    input wire [9-1:0] predict_read0_index3_i;
-    input wire [10-1:0] predict_read0_tag0_i;
-    input wire [10-1:0] predict_read0_tag1_i;
-    input wire [10-1:0] predict_read0_tag2_i;
-    input wire [10-1:0] predict_read0_tag3_i;
-    input wire [12-1:0] predict_read0_base_index_i;
-    input wire predict_read1_valid_i;
-    input wire [TAG_BITS-1:0] predict_read1_tag_i;
-    input wire [9-1:0] predict_read1_index0_i;
-    input wire [9-1:0] predict_read1_index1_i;
-    input wire [9-1:0] predict_read1_index2_i;
-    input wire [9-1:0] predict_read1_index3_i;
-    input wire [10-1:0] predict_read1_tag0_i;
-    input wire [10-1:0] predict_read1_tag1_i;
-    input wire [10-1:0] predict_read1_tag2_i;
-    input wire [10-1:0] predict_read1_tag3_i;
-    input wire [12-1:0] predict_read1_base_index_i;
 
     // EX/MEM resolution fields; snapshot training data is read locally by sid.
     input wire ex_predict_train_valid_i;
@@ -964,28 +895,6 @@ module edrv32_cpu2_frontend #(
                 .f2_indices_o(tage_indices_w),
                 .f2_tags_o(tage_tags_w),
                 .f2_base_indices_o(tage_base_w),
-                .predict_read0_valid_i(predict_read0_valid_i),
-                .predict_read0_tag_i(predict_read0_tag_i),
-                .predict_read0_index0_i(predict_read0_index0_i),
-                .predict_read0_index1_i(predict_read0_index1_i),
-                .predict_read0_index2_i(predict_read0_index2_i),
-                .predict_read0_index3_i(predict_read0_index3_i),
-                .predict_read0_tag0_i(predict_read0_tag0_i),
-                .predict_read0_tag1_i(predict_read0_tag1_i),
-                .predict_read0_tag2_i(predict_read0_tag2_i),
-                .predict_read0_tag3_i(predict_read0_tag3_i),
-                .predict_read0_base_index_i(predict_read0_base_index_i),
-                .predict_read1_valid_i(predict_read1_valid_i),
-                .predict_read1_tag_i(predict_read1_tag_i),
-                .predict_read1_index0_i(predict_read1_index0_i),
-                .predict_read1_index1_i(predict_read1_index1_i),
-                .predict_read1_index2_i(predict_read1_index2_i),
-                .predict_read1_index3_i(predict_read1_index3_i),
-                .predict_read1_tag0_i(predict_read1_tag0_i),
-                .predict_read1_tag1_i(predict_read1_tag1_i),
-                .predict_read1_tag2_i(predict_read1_tag2_i),
-                .predict_read1_tag3_i(predict_read1_tag3_i),
-                .predict_read1_base_index_i(predict_read1_base_index_i),
                 .ex_predict_train_valid_i(ex_predict_train_valid_r &&
                     ex_predict_train_type_r == 3'd0),
                 .ex_predict_train_tag_i(ex_predict_train_tag_r),
@@ -1674,30 +1583,6 @@ module edrv32_cpu2_frontend #(
         .ISSUE_WIDTH(ISSUE_WIDTH),
         .FPU_FORMAT(FPU_FORMAT)
     ) u_ib (
-        .fetch_push0_predict_token_i(push0_predict_token_w),
-        .ib_head0_predict_token_o(ib_head0_predict_token_o),
-        .fetch_push0_predict_index0_i(push0_predict_index0_w),
-        .ib_head0_predict_index0_o(ib_head0_predict_index0_o),
-        .fetch_push0_predict_index1_i(push0_predict_index1_w),
-        .ib_head0_predict_index1_o(ib_head0_predict_index1_o),
-        .fetch_push0_predict_index2_i(push0_predict_index2_w),
-        .ib_head0_predict_index2_o(ib_head0_predict_index2_o),
-        .fetch_push0_predict_index3_i(push0_predict_index3_w),
-        .ib_head0_predict_index3_o(ib_head0_predict_index3_o),
-        .fetch_push0_predict_base_index_i(push0_predict_base_index_w),
-        .ib_head0_predict_base_index_o(ib_head0_predict_base_index_o),
-        .fetch_push1_predict_token_i(push1_predict_token_w),
-        .ib_head1_predict_token_o(ib_head1_predict_token_o),
-        .fetch_push1_predict_index0_i(push1_predict_index0_w),
-        .ib_head1_predict_index0_o(ib_head1_predict_index0_o),
-        .fetch_push1_predict_index1_i(push1_predict_index1_w),
-        .ib_head1_predict_index1_o(ib_head1_predict_index1_o),
-        .fetch_push1_predict_index2_i(push1_predict_index2_w),
-        .ib_head1_predict_index2_o(ib_head1_predict_index2_o),
-        .fetch_push1_predict_index3_i(push1_predict_index3_w),
-        .ib_head1_predict_index3_o(ib_head1_predict_index3_o),
-        .fetch_push1_predict_base_index_i(push1_predict_base_index_w),
-        .ib_head1_predict_base_index_o(ib_head1_predict_base_index_o),
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
         .fetch_push_valid_i(push_valid_w),
@@ -1756,14 +1641,7 @@ module edrv32_cpu2_frontend #(
     );
     assign unused_w = ^{branch_redirect_tag_i, tage_valid_w, correction_cause_r,
         fast1_ras_data_w, fast1_ras_ptr_w, fast1_ras_count_w,
-        predict_read0_valid_i, predict_read0_tag_i, predict_read0_index0_i,
-            predict_read0_index1_i, predict_read0_index2_i, predict_read0_index3_i,
-            predict_read0_tag0_i, predict_read0_tag1_i, predict_read0_tag2_i,
-            predict_read0_tag3_i, predict_read0_base_index_i, predict_read1_valid_i,
-            predict_read1_tag_i, predict_read1_index0_i, predict_read1_index1_i,
-            predict_read1_index2_i, predict_read1_index3_i, predict_read1_tag0_i,
-            predict_read1_tag1_i, predict_read1_tag2_i, predict_read1_tag3_i,
-            predict_read1_base_index_i, ex_predict_train_token_r, ex_predict_train_provider_r,
+        ex_predict_train_token_r, ex_predict_train_provider_r,
             ex_predict_train_prediction_r, ex_predict_train_alternate_r,
             ex_predict_train_index0_r, ex_predict_train_index1_r, ex_predict_train_index2_r,
             ex_predict_train_index3_r, ex_predict_train_tag0_r, ex_predict_train_tag1_r,

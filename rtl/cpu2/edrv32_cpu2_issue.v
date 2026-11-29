@@ -56,19 +56,6 @@ module edrv32_cpu2_issue #(
     input wire [32-1:0] ib_head0_predict_target_i,
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] ib_head0_sid_i,
     input wire ib_head0_group_last_i,
-    input wire ib_head0_predict_token_i,
-    input wire [9-1:0] ib_head0_predict_index0_i,
-    input wire [9-1:0] ib_head0_predict_index1_i,
-    input wire [9-1:0] ib_head0_predict_index2_i,
-    input wire [9-1:0] ib_head0_predict_index3_i,
-    input wire [12-1:0] ib_head0_predict_base_index_i,
-    output wire predict_read0_valid_o,
-    output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] predict_read0_tag_o,
-    output wire [9-1:0] predict_read0_index0_o,
-    output wire [9-1:0] predict_read0_index1_o,
-    output wire [9-1:0] predict_read0_index2_o,
-    output wire [9-1:0] predict_read0_index3_o,
-    output wire [12-1:0] predict_read0_base_index_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] allocate0_tag_o,
     output wire [32-1:0] allocate0_pc_o,
     output wire [32-1:0] allocate0_instr_o,
@@ -128,19 +115,6 @@ module edrv32_cpu2_issue #(
     input wire [32-1:0] ib_head1_predict_target_i,
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5)-1:0] ib_head1_sid_i,
     input wire ib_head1_group_last_i,
-    input wire ib_head1_predict_token_i,
-    input wire [9-1:0] ib_head1_predict_index0_i,
-    input wire [9-1:0] ib_head1_predict_index1_i,
-    input wire [9-1:0] ib_head1_predict_index2_i,
-    input wire [9-1:0] ib_head1_predict_index3_i,
-    input wire [12-1:0] ib_head1_predict_base_index_i,
-    output wire predict_read1_valid_o,
-    output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] predict_read1_tag_o,
-    output wire [9-1:0] predict_read1_index0_o,
-    output wire [9-1:0] predict_read1_index1_o,
-    output wire [9-1:0] predict_read1_index2_o,
-    output wire [9-1:0] predict_read1_index3_o,
-    output wire [12-1:0] predict_read1_base_index_o,
     output wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] allocate1_tag_o,
     output wire [32-1:0] allocate1_pc_o,
     output wire [32-1:0] allocate1_instr_o,
@@ -1043,14 +1017,6 @@ module edrv32_cpu2_issue #(
     assign allocate0_double_beat_o = d_double_beat_w[0];
     assign allocate0_sid_o = ib_head0_sid_i;
     assign allocate0_group_last_o = ib_head0_group_last_i;
-    assign predict_read0_valid_o = slot_fire_w[0] && ib_head0_predict_token_i &&
-        ib_head0_instr_i[6:0] == 7'h63;
-    assign predict_read0_tag_o = slot_tag_w[0];
-    assign predict_read0_index0_o = ib_head0_predict_index0_i;
-    assign predict_read0_index1_o = ib_head0_predict_index1_i;
-    assign predict_read0_index2_o = ib_head0_predict_index2_i;
-    assign predict_read0_index3_o = ib_head0_predict_index3_i;
-    assign predict_read0_base_index_o = ib_head0_predict_base_index_i;
     assign allocate1_tag_o = slot_tag_w[1];
     assign allocate1_pc_o = ib_head1_pc_i;
     assign allocate1_instr_o = ib_head1_instr_i;
@@ -1061,14 +1027,6 @@ module edrv32_cpu2_issue #(
     assign allocate1_double_beat_o = d_double_beat_w[1];
     assign allocate1_sid_o = ib_head1_sid_i;
     assign allocate1_group_last_o = ib_head1_group_last_i;
-    assign predict_read1_valid_o = slot_fire_w[1] && ib_head1_predict_token_i &&
-        ib_head1_instr_i[6:0] == 7'h63;
-    assign predict_read1_tag_o = slot_tag_w[1];
-    assign predict_read1_index0_o = ib_head1_predict_index0_i;
-    assign predict_read1_index1_o = ib_head1_predict_index1_i;
-    assign predict_read1_index2_o = ib_head1_predict_index2_i;
-    assign predict_read1_index3_o = ib_head1_predict_index3_i;
-    assign predict_read1_base_index_o = ib_head1_predict_base_index_i;
     generate
         if (0 < ISSUE_WIDTH) begin : g_pipe0
             wire slot_w = swap_w;
@@ -1478,15 +1436,11 @@ module edrv32_cpu2_issue #(
         allocate_credit_i, div_credit_i, lsu_credit_i, fp_credit_i, ib_head0_valid_i,
         ib_head0_pc_i, ib_head0_instr_i, ib_head0_error_i, ib_head0_candidates_i,
         ib_head0_predict_taken_i, ib_head0_predict_target_i, ib_head0_sid_i,
-        ib_head0_group_last_i, ib_head0_predict_token_i, ib_head0_predict_index0_i,
-        ib_head0_predict_index1_i, ib_head0_predict_index2_i, ib_head0_predict_index3_i,
-        ib_head0_predict_base_index_i, mem0_valid_i, mem0_tag_i, mem0_class_i, mem0_load_i,
+        ib_head0_group_last_i, mem0_valid_i, mem0_tag_i, mem0_class_i, mem0_load_i,
         mem0_memory_i, mem0_late_i, wb0_valid_i, wb0_tag_i, wb0_rd_i, wb0_data_i,
         ib_head1_valid_i, ib_head1_pc_i, ib_head1_instr_i, ib_head1_error_i,
         ib_head1_candidates_i, ib_head1_predict_taken_i, ib_head1_predict_target_i,
-        ib_head1_sid_i, ib_head1_group_last_i, ib_head1_predict_token_i,
-        ib_head1_predict_index0_i, ib_head1_predict_index1_i, ib_head1_predict_index2_i,
-        ib_head1_predict_index3_i, ib_head1_predict_base_index_i, mem1_valid_i, mem1_tag_i,
+        ib_head1_sid_i, ib_head1_group_last_i, mem1_valid_i, mem1_tag_i,
         mem1_class_i, mem1_load_i, mem1_memory_i, mem1_late_i, wb1_valid_i, wb1_tag_i,
         wb1_rd_i, wb1_data_i, mul_due_valid_i, mul_due_tag_i, fp_wb_valid_i, fp_wb_tag_i,
         fp_wb_rd_i, id_data0_i, id_data1_i, id_data2_i, id_data3_i, fp_read0_data_i,

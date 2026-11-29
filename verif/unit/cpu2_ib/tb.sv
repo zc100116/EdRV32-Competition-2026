@@ -2,7 +2,8 @@
 // Clock: clk_sys; expectations use only stimulus and public handshakes.
 module tb;
     parameter ISSUE_WIDTH = 2;
-    localparam SID = ISSUE_WIDTH == 2 ? 6 : 5;
+    parameter [31:0] FPU_FORMAT = "NONE";
+    localparam SID = (ISSUE_WIDTH == 2 || FPU_FORMAT == "FD") ? 6 : 5;
     localparam [3:0] CAPACITY = ISSUE_WIDTH == 2 ? 12 : 8;
     reg clk_i;
     reg rst_n_i;
@@ -57,43 +58,7 @@ module tb;
     wire [$clog2((ISSUE_WIDTH == 2 ? 8 : 4)+5)-1:0] ib_count_o;
     wire [1-1:0] unused_ib_head0_group_last_o;
     wire [1-1:0] unused_ib_head1_group_last_o;
-    wire unused_ib_head0_predict_token_o;
-    wire [9-1:0] unused_ib_head0_predict_index0_o;
-    wire [9-1:0] unused_ib_head0_predict_index1_o;
-    wire [9-1:0] unused_ib_head0_predict_index2_o;
-    wire [9-1:0] unused_ib_head0_predict_index3_o;
-    wire [12-1:0] unused_ib_head0_predict_base_index_o;
-    wire unused_ib_head1_predict_token_o;
-    wire [9-1:0] unused_ib_head1_predict_index0_o;
-    wire [9-1:0] unused_ib_head1_predict_index1_o;
-    wire [9-1:0] unused_ib_head1_predict_index2_o;
-    wire [9-1:0] unused_ib_head1_predict_index3_o;
-    wire [12-1:0] unused_ib_head1_predict_base_index_o;
-    edrv32_cpu2_ib #(.ISSUE_WIDTH(ISSUE_WIDTH)) dut (
-        .fetch_push0_predict_token_i('0),
-        .fetch_push0_predict_index0_i('0),
-        .fetch_push0_predict_index1_i('0),
-        .fetch_push0_predict_index2_i('0),
-        .fetch_push0_predict_index3_i('0),
-        .fetch_push0_predict_base_index_i('0),
-        .fetch_push1_predict_token_i('0),
-        .fetch_push1_predict_index0_i('0),
-        .fetch_push1_predict_index1_i('0),
-        .fetch_push1_predict_index2_i('0),
-        .fetch_push1_predict_index3_i('0),
-        .fetch_push1_predict_base_index_i('0),
-        .ib_head0_predict_token_o(unused_ib_head0_predict_token_o),
-        .ib_head0_predict_index0_o(unused_ib_head0_predict_index0_o),
-        .ib_head0_predict_index1_o(unused_ib_head0_predict_index1_o),
-        .ib_head0_predict_index2_o(unused_ib_head0_predict_index2_o),
-        .ib_head0_predict_index3_o(unused_ib_head0_predict_index3_o),
-        .ib_head0_predict_base_index_o(unused_ib_head0_predict_base_index_o),
-        .ib_head1_predict_token_o(unused_ib_head1_predict_token_o),
-        .ib_head1_predict_index0_o(unused_ib_head1_predict_index0_o),
-        .ib_head1_predict_index1_o(unused_ib_head1_predict_index1_o),
-        .ib_head1_predict_index2_o(unused_ib_head1_predict_index2_o),
-        .ib_head1_predict_index3_o(unused_ib_head1_predict_index3_o),
-        .ib_head1_predict_base_index_o(unused_ib_head1_predict_base_index_o),
+    edrv32_cpu2_ib #(.ISSUE_WIDTH(ISSUE_WIDTH), .FPU_FORMAT(FPU_FORMAT)) dut (
         .fetch_push0_group_last_i(1'b0),
         .fetch_push1_group_last_i(1'b1),
         .ib_head0_group_last_o(unused_ib_head0_group_last_o),
@@ -175,7 +140,7 @@ module tb;
         c0_cause == 11 ? 3'd3 : c0_cause == 0 ? 3'd4 : 3'd5;
     assign input_control[0] = {c0_fp,c0_imm,c0_exception_kind,c0_late,
         c0_double,c0_store,c0_load,c0_dest,c0_domain,c0_used,c0_class};
-    edrv32_cpu2_decode u_input0_decode (
+    edrv32_cpu2_decode #(.FPU_FORMAT(FPU_FORMAT)) u_input0_decode (
         .clk_i(clk_i), .rst_n_i(rst_n_i), .instr_i(fetch_push0_instr_i),
         .pc_i(fetch_push0_pc_i[1:0]), .error_i(fetch_push0_error_i), .csr_fs_i(2'd3), .csr_frm_i(3'd0),
         .class_o(c0_class), .fp_control_o(c0_fp), .imm_type_o(c0_imm),
@@ -195,7 +160,7 @@ module tb;
         c1_cause == 11 ? 3'd3 : c1_cause == 0 ? 3'd4 : 3'd5;
     assign input_control[1] = {c1_fp,c1_imm,c1_exception_kind,c1_late,
         c1_double,c1_store,c1_load,c1_dest,c1_domain,c1_used,c1_class};
-    edrv32_cpu2_decode u_input1_decode (
+    edrv32_cpu2_decode #(.FPU_FORMAT(FPU_FORMAT)) u_input1_decode (
         .clk_i(clk_i), .rst_n_i(rst_n_i), .instr_i(fetch_push1_instr_i),
         .pc_i(fetch_push1_pc_i[1:0]), .error_i(fetch_push1_error_i), .csr_fs_i(2'd3), .csr_frm_i(3'd0),
         .class_o(c1_class), .fp_control_o(c1_fp), .imm_type_o(c1_imm),

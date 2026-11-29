@@ -9,30 +9,6 @@ module edrv32_cpu2_ib #(
 ) (
     clk_i,
     rst_n_i,
-    fetch_push0_predict_token_i,
-    fetch_push0_predict_index0_i,
-    fetch_push0_predict_index1_i,
-    fetch_push0_predict_index2_i,
-    fetch_push0_predict_index3_i,
-    fetch_push0_predict_base_index_i,
-    fetch_push1_predict_token_i,
-    fetch_push1_predict_index0_i,
-    fetch_push1_predict_index1_i,
-    fetch_push1_predict_index2_i,
-    fetch_push1_predict_index3_i,
-    fetch_push1_predict_base_index_i,
-    ib_head0_predict_token_o,
-    ib_head0_predict_index0_o,
-    ib_head0_predict_index1_o,
-    ib_head0_predict_index2_o,
-    ib_head0_predict_index3_o,
-    ib_head0_predict_base_index_o,
-    ib_head1_predict_token_o,
-    ib_head1_predict_index0_o,
-    ib_head1_predict_index1_o,
-    ib_head1_predict_index2_o,
-    ib_head1_predict_index3_o,
-    ib_head1_predict_base_index_o,
     fetch_push_valid_i,
     fetch_push_ready_o,
     fetch_push_count_i,
@@ -92,34 +68,10 @@ module edrv32_cpu2_ib #(
     localparam PT = ISSUE_WIDTH == 2 ? 4 : 3;
     localparam ROW = PT-1;
     localparam CONTROL = 22;
-    localparam PAYLOAD = 99+CONTROL+SID+(ISSUE_WIDTH == 2 ? 49 : 0);
+    localparam PAYLOAD = 99+CONTROL+SID;
     localparam CHUNKS = (PAYLOAD+31)/32;
     localparam [PT:0] WRAP = PHYSICAL;
     localparam [3:0] CAPACITY = ISSUE_WIDTH == 2 ? 4'd12 : 4'd8;
-    input wire fetch_push0_predict_token_i;
-    input wire [9-1:0] fetch_push0_predict_index0_i;
-    input wire [9-1:0] fetch_push0_predict_index1_i;
-    input wire [9-1:0] fetch_push0_predict_index2_i;
-    input wire [9-1:0] fetch_push0_predict_index3_i;
-    input wire [12-1:0] fetch_push0_predict_base_index_i;
-    input wire fetch_push1_predict_token_i;
-    input wire [9-1:0] fetch_push1_predict_index0_i;
-    input wire [9-1:0] fetch_push1_predict_index1_i;
-    input wire [9-1:0] fetch_push1_predict_index2_i;
-    input wire [9-1:0] fetch_push1_predict_index3_i;
-    input wire [12-1:0] fetch_push1_predict_base_index_i;
-    output wire ib_head0_predict_token_o;
-    output wire [9-1:0] ib_head0_predict_index0_o;
-    output wire [9-1:0] ib_head0_predict_index1_o;
-    output wire [9-1:0] ib_head0_predict_index2_o;
-    output wire [9-1:0] ib_head0_predict_index3_o;
-    output wire [12-1:0] ib_head0_predict_base_index_o;
-    output wire ib_head1_predict_token_o;
-    output wire [9-1:0] ib_head1_predict_index0_o;
-    output wire [9-1:0] ib_head1_predict_index1_o;
-    output wire [9-1:0] ib_head1_predict_index2_o;
-    output wire [9-1:0] ib_head1_predict_index3_o;
-    output wire [12-1:0] ib_head1_predict_base_index_o;
     input wire clk_i;
     input wire rst_n_i;
     input wire fetch_push_valid_i;
@@ -243,38 +195,14 @@ module edrv32_cpu2_ib #(
                 (fetch_push_valid_i ? 4'd2-{2'b0,fetch_push_count_i} : 4'd0);
         end
     end
-    generate
-        if (ISSUE_WIDTH == 2) begin : g_pack0_wide
-            assign incoming_w[0] = {incoming_control_w[0], fetch_push0_pc_i,
-                fetch_push0_instr_i, fetch_push0_error_i,
-                fetch_push0_predict_taken_i, fetch_push0_predict_target_i,
-                fetch_push0_predict_token_i, fetch_push0_predict_index0_i,
-                fetch_push0_predict_index1_i, fetch_push0_predict_index2_i,
-                fetch_push0_predict_index3_i, fetch_push0_predict_base_index_i, fetch_push0_sid_i,
-                fetch_push0_group_last_i};
-        end else begin : g_pack0_single
-            assign incoming_w[0] = {incoming_control_w[0], fetch_push0_pc_i,
-                fetch_push0_instr_i, fetch_push0_error_i,
-                fetch_push0_predict_taken_i, fetch_push0_predict_target_i, fetch_push0_sid_i,
-                fetch_push0_group_last_i};
-        end
-    endgenerate
-    generate
-        if (ISSUE_WIDTH == 2) begin : g_pack1_wide
-            assign incoming_w[1] = {incoming_control_w[1], fetch_push1_pc_i,
-                fetch_push1_instr_i, fetch_push1_error_i,
-                fetch_push1_predict_taken_i, fetch_push1_predict_target_i,
-                fetch_push1_predict_token_i, fetch_push1_predict_index0_i,
-                fetch_push1_predict_index1_i, fetch_push1_predict_index2_i,
-                fetch_push1_predict_index3_i, fetch_push1_predict_base_index_i, fetch_push1_sid_i,
-                fetch_push1_group_last_i};
-        end else begin : g_pack1_single
-            assign incoming_w[1] = {incoming_control_w[1], fetch_push1_pc_i,
-                fetch_push1_instr_i, fetch_push1_error_i,
-                fetch_push1_predict_taken_i, fetch_push1_predict_target_i, fetch_push1_sid_i,
-                fetch_push1_group_last_i};
-        end
-    endgenerate
+    assign incoming_w[0] = {incoming_control_w[0], fetch_push0_pc_i,
+        fetch_push0_instr_i, fetch_push0_error_i,
+        fetch_push0_predict_taken_i, fetch_push0_predict_target_i, fetch_push0_sid_i,
+        fetch_push0_group_last_i};
+    assign incoming_w[1] = {incoming_control_w[1], fetch_push1_pc_i,
+        fetch_push1_instr_i, fetch_push1_error_i,
+        fetch_push1_predict_taken_i, fetch_push1_predict_target_i, fetch_push1_sid_i,
+        fetch_push1_group_last_i};
     wire [21:0] incoming_control_w [0:1];
     generate
     begin : g_predecode0
@@ -551,47 +479,15 @@ module edrv32_cpu2_ib #(
             assign ib_head1_candidates_o = 5'd0;
         end
     endgenerate
-    generate
-        if (ISSUE_WIDTH == 2) begin : g_unpack0_wide
-            assign {ib_head0_control_o, ib_head0_pc_o, ib_head0_instr_o,
-                ib_head0_error_o, ib_head0_predict_taken_o,
-                ib_head0_predict_target_o, ib_head0_predict_token_o, ib_head0_predict_index0_o,
-                ib_head0_predict_index1_o, ib_head0_predict_index2_o, ib_head0_predict_index3_o,
-                ib_head0_predict_base_index_o, ib_head0_sid_o,
-                ib_head0_group_last_o} = selected_w[0];
-        end else begin : g_unpack0_single
-            assign {ib_head0_control_o, ib_head0_pc_o, ib_head0_instr_o,
-                ib_head0_error_o, ib_head0_predict_taken_o,
-                ib_head0_predict_target_o, ib_head0_sid_o, ib_head0_group_last_o} = selected_w[0];
-            assign {ib_head0_predict_token_o, ib_head0_predict_index0_o,
-                ib_head0_predict_index1_o, ib_head0_predict_index2_o, ib_head0_predict_index3_o,
-                ib_head0_predict_base_index_o} = 49'd0;
-        end
-    endgenerate
-    generate
-        if (ISSUE_WIDTH == 2) begin : g_unpack1_wide
-            assign {ib_head1_control_o, ib_head1_pc_o, ib_head1_instr_o,
-                ib_head1_error_o, ib_head1_predict_taken_o,
-                ib_head1_predict_target_o, ib_head1_predict_token_o, ib_head1_predict_index0_o,
-                ib_head1_predict_index1_o, ib_head1_predict_index2_o, ib_head1_predict_index3_o,
-                ib_head1_predict_base_index_o, ib_head1_sid_o,
-                ib_head1_group_last_o} = selected_w[1];
-        end else begin : g_unpack1_single
-            assign {ib_head1_control_o, ib_head1_pc_o, ib_head1_instr_o,
-                ib_head1_error_o, ib_head1_predict_taken_o,
-                ib_head1_predict_target_o, ib_head1_sid_o, ib_head1_group_last_o} = selected_w[1];
-            assign {ib_head1_predict_token_o, ib_head1_predict_index0_o,
-                ib_head1_predict_index1_o, ib_head1_predict_index2_o, ib_head1_predict_index3_o,
-                ib_head1_predict_base_index_o} = 49'd0;
-        end
-    endgenerate
+    assign {ib_head0_control_o, ib_head0_pc_o, ib_head0_instr_o,
+        ib_head0_error_o, ib_head0_predict_taken_o,
+        ib_head0_predict_target_o, ib_head0_sid_o, ib_head0_group_last_o} = selected_w[0];
+    assign {ib_head1_control_o, ib_head1_pc_o, ib_head1_instr_o,
+        ib_head1_error_o, ib_head1_predict_taken_o,
+        ib_head1_predict_target_o, ib_head1_sid_o, ib_head1_group_last_o} = selected_w[1];
     assign unused_w = ^{bank_candidates_w[0],bank_candidates_w[1],prefetch1_w[0],cached_w[1],
         head_candidates_w[0],head_candidates_w[1],
         corrected_w[0],wb0_valid_i,wb0_rd_i,wb1_valid_i,wb1_rd_i,
         wb0_valid_copy_i,wb0_rd_copy_i,wb1_valid_copy_i,wb1_rd_copy_i,
-        fetch_push0_candidates_i,fetch_push1_candidates_i,
-        fetch_push0_predict_token_i,fetch_push0_predict_index0_i,fetch_push0_predict_index1_i,
-        fetch_push0_predict_index2_i,fetch_push0_predict_index3_i,fetch_push0_predict_base_index_i,
-        fetch_push1_predict_token_i,fetch_push1_predict_index0_i,fetch_push1_predict_index1_i,
-        fetch_push1_predict_index2_i,fetch_push1_predict_index3_i,fetch_push1_predict_base_index_i};
+        fetch_push0_candidates_i,fetch_push1_candidates_i};
 endmodule

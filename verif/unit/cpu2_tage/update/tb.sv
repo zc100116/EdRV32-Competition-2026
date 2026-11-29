@@ -10,6 +10,8 @@ module tb;
     wire [1:0] next_base;
     wire [63:0] next_rows;
     wire [3:0] write_mask;
+    wire [3:0] direction_mask;
+    reg [3:0] expected_direction;
     edrv32_cpu2_tage_update dut (
         .rows_i(rows),
         .tags_i(tags),
@@ -20,6 +22,7 @@ module tb;
         .base_i(base),
         .base_o(next_base),
         .rows_o(next_rows),
+        .direction_write_o(direction_mask),
         .write_o(write_mask)
     );
     function automatic integer saturate(input integer value, input bit up,
@@ -40,6 +43,7 @@ module tb;
         begin
             expected_rows = rows;
             expected_mask = 0;
+            expected_direction = 0;
             expected_base = 2'(saturate(int'(base), taken, 3));
             allocated = 0;
             for (integer table_number = 0; table_number < 4; table_number++) begin
@@ -48,6 +52,7 @@ module tb;
                 useful = int'(row_value[1:0]);
                 if (table_number + 1 == int'(provider) && row_value[15] &&
                     row_value[14:5] == tags[table_number*10 +: 10]) begin
+                    expected_direction[table_number] = 1;
                     count = saturate(count, taken, 7);
                     if (prediction != alternate)
                         useful = saturate(useful, prediction == taken, 3);
@@ -59,6 +64,7 @@ module tb;
                     !allocated) begin
                     expected_mask[table_number] = 1;
                     if (!row_value[15] || useful == 0) begin
+                        expected_direction[table_number] = 1;
                         expected_rows[table_number*16 +: 16] =
                             {1'b1, tags[table_number*10 +: 10], taken ? 3'd4 : 3'd3, 2'd0};
                         allocated = 1;
@@ -69,7 +75,7 @@ module tb;
                 end
             end
             #1;
-            if (next_rows !== expected_rows || write_mask !== expected_mask ||
+            if (direction_mask !== expected_direction || next_rows !== expected_rows || write_mask !== expected_mask ||
                 next_base !== expected_base)
                 $fatal(1, "CV07 time=%0t provider=%0d rows=%h expected=%h got=%h mask=%h/%h base=%h/%h",
                        $time, provider, rows, expected_rows, next_rows,
