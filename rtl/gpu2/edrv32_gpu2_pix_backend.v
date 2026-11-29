@@ -88,12 +88,38 @@ module edrv32_gpu2_pix_backend #(
     reg [12:0] clear_right_r;
     reg [12:0] clear_bottom_r;
     reg [10:0] clear_pair_r;
+    reg [10:0] clear_issue_pair_r;
+    reg [1:0] clear_issue_lanes_r;
+    reg clear_issue_last_r;
+    reg clear_issue_valid_r;
+    reg clear_scan_done_r;
+    (* keep = "true", syn_preserve = 1 *) reg clear_mode_r;
     reg [4:0] tile_x_r;
     reg [4:0] tile_y_r;
     reg [4:0] tile_x0_r;
     reg [4:0] tile_x1_r;
     reg [4:0] tile_y1_r;
     reg job_sent_r;
+    wire [255:0] unused_operation_state_w;
+    wire operation_load_w;
+    reg env0_enable_r;
+    reg env1_enable_r;
+    reg fog_enable_r;
+    reg alpha_enable_r;
+    reg stencil_enable_r;
+    reg [2:0] stencil_function_r;
+    reg [7:0] stencil_reference_r;
+    reg [7:0] stencil_read_mask_r;
+    reg [7:0] stencil_write_mask_r;
+    reg [2:0] stencil_fail_r;
+    reg [2:0] depth_fail_r;
+    reg [2:0] depth_pass_r;
+    reg depth_enable_r;
+    reg [2:0] depth_function_r;
+    reg depth_mask_r;
+    reg blend_enable_r;
+    reg logic_enable_r;
+    reg [3:0] color_mask_r;
     wire cancel_w;
     wire work_accept_w;
     wire job_accept_w;
@@ -120,6 +146,9 @@ module edrv32_gpu2_pix_backend #(
     wire special_accept_w;
     wire clear_mode_w;
     wire clear_advance_w;
+    wire clear_prepare_w;
+    wire clear_begin_w;
+    wire clear_end_w;
     wire [1:0] clear_lanes_w;
     wire [11:0] clear_x_w;
     wire [11:0] clear_y_w;
@@ -186,7 +215,7 @@ module edrv32_gpu2_pix_backend #(
     assign dma_rvalid_w = dma_owner_w && prd_rvalid_i;
     assign meta_accept_w = state_r == S_META_R && prd_rvalid_i;
     assign meta_last_w = meta_accept_w && prd_rlast_i;
-    assign clear_mode_w = state_r == S_CLEAR || state_r == S_CLEAR_DRAIN;
+    assign clear_mode_w = clear_mode_r;
     assign unused_pixel_flags_w = unused_pixel0_r[31:0];
     assign pixel_refs_w = unused_pixel0_r[191:160];
     assign unused_pixel_stencil_w = unused_pixel0_r[223:192];
@@ -206,9 +235,35 @@ module edrv32_gpu2_pix_backend #(
     assign clear_lanes_w[1] = clear_row_w && clear_x1_w < {1'b0, tjob_target_w_o} &&
         (!unused_clear_flags_w[16] || (clear_scissor_row_w &&
         clear_x1_w >= {1'b0, unused_clear_r[107:96]} && clear_x1_w < clear_right_r));
-    assign path_valid_w = !cancel_w && (state_r == S_CLEAR ? |clear_lanes_w :
+    assign path_valid_w = !cancel_w && (clear_mode_r ?
+        (clear_issue_valid_r && |clear_issue_lanes_r) :
         state_r == S_FRAGMENT && head_valid_w && head_kind_w == 3'd0);
-    assign clear_advance_w = state_r == S_CLEAR && (clear_lanes_w == 2'b0 || path_ready_w);
+    assign clear_advance_w = state_r == S_CLEAR && clear_issue_valid_r &&
+        (clear_issue_lanes_r == 2'b0 || path_ready_w);
+    assign clear_prepare_w = state_r == S_CLEAR && !clear_scan_done_r &&
+        (!clear_issue_valid_r || clear_advance_w);
+    assign clear_begin_w = meta_last_w && meta_kind_r == M_CLEAR && !cancel_w;
+    assign clear_end_w = state_r == S_CLEAR_DRAIN && path_quiet_w && !cancel_w;
+
+    // ROI is evaluated in the existing state-profile warmup edge, then one pair
+    // ahead of issue. It never gates color preparation through the scan counter.
+    always @(posedge clk_i) begin
+        if (clear_prepare_w) begin
+            clear_issue_pair_r <= clear_pair_r;
+            clear_issue_lanes_r <= clear_lanes_w;
+            clear_issue_last_r <= clear_pair_r == 11'd2047;
+        end
+    end
+    // The remaining clear mode only selects metadata, not color/depth operands.
+    (* keep = "true" *) always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin
+            clear_mode_r <= 1'b0;
+        end else if (cancel_w || clear_end_w) begin
+            clear_mode_r <= 1'b0;
+        end else if (clear_begin_w) begin
+            clear_mode_r <= 1'b1;
+        end
+    end
     assign normal_accept_w = state_r == S_FRAGMENT && head_valid_w &&
         head_kind_w == 3'd0 && path_ready_w && !cancel_w;
     assign special_accept_w = state_r == S_FRAGMENT && head_valid_w &&
@@ -219,11 +274,51 @@ module edrv32_gpu2_pix_backend #(
         (meta_last_w && meta_kind_r == M_CLEAR) ||
         (state_r == S_CLEAR_DRAIN && path_quiet_w));
 
+    // State/clear selection is done at the immutable-state boundary, never on
+    // the per-pixel operand/test path. Clearing restores the saved normal state.
+    assign operation_load_w = meta_accept_w && meta_kind_r == M_STATE && meta_beat_r == 2'd0;
+    assign unused_operation_state_w = operation_load_w ? prd_rdata_i : unused_pixel0_r;
+    always @(posedge clk_i) begin
+        if (operation_load_w || clear_begin_w || clear_end_w) begin
+            fog_enable_r <= clear_begin_w ? 1'b0 : unused_operation_state_w[10];
+            alpha_enable_r <= clear_begin_w ? 1'b0 : unused_operation_state_w[11];
+            stencil_enable_r <= clear_begin_w ? prd_rdata_i[66] : unused_operation_state_w[14];
+            stencil_function_r <= clear_begin_w ? 3'd7 : unused_operation_state_w[194:192];
+            stencil_reference_r <= clear_begin_w ?
+                prd_rdata_i[63:56] : unused_operation_state_w[202:195];
+            stencil_read_mask_r <= clear_begin_w ? 8'hff : unused_operation_state_w[210:203];
+            stencil_write_mask_r <= clear_begin_w ?
+                prd_rdata_i[79:72] : unused_operation_state_w[218:211];
+            stencil_fail_r <= clear_begin_w ? 3'd0 : unused_operation_state_w[221:219];
+            depth_fail_r <= clear_begin_w ? 3'd0 : unused_operation_state_w[226:224];
+            depth_pass_r <= clear_begin_w ? 3'd2 : unused_operation_state_w[229:227];
+            depth_enable_r <= clear_begin_w ?
+                prd_rdata_i[65] && prd_rdata_i[71] : unused_operation_state_w[12];
+            depth_function_r <= clear_begin_w ? 3'd7 : unused_operation_state_w[27:25];
+            depth_mask_r <= clear_begin_w ? prd_rdata_i[71] : unused_operation_state_w[13];
+            blend_enable_r <= clear_begin_w ? 1'b0 : unused_operation_state_w[15];
+            logic_enable_r <= clear_begin_w ? 1'b0 : unused_operation_state_w[16];
+            color_mask_r <= clear_begin_w ?
+                prd_rdata_i[70:67] & {4{prd_rdata_i[64]}} : unused_operation_state_w[21:18];
+        end
+        if ((meta_accept_w && meta_kind_r == M_STATE && meta_beat_r == 2'd1) ||
+            clear_begin_w || clear_end_w) begin
+            env0_enable_r <= !clear_begin_w && (clear_end_w ?
+                unused_pixel1_r[0] : prd_rdata_i[0]);
+            env1_enable_r <= !clear_begin_w && (clear_end_w ?
+                unused_pixel1_r[128] : prd_rdata_i[128]);
+        end
+    end
+
     edrv32_gpu2_pix_stream u_stream (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
         .stop_i(cancel_w),
         .receive_i(state_r == S_FRAGMENT),
+        .clear_begin_i(clear_begin_w),
+        .clear_end_i(clear_end_w),
+        .clear_primary_i(prd_rdata_i[31:0]),
+        .clear_depth_i(prd_rdata_i[55:32]),
         .frag_valid_i(frag_valid_i),
         .frag_ready_o(frag_ready_o),
         .frag_kind_i(frag_kind_i),
@@ -260,56 +355,48 @@ module edrv32_gpu2_pix_backend #(
         .state_update_i(state_update_w),
         .valid_i(path_valid_w),
         .ready_o(path_ready_w),
-        .pair_addr_i(clear_mode_w ? clear_pair_r : {head_y_w[5:0], head_x_w[5:1]}),
-        .lane_valid_i(clear_mode_w ? clear_lanes_w : head_lane_valid_w),
-        .depth_i(clear_mode_w ? {unused_clear_r[55:32], unused_clear_r[55:32]} : head_depth_w),
-        .primary_i(clear_mode_w ? {unused_clear_r[31:0], unused_clear_r[31:0]} : head_primary_w),
+        .pair_addr_i(clear_mode_w ? clear_issue_pair_r : {head_y_w[5:0], head_x_w[5:1]}),
+        .lane_valid_i(clear_mode_w ? clear_issue_lanes_r : head_lane_valid_w),
+        .depth_i(head_depth_w),
+        .primary_i(head_primary_w),
         .tex0_i(head_tex0_w),
         .tex1_i(head_tex1_w),
         .fog_factor_i(head_fog_w),
-        .coverage_i(clear_mode_w ? 16'hffff : head_coverage_w),
-        .env0_enable_i(!clear_mode_w && unused_env0_flags_w[0]),
+        .coverage_i(head_coverage_w),
+        .env0_enable_i(env0_enable_r),
         .env0_base_format_i(unused_env0_flags_w[6:4]),
         .env0_mode_i(unused_env0_flags_w[27:25]),
         .env0_constant_i(unused_pixel1_r[95:64]),
         .env0_combine_i(unused_pixel1_r[126:96]),
-        .env1_enable_i(!clear_mode_w && unused_env1_flags_w[0]),
+        .env1_enable_i(env1_enable_r),
         .env1_base_format_i(unused_env1_flags_w[6:4]),
         .env1_mode_i(unused_env1_flags_w[27:25]),
         .env1_constant_i(unused_pixel1_r[223:192]),
         .env1_combine_i(unused_pixel1_r[254:224]),
-        .fog_enable_i(!clear_mode_w && unused_pixel_flags_w[10]),
+        .fog_enable_i(fog_enable_r),
         .fog_color_i(pixel_refs_w[31:8]),
         .rgba8_i(unused_target_r[184]),
         .depth24_i(unused_target_r[185]),
-        .alpha_enable_i(!clear_mode_w && unused_pixel_flags_w[11]),
+        .alpha_enable_i(alpha_enable_r),
         .alpha_function_i(unused_pixel_flags_w[24:22]),
         .alpha_reference_i(pixel_refs_w[7:0]),
-        .stencil_enable_i(clear_mode_w ? unused_clear_flags_w[2] : unused_pixel_flags_w[14]),
-        .stencil_function_i(clear_mode_w ? 3'd7 : unused_pixel_stencil_w[2:0]),
-        .stencil_reference_i(clear_mode_w ? unused_clear_r[63:56] : unused_pixel_stencil_w[10:3]),
-        .stencil_read_mask_i(clear_mode_w ? 8'hff : unused_pixel_stencil_w[18:11]),
-        .stencil_write_mask_i(
-            clear_mode_w ? unused_clear_flags_w[15:8] : unused_pixel_stencil_w[26:19]
-        ),
-        .stencil_fail_i(clear_mode_w ? 3'd0 : unused_pixel_stencil_w[29:27]),
-        .depth_fail_i(clear_mode_w ? 3'd0 : unused_pixel_ops_w[2:0]),
-        .depth_pass_i(clear_mode_w ? 3'd2 : unused_pixel_ops_w[5:3]),
-        .depth_enable_i(
-            clear_mode_w ? (unused_clear_flags_w[1] && unused_clear_flags_w[7]) :
-            unused_pixel_flags_w[12]
-        ),
-        .depth_function_i(clear_mode_w ? 3'd7 : unused_pixel_flags_w[27:25]),
-        .depth_mask_i(clear_mode_w ? unused_clear_flags_w[7] : unused_pixel_flags_w[13]),
-        .blend_enable_i(!clear_mode_w && unused_pixel_flags_w[15]),
+        .stencil_enable_i(stencil_enable_r),
+        .stencil_function_i(stencil_function_r),
+        .stencil_reference_i(stencil_reference_r),
+        .stencil_read_mask_i(stencil_read_mask_r),
+        .stencil_write_mask_i(stencil_write_mask_r),
+        .stencil_fail_i(stencil_fail_r),
+        .depth_fail_i(depth_fail_r),
+        .depth_pass_i(depth_pass_r),
+        .depth_enable_i(depth_enable_r),
+        .depth_function_i(depth_function_r),
+        .depth_mask_i(depth_mask_r),
+        .blend_enable_i(blend_enable_r),
         .source_factor_i(unused_pixel_ops_w[9:6]),
         .destination_factor_i(unused_pixel_ops_w[13:10]),
-        .logic_enable_i(!clear_mode_w && unused_pixel_flags_w[16]),
+        .logic_enable_i(logic_enable_r),
         .logic_operation_i(unused_pixel_flags_w[31:28]),
-        .color_mask_i(
-            clear_mode_w ? (unused_clear_flags_w[6:3] & {4{unused_clear_flags_w[0]}}) :
-            unused_pixel_flags_w[21:18]
-        ),
+        .color_mask_i(color_mask_r),
         .maintenance_i(dma_owner_w),
         .maintenance_wr_en_i(tile_wr_en_w),
         .maintenance_wr_addr_i(tile_wr_addr_w),
@@ -407,6 +494,8 @@ module edrv32_gpu2_pix_backend #(
             meta_kind_r <= M_TARGET;
             meta_beat_r <= 2'b0;
             clear_pair_r <= 11'b0;
+            clear_issue_valid_r <= 1'b0;
+            clear_scan_done_r <= 1'b0;
             tile_x_r <= 5'b0;
             tile_y_r <= 5'b0;
             tile_x0_r <= 5'b0;
@@ -419,6 +508,8 @@ module edrv32_gpu2_pix_backend #(
             meta_kind_r <= M_TARGET;
             meta_beat_r <= 2'b0;
             clear_pair_r <= 11'b0;
+            clear_issue_valid_r <= 1'b0;
+            clear_scan_done_r <= 1'b0;
             tile_x_r <= 5'b0;
             tile_y_r <= 5'b0;
             tile_x0_r <= 5'b0;
@@ -429,6 +520,14 @@ module edrv32_gpu2_pix_backend #(
         end else begin
             work_done_o <= 1'b0;
             if (job_accept_w) job_sent_r <= 1'b1;
+            if (clear_prepare_w) begin
+                clear_issue_valid_r <= 1'b1;
+                if (clear_pair_r == 11'd2047) clear_scan_done_r <= 1'b1;
+            end else if (clear_advance_w) clear_issue_valid_r <= 1'b0;
+            if (clear_begin_w || stop_i) begin
+                clear_issue_valid_r <= 1'b0;
+                clear_scan_done_r <= 1'b0;
+            end
             if (stop_i) begin
                 // Held metadata AR and all accepted metadata/DMA transactions must drain.
                 case (state_r)
@@ -486,9 +585,9 @@ module edrv32_gpu2_pix_backend #(
                             default: begin end
                         endcase
                     end
-                    S_CLEAR: if (clear_advance_w) begin
-                        clear_pair_r <= clear_pair_r + 11'd1;
-                        if (clear_pair_r == 11'd2047) state_r <= S_CLEAR_DRAIN;
+                    S_CLEAR: begin
+                        if (clear_prepare_w) clear_pair_r <= clear_pair_r + 11'd1;
+                        if (clear_advance_w && clear_issue_last_r) state_r <= S_CLEAR_DRAIN;
                     end
                     S_CLEAR_DRAIN: if (path_quiet_w) state_r <= S_FRAGMENT;
                     S_STORE_START: state_r <= S_STORE;

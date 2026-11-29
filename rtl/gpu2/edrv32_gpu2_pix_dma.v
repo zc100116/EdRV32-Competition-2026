@@ -94,6 +94,7 @@ module edrv32_gpu2_pix_dma #(
     reg [31:0] write_strobe_r;
     wire address_start_w;
     wire row_step_w;
+    reg row_step_r;
     wire [2:0] origin_done_w;
     wire [31:0] origin_w [0:2];
     wire [31:0] base_w [0:2];
@@ -151,7 +152,7 @@ module edrv32_gpu2_pix_dma #(
     assign row_last_w = {1'b0, row_r} + 7'd1 == row_count_w;
     assign pair_last_w = {1'b0, pair_r} + 6'd1 == pair_count_w;
     assign quiet_o = state_r == S_IDLE;
-    assign address_start_w = start_i && quiet_o && !stop_i && !empty_w;
+    assign address_start_w = start_i && quiet_o;
     assign finish_row_w = state_r == S_FLUSH && pair_last_w ||
         state_r == S_PLANE && plane_r == 2'd3 && store_r;
     assign row_step_w = finish_row_w && !row_last_w && !stop_i;
@@ -215,6 +216,13 @@ module edrv32_gpu2_pix_dma #(
         {{4{pixel_valid_w[1]}} & packed_strobe_w,
         {4{pixel_valid_w[0]}} & packed_strobe_w} :
         {{4{pixel_valid_w[1]}}, {4{pixel_valid_w[0]}}};
+    // Row completion is decoded before the existing ROW setup edge. The origin
+    // update lands at that edge, before PLANE captures it; no transfer cycle is added.
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) row_step_r <= 1'b0;
+        else if (soft_reset_i || stop_i) row_step_r <= 1'b0;
+        else row_step_r <= row_step_w;
+    end
     generate
         for (p = 0; p < 3; p = p + 1) begin : g_origin
             edrv32_gpu2_pix_address u_address (
@@ -223,7 +231,7 @@ module edrv32_gpu2_pix_dma #(
                 .soft_reset_i(soft_reset_i),
                 .stop_i(stop_i),
                 .start_i(address_start_w),
-                .step_i(row_step_w),
+                .step_i(row_step_r),
                 .base_i(base_w[p]),
                 .x_offset_i(x_offset_w[p]),
                 .pitch_i(pitch_w[p]),
