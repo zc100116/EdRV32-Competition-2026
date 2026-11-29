@@ -282,7 +282,6 @@ module edrv32_cpu2_dcache #(
     wire early_array_write_w;
     wire early_buffer_write_w;
     wire early_reuse_w;
-    wire [1:0] early_tag_write_conflict_w;
     wire [29:0] early_conflict_word_w;
     wire early_cancel_w;
     wire early_consume_w;
@@ -517,8 +516,11 @@ module edrv32_cpu2_dcache #(
     // Early hits require array_free_w: scan, refill, writeback and
     // maintenance tag writes are excluded by registered state. The write
     // buffer is the only remaining writer and updates its tag set as well.
-    assign early_array_write_w = |early_tag_write_conflict_w ||
-        (data_write_w && data_write_addr_w[10:2] == early_addr_r[13:5]);
+    // Maintenance/fence acceptance discards the held query. Remaining
+    // writers use registered set addresses, independent of tag RAM results.
+    assign early_array_write_w = early_buffer_write_w ||
+        (scan_r && scan_idx_r == early_addr_r[13:5]) ||
+        (state_r == S_FILL && axi_rvalid_i && miss_addr_r[13:5] == early_addr_r[13:5]);
     assign early_buffer_write_w = buffer_valid_r &&
         buffer_addr_r[13:5] == early_addr_r[13:5];
     assign early_conflict_word_w = early_addr_r[31:2];
@@ -655,8 +657,6 @@ module edrv32_cpu2_dcache #(
             assign tag_write_w = scan_r || (buffer_valid_r && buffer_way_r == WAY) ||
                 ((tag_fill_w || tag_replace_w) && victim_r == WAY) || clear_w ||
                 (wb_finish_w && wb_maint_r && victim_r == WAY);
-            assign early_tag_write_conflict_w[way] = tag_write_w &&
-                tag_addr_w == early_addr_r[13:5];
             always @(*) begin
                 tag_addr_w = miss_addr_r[13:5];
                 tag_data_w = {tag_fill_w, 1'b0, miss_addr_r[31:14]};
@@ -812,12 +812,13 @@ module edrv32_cpu2_dcache #(
             if (early_valid_r && ((|early_conflict_w) ||
                 (buffer_valid_r && buffer_addr_r[31:2] == early_addr_r[31:2])))
                 early_grant_r <= 1'b0;
-            if (early_cancel_w || early_consume_w || early_array_write_w) begin
+            if (early_cancel_w || early_consume_w || early_array_write_w ||
+                maint_accept_w || fence_accept_w) begin
                 early_valid_r <= 1'b0;
                 early_grant_r <= 1'b0;
                 early_held_r <= 1'b0;
             end
-            if (dc_early_valid_i) begin
+            if (dc_early_valid_i && !maint_accept_w && !fence_accept_w) begin
                 early_valid_r <= 1'b1;
                 early_grant_r <= early_read_w &&
                     !(buffer_valid_r && buffer_addr_r[31:2] == dc_early_addr_i[31:2]);

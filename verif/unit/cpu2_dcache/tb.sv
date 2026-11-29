@@ -890,6 +890,21 @@ module tb # (parameter ISSUE_WIDTH=2, parameter FORMAT = 0);
         dc_req_early_i=1; send(32'h10000020,0,2,0,T'(1),0,0);
         dc_req_early_i=0; drain();
         if(dc_early_resp_valid_o) $fatal(1,"consumed held query remained valid");
+        // Maintenance acceptance discards the one held query even for an
+        // unrelated clean range. Fence acceptance also wins over a new query.
+        hold_early(32'h10000020,T'(1));
+        maintain(1,32'h10000040,32);
+        if(dc_early_resp_valid_o || dc_early_hit_o!=0)
+            $fatal(1,"unrelated maintenance retained held query");
+        hold_early(32'h10000020,T'(1));
+        step();dc_fence_valid_i=1;dc_fence_clean_all_i=0;
+        dc_early_valid_i=1;dc_early_addr_i=32'h10000040;dc_early_tag_i=T'(2);
+        if(!dc_fence_ready_o)$fatal(1,"held query blocked fence acceptance");
+        tick();
+        if(dc_early_resp_valid_o || dc_early_hit_o!=0 || dut.early_grant_r)
+            $fatal(1,"fence/new-query acceptance priority");
+        step();dc_fence_valid_i=0;dc_early_valid_i=0;
+        while(!dc_fence_done_o)tick();step();
         // Any refill into the held set invalidates it, even in the other way.
         hold_early(32'h10000020,T'(1));
         load(32'h8000c020);
