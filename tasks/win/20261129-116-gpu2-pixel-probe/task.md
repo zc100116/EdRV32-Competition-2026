@@ -1,4 +1,19 @@
-# 卡 116 第三轮：完整像素通路复测（fog_valid_r 锥修正）
+# 卡 116 第四轮：完整像素通路复测（env 选择预译码、减法后寄存）
+
+第三轮（结果分支 9be488809）：LUT 4605 / FF 4382 / APM 28 / DRM 5，Slow WNS −1.782 ns（158.1 MHz），最差 8 级，从 env 模式寄存器经跨 lane 参数选择、减法进 APM X。本轮只换被测 RTL，其余全部按第二、三轮执行（同一工程目录、驱动、IP、产物格式）。
+
+| 项 | 第四轮内容 |
+|---|---|
+| 代码 | 本轮任务卡提交（`git log -1 --format=%H origin/zc100116/gpu-dev -- tasks/win/20261129-116-gpu2-pixel-probe`）；被测 RTL 5b875edc6。相对第三轮改了 `edrv32_gpu2_pix_color/env/env_args/env_math/path.v` 和探针顶层，新增 `edrv32_gpu2_pix_env_config.v`、`edrv32_gpu2_pix_env_pick.v`（`gpu2_probe_pixel.f` 已加入） |
+| IP | 不变 |
+| 结果分支 | 继续 `win/20261129-116-gpu2-pixel-probe`：第三轮的 result.md 和 artifacts 移到 `round3/`，合入本轮任务卡提交 |
+| result.md | 加一节与第三轮、第二轮的对比：WNS、估算频率、前 200 条路径按起点模块归类的条数、最差路径级数、LUT/FF/APM/DRM、u_color/u_rmw 及两 lane u_env 的 LUT/FF |
+
+---
+
+# 第三轮任务卡（保留供参照）
+
+## 卡 116 第三轮：完整像素通路复测（fog_valid_r 锥修正）
 
 第二轮（结果分支 42bb222a3）：LUT 4247 / FF 4246 / APM 28 / DRM 5，Slow WNS −1.053 ns（178.6 MHz），最差路径从 `u_color/fog_valid_r` 到两 lane `u_env` 的 APM X 输入，6–9 级。本轮只换被测 RTL，其余全部按第二轮执行（同一工程目录 `G:\orca\EdRV32-FPGA\gpu2_pixel`、同一驱动、同一产物格式）。
 
