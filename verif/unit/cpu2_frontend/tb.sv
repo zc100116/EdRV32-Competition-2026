@@ -652,10 +652,12 @@ module tb #(
         ic_resp_bank1_way0_instr_i=32'h00000013;
         ic_resp_bank0_way_hit_i=1;ic_resp_bank1_way_hit_i=1;
         ic_resp_valid_i=1;#1;
+        if(ib_head0_valid_o || ib_head1_valid_o)
+            $fatal(1,"cold JAL visible before the IB capture edge");
+        tick();ic_resp_valid_i=0;fetch_stop_i=0;#1;
         if(!ib_head0_valid_o || !ib_head0_predict_taken_o ||
            ib_head0_predict_target_o!='ha008)
-            $fatal(1,"cold JAL must be available at the F2 to ID boundary");
-        tick();ic_resp_valid_i=0;fetch_stop_i=0;#1;
+            $fatal(1,"cold JAL missing from the registered IB head");
         if(!f2_redirect_valid_o || !ic_req_valid_o || ic_req_addr_o!='ha008)
             $fatal(1,"cold JAL recovery F1 must use registered target");
         if (!dut.u_predictor.ras_restore_valid_i ||

@@ -143,7 +143,6 @@ module edrv32_cpu2_ib #(
     wire [PAYLOAD-1:0] bank_data_w [0:1];
     wire [PAYLOAD-1:0] bank_write_w [0:1];
     wire [PAYLOAD-1:0] cached_w [0:1];
-    wire [PAYLOAD-1:0] selected_w [0:1];
     wire [4:0] head_candidates_w [0:1];
     wire [4:0] bank_candidates_w [0:1];
     wire [4:0] corrected_w [0:PHYSICAL-1];
@@ -172,9 +171,9 @@ module edrv32_cpu2_ib #(
     assign fetch_push_ready_o = 1'b1;
     assign ib_credit_o = credit_r;
     assign ib_count_o = count_r;
-    assign ib_head0_valid_o = !empty_w || fetch_push_valid_i;
-    assign ib_head1_valid_o = ISSUE_WIDTH == 2 &&
-        (empty_w ? fetch_push_valid_i && fetch_push_count_i == 2'd2 : count_r >= 4'd2);
+    // Spec 5.1: an enqueue becomes visible to ID only after its capture edge.
+    assign ib_head0_valid_o = !empty_w;
+    assign ib_head1_valid_o = ISSUE_WIDTH == 2 && count_r >= 4'd2;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             head_r <= {PT{1'b0}};
@@ -411,19 +410,14 @@ module edrv32_cpu2_ib #(
     endgenerate
     generate
         if (ISSUE_WIDTH == 2) begin : g_dual_head
-            assign selected_w[0] = empty_w ? incoming_w[0] : cached_w[0];
-            assign selected_w[1] = empty_w ? incoming_w[1] : cached_w[1];
-            assign ib_head0_candidates_o = empty_w ?
-                fetch_push0_candidates_i : head_candidates_w[0];
-            assign ib_head1_candidates_o = empty_w ?
-                fetch_push1_candidates_i : head_candidates_w[1];
+            assign ib_head0_candidates_o = head_candidates_w[0];
+            assign ib_head1_candidates_o = head_candidates_w[1];
             for (bank = 0; bank < 2; bank = bank+1) begin : g_cache
                 localparam [2:0] RANK = bank;
                 localparam [1:0] ADVANCE = bank;
                 reg [PAYLOAD-1:0] payload_r;
                 reg [4:0] candidates_r;
                 wire [2:0] offset_w = {1'b0,ib_remove_count_i} + RANK;
-                wire present_w = count_next_w > {1'b0,RANK};
                 wire from_input_w = {1'b0,offset_w} >= count_r;
                 wire [PT-1:0] position_w = advance(head_next_w,ADVANCE);
                 reg [PAYLOAD-1:0] next_payload_w;
@@ -443,12 +437,13 @@ module edrv32_cpu2_ib #(
                     end
                 end
                 always @(posedge clk_i) begin
-                    if (present_w && (from_input_w || ib_remove_count_i != 0))
+                    // Capture vacant heads speculatively; count_r qualifies ID.
+                    // The enable never depends on the current cache response.
+                    if (from_input_w || ib_remove_count_i != 0)
                         payload_r <= next_payload_w;
-                    if (present_w)
-                        candidates_r <= from_input_w ?
-                            (input_slot_w ? fetch_push1_candidates_i : fetch_push0_candidates_i) :
-                            corrected_w[position_w];
+                    candidates_r <= from_input_w ?
+                        (input_slot_w ? fetch_push1_candidates_i : fetch_push0_candidates_i) :
+                        corrected_w[position_w];
                 end
                 assign cached_w[bank] = payload_r;
                 assign head_candidates_w[bank] = candidates_r;
@@ -468,25 +463,23 @@ module edrv32_cpu2_ib #(
                 endcase
             end
             always @(posedge clk_i) begin
-                if (count_next_w != 4'd0 && (empty_w || ib_remove_count_i != 2'd0))
+                if (empty_w || ib_remove_count_i != 2'd0)
                     payload_r <= next_payload_w;
             end
             assign cached_w[0] = payload_r;
             assign cached_w[1] = {PAYLOAD{1'b0}};
             assign head_candidates_w[0] = 5'd0;
             assign head_candidates_w[1] = 5'd0;
-            assign selected_w[0] = empty_w ? incoming_w[0] : cached_w[0];
-            assign selected_w[1] = {PAYLOAD{1'b0}};
             assign ib_head0_candidates_o = 5'd0;
             assign ib_head1_candidates_o = 5'd0;
         end
     endgenerate
     assign {ib_head0_control_o, ib_head0_pc_o, ib_head0_instr_o,
         ib_head0_error_o, ib_head0_predict_taken_o,
-        ib_head0_predict_target_o, ib_head0_sid_o, ib_head0_group_last_o} = selected_w[0];
+        ib_head0_predict_target_o, ib_head0_sid_o, ib_head0_group_last_o} = cached_w[0];
     assign {ib_head1_control_o, ib_head1_pc_o, ib_head1_instr_o,
         ib_head1_error_o, ib_head1_predict_taken_o,
-        ib_head1_predict_target_o, ib_head1_sid_o, ib_head1_group_last_o} = selected_w[1];
+        ib_head1_predict_target_o, ib_head1_sid_o, ib_head1_group_last_o} = cached_w[1];
     assign unused_w = ^{bank_candidates_w[0],bank_candidates_w[1],prefetch1_w[0],cached_w[1],
         head_candidates_w[0],head_candidates_w[1],
         corrected_w[0],wb0_valid_i,wb0_rd_i,wb1_valid_i,wb1_rd_i,

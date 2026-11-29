@@ -245,7 +245,7 @@ module tb;
                 fetch_push0_predict_target_i=$urandom;fetch_push1_predict_target_i=$urandom;
                 fetch_push0_sid_i=SID'(cycle*2);fetch_push1_sid_i=SID'(cycle*2+1);
                 next_sequence+=pushes;
-                removes=old_count==0 ? pushes : old_count;
+                removes=old_count;
                 if(removes>ISSUE_WIDTH) removes=ISSUE_WIDTH;
                 removes=int'($urandom_range(0,32'(removes)));
                 ib_remove_count_i=2'(removes);
@@ -254,11 +254,11 @@ module tb;
                 if(!fetch_push_ready_o) $fatal(1,"FAIL reserved push blocked");
                 if(int'(ib_count_o)!=old_count || int'(ib_credit_o)!=expected_credit)
                     $fatal(1,"FAIL ring count/credit");
-                if (ib_head0_valid_o !== (old_count!=0 || pushes!=0)) $fatal(1,"FAIL ring valid0");
-                if (ib_head1_valid_o !== (ISSUE_WIDTH==2 && (old_count==0 ? pushes==2 : old_count>=2)))
+                if (ib_head0_valid_o !== (old_count!=0)) $fatal(1,"FAIL ring valid0");
+                if (ib_head1_valid_o !== (ISSUE_WIDTH==2 && old_count>=2))
                     $fatal(1,"FAIL ring valid1");
-                if(ib_head0_valid_o) check_head(0,old_count!=0 ? queue_words[0] : incoming(0));
-                if(ib_head1_valid_o) check_head(1,old_count>=2 ? queue_words[1] : incoming(1));
+                if(ib_head0_valid_o) check_head(0,queue_words[0]);
+                if(ib_head1_valid_o) check_head(1,queue_words[1]);
                 for(int row=0;row<old_count;row++) begin
                     value=queue_words[row];value.candidates=repair(value.instr[24:15],value.candidates);queue_words[row]=value;
                 end
@@ -309,19 +309,23 @@ module tb;
         wb1_valid_copy_i='0;
         wb1_rd_copy_i='0;
         tick();rst_n_i=1;tick();
-        reserve();payload();ib_remove_count_i=1;#1;
+        reserve();payload();#1;
+        if(ib_head0_valid_o || ib_head1_valid_o)
+            $fatal(1,"FAIL enqueue visible before capture edge");
+        tick();fetch_push_valid_i=0;#1;
         if(!ib_head0_valid_o || ib_head0_pc_o!==32'h80000060 ||
            ib_head0_instr_o!==32'h00100513 || ib_head0_sid_o!==SID'(32'h12345678))
             $fatal(1,"FAIL incoming head0");
         if(ISSUE_WIDTH==2 && (!ib_head1_valid_o || ib_head1_pc_o!==32'h80000064))
             $fatal(1,"FAIL incoming head1");
-        tick();fetch_push_valid_i=0;ib_remove_count_i=0;#1;
+        ib_remove_count_i=1;tick();ib_remove_count_i=0;#1;
         if(!ib_head0_valid_o || ib_count_o!=1 || ib_head0_pc_o!==32'h80000064 ||
            ib_head0_instr_o!==32'h00200593 || ib_head0_sid_o!==SID'(32'h12345679))
             $fatal(1,"FAIL unconsumed incoming suffix");
         ib_remove_count_i=1;tick();ib_remove_count_i=0;
         if(ib_head0_valid_o || ib_credit_o!=CAPACITY) $fatal(1,"FAIL suffix drain credit");
-        reserve();payload();ib_remove_count_i=2'(ISSUE_WIDTH);tick();
+        reserve();payload();tick();fetch_push_valid_i=0;
+        ib_remove_count_i=2'(ISSUE_WIDTH);tick();
         fetch_push_valid_i=0;ib_remove_count_i=0;#1;
         if(ib_count_o!=4'(2-ISSUE_WIDTH)) $fatal(1,"FAIL consumed group count");
         if(ISSUE_WIDTH==1) begin ib_remove_count_i=1;tick();ib_remove_count_i=0;end
@@ -331,13 +335,15 @@ module tb;
             $fatal(1,"FAIL stalled incoming capture");
         frontend_flush_i=1;tick();frontend_flush_i=0;
         if(ib_head0_valid_o || ib_credit_o!=CAPACITY) $fatal(1,"FAIL flush");
-        reserve();payload();fetch_push_count_i=1;ib_remove_count_i=1;tick();
+        reserve();payload();fetch_push_count_i=1;tick();fetch_push_valid_i=0;
+        ib_remove_count_i=1;tick();
         fetch_push_valid_i=0;ib_remove_count_i=0;
         if(ib_count_o!=0 || ib_credit_o!=CAPACITY) $fatal(1,"FAIL one-word group credit");
         frontend_flush_i=1;reserve_valid_i=1;tick();
         frontend_flush_i=0;reserve_valid_i=0;
         if(ib_credit_o!=CAPACITY-2) $fatal(1,"FAIL recovery reservation credit");
-        payload();fetch_push_count_i=1;ib_remove_count_i=1;tick();
+        payload();fetch_push_count_i=1;tick();fetch_push_valid_i=0;
+        ib_remove_count_i=1;tick();
         fetch_push_valid_i=0;ib_remove_count_i=0;
         if(ib_count_o!=0 || ib_credit_o!=CAPACITY)
             $fatal(1,"FAIL recovery consumed group credit");
