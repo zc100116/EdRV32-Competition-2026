@@ -9,7 +9,7 @@
 `4df3ce32b` Q31；`7c8adb5e1` pack48；`849b09ea0` 透视；`7d80ad2a1`/`672ff7526` 寻址；
 `b20721cf5` mip混合；`47af9ae3f` 索引；`40eed5fc9` cache RAM；`4554c0922` 读调度；`fb1f90b58` 共享地址；`4522c7337` 完整cache子块。
 `d8facfae5` N48源key；`6b6317c62` 4池/80bank；`580c808b2` 几何；`88c4c68b6` 系数RAM；`9ac62231e` FP32行；`25becf0ff` 顶点cache；`fc467f33f` 插值。
-`ced5a2c77` 共用步进加法器；`f55833853` 完整采样；`81cd04f0c` 共享偏移乘法；`ff0fe3ac5` T顶层/精确偏移/包测。
+`ced5a2c77` 步进加法器；`f55833853` 采样；`81cd04f0c` 偏移乘法；`ff0fe3ac5` T包；`5d85a5f32` 参数；`fea62e4a6` 等价写选择树。
 | 包内单元 | 内部接口/结构 | 已测时序 |
 |---|---|---|
 | list | tile任务→按序(kind,provoking,3地址)；64B列表读，1在途 | 块链接/顺序/stop通过 |
@@ -52,8 +52,7 @@ RTL无DDR setup：11/16属性稳态3485/92、4977/92拍，约3.960/2.773M/s@150�
 | 单元 | Yosys LUT6/FF/APM/DRM | 泛用LUT6 ltp级 |
 |---|---|---:|
 | list / raster / interpolate / vertices | 333/658/0/0；819/538/0/0；4742/3348/0/0；2923+128估算LR/1531/0/2 | 8 / 16 / 26 / 11 |
-| relocate | 1309/810/0/0 | 22 |
-| normalize（窄窗口） / normalize48 | 324/178/0/0；713/258/0/0 | 13 / 17 |
+| relocate / normalize（窄窗口） / normalize48 | 1309/810/0/0；324/178/0/0；713/258/0/0 | 22 / 13 / 17 |
 | setup_area | 272/150/0/0 | 8 |
 | multiply / add / pack48 | 218/285/6/0；1343/176/0/0；462/204/0/0 | 22 / 28 / 10 |
 | inverse18_pair / coordinates18 / perspective | 571/1068/4/1；533/513/2/0；6437+416估算LR/5457/8/1 | 10 / 9 / 13 |
@@ -67,7 +66,7 @@ APM/DRM为包装实例数，真实PDS待测；泛用ltp含进位链/黑盒路径
 v0.30重定位增480 LUT/217 FF、4拍/ltp22不变；`v28_accumulator.py`证明helper在signed61使LOD -1280→2303。
 资源尚非完整分配额验收：setup4300/5400/32/2已按A待重定；raster3300/4300/0/0（含插值代理5561 LUT超额）、
 perspective5500/6000/12/1、texture7500/6200/76/1、texture_ram600/450/0/16仍为硬额。
-仍需扩大包级覆盖/gpu_stop、完整单双纹理率和全包Yosys资源；setup AST代理超时，分单元已测；吞吐/cache未达标。
+仍需扩大包级覆盖/gpu_stop、完整单双纹理率和全包LUT/FF；整T原生展开APM88/DRM19/分布RAM206，非预算通过。
 顶点cache每tile接收同拍清有效位，16x32 tag读地址直接来自set寄存器；命中率/PERF14待完整T测；点线尚未接入。
 协调者批准保留12路II1插值/4导数，T顶层后先通知P冒烟，再整T包PDS统一裁定raster/perspective/cache/setup额。
 G2-10：默认64KiB/4bank/64B/4way FIFO；同线在途合并；标签含存储布局位，身份只取DDR地址。
@@ -75,7 +74,7 @@ G2-10：默认64KiB/4bank/64B/4way FIFO；同线在途合并；标签含存储�
 fixture普通tag miss：64/128为313/2285=13.6980%，192为313/2287=13.6861%；不含victim复读。
 各容量75分配/74 AR（1次未接受AR被stop取消）；日志`build/grt/cache-block-registered.log`。
 全局bank请求寄存边界增加1拍首命中延迟，保持II1；RAM后另捕获256bit，分开way选择与8tap返回路由。
-cache资源复现`python3 verif/block/gpu2_tile/cache/resources.py`，日志`build/grt/cache_resources/yosys.log`。
+资源复现`python3 verif/block/gpu2_tile/{cache/resources,package/probe_resources}.py`；整T日志`build/grt/tile_probe_counts/yosys.log`。
 cache代理8009LUT含1696估算LR，扣data500后7509，尚未计寻址/过滤；ltp10为选槽→tap掩码，未达到≤7。
 卡119探针86c4e13f5：6670LUT/2533FF/16DRM/1014分布式RAM，WNS−2.026ns=152.2MHz，未达220MHz。
-142条tap_state→队列地址7–8级、57条lookup→tag地址6级；完整T先集成，之后按协调者指示ask cache结构，硬额未放宽。
+142条tap_state→队列地址7–8级、57条lookup→tag地址6级；整T探针34路LFSR/410输出捕获/1536额外FF，4.545ns；待PDS后ask收敛。
