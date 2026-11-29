@@ -13,6 +13,14 @@ PDS层次原文u_geom为28803LUT/23752FF；bin+clear_bbox+draw为28612LUT/23311F
 | B：尾块4×64位+同步cache（仅候选，须批准） | bin改4×512×72，两个32位word分别放72位的两个36位半字；尾块仍480有效行。腾出4DRM，cache以2×512×72保存512×128，合计DRM28→26；cache的1024个PDS LUTRAM LUT释放，同步输出提供读应答保持 | 96位item恰为一个完整64位字及一个半字。对半字的RMW读安排在既有S_CHECK沿，S_INSERT沿写，与metadata检查重叠，目标不增加append周期；flush两次32B读取和DDR格式不变。整个D1需RTL实测，不以容量/周期估计宣称达标 |
 B只使用既有ip_ram_gpu2_sdp72，无byte-enable新IP；半字读改写保留邻字，未使用尾字在flush时仍按原计数补零。
 同步cache方案避免对1024个物理LUTRAM地址负载增加大量fabric FF；可复用现有copy_data_r作为统一读回应答寄存，ready/owner由寄存状态驱动。
+### B的具体端口安排（候选，未实施）
+每tile列表块64B共16个word；旧8个word bank各用2行/tile，共480有效行，1024×36 IP的一半行未用。合并相邻word为四个64bit bank，仍480行，放入四个既有512×72 IP，容量与字段均足够。
+每72bit字的两个36bit半字各放32bit word及4个padding零。原96bit item的三个word分布到两bank，只有一个bank需保留邻word；在既有S_CHECK沿读取该bank的目标行，S_INSERT沿与另外完整word对一起写，使用SDP旧字读语义，不新增append状态。
+FRAME_END仍读每tile的两个行，按原8个32bit word重组两拍DDR数据；word15的next/count仍由flush逻辑覆盖，空tile首块/后继先分配/B响应顺序不变。
+腾出4DRM，其中2个保存同步cache512×128；其余可用1个SDP72保存bin metadata：block地址低6位、pixel包地址低7位由规格2.2/2.3保证为零，保存26+25+4=55位，共256行，读出补零，无新增校验。
+metadata的同步读安排在append接受或seal/ADVANCE交接沿，替代旧的异步读；LOOKUP仍在下一沿捕获。pixel地址比较先分两半捕获匹配标志，CHECK合并，避免RAM出口宽比较；目标不增加原bin lookup/append沿数，需RTL实测。
+该分配总DRM由28改为27（尾块−4/cache+2/metadata+1），预期释放cache1024与metadata272个PDS LUTRAM；实际LUT净值含RMW/data mux，不能按释放数直接宣称净节省。
+cache同步读后的post运算重排拟放到现有operand FF之后，直接捕获原始vec4再按phase重排W/坐标，避免RAM返回端串联mask、来源、坐标三层选择；保持原算术发射/返回边沿。读请求接受到返回期间固定原operand/pack类别，不能改变已接受的字段。
 ## 可选减面积清单（只列不做；按估计LUT收益，再列FF收益）
 所有候选的节省均为估计上界/区间；PDS实测子单元仅作为输入，不把删子块数字当整包综合净值。周期只列局部结构变化，完整D1均需RTL实测。
 | 排序/模块 | 候选 | 估计LUT/FF节省 | 周期代价及审批 |

@@ -27,6 +27,11 @@ SFU批代理34333LUT/18697FD/14APM/28DRM，41个word16、0个word5，2776代理L
 2c4e71696在V/B空闲或交接沿预捕获描述字，绕过当沿front seal；三个FIFO delta分类ready寄存及B_QCLASS隔离metadata仲裁。首版额外启动等待曾使D1=38.003906，已消除；现D1=9693/256=37.863281，107命令/寿命回归通过。
 该批加byte比较初版代理34242LUT/18852FD；64435端点，3997/1548，最差14/8；普通较SFU批减324而RAM增335，仍失败。byte比较的全局共享预解码仍拉长RAM出口，正在改保留3bit相等项后按6项归并，恢复每tag两个match FF，删除新增128FF。
 保留3bit项的index单元代理1703LUT/317FF/512代理LR；3251端点，0/0、最差2/2级；全G该版本仍在测，不能用独立index代替整包。
-FMA/MUL末级指数改为在原指数FF位置预计算8bit bias及overflow/max两个标志，位数仍10，避免尾拍串联10bit加一、8bit加bias和overflow比较。10157标量/2048向量/2850对齐/59508归一化及SFU768均过；整包与新端点统计待完成。
+bf547639b的FMA/MUL末级指数改为在原指数FF位置预计算8bit bias及overflow/max两个标志，位数仍10，避免尾拍串联10bit加一、8bit加bias和overflow比较。10157标量/2048向量/2850对齐/59508归一化及SFU768均过；完整107命令仍通过，D1=9693拍。
+71a4336ed保留比较项并恢复两份match FF；与指数bias合并全G为33720LUT/18724FD+1973SRL等效=20697FF/14APM/28DRM；64051端点，3541/1243，最差14/7；较byte初版减少456/305，仍未通过。
+A的真实cache读实现：8字段×8列的64个新64×16 LUTRAM、两级地址分发与返回捕获、每byte字段选择。结构新增cache648FF、parent phase/owner/mask12FF及post请求类别2FF；写地址分发尚未接，不宣称A已完成。
+首测write8的sx错误：旧post请求/授予是当拍接口，接受后类别仍可从operand切到pack；现接受时锁定类别，并在共享reciprocal端口被pack占用时持有已捕获的数据。增加在途slot/field稳定性检查，修复后107命令/9帧/8278写beat逐字节及寿命检查全部通过，lint0告警。
+A修复后的完整D1中间256=12283拍，47.980469拍/顶点；整DRAW75616/1536=49.229167，明确不满足37.9上限。增加写地址分发前读延迟已超限，不能据此宣称可接受。
+未锁类别的中间网表（不作为功能通过版本）34902LUT/18880FD+1973SRL=20853FF/14APM/28DRM；端点1539/1039、最差12/6；锁类别后的当前网表及逐位单测仍在测。独立fields1422LUT/148FD，0/0、最差2/2；PDS保留区域复制时fields结构648FF，Yosys合并同值地址后148FD，不能把差500算作物理节省。
 当前只完成控制第一步，cache/LUTRAM物理读口复制、clip、其余math内部超限端点尚未修完；所有新增拍/寄存及最终资源/D1将随实际结果补齐。
 结构选择及只列未做的math/SFU/index/post/front减面积清单：docs/design/2026-11-30-gpu2-geom-timing-convergence.md；尾块bank初值的变更须先ask。
