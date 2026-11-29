@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parents[4]
 output=ROOT/'build/grt/setup'
 output.mkdir(parents=True,exist_ok=True)
 fixtures=runpy.run_path(str(Path(__file__).resolve().parents[1]/'setup_geometry/vectors.py'))
-fixtures['generate'](output)
+fixtures['generate'](output,512)
 sources=[]
 subprocess.run(['verilator','--lint-only','-Wall','-DSIM_MODE',
                 '--top-module','edrv32_gpu2_tile_setup','-F','rtl/filelists/gpu2_tile.f',

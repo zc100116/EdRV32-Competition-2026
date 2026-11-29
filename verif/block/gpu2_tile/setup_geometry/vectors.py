@@ -8,9 +8,9 @@ sys.path.insert(0,str(ROOT))
 from tools.gpu.model.v2 import setup,raster
 
 
-def generate(output):
+def generate(output,count=112):
     math=runpy.run_path(str(Path(__file__).resolve().parents[1]/'setup_math/vectors.py'))
-    triangles=math['generate'](output)
+    triangles=math['generate'](output,count)
     with (output/'geometry.txt').open('w') as file:
         for number,vertices in enumerate(triangles):
             a,b,c=vertices

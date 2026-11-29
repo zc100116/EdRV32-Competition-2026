@@ -7,13 +7,13 @@ sys.path.insert(0,str(ROOT))
 from tools.gpu.model.v2 import setup, raster
 
 
-def generate(output):
+def generate(output,count=112):
     rng=random.Random(0x405148)
     triangles=[((8,8),(1032,8),(8,1032)),((0,0),(1,0),(0,1)),
                ((0,0),(65535,65534),(65534,65533)),
                ((65536,0),(0,65536),(0,0)),
                ((-65528,-65528),(8,-65528),(-65528,8))]
-    for i in range(107):
+    for i in range(count-5):
         a=(rng.randrange(-1024,1024),rng.randrange(-1024,1024))
         b=(a[0]+rng.randrange(32768,65536),a[1]+rng.randrange(1,1024))
         c=(a[0]+rng.randrange(1,1024),a[1]+rng.randrange(32768,65536))

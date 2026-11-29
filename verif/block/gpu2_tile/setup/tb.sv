@@ -130,16 +130,21 @@ module tb;
         .gpu_stop_i(gpu_stop_i)
     );
 
-    reg [95:0] values [0:2047];
-    reg [153:0] expected [0:2047];
-    reg [17:0] factors [0:127][0:5];
-    reg [6:0] relative [0:127][0:1];
-    reg [36:0] edges [0:127][0:2];
-    reg [21:0] steps [0:127][0:5];
-    reg [2:0] top_left [0:127];
+    reg [95:0] values [0:8191];
+    reg [153:0] expected [0:8191];
+    reg [17:0] factors [0:511][0:5];
+    reg [6:0] relative [0:511][0:1];
+    reg [36:0] edges [0:511][0:2];
+    reg [21:0] steps [0:511][0:5];
+    reg [2:0] top_left [0:511];
     integer jobs [0:9];
     integer requested [0:9];
-    integer finish_cycle [0:127];
+    integer finish_cycle [0:511];
+    integer gaps [0:255];
+    integer gap_swap;
+    integer gap_index;
+    integer excess_cycles=0;
+    integer excessive_gaps=0;
     reg [5:0] queued_slot [0:3];
     reg [3:0] queued_attribute [0:3];
     reg [95:0] queued_values [0:3];
@@ -265,7 +270,7 @@ module tb;
                     read_next=0;
                 end
             end
-            if(qcount>0 && random_state[1:0]!=0) begin
+            if(qcount>0) begin
                 source_valid_i=1;
                 source_slot_i=queued_slot[qhead];
                 source_attribute_i=queued_attribute[qhead];
@@ -273,7 +278,7 @@ module tb;
                 qhead=(qhead+1)%4;
                 qcount--;
             end
-            request_ready_i=(qcount<4) && random_state[3:2]!=0;
+            request_ready_i=qcount<4;
             if(request_valid_o && request_ready_i) begin
                 ctx=int'(request_slot_o)/4;
                 triangle=jobs[ctx];
@@ -326,13 +331,27 @@ module tb;
         source_valid_i=0;
         repeat(3) @(negedge clk_i);
         if(head_valid_o || busy_o || qcount!=0) $fatal(1,"setup did not drain");
-        for(triangle=10;triangle<count-10;triangle++)
-            if(finish_cycle[triangle]-finish_cycle[triangle-1]>maximum_gap)
-                maximum_gap=finish_cycle[triangle]-finish_cycle[triangle-1];
+        // VT22: 512 references, no source/output throttle, middle 256 intervals.
+        for(triangle=128;triangle<384;triangle++) begin
+            gaps[triangle-128]=finish_cycle[triangle]-finish_cycle[triangle-1];
+            if(gaps[triangle-128]>30) begin
+                excess_cycles+=gaps[triangle-128]-30;
+                excessive_gaps++;
+            end
+        end
+        for(triangle=0;triangle<256;triangle++) begin
+            for(gap_index=triangle+1;gap_index<256;gap_index++) begin
+                if(gaps[triangle]>gaps[gap_index]) begin
+                    gap_swap=gaps[triangle];gaps[triangle]=gaps[gap_index];gaps[gap_index]=gap_swap;
+                end
+            end
+        end
+        maximum_gap=gaps[255];
         $display("PASS setup attrs=%0d triangles=%0d zero_area=3 coefficients=%0d first=%0d",
                  ATTRIBUTES,count,checked,first_cycle);
-        $display("setup_no_DDR steady=%0d cycles/%0d triangles max_gap=%0d",
-                 finish_cycle[count-11]-finish_cycle[9],count-20,maximum_gap);
+        $display("setup_no_DDR steady=%0d cycles/256 triangles max_gap=%0d p95=%0d p99=%0d excess_over_30=%0d gap_gt_30=%0d",
+                 finish_cycle[383]-finish_cycle[127],maximum_gap,gaps[243],gaps[253],
+                 excess_cycles,excessive_gaps);
         reference_attributes_i=16'h0004;
         reference_valid_i=1;
         header_valid_i=1;
