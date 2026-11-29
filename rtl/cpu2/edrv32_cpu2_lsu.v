@@ -581,7 +581,7 @@ module edrv32_cpu2_lsu #(
                     SQ_PAYLOAD-sq_chunk*16 : 16;
                 (* keep = "true", syn_preserve = 1, syn_keep = 1 *) reg enable_r;
                 reg [CHUNK_WIDTH-1:0] data_r;
-                always @(posedge clk_i or negedge rst_n_i) begin
+                (* keep = "true" *) always @(posedge clk_i or negedge rst_n_i) begin
                     if (!rst_n_i) enable_r <= 1'b1;
                     else enable_r <= !next_valid_w;
                 end
