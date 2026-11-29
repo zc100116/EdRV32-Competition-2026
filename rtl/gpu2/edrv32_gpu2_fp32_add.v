@@ -102,19 +102,63 @@ module edrv32_gpu2_fp32_add (
     wire [27:0] near_sum_w;
     wire [6:0] sum_lz_w;
     wire [6:0] near_lz_w;
-    assign sum_w = s1_opposite_r ? {1'b0, s1_big_r} - {1'b0, aligned_w}
-        : {1'b0, s1_big_r} + {1'b0, aligned_w};
+    assign sum_w = {1'b0, s1_big_r}
+        + ({1'b0, aligned_w} ^ {28{s1_opposite_r}}) + {27'b0, s1_opposite_r};
     // Cancellation beyond one bit is possible only for exponent gaps zero/one.
     // Its parallel sum therefore needs one alignment mux, independent of the
     // full barrel. Far sums have a leading one in one of their top three bits.
     assign near_aligned_w = s1_shift_r[0]
         ? {1'b0, s1_small_r[26:2], (|s1_small_r[1:0])} : s1_small_r;
-    assign near_sum_w = s1_opposite_r ? {1'b0, s1_big_r} - {1'b0, near_aligned_w}
-        : {1'b0, s1_big_r} + {1'b0, near_aligned_w};
-    edrv32_gpu2_fp32_lz77 u_lz_sum (
-        .data_i({near_sum_w, 49'b0}),
-        .count_o(near_lz_w)
-    );
+    assign near_sum_w = {1'b0, s1_big_r}
+        + ({1'b0, near_aligned_w} ^ {28{s1_opposite_r}}) + {27'b0, s1_opposite_r};
+    function [2:0] leading_zero8;
+        input [7:0] value_i;
+        begin
+            leading_zero8 = 3'd0;
+            casez (value_i)
+                8'b1???????: leading_zero8 = 3'd0;
+                8'b01??????: leading_zero8 = 3'd1;
+                8'b001?????: leading_zero8 = 3'd2;
+                8'b0001????: leading_zero8 = 3'd3;
+                8'b00001???: leading_zero8 = 3'd4;
+                8'b000001??: leading_zero8 = 3'd5;
+                8'b0000001?: leading_zero8 = 3'd6;
+                8'b00000001: leading_zero8 = 3'd7;
+                default: leading_zero8 = 3'd0;
+            endcase
+        end
+    endfunction
+    wire [31:0] near_padded_w;
+    (* keep = "true" *) wire [3:0] near_group_hit_w;
+    (* keep = "true" *) wire [11:0] near_group_count_w;
+    (* keep = "true" *) wire [1:0] near_group_w;
+    reg [2:0] near_low_count_w;
+    assign near_padded_w = {near_sum_w, 4'b0};
+    genvar group;
+    generate
+        for (group = 0; group < 4; group = group+1) begin : g_near_count
+            assign near_group_hit_w[group] = |near_padded_w[24-group*8 +: 8];
+            assign near_group_count_w[group*3 +: 3]
+                = leading_zero8(near_padded_w[24-group*8 +: 8]);
+        end
+    endgenerate
+    assign near_group_w[1] = !near_group_hit_w[0] && !near_group_hit_w[1]
+        && (near_group_hit_w[2] || near_group_hit_w[3]);
+    assign near_group_w[0] = !near_group_hit_w[0]
+        && (near_group_hit_w[1] || (!near_group_hit_w[2] && near_group_hit_w[3]));
+    always @(*) begin
+        near_low_count_w = near_group_count_w[2:0];
+        case (near_group_w)
+            2'd0: near_low_count_w = near_group_count_w[2:0];
+            2'd1: near_low_count_w = near_group_count_w[5:3];
+            2'd2: near_low_count_w = near_group_count_w[8:6];
+            2'd3: near_low_count_w = near_group_count_w[11:9];
+            default: near_low_count_w = near_group_count_w[2:0];
+        endcase
+    end
+    // CLZ of the padded word: 0..27 for a nonzero sum, 32 for zero.
+    // The existing zero flag owns zero-result sign/packing independently.
+    assign near_lz_w = {1'b0, !(|near_group_hit_w), near_group_w, near_low_count_w};
     assign sum_lz_w[6:2] = {5{s1_near_r}} & near_lz_w[6:2];
     assign sum_lz_w[1] = (s1_near_r && near_lz_w[1])
         || (!s1_near_r && !sum_w[27] && !sum_w[26]);
