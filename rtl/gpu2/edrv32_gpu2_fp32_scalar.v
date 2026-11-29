@@ -405,7 +405,9 @@ module edrv32_gpu2_fp32_scalar (
     (* keep = "true", syn_preserve = 1 *) reg [7:0] s9_right_r;
     wire [23:0] s10_mantissa_w;
     wire s10_increment_w;
-    reg signed [9:0] s9_exp_r;
+    reg [7:0] s9_biased_r;
+    reg s9_overflow_r;
+    reg s9_max_exp_r;
     reg s9_sign_r;
     reg s9_zero_r;
     always @(posedge clk_i) begin
@@ -417,7 +419,11 @@ module edrv32_gpu2_fp32_scalar (
             s8_shift_r[31:30], s8_shift_r[25:24], s8_shift_r[19:18],
             s8_shift_r[13:12], s8_shift_r[7:6], s8_shift_r[1:0]};
         s9_right_r <= s8_right_r;
-        s9_exp_r <= s8_exp_r < -10'sd126 ? -10'sd126 : s8_exp_r;
+        // Bias and classify before rounding. E10 then has one eight-bit
+        // carry increment rather than serial signed increment/bias/compare.
+        s9_biased_r <= s8_exp_r < -10'sd126 ? 8'd1 : s8_exp_r[7:0] + 8'd127;
+        s9_overflow_r <= s8_exp_r > 10'sd127;
+        s9_max_exp_r <= s8_exp_r == 10'sd127;
         s9_sign_r <= s8_sign_r;
         s9_zero_r <= s8_zero_r;
     end
@@ -458,15 +464,14 @@ module edrv32_gpu2_fp32_scalar (
     assign s10_increment_w = unused_s10_normal_w[31]
         && (unused_s10_normal_w[32] || (|unused_s10_normal_w[30:24]) || (|s9_sticky_groups_r));
     wire [24:0] s10_rounded_w;
-    wire signed [9:0] s10_exp_w;
     wire [7:0] s10_biased_w;
     assign s10_rounded_w = {1'b0, s10_mantissa_w} + {24'b0, s10_increment_w};
-    assign s10_exp_w = s9_exp_r + $signed({9'b0, s10_rounded_w[24]});
-    assign s10_biased_w = s10_exp_w[7:0] + 8'd127;
+    assign s10_biased_w = s9_biased_r + {7'b0, s10_rounded_w[24]};
     always @(posedge clk_i) begin
         result_o <= special_r[8] ? special_data_r[8]
             : s9_zero_r ? {s9_sign_r, 31'b0}
-            : s10_exp_w > 10'sd127 ? {s9_sign_r, 8'hff, 23'b0}
+            : s9_overflow_r || (s9_max_exp_r && s10_rounded_w[24])
+                ? {s9_sign_r, 8'hff, 23'b0}
             : {s9_sign_r, s10_rounded_w[24] ? s10_biased_w
                 : s10_rounded_w[23] ? s10_biased_w : 8'b0,
                 s10_rounded_w[24] ? s10_rounded_w[23:1] : s10_rounded_w[22:0]};
@@ -582,12 +587,16 @@ module edrv32_gpu2_fp32_scalar (
     endgenerate
     reg [23:0] tap_s6_mantissa_r;
     reg tap_s6_increment_r;
-    reg signed [9:0] tap_s6_exp_r;
+    reg [7:0] tap_s6_biased_r;
+    reg tap_s6_overflow_r;
+    reg tap_s6_max_exp_r;
     always @(posedge clk_i) begin
         tap_s6_mantissa_r <= tap_normal_w[47:24];
         tap_s6_increment_r <= tap_normal_w[23]
             && (tap_normal_w[24] || (|tap_normal_w[22:0]));
-        tap_s6_exp_r <= tap_normal_exp_r;
+        tap_s6_biased_r <= tap_normal_exp_r[7:0] + 8'd127;
+        tap_s6_overflow_r <= tap_normal_exp_r > 10'sd127;
+        tap_s6_max_exp_r <= tap_normal_exp_r == 10'sd127;
     end
     reg tap_product_sign_r;
     reg tap_product_zero_r;
@@ -596,15 +605,14 @@ module edrv32_gpu2_fp32_scalar (
         tap_product_zero_r <= product_zero_r[5];
     end
     wire [24:0] tap_s7_rounded_w;
-    wire signed [9:0] tap_s7_exp_w;
     wire [7:0] tap_s7_biased_w;
     assign tap_s7_rounded_w = {1'b0, tap_s6_mantissa_r} + {24'b0, tap_s6_increment_r};
-    assign tap_s7_exp_w = tap_s6_exp_r + $signed({9'b0, tap_s7_rounded_w[24]});
-    assign tap_s7_biased_w = tap_s7_exp_w[7:0] + 8'd127;
+    assign tap_s7_biased_w = tap_s6_biased_r + {7'b0, tap_s7_rounded_w[24]};
     always @(posedge clk_i) begin
         product_o <= tap_special_r[6] ? tap_special_data_r[6]
             : tap_product_zero_r ? {tap_product_sign_r, 31'b0}
-            : tap_s7_exp_w > 10'sd127 ? {tap_product_sign_r, 8'hff, 23'b0}
+            : tap_s6_overflow_r || (tap_s6_max_exp_r && tap_s7_rounded_w[24])
+                ? {tap_product_sign_r, 8'hff, 23'b0}
             : {tap_product_sign_r, tap_s7_rounded_w[24] ? tap_s7_biased_w
                 : tap_s7_rounded_w[23] ? tap_s7_biased_w : 8'b0,
                 tap_s7_rounded_w[24] ? tap_s7_rounded_w[23:1] : tap_s7_rounded_w[22:0]};
