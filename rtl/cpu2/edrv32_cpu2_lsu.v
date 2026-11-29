@@ -256,7 +256,6 @@ module edrv32_cpu2_lsu #(
     wire prepared_response_w;
     wire prepared_response_store_w;
     wire [1:0] prepared_response_left_w;
-    wire done_fallthrough_w;
     wire complete_device_w;
     wire complete_exception_w;
     wire complete_access_w;
@@ -414,15 +413,15 @@ module edrv32_cpu2_lsu #(
     end
     assign response_complete_w = state_r == S_RESPONSE && dc_resp_valid_i &&
         (dc_resp_error_i || !double_r || beat_r);
-    assign done_fallthrough_w = state_r == S_BEAT_DONE && dc_done_valid_i &&
-        (dc_done_error_i || !double_r || beat_r);
-    assign complete_low_w = response_complete_w && !beat_r ? response_data_w :
-        done_fallthrough_w && !beat_r ? dc_done_data_i : low_r;
-    assign complete_high_w = response_complete_w && beat_r ? response_data_w :
-        done_fallthrough_w && beat_r ? dc_done_data_i : high_r;
-    assign complete_device_w = device_r || (response_complete_w && dc_resp_device_i);
-    assign complete_exception_w = response_complete_w ? dc_resp_error_i : exception_r;
-    assign complete_access_w = response_complete_w ? dc_resp_error_i : done_error_r;
+    // Response validity controls acceptance, not the payload source mux.
+    // S_RESPONSE selects the current cache payload; held completions use
+    // the existing local registers. Device beat acknowledgments update those
+    // registers before S_DONE exposes the asynchronous result.
+    assign complete_low_w = state_r == S_RESPONSE && !beat_r ? response_data_w : low_r;
+    assign complete_high_w = state_r == S_RESPONSE && beat_r ? response_data_w : high_r;
+    assign complete_device_w = device_r || (state_r == S_RESPONSE && dc_resp_device_i);
+    assign complete_exception_w = state_r == S_RESPONSE ? dc_resp_error_i : exception_r;
+    assign complete_access_w = state_r == S_RESPONSE ? dc_resp_error_i : done_error_r;
     assign req_mask_w = req_double_w || req_fp_w || lsu_req_instr_i[13] ? 4'hf :
         lsu_req_instr_i[12] ? 4'h3 : 4'h1;
     assign overlap_w = (state_r == S_RESPONSE || state_r == S_COMPLETE) &&
