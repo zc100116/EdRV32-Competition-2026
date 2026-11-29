@@ -6,6 +6,7 @@
 ../../../rtl/tech/edrv32_ram_gpu2_sfu_scratch.v
 ../../../rtl/tech/edrv32_ram_gpu2_sfu_meta.v
 ../../../rtl/tech/edrv32_ram_gpu2_sfu_word16.v
+../../../rtl/tech/edrv32_ram_gpu2_geom_sfu32.v
 ../../../rtl/tech/edrv32_ram_gpu2_sfu_word5.v
 ../../../rtl/tech/edrv32_ram_gpu2_sfu_queue.v
 ../../../rtl/gpu2/edrv32_gpu2_fp32_lz24.v
