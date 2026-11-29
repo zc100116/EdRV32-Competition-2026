@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | v0.8 |
+| 版本 | v0.9 |
 | 日期 | 2026-11-29 |
 | 状态 | 草案；供协调者审核，不替代正在上板的 gpu-spec v0.6 |
 | 范围 | GPU v2 IP、原生命令、ES 1.1 驱动及桌面 GL 1.x 兼容层的边界 |
@@ -34,14 +34,14 @@ clk_gpu 必须按 200 MHz 设计，150 MHz 为保底目标 **[待定 G2-01]**。
 | F08 | 2 逻辑纹理单元、独立矩阵/坐标/env | 一采样器两遍 | texture 对象与描述符 | TexGen 转输入坐标 |
 | F09 | POT 2D、全部 mip、REPEAT/CLAMP_TO_EDGE、6 MIN/2 MAG | 地址、过滤、LOD、cache | 上传、分配、完整性与空图像语义 | 桌面允许的调用转换 |
 | F10 | A/L/LA/RGB/RGBA；UB/565/4444/5551 | 内部格式解码 | 上传布局与格式转换 | 同一纹理对象 |
-| F11 | Tex(Sub)Image、CopyTex(Sub)Image、GENERATE_MIPMAP | tile 物化 | 拷贝、box mip 生成、更新同步 | 桌面调用转换 |
+| F11 | Tex(Sub)Image、CopyTex(Sub)Image、GENERATE_MIPMAP | 分段写回目标 | 拷贝、box mip 生成、更新同步 | 桌面调用转换 |
 | F12 | OES_compressed_paletted_texture 的 10 种上传格式 | 解压后纹理采样 | palette4/8 × RGB8/RGBA8/565/4444/5551 解压 | 同驱动 |
 | F13 | 六种纹理环境和完整 COMBINE | env0→env1 | 参数保存/查询 | 同驱动 |
 | F14 | LINEAR/EXP/EXP2 雾 | 顶点因子、像素 RGB 混合 | 雾状态 | 显式 FogCoord/secondary color 不列为 ES 核心 |
 | F15 | alpha/depth/stencil 全部比较、mask、清除 | 像素流水 | 默认状态、API 检查 | 同驱动 |
 | F16 | 全部合法 BlendFunc、16 logic op、RGBA mask、dither | 像素流水 | 保存查询 | 同驱动 |
 | F17 | PolygonOffset | setup 斜率与 Z 偏移 | factor/units | 同驱动 |
-| F18 | ReadPixels、OES_read_format、pack alignment | 目标物化 | RGBA/UB、native565 打包读回 | 桌面读回转换 |
+| F18 | ReadPixels、OES_read_format、pack alignment | 分段写回目标 | RGBA/UB、native565 打包读回 | 桌面读回转换 |
 | F19 | SAMPLE_* state/query、Flush/Finish、Get/Is/Gen/Delete/Bind、hint、错误/字符串 | 提交、退休状态 | 全部 API 状态和错误、matrix-as-int-bits 核心查询 | 桌面状态和错误 |
 | F20 | 对象运动/碰撞；quad 快通道、后处理 AA | 后二者可选，默认关闭 | 对象单元功能 | 按桌面调用语义提交 |
 
@@ -72,14 +72,13 @@ FBO、NPOT、各向异性、matrix palette、stipple 不在本轮目标。桌面
 | 0x01 | STATE | state ID、状态包地址/长度；发布后只影响后续 draw |
 | 0x02 | PROGRAM | 程序地址、行数、入口；装入当前状态对应微码 |
 | 0x03 | CONSTANTS | vec4 常量地址、首索引、数量；draw 期间不可变 |
-| 0x10 | FRAME_BEGIN | slot、frame_id、目标描述符、顶点/bin 内存区域；槽所需的地址全部由本命令的负载给出；槽为 FREE 后建立本槽所有权 |
+| 0x10 | FRAME_BEGIN | slot、frame_id、目标描述符、顶点/bin 内存区域；槽所需的地址全部由本命令的负载给出；目标描述符给出 C/D/S 各自是否从 DDR 载入原内容、是否写出；槽为 FREE 后建立本槽所有权 |
 | 0x11 | CLEAR | C/D/S 值和 enable、scissor、各写 mask；必须按命令顺序 bin |
 | 0x20 | DRAW_ARRAYS | primitive、first/count、输入描述符、state ID |
 | 0x21 | DRAW_ELEMENTS | primitive、index 地址/type/count、输入描述符、state ID |
 | 0x22 | DRAW_QUAD | 可选快通道记录地址/count；仅使能配置可用 |
 | 0x30 | BIN_SEAL | slot；写出全部列表尾块；此前几何和 bin 写响应完成后槽 ready |
 | 0x31 | TILE_RENDER | slot、tile 范围；交给像素侧排队，依次读取封存 bin、load、setup、绘制、store |
-| 0x40 | MATERIALIZE | 目标、矩形、序列号；此前影响区域的所有 tile 必须物化 |
 | 0x41 | FRAME_END | slot、frame_id；随本槽的 TILE_RENDER 按顺序交给像素侧，不阻塞后续译码；最后 tile 读完且目标 B 响应完成后退休 |
 | 0x42 | FENCE | 序列号；此前命令所有写响应完成后发布完成 |
 
@@ -92,7 +91,7 @@ FBO、NPOT、各向异性、matrix palette、stipple 不在本轮目标。桌面
 | texture[0..1] | enable、图像/采样描述符、base format、env/COMBINE sources/operands/scales、常量色 |
 | fog | enable、fogRGB；因子计算参数必须进入顶点常量 |
 | pixel | alpha/depth/stencil enable/函数/ref/读写mask/三操作、blend因子、logic opcode、RGBA/depth mask、dither |
-| target | 目标描述符和物化序列关联；clear值必须随CLEAR命令保存 |
+| target | 目标描述符；clear值必须随CLEAR命令保存 |
 
 目标描述符必须含颜色/D/S 基址、pitch、尺寸、格式、load/store 选择。纹理描述符必须含 base format、内部存储格式、每 mip 地址/尺寸/pitch、MIN/MAG、wrap、env 和对象版本。应用对象名不得直接作为 cache 身份。
 
@@ -229,11 +228,11 @@ PolygonOffset 必须在深度比较前加 `max(abs(dz/dx),abs(dz/dy))*factor+r*u
 
 ### 2.10 tile load/store、ReadPixels 与可选功能
 
-每个物化区间必须按命令顺序处理 tile；保留目标时必须 load 旧 C/D/S，clear 只可替代其实际覆盖且允许写入的位。store 必须写出后续提交需要的 C/D/S，不能仅写颜色而丢失后续使用的 D/S。RGB565/D16/S8 每像素5 B；完整保留区间读写共10 B/像素。
+每一段（第5节）必须按命令顺序处理 tile；保留目标时必须 load 旧 C/D/S，clear 只可替代其实际覆盖且允许写入的位。store 必须写出后续提交需要的 C/D/S，不能仅写颜色而丢失后续使用的 D/S。RGB565/D16/S8 每像素5 B；完整保留的一段读写共10 B/像素。
 
-ReadPixels/CopyTex/Finish 必须先使此前相关 tile 和最后写响应完成。RGBA/UNSIGNED_BYTE 读回 RGB565 必须位复制展开且 alpha=255；pack alignment 必须支持1/2/4/8，按 GL 左下行序输出。驱动必须执行 BSP 一致性操作；Flush 只保证提交，Finish 必须等待此前全部工作退休。
+ReadPixels/CopyTex/Finish 必须先使此前相关 tile 和最后写响应完成：驱动按第5节结束当前一段，并等 RETIRED_FRAME 到达该段的 frame_id。RGBA/UNSIGNED_BYTE 读回 RGB565 必须位复制展开且 alpha=255；pack alignment 必须支持1/2/4/8，按 GL 左下行序输出。驱动必须执行 BSP 一致性操作；Flush 只保证提交，Finish 必须等待此前全部工作退休。
 
-quad 快通道、后处理 AA 可配置，默认必须关闭。对象运动/碰撞必须由驱动执行。quad 初值只服务屏幕1:1 nearest，不得改变 ES 点/线/三角形语义；AA 初值沿用 v0.6 五点规则，但 tile 邻域必须来自同一原始目标，halo/物化次序 **[待定 G2-12]**。AA 不得作为 MSAA 报告。
+quad 快通道、后处理 AA 可配置，默认必须关闭。对象运动/碰撞必须由驱动执行。quad 初值只服务屏幕1:1 nearest，不得改变 ES 点/线/三角形语义；AA 初值沿用 v0.6 五点规则，但 tile 邻域必须来自同一原始目标，halo/分段写回次序 **[待定 G2-12]**。AA 不得作为 MSAA 报告。
 
 ## 3. 接口
 
@@ -268,11 +267,10 @@ quad 快通道、后处理 AA 可配置，默认必须关闭。对象运动/碰�
 | 0x004–0x07C | 公共引擎寄存器 | 按SoC | 按SoC | CTRL/STATUS/IRQ/DESC/DOORBELL/DONE_COUNT/PERF 等按公共表，不重分配 |
 | 0x108 | SLOT_STATUS | RO | 0 | 初值每槽2位：FREE/BUILD/READY/RENDER；完成回FREE |
 | 0x10C | RETIRED_FRAME | RO | 0 | 最近已完成目标写响应的 frame_id |
-| 0x110 | MATERIALIZED_SEQ | RO | 0 | 最近完成物化的序列号 |
 | 0x114 | CAPS | RO | 参数值 | 初值打包目标格式、MAX_TEXTURE_SIZE、quad/AA能力 |
 | 0x118 | LIST_STATUS | RO | 1 | bit0 LIST_READY：为1时可以写 DOORBELL 提交下一条列表，规则见第5节；偏移和位置为 **[待定 G2-03]** 初值 |
 
-PERF[0..15] 初值：busy、变换顶点、裁后非退化三角形、tile引用、通过像素、纹理miss、DDR读等待、DDR写等待、顶点周期、setup周期、光栅周期、纹理周期、物化周期、输入cache miss、tile顶点cache miss、0。PERF 必须按 SoC 事件寄存一拍后计数、按位宽回绕；功能完成序号不得以 PERF 替代。
+PERF[0..15] 初值：busy、变换顶点、裁后非退化三角形、tile引用、通过像素、纹理miss、DDR读等待、DDR写等待、顶点周期、setup周期、光栅周期、纹理周期、load/store周期、输入cache miss、tile顶点cache miss、0。PERF 必须按 SoC 事件寄存一拍后计数、按位宽回绕；功能完成序号不得以 PERF 替代。
 
 ## 5. 行为与时序
 
@@ -280,10 +278,16 @@ PERF[0..15] 初值：busy、变换顶点、裁后非退化三角形、tile引用
 
 命令必须按列表顺序译码，按以下规则交给两侧：
 
-- 几何命令按列表顺序交给几何侧。TILE_RENDER 进入像素侧队列后，译码必须继续；像素侧按列表中的顺序执行，并且必须等到本槽 BIN_SEAL 完成后才能开始。队列最多保存两条 TILE_RENDER，每个帧槽一条。一个槽在释放前能否有多条 TILE_RENDER，与区间模型一起确定 **[待定 G2-03]**。
+- 几何命令按列表顺序交给几何侧。TILE_RENDER 进入像素侧队列后，译码必须继续；像素侧按列表中的顺序执行，并且必须等到本槽 BIN_SEAL 完成后才能开始。每个帧槽从 FRAME_BEGIN 到 FRAME_END 必须只有一条 TILE_RENDER；队列最多保存两条 TILE_RENDER，每个帧槽一条。
 - FRAME_END 必须排在本槽最后一条 TILE_RENDER 之后，并按列表顺序交给像素侧，不得阻塞后续命令的译码。像素侧处理完本帧且最后一个目标 B 响应返回后，必须更新 RETIRED_FRAME，并把槽恢复为 FREE。
 - 译码到 FRAME_BEGIN 时，如果指定的槽不是 FREE，必须停止译码并等待。几何侧已经接收的命令和像素侧的任务必须继续执行，不得等待译码。软件必须先提交会释放该槽的 FRAME_END，再提交复用该槽的 FRAME_BEGIN。
 - 译码到 FENCE 时，必须等此前所有命令及其写响应完成，再发布序列号并继续译码。需要两帧重叠时，不要在两帧之间放 FENCE；软件通过 RETIRED_FRAME 判断一帧是否完成。
+
+一帧画到一半需要读回或拷贝目标（ReadPixels、CopyTex(Sub)Image、Finish）时，驱动必须把这一帧分成多段，每段按普通帧处理：
+
+- 每段占用一个帧槽一次，命令为 FRAME_BEGIN → 几何命令 → BIN_SEAL → TILE_RENDER → FRAME_END。读回前的一段必须写出后续还要用的 C/D/S；驱动等 RETIRED_FRAME 到达该段的 frame_id 后再读回。
+- 后一段的 FRAME_BEGIN 设置为从 DDR 载入原内容。像素侧开始这一段的载入前，必须等此前全部写响应返回。普通帧只有一段。
+- 不设单独的物化命令。
 
 列表提交规则如下：
 
@@ -357,7 +361,7 @@ ABORT 必须停止取新命令，同时放弃全部未完成的列表（最多�
 |---|---|---|
 | G2-01 | 200MHz设计/150保底、W256有效η=.55、GPU份额1.5GB/s | PDS小探针→整片P&R→板测 |
 | G2-02 | 公开范围：viewport1280×720、point/line[1,1]、桌面函数集合见2.1 | API清单/点线模型完成、驱动Task前 |
-| G2-03 | 已确认：一条按序译码的命令列表，删除两个槽描述符寄存器；上一条列表译码完即可提交下一条，最多两条未完成，LIST_READY 指示可否提交；待定：两条列表的完成顺序和 DONE_COUNT、LIST_READY 的位置、区间、状态包、mip 和缓存失效，以及逐位编码，其余初值见2.2/3/4/6 | 驱动与模型联合评审，RTL并行前 |
+| G2-03 | 已确认：一条按序译码的命令列表，删除两个槽描述符寄存器；上一条列表译码完即可提交下一条，最多两条未完成，LIST_READY 指示可否提交；一帧中途读回时分段，每段占一个帧槽一次、只有一条 TILE_RENDER，删除 MATERIALIZE 和 MATERIALIZED_SEQ；待定：两条列表的完成顺序和 DONE_COUNT、LIST_READY 的位置、状态包、mip 和缓存失效，以及逐位编码，其余初值见2.2/3/4/6 | 驱动与模型联合评审，RTL并行前 |
 | G2-04 | 已确认：64B主记录和双面光照的32B扩展布局，保持FP32；顶点 cache 如何存放两种记录归G2-05 | 全ES状态字段枚举和跨tile逐位模型、bin RTL前 |
 | G2-05 | 已确认：12B列表项直接存顶点地址，64B块存5项；待定：尾块缓冲bank和端口、顶点cache组织、真实流量 | 格式原型和实际DDR字节计数、bin RTL前 |
 | G2-06 | 1024×(64+控制)；控制初值14×8，总176有效位/5DRM | 静态排程编码、所有状态容量验证、顶点RTL前 |
@@ -380,3 +384,4 @@ ABORT 必须停止取新命令，同时放弃全部未完成的列表（最多�
 | 2026-11-29 | v0.6 | 2.8 的 A 纹理展开由 (1,1,1,A) 改为 ES 1.1.12 表 3.14 规定的 (0,0,0,A)；只影响 COMBINE 读取 A 纹理的颜色，传统环境模式不变。用户2026-11-29确认 |
 | 2026-11-29 | v0.7 | 几何和像素命令使用同一条列表：TILE_RENDER 进入最多两项的像素侧队列，FRAME_END 不阻塞译码，补充 FRAME_BEGIN 和 FENCE 的等待规则；删除 SLOT0_DESC/SLOT1_DESC。用户2026-11-29确认使用一条列表，依据 docs/design/2026-11-29-gpu-v2-contracts.md |
 | 2026-11-29 | v0.8 | 增加列表提交规则：DOORBELL 锁存 DESC_BASE/DESC_COUNT；上一条列表译码完即可提交下一条，最多两条未完成；新增只读 LIST_READY，为0时 DOORBELL 写入忽略；每条列表的完成只等待自己的命令和写响应；ABORT 放弃全部未完成的列表。用户2026-11-29确认 3.1a 方案 A，依据 docs/design/2026-11-29-gpu-v2-contracts.md |
+| 2026-11-29 | v0.9 | 一帧中途读回或拷贝目标时由驱动分段，每段按普通帧使用一个帧槽、只有一条 TILE_RENDER；后一段由 FRAME_BEGIN 的目标描述符指定从 DDR 载入原内容，载入前等此前全部写响应；删除 MATERIALIZE 命令和 MATERIALIZED_SEQ 寄存器，PERF 的物化周期改为 load/store 周期。用户2026-11-29确认 3.2 方案 A，依据 docs/design/2026-11-29-gpu-v2-contracts.md |

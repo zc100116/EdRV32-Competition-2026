@@ -2,9 +2,9 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 / 日期 | v0.8 / 2026-11-29 |
+| 版本 / 日期 | v0.9 / 2026-11-29 |
 | 状态 | 草案；仅为验证工作设计，未声称已运行或通过 |
-| 对应规格 | docs/spec/gpu-v2-spec.md v0.8 |
+| 对应规格 | docs/spec/gpu-v2-spec.md v0.9 |
 | 依据 | GPU v2 架构 M-5/M-6/M-8 数值语料、M-9 流量模型；gpu-spec v0.6 §2.13；ES 1.1.12 |
 
 ## 1. 验证对象和范围
@@ -20,7 +20,7 @@ GPU模块验证负责命令至DDR目标的可见结果与事务；SoC层负责AP
 | 层级 | 环境/结构 | 参考与观测 |
 |---|---|---|
 | 单元 | Verilator5 --timing，SV自检TB；必要四态/复位用Icarus | 顶点指令/结果、SFU请求/返回、setup行、覆盖mask、cache返回、像素写入逐项记分 |
-| GPU模块 | 命令DDR镜像+APB BFM+AXI256存储模型，可控合法背压 | Python v2执行相同列表，逐位比目标、顶点/bin与物化输出；事务计数 |
+| GPU模块 | 命令DDR镜像+APB BFM+AXI256存储模型，可控合法背压 | Python v2执行相同列表，逐位比目标、顶点/bin与分段写回输出；事务计数 |
 | PC软件 | 同一API fixture在PC模拟器v2与Mesa EGL ES1上下文执行 | ReadPixels图像、API错误/查询、GL状态、driver命令跟踪 |
 | SoC | CPU软件+BSP+存储/显示模型，独立验证worker | SIM_EXIT、UART、IRQ、DDR最终字节和DISP读取 |
 | Windows | PDS小探针/全GPU/整片，用户GUI+Windows Codex | 时序/层次资源/IP行为；上板串口与显示/读回 |
@@ -74,7 +74,7 @@ Mesa应使用明确启用gles1的构建、EGL_OPENGL_ES_API、client version1、
 | VT13 | §2.8、§2.5 | cache hit/miss/refill/evict/合并、四bank、跨line、两对象同地址不同版本、更新失效 | 定向冲突流+随机合法背压 | 冷/热cache最终输出相同；miss/字节/顺序逐项检查 | s/f/p |
 | VT14 | §2.9、§2.1 F13/F14 | 两stage反馈、disabled stage、base format、所有env/COMBINE合法source/operand/scale、DOT3、三种雾 | 定向真值/边值+API组合，含 COMBINE 读取 A 纹理的颜色及反相 operand | 各stage逐位，M/A | s/f |
 | VT15 | §2.9、§2.1 F15–F17 | alpha/depth/stencil八函数、六操作、全部mask、blend合法因子、16logic、Da=1、alpha0、dither、offset | 全枚举定向+同字连续RMW | 内部事件及最终C/D/S逐位，M/A | s/f |
-| VT16 | §2.10、§2.1 F11/F18 | 全/部分clear、保留C/D/S、load/store、masked clear、Read/Copy跨tile、RGBA/565、pack1/2/4/8与行序 | 多物化区间API序列 | DDR与读回逐字节，M；完成必须等B | s/f |
+| VT16 | §2.10、§2.1 F11/F18 | 全/部分clear、保留C/D/S、load/store、masked clear、Read/Copy跨tile、RGBA/565、pack1/2/4/8与行序；一帧中途读回时分段，后一段载入前一段写出的C/D/S、载入等此前全部写响应、读回等该段RETIRED_FRAME | 多段API序列 | DDR与读回逐字节，M；完成必须等B | s/f |
 | VT17 | §5、§2.1 F19 | 一条列表内第N帧像素与第N+1帧几何重叠、TILE_RENDER 排队和列表顺序、FRAME_END 不阻塞译码、FRAME_BEGIN 等待槽且像素侧继续、FENCE 等待全部写响应、分两条列表提交的第N帧像素与第N+1帧几何重叠、LIST_READY 在译码中和两条未完成时为0且此时DOORBELL被忽略、每条列表完成只等自己的写响应、BUSY/IDLE、ready/退休、资源复用、纹理更新/删除、数组快照、Flush/Finish、依赖帧 | 交错序列+随机合法AXI等待 | 与全串行Python相同、槽状态与资源最后引用时刻 | s/f |
 | VT18 | §6、§5 | opcode错误、关闭可选opcode、RRESP/BRESP错误、ABORT排空并放弃两条未完成列表 | 命令边界定向注错 | ERR/IRQ/停止取新命令/已有事务完成；不测规格外错误 | s/f |
 | VT19 | §2.1 F19、§2.1限制表 | ES默认状态/Get/Is/对象/API错误/栈限制/查询/无MSAA/OES_read_format | API定向、每个公布入口 | M及ES状态表；必需扩展缺失即失败 | s/f |
@@ -129,7 +129,7 @@ Mesa应使用明确启用gles1的构建、EGL_OPENGL_ES_API、client version1、
 
 ## 5. 覆盖目标
 
-每条规格行为必须至少映射到§3一个测试，枚举集合覆盖必须100%。跨项组合必须覆盖两纹理×一般q×fog×alpha/depth/stencil、clear mask×物化重开、双槽×状态/纹理版本、clip×flat/双面、边界helper×LOD；不得只靠单项开关覆盖宣称完整功能。
+每条规格行为必须至少映射到§3一个测试，枚举集合覆盖必须100%。跨项组合必须覆盖两纹理×一般q×fog×alpha/depth/stencil、clear mask×分段载入、双槽×状态/纹理版本、clip×flat/双面、边界helper×LOD；不得只靠单项开关覆盖宣称完整功能。
 
 | 规格 | 测试闭合 |
 |---|---|
@@ -184,3 +184,4 @@ PDS必须分别给200/150MHz时序、资源向量和CLMA/CLMS占用；只有实�
 | 2026-11-29 | v0.6 | 跟随规格v0.6：VT12直接对照ES 1.1.12表3.14检查五种base format；VT14增加COMBINE读取A纹理的颜色和反相operand |
 | 2026-11-29 | v0.7 | 跟随规格v0.7：VT17增加单列表的并行、排队和等待规则 |
 | 2026-11-29 | v0.8 | 跟随规格v0.8：VT01增加LIST_READY复位值和DOORBELL锁存；VT17增加两条列表的重叠、LIST_READY和逐条完成；VT18增加ABORT放弃两条列表 |
+| 2026-11-29 | v0.9 | 跟随规格v0.9：VT16改为检查一帧中途分段写回、载入和读回顺序；不再测试MATERIALIZE和MATERIALIZED_SEQ |

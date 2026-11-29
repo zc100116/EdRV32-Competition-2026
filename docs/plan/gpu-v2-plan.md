@@ -4,7 +4,7 @@
 |---|---|
 | 版本 / 日期 | v0.1 / 2026-11-27 |
 | 状态 | 草案；探针G-P01～P04已有PDS数据，G-P05并行度已由用户确认；G-M02a/G-M03a已派发；完整RTL尚未开始 |
-| 对应文档 | docs/spec/gpu-v2-spec.md、docs/testplan/gpu-v2-testplan.md v0.8 |
+| 对应文档 | docs/spec/gpu-v2-spec.md、docs/testplan/gpu-v2-testplan.md v0.9 |
 | 决策依据 | 用户批准进入规格阶段；GPU v2架构M-9最终推荐及M-8/M-6单元结论 |
 
 ## 1. 目标和完成标准
@@ -45,14 +45,14 @@
 
 | 编号 | 内容 | 执行者（角色/模型） | 依赖 | 验收标准 | 分支或任务卡初值 | 状态 |
 |---|---|---|---|---|---|---|
-| G-M01 | 冻结原生命令、状态包、全属性顶点/bin/目标格式与单元接口 | 协调者Claude，模型/驱动接口评审Codex Sol/medium | G-P05 | 逐字段编码可生成，一般q/双面完整性明确；列表流量更新；G2-02..06关闭到可实现版本 | task-gpu-v2-contracts | [~] 2026-11-29 协调者开始（docs/design/2026-11-29-gpu-v2-contracts.md）：用户已确认64 B主记录加按draw状态的32 B扩展（规格v0.3）；tile列表直接存顶点地址，顶点布局同时确定（规格v0.4）；尾块缓冲和cache组织仍待逐拍核对，G2-03 已确认一条命令列表（规格v0.7）和忙时提交方案A（规格v0.8，最多两条未完成列表、LIST_READY）；还有区间、状态包、mip和缓存失效三项等用户逐项确认 |
+| G-M01 | 冻结原生命令、状态包、全属性顶点/bin/目标格式与单元接口 | 协调者Claude，模型/驱动接口评审Codex Sol/medium | G-P05 | 逐字段编码可生成，一般q/双面完整性明确；列表流量更新；G2-02..06关闭到可实现版本 | task-gpu-v2-contracts | [~] 2026-11-29 协调者开始（docs/design/2026-11-29-gpu-v2-contracts.md）：用户已确认64 B主记录加按draw状态的32 B扩展（规格v0.3）；tile列表直接存顶点地址，顶点布局同时确定（规格v0.4）；尾块缓冲和cache组织仍待逐拍核对，G2-03 已确认一条命令列表（规格v0.7）、忙时提交方案A（规格v0.8，最多两条未完成列表、LIST_READY）和中途读回分段（规格v0.9，删除MATERIALIZE）；还有状态包、mip和缓存失效两项等用户逐项确认 |
 | G-M02 | Python v2逐位模型：顶点/SFU/clip/source48与完整图元覆盖 | 模型Codex Sol/medium | G-M01 | VT04–11的逐位向量、M5/M6全部原语料与780恒等式；特殊值/负分母按定稿契约 | task-gpu-v2-model-geometry | [ ] |
 | G-M02a | G-M02中不依赖命令/顶点格式的部分：FP32、SFU、顶点指令执行、source48 setup/重定位、三角形覆盖；裁剪/投影/特殊值只比较候选 | 模型Codex Sol/medium | 规格已唯一确定的算法，不依赖G-M01 | selftest_geometry通过；M5/M6/M8语料零差异；docs/reports/2026-11-29-precision-gpu2-geometry.md | 共用gpu-dev，只改归属文件 | [x] 模型和报告已提交（dd68c62aa，ctx_12030af2b059 已释放），自检零差异；评审发现规格2.6把0的指数也算进公共指数，属性含0时插值错误（docs/debug/2026-11-29-gpu2-setup-zero-exponent.md）。用户2026-11-29确认规格v0.5；G-M02b已修正模型并补独立精度测试（f8ebfa6b9、66c7e71e2，已评审，ctx_d66852545caf已释放）：旧模型在新测试中失败12008项，修正后全部通过；原有624条记录和7918个探针不变。裁剪、投影和特殊值的候选仍归G2-07 |
 | G-M03 | Python v2逐位模型：cache语义、双纹理/env/fog/像素/目标/双槽 | 模型Codex Sol/medium | G-M02 | VT12–18定向期望、所有枚举/顺序、ReadPixels布局；模型自检通过 | task-gpu-v2-model-pixel | [ ] |
 | G-M03a | G-M03中不依赖目标记录格式的部分：纹理解码/寻址/过滤、像素测试/logic/mask、已确定的env；其余env/雾/blend/量化只比较候选 | 模型Codex Sol/medium | 规格已唯一确定的算法，不依赖G-M01、G-M02 | selftest_pixel通过；docs/reports/2026-11-29-precision-gpu2-pixel.md | 共用gpu-dev，只改归属文件 | [x] 模型和报告已提交（cce617f3d、882355b72，ctx_f39de4466ec5 已释放），自检通过。协调者对照 ES 1.1.12 核对了纹理过滤、mip 选级、env 以及 alpha/模板/深度/混合条款，发现规格 2.8 的 A8 展开 (1,1,1,A) 与表 3.14 的 (0,0,0,A) 不符，只影响 COMBINE；用户2026-11-29确认规格v0.6，G-M03b已修改并评审（9c654c34a、5d40cb201，ctx_80f4761f6c1a已释放）：独立表2816例中，旧模型只有A8的256例失败，修改后全部通过；COMBINE读取颜色的测试待G2-11；G2-10/G2-11 的舍入选择等用户决定 |
 | G-M04 | PC C模拟器升级v2，接统一格式/命令与API fixture回放 | 模拟器Codex Sol/medium | G-M03 | 同命令/DDR输入与Python最终目标/读回逐位一致；C11 -Wall -Wextra -Werror；旧入口不被误当v2 | task-gpu-v2-emu | [ ] |
 | G-M05 | Mesa ES1环境、piglit PG01–04与API/帧fixture、容差校准 | 验证Codex Sol/medium | G-M04 | 真ES1+软件renderer证据、源码目标实跑、M分类误差与边界报告；V2-01/02由协调者冻结 | task-gpu-v2-api-reference | [ ] |
-| G-M06 | v2事件/周期与DDR/cache trace模型，重算三档和1k/5k/10k预算 | 模型Codex Sol/medium | G-M04 | M9原点复现；v/f/λ实数、扩展记录/输入索引/列表状态项和未填满块/物化字节完整，lower/planning/serial分列；不得宣称已板测 | task-gpu-v2-cycle-model | [ ] |
+| G-M06 | v2事件/周期与DDR/cache trace模型，重算三档和1k/5k/10k预算 | 模型Codex Sol/medium | G-M04 | M9原点复现；v/f/λ实数、扩展记录/输入索引/列表状态项和未填满块/分段写回和载入字节完整，lower/planning/serial分列；不得宣称已板测 | task-gpu-v2-cycle-model | [ ] |
 
 ### 3.3 按单元拆RTL Task
 
@@ -69,7 +69,7 @@
 | G-R07 | 两投影纹理透视/2×2 LOD和helper流水 | RTL Codex Sol/medium | G-M05/06 | VT10/12，一般q、负/零分母按定稿语义、各舍入节点逐位 | task-gpu-v2-perspective | [ ] |
 | G-R08 | texture格式/地址/过滤/两遍反馈、64/128/192KiB四bank cache | RTL Codex Sol/medium | G-M05/06 | VT12/13/22，冷/热输出相同，miss/evict/更新身份正确、服务率实测 | task-gpu-v2-texture | [ ] |
 | G-R09 | env/COMBINE、雾、coverage alpha、全部像素运算 | RTL Codex Sol/medium | G-M05/06 | VT14/15/22全枚举、alpha0、Da=1、logic旁路、连续RMW正确 | task-gpu-v2-pixel | [ ] |
-| G-R10 | tile load/store、RGB565/D16S8与可选目标、物化/ReadPixels支持 | RTL Codex Sol/medium | G-M05/06 | VT16，保留D/S/clear mask、多区间、目标最后B完成 | task-gpu-v2-target | [ ] |
+| G-R10 | tile load/store、RGB565/D16S8与可选目标、分段载入/ReadPixels支持 | RTL Codex Sol/medium | G-M05/06 | VT16，保留D/S/clear mask、多区间、目标最后B完成 | task-gpu-v2-target | [ ] |
 | G-R11 | 原生命令/APB寄存器、双槽控制、状态版本、完成/中断/ABORT | RTL Codex Sol/medium；共享定义协调者 | G-M05/06 | VT01/02/17/18，两个边界错误，无内部额外检查；退休与所有权严格正确 | task-gpu-v2-command | [ ] |
 | G-V01 | 独立GPU模块/SoC TB与API fixture适配 | 独立验证Codex Sol/medium，不读被测RTL | G-M05/06、冻结接口 | 按VT01–25实现计划内测试和字段映射；模块比较Python，SoC含P3/PLIC/BSP | task-gpu-v2-block-verif | [ ] |
 | G-I01 | RTL集成与独立TB联调、默认档回归、参数构建 | 集成Codex Sol/medium；协调者审查 | G-R01..11、G-V01 | smoke/full/perf、所有逐位比较；失败分RTL/测试/规格归因，规格歧义先问 | task-gpu-v2-integrate | [ ] |
@@ -78,7 +78,7 @@
 
 | 编号 | 内容 | 执行者（角色/模型） | 依赖 | 验收标准 | 分支或任务卡初值 | 状态 |
 |---|---|---|---|---|---|---|
-| G-D01 | 原生命令提交、内存/状态快照、双槽、BSP一致性、物化/退休 | 驱动Codex Sol/medium | G-I01 | VT02/08/16/17/18的PC与SoC相同输入结果；无过早复用/错误吞掉 | task-gpu-v2-native-driver | [ ] |
+| G-D01 | 原生命令提交、内存/状态快照、双槽、BSP一致性、中途读回分段/退休 | 驱动Codex Sol/medium | G-I01 | VT02/08/16/17/18的PC与SoC相同输入结果；无过早复用/错误吞掉 | task-gpu-v2-native-driver | [ ] |
 | G-D02 | ES1.1 Common状态/API/矩阵栈/数组/VBO/灯/纹理/mip/palette/错误 | 驱动Codex Sol/medium | G-D01 | F01–F19入口和最小限制覆盖、VT03/19/25、Mesa帧与Python比较；微码全部状态可装入 | task-gpu-v2-gles11 | [ ] |
 | G-D03 | 桌面GL1.x兼容集合、对象运动/碰撞迁驱动 | 驱动Codex Sol/medium | G-D02 | VT20/21；公布函数逐个与等价ES流相同；CPU对象成本/状态副作用单列 | task-gpu-v2-desktop-compat | [ ] |
 | G-D04 | 可选quad/后处理AA实现与集成（仅范围确认后派发） | RTL/驱动Codex Sol/medium | G-D03、G2-12可选范围定稿 | VT20开启/关闭，AA halo与原图邻域正确；默认构建仍为关闭 | task-gpu-v2-options | [ ] |
@@ -137,3 +137,4 @@ G-D04为可选功能待办，若用户决定本版关闭且不实施，协调者
 | 2026-11-29 | v0.1 | 用户确认A8展开规则，规格和验证方案升级到v0.6；派发G-M03b |
 | 2026-11-29 | v0.1 | 用户确认使用一条命令列表，规格和验证方案升级到v0.7；忙时提交下一条列表的规则待确认 |
 | 2026-11-29 | v0.1 | 用户确认忙时提交方案A，规格和验证方案升级到v0.8；下一项为区间模型 |
+| 2026-11-29 | v0.1 | 用户确认中途读回分段方案A，规格和验证方案升级到v0.9；下一项为状态包拆分 |
