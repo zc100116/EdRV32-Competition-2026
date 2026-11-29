@@ -278,8 +278,9 @@ module edrv32_cpu2_dcache #(
     wire unused_observation_w = miss_store_wait_w;
     wire [2*N-1:0] early_conflict_w;
     wire [1:0] early_hit_w;
-    wire [1:0] early_tag_write_conflict_w;
     wire early_array_write_w;
+    wire early_buffer_write_w;
+    wire [1:0] early_tag_write_conflict_w;
     wire [29:0] early_conflict_word_w;
     wire early_cancel_w;
     wire early_consume_w;
@@ -507,8 +508,13 @@ module edrv32_cpu2_dcache #(
     assign early_hit_w = {
         early_tag_way_w[1][19] && !early_tag_unequal1_w[18],
         early_tag_way_w[0][19] && !early_tag_unequal0_w[18]};
+    // Early hits require array_free_w: scan, refill, writeback and
+    // maintenance tag writes are excluded by registered state. The write
+    // buffer is the only remaining writer and updates its tag set as well.
     assign early_array_write_w = |early_tag_write_conflict_w ||
         (data_write_w && data_write_addr_w[10:2] == early_addr_r[13:5]);
+    assign early_buffer_write_w = buffer_valid_r &&
+        buffer_addr_r[13:5] == early_addr_r[13:5];
     assign early_conflict_word_w = early_addr_r[31:2];
     // CPU 5.1: ID suppresses new queries whenever the shared cancel is valid.
     // Cancellation therefore only examines the already registered query tag.
@@ -518,8 +524,7 @@ module edrv32_cpu2_dcache #(
         early_tag_r == dc_req_tag_i;
     assign dc_early_hit_o = early_valid_r && early_grant_r && early_cached_r &&
         !(|early_conflict_w) && array_free_w && !maint_accept_w && !fence_accept_w &&
-        !early_array_write_w &&
-        !(buffer_valid_r && buffer_addr_r[31:2] == early_addr_r[31:2]) ?
+        !early_buffer_write_w ?
         (early_held_r ? early_held_hit_r : early_hit_w) : 2'b00;
     assign early_shift0_w = early_data_way_w[0] >>
         {(ISSUE_WIDTH == 1 && early_addr_r[2]),early_addr_r[1:0],3'd0};
