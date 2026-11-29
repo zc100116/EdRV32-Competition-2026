@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | v0.11 |
+| 版本 | v0.12 |
 | 日期 | 2026-11-29 |
 | 状态 | 草案；供协调者审核，不替代正在上板的 gpu-spec v0.6 |
 | 范围 | GPU v2 IP、原生命令、ES 1.1 驱动及桌面 GL 1.x 兼容层的边界 |
@@ -97,7 +97,7 @@ FBO、NPOT、各向异性、matrix palette、stipple 不在本轮目标。桌面
 
 目标描述符由 FRAME_BEGIN 给出；clear值必须随CLEAR命令保存。正反面剔除和退化三角形剔除必须在写 tile 列表前完成；PolygonOffset 使用 setup 得到的深度斜率，在像素侧应用。
 
-目标描述符必须含颜色/D/S 基址、pitch、尺寸、格式、load/store 选择。纹理描述符必须含 base format、内部存储格式、第 0 级地址、宽高的 log2、mip 级数、MIN/MAG、wrap、env 和对象版本。一个纹理的全部 mip 级必须按固定规则连续存放，各级偏移和 pitch 由硬件从上述字段推导；行和块的排列规则 **[待定 G2-10]**。驱动必须按该规则分配内存，并负责单级重新上传。应用对象名不得直接作为 cache 身份。
+目标描述符必须含颜色/D/S 基址、pitch、尺寸、格式、load/store 选择。纹理描述符必须含 base format、内部存储格式、第 0 级地址、宽高的 log2、mip 级数、MIN/MAG、wrap 和 env。一个纹理的全部 mip 级必须按固定规则连续存放，各级偏移和 pitch 由硬件从上述字段推导；行和块的排列规则 **[待定 G2-10]**。驱动必须按该规则分配内存，并负责单级重新上传。纹理 cache 必须以 DDR 地址作为身份，不得使用应用对象名或对象版本；内存内容改变后的旧行由 TEX_INVALIDATE 清除。
 
 输入描述符必须分别给 position4、normal3、color4、tex0/tex1 vec4、point size 的地址/stride/当前值选择。驱动必须把启用数组转换为 FP32；缺失 position.w、texture.q 初值为 1，其余缺失分量按 ES 默认属性补足。DrawElements 的公开索引类型必须支持 UNSIGNED_BYTE/UNSIGNED_SHORT；内部初值 uint16，驱动必须分批保持顺序。64 B 原始顶点仅用于适合其字段的 D1 基准，不得把通用双 vec4 纹理输入强制截成 64 B。
 
@@ -391,3 +391,4 @@ ABORT 必须停止取新命令，同时放弃全部未完成的列表（最多�
 | 2026-11-29 | v0.9 | 一帧中途读回或拷贝目标时由驱动分段，每段按普通帧使用一个帧槽、只有一条 TILE_RENDER；后一段由 FRAME_BEGIN 的目标描述符指定从 DDR 载入原内容，载入前等此前全部写响应；删除 MATERIALIZE 命令和 MATERIALIZED_SEQ 寄存器，PERF 的物化周期改为 load/store 周期。用户2026-11-29确认 3.2 方案 A，依据 docs/design/2026-11-29-gpu-v2-contracts.md |
 | 2026-11-29 | v0.10 | 状态分为几何状态包和固定 128 B、128 B 对齐的像素状态包：几何侧每个 draw 读一次几何包，tile 列表状态项只引用像素包，只改几何包时不追加状态项；STATE 命令给出两个地址；scissor、PolygonOffset、flat/双面属性选择归像素包，用户裁剪面、剔除和输出顶点格式归几何包；目标描述符只由 FRAME_BEGIN 给出。128 B 能否放下全部像素字段待逐位编码核对。用户2026-11-29确认 3.3 方案 A，依据 docs/design/2026-11-29-gpu-v2-contracts.md |
 | 2026-11-29 | v0.11 | 纹理全部 mip 级连续存放，描述符只给第 0 级地址、宽高 log2 和级数，各级偏移和 pitch 由硬件推导；增加 TEX_INVALIDATE（初值 opcode 0x43），按列表顺序在像素侧清除整个纹理 cache 的有效位，写明驱动更新纹理的顺序。用户2026-11-29确认 3.4，依据 docs/design/2026-11-29-gpu-v2-contracts.md |
+| 2026-11-29 | v0.12 | 删除纹理描述符和 cache 身份中的对象版本，cache 只以 DDR 地址为身份，旧数据由 TEX_INVALIDATE 清除。用户2026-11-29确认 |
