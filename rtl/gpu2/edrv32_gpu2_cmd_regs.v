@@ -48,6 +48,8 @@ module edrv32_gpu2_cmd_regs (
     reg [11:0] apb_address_r;
     reg [31:0] apb_data_r;
     reg apb_write_r;
+    reg apb_abort_r;
+    reg apb_soft_reset_r;
     reg enable_r;
     reg error_r;
     reg [31:0] irq_enable_r;
@@ -68,8 +70,8 @@ module edrv32_gpu2_cmd_regs (
     assign s_apb_pready_o = 1'b1;
     assign s_apb_pslverr_o = 1'b0;
     assign enable_o = enable_r;
-    assign abort_o = write_w && apb_address_r == 12'h004 && apb_data_r[2];
-    assign soft_reset_o = write_w && apb_address_r == 12'h004 && apb_data_r[3];
+    assign abort_o = write_w && apb_abort_r;
+    assign soft_reset_o = write_w && apb_soft_reset_r;
     assign doorbell_o = write_w && apb_address_r == 12'h028 && list_ready_i;
     assign desc_base_o = desc_base_r;
     assign desc_count_o = desc_count_r;
@@ -84,6 +86,11 @@ module edrv32_gpu2_cmd_regs (
             apb_address_r <= s_apb_paddr_i[11:0];
             apb_data_r <= s_apb_pwdata_i;
             apb_write_r <= s_apb_pwrite_i;
+            // Decode control strobes at the existing setup capture boundary.
+            // SOFT_RST still acts on the same access edge, with no address cone
+            // from apb_address_r through downstream fragment capture enables.
+            apb_abort_r <= s_apb_paddr_i[11:0] == 12'h004 && s_apb_pwdata_i[2];
+            apb_soft_reset_r <= s_apb_paddr_i[11:0] == 12'h004 && s_apb_pwdata_i[3];
         end
     end
 

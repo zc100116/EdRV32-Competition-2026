@@ -61,6 +61,9 @@ module edrv32_gpu2_cmd_control (
     reg [1:0] fetch_r;
     reg [1:0] decode_r;
     reg [255:0] packet_r;
+    wire [255:0] packet_next_w;
+    reg pixel_quiet_r;
+    genvar packet_region;
     reg [31:0] command_addr_r;
     reg [31:0] remaining_r;
     reg decoding_r;
@@ -148,7 +151,7 @@ module edrv32_gpu2_cmd_control (
     assign work_range_o = queue_head_w[0] ? 20'b0 : queue_head_w[1] ? range1_r : range0_r;
     assign pixel_accept_w = work_valid_o && work_ready_i && normal_w;
     assign pixel_pop_w = work_active_r && work_done_i && normal_w;
-    assign fence_ready_w = geom_idle_i && pixel_quiet_i && memory_quiet_i &&
+    assign fence_ready_w = geom_idle_i && pixel_quiet_r && memory_quiet_i &&
         queue_count_r == 3'b0 && !work_active_r;
     assign consume_w = normal_w && (geometry_accept_w ||
         (decode_r == D_FENCE && fence_ready_w) ||
@@ -180,9 +183,35 @@ module edrv32_gpu2_cmd_control (
     assign gpu_stop_o = stop_r;
     assign fence_sequence_o = packet_r[63:32];
 
+    // The R-valid owner selection must not drive 256 packet FF enables.
+    // Capture throughout the registered read phase, including its accepted R
+    // edge. Packet contents are consumed only in F_WORD, so earlier samples
+    // while waiting are unobserved. Sixteen local controls each drive 16 FFs.
+    generate
+        for (packet_region = 0; packet_region < 16; packet_region = packet_region + 1)
+            begin : g_packet_capture
+            (* keep = "true", syn_preserve = 1 *) reg read_capture_r;
+            (* keep = "true" *) always @(posedge clk_i or negedge rst_n_i) begin
+                if (!rst_n_i) read_capture_r <= 1'b0;
+                else if (soft_reset_i) read_capture_r <= 1'b0;
+                else if (cmd_arvalid_o && cmd_arready_i) read_capture_r <= 1'b1;
+                else if (cmd_rvalid_i && read_capture_r) read_capture_r <= 1'b0;
+            end
+            assign packet_next_w[packet_region*16 +: 16] = read_capture_r ?
+                cmd_rdata_i[packet_region*16 +: 16] : packet_r[packet_region*16 +: 16];
+        end
+    endgenerate
+    // Sample pixel quiet in the command region, breaking the RMW occupancy cone.
+    // Geometry, bus and queue conditions remain live at barrier consumption.
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) pixel_quiet_r <= 1'b0;
+        else if (soft_reset_i) pixel_quiet_r <= 1'b0;
+        else pixel_quiet_r <= pixel_quiet_i;
+    end
+
     // Slot payload remains immutable until the corresponding queued frame is retired.
     always @(posedge clk_i) begin
-        if (fetch_r == F_DATA && cmd_rvalid_i && normal_w) packet_r <= cmd_rdata_i;
+        packet_r <= packet_next_w;
         if (submit_w) begin
             command_addr_r <= desc_base_i;
             remaining_r <= desc_count_i;
