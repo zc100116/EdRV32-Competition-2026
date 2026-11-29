@@ -49,6 +49,9 @@ module tb # (parameter ISSUE_WIDTH=2, parameter FORMAT = 0);
     wire dc_done_error_o;
     reg dc_cancel_valid_i = 0;
     reg dc_early_valid_i = 0;
+    reg early_read_busy_i = 0;
+    wire early_read_busy_o;
+    wire [1:0] unused_early_read_bank_o;
     wire dc_early_resp_valid_o;
     reg lsu_store_drained_i = 1;
     reg dc_fence_valid_i = 0;
@@ -139,10 +142,10 @@ module tb # (parameter ISSUE_WIDTH=2, parameter FORMAT = 0);
         .dc_done_beat_o(dc_done_beat_o),
         .dc_done_error_o(dc_done_error_o),
         .dc_cancel_valid_i(dc_cancel_valid_i),
-        .early_read_busy_i(1'b0),
+        .early_read_busy_i(early_read_busy_i),
         .early_read_bank_i(2'd0),
-        .early_read_busy_o(),
-        .early_read_bank_o(),
+        .early_read_busy_o(early_read_busy_o),
+        .early_read_bank_o(unused_early_read_bank_o),
         .dc_early_valid_i(dc_early_valid_i),
         .dc_early_resp_valid_o(dc_early_resp_valid_o),
         .lsu_store_drained_i(lsu_store_drained_i),
@@ -867,6 +870,18 @@ module tb # (parameter ISSUE_WIDTH=2, parameter FORMAT = 0);
         authorize(32'h10000020,T'(2),0,32'h778899aa,4'hf,0,1);
         // The one latest query survives EX holds and unrelated ordinary RAM reads.
         hold_early(32'h10000020,T'(1));
+        if(ISSUE_WIDTH==2) begin
+            // A registered matching grant removes the ordinary-read reservation.
+            // An ID early hint without that grant cannot free the word bank.
+            step(); early_read_busy_i=1; dc_req_store_i=0;
+            dc_req_early_i=1; dc_req_tag_i=T'(1); #1;
+            if(early_read_busy_o) $fatal(1,"matching early grant reserved an ordinary read");
+            dc_req_tag_i=T'(2); #1;
+            if(!early_read_busy_o) $fatal(1,"unmatched early hint freed an ordinary read bank");
+            dc_req_tag_i=T'(1); dc_req_early_i=0; #1;
+            if(!early_read_busy_o) $fatal(1,"ordinary EX read ignored matching tag without hint");
+            early_read_busy_i=0;
+        end
         load(32'h10000040); // Same word bank, different tag/data row.
         repeat(3) tick(); step(); check_held(32'h10000020,T'(1));
         dc_req_early_i=1; send(32'h10000020,0,2,0,T'(1),0,0);

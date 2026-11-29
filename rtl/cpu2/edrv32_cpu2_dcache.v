@@ -273,6 +273,7 @@ module edrv32_cpu2_dcache #(
     wire query_rom_w;
     wire query_device_region_w;
     wire promote_w;
+    wire early_tag_match_w;
     wire array_free_w;
     wire early_read_w;
     wire [2*N-1:0] pending_cached_store_w;
@@ -370,8 +371,12 @@ module edrv32_cpu2_dcache #(
     assign pop_w = dc_resp_valid_o && dc_resp_ready_i;
     assign replay_w = !refresh_busy_r && !pipe_valid_r && array_free_w && valid_r[head_r] &&
         !resolved_r[head_r];
+    assign early_tag_match_w = early_valid_r && early_tag_r == dc_req_tag_i;
+    // The ID hint alone does not reserve a successful early lookup. Use its
+    // registered grant/tag/cacheability; the live RAM hit stays outside ID.
     assign early_read_busy_o = ISSUE_WIDTH == 2 &&
-        (replay_w ? !store_r[head_r] : early_read_busy_i);
+        (replay_w ? !store_r[head_r] : early_read_busy_i &&
+        !(dc_req_early_i && early_tag_match_w && early_grant_r && early_cached_r));
     assign early_read_bank_o = replay_w ? addr_r[head_r][3:2] : early_read_bank_i;
     assign refresh_needed_w = pending_stale_r[commit_index_w] &&
         pending_store_r[commit_index_w] && !pending_device_r[commit_index_w];
@@ -396,8 +401,8 @@ module edrv32_cpu2_dcache #(
         query_addr_w[31:ALIAS_BITS] == EDRV32_DDR_UNCACHED_BASE[31:ALIAS_BITS];
     assign query_device_w = query_device_region_w || (query_rom_w && !query_store_w);
     assign query_error_w = !(query_cached_w || query_device_w);
-    assign promote_w = accept_w && !refresh_start_w && dc_req_early_i && early_valid_r &&
-        early_tag_r == dc_req_tag_i && |dc_early_hit_o;
+    assign promote_w = accept_w && !refresh_start_w && dc_req_early_i &&
+        early_tag_match_w && |dc_early_hit_o;
     assign read_array_w = query_w && array_free_w && !promote_w;
     assign early_read_w = dc_early_valid_i && array_free_w &&
         (!read_array_w || (ISSUE_WIDTH == 2 &&

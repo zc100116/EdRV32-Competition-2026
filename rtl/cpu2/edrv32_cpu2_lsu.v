@@ -323,7 +323,7 @@ module edrv32_cpu2_lsu #(
             entry_tag_r <= lsu_id_tag_i;
             entry_funct3_r <= lsu_id_instr_i[14:12];
             entry_store_r <= lsu_id_instr_i[5];
-            entry_fp_r <= lsu_id_instr_i[2];
+            entry_fp_r <= FPU_FORMAT != "NONE" && lsu_id_instr_i[2];
             entry_early_r <= lsu_id_early_i;
         end
         if (entry_ex_w) begin
@@ -367,7 +367,7 @@ module edrv32_cpu2_lsu #(
     assign cancel_age_w = cancel_tag_i - age_head_i;
     assign cancel_w = cancel_valid_i && (age_w >= cancel_age_w);
     assign req_store_w = lsu_req_instr_i[5];
-    assign req_fp_w = lsu_req_instr_i[2];
+    assign req_fp_w = FPU_FORMAT != "NONE" && lsu_req_instr_i[2];
     assign req_double_w = FPU_FORMAT == "FD" && req_fp_w &&
         lsu_req_instr_i[14:12] == 3'd3;
     assign misaligned_w = req_double_w ? |lsu_req_addr_i[2:0] :
@@ -489,12 +489,11 @@ module edrv32_cpu2_lsu #(
     assign commit_lsu_done_valid_o = state_r == S_NOTIFY;
     assign commit_lsu_done_tag_o = tag_r;
     wire reserve_active_w = state_r == S_REQUEST;
-    wire reserve_queue_w = queue_valid_r && !queue_sent_r;
+    wire reserve_queue_w = queue_request_w;
     wire reserve_entry_w = entry_valid_r;
     assign early_read_busy_o = ISSUE_WIDTH == 2 &&
-        (reserve_active_w ? !store_r && !early_r :
-        reserve_queue_w ? !queue_store_r && !queue_early_r :
-        reserve_entry_w && !entry_store_r && !entry_early_r);
+        (reserve_active_w ? !store_r :
+        reserve_queue_w ? !queue_store_r : reserve_entry_w && !entry_store_r);
     assign early_read_bank_o = reserve_active_w ? beat_addr_w[3:2] :
         reserve_queue_w ? queue_addr_r[3:2] : lsu_req_addr_i[3:2];
     assign dc_req_valid_o = ordinary_valid_w && !front_conflict_w;
