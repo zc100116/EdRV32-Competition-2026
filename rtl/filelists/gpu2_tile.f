@@ -61,3 +61,5 @@
 ../gpu2/edrv32_gpu2_tile_vertex_rows.v
 ../gpu2/edrv32_gpu2_tile_vertices.v
 ../gpu2/edrv32_gpu2_tile_interpolate.v
+../gpu2/edrv32_gpu2_tile_sample_batches.v
+../gpu2/edrv32_gpu2_tile_sampler.v
