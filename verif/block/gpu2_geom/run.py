@@ -292,6 +292,19 @@ state(grid_points)
 draw(4, 0, indices, action=5)
 end(0)
 
+# A conventional 32x32 vertex grid, separate record generation from the large array draw.
+begin(1)
+points = [(-.4 + x * .8 / 31, -.4 + y * .8 / 31, 0, 1)
+          for y in range(32) for x in range(32)]
+indices = []
+for y in range(31):
+    for x in range(31):
+        a, b = y * 32 + x, (y + 1) * 32 + x
+        indices += [a, a + 1, b, a + 1, b + 1, b]
+state(points)
+draw(4, 0, indices, action=6)
+end(1)
+
 # Input pages include only command payloads; model writes are overwritten by the scoreboard.
 with (OUT / 'input.hex').open('w') as stream:
     for page, data in sorted(ddr.pages.items()):

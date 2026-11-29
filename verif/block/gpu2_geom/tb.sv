@@ -98,6 +98,14 @@ module tb;
     integer measure_batches;
     integer measure_lookups;
     integer measure_hits;
+    integer profile_action = 0;
+    integer profile_batch = 0;
+    integer state_clocks [0:62];
+    integer batch_clocks [0:62];
+    integer attribute_ar = 0;
+    integer attribute_beats = 0;
+    integer index_beats = 0;
+    integer profile_writes = 0;
     string path;
     edrv32_gpu2_geom u_dut (
         .clk_i(clk),
@@ -148,6 +156,26 @@ module tb;
     always @(posedge clk) begin
         if (rst_n) begin
             cycles <= cycles + 1;
+            if (profile_action != 0) begin
+                state_clocks[u_dut.u_draw.state_r[5:0]]++;
+                batch_clocks[u_dut.u_draw.state_r[5:0]]++;
+                if (arvalid && arready && u_dut.u_draw.state_r == 7'd17) attribute_ar++;
+                if (rvalid && rready && u_dut.u_draw.state_r == 7'd18) attribute_beats++;
+                if (rvalid && rready && u_dut.u_draw.state_r == 7'd10) index_beats++;
+                if (wvalid && wready) profile_writes++;
+                if (u_dut.u_draw.state_r == 7'd61) begin
+                    if (profile_action == 4 && profile_batch == 7) begin
+                        $write("BATCH action=%0d number=%0d vertices=%0d states=", profile_action,
+                               profile_batch, u_dut.u_draw.batch_count_r);
+                        for (integer state_index = 0; state_index < 63; state_index++)
+                            $write(" %0d:%0d", state_index, batch_clocks[state_index]);
+                        $write("\n");
+                    end
+                    profile_batch++;
+                    for (integer state_index = 0; state_index < 63; state_index++)
+                        batch_clocks[state_index] = 0;
+                end
+            end
             if (!stop && u_dut.u_draw.state_r == 7'd55) begin
                 if (u_dut.u_draw.batch_count_r != 0) batches <= batches + 1;
                 if (u_dut.u_draw.batch_count_r < 14 && u_dut.u_draw.resume_r != 7'd62)
@@ -320,7 +348,17 @@ module tb;
             @(negedge clk);
             command_valid = 0;
             commands++;
-            if (action == 4 || action == 5) begin
+            if (action >= 4 && action <= 6) begin
+                for (integer state_index = 0; state_index < 63; state_index++) begin
+                    state_clocks[state_index] = 0;
+                    batch_clocks[state_index] = 0;
+                end
+                profile_batch = 0;
+                attribute_ar = 0;
+                attribute_beats = 0;
+                index_beats = 0;
+                profile_writes = 0;
+                profile_action = action;
                 measure_cycles = cycles;
                 measure_vertices = transformed;
                 measure_vertex_cycles = vertex_cycles;
@@ -335,6 +373,12 @@ module tb;
                          vertex_cycles - measure_vertex_cycles, early_seals - measure_seals,
                          batches - measure_batches, cache_lookups - measure_lookups,
                          cache_hits - measure_hits);
+                $write("PROFILE action=%0d attribute_ar=%0d attribute_beats=%0d index_beats=%0d write_beats=%0d states=",
+                       action, attribute_ar, attribute_beats, index_beats, profile_writes);
+                for (integer state_index = 0; state_index < 63; state_index++)
+                    $write(" %0d:%0d", state_index, state_clocks[state_index]);
+                $write("\n");
+                profile_action = 0;
             end
             if (action == 2 || action == 3) begin
                 if (action == 2) begin
