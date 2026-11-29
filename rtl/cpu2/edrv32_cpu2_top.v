@@ -70,9 +70,11 @@ module edrv32_cpu2_top #(
     localparam SID = ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 6 : 5;
     localparam GID = SID-1;
     wire id1_valid_w;
+    wire id1_slot_w;
     wire [31:0] id1_pc_w;
     wire [31:0] id1_predict_target_w;
     wire id0_valid_w;
+    wire id0_slot_w;
     wire [31:0] id0_pc_w;
     wire [31:0] id0_predict_target_w;
     wire hpm_load0_valid_w;
@@ -136,6 +138,7 @@ module edrv32_cpu2_top #(
     wire ib_head1_valid_w;
     wire [32-1:0] ib_head0_pc_w;
     wire [32-1:0] ib_head0_instr_w;
+    wire [21:0] ib_head0_control_w;
     wire ib_head0_error_w;
     wire [5-1:0] ib_head0_candidates_w;
     wire ib_head0_predict_taken_w;
@@ -143,6 +146,7 @@ module edrv32_cpu2_top #(
     wire [SID-1:0] ib_head0_sid_w;
     wire [32-1:0] ib_head1_pc_w;
     wire [32-1:0] ib_head1_instr_w;
+    wire [21:0] ib_head1_control_w;
     wire ib_head1_error_w;
     wire [5-1:0] ib_head1_candidates_w;
     wire ib_head1_predict_taken_w;
@@ -245,6 +249,7 @@ module edrv32_cpu2_top #(
     wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] execute0_tag_w;
     wire [32-1:0] execute0_pc_w;
     wire [32-1:0] execute0_instr_w;
+    wire [16:0] execute0_control_w;
     wire [3-1:0] execute0_class_w;
     wire [32-1:0] execute0_imm_w;
     wire execute0_late_w;
@@ -257,11 +262,11 @@ module edrv32_cpu2_top #(
     wire execute0_predict_taken_w;
     wire [SID-1:0] execute0_sid_w;
     wire [3-1:0] execute0_rm_w;
-    wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] id0_source1_data_w;
+    wire [2*(FPU_FORMAT == "FD" ? 64 : 32)-1:0] id0_source1_data_w;
     wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] execute0_source1_tag_w;
     wire [6-1:0] execute0_source1_select_w;
     wire [5-1:0] execute0_source1_mem_select_w;
-    wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] id0_source2_data_w;
+    wire [2*(FPU_FORMAT == "FD" ? 64 : 32)-1:0] id0_source2_data_w;
     wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] execute0_source2_tag_w;
     wire [6-1:0] execute0_source2_select_w;
     wire [5-1:0] execute0_source2_mem_select_w;
@@ -287,6 +292,7 @@ module edrv32_cpu2_top #(
     wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] execute1_tag_w;
     wire [32-1:0] execute1_pc_w;
     wire [32-1:0] execute1_instr_w;
+    wire [16:0] execute1_control_w;
     wire [3-1:0] execute1_class_w;
     wire [32-1:0] execute1_imm_w;
     wire execute1_late_w;
@@ -299,11 +305,11 @@ module edrv32_cpu2_top #(
     wire execute1_predict_taken_w;
     wire [SID-1:0] execute1_sid_w;
     wire [3-1:0] execute1_rm_w;
-    wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] id1_source1_data_w;
+    wire [2*(FPU_FORMAT == "FD" ? 64 : 32)-1:0] id1_source1_data_w;
     wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] execute1_source1_tag_w;
     wire [6-1:0] execute1_source1_select_w;
     wire [5-1:0] execute1_source1_mem_select_w;
-    wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] id1_source2_data_w;
+    wire [2*(FPU_FORMAT == "FD" ? 64 : 32)-1:0] id1_source2_data_w;
     wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] execute1_source2_tag_w;
     wire [6-1:0] execute1_source2_select_w;
     wire [5-1:0] execute1_source2_mem_select_w;
@@ -345,27 +351,27 @@ module edrv32_cpu2_top #(
     wire source0_domain_w;
     wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] source0_tag_w;
     wire source0_ready_w;
-    wire [((|(FPU_FORMAT ^ "FD")) ? 32 : 64)-1:0] source0_data_w;
+    wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] source0_data_w;
     wire source1_valid_w;
     wire source1_domain_w;
     wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] source1_tag_w;
     wire source1_ready_w;
-    wire [((|(FPU_FORMAT ^ "FD")) ? 32 : 64)-1:0] source1_data_w;
+    wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] source1_data_w;
     wire source2_valid_w;
     wire source2_domain_w;
     wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] source2_tag_w;
     wire source2_ready_w;
-    wire [((|(FPU_FORMAT ^ "FD")) ? 32 : 64)-1:0] source2_data_w;
+    wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] source2_data_w;
     wire source3_valid_w;
     wire source3_domain_w;
     wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] source3_tag_w;
     wire source3_ready_w;
-    wire [((|(FPU_FORMAT ^ "FD")) ? 32 : 64)-1:0] source3_data_w;
+    wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] source3_data_w;
     wire source4_valid_w;
     wire source4_domain_w;
     wire [(ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3)-1:0] source4_tag_w;
     wire source4_ready_w;
-    wire [((|(FPU_FORMAT ^ "FD")) ? 32 : 64)-1:0] source4_data_w;
+    wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] source4_data_w;
     wire early_resp_valid_w;
     wire early_resp_hit_w;
     wire [31:0] early_resp_data_w;
@@ -865,6 +871,7 @@ module edrv32_cpu2_top #(
         .ib_head1_valid_o(ib_head1_valid_w),
         .ib_head0_pc_o(ib_head0_pc_w),
         .ib_head0_instr_o(ib_head0_instr_w),
+        .ib_head0_control_o(ib_head0_control_w),
         .ib_head0_error_o(ib_head0_error_w),
         .ib_head0_candidates_o(ib_head0_candidates_w),
         .ib_head0_predict_taken_o(ib_head0_predict_taken_w),
@@ -872,6 +879,7 @@ module edrv32_cpu2_top #(
         .ib_head0_sid_o(ib_head0_sid_w),
         .ib_head1_pc_o(ib_head1_pc_w),
         .ib_head1_instr_o(ib_head1_instr_w),
+        .ib_head1_control_o(ib_head1_control_w),
         .ib_head1_error_o(ib_head1_error_w),
         .ib_head1_candidates_o(ib_head1_candidates_w),
         .ib_head1_predict_taken_o(ib_head1_predict_taken_w),
@@ -982,6 +990,7 @@ module edrv32_cpu2_top #(
         .ib_head0_valid_i(ib_head0_valid_w),
         .ib_head0_pc_i(ib_head0_pc_w),
         .ib_head0_instr_i(ib_head0_instr_w),
+        .ib_head0_control_i(ib_head0_control_w),
         .ib_head0_error_i(ib_head0_error_w),
         .ib_head0_candidates_i(ib_head0_candidates_w),
         .ib_head0_predict_taken_i(ib_head0_predict_taken_w),
@@ -1015,6 +1024,7 @@ module edrv32_cpu2_top #(
         .execute0_tag_o(execute0_tag_w),
         .execute0_pc_i(execute0_pc_w),
         .execute0_instr_o(execute0_instr_w),
+        .execute0_control_o(execute0_control_w),
         .execute0_class_o(execute0_class_w),
         .execute0_imm_o(execute0_imm_w),
         .execute0_late_o(execute0_late_w),
@@ -1027,6 +1037,7 @@ module edrv32_cpu2_top #(
         .execute0_predict_taken_o(execute0_predict_taken_w),
         .id0_predict_target_o(id0_predict_target_w),
         .id0_valid_o(id0_valid_w),
+        .id0_slot_o(id0_slot_w),
         .id0_pc_o(id0_pc_w),
         .execute0_sid_o(execute0_sid_w),
         .execute0_rm_o(execute0_rm_w),
@@ -1051,6 +1062,7 @@ module edrv32_cpu2_top #(
         .ib_head1_valid_i(ib_head1_valid_w),
         .ib_head1_pc_i(ib_head1_pc_w),
         .ib_head1_instr_i(ib_head1_instr_w),
+        .ib_head1_control_i(ib_head1_control_w),
         .ib_head1_error_i(ib_head1_error_w),
         .ib_head1_candidates_i(ib_head1_candidates_w),
         .ib_head1_predict_taken_i(ib_head1_predict_taken_w),
@@ -1084,6 +1096,7 @@ module edrv32_cpu2_top #(
         .execute1_tag_o(execute1_tag_w),
         .execute1_pc_i(execute1_pc_w),
         .execute1_instr_o(execute1_instr_w),
+        .execute1_control_o(execute1_control_w),
         .execute1_class_o(execute1_class_w),
         .execute1_imm_o(execute1_imm_w),
         .execute1_late_o(execute1_late_w),
@@ -1096,6 +1109,7 @@ module edrv32_cpu2_top #(
         .execute1_predict_taken_o(execute1_predict_taken_w),
         .id1_predict_target_o(id1_predict_target_w),
         .id1_valid_o(id1_valid_w),
+        .id1_slot_o(id1_slot_w),
         .id1_pc_o(id1_pc_w),
         .execute1_sid_o(execute1_sid_w),
         .execute1_rm_o(execute1_rm_w),
@@ -1230,9 +1244,10 @@ module edrv32_cpu2_top #(
         .execute0_valid_i(execute0_valid_w),
         .execute0_tag_i(execute0_tag_w),
         .id0_valid_i(id0_valid_w),
+        .id0_slot_i(id0_slot_w),
         .id0_pc_i(id0_pc_w),
         .ex0_pc_o(execute0_pc_w),
-        .execute0_instr_i(execute0_instr_w),
+        .execute0_control_i(execute0_control_w),
         .execute0_class_i(execute0_class_w),
         .execute0_imm_i(execute0_imm_w),
         .execute0_late_i(execute0_late_w),
@@ -1280,15 +1295,13 @@ module edrv32_cpu2_top #(
         .execute1_valid_i(execute1_valid_w),
         .execute1_tag_i(execute1_tag_w),
         .id1_valid_i(id1_valid_w),
+        .id1_slot_i(id1_slot_w),
         .id1_pc_i(id1_pc_w),
         .ex1_pc_o(execute1_pc_w),
-        .execute1_instr_i(execute1_instr_w),
+        .execute1_control_i(execute1_control_w),
         .execute1_class_i(execute1_class_w),
         .execute1_imm_i(execute1_imm_w),
         .execute1_late_i(execute1_late_w),
-        .execute1_load_i(execute1_load_w),
-        .execute1_store_i(execute1_store_w),
-        .execute1_early_i(execute1_early_w),
         .execute1_exception_i(execute1_exception_w),
         .execute1_cause_i(execute1_cause_w),
         .execute1_tval_i(execute1_tval_w),
@@ -1346,6 +1359,7 @@ module edrv32_cpu2_top #(
         .ex_branch_exception_o(ex_branch_exception_w),
         .mem_branch_exception_o(mem_branch_exception_w),
         .ex0_fire_i(ex0_fire_w),
+        .ex0_valid_i(execute0_valid_w),
         .ex0_tag_i(execute0_tag_w),
         .ex0_pc_i(execute0_pc_w),
         .ex0_instr_i(execute0_instr_w),
@@ -1364,6 +1378,7 @@ module edrv32_cpu2_top #(
         .mem0_branch_target_i(mem0_branch_target_w),
         .mem0_compare_i(mem0_compare_w),
         .ex1_fire_i(ex1_fire_w),
+        .ex1_valid_i(execute1_valid_w),
         .ex1_tag_i(execute1_tag_w),
         .ex1_pc_i(execute1_pc_w),
         .ex1_instr_i(execute1_instr_w),
@@ -1470,6 +1485,9 @@ module edrv32_cpu2_top #(
         .lsu_async_complete_tag_i(lsu_async_complete_tag_w),
         .lsu_async_complete_data_i(lsu_async_complete_data_w),
         .lsu_async_complete_ready_o(lsu_async_complete_ready_w),
+        .async_forward_valid_o(async_forward_valid_w),
+        .async_forward_tag_o(async_forward_tag_w),
+        .async_forward_data_o(async_forward_data_w),
         .div_complete_valid_i(div_complete_valid_w),
         .div_complete_tag_i(div_complete_tag_w),
         .div_complete_data_i(div_complete_data_w),
@@ -1483,9 +1501,6 @@ module edrv32_cpu2_top #(
         .lsu_async_complete_tval_i(lsu_async_complete_tval_w),
         .lsu_async_complete_device_i(lsu_async_complete_device_w),
         .fp_resp_flags_i(fp_resp_flags_w),
-        .async_forward_valid_o(async_forward_valid_w),
-        .async_forward_tag_o(async_forward_tag_w),
-        .async_forward_data_o(async_forward_data_w),
         .allocate_valid_i(allocate_valid_w),
         .allocate_count_i(allocate_count_w),
         .allocate_credit_o(allocate_credit_w),

@@ -40,6 +40,7 @@ module tb;
     wire ib_head1_valid_o;
     wire [32-1:0] ib_head0_pc_o;
     wire [32-1:0] ib_head0_instr_o;
+    wire [21:0] ib_head0_control_o;
     wire ib_head0_error_o;
     wire [5-1:0] ib_head0_candidates_o;
     wire ib_head0_predict_taken_o;
@@ -47,6 +48,7 @@ module tb;
     wire [SID-1:0] ib_head0_sid_o;
     wire [32-1:0] ib_head1_pc_o;
     wire [32-1:0] ib_head1_instr_o;
+    wire [21:0] ib_head1_control_o;
     wire ib_head1_error_o;
     wire [5-1:0] ib_head1_candidates_o;
     wire ib_head1_predict_taken_o;
@@ -132,6 +134,7 @@ module tb;
         .ib_head1_valid_o(ib_head1_valid_o),
         .ib_head0_pc_o(ib_head0_pc_o),
         .ib_head0_instr_o(ib_head0_instr_o),
+        .ib_head0_control_o(ib_head0_control_o),
         .ib_head0_error_o(ib_head0_error_o),
         .ib_head0_candidates_o(ib_head0_candidates_o),
         .ib_head0_predict_taken_o(ib_head0_predict_taken_o),
@@ -139,6 +142,7 @@ module tb;
         .ib_head0_sid_o(ib_head0_sid_o),
         .ib_head1_pc_o(ib_head1_pc_o),
         .ib_head1_instr_o(ib_head1_instr_o),
+        .ib_head1_control_o(ib_head1_control_o),
         .ib_head1_error_o(ib_head1_error_o),
         .ib_head1_candidates_o(ib_head1_candidates_o),
         .ib_head1_predict_taken_o(ib_head1_predict_taken_o),
@@ -161,8 +165,50 @@ module tb;
             fetch_push_count_i=2;fetch_push_valid_i=1;
         end
     endtask
+    wire [21:0] input_control [0:1];
+    wire [2:0] c0_class,c0_used,c0_imm;
+    wire [1:0] c0_domain,c0_dest,c0_fp;
+    wire c0_load,c0_store,c0_double,c0_late,c0_exception;
+    wire [3:0] c0_cause;
+    wire [2:0] c0_exception_kind = !c0_exception ? 3'd0 :
+        c0_cause == 2 ? 3'd1 : c0_cause == 3 ? 3'd2 :
+        c0_cause == 11 ? 3'd3 : c0_cause == 0 ? 3'd4 : 3'd5;
+    assign input_control[0] = {c0_fp,c0_imm,c0_exception_kind,c0_late,
+        c0_double,c0_store,c0_load,c0_dest,c0_domain,c0_used,c0_class};
+    edrv32_cpu2_decode u_input0_decode (
+        .clk_i(clk_i), .rst_n_i(rst_n_i), .instr_i(fetch_push0_instr_i),
+        .pc_i(fetch_push0_pc_i[1:0]), .error_i(fetch_push0_error_i), .csr_fs_i(2'd3), .csr_frm_i(3'd0),
+        .class_o(c0_class), .fp_control_o(c0_fp), .imm_type_o(c0_imm),
+        .rs1_o(), .rs2_o(), .rs3_o(), .rd_o(), .imm_o(), .rm_o(),
+        .rs1_used_o(c0_used[0]), .rs2_used_o(c0_used[1]), .rs3_used_o(c0_used[2]),
+        .rs1_domain_o(c0_domain[0]), .rs2_domain_o(c0_domain[1]), .rs3_domain_o(),
+        .dest_o(c0_dest), .load_o(c0_load), .store_o(c0_store),
+        .double_beat_o(c0_double), .late_supported_o(c0_late),
+        .exception_o(c0_exception), .cause_o(c0_cause)
+    );
+    wire [2:0] c1_class,c1_used,c1_imm;
+    wire [1:0] c1_domain,c1_dest,c1_fp;
+    wire c1_load,c1_store,c1_double,c1_late,c1_exception;
+    wire [3:0] c1_cause;
+    wire [2:0] c1_exception_kind = !c1_exception ? 3'd0 :
+        c1_cause == 2 ? 3'd1 : c1_cause == 3 ? 3'd2 :
+        c1_cause == 11 ? 3'd3 : c1_cause == 0 ? 3'd4 : 3'd5;
+    assign input_control[1] = {c1_fp,c1_imm,c1_exception_kind,c1_late,
+        c1_double,c1_store,c1_load,c1_dest,c1_domain,c1_used,c1_class};
+    edrv32_cpu2_decode u_input1_decode (
+        .clk_i(clk_i), .rst_n_i(rst_n_i), .instr_i(fetch_push1_instr_i),
+        .pc_i(fetch_push1_pc_i[1:0]), .error_i(fetch_push1_error_i), .csr_fs_i(2'd3), .csr_frm_i(3'd0),
+        .class_o(c1_class), .fp_control_o(c1_fp), .imm_type_o(c1_imm),
+        .rs1_o(), .rs2_o(), .rs3_o(), .rd_o(), .imm_o(), .rm_o(),
+        .rs1_used_o(c1_used[0]), .rs2_used_o(c1_used[1]), .rs3_used_o(c1_used[2]),
+        .rs1_domain_o(c1_domain[0]), .rs2_domain_o(c1_domain[1]), .rs3_domain_o(),
+        .dest_o(c1_dest), .load_o(c1_load), .store_o(c1_store),
+        .double_beat_o(c1_double), .late_supported_o(c1_late),
+        .exception_o(c1_exception), .cause_o(c1_cause)
+    );
     typedef struct packed {
         logic [31:0] pc, instr;
+        logic [21:0] control;
         logic error;
         logic [4:0] candidates;
         logic taken;
@@ -179,11 +225,11 @@ module tb;
     function automatic entry_t incoming(input int slot);
         entry_t item;
         if (slot == 0)
-            item = {fetch_push0_pc_i,fetch_push0_instr_i,fetch_push0_error_i,
+            item = {fetch_push0_pc_i,fetch_push0_instr_i,input_control[0],fetch_push0_error_i,
                 ISSUE_WIDTH == 2 ? fetch_push0_candidates_i : 5'd0,
                 fetch_push0_predict_taken_i,fetch_push0_predict_target_i,fetch_push0_sid_i,1'b0};
         else
-            item = {fetch_push1_pc_i,fetch_push1_instr_i,fetch_push1_error_i,
+            item = {fetch_push1_pc_i,fetch_push1_instr_i,input_control[1],fetch_push1_error_i,
                 ISSUE_WIDTH == 2 ? fetch_push1_candidates_i : 5'd0,
                 fetch_push1_predict_taken_i,fetch_push1_predict_target_i,fetch_push1_sid_i,1'b1};
         return item;
@@ -203,11 +249,11 @@ module tb;
     task automatic check_head(input int slot,input entry_t item);
         entry_t got;
         if (slot == 0)
-            got = {ib_head0_pc_o,ib_head0_instr_o,ib_head0_error_o,ib_head0_candidates_o,
+            got = {ib_head0_pc_o,ib_head0_instr_o,ib_head0_control_o,ib_head0_error_o,ib_head0_candidates_o,
                 ib_head0_predict_taken_o,ib_head0_predict_target_o,ib_head0_sid_o,
                 unused_ib_head0_group_last_o};
         else
-            got = {ib_head1_pc_o,ib_head1_instr_o,ib_head1_error_o,ib_head1_candidates_o,
+            got = {ib_head1_pc_o,ib_head1_instr_o,ib_head1_control_o,ib_head1_error_o,ib_head1_candidates_o,
                 ib_head1_predict_taken_o,ib_head1_predict_target_o,ib_head1_sid_o,
                 unused_ib_head1_group_last_o};
         if (got !== item) $fatal(1,"FAIL ring head%0d expected=%h got=%h count=%0d at %0t",slot,item,got,queue_words.size(),$time);

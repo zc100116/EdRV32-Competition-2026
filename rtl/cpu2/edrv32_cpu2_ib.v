@@ -69,6 +69,7 @@ module edrv32_cpu2_ib #(
     ib_head1_valid_o,
     ib_head0_pc_o,
     ib_head0_instr_o,
+    ib_head0_control_o,
     ib_head0_error_o,
     ib_head0_candidates_o,
     ib_head0_predict_taken_o,
@@ -77,6 +78,7 @@ module edrv32_cpu2_ib #(
     ib_head0_group_last_o,
     ib_head1_pc_o,
     ib_head1_instr_o,
+    ib_head1_control_o,
     ib_head1_error_o,
     ib_head1_candidates_o,
     ib_head1_predict_taken_o,
@@ -89,7 +91,8 @@ module edrv32_cpu2_ib #(
     localparam PHYSICAL = ISSUE_WIDTH == 2 ? 12 : 8;
     localparam PT = ISSUE_WIDTH == 2 ? 4 : 3;
     localparam ROW = PT-1;
-    localparam PAYLOAD = 99+SID+(ISSUE_WIDTH == 2 ? 49 : 0);
+    localparam CONTROL = 22;
+    localparam PAYLOAD = 99+CONTROL+SID+(ISSUE_WIDTH == 2 ? 49 : 0);
     localparam CHUNKS = (PAYLOAD+31)/32;
     localparam [PT:0] WRAP = PHYSICAL;
     localparam [3:0] CAPACITY = ISSUE_WIDTH == 2 ? 4'd12 : 4'd8;
@@ -155,6 +158,7 @@ module edrv32_cpu2_ib #(
     output wire ib_head1_valid_o;
     output wire [32-1:0] ib_head0_pc_o;
     output wire [32-1:0] ib_head0_instr_o;
+    output wire [21:0] ib_head0_control_o;
     output wire ib_head0_error_o;
     output wire [5-1:0] ib_head0_candidates_o;
     output wire ib_head0_predict_taken_o;
@@ -163,6 +167,7 @@ module edrv32_cpu2_ib #(
     output wire [1-1:0] ib_head0_group_last_o;
     output wire [32-1:0] ib_head1_pc_o;
     output wire [32-1:0] ib_head1_instr_o;
+    output wire [21:0] ib_head1_control_o;
     output wire ib_head1_error_o;
     output wire [5-1:0] ib_head1_candidates_o;
     output wire ib_head1_predict_taken_o;
@@ -240,31 +245,152 @@ module edrv32_cpu2_ib #(
     end
     generate
         if (ISSUE_WIDTH == 2) begin : g_pack0_wide
-            assign incoming_w[0] = {fetch_push0_pc_i, fetch_push0_instr_i, fetch_push0_error_i,
+            assign incoming_w[0] = {incoming_control_w[0], fetch_push0_pc_i,
+                fetch_push0_instr_i, fetch_push0_error_i,
                 fetch_push0_predict_taken_i, fetch_push0_predict_target_i,
                 fetch_push0_predict_token_i, fetch_push0_predict_index0_i,
                 fetch_push0_predict_index1_i, fetch_push0_predict_index2_i,
                 fetch_push0_predict_index3_i, fetch_push0_predict_base_index_i, fetch_push0_sid_i,
                 fetch_push0_group_last_i};
         end else begin : g_pack0_single
-            assign incoming_w[0] = {fetch_push0_pc_i, fetch_push0_instr_i, fetch_push0_error_i,
+            assign incoming_w[0] = {incoming_control_w[0], fetch_push0_pc_i,
+                fetch_push0_instr_i, fetch_push0_error_i,
                 fetch_push0_predict_taken_i, fetch_push0_predict_target_i, fetch_push0_sid_i,
                 fetch_push0_group_last_i};
         end
     endgenerate
     generate
         if (ISSUE_WIDTH == 2) begin : g_pack1_wide
-            assign incoming_w[1] = {fetch_push1_pc_i, fetch_push1_instr_i, fetch_push1_error_i,
+            assign incoming_w[1] = {incoming_control_w[1], fetch_push1_pc_i,
+                fetch_push1_instr_i, fetch_push1_error_i,
                 fetch_push1_predict_taken_i, fetch_push1_predict_target_i,
                 fetch_push1_predict_token_i, fetch_push1_predict_index0_i,
                 fetch_push1_predict_index1_i, fetch_push1_predict_index2_i,
                 fetch_push1_predict_index3_i, fetch_push1_predict_base_index_i, fetch_push1_sid_i,
                 fetch_push1_group_last_i};
         end else begin : g_pack1_single
-            assign incoming_w[1] = {fetch_push1_pc_i, fetch_push1_instr_i, fetch_push1_error_i,
+            assign incoming_w[1] = {incoming_control_w[1], fetch_push1_pc_i,
+                fetch_push1_instr_i, fetch_push1_error_i,
                 fetch_push1_predict_taken_i, fetch_push1_predict_target_i, fetch_push1_sid_i,
                 fetch_push1_group_last_i};
         end
+    endgenerate
+    wire [21:0] incoming_control_w [0:1];
+    generate
+    begin : g_predecode0
+        wire [4:0] unused_rs1_w;
+        wire [4:0] unused_rs2_w;
+        wire [4:0] unused_rs3_w;
+        wire [4:0] unused_rd_w;
+        wire [31:0] unused_imm_w;
+        wire [2:0] unused_rm_w;
+        wire unused_domain_w;
+        wire [2:0] class_w;
+        wire [2:0] used_w;
+        wire [1:0] domain_w;
+        wire [1:0] dest_w;
+        wire load_w;
+        wire store_w;
+        wire double_w;
+        wire late_w;
+        wire exception_w;
+        wire [3:0] cause_w;
+        wire [2:0] imm_type_w;
+        wire [1:0] fp_control_w;
+        wire [2:0] exception_kind_w = !exception_w ? 3'd0 :
+            cause_w == 2 ? 3'd1 : cause_w == 3 ? 3'd2 : cause_w == 11 ? 3'd3 :
+            cause_w == 0 ? 3'd4 : 3'd5;
+        edrv32_cpu2_decode #(.FPU_FORMAT(FPU_FORMAT)) u_decode (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .instr_i(fetch_push0_instr_i),
+            .pc_i(fetch_push0_pc_i[1:0]),
+            .error_i(fetch_push0_error_i),
+            .csr_fs_i(2'd3),
+            .csr_frm_i(3'd0),
+            .class_o(class_w),
+            .fp_control_o(fp_control_w),
+            .imm_type_o(imm_type_w),
+            .rs1_o(unused_rs1_w),
+            .rs2_o(unused_rs2_w),
+            .rs3_o(unused_rs3_w),
+            .rd_o(unused_rd_w),
+            .imm_o(unused_imm_w),
+            .rm_o(unused_rm_w),
+            .rs1_used_o(used_w[0]),
+            .rs2_used_o(used_w[1]),
+            .rs3_used_o(used_w[2]),
+            .rs1_domain_o(domain_w[0]),
+            .rs2_domain_o(domain_w[1]),
+            .rs3_domain_o(unused_domain_w),
+            .dest_o(dest_w),
+            .load_o(load_w),
+            .store_o(store_w),
+            .double_beat_o(double_w),
+            .late_supported_o(late_w),
+            .exception_o(exception_w),
+            .cause_o(cause_w)
+        );
+        assign incoming_control_w[0] = {fp_control_w,imm_type_w,exception_kind_w,
+            late_w,double_w,store_w,load_w,dest_w,domain_w,used_w,class_w};
+    end
+    begin : g_predecode1
+        wire [4:0] unused_rs1_w;
+        wire [4:0] unused_rs2_w;
+        wire [4:0] unused_rs3_w;
+        wire [4:0] unused_rd_w;
+        wire [31:0] unused_imm_w;
+        wire [2:0] unused_rm_w;
+        wire unused_domain_w;
+        wire [2:0] class_w;
+        wire [2:0] used_w;
+        wire [1:0] domain_w;
+        wire [1:0] dest_w;
+        wire load_w;
+        wire store_w;
+        wire double_w;
+        wire late_w;
+        wire exception_w;
+        wire [3:0] cause_w;
+        wire [2:0] imm_type_w;
+        wire [1:0] fp_control_w;
+        wire [2:0] exception_kind_w = !exception_w ? 3'd0 :
+            cause_w == 2 ? 3'd1 : cause_w == 3 ? 3'd2 : cause_w == 11 ? 3'd3 :
+            cause_w == 0 ? 3'd4 : 3'd5;
+        edrv32_cpu2_decode #(.FPU_FORMAT(FPU_FORMAT)) u_decode (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .instr_i(fetch_push1_instr_i),
+            .pc_i(fetch_push1_pc_i[1:0]),
+            .error_i(fetch_push1_error_i),
+            .csr_fs_i(2'd3),
+            .csr_frm_i(3'd0),
+            .class_o(class_w),
+            .fp_control_o(fp_control_w),
+            .imm_type_o(imm_type_w),
+            .rs1_o(unused_rs1_w),
+            .rs2_o(unused_rs2_w),
+            .rs3_o(unused_rs3_w),
+            .rd_o(unused_rd_w),
+            .imm_o(unused_imm_w),
+            .rm_o(unused_rm_w),
+            .rs1_used_o(used_w[0]),
+            .rs2_used_o(used_w[1]),
+            .rs3_used_o(used_w[2]),
+            .rs1_domain_o(domain_w[0]),
+            .rs2_domain_o(domain_w[1]),
+            .rs3_domain_o(unused_domain_w),
+            .dest_o(dest_w),
+            .load_o(load_w),
+            .store_o(store_w),
+            .double_beat_o(double_w),
+            .late_supported_o(late_w),
+            .exception_o(exception_w),
+            .cause_o(cause_w)
+        );
+        assign incoming_control_w[1] = {fp_control_w,imm_type_w,exception_kind_w,
+            late_w,double_w,store_w,load_w,dest_w,domain_w,used_w,class_w};
+    end
     endgenerate
     genvar bank;
     genvar chunk;
@@ -303,7 +429,7 @@ module edrv32_cpu2_ib #(
                 );
             end
             if (ISSUE_WIDTH == 2) begin : g_owners
-                wire [9:0] sources_w = bank_write_w[bank][PAYLOAD-40 -: 10];
+                wire [9:0] sources_w = bank_write_w[bank][PAYLOAD-CONTROL-40 -: 10];
                 for (row = 0; row < PHYSICAL/2; row = row+1) begin : g_row
                     localparam POSITION = 2*row+bank;
                     localparam [ROW-1:0] ADDRESS = row;
@@ -355,34 +481,44 @@ module edrv32_cpu2_ib #(
     endgenerate
     generate
         if (ISSUE_WIDTH == 2) begin : g_dual_head
-            assign selected_w[0] = empty_w ? incoming_w[0] :
-                head_r[0] ? cached_w[1] : cached_w[0];
-            assign selected_w[1] = empty_w ? incoming_w[1] :
-                head_r[0] ? cached_w[0] : cached_w[1];
-            assign ib_head0_candidates_o = empty_w ? fetch_push0_candidates_i :
-                head_r[0] ? head_candidates_w[1] : head_candidates_w[0];
-            assign ib_head1_candidates_o = empty_w ? fetch_push1_candidates_i :
-                head_r[0] ? head_candidates_w[0] : head_candidates_w[1];
+            assign selected_w[0] = empty_w ? incoming_w[0] : cached_w[0];
+            assign selected_w[1] = empty_w ? incoming_w[1] : cached_w[1];
+            assign ib_head0_candidates_o = empty_w ?
+                fetch_push0_candidates_i : head_candidates_w[0];
+            assign ib_head1_candidates_o = empty_w ?
+                fetch_push1_candidates_i : head_candidates_w[1];
             for (bank = 0; bank < 2; bank = bank+1) begin : g_cache
+                localparam [2:0] RANK = bank;
+                localparam [1:0] ADVANCE = bank;
                 reg [PAYLOAD-1:0] payload_r;
                 reg [4:0] candidates_r;
-                wire rank_w = head_next_w[0] != (bank == 1);
-                wire [2:0] offset_w = {1'b0,ib_remove_count_i} + {2'b0,rank_w};
-                wire present_w = count_next_w > {3'b0,rank_w};
+                wire [2:0] offset_w = {1'b0,ib_remove_count_i} + RANK;
+                wire present_w = count_next_w > {1'b0,RANK};
                 wire from_input_w = {1'b0,offset_w} >= count_r;
-                wire refill_w = offset_w >= 3'd2;
-                wire [PT-1:0] position_w = advance(head_next_w,{1'b0,rank_w});
-                wire unused_position_bit_w = position_w[0];
-                wire [4:0] corrected_bank_w [0:PHYSICAL/2-1];
-                for (row = 0; row < PHYSICAL/2; row = row+1) begin : g_candidate_read
-                    assign corrected_bank_w[row] = corrected_w[2*row+bank];
+                wire [PT-1:0] position_w = advance(head_next_w,ADVANCE);
+                reg [PAYLOAD-1:0] next_payload_w;
+                wire input_slot_w = offset_w[0] ^ count_r[0];
+                wire [1:0] payload_source_w = {from_input_w,
+                    from_input_w ? input_slot_w : position_w[0]};
+                always @(*) begin
+                    if (bank == 0 && !from_input_w && ib_remove_count_i == 1)
+                        next_payload_w = cached_w[1];
+                    else begin
+                        case (payload_source_w)
+                            2'd0: next_payload_w = bank_data_w[0];
+                            2'd1: next_payload_w = bank_data_w[1];
+                            2'd2: next_payload_w = incoming_w[0];
+                            default: next_payload_w = incoming_w[1];
+                        endcase
+                    end
                 end
                 always @(posedge clk_i) begin
-                    if (present_w && (from_input_w || refill_w))
-                        payload_r <= from_input_w ? bank_write_w[bank] : bank_data_w[bank];
+                    if (present_w && (from_input_w || ib_remove_count_i != 0))
+                        payload_r <= next_payload_w;
                     if (present_w)
-                        candidates_r <= from_input_w ? bank_candidates_w[bank] :
-                            corrected_bank_w[position_w[PT-1:1]];
+                        candidates_r <= from_input_w ?
+                            (input_slot_w ? fetch_push1_candidates_i : fetch_push0_candidates_i) :
+                            corrected_w[position_w];
                 end
                 assign cached_w[bank] = payload_r;
                 assign head_candidates_w[bank] = candidates_r;
@@ -417,13 +553,15 @@ module edrv32_cpu2_ib #(
     endgenerate
     generate
         if (ISSUE_WIDTH == 2) begin : g_unpack0_wide
-            assign {ib_head0_pc_o, ib_head0_instr_o, ib_head0_error_o, ib_head0_predict_taken_o,
+            assign {ib_head0_control_o, ib_head0_pc_o, ib_head0_instr_o,
+                ib_head0_error_o, ib_head0_predict_taken_o,
                 ib_head0_predict_target_o, ib_head0_predict_token_o, ib_head0_predict_index0_o,
                 ib_head0_predict_index1_o, ib_head0_predict_index2_o, ib_head0_predict_index3_o,
                 ib_head0_predict_base_index_o, ib_head0_sid_o,
                 ib_head0_group_last_o} = selected_w[0];
         end else begin : g_unpack0_single
-            assign {ib_head0_pc_o, ib_head0_instr_o, ib_head0_error_o, ib_head0_predict_taken_o,
+            assign {ib_head0_control_o, ib_head0_pc_o, ib_head0_instr_o,
+                ib_head0_error_o, ib_head0_predict_taken_o,
                 ib_head0_predict_target_o, ib_head0_sid_o, ib_head0_group_last_o} = selected_w[0];
             assign {ib_head0_predict_token_o, ib_head0_predict_index0_o,
                 ib_head0_predict_index1_o, ib_head0_predict_index2_o, ib_head0_predict_index3_o,
@@ -432,13 +570,15 @@ module edrv32_cpu2_ib #(
     endgenerate
     generate
         if (ISSUE_WIDTH == 2) begin : g_unpack1_wide
-            assign {ib_head1_pc_o, ib_head1_instr_o, ib_head1_error_o, ib_head1_predict_taken_o,
+            assign {ib_head1_control_o, ib_head1_pc_o, ib_head1_instr_o,
+                ib_head1_error_o, ib_head1_predict_taken_o,
                 ib_head1_predict_target_o, ib_head1_predict_token_o, ib_head1_predict_index0_o,
                 ib_head1_predict_index1_o, ib_head1_predict_index2_o, ib_head1_predict_index3_o,
                 ib_head1_predict_base_index_o, ib_head1_sid_o,
                 ib_head1_group_last_o} = selected_w[1];
         end else begin : g_unpack1_single
-            assign {ib_head1_pc_o, ib_head1_instr_o, ib_head1_error_o, ib_head1_predict_taken_o,
+            assign {ib_head1_control_o, ib_head1_pc_o, ib_head1_instr_o,
+                ib_head1_error_o, ib_head1_predict_taken_o,
                 ib_head1_predict_target_o, ib_head1_sid_o, ib_head1_group_last_o} = selected_w[1];
             assign {ib_head1_predict_token_o, ib_head1_predict_index0_o,
                 ib_head1_predict_index1_o, ib_head1_predict_index2_o, ib_head1_predict_index3_o,

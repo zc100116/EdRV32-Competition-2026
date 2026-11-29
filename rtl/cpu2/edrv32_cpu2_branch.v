@@ -17,6 +17,7 @@ module edrv32_cpu2_branch #(
     output wire ex_branch_exception_o,
     output wire mem_branch_exception_o,
     input wire ex0_fire_i,
+    input wire ex0_valid_i,
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] ex0_tag_i,
     input wire [32-1:0] ex0_pc_i,
     input wire [32-1:0] ex0_instr_i,
@@ -35,6 +36,7 @@ module edrv32_cpu2_branch #(
     input wire [32-1:0] mem0_branch_target_i,
     input wire [3-1:0] mem0_compare_i,
     input wire ex1_fire_i,
+    input wire ex1_valid_i,
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] ex1_tag_i,
     input wire [32-1:0] ex1_pc_i,
     input wire [32-1:0] ex1_instr_i,
@@ -96,14 +98,14 @@ module edrv32_cpu2_branch #(
         ex0_instr_i[6:0] == 7'h6f || ex0_instr_i[6:0] == 7'h67;
     wire ex0_cancel_w = cancel_valid_i &&
         (ex0_tag_i-age_head_i) >= cancel_age_w;
-    assign ex_candidate_w[0] = 0 < ISSUE_WIDTH && ex0_fire_i &&
+    assign ex_candidate_w[0] = 0 < ISSUE_WIDTH && ex0_valid_i &&
         !ex0_exception_i && !ex0_cancel_w &&
         (ex0_control_w || ex0_predict_taken_i);
     wire ex1_control_w = ex1_instr_i[6:0] == 7'h63 ||
         ex1_instr_i[6:0] == 7'h6f || ex1_instr_i[6:0] == 7'h67;
     wire ex1_cancel_w = cancel_valid_i &&
         (ex1_tag_i-age_head_i) >= cancel_age_w;
-    assign ex_candidate_w[1] = 1 < ISSUE_WIDTH && ex1_fire_i &&
+    assign ex_candidate_w[1] = 1 < ISSUE_WIDTH && ex1_valid_i &&
         !ex1_exception_i && !ex1_cancel_w &&
         (ex1_control_w || ex1_predict_taken_i);
     wire ex_pick1_w = ex_candidate_w[1] && (!ex_candidate_w[0] ||
@@ -129,7 +131,10 @@ module edrv32_cpu2_branch #(
     wire ex_taken_w = ex_control_w && (!ex_conditional_w ||
         (ex_condition_w ^ ex_instr_w[12]));
     wire ex_exception_w = ex_taken_w && ex_target_w[1];
-    wire ex_resolve_w = |ex_candidate_w && !ex_late_w;
+    // Select branch data from registered stage presence. Fire qualifies state
+    // changes only, so a stalled MEM cannot enter the EX target/link datapath.
+    wire ex_fire_w = ex_pick1_w ? ex1_fire_i : ex0_fire_i;
+    wire ex_resolve_w = |ex_candidate_w && ex_fire_w && !ex_late_w;
     wire [31:0] ex_actual_w = ex_taken_w ? ex_target_w : ex_link_w;
     wire ex_direction_miss_w = ex_predict_taken_w != ex_taken_w;
     wire ex_miss_w = ex_resolve_w && !ex_exception_w &&
@@ -161,14 +166,16 @@ module edrv32_cpu2_branch #(
             reg [31:0] predicted_target_r;
             reg predicted_taken_r;
             reg [SID-1:0] sid_r;
-            reg [2:0] condition_r;
+            reg [3:0] condition_r;
             wire stage_valid_w = pipe_r ? mem1_valid_i : mem0_valid_i;
             wire ready_w = pipe_r ? mem1_branch_ready_i : mem0_branch_ready_i;
-            wire [2:0] compare_w = pipe_r ? mem1_compare_i : mem0_compare_i;
-            wire condition_w = condition_r[2:1] == 0 ? compare_w[0] :
-                condition_r[2:1] == 2 ? compare_w[1] : compare_w[2];
+            wire taken0_w = (|(condition_r[3:1] & mem0_compare_i)) ^ condition_r[0];
+            wire taken1_w = (|(condition_r[3:1] & mem1_compare_i)) ^ condition_r[0];
+            wire target_diff0_w = predicted_target_r != mem0_branch_target_i;
+            wire target_diff1_w = predicted_target_r != mem1_branch_target_i;
+            wire target_diff_w = pipe_r ? target_diff1_w : target_diff0_w;
             wire canceled_w = cancel_valid_i && (mem_tag_w-age_head_i) >= cancel_age_w;
-            wire enter_w = |ex_candidate_w && ex_control_w && ex_late_w;
+            wire enter_w = |ex_candidate_w && ex_fire_w && ex_control_w && ex_late_w;
             always @(posedge clk_i or negedge rst_n_i) begin
                 if (!rst_n_i) valid_r <= 1'b0;
                 else if (enter_w) valid_r <= 1'b1;
@@ -181,7 +188,9 @@ module edrv32_cpu2_branch #(
                     predicted_target_r <= ex_predict_target_w;
                     predicted_taken_r <= ex_predict_taken_w;
                     sid_r <= ex_sid_w;
-                    condition_r <= ex_instr_w[14:12];
+                    condition_r <= {ex_instr_w[14:13] == 3,
+                        ex_instr_w[14:13] == 2, ex_instr_w[14:13] == 0,
+                        ex_instr_w[12]};
                 end
             end
             assign mem_tag_w = pipe_r ? mem1_tag_i : mem0_tag_i;
@@ -190,12 +199,12 @@ module edrv32_cpu2_branch #(
             assign mem_pc_w = pc_r;
             assign mem_target_w = pipe_r ? mem1_branch_target_i : mem0_branch_target_i;
             assign mem_link_w = pc_r+32'd4;
-            assign mem_taken_w = condition_w ^ condition_r[0];
+            assign mem_taken_w = pipe_r ? taken1_w : taken0_w;
             assign mem_prediction_w = predicted_taken_r;
             assign mem_exception_w = mem_taken_w && mem_target_w[1];
             assign mem_direction_miss_w = predicted_taken_r != mem_taken_w;
             assign mem_miss_w = mem_resolve_w && !mem_exception_w &&
-                (mem_direction_miss_w || (mem_taken_w && predicted_target_r != mem_target_w));
+                (mem_direction_miss_w || (mem_taken_w && target_diff_w));
             assign debug_mem_valid_o = {valid_r && pipe_r, valid_r && !pipe_r};
         end else begin : g_no_mem
             assign mem_resolve_w = 1'b0;

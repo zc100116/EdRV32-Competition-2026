@@ -17,6 +17,8 @@ module edrv32_cpu2_decode #(
     input wire [2:0] csr_frm_i,
     // I02 internal metadata; source domain 0=x, 1=f (including f0).
     output reg [2:0] class_o,
+    output wire [1:0] fp_control_o,
+    output reg [2:0] imm_type_o,
     output wire [4:0] rs1_o,
     output wire [4:0] rs2_o,
     output wire [4:0] rs3_o,
@@ -43,6 +45,16 @@ module edrv32_cpu2_decode #(
     reg legal_w;
     reg fp_w;
     reg rounding_w;
+    assign fp_control_o = FPU_FORMAT == "NONE" ? 2'd0 : {rounding_w,fp_w};
+    always @(*) begin
+        case (opcode_w)
+            7'h23, 7'h27: imm_type_o = 3'd1;
+            7'h63: imm_type_o = 3'd2;
+            7'h37, 7'h17: imm_type_o = 3'd3;
+            7'h6f: imm_type_o = 3'd4;
+            default: imm_type_o = 3'd0;
+        endcase
+    end
     assign opcode_w = instr_i[6:0];
     assign funct7_w = instr_i[31:25];
     assign funct3_w = instr_i[14:12];

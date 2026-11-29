@@ -58,6 +58,7 @@ module edrv32_cpu2_frontend #(
     ib_head1_valid_o,
     ib_head0_pc_o,
     ib_head0_instr_o,
+    ib_head0_control_o,
     ib_head0_error_o,
     ib_head0_candidates_o,
     ib_head0_predict_taken_o,
@@ -65,6 +66,7 @@ module edrv32_cpu2_frontend #(
     ib_head0_sid_o,
     ib_head1_pc_o,
     ib_head1_instr_o,
+    ib_head1_control_o,
     ib_head1_error_o,
     ib_head1_candidates_o,
     ib_head1_predict_taken_o,
@@ -225,6 +227,7 @@ module edrv32_cpu2_frontend #(
     output wire ib_head1_valid_o;
     output wire [32-1:0] ib_head0_pc_o;
     output wire [32-1:0] ib_head0_instr_o;
+    output wire [21:0] ib_head0_control_o;
     output wire ib_head0_error_o;
     output wire [5-1:0] ib_head0_candidates_o;
     output wire ib_head0_predict_taken_o;
@@ -232,6 +235,7 @@ module edrv32_cpu2_frontend #(
     output wire [SID-1:0] ib_head0_sid_o;
     output wire [32-1:0] ib_head1_pc_o;
     output wire [32-1:0] ib_head1_instr_o;
+    output wire [21:0] ib_head1_control_o;
     output wire ib_head1_error_o;
     output wire [5-1:0] ib_head1_candidates_o;
     output wire ib_head1_predict_taken_o;
@@ -1732,6 +1736,7 @@ module edrv32_cpu2_frontend #(
         .ib_head1_valid_o(ib_head1_valid_o),
         .ib_head0_pc_o(ib_head0_pc_o),
         .ib_head0_instr_o(ib_head0_instr_o),
+        .ib_head0_control_o(ib_head0_control_o),
         .ib_head0_error_o(ib_head0_error_o),
         .ib_head0_candidates_o(ib_head0_candidates_o),
         .ib_head0_predict_taken_o(ib_head0_predict_taken_o),
@@ -1740,6 +1745,7 @@ module edrv32_cpu2_frontend #(
         .ib_head0_group_last_o(ib_head0_group_last_o),
         .ib_head1_pc_o(ib_head1_pc_o),
         .ib_head1_instr_o(ib_head1_instr_o),
+        .ib_head1_control_o(ib_head1_control_o),
         .ib_head1_error_o(ib_head1_error_o),
         .ib_head1_candidates_o(ib_head1_candidates_o),
         .ib_head1_predict_taken_o(ib_head1_predict_taken_o),

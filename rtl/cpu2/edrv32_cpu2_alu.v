@@ -39,9 +39,10 @@ module edrv32_cpu2_alu #(
     input wire execute0_valid_i,
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] execute0_tag_i,
     input wire id0_valid_i,
+    input wire id0_slot_i,
     input wire [31:0] id0_pc_i,
     output wire [31:0] ex0_pc_o,
-    input wire [32-1:0] execute0_instr_i,
+    input wire [16:0] execute0_control_i,
     input wire [3-1:0] execute0_class_i,
     input wire [32-1:0] execute0_imm_i,
     input wire execute0_late_i,
@@ -51,11 +52,11 @@ module edrv32_cpu2_alu #(
     input wire execute0_exception_i,
     input wire [4-1:0] execute0_cause_i,
     input wire [32-1:0] execute0_tval_i,
-    input wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] id0_source1_data_i,
+    input wire [2*(FPU_FORMAT == "FD" ? 64 : 32)-1:0] id0_source1_data_i,
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] execute0_source1_tag_i,
     input wire [6-1:0] execute0_source1_select_i,
     input wire [5-1:0] execute0_source1_mem_select_i,
-    input wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] id0_source2_data_i,
+    input wire [2*(FPU_FORMAT == "FD" ? 64 : 32)-1:0] id0_source2_data_i,
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] execute0_source2_tag_i,
     input wire [6-1:0] execute0_source2_select_i,
     input wire [5-1:0] execute0_source2_mem_select_i,
@@ -89,23 +90,21 @@ module edrv32_cpu2_alu #(
     input wire execute1_valid_i,
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] execute1_tag_i,
     input wire id1_valid_i,
+    input wire id1_slot_i,
     input wire [31:0] id1_pc_i,
     output wire [31:0] ex1_pc_o,
-    input wire [32-1:0] execute1_instr_i,
+    input wire [16:0] execute1_control_i,
     input wire [3-1:0] execute1_class_i,
     input wire [32-1:0] execute1_imm_i,
     input wire execute1_late_i,
-    input wire execute1_load_i,
-    input wire execute1_store_i,
-    input wire execute1_early_i,
     input wire execute1_exception_i,
     input wire [4-1:0] execute1_cause_i,
     input wire [32-1:0] execute1_tval_i,
-    input wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] id1_source1_data_i,
+    input wire [2*(FPU_FORMAT == "FD" ? 64 : 32)-1:0] id1_source1_data_i,
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] execute1_source1_tag_i,
     input wire [6-1:0] execute1_source1_select_i,
     input wire [5-1:0] execute1_source1_mem_select_i,
-    input wire [(FPU_FORMAT == "FD" ? 64 : 32)-1:0] id1_source2_data_i,
+    input wire [2*(FPU_FORMAT == "FD" ? 64 : 32)-1:0] id1_source2_data_i,
     input wire [(ISSUE_WIDTH == 2 || FPU_FORMAT == "FD" ? 4 : 3)-1:0] execute1_source2_tag_i,
     input wire [6-1:0] execute1_source2_select_i,
     input wire [5-1:0] execute1_source2_mem_select_i,
@@ -171,9 +170,9 @@ module edrv32_cpu2_alu #(
             wire [1:0] ex_operand_ready_w;
             wire [1:0] ex_async_hit_w;
             wire [1:0] ex_memwb_hit_w;
-            wire [32-1:0] ex_instr_r = execute0_instr_i;
-            wire unused_ex_instruction_w = ^{ex_instr_r[24:15], ex_instr_r[11:7],
-                ex_operand_ready_w,ex_async_hit_w,ex_memwb_hit_w};
+            wire [16:0] ex_control_r = execute0_control_i;
+            wire unused_ex_control_w = ^{ex_control_r[16],ex_operand_ready_w,
+                ex_async_hit_w,ex_memwb_hit_w};
             wire [3-1:0] ex_class_w = execute0_class_i;
             wire [32-1:0] ex_imm_r = execute0_imm_i;
             wire ex_late_w = execute0_late_i;
@@ -187,7 +186,6 @@ module edrv32_cpu2_alu #(
             wire ex_cancel_w = cancel_valid_i &&
                 (ex_tag_r-age_head_i) >= cancel_age_w;
             wire ex_memory_w = ex_load_w || ex_store_w;
-            wire [2:0] ex_operation_w = ex_memory_w ? 3'd0 : ex_instr_r[14:12];
             reg ex_hold_r;
             wire [2:0] ex_ready_w;
             wire [B-1:0] ex_data_w [1:3];
@@ -237,13 +235,14 @@ module edrv32_cpu2_alu #(
                 wire lock_w = ex_valid_w && !ex_hold_r && pipeline_stall_o;
                 wire selected_have_w = !future_w && selected_ready_w;
                 wire take_selected_w = lock_w && (selected_have_w || !capture_w);
+                wire [B-1:0] id_value_w = id0_slot_i ?
+                    id0_source1_data_i[2*B-1:B] : id0_source1_data_i[B-1:0];
                 wire [1:0] write_source_w = id0_valid_i ? 2'd0 :
                     take_selected_w ? 2'd1 : async_hit_w ? 2'd2 : 2'd3;
                 reg [B-1:0] next_operand_w;
                 always @(*) begin
-                    next_operand_w = id0_source1_data_i;
                     case (write_source_w)
-                        2'd0: next_operand_w = id0_source1_data_i;
+                        2'd0: next_operand_w = id_value_w;
                         2'd1: next_operand_w = selected_w;
                         2'd2: next_operand_w = async_forward_data_i;
                         default: next_operand_w = memwb_data_w[0];
@@ -300,13 +299,14 @@ module edrv32_cpu2_alu #(
                 wire lock_w = ex_valid_w && !ex_hold_r && pipeline_stall_o;
                 wire selected_have_w = !future_w && selected_ready_w;
                 wire take_selected_w = lock_w && (selected_have_w || !capture_w);
+                wire [B-1:0] id_value_w = id0_slot_i ?
+                    id0_source2_data_i[2*B-1:B] : id0_source2_data_i[B-1:0];
                 wire [1:0] write_source_w = id0_valid_i ? 2'd0 :
                     take_selected_w ? 2'd1 : async_hit_w ? 2'd2 : 2'd3;
                 reg [B-1:0] next_operand_w;
                 always @(*) begin
-                    next_operand_w = id0_source2_data_i;
                     case (write_source_w)
-                        2'd0: next_operand_w = id0_source2_data_i;
+                        2'd0: next_operand_w = id_value_w;
                         2'd1: next_operand_w = selected_w;
                         2'd2: next_operand_w = async_forward_data_i;
                         default: next_operand_w = memwb_data_w[0];
@@ -391,29 +391,21 @@ module edrv32_cpu2_alu #(
                 else if (ex_valid_w && pipeline_stall_o)
                     ex_hold_r <= 1'b1;
             end
-            wire [31:0] ex_b_w = (ex_memory_w || ex_instr_r[6:0] == 7'h13 ||
-                ex_instr_r[6:0] == 7'h17 || ex_instr_r[6:0] == 7'h37) ?
-                ex_imm_r : ex_src2_r;
-            wire ex_zba_w = ex_instr_r[6:0] == 7'h33 && ex_instr_r[31:25] == 7'h10;
-            wire ex_pc_class_w = ex_instr_r[6:0] == 7'h17;
-            wire ex_upper_w = ex_instr_r[6:0] == 7'h37;
+            wire [31:0] ex_b_w = ex_control_r[11] ? ex_imm_r : ex_src2_r;
             wire [31:0] ex_a_w =
-                ({32{!ex_zba_w && !ex_pc_class_w && !ex_upper_w}} & ex_src1_r) |
-                ({32{ex_pc_class_w}} & ex_pc_r) |
-                ({32{ex_zba_w && ex_instr_r[14:12] == 2}} & {ex_src1_r[30:0], 1'd0}) |
-                ({32{ex_zba_w && ex_instr_r[14:12] == 4}} & {ex_src1_r[29:0], 2'd0}) |
-                ({32{ex_zba_w && ex_instr_r[14:12] == 6}} & {ex_src1_r[28:0], 3'd0});
-            wire ex_subtract_w = ex_instr_r[6:0] == 7'h63 || (!ex_memory_w && !ex_zba_w &&
-                ex_instr_r[6:0] != 7'h17 && !ex_upper_w &&
-                (ex_operation_w == 2 || ex_operation_w == 3 ||
-                (ex_instr_r[6:0] == 7'h33 && ex_instr_r[30] && ex_operation_w == 0)));
+                ({32{ex_control_r[6]}} & ex_src1_r) |
+                ({32{ex_control_r[7]}} & ex_pc_r) |
+                ({32{ex_control_r[8]}} & {ex_src1_r[30:0], 1'd0}) |
+                ({32{ex_control_r[9]}} & {ex_src1_r[29:0], 2'd0}) |
+                ({32{ex_control_r[10]}} & {ex_src1_r[28:0], 3'd0});
+            wire ex_subtract_w = ex_control_r[12];
             wire [32:0] ex_sum_w = {1'b0, ex_a_w} +
                 {1'b0, ex_b_w ^ {32{ex_subtract_w}}} + {32'd0, ex_subtract_w};
             wire ex_less_signed_w = ex_src1_r[31] == ex_b_w[31] ?
                 ex_sum_w[31] : ex_src1_r[31];
             wire ex_less_unsigned_w = !ex_sum_w[32];
-            wire ex_left_w = ex_operation_w == 1;
-            wire ex_arithmetic_w = !ex_left_w && ex_instr_r[30];
+            wire ex_left_w = ex_control_r[13];
+            wire ex_arithmetic_w = ex_control_r[14];
             wire [31:0] ex_shift_input_w;
             wire [31:0] ex_shift_result_w;
             wire signed [32:0] ex_shift_extended_w =
@@ -427,29 +419,22 @@ module edrv32_cpu2_alu #(
                 assign ex_shift_result_w[bit_index] = ex_left_w ?
                     ex_right_w[31-bit_index] : ex_right_w[bit_index];
             end
-            wire [31:0] ex_logic_w =
-                ({32{ex_operation_w == 4}} & (ex_src1_r ^ ex_b_w)) |
-                ({32{ex_operation_w == 6}} & (ex_src1_r | ex_b_w)) |
-                ({32{ex_operation_w == 7}} & (ex_src1_r & ex_b_w));
-            wire ex_add_class_w = ex_memory_w || ex_zba_w || ex_operation_w == 0 ||
-                ex_pc_class_w || ex_upper_w;
-            wire ex_shift_class_w = !ex_add_class_w && !ex_memory_w && !ex_zba_w &&
-                (ex_operation_w == 1 || ex_operation_w == 5);
-            wire ex_compare_class_w = !ex_add_class_w && !ex_memory_w && !ex_zba_w &&
-                (ex_operation_w == 2 || ex_operation_w == 3);
             wire [31:0] ex_result_w =
-                ({32{ex_add_class_w}} & ex_sum_w[31:0]) |
-                ({32{ex_shift_class_w}} & ex_shift_result_w) |
-                ({32{!ex_add_class_w && !ex_shift_class_w && !ex_compare_class_w}} & ex_logic_w) |
-                {31'd0, ex_compare_class_w &&
-                    (ex_operation_w[0] ? ex_less_unsigned_w : ex_less_signed_w)};
+                ({32{ex_control_r[0]}} & ex_sum_w[31:0]) |
+                ({32{ex_control_r[1]}} & ex_shift_result_w) |
+                ({32{ex_control_r[2]}} & (ex_src1_r ^ ex_b_w)) |
+                ({32{ex_control_r[3]}} & (ex_src1_r | ex_b_w)) |
+                ({32{ex_control_r[4]}} & (ex_src1_r & ex_b_w)) |
+                {31'd0, ex_control_r[5] &&
+                    (ex_control_r[15] ? ex_less_unsigned_w : ex_less_signed_w)};
             assign ex0_compare_o = {ex_less_unsigned_w,
                 ex_less_signed_w, !(|(ex_src1_r ^ ex_src2_r))};
             assign ex0_addr_o = ex_result_w;
             reg mem_valid_r;
             reg [T-1:0] mem_tag_r;
             reg [2:0] mem_class_r;
-            reg mem_memory_r;
+            reg [3:0] mem_result_select_r;
+            wire mem_memory_r = mem_result_select_r[2];
             reg mem_load_r;
             reg mem_early_r;
             reg mem_late_r;
@@ -484,7 +469,9 @@ module edrv32_cpu2_alu #(
                 if (ex0_fire_o) begin
                     mem_tag_r <= ex_tag_r;
                     mem_class_r <= ex_class_w;
-                    mem_memory_r <= ex_memory_w;
+                    mem_result_select_r <= ex_memory_w ? 4'b0100 :
+                        ex_class_w == 7 && !ex_exception_w ? 4'b0010 :
+                        ex_late_w && !ex_branch_w ? 4'b0001 : 4'b1000;
                     mem_load_r <= ex_load_w;
                     mem_early_r <= ex_early_w;
                     mem_late_r <= (ISSUE_WIDTH == 2) && ex_late_w;
@@ -498,10 +485,10 @@ module edrv32_cpu2_alu #(
             if (ISSUE_WIDTH == 2) begin : g_late
                 reg hold_r;
                 assign mem_hold_r = hold_r;
-                reg [2:0] operation_r;
+                reg [4:0] result_select_r;
+                reg [3:0] shift_select_r;
                 reg subtract_r;
-                reg [1:0] shift_r;
-                wire zba_w = ex_instr_r[6:0] == 7'h33 && ex_instr_r[31:25] == 7'h10;
+                reg unsigned_r;
                 wire [31:0] operand1_w;
                 wire [31:0] operand2_w;
                 wire [B-1:0] full1_w = mem_data_w[1];
@@ -509,28 +496,30 @@ module edrv32_cpu2_alu #(
                 wire unused_integer_upper_w = ^{full1_w,full2_w};
                 assign operand1_w = full1_w[31:0];
                 assign operand2_w = full2_w[31:0];
-                wire [31:0] a_w = operand1_w << shift_r;
+                wire [31:0] a_w =
+                    ({32{shift_select_r[0]}} & operand1_w) |
+                    ({32{shift_select_r[1]}} & {operand1_w[30:0],1'b0}) |
+                    ({32{shift_select_r[2]}} & {operand1_w[29:0],2'b0}) |
+                    ({32{shift_select_r[3]}} & {operand1_w[28:0],3'b0});
                 wire [32:0] sum_w = {1'b0, a_w} +
                     {1'b0, operand2_w ^ {32{subtract_r}}} + {32'd0, subtract_r};
                 wire less_signed_w = a_w[31] == operand2_w[31] ? sum_w[31] : a_w[31];
                 wire less_unsigned_w = !sum_w[32];
-                wire add_w = operation_r == 0;
-                wire compare_w = operation_r == 2 || operation_r == 3;
-                wire [31:0] logic_w =
-                    ({32{operation_r == 4}} & (a_w ^ operand2_w)) |
-                    ({32{operation_r == 6}} & (a_w | operand2_w)) |
-                    ({32{operation_r == 7}} & (a_w & operand2_w));
-                wire [31:0] result_w = ({32{add_w}} & sum_w[31:0]) |
-                    ({32{!add_w && !compare_w}} & logic_w) |
-                    {31'd0, compare_w && (operation_r[0] ? less_unsigned_w : less_signed_w)};
+                wire [31:0] result_w =
+                    ({32{result_select_r[0]}} & sum_w[31:0]) |
+                    ({32{result_select_r[1]}} & (a_w ^ operand2_w)) |
+                    ({32{result_select_r[2]}} & (a_w | operand2_w)) |
+                    ({32{result_select_r[3]}} & (a_w & operand2_w)) |
+                    {31'd0, result_select_r[4] &&
+                        (unsigned_r ? less_unsigned_w : less_signed_w)};
                 assign mem0_compare_o = {less_unsigned_w,
                     less_signed_w, !(|(operand1_w ^ operand2_w))};
                 always @(posedge clk_i) begin
                     if (ex0_fire_o) begin
-                        operation_r <= zba_w ? 3'd0 : ex_instr_r[14:12];
+                        result_select_r <= {ex_control_r[5:2],ex_control_r[0]};
+                        shift_select_r <= {ex_control_r[10:8],ex_control_r[6]};
                         subtract_r <= ex_subtract_w;
-                        shift_r <= !zba_w ? 2'd0 : ex_instr_r[14:12] == 2 ? 2'd1 :
-                            ex_instr_r[14:12] == 4 ? 2'd2 : 2'd3;
+                        unsigned_r <= ex_control_r[15];
                     end
                 end
                 begin : g_operand1
@@ -562,7 +551,7 @@ module edrv32_cpu2_alu #(
                         else if (mem_hold_r && !held_ready_r && capture_w)
                             held_ready_r <= 1'b1;
                     end
-                    wire immediate_w = ex_instr_r[6:0] == 7'h13 && 1 == 2;
+                    wire immediate_w = ex_control_r[16] && 1 == 2;
                     wire lock_w = mem_wait_w && !mem_hold_r;
                     wire take_selected_w = !ex0_fire_o && lock_w &&
                         (selected_ready_w || !capture_w);
@@ -622,7 +611,7 @@ module edrv32_cpu2_alu #(
                         else if (mem_hold_r && !held_ready_r && capture_w)
                             held_ready_r <= 1'b1;
                     end
-                    wire immediate_w = ex_instr_r[6:0] == 7'h13 && 2 == 2;
+                    wire immediate_w = ex_control_r[16] && 2 == 2;
                     wire lock_w = mem_wait_w && !mem_hold_r;
                     wire take_selected_w = !ex0_fire_o && lock_w &&
                         (selected_ready_w || !capture_w);
@@ -678,7 +667,7 @@ module edrv32_cpu2_alu #(
                 assign late_result_w = 32'd0;
             end
             wire branch_w = mem_class_r == 1 || mem_class_r == 2;
-            wire csr_w = mem_class_r == 7 && !mem_exception_r;
+            wire csr_w = mem_result_select_r[1];
             wire ordinary_w = mem_class_r == 0 || branch_w || mem_exception_r;
             wire memory_complete_w = mem_memory_r && lsu_mem_valid_i;
             wire result_valid_w = mem_consume_w &&
@@ -691,9 +680,11 @@ module edrv32_cpu2_alu #(
                 csr_w ? csr_complete_cause_i : mem_cause_r;
             wire [31:0] result_tval_w = memory_complete_w ? lsu_mem_tval_i :
                 csr_w ? csr_complete_tval_i : mem_result_r;
-            wire [B-1:0] result_data_w = memory_complete_w ? lsu_mem_data_i :
-                csr_w ? csr_complete_data_i :
-                {{(B-32){1'b0}}, mem_late_r && !branch_w ? late_result_w : mem_result_r};
+            wire [B-1:0] result_data_w =
+                ({B{mem_result_select_r[2]}} & lsu_mem_data_i) |
+                ({B{mem_result_select_r[1]}} & csr_complete_data_i) |
+                ({B{mem_result_select_r[0]}} & {{(B-32){1'b0}},late_result_w}) |
+                ({B{mem_result_select_r[3]}} & {{(B-32){1'b0}},mem_result_r});
             reg wb_valid_r;
             reg [T-1:0] wb_tag_r;
             reg [B-1:0] wb_data_r;
@@ -785,23 +776,20 @@ module edrv32_cpu2_alu #(
             wire [1:0] ex_operand_ready_w;
             wire [1:0] ex_async_hit_w;
             wire [1:0] ex_memwb_hit_w;
-            wire [32-1:0] ex_instr_r = execute1_instr_i;
-            wire unused_ex_instruction_w = ^{ex_instr_r[24:15], ex_instr_r[11:7],
-                ex_operand_ready_w,ex_async_hit_w,ex_memwb_hit_w};
+            wire [16:0] ex_control_r = execute1_control_i;
+            wire unused_ex_control_w = ^{ex_control_r[16],ex_operand_ready_w,
+                ex_async_hit_w,ex_memwb_hit_w};
             wire [3-1:0] ex_class_w = execute1_class_i;
             wire [32-1:0] ex_imm_r = execute1_imm_i;
             wire ex_late_w = execute1_late_i;
-            wire ex_load_w = execute1_load_i;
-            wire ex_store_w = execute1_store_i;
-            wire ex_early_w = execute1_early_i;
+            wire ex_load_w = 1'b0;
+            wire ex_early_w = 1'b0;
             wire ex_exception_w = execute1_exception_i;
             wire [4-1:0] ex_cause_w = execute1_cause_i;
             wire [32-1:0] ex_tval_w = execute1_tval_i;
             wire ex_valid_w = execute1_valid_i;
             wire ex_cancel_w = cancel_valid_i &&
                 (ex_tag_r-age_head_i) >= cancel_age_w;
-            wire ex_memory_w = ex_load_w || ex_store_w;
-            wire [2:0] ex_operation_w = ex_memory_w ? 3'd0 : ex_instr_r[14:12];
             reg ex_hold_r;
             wire [2:0] ex_ready_w;
             wire [B-1:0] ex_data_w [1:3];
@@ -851,13 +839,14 @@ module edrv32_cpu2_alu #(
                 wire lock_w = ex_valid_w && !ex_hold_r && pipeline_stall_o;
                 wire selected_have_w = !future_w && selected_ready_w;
                 wire take_selected_w = lock_w && (selected_have_w || !capture_w);
+                wire [B-1:0] id_value_w = id1_slot_i ?
+                    id1_source1_data_i[2*B-1:B] : id1_source1_data_i[B-1:0];
                 wire [1:0] write_source_w = id1_valid_i ? 2'd0 :
                     take_selected_w ? 2'd1 : async_hit_w ? 2'd2 : 2'd3;
                 reg [B-1:0] next_operand_w;
                 always @(*) begin
-                    next_operand_w = id1_source1_data_i;
                     case (write_source_w)
-                        2'd0: next_operand_w = id1_source1_data_i;
+                        2'd0: next_operand_w = id_value_w;
                         2'd1: next_operand_w = selected_w;
                         2'd2: next_operand_w = async_forward_data_i;
                         default: next_operand_w = memwb_data_w[0];
@@ -914,13 +903,14 @@ module edrv32_cpu2_alu #(
                 wire lock_w = ex_valid_w && !ex_hold_r && pipeline_stall_o;
                 wire selected_have_w = !future_w && selected_ready_w;
                 wire take_selected_w = lock_w && (selected_have_w || !capture_w);
+                wire [B-1:0] id_value_w = id1_slot_i ?
+                    id1_source2_data_i[2*B-1:B] : id1_source2_data_i[B-1:0];
                 wire [1:0] write_source_w = id1_valid_i ? 2'd0 :
                     take_selected_w ? 2'd1 : async_hit_w ? 2'd2 : 2'd3;
                 reg [B-1:0] next_operand_w;
                 always @(*) begin
-                    next_operand_w = id1_source2_data_i;
                     case (write_source_w)
-                        2'd0: next_operand_w = id1_source2_data_i;
+                        2'd0: next_operand_w = id_value_w;
                         2'd1: next_operand_w = selected_w;
                         2'd2: next_operand_w = async_forward_data_i;
                         default: next_operand_w = memwb_data_w[0];
@@ -953,29 +943,21 @@ module edrv32_cpu2_alu #(
                 else if (ex_valid_w && pipeline_stall_o)
                     ex_hold_r <= 1'b1;
             end
-            wire [31:0] ex_b_w = (ex_memory_w || ex_instr_r[6:0] == 7'h13 ||
-                ex_instr_r[6:0] == 7'h17 || ex_instr_r[6:0] == 7'h37) ?
-                ex_imm_r : ex_src2_r;
-            wire ex_zba_w = ex_instr_r[6:0] == 7'h33 && ex_instr_r[31:25] == 7'h10;
-            wire ex_pc_class_w = ex_instr_r[6:0] == 7'h17;
-            wire ex_upper_w = ex_instr_r[6:0] == 7'h37;
+            wire [31:0] ex_b_w = ex_control_r[11] ? ex_imm_r : ex_src2_r;
             wire [31:0] ex_a_w =
-                ({32{!ex_zba_w && !ex_pc_class_w && !ex_upper_w}} & ex_src1_r) |
-                ({32{ex_pc_class_w}} & ex_pc_r) |
-                ({32{ex_zba_w && ex_instr_r[14:12] == 2}} & {ex_src1_r[30:0], 1'd0}) |
-                ({32{ex_zba_w && ex_instr_r[14:12] == 4}} & {ex_src1_r[29:0], 2'd0}) |
-                ({32{ex_zba_w && ex_instr_r[14:12] == 6}} & {ex_src1_r[28:0], 3'd0});
-            wire ex_subtract_w = ex_instr_r[6:0] == 7'h63 || (!ex_memory_w && !ex_zba_w &&
-                ex_instr_r[6:0] != 7'h17 && !ex_upper_w &&
-                (ex_operation_w == 2 || ex_operation_w == 3 ||
-                (ex_instr_r[6:0] == 7'h33 && ex_instr_r[30] && ex_operation_w == 0)));
+                ({32{ex_control_r[6]}} & ex_src1_r) |
+                ({32{ex_control_r[7]}} & ex_pc_r) |
+                ({32{ex_control_r[8]}} & {ex_src1_r[30:0], 1'd0}) |
+                ({32{ex_control_r[9]}} & {ex_src1_r[29:0], 2'd0}) |
+                ({32{ex_control_r[10]}} & {ex_src1_r[28:0], 3'd0});
+            wire ex_subtract_w = ex_control_r[12];
             wire [32:0] ex_sum_w = {1'b0, ex_a_w} +
                 {1'b0, ex_b_w ^ {32{ex_subtract_w}}} + {32'd0, ex_subtract_w};
             wire ex_less_signed_w = ex_src1_r[31] == ex_b_w[31] ?
                 ex_sum_w[31] : ex_src1_r[31];
             wire ex_less_unsigned_w = !ex_sum_w[32];
-            wire ex_left_w = ex_operation_w == 1;
-            wire ex_arithmetic_w = !ex_left_w && ex_instr_r[30];
+            wire ex_left_w = ex_control_r[13];
+            wire ex_arithmetic_w = ex_control_r[14];
             wire [31:0] ex_shift_input_w;
             wire [31:0] ex_shift_result_w;
             wire signed [32:0] ex_shift_extended_w =
@@ -989,29 +971,22 @@ module edrv32_cpu2_alu #(
                 assign ex_shift_result_w[bit_index] = ex_left_w ?
                     ex_right_w[31-bit_index] : ex_right_w[bit_index];
             end
-            wire [31:0] ex_logic_w =
-                ({32{ex_operation_w == 4}} & (ex_src1_r ^ ex_b_w)) |
-                ({32{ex_operation_w == 6}} & (ex_src1_r | ex_b_w)) |
-                ({32{ex_operation_w == 7}} & (ex_src1_r & ex_b_w));
-            wire ex_add_class_w = ex_memory_w || ex_zba_w || ex_operation_w == 0 ||
-                ex_pc_class_w || ex_upper_w;
-            wire ex_shift_class_w = !ex_add_class_w && !ex_memory_w && !ex_zba_w &&
-                (ex_operation_w == 1 || ex_operation_w == 5);
-            wire ex_compare_class_w = !ex_add_class_w && !ex_memory_w && !ex_zba_w &&
-                (ex_operation_w == 2 || ex_operation_w == 3);
             wire [31:0] ex_result_w =
-                ({32{ex_add_class_w}} & ex_sum_w[31:0]) |
-                ({32{ex_shift_class_w}} & ex_shift_result_w) |
-                ({32{!ex_add_class_w && !ex_shift_class_w && !ex_compare_class_w}} & ex_logic_w) |
-                {31'd0, ex_compare_class_w &&
-                    (ex_operation_w[0] ? ex_less_unsigned_w : ex_less_signed_w)};
+                ({32{ex_control_r[0]}} & ex_sum_w[31:0]) |
+                ({32{ex_control_r[1]}} & ex_shift_result_w) |
+                ({32{ex_control_r[2]}} & (ex_src1_r ^ ex_b_w)) |
+                ({32{ex_control_r[3]}} & (ex_src1_r | ex_b_w)) |
+                ({32{ex_control_r[4]}} & (ex_src1_r & ex_b_w)) |
+                {31'd0, ex_control_r[5] &&
+                    (ex_control_r[15] ? ex_less_unsigned_w : ex_less_signed_w)};
             assign ex1_compare_o = {ex_less_unsigned_w,
                 ex_less_signed_w, !(|(ex_src1_r ^ ex_src2_r))};
             assign ex1_addr_o = ex_result_w;
             reg mem_valid_r;
             reg [T-1:0] mem_tag_r;
             reg [2:0] mem_class_r;
-            reg mem_memory_r;
+            reg [3:0] mem_result_select_r;
+            wire mem_memory_r = mem_result_select_r[2];
             reg mem_load_r;
             reg mem_early_r;
             reg mem_late_r;
@@ -1046,7 +1021,8 @@ module edrv32_cpu2_alu #(
                 if (ex1_fire_o) begin
                     mem_tag_r <= ex_tag_r;
                     mem_class_r <= ex_class_w;
-                    mem_memory_r <= ex_memory_w;
+                    mem_result_select_r <= ex_late_w && !ex_branch_w ?
+                        4'b0001 : 4'b1000;
                     mem_load_r <= ex_load_w;
                     mem_early_r <= ex_early_w;
                     mem_late_r <= (ISSUE_WIDTH == 2) && ex_late_w;
@@ -1060,10 +1036,10 @@ module edrv32_cpu2_alu #(
             if (ISSUE_WIDTH == 2) begin : g_late
                 reg hold_r;
                 assign mem_hold_r = hold_r;
-                reg [2:0] operation_r;
+                reg [4:0] result_select_r;
+                reg [3:0] shift_select_r;
                 reg subtract_r;
-                reg [1:0] shift_r;
-                wire zba_w = ex_instr_r[6:0] == 7'h33 && ex_instr_r[31:25] == 7'h10;
+                reg unsigned_r;
                 wire [31:0] operand1_w;
                 wire [31:0] operand2_w;
                 wire [B-1:0] full1_w = mem_data_w[1];
@@ -1071,28 +1047,30 @@ module edrv32_cpu2_alu #(
                 wire unused_integer_upper_w = ^{full1_w,full2_w};
                 assign operand1_w = full1_w[31:0];
                 assign operand2_w = full2_w[31:0];
-                wire [31:0] a_w = operand1_w << shift_r;
+                wire [31:0] a_w =
+                    ({32{shift_select_r[0]}} & operand1_w) |
+                    ({32{shift_select_r[1]}} & {operand1_w[30:0],1'b0}) |
+                    ({32{shift_select_r[2]}} & {operand1_w[29:0],2'b0}) |
+                    ({32{shift_select_r[3]}} & {operand1_w[28:0],3'b0});
                 wire [32:0] sum_w = {1'b0, a_w} +
                     {1'b0, operand2_w ^ {32{subtract_r}}} + {32'd0, subtract_r};
                 wire less_signed_w = a_w[31] == operand2_w[31] ? sum_w[31] : a_w[31];
                 wire less_unsigned_w = !sum_w[32];
-                wire add_w = operation_r == 0;
-                wire compare_w = operation_r == 2 || operation_r == 3;
-                wire [31:0] logic_w =
-                    ({32{operation_r == 4}} & (a_w ^ operand2_w)) |
-                    ({32{operation_r == 6}} & (a_w | operand2_w)) |
-                    ({32{operation_r == 7}} & (a_w & operand2_w));
-                wire [31:0] result_w = ({32{add_w}} & sum_w[31:0]) |
-                    ({32{!add_w && !compare_w}} & logic_w) |
-                    {31'd0, compare_w && (operation_r[0] ? less_unsigned_w : less_signed_w)};
+                wire [31:0] result_w =
+                    ({32{result_select_r[0]}} & sum_w[31:0]) |
+                    ({32{result_select_r[1]}} & (a_w ^ operand2_w)) |
+                    ({32{result_select_r[2]}} & (a_w | operand2_w)) |
+                    ({32{result_select_r[3]}} & (a_w & operand2_w)) |
+                    {31'd0, result_select_r[4] &&
+                        (unsigned_r ? less_unsigned_w : less_signed_w)};
                 assign mem1_compare_o = {less_unsigned_w,
                     less_signed_w, !(|(operand1_w ^ operand2_w))};
                 always @(posedge clk_i) begin
                     if (ex1_fire_o) begin
-                        operation_r <= zba_w ? 3'd0 : ex_instr_r[14:12];
+                        result_select_r <= {ex_control_r[5:2],ex_control_r[0]};
+                        shift_select_r <= {ex_control_r[10:8],ex_control_r[6]};
                         subtract_r <= ex_subtract_w;
-                        shift_r <= !zba_w ? 2'd0 : ex_instr_r[14:12] == 2 ? 2'd1 :
-                            ex_instr_r[14:12] == 4 ? 2'd2 : 2'd3;
+                        unsigned_r <= ex_control_r[15];
                     end
                 end
                 begin : g_operand1
@@ -1124,7 +1102,7 @@ module edrv32_cpu2_alu #(
                         else if (mem_hold_r && !held_ready_r && capture_w)
                             held_ready_r <= 1'b1;
                     end
-                    wire immediate_w = ex_instr_r[6:0] == 7'h13 && 1 == 2;
+                    wire immediate_w = ex_control_r[16] && 1 == 2;
                     wire lock_w = mem_wait_w && !mem_hold_r;
                     wire take_selected_w = !ex1_fire_o && lock_w &&
                         (selected_ready_w || !capture_w);
@@ -1184,7 +1162,7 @@ module edrv32_cpu2_alu #(
                         else if (mem_hold_r && !held_ready_r && capture_w)
                             held_ready_r <= 1'b1;
                     end
-                    wire immediate_w = ex_instr_r[6:0] == 7'h13 && 2 == 2;
+                    wire immediate_w = ex_control_r[16] && 2 == 2;
                     wire lock_w = mem_wait_w && !mem_hold_r;
                     wire take_selected_w = !ex1_fire_o && lock_w &&
                         (selected_ready_w || !capture_w);
@@ -1240,7 +1218,7 @@ module edrv32_cpu2_alu #(
                 assign late_result_w = 32'd0;
             end
             wire branch_w = mem_class_r == 1 || mem_class_r == 2;
-            wire csr_w = mem_class_r == 7 && !mem_exception_r;
+            wire csr_w = mem_result_select_r[1];
             wire ordinary_w = mem_class_r == 0 || branch_w || mem_exception_r;
             wire memory_complete_w = mem_memory_r && lsu_mem_valid_i;
             wire result_valid_w = mem_consume_w &&
@@ -1253,9 +1231,11 @@ module edrv32_cpu2_alu #(
                 csr_w ? csr_complete_cause_i : mem_cause_r;
             wire [31:0] result_tval_w = memory_complete_w ? lsu_mem_tval_i :
                 csr_w ? csr_complete_tval_i : mem_result_r;
-            wire [B-1:0] result_data_w = memory_complete_w ? lsu_mem_data_i :
-                csr_w ? csr_complete_data_i :
-                {{(B-32){1'b0}}, mem_late_r && !branch_w ? late_result_w : mem_result_r};
+            wire [B-1:0] result_data_w =
+                ({B{mem_result_select_r[2]}} & lsu_mem_data_i) |
+                ({B{mem_result_select_r[1]}} & csr_complete_data_i) |
+                ({B{mem_result_select_r[0]}} & {{(B-32){1'b0}},late_result_w}) |
+                ({B{mem_result_select_r[3]}} & {{(B-32){1'b0}},mem_result_r});
             reg wb_valid_r;
             reg [T-1:0] wb_tag_r;
             reg [B-1:0] wb_data_r;
@@ -1334,7 +1314,7 @@ module edrv32_cpu2_alu #(
     assign memwb1_forward_valid_o = memwb_valid_w[1];
     assign memwb1_forward_tag_o = memwb_tag_w[1];
     assign memwb1_forward_data_o = memwb_data_w[1];
-    wire unused_configuration_w = ^{
+    wire unused_configuration_w = ^{id0_slot_i,id1_slot_i,
         rst_n_i, age_head_i, cancel_valid_i,
         cancel_tag_i, early_resp_valid_i, early_resp_hit_i,
         early_resp_data_i, mul_forward_valid_i, mul_forward_data_i,
@@ -1344,16 +1324,16 @@ module edrv32_cpu2_alu #(
         lsu_mem_exception_i, lsu_mem_cause_i, lsu_mem_tval_i,
         csr_complete_valid_i, csr_complete_data_i, csr_complete_exception_i,
         csr_complete_cause_i, csr_complete_tval_i, execute0_valid_i,
-        execute0_tag_i, id0_valid_i, id0_pc_i, execute0_instr_i,
+        execute0_tag_i, id0_valid_i, id0_pc_i, execute0_control_i,
         execute0_class_i, execute0_imm_i, execute0_late_i,
         execute0_load_i, execute0_store_i, execute0_early_i,
         execute0_exception_i, execute0_cause_i, execute0_tval_i,
         id0_source1_data_i, execute0_source1_tag_i, execute0_source1_select_i,
         execute0_source1_mem_select_i, id0_source2_data_i, execute0_source2_tag_i,
         execute0_source2_select_i, execute0_source2_mem_select_i, execute1_valid_i,
-        execute1_tag_i, id1_valid_i, id1_pc_i, execute1_instr_i,
+        execute1_tag_i, id1_valid_i, id1_pc_i, execute1_control_i,
         execute1_class_i, execute1_imm_i, execute1_late_i,
-        execute1_load_i, execute1_store_i, execute1_early_i,
+
         execute1_exception_i, execute1_cause_i, execute1_tval_i,
         id1_source1_data_i, execute1_source1_tag_i, execute1_source1_select_i,
         execute1_source1_mem_select_i, id1_source2_data_i, execute1_source2_tag_i,

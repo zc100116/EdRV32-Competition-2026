@@ -23,6 +23,7 @@ module tb #(parameter [31:0] FPU_FORMAT="NONE");
         .csr_fs_i(fs),
         .csr_frm_i(frm),
         .class_o(kind),
+        .fp_control_o(), .imm_type_o(),
         .rs1_o(rs1),
         .rs2_o(rs2),
         .rs3_o(rs3),

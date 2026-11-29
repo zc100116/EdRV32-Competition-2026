@@ -1,5 +1,49 @@
 // CPU v2 R1 registered forwarding and load-wait oracle.
 module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
+    // Registered operation controls: result[5:0], A[10:6], immediate,
+    // subtract, shift-left, arithmetic, unsigned-compare and late-immediate.
+    function [16:0] alu_control;
+        input [16:0] code_i;
+        reg memory_op;
+        reg zba;
+        reg pc_op;
+        reg upper_op;
+        reg [2:0] operation;
+        reg add_op;
+        reg shift_op;
+        reg compare_op;
+        begin
+            memory_op = code_i[6:0] == 7'h03 || code_i[6:0] == 7'h23 ||
+                code_i[6:0] == 7'h07 || code_i[6:0] == 7'h27;
+            zba = code_i[6:0] == 7'h33 && code_i[16:10] == 7'h10;
+            pc_op = code_i[6:0] == 7'h17;
+            upper_op = code_i[6:0] == 7'h37;
+            operation = memory_op ? 3'd0 : code_i[9:7];
+            add_op = memory_op || zba || operation == 0 || pc_op || upper_op;
+            shift_op = !add_op && (operation == 1 || operation == 5);
+            compare_op = !add_op && (operation == 2 || operation == 3);
+            alu_control = 17'd0;
+            alu_control[0] = add_op;
+            alu_control[1] = shift_op;
+            alu_control[2] = !add_op && !shift_op && !compare_op && operation == 4;
+            alu_control[3] = !add_op && !shift_op && !compare_op && operation == 6;
+            alu_control[4] = !add_op && !shift_op && !compare_op && operation == 7;
+            alu_control[5] = compare_op;
+            alu_control[6] = !zba && !pc_op && !upper_op;
+            alu_control[7] = pc_op;
+            alu_control[8] = zba && operation == 2;
+            alu_control[9] = zba && operation == 4;
+            alu_control[10] = zba && operation == 6;
+            alu_control[11] = memory_op || code_i[6:0] == 7'h13 || pc_op || upper_op;
+            alu_control[12] = code_i[6:0] == 7'h63 || (!memory_op && !zba &&
+                !pc_op && !upper_op && (operation == 2 || operation == 3 ||
+                (code_i[6:0] == 7'h33 && code_i[15] && operation == 0)));
+            alu_control[13] = operation == 1;
+            alu_control[14] = operation != 1 && code_i[15];
+            alu_control[15] = operation[0];
+            alu_control[16] = code_i[6:0] == 7'h13;
+        end
+    endfunction
     localparam T=ISSUE_WIDTH==2||FPU_FORMAT=="FD"?4:3;
     localparam B=FPU_FORMAT=="FD"?64:32;
     logic clk_i;
@@ -135,6 +179,12 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
     logic [T-1:0] execute0_source3_tag_i;
     logic [6-1:0] execute0_source3_select_i;
     wire [B-1:0] ex0_src3_o;
+    logic [B-1:0] id0_source1_head1_data=0;
+    logic [B-1:0] id0_source2_head1_data=0;
+    logic [B-1:0] id1_source1_head1_data=0;
+    logic [B-1:0] id1_source2_head1_data=0;
+    logic id0_slot_i=0;
+    logic id1_slot_i=0;
     initial clk_i=0;
     always #5 clk_i <= ~clk_i;
     edrv32_cpu2_alu #(.ISSUE_WIDTH(ISSUE_WIDTH), .FPU_FORMAT(FPU_FORMAT)) dut (
@@ -171,8 +221,9 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         .execute0_tag_i(execute0_tag_i),
         .id0_pc_i(id0_pc_i),
         .id0_valid_i(id0_valid_i),
+        .id0_slot_i(id0_slot_i),
         .ex0_pc_o(ex0_pc_o),
-        .execute0_instr_i(execute0_instr_i),
+        .execute0_control_i(alu_control({execute0_instr_i[31:25],execute0_instr_i[14:12],execute0_instr_i[6:0]})),
         .execute0_class_i(execute0_class_i),
         .execute0_imm_i(execute0_imm_i),
         .execute0_late_i(execute0_late_i),
@@ -182,11 +233,11 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         .execute0_exception_i(execute0_exception_i),
         .execute0_cause_i(execute0_cause_i),
         .execute0_tval_i(execute0_tval_i),
-        .id0_source1_data_i(id0_source1_data_i),
+        .id0_source1_data_i({id0_source1_head1_data,id0_source1_data_i}),
         .execute0_source1_tag_i(execute0_source1_tag_i),
         .execute0_source1_select_i(execute0_source1_select_i),
         .execute0_source1_mem_select_i(execute0_source1_mem_select_i),
-        .id0_source2_data_i(id0_source2_data_i),
+        .id0_source2_data_i({id0_source2_head1_data,id0_source2_data_i}),
         .execute0_source2_tag_i(execute0_source2_tag_i),
         .execute0_source2_select_i(execute0_source2_select_i),
         .execute0_source2_mem_select_i(execute0_source2_mem_select_i),
@@ -221,22 +272,20 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         .execute1_tag_i(execute1_tag_i),
         .id1_pc_i(id1_pc_i),
         .id1_valid_i(id1_valid_i),
+        .id1_slot_i(id1_slot_i),
         .ex1_pc_o(ex1_pc_o),
-        .execute1_instr_i(execute1_instr_i),
+        .execute1_control_i(alu_control({execute1_instr_i[31:25],execute1_instr_i[14:12],execute1_instr_i[6:0]})),
         .execute1_class_i(execute1_class_i),
         .execute1_imm_i(execute1_imm_i),
         .execute1_late_i(execute1_late_i),
-        .execute1_load_i(execute1_load_i),
-        .execute1_store_i(execute1_store_i),
-        .execute1_early_i(execute1_early_i),
         .execute1_exception_i(execute1_exception_i),
         .execute1_cause_i(execute1_cause_i),
         .execute1_tval_i(execute1_tval_i),
-        .id1_source1_data_i(id1_source1_data_i),
+        .id1_source1_data_i({id1_source1_head1_data,id1_source1_data_i}),
         .execute1_source1_tag_i(execute1_source1_tag_i),
         .execute1_source1_select_i(execute1_source1_select_i),
         .execute1_source1_mem_select_i(execute1_source1_mem_select_i),
-        .id1_source2_data_i(id1_source2_data_i),
+        .id1_source2_data_i({id1_source2_head1_data,id1_source2_data_i}),
         .execute1_source2_tag_i(execute1_source2_tag_i),
         .execute1_source2_select_i(execute1_source2_select_i),
         .execute1_source2_mem_select_i(execute1_source2_mem_select_i),
@@ -379,6 +428,30 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         execute1_source1_mem_select_i=1; execute1_source2_mem_select_i=1;
         repeat (2) tick();
         @(negedge clk_i); rst_n_i=1;
+        // Distinct head values check the slot mux at the existing operand register.
+        for (int lane=0;lane<ISSUE_WIDTH;lane++) begin
+            for (int location=0;location<ISSUE_WIDTH;location++) begin
+                @(negedge clk_i);
+                execute0_valid_i=0; execute1_valid_i=0;
+                execute0_instr_i=32'h002081b3; execute1_instr_i=32'h002081b3;
+                id0_valid_i=lane==0; id1_valid_i=lane==1;
+                id0_source1_data_i=11; id0_source2_data_i=21;
+                id1_source1_data_i=11; id1_source2_data_i=21;
+                id0_source1_head1_data=12; id0_source2_head1_data=22;
+                id1_source1_head1_data=12; id1_source2_head1_data=22;
+                id0_slot_i=1'(location); id1_slot_i=1'(location);
+                tick(); @(negedge clk_i);
+                id0_valid_i=0; id1_valid_i=0;
+                execute0_valid_i=lane==0; execute1_valid_i=lane==1;
+                #1;
+                if ((lane==0?ex0_src1_o:ex1_src1_o)!=B'(11+location) ||
+                    (lane==0?ex0_src2_o:ex1_src2_o)!=B'(21+location))
+                    $fatal(1,"ID head value lane=%0d location=%0d",lane,location);
+                tick(); idle(); repeat(2) tick();
+            end
+        end
+        @(negedge clk_i); rst_n_i=0; id0_slot_i=0; id1_slot_i=0;
+        repeat(2) tick(); @(negedge clk_i); rst_n_i=1;
         // ID captures into the same register later used for EX load waits.
         id0_valid_i=1; id0_source1_data_i=7; id0_source2_data_i=11; tick();
         @(negedge clk_i); id0_valid_i=0;

@@ -234,6 +234,66 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
     logic [B-1:0] source4_data_i;
     initial clk_i=0;
     always #5 clk_i <= ~clk_i;
+    wire [21:0] head0_control;
+    wire [2:0] head0_class, head0_used, head0_imm_type;
+    wire [1:0] head0_domain, head0_dest, head0_fp;
+    wire head0_load, head0_store, head0_double, head0_late, head0_exception;
+    wire [3:0] head0_cause;
+    wire [2:0] head0_exception_kind = !head0_exception ? 3'd0 :
+        head0_cause == 2 ? 3'd1 : head0_cause == 3 ? 3'd2 :
+        head0_cause == 11 ? 3'd3 : head0_cause == 0 ? 3'd4 : 3'd5;
+    assign head0_control = {head0_fp,head0_imm_type,head0_exception_kind,
+        head0_late,head0_double,head0_store,head0_load,head0_dest,
+        head0_domain,head0_used,head0_class};
+    edrv32_cpu2_decode #(.FPU_FORMAT(FPU_FORMAT)) u_head0_decode (
+        .clk_i(clk_i), .rst_n_i(rst_n_i), .instr_i(ib_head0_instr_i),
+        .pc_i(ib_head0_pc_i[1:0]), .error_i(ib_head0_error_i), .csr_fs_i(2'd3), .csr_frm_i(3'd0),
+        .class_o(head0_class), .fp_control_o(head0_fp), .imm_type_o(head0_imm_type),
+        .rs1_o(), .rs2_o(), .rs3_o(), .rd_o(), .imm_o(), .rm_o(),
+        .rs1_used_o(head0_used[0]), .rs2_used_o(head0_used[1]),
+        .rs3_used_o(head0_used[2]), .rs1_domain_o(head0_domain[0]),
+        .rs2_domain_o(head0_domain[1]), .rs3_domain_o(), .dest_o(head0_dest),
+        .load_o(head0_load), .store_o(head0_store), .double_beat_o(head0_double),
+        .late_supported_o(head0_late), .exception_o(head0_exception),
+        .cause_o(head0_cause)
+    );
+    wire [21:0] head1_control;
+    wire [2:0] head1_class, head1_used, head1_imm_type;
+    wire [1:0] head1_domain, head1_dest, head1_fp;
+    wire head1_load, head1_store, head1_double, head1_late, head1_exception;
+    wire [3:0] head1_cause;
+    wire [2:0] head1_exception_kind = !head1_exception ? 3'd0 :
+        head1_cause == 2 ? 3'd1 : head1_cause == 3 ? 3'd2 :
+        head1_cause == 11 ? 3'd3 : head1_cause == 0 ? 3'd4 : 3'd5;
+    assign head1_control = {head1_fp,head1_imm_type,head1_exception_kind,
+        head1_late,head1_double,head1_store,head1_load,head1_dest,
+        head1_domain,head1_used,head1_class};
+    edrv32_cpu2_decode #(.FPU_FORMAT(FPU_FORMAT)) u_head1_decode (
+        .clk_i(clk_i), .rst_n_i(rst_n_i), .instr_i(ib_head1_instr_i),
+        .pc_i(ib_head1_pc_i[1:0]), .error_i(ib_head1_error_i), .csr_fs_i(2'd3), .csr_frm_i(3'd0),
+        .class_o(head1_class), .fp_control_o(head1_fp), .imm_type_o(head1_imm_type),
+        .rs1_o(), .rs2_o(), .rs3_o(), .rd_o(), .imm_o(), .rm_o(),
+        .rs1_used_o(head1_used[0]), .rs2_used_o(head1_used[1]),
+        .rs3_used_o(head1_used[2]), .rs1_domain_o(head1_domain[0]),
+        .rs2_domain_o(head1_domain[1]), .rs3_domain_o(), .dest_o(head1_dest),
+        .load_o(head1_load), .store_o(head1_store), .double_beat_o(head1_double),
+        .late_supported_o(head1_late), .exception_o(head1_exception),
+        .cause_o(head1_cause)
+    );
+    wire [2*B-1:0] id0_source1_rf;
+    assign id0_source1_data_o = id0_slot_o ?
+        id0_source1_rf[2*B-1:B] : id0_source1_rf[B-1:0];
+    wire [2*B-1:0] id0_source2_rf;
+    assign id0_source2_data_o = id0_slot_o ?
+        id0_source2_rf[2*B-1:B] : id0_source2_rf[B-1:0];
+    wire [2*B-1:0] id1_source1_rf;
+    assign id1_source1_data_o = id1_slot_o ?
+        id1_source1_rf[2*B-1:B] : id1_source1_rf[B-1:0];
+    wire [2*B-1:0] id1_source2_rf;
+    assign id1_source2_data_o = id1_slot_o ?
+        id1_source2_rf[2*B-1:B] : id1_source2_rf[B-1:0];
+    wire id0_slot_o;
+    wire id1_slot_o;
     edrv32_cpu2_issue #(.ISSUE_WIDTH(ISSUE_WIDTH), .FPU_FORMAT(FPU_FORMAT)) dut (
         .hpm_load0_valid_i(hpm_load0_valid_i),
         .hpm_load0_tag_i(hpm_load0_tag_i),
@@ -278,6 +338,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         .ib_head0_valid_i(ib_head0_valid_i),
         .ib_head0_pc_i(ib_head0_pc_i),
         .ib_head0_instr_i(ib_head0_instr_i),
+        .ib_head0_control_i(head0_control),
         .ib_head0_error_i(ib_head0_error_i),
         .ib_head0_candidates_i(ib_head0_candidates_i),
         .ib_head0_predict_taken_i(ib_head0_predict_taken_i),
@@ -311,6 +372,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         .execute0_tag_o(execute0_tag_o),
         .execute0_pc_i(execute0_pc_i),
         .execute0_instr_o(execute0_instr_o),
+        .execute0_control_o(),
         .execute0_class_o(execute0_class_o),
         .execute0_imm_o(execute0_imm_o),
         .execute0_late_o(execute0_late_o),
@@ -322,15 +384,16 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         .execute0_tval_o(execute0_tval_o),
         .execute0_predict_taken_o(execute0_predict_taken_o),
         .id0_valid_o(id0_valid_o),
+        .id0_slot_o(id0_slot_o),
         .id0_pc_o(id0_pc_o),
         .id0_predict_target_o(id0_predict_target_o),
         .execute0_sid_o(execute0_sid_o),
         .execute0_rm_o(execute0_rm_o),
-        .id0_source1_data_o(id0_source1_data_o),
+        .id0_source1_data_o(id0_source1_rf),
         .execute0_source1_tag_o(execute0_source1_tag_o),
         .execute0_source1_select_o(execute0_source1_select_o),
         .execute0_source1_mem_select_o(execute0_source1_mem_select_o),
-        .id0_source2_data_o(id0_source2_data_o),
+        .id0_source2_data_o(id0_source2_rf),
         .execute0_source2_tag_o(execute0_source2_tag_o),
         .execute0_source2_select_o(execute0_source2_select_o),
         .execute0_source2_mem_select_o(execute0_source2_mem_select_o),
@@ -347,6 +410,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         .ib_head1_valid_i(ib_head1_valid_i),
         .ib_head1_pc_i(ib_head1_pc_i),
         .ib_head1_instr_i(ib_head1_instr_i),
+        .ib_head1_control_i(head1_control),
         .ib_head1_error_i(ib_head1_error_i),
         .ib_head1_candidates_i(ib_head1_candidates_i),
         .ib_head1_predict_taken_i(ib_head1_predict_taken_i),
@@ -380,6 +444,7 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         .execute1_tag_o(execute1_tag_o),
         .execute1_pc_i(execute1_pc_i),
         .execute1_instr_o(execute1_instr_o),
+        .execute1_control_o(),
         .execute1_class_o(execute1_class_o),
         .execute1_imm_o(execute1_imm_o),
         .execute1_late_o(execute1_late_o),
@@ -391,15 +456,16 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         .execute1_tval_o(execute1_tval_o),
         .execute1_predict_taken_o(execute1_predict_taken_o),
         .id1_valid_o(id1_valid_o),
+        .id1_slot_o(id1_slot_o),
         .id1_pc_o(id1_pc_o),
         .id1_predict_target_o(id1_predict_target_o),
         .execute1_sid_o(execute1_sid_o),
         .execute1_rm_o(execute1_rm_o),
-        .id1_source1_data_o(id1_source1_data_o),
+        .id1_source1_data_o(id1_source1_rf),
         .execute1_source1_tag_o(execute1_source1_tag_o),
         .execute1_source1_select_o(execute1_source1_select_o),
         .execute1_source1_mem_select_o(execute1_source1_mem_select_o),
-        .id1_source2_data_o(id1_source2_data_o),
+        .id1_source2_data_o(id1_source2_rf),
         .execute1_source2_tag_o(execute1_source2_tag_o),
         .execute1_source2_select_o(execute1_source2_select_o),
         .execute1_source2_mem_select_o(execute1_source2_mem_select_o),
