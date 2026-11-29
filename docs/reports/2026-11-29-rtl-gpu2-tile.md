@@ -1,6 +1,6 @@
 # GPU v2 tile RTL（开发中，尚未完成包级验收）
 
-依据gpu-v2-spec v0.30、包接口4.2–4.7；Verilator 5.051 devel、Yosys 0.67+94。
+依据gpu-v2-spec v0.34、包接口4.2–4.7；Verilator 5.051 devel、Yosys 0.67+94。
 目标PG2L200H-6；三角形T顶层首组包测通过，仍需扩大包覆盖/性能/资源收敛，不表示G-RT完成。
 提交：`1c065785e` 光栅；`b269989d2` 解码/过滤/mip；`aa88848cd` 初版P18。
 `da33008ec` N48/80bank；`25e0880a9` 乘积；`a4d836275` 缩位；`162152edf` BF对齐；`0771fce14` 舍入；`827aaddf0` v0.30。
@@ -9,7 +9,7 @@
 `4df3ce32b` Q31；`7c8adb5e1` pack48；`849b09ea0` 透视；`7d80ad2a1`/`672ff7526` 寻址；
 `b20721cf5` mip混合；`47af9ae3f` 索引；`40eed5fc9` cache RAM；`4554c0922` 读调度；`fb1f90b58` 共享地址；`4522c7337` 完整cache子块。
 `d8facfae5` N48源key；`6b6317c62` 4池/80bank；`580c808b2` 几何；`88c4c68b6` 系数RAM；`9ac62231e` FP32行；`25becf0ff` 顶点cache；`fc467f33f` 插值。
-`ced5a2c77` 步进；`f55833853` 采样；`81cd04f0c` 偏移；`ff0fe3ac5` T包；`5d85a5f32` 参数；`fea62e4a6` 写树；`02bb2b898`/`00dbb793f` 包测；`09c74a22d` 连续setup。
+`ced5a2c77` 步进；`f55833853` 采样；`81cd04f0c` 偏移；`ff0fe3ac5` T包；`5d85a5f32` 参数；`fea62e4a6` 写树；`02bb2b898`/`00dbb793f` 包测；`09c74a22d`/`262e86500` setup；`395be8924` diamond独立核。
 | 包内单元 | 内部接口/结构 | 已测时序 |
 |---|---|---|
 | list | tile任务→按序(kind,provoking,3地址)；64B列表读，1在途 | 块链接/顺序/stop通过 |
@@ -33,7 +33,7 @@ RTL无DDR/无外部停顿512引用，中间256次：11/16属性9463/13735拍=4.0
 | 数据通路/前端测试 | 结果（均逐位模型比对） |
 |---|---|
 | raster / filter | PASS，42×2048对/4401过滤+10240解码+2160 MIN/MAG/mip |
-| normalize / relocate / quantize / interpolate | PASS，4731/4552/4960/196608对；含4096 viewport/helper溢出、64行切换/停顿 |
+| normalize / relocate / quantize / interpolate / diamond | PASS，4731/4552/4960/196608对；diamond另51040对/102080lane，同v0.34有理模型；含边界/八象限/零长/大平移 |
 | setup_area / pack48 | PASS，6629/25632；全部64种子、FP32入站融合、共同指数、同第4沿写 |
 | normalize48 / multiply / add | PASS，4810/8305/6192；4/6/2沿、旧值碰撞；另4172个Q31结果同第6沿 |
 | inverse18_pair / coordinates18 / subtract18 / lod_log / lod_quad | PASS，262145对及完整积/5096/9302/36097/4099；一般正负Q、Q16半值 |
@@ -51,9 +51,9 @@ RTL无DDR/无外部停顿512引用，中间256次：11/16属性9463/13735拍=4.0
 完整T双线性1792对：原生RGBA8同line单/双1792/3584拍=2/1pixel/拍；跨line3584/7168拍=1/.5，未达目标；日志`tile-package-throughput.log`/`tile-package-aligned-native.log`。
 | 单元 | Yosys LUT6/FF/APM/DRM | 泛用LUT6 ltp级 |
 |---|---|---:|
-| list / raster / interpolate / vertices | 333/658/0/0；819/538/0/0；4742/3348/0/0；2923+128估算LR/1531/0/2 | 8 / 16 / 26 / 11 |
+| list / raster / interpolate / vertices | 333/658/0/0；819/538/0/0；4742/3348/0/0；2785+128估算LR/1531/0/2 | 8 / 16 / 26 / 10 |
 | relocate / normalize（窄窗口） / normalize48 | 1309/810/0/0；324/178/0/0；713/258/0/0 | 22 / 13 / 17 |
-| setup_area | 272/150/0/0 | 8 |
+| setup_area / diamond独立核 | 272/150/0/0；770/0/0/0（尚未接T） | 8 / 15 |
 | multiply / add / pack48 | 218/285/6/0；1343/176/0/0；462/204/0/0 | 22 / 28 / 10 |
 | inverse18_pair / coordinates18 / perspective | 571/1068/4/1；533/513/2/0；6437+416估算LR/5457/8/1 | 10 / 9 / 13 |
 | subtract18 / lod_log / lod_quad | 471/358/0/0；279/163/0/0；2829/1949/0/0 | 9 / 7 / 9 |
@@ -61,12 +61,12 @@ RTL无DDR/无外部停顿512引用，中间256次：11/16属性9463/13735拍=4.0
 | filter / mip / mip_mix | 530/653/20/0；46/19/0/0；119/36/8/0 | 14 / 5 / 9 |
 | 寻址 / cache_data64 / cache_tags64 | 949+16LR/683/0/0；500/24/0/16；5+1296LR/162/0/0 | 9 / 3 / 2 |
 | cache完整64（含data） / cache_reads | 6313+1696估算LR/2537/0/16；775/0/0/0 | 10 / 7 |
-命令`synth -top <单元> -flatten -lut 6; stat; ltp -noff`；APM/ROM包装用`read_verilog -lib`。
+命令`synth -top <单元> -flatten -lut 6; stat; ltp -noff`；vertices另加`-noshare`；APM/ROM包装`read_verilog -lib`。
 APM/DRM为包装实例数，真实PDS待测；泛用ltp含进位链/黑盒路径，不能据此宣称≤7普通LUT通过。
 v0.30重定位增480 LUT/217 FF、4拍/ltp22不变；`v28_accumulator.py`证明helper在signed61使LOD -1280→2303。
 资源尚非完整分配额验收：setup4300/5400/32/2已按A待重定；raster3300/4300/0/0（含插值代理5561 LUT超额）、
 perspective5500/6000/12/1、texture7500/6200/76/1、texture_ram600/450/0/16仍为硬额。
-仍需吞吐修复/全包LUT/FF收敛；整T原生展开APM88/DRM19/分布RAM206，非预算通过；点线尚未接入。
+仍需吞吐/资源收敛；整T原生APM88/DRM19/分布RAM206；完整setup代理ABC超时900秒，未获LUT值；点线尚未接T，smooth尚未实现。
 完整T（含helper、停止后热cache）：tag miss203/1756124=0.01156%；PERF14 miss42/612顶点引用，hit93.1373%；每tile接收同拍清顶点valid。
 协调者批准保留12路II1插值/4导数，T顶层后先通知P冒烟，再整T包PDS统一裁定raster/perspective/cache/setup额。
 G2-10：默认64KiB/4bank/64B/4way FIFO；同线在途合并；标签含存储布局位，身份只取DDR地址。
