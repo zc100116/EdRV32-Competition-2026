@@ -7,7 +7,7 @@
 | 创建入口 | PDS IP Compiler → Memory → DRM → Simple Dual Port RAM |
 | Component/Module Name | `ip_ram_gpu2_sdp72` |
 | 包装 | `rtl/tech/edrv32_ram_gpu2_sdp72.v`，一个 IP 一种包装，所有同几何实例复用 |
-| 使用者/实例数 | RF 6、常量 4；DRM scratch 144（LUTRAM 版本无此 144） |
+| 使用者/实例数 | 当前G2-05 B共9：stage2、output cache2、tail4、bin metadata1；G-P04历史RF6/常量4/scratch144见对应探针 |
 | Write/Read Data Width | 72 / 72 |
 | Write/Read Depth | 512 / 512 |
 | Write/Read Address Width | 9 / 9 |

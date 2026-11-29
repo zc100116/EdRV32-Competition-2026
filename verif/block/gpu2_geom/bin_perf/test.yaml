@@ -1,0 +1,7 @@
+name: gpu2_geom_bin_perf
+top: tb_bin_perf
+files: files.f
+runner: python3 verif/block/gpu2_geom/bin_perf/run.py
+timeout: 600
+pass: PASS
+tier: full

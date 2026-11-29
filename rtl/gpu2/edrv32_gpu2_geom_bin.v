@@ -1,5 +1,5 @@
 // File: edrv32_gpu2_geom_bin.v
-// Spec: gpu-v2-spec 2.3/2.5; G2-05 eight word banks, 480 used rows.
+// Spec: gpu-v2-spec 2.3/2.5; approved G2-05 four64-bit banks, 480 used rows.
 // Description: Ordered state/primitive/clear insertion; allocate successor before flushing.
 // Clock domain: clk_gpu. FRAME_END completes only after every tail's B response.
 module edrv32_gpu2_geom_bin (
@@ -63,6 +63,9 @@ module edrv32_gpu2_geom_bin (
     reg [95:0] item_r;
     reg [31:0] request_pixel_r;
     reg need_state_r;
+    wire need_state_w;
+    reg pixel_match_low_r;
+    reg pixel_match_high_r;
     reg sealing_r;
     reg [255:0] beat0_r;
     reg [255:0] beat1_r;
@@ -77,6 +80,13 @@ module edrv32_gpu2_geom_bin (
     wire [31:0] stored_address_w;
     wire [31:0] stored_pixel_w;
     wire [15:0] stored_control_w;
+    wire [71:0] metadata_read_w;
+    wire metadata_read_enable_w;
+    wire [8:0] metadata_read_address_w;
+    wire [7:0] next_tile_w;
+    (* keep = "true" *) wire [8:0] pixel_equal_terms_w;
+    assign need_state_w = need_state_r
+        && (!pixel_valid_r || !pixel_match_low_r || !pixel_match_high_r);
     assign begin_ready_o = state_r == S_IDLE && !gpu_stop_i;
     assign append_ready_o = state_r == S_IDLE && !gpu_stop_i;
     assign seal_ready_o = state_r == S_IDLE && !gpu_stop_i;
@@ -90,45 +100,49 @@ module edrv32_gpu2_geom_bin (
     assign metadata_address_w = state_r == S_INIT ? base_r + {18'b0, tile_r, 6'b0}
         : current_address_r;
     assign metadata_pixel_w = state_r == S_INIT ? 32'b0
-        : need_state_r ? request_pixel_r : pixel_r;
+        : need_state_w ? request_pixel_r : pixel_r;
     assign metadata_control_w = state_r == S_INIT ? 16'b0
-        : {12'b0, pixel_valid_r || need_state_r, count_r + 3'd1};
-    genvar field;
-    generate
-        for (field = 0; field < 2; field = field + 1) begin : g_metadata
-            edrv32_ram_gpu2_geom_word16_256 u_address (
-                .clk_i(clk_i),
-                .wr_en_i(metadata_write_w),
-                .wr_addr_i(metadata_addr_w),
-                .wr_data_i(metadata_address_w[field*16 +: 16]),
-                .rd_addr_i(metadata_addr_w),
-                .rd_data_o(stored_address_w[field*16 +: 16])
-            );
-            edrv32_ram_gpu2_geom_word16_256 u_pixel (
-                .clk_i(clk_i),
-                .wr_en_i(metadata_write_w),
-                .wr_addr_i(metadata_addr_w),
-                .wr_data_i(metadata_pixel_w[field*16 +: 16]),
-                .rd_addr_i(metadata_addr_w),
-                .rd_data_o(stored_pixel_w[field*16 +: 16])
-            );
-        end
-    endgenerate
-    edrv32_ram_gpu2_geom_word16_256 u_control (
+        : {12'b0, pixel_valid_r || need_state_w, count_r + 3'd1};
+    assign next_tile_w = tile_r + 8'd1;
+    assign metadata_read_enable_w = append_w || seal_w
+        || (state_r == S_ADVANCE && sealing_r && next_tile_w != tiles_r);
+    assign metadata_read_address_w = seal_w ? 9'b0
+        : append_w ? {1'b0, append_tile_i} : {1'b0, next_tile_w};
+    // Spec: list blocks are64B aligned; pixel packets are128B aligned.
+    // One SDP word stores26 address bits,25 pixel bits and count/valid4.
+    assign stored_address_w = {metadata_read_w[25:0], 6'b0};
+    assign stored_pixel_w = {metadata_read_w[50:26], 7'b0};
+    assign stored_control_w = {12'b0, metadata_read_w[54:51]};
+    edrv32_ram_gpu2_sdp72 u_metadata (
         .clk_i(clk_i),
         .wr_en_i(metadata_write_w),
-        .wr_addr_i(metadata_addr_w),
-        .wr_data_i(metadata_control_w),
-        .rd_addr_i(metadata_addr_w),
-        .rd_data_o(stored_control_w)
+        .wr_addr_i({1'b0, metadata_addr_w}),
+        .wr_data_i({17'b0, metadata_control_w[3:0],
+            metadata_pixel_w[31:7], metadata_address_w[31:6]}),
+        .rd_en_i(metadata_read_enable_w),
+        .rd_addr_i(metadata_read_address_w),
+        .rd_data_o(metadata_read_w)
     );
+    genvar pixel_chunk;
+    generate
+        for (pixel_chunk = 0; pixel_chunk < 4; pixel_chunk = pixel_chunk+1) begin : g_pixel_match
+            assign pixel_equal_terms_w[pixel_chunk] = stored_pixel_w[7+pixel_chunk*3 +: 3]
+                == request_pixel_r[7+pixel_chunk*3 +: 3];
+            assign pixel_equal_terms_w[4+pixel_chunk] = stored_pixel_w[19+pixel_chunk*3 +: 3]
+                == request_pixel_r[19+pixel_chunk*3 +: 3];
+        end
+    endgenerate
+    assign pixel_equal_terms_w[8] = stored_pixel_w[31] == request_pixel_r[31];
     wire [95:0] insert_item_w;
-    assign insert_item_w = need_state_r ? {64'b0, 2'b00, 3'd3, request_pixel_r[31:5]}
+    assign insert_item_w = need_state_w ? {64'b0, 2'b00, 3'd3, request_pixel_r[31:5]}
         : item_r;
     // Item index selects three distinct banks. Item 2 crosses from row0 to row1.
     wire [287:0] bank_read_w;
     wire read_half_w;
     wire read_enable_w;
+    wire [7:0] tail_write_w;
+    wire [7:0] tail_half_w;
+    wire [255:0] tail_data_w;
     assign read_half_w = state_r == S_READ1;
     assign read_enable_w = state_r == S_READ0 || state_r == S_READ1;
     genvar bank;
@@ -221,15 +235,39 @@ module edrv32_gpu2_geom_bin (
                     end
                 endcase
             end
-            edrv32_ram_gpu2_sdp36 u_bank (
+            assign tail_write_w[bank] = write_w;
+            assign tail_half_w[bank] = half_w;
+            assign tail_data_w[bank*32 +: 32] = data_w;
+        end
+    endgenerate
+    genvar pair;
+    generate
+        for (pair = 0; pair < 4; pair = pair+1) begin : g_pair
+            wire write_half_w;
+            wire rmw_half_w;
+            wire [71:0] read_data_w;
+            wire [31:0] low_w;
+            wire [31:0] high_w;
+            assign write_half_w = tail_write_w[pair*2]
+                ? tail_half_w[pair*2] : tail_half_w[pair*2+1];
+            assign rmw_half_w = state_r == S_ADVANCE ? 1'b0 : write_half_w;
+            assign low_w = tail_write_w[pair*2]
+                ? tail_data_w[pair*64 +: 32] : read_data_w[31:0];
+            assign high_w = tail_write_w[pair*2+1]
+                ? tail_data_w[pair*64+32 +: 32] : read_data_w[67:36];
+            // CHECK prefetches the half-word neighbor for the existing INSERT
+            // edge. ADVANCE prefetches row0 before inserting into a fresh tail.
+            edrv32_ram_gpu2_sdp72 u_bank (
                 .clk_i(clk_i),
-                .wr_en_i(state_r == S_INSERT && write_w),
-                .wr_addr_i({1'b0, tile_r, half_w}),
-                .wr_data_i({4'b0, data_w}),
-                .rd_en_i(read_enable_w),
-                .rd_addr_i({1'b0, tile_r, read_half_w}),
-                .rd_data_o(bank_read_w[bank*36 +: 36])
+                .wr_en_i(state_r == S_INSERT && (|tail_write_w[pair*2 +: 2])),
+                .wr_addr_i({tile_r, write_half_w}),
+                .wr_data_i({4'b0, high_w, 4'b0, low_w}),
+                .rd_en_i(read_enable_w || state_r == S_CHECK
+                    || (state_r == S_ADVANCE && !sealing_r)),
+                .rd_addr_i({tile_r, read_enable_w ? read_half_w : rmw_half_w}),
+                .rd_data_o(read_data_w)
             );
+            assign bank_read_w[pair*72 +: 72] = read_data_w;
         end
     endgenerate
     wire [4:0] used_words_w;
@@ -261,7 +299,8 @@ module edrv32_gpu2_geom_bin (
     assign gwr_bready_o = state_r == S_B;
     // BRESP is reported centrally by P; G only drains the accepted transaction.
     wire unused_bresp_w;
-    assign unused_bresp_w = ^{gwr_bresp_i, stored_control_w[15:4]};
+    assign unused_bresp_w = ^{gwr_bresp_i, stored_control_w[15:4], metadata_read_w[71:55],
+        metadata_control_w[15:4], metadata_pixel_w[6:0], metadata_address_w[5:0]};
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             state_r <= S_IDLE;
@@ -296,8 +335,7 @@ module edrv32_gpu2_geom_bin (
                 S_LOOKUP: begin
                     count_r <= stored_control_w[2:0];
                     pixel_valid_r <= stored_control_w[3];
-                    need_state_r <= !sealing_r && item_r[29:27] < 3'd3
-                        && (!stored_control_w[3] || stored_pixel_w != request_pixel_r);
+                    need_state_r <= !sealing_r && item_r[29:27] < 3'd3;
                     state_r <= S_CHECK;
                 end
                 S_CHECK: begin
@@ -306,7 +344,7 @@ module edrv32_gpu2_geom_bin (
                 end
                 S_INSERT: begin
                     count_r <= count_r + 3'd1;
-                    if (need_state_r) begin
+                    if (need_state_w) begin
                         need_state_r <= 1'b0;
                         pixel_valid_r <= 1'b1;
                         state_r <= S_CHECK;
@@ -367,10 +405,12 @@ module edrv32_gpu2_geom_bin (
         if (state_r == S_LOOKUP) begin
             current_address_r <= stored_address_w;
             pixel_r <= stored_pixel_w;
+            pixel_match_low_r <= &pixel_equal_terms_w[3:0];
+            pixel_match_high_r <= &pixel_equal_terms_w[8:4];
         end else if (state_r == S_ADVANCE && !sealing_r) begin
             current_address_r <= successor_r;
         end
         if (state_r == S_CHECK) successor_r <= sealing_r ? 32'b0 : next_address_r;
-        if (state_r == S_INSERT && need_state_r) pixel_r <= request_pixel_r;
+        if (state_r == S_INSERT && need_state_w) pixel_r <= request_pixel_r;
     end
 endmodule
