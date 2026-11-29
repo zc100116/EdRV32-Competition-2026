@@ -191,6 +191,7 @@ GPU v2 setup/存储探针（G-P03/G-P04，220 MHz；APM 直接例化 GTP_APM_E2�
 | IP | 创建说明 | 使用者 |
 |---|---|---|
 | GPU v2 setup APM 原语 | [结构说明](ip_apm_gpu2_setup.md) | setup 49×33，一池6 APM |
+| GPU v2 pixel APM/完整路径 | [配置说明](ip_apm_gpu2_pixel.md) | P 两lane 32 APM；默认5 DRM，含共享env与tile RMW |
 | ip_ram_gpu2_tile18 | [创建说明](ip_ram_gpu2_tile18.md) | P tile 2048×18 SDP 列，默认5列，宽目标6/7/8列 |
 | ip_lutram_gpu2_pixel32 | [创建说明](ip_lutram_gpu2_pixel32.md) | P 32信用 metadata/result，共10份32×32 LUTRAM |
 | ip_ram_gpu2_sdp72 | [创建说明](ip_ram_gpu2_sdp72.md) | C12 RF/常量、DRM scratch，同几何复用 |
