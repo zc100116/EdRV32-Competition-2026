@@ -1,0 +1,38 @@
+compile/include_relation.txt
+43: G:/codex_project/edrv32-card107-round13/rtl/periph/edrv32_periph_uart.v|G:/codex_project/EdRV32-FPGA/board_gpu_round13/edrv32_soc_map.vh|
+46: G:/codex_project/edrv32-card107-round13/rtl/periph/edrv32_periph_sysctrl_gpu.v|G:/codex_project/EdRV32-FPGA/board_gpu_round13/edrv32_soc_map.vh|
+
+edrv32_soc_map.vh
+6: localparam [31:0] EDRV32_CLK_SYS_HZ = 32'h07735940;
+
+edrv32_gpu_soc_map.vh
+6: localparam [31:0] EDRV32_CLK_SYS_HZ = 32'h05F5E100;
+
+ipcore/ip_pll_sys/ip_pll_sys.v
+33:     localparam integer STATIC_RATIOI    = 1; //@IPC int 1,80
+35:     localparam integer STATIC_RATIOM    = 2; //@IPC int 1,128
+37:     localparam real    STATIC_RATIO0    = 10.125; //@IPC int 1.0000,128.0000
+51:     localparam real    STATIC_RATIOF    = 18.75; //@IPC int 1.0000,128.0000
+
+ipcore/ip_pll_gpu/ip_pll_gpu.v
+33:     localparam integer STATIC_RATIOI    = 1; //@IPC int 1,80
+35:     localparam integer STATIC_RATIOM    = 2; //@IPC int 1,128
+37:     localparam real    STATIC_RATIO0    = 10.125; //@IPC int 1.0000,128.0000
+51:     localparam real    STATIC_RATIOF    = 18.75; //@IPC int 1.0000,128.0000
+
+ipcore/ip_rom_boot/ip_rom_boot.idf
+50:             <name>INIT_FILE</name>
+51:             <value>G:/codex_project/EdRV32-FPGA/board_gpu/init/ip_rom_boot.dat</value>
+54:             <name>INIT_EN</name>
+
+e3df8843 rtl/periph/edrv32_periph_uart.v
+31:     `include "edrv32_soc_map.vh"
+33:     localparam [31:0] BAUD_RESET = (EDRV32_CLK_SYS_HZ * 16 + 57600) / 115200;
+111:             baud_div_r <= BAUD_RESET[23:0];
+119:                     12'h014: baud_div_r <= apb_pwdata_i[23:0];
+240:             12'h014: apb_prdata_o = {8'b0, baud_div_r};
+
+e3df8843 rtl/periph/edrv32_periph_sysctrl_gpu.v
+31:     `include "edrv32_soc_map.vh"
+54:             12'h004: apb_prdata_o = 32'hED32_0002;
+55:             12'h008: apb_prdata_o = EDRV32_CLK_SYS_HZ;

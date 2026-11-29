@@ -1,5 +1,64 @@
 # 卡 107 结果
 
+## 第 13 轮降频版结果
+
+**187,125 条网全部布通并生成比特流。上板后出现重复串口乱码，BIOS 菜单和 GPU 芯片 ID 尚未读出，四个 GPU ELF 均未加载。**
+
+| 项 | 记录 |
+|---|---|
+| 任务卡和实测源码 | `e3df884365e62c99d8e6f66655080321482816cd`，包含 `08c014e7` 的 SYS 复位释放修复 |
+| PDS 和器件 | 2022.2-SP6.1 build 138931，ADS，Logos2 PG2L200H-6 FBB676 |
+| 工程 | `G:/codex_project/EdRV32-FPGA/board_gpu_round13/board_gpu_round13.pds` |
+| 时钟目标 | SYS 100 MHz、GPU 100 MHz、DDR 125 MHz。SYS 和 GPU 的生成 PLL 参数均为 100 MHz 配置，板上时钟未直接测量。 |
+| P&R 设置 | Placement Decongestion 4、Slack Weight 10、Pin Cost Increasing Speed 600、LUT6D Strategy 0、拥塞导出开启 |
+| 比特流 | `generate_bitstream/edrv32_fpga_board_gpu_top.sbit`，9,188,552 字节，2026-11-29 02:26:57（北京时间） |
+
+### PDS 流程和资源
+
+Compile、Synthesize 和 Device Map 的墙钟时间分别为 3 分 19 秒、12 分 28 秒和 2 分 28 秒。Place & Route 用了 **4 小时 25 分 13 秒**，第 12 轮为 6 小时 12 分 13 秒。本轮布局 57.56 秒、预布线 106.217 秒、详细布线 14,300.98 秒、路由总用时 14,840.39 秒。时钟网第 5 轮归零，通用布线第 120 轮归零，收尾第 125 轮全部布通。114 份拥塞图中，首份有 23,479 个正值网格，末份为 0。Report Timing 和 Generate Bitstream 分别用时 2 分 14 秒和 2 分 12 秒。[阶段节选](artifacts/round13/flow-excerpts.log) · [逐轮布线](artifacts/round13/route-iterations.txt) · [拥塞统计](artifacts/round13/congestion-summary.txt)
+
+布线后层次汇总为 LUT 97,689、FF 143,935、分布式 RAM LUT 13,089、APM 212、DRM 250、I/O 115。器件表为 CLMA 28,117/30,075（94%）、CLMS 9,392/9,875（96%）、APM 212/740（29%）、DRM 250/415（61%）、GPLL 7/10、PPLL 2/10。[器件资源](artifacts/round13/resource_use_of.txt) · [布线后资源层次](artifacts/round13/resource_hier.txt)
+
+### 布线后时序
+
+PDS 显示 `Some Constraints Violated`。以下为 Slow Corner，裕量单位 ns，失败端点取 setup 表。
+
+| 路径组 | 目标 MHz | 估算 MHz | WNS | TNS | setup 失败端点 | WHS | THS |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `clk_sys → clk_sys` | 100.0001 | 98.8631 | −0.115 | −0.141 | 2 | +0.143 | 0.000 |
+| `clk_gpu → clk_gpu` | 100.0001 | 98.7362 | −0.128 | −0.361 | 6 | +0.063 | 0.000 |
+| `clk_mem → clk_mem` | 125.0000 | 120.8167 | −0.277 | −0.395 | 4 | +0.107 | 0.000 |
+| `clk_rgmii_ref → clk_eth` | — | — | −0.168 | −0.767 | 5 | −0.361 | −1.698 |
+
+相较第 12 轮，GPU 在目标 120→100 MHz 后，WNS 由 −0.304 到 −0.128 ns，setup 失败端点从 29 减至 6。SYS 的 WNS 由 +0.165 到 −0.115 ns，DDR 由 −0.141 到 −0.277 ns。RGMII 输入到 ETH 的 Slow Corner hold 仍为 −0.361 ns。这次未进入 ETH 加载，网口功能未验证。[时序汇总](artifacts/round13/timing_summary.txt)
+
+扩展导出使用本轮已完成的布线数据库副本，`-max_path 200 -nworst 1`。汇总与 GUI 原始报告一致，各重点时钟域均取得 200 个不同 setup 端点。[SYS 200 条](artifacts/round13/setup_top200_clk_sys.txt) · [GPU 200 条](artifacts/round13/setup_top200_clk_gpu.txt) · [DDR 200 条](artifacts/round13/setup_top200_clk_mem.txt) · [SYS 前 20 明细](artifacts/round13/setup_top20_detail_clk_sys.txt) · [GPU 前 20 明细](artifacts/round13/setup_top20_detail_clk_gpu.txt) · [DDR 前 20 明细](artifacts/round13/setup_top20_detail_clk_mem.txt) · [快慢角各 20 条 hold 明细](artifacts/round13/hold_top20.txt)
+
+### 上板串口和网口加载
+
+| 时间（北京时间） | 观察 |
+|---|---|
+| 2026-11-29 10:36:22 | COM7 以 115200 8N1 读到清晰启动信息，`CHIP_ID=0xED320001`、`CLK_SYS_HZ=125000000`、`MEM_READY=1`，随后进入 SRAM Monitor。这是同一串口上的旧 SoC 样本。 |
+| 10:36:54–10:37:57 | 仍用 115200 8N1，先后收到 572、572、572 和 553 字节。开头反复出现 `19 16 C0 C0 09 29 …`，未读出 BIOS 菜单。 |
+| 10:42:30–10:42:36 | 重开调试工具后，COM7 显示 92160 8N1。复位后收到 572 字节，仍为乱码。缓冲显示 TX 0 字节。 |
+| JTAG 和程序加载 | 本轮 PDS 磁盘配置日志为空，未取得 JTAG Program 原文。未读出 GPU 版 `0xED320002`、MEM_READY 或 BIOS 菜单。 |
+
+[串口现场记录及 92160 完整原始字节](uart/round13-bios.log) · [编译头文件、PLL 和 ROM 配置节选](artifacts/round13/uart-build-evidence.txt)
+
+1. **已确认的构建问题。** `compile/include_relation.txt` 第 43、46 行显示 UART 和 GPU SYSCTRL 都引用了工程根目录的 `edrv32_soc_map.vh`，该头文件中的 `EDRV32_CLK_SYS_HZ=125000000`。`edrv32_gpu_soc_map.vh` 的值为 100000000。UART 的 RTL 复位分频按 125 MHz 算出 17,361（单位为 1/16 个系统时钟周期）。本轮 ROM IP 的初始化文件包含版本 `92b38fd2`，该版 Boot ROM 在打印前读取 SYSCTRL，并按同一个 125 MHz 值重写分频。按 100 MHz PLL 配置计算，线速约 92,160.6 baud。[UART RTL](../../../rtl/periph/edrv32_periph_uart.v#L31) · [GPU SYSCTRL RTL](../../../rtl/periph/edrv32_periph_sysctrl_gpu.v#L54) · [ROM 源码](https://github.com/zc100116/EdRV32-Competition-2026/blob/92b38fd2/sw/boot/main.c#L242)
+2. **波形推断。** 将 BIOS 横幅按 TX 92160、RX 115200 模拟 8N1 采样，解出的前 23 字节与本次乱码一致。这支持 CPU 已经开始执行 Boot ROM 并发送横幅。COM7 的 USB 标识为 `VID_10C4&PID_EA60`。老款 CP2102 的 AN205 默认映射表把 77,609–117,028 的请求归到 115200 档，可以解释 GUI 选 92160 后仍见同类乱码。该机桥接芯片的具体型号、实际 RX 波特率和板上 TX 位宽未直接测量。[Silicon Labs AN205](https://www.freecalypso.org/pub/GSM/Pirelli/chips/silabs_an205.pdf)
+3. **网口加载的启动条件。** 此 Boot ROM 只有在 UART 菜单收到 `2` 时执行 `eth_load()`，随后才释放 PHY 复位、配置网络并启用 UDP `192.168.1.10:5000`。桌面工具的网口模式通过 UART 发送菜单选择并等待 ready，再把 ELF 写入 DDR。当前 ROM 没有自动进入此模式的入口。完全绕过 UART 需要板端在启动时直接进入网口加载，例如通过 KEY1 触发，并重新生成比特流。[ROM 菜单与网口实现](https://github.com/zc100116/EdRV32-Competition-2026/blob/92b38fd2/sw/boot/main.c#L96)
+
+桌面 `game` 调试工具本地增加过 92160 选项，并把 BIOS 的不切换选项标为「沿用当前串口波特率」。已在 COM7 复测，乱码仍在。后续若继续用此 USB 串口，建议让 GPU 版 UART 分频和 SYSCTRL 回读统一为 100 MHz，并保留旧 SoC 的 125 MHz 配置。也可使用支持实际 92160 的转接器验证已生成的比特流。
+
+| 上板验收 | 本轮结果 |
+|---|---|
+| BIOS / CHIP_ID / MEM_READY | 复位后可收字节，GPU 版启动信息尚未读出。 |
+| `gpu_render.elf`、`gpu_audio.elf`、`gpu_hello.elf` | 未加载，HDMI、声音和帧号未验证。 |
+| `gpu_test.elf` 四场景及压力模式 | 未加载，FPS、CPU/GPU 时间和视频未取得。 |
+
+原始报告与阶段日志保留于 `G:/codex_project/EdRV32-FPGA/board_gpu_round13` 下的 `report_timing`、`place_route`、`device_map` 和各阶段日志目录。
+
 ## 第 12 轮降频版结果
 
 **布局布线全通，时序仍有违例。JTAG 下载成功，上板停在 BIOS 首次串口输出之前。**
