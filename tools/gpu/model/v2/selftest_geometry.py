@@ -227,6 +227,8 @@ def setup_tests():
             records = []
             for ch in channels:
                 record = setup.source48(vertices, [setup.BF(v) for v in ch])
+                assert all(-(1 << 47) <= v < 1 << 47 for v in record[:3]), record
+                assert -(1 << 9) <= record[3] < 1 << 9, record
                 expected, e = old.coefficients(vertices, ch, anchor, 48)
                 assert record == (*expected, e), (name, ch, record, expected, e)
                 reverse = (vertices[0], vertices[2], vertices[1])
@@ -239,6 +241,7 @@ def setup_tests():
                 tile = (x//64*64, y//64*64)
                 for ch, record in zip(channels, records):
                     relocated = setup.relocate(record, anchor, tile)
+                    assert -(1 << 59) <= relocated[0] < 1 << 59, relocated
                     old_fields, old_e = shared.source_record(vertices, ch, tile)
                     assert relocated == (*old_fields, old_e)
                     direct = setup.evaluate(record, anchor, x, y)
@@ -252,11 +255,14 @@ def setup_tests():
                     assert down.m == direct.m + record[2]
         for values in ([1000, 64000, 24000], [2**30, 2**29, 2**28]):
             record = setup.source48(vertices, [setup.BF(v) for v in values])
+            assert all(-(1 << 47) <= v < 1 << 47 for v in record[:3]), record
+            assert -(1 << 9) <= record[3] < 1 << 9, record
             for offset in (64, 128, 192, 256, 512):
                 x, y = anchor[0]+offset, anchor[1]
                 a = setup.relocate(record, anchor, (x-64, y))
                 b = setup.relocate(record, anchor, (x, y))
                 c = setup.relocate(record, anchor, (x, y+64))
+                assert all(-(1 << 59) <= r[0] < 1 << 59 for r in (a, b, c))
                 assert a[1:] == b[1:] == c[1:]
                 assert a[0] + 64*a[1] == b[0]
                 assert b[0] + 64*b[2] == c[0]
@@ -280,6 +286,114 @@ def setup_tests():
     print('SETUP PASS triangles=39 denominators=2 probes=', probes,
           'integer_identities=', identities, 'source_records=', fields_checked,
           'source48/relocation/increments/output_quantization mismatches=0')
+
+
+def exact_plane(vertices, values, x, y):
+    """Original attributes and Q4 barycentrics; no setup arithmetic or coefficients."""
+    def determinant(a, b, c):
+        return ((b[0]-a[0])*(c[1]-a[1]) - (b[1]-a[1])*(c[0]-a[0]))
+    a, b, c = vertices
+    p = (16*x+8, 16*y+8)
+    weights = [Q(determinant(u, v, p), determinant(a, b, c))
+               for u, v in ((b, c), (c, a), (a, b))]
+    return sum(v*w for v, w in zip(values, weights)), min(weights) >= 0
+
+
+def plane_error_bound(vertices, maximum, x, y):
+    """A priori absolute bound; derivation and reciprocal bound in geometry report."""
+    a, b, c = vertices
+    dx1, dy1 = b[0]-a[0], b[1]-a[1]
+    dx2, dy2 = c[0]-a[0], c[1]-a[1]
+    area = abs(dx1*dy2-dx2*dy1)
+    lx, ly = [Q(16*(abs(p)+abs(q)), area)
+              for p, q in ((dy1, dy2), (dx1, dx2))]
+    ax, ay = (min(p[k] for p in vertices)//1024*64 for k in (0, 1))
+    hx, hy = abs(Q(16*ax+8-a[0], 16)), abs(Q(16*ay+8-a[1], 16))
+    px, py = abs(x-ax), abs(y-ay)
+    u, rho = Q(1, 1 << 46), Q(1, 1 << 27)
+    ex, ey = [maximum*l*(4*rho+16*u) for l in (lx, ly)]
+    gx, gy = 2*maximum*lx+ex, 2*maximum*ly+ey
+    scale = maximum+hx*gx+hy*gy
+    start = maximum*u+hx*ex+hy*ey+16*u*scale
+    packing = u*max(scale+start, gx, gy)
+    return start+px*ex+py*ey+(1+px+py)*packing
+
+
+def setup_precision_tests(samples=3000):
+    rng = random.Random(20261129)
+    failures = []
+
+    def check(tri, words, point, constant=False):
+        values = list(map(rational, words))
+        maximum = max(map(abs, values))
+        record = setup.source48(tri, [setup.from_fp32(w) for w in words])
+        assert all(-(1 << 47) <= v < 1 << 47 for v in record[:3]), record
+        assert -(1 << 9) <= record[3] < 1 << 9, record
+        origin = setup.anchor(tri)
+        errors, bounds = {}, {}
+        for index, (x, y) in enumerate((point, (point[0]+64, point[1]))):
+            tile = (x//64*64, y//64*64)
+            local = setup.relocate(record, origin, tile) if index else record
+            assert -(1 << 59) <= local[0] < 1 << 59, local
+            result = setup.evaluate(local, tile if index else origin, x, y)
+            assert -(1 << 59) <= result.m < 1 << 59, result
+            actual = Q(result.m)*Q(2)**result.e
+            exact, inside = exact_plane(tri, values, x, y)
+            error = abs(actual-exact)
+            bound = plane_error_bound(tri, maximum, x, y) if maximum else Q(0)
+            category = 'inside' if inside else 'outside'
+            errors[category] = max(errors.get(category, 0), error/maximum if maximum else error)
+            bounds[category] = max(bounds.get(category, 0), bound/maximum if maximum else bound)
+            if error > bound or (constant and (actual != exact or record[1:3] != (0, 0))):
+                failures.append((tri, words, (x, y), actual, exact, error, bound))
+        if not maximum and record != (0, 0, 0, 0):
+            failures.append(('zero record', record))
+        return errors, bounds
+
+    tri = ((160, 160), (1600, 320), (320, 1760))
+    directed = ((0, Q(1, 4), 1), (0, Q(1, 2), Q(1, 2)), (0, 0, 0),
+                (Q(12345, 10000)*Q(2)**-32,)*3,
+                (Q(12345, 10000)*Q(2)**-60,)*3)
+    for values in directed:
+        errors, bounds = check(tri, list(map(rounded, values)), (40, 40),
+                               constant=len(set(values)) == 1)
+        print('SETUP Fraction directed', tuple(map(str, values)),
+              'max_error=', {k: float(v) for k, v in errors.items()})
+    for kind in ('no_zero', 'one_zero', 'two_zeros', 'constant'):
+        maxima, limits, counts, zeros = Counter(), Counter(), Counter(), Counter()
+        n = 0
+        while n < samples:
+            tri = tuple((rng.randrange(1280*16), rng.randrange(720*16)) for _ in range(3))
+            a, b, c = tri
+            area = (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+            if abs(area) < 4096:
+                continue
+            # Match the original study's distribution; explicitly quantize to FP32.
+            words = [f.bits(rng.choice((1, -1))*rng.uniform(.5, 1)*2.0**rng.randrange(-20, 8))
+                     for _ in range(3)]
+            if kind == 'one_zero':
+                words[rng.randrange(3)] = 0
+            elif kind == 'two_zeros':
+                keep = rng.randrange(3)
+                words = [w if i == keep else 0 for i, w in enumerate(words)]
+            elif kind == 'constant':
+                words = [words[0]]*3
+            zeros.update(i for i, word in enumerate(words) if word == 0)
+            point = tuple(sum(p[k] for p in tri)//48 for k in (0, 1))
+            errors, bounds = check(tri, words, point, constant=kind == 'constant')
+            for key in errors:
+                maxima[key] = max(maxima[key], errors[key])
+                limits[key] = max(limits[key], bounds[key])
+                counts[key] += 1
+            n += 1
+        if kind in ('one_zero', 'two_zeros'):
+            assert all(zeros[i] for i in range(3)), (kind, zeros)
+        print('SETUP Fraction', kind, 'triangles=', n, 'max_error=',
+              {k: float(v) for k, v in maxima.items()}, 'max_bound=',
+              {k: float(v) for k, v in limits.items()}, 'counts=', dict(counts),
+              'zero_vertices=', dict(zeros))
+    assert not failures, (len(failures), failures[:3])
+    print('SETUP Fraction PASS independent FP32 barycentrics/constant/zero/widths/relocation')
 
 
 def raster_tests():
@@ -327,6 +441,7 @@ def main():
     sfu_tests()
     vertex_tests()
     setup_tests()
+    setup_precision_tests()
     raster_tests()
     print('PASS GPU v2 geometry; unresolved special rules/clip/projection are study-only')
 

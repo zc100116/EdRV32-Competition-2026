@@ -75,7 +75,7 @@ def source48(vertices, values):
         values = (values[0], values[2], values[1])
     inv = inverse_area(edge(a, b, c))
     attrs = [normal(v.m, v.e) for v in values]
-    e = max(v.e for v in attrs)
+    e = max((v.e for v in attrs if v.m), default=0)
     v0, v1, v2 = [shift(v.m, e - v.e) for v in attrs]
     d1, d2 = v1 - v0, v2 - v0
     dx1, dy1 = b[0] - a[0], b[1] - a[1]
@@ -86,7 +86,8 @@ def source48(vertices, values):
     px = times(gx, BF(16 * ax + 8 - a[0], -4))
     py = times(gy, BF(16 * ay + 8 - a[1], -4))
     start = plus(BF(v0, e), plus(px, py))
-    common = max(v.e + abs(v.m).bit_length() for v in (start, gx, gy)) - 47
+    common = max((v.e + abs(v.m).bit_length()
+                  for v in (start, gx, gy) if v.m), default=47) - 47
     fields = tuple(shift(v.m, common - v.e) for v in (start, gx, gy))
     if max(map(abs, fields)) >= 1 << 47:
         common += 1
