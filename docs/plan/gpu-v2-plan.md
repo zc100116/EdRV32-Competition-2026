@@ -52,7 +52,7 @@
 | G-M03a | G-M03中不依赖目标记录格式的部分：纹理解码/寻址/过滤、像素测试/logic/mask、已确定的env；其余env/雾/blend/量化只比较候选 | 模型Codex Sol/medium | 规格已唯一确定的算法，不依赖G-M01、G-M02 | selftest_pixel通过；docs/reports/2026-11-29-precision-gpu2-pixel.md | 共用gpu-dev，只改归属文件 | [x] 模型和报告已提交（cce617f3d、882355b72，ctx_f39de4466ec5 已释放），自检通过。协调者对照 ES 1.1.12 核对了纹理过滤、mip 选级、env 以及 alpha/模板/深度/混合条款，发现规格 2.8 的 A8 展开 (1,1,1,A) 与表 3.14 的 (0,0,0,A) 不符，只影响 COMBINE；用户2026-11-29确认规格v0.6，G-M03b已修改并评审（9c654c34a、5d40cb201，ctx_80f4761f6c1a已释放）：独立表2816例中，旧模型只有A8的256例失败，修改后全部通过；COMBINE读取颜色的测试待G2-11；G2-10/G2-11 的舍入选择等用户决定 |
 | G-M04 | PC C模拟器升级v2，接统一格式/命令与API fixture回放 | 模拟器Codex Sol/medium | G-M03 | 同命令/DDR输入与Python最终目标/读回逐位一致；C11 -Wall -Wextra -Werror；旧入口不被误当v2 | task-gpu-v2-emu | [x] 37adfff8f，报告 efaa2ff85（docs/reports/2026-11-29-precision-gpu2-emu.md）：新增 737 个 CLI 场景逐字节零差异，原 Python 自检全部通过，SFU 448380 请求逐位一致；线/点（G2-09）遇到即报错停止；ctx_3c01aef26fae 已释放 |
 | G-M05 | Mesa ES1环境、piglit PG01–04与API/帧fixture、容差校准 | 验证Codex Sol/medium | G-M04 | 真ES1+软件renderer证据、源码目标实跑、M分类误差与边界报告；V2-01/02由协调者冻结 | task-gpu-v2-api-reference | [ ] |
-| G-M06 | v2事件/周期与DDR/cache trace模型，重算三档和1k/5k/10k预算 | 模型Codex Sol/medium | G-M04 | M9原点复现；v/f/λ实数、扩展记录/输入索引/列表状态项和未填满块/分段写回和载入字节完整，lower/planning/serial分列；不得宣称已板测 | task-gpu-v2-cycle-model | [ ] 任务书已写好（build/coord/gm06.md），本机内存不足，等 CPU worker 释放后派发 |
+| G-M06 | v2事件/周期与DDR/cache trace模型，重算三档和1k/5k/10k预算 | 模型Codex Sol/medium | G-M04 | M9原点复现；v/f/λ实数、扩展记录/输入索引/列表状态项和未填满块/分段写回和载入字节完整，lower/planning/serial分列；不得宣称已板测 | task-gpu-v2-cycle-model | [~] 2026-11-29 派发（ctx_fb966220fb4f） |
 
 ### 3.3 按单元拆RTL Task
 
