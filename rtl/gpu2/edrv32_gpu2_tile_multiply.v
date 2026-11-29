@@ -18,7 +18,9 @@ module edrv32_gpu2_tile_multiply (
     // Direct scratch write signals, no separate result register.
     output wire write_valid_o,
     output wire [81:0] write_product_o,
-    output wire [9:0] write_exponent_o
+    output wire [9:0] write_exponent_o,
+    // Newton operands only: both factors are zero-extended unsigned32.
+    output wire [32:0] write_q31_o
 );
     reg [4:0] valid_r;
     always @(posedge clk_i or negedge rst_n_i) begin
@@ -41,7 +43,8 @@ module edrv32_gpu2_tile_multiply (
         .clk_i(clk_i),
         .a_i(a_i),
         .b_i(b_i),
-        .write_product_o(write_product_o)
+        .write_product_o(write_product_o),
+        .write_q31_o(write_q31_o)
     );
     assign write_valid_o = valid_r[4];
     assign write_exponent_o = exponent4_r;

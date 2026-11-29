@@ -14,7 +14,7 @@ endmodule
 names = ('pix_compare', 'pix_stencil', 'pix_logic', 'pix_tests', 'pix_env', 'pix_fog',
          'pix_blend')
 sources = ' '.join('rtl/gpu2/edrv32_gpu2_' + n + '.v'
-                   for n in (*names, 'pix_env_args', 'pix_env_math'))
+                   for n in (*names, 'pix_env_args', 'pix_env_math', 'pix_env_config', 'pix_env_pick'))
 for name in names:
     top = 'edrv32_gpu2_' + name
     script = (f'read_verilog {out}/tech.v {sources}; synth -top {top} -flatten -noabc; '

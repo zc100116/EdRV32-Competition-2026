@@ -933,6 +933,24 @@ module tb # (parameter ISSUE_WIDTH=2, parameter FORMAT = 0);
         step();
         dc_resp_ready_i = 1;
         drain();
+        // An early miss behind a held older response retries its own context
+        // after one edge, without waiting for the already resolved head to pop.
+        maintain(2,32'h100001c0,32);
+        step();dc_resp_ready_i=0;
+        send(32'h10000020,0,2,0,T'(0),0,0);repeat(2)tick();
+        step();dc_early_valid_i=1;dc_early_addr_i=32'h100001c0;dc_early_tag_i=T'(1);
+        tick();
+        if(dc_early_hit_o!=0 || !dut.early_grant_r)
+            $fatal(1,"held-head early miss setup");
+        step();dc_early_valid_i=0;dc_req_early_i=1;
+        send(32'h100001c0,0,2,0,T'(1),0,0);dc_req_early_i=0;#1;
+        if(!dut.pipe_early_miss_w || !dut.replay_w ||
+            dut.query_addr_w!==32'h100001c0 || dut.replay_slot_w==dut.head_r)
+            $fatal(1,"early miss replay selected older held head");
+        tick();
+        if(dut.pipe_early_r || dut.pipe_addr_r!==32'h100001c0 || !dut.pipe_miss_w)
+            $fatal(1,"held-head early miss lost the one-edge retry");
+        step();dc_resp_ready_i=1;drain();
         // A cached request waits locally while a range scan owns the read port.
         step();
         maint_cmd_i = 1;

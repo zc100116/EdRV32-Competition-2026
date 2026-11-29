@@ -20,5 +20,10 @@ scratch必须在第6沿直接捕获该和，禁止在和与scratch之间再加82
 业务模块在第5沿后提供对应 `write_valid_o` 和指数，供第6沿scratch写入。
 只以该直接RAM写接口使用本包装，不能把它当成第5沿已注册的乘法结果。
 
+Newton用`write_q31_o[32:0]`：两个输入必须都是零扩展的unsigned32，此时符号项为0，
+第5沿`sum01_r`已是完整unsigned64乘积，直接取高33位并以bit30最近舍入。
+该端口同在第6沿由scratch采样；不经过末级82位加法器，不加APM或寄存器。
+普通signed49×signed33操作只使用`write_product_o`，不使用Newton端口。
+
 SIM_MODE 行为由既有两个原语包装提供，与原探针相同；新包装只搬移最终82位寄存器
 到scratch写入沿，不改变完整积、六拍写入边界和原语流水对齐。

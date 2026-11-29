@@ -38,6 +38,7 @@ module tb #(
     reg [63:0] tex1;
     reg [25:0] fog_factor;
     reg [15:0] coverage;
+    reg state_update = 0;
     reg env0_enable;
     reg env1_enable;
     reg [2:0] env0_base_format;
@@ -80,6 +81,7 @@ module tb #(
         .clk_i(clk),
         .rst_n_i(rst_n),
         .stop_i(stop),
+        .state_update_i(state_update),
         .valid_i(valid),
         .ready_o(ready),
         .pair_addr_i(pair_addr),
@@ -206,6 +208,9 @@ module tb #(
                         env0_mode, env1_mode, env0_constant, env1_constant,
                         env0_combine, env1_combine, fog_enable, fog_color);
                     if (fields != 18) $fatal(1, "bad state record");
+                    state_update = 1;
+                    @(negedge clk);
+                    state_update = 0;
                 end
                 2: begin
                     maintenance = 0;

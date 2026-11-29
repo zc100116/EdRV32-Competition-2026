@@ -1,6 +1,6 @@
 // File: edrv32_gpu2_pix_env.v
 // Spec: gpu-v2-spec 2.9; approved 32-APM P microstructure.
-// Description: Four APMs, nine sampling edges, II1 texture environment lane.
+// Description: Four APMs, ten sampling edges, II1 texture environment lane.
 //              INTERPOLATE uses a difference product; scale precedes the sole rounding.
 // Clock domain: clk_gpu.
 module edrv32_gpu2_pix_env (
@@ -23,7 +23,7 @@ module edrv32_gpu2_pix_env (
     output wire [31:0] color_o
 );
     wire [95:0] arguments_w;
-    wire [31:0] functions_w;
+    wire [11:0] functions_w;
     wire dot_w;
     wire [3:0] scale_w;
     edrv32_gpu2_pix_env_args u_arguments (

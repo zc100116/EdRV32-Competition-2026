@@ -8,6 +8,7 @@ module edrv32_gpu2_pix_color (
     input wire clk_i,
     input wire rst_n_i,
     input wire stop_i,
+    input wire state_update_i,
     input wire valid_i,
     output wire ready_o,
     input wire [10:0] pair_addr_i,
@@ -46,12 +47,13 @@ module edrv32_gpu2_pix_color (
     reg fog_valid_r;
     reg [4:0] captured_slot_r;
     reg [63:0] captured_color_r;
-    reg [191:0] captured_arguments_r;
-    wire [191:0] feedback_arguments_w;
+    reg [63:0] captured_primary_r;
+    reg [63:0] captured_tex1_r;
+    reg configuration_ready_r;
     (* keep = "true" *) wire [2:0] feedback_decode_w;
     reg [25:0] captured_factor_r;
     reg [15:0] captured_coverage_r;
-    reg [53:0] env_tag_r;
+    reg [59:0] env_tag_r;
     reg [24:0] fog_tag_r;
     wire accept_w;
     wire result_accept_w;
@@ -78,7 +80,7 @@ module edrv32_gpu2_pix_color (
     genvar lane;
 
     assign two_stages_w = env0_enable_i && env1_enable_i;
-    assign ready_o = allocated_r < 6'd32 && !feedback_valid_r && !stop_i;
+    assign ready_o = configuration_ready_r && allocated_r < 6'd32 && !feedback_valid_r && !stop_i;
     assign accept_w = valid_i && ready_o;
     assign result_valid_o = completed_r != 6'd0 && !stop_i;
     assign result_accept_w = result_valid_o && result_ready_i;
@@ -99,11 +101,11 @@ module edrv32_gpu2_pix_color (
     assign result_pair_addr_o = unused_header_w[58:48];
     assign result_lane_valid_o = unused_header_w[60:59];
 
-    // Three identical decode leaves each drive eight preserved argument-select flops.
-    // They reuse the metadata capture edge; no fragment pipeline stage is added.
-    assign feedback_decode_w[0] = env_valid_w[0] && two_stages_w && !env_tag_r[53];
-    assign feedback_decode_w[1] = env_valid_w[0] && two_stages_w && !env_tag_r[53];
-    assign feedback_decode_w[2] = env_valid_w[0] && two_stages_w && !env_tag_r[53];
+    // Feedback identity is copied per lane/channel at the metadata capture edge.
+    // State profiles precede the registered operand preparation stage.
+    assign feedback_decode_w[0] = env_valid_w[0] && two_stages_w && !env_tag_r[59];
+    assign feedback_decode_w[1] = env_valid_w[0] && two_stages_w && !env_tag_r[59];
+    assign feedback_decode_w[2] = env_valid_w[0] && two_stages_w && !env_tag_r[59];
 
     // Metadata and final colors use independent read addresses without read replicas.
     generate
@@ -113,7 +115,7 @@ module edrv32_gpu2_pix_color (
                 .wr_en_i(accept_w),
                 .wr_addr_i(input_pointer_r),
                 .wr_data_i(env_metadata_w[column*32 +: 32]),
-                .rd_addr_i(env_tag_r[52:48]),
+                .rd_addr_i(env_tag_r[58:54]),
                 .rd_data_o(unused_env_metadata_w[column*32 +: 32])
             );
         end
@@ -138,61 +140,85 @@ module edrv32_gpu2_pix_color (
             );
         end
         for (lane = 0; lane < 2; lane = lane + 1) begin : g_lane
-            wire [95:0] first_arguments_w;
             wire [95:0] selected_arguments_w;
-            wire [31:0] first_functions_w;
-            wire [31:0] feedback_functions_w;
-            wire [31:0] selected_functions_w;
-            wire first_dot_w;
-            wire feedback_dot_w;
+            wire [11:0] selected_functions_w;
+            (* keep = "true", syn_preserve = 1 *) reg [3:0] scale_r;
             wire [3:0] first_scale_w;
             wire [3:0] feedback_scale_w;
             genvar c;
-            genvar a;
-            edrv32_gpu2_pix_env_args u_first_arguments (
-                .previous_i(primary_i[lane*32 +: 32]),
-                .texture_i(env0_enable_i ? tex0_i[lane*32 +: 32] :
-                    tex1_i[lane*32 +: 32]),
-                .primary_i(primary_i[lane*32 +: 32]),
-                .constant_i(env_constant_w),
-                .enable_i(env_enable_w),
-                .base_format_i(env_base_format_w),
-                .mode_i(env_mode_w),
-                .combine_i(env_combine_w),
-                .arguments_o(first_arguments_w),
-                .functions_o(first_functions_w),
-                .dot_o(first_dot_w),
-                .scale_o(first_scale_w)
-            );
-            edrv32_gpu2_pix_env_args u_feedback_arguments (
-                .previous_i(env_color_w[lane*32 +: 32]),
-                .texture_i(unused_env_metadata_w[64+lane*32 +: 32]),
-                .primary_i(unused_env_metadata_w[lane*32 +: 32]),
-                .constant_i(env1_constant_i),
-                .enable_i(env1_enable_i),
-                .base_format_i(env1_base_format_i),
-                .mode_i(env1_mode_i),
-                .combine_i(env1_combine_i),
-                .arguments_o(feedback_arguments_w[lane*96 +: 96]),
-                .functions_o(feedback_functions_w),
-                .dot_o(feedback_dot_w),
-                .scale_o(feedback_scale_w)
-            );
+            assign first_scale_w = env_enable_w && env_mode_w == 3'd5 ?
+                {env_combine_w[30:29], env_combine_w[28:27]} : 4'b0;
+            assign feedback_scale_w = env1_enable_i && env1_mode_i == 3'd5 ?
+                {env1_combine_i[30:29], env1_combine_i[28:27]} : 4'b0;
+            always @(posedge clk_i) begin
+                scale_r <= feedback_decode_w[0] ? feedback_scale_w : first_scale_w;
+            end
             for (c = 0; c < 4; c = c + 1) begin : g_select
-                // Each select FF drives eight payload bits, plus eight function bits for arg0.
+                wire [11:0] first_selectors_w;
+                wire [11:0] feedback_selectors_w;
+                wire [2:0] first_invert_w;
+                wire [2:0] feedback_invert_w;
+                wire [2:0] first_functions_w;
+                wire [2:0] feedback_functions_w;
+                (* keep = "true", syn_preserve = 1 *) reg [33:0] profile_r;
                 (* keep = "true", syn_preserve = 1 *) reg [2:0] feedback_r;
-                always @(posedge clk_i or negedge rst_n_i) begin
+                (* keep = "true", syn_preserve = 1 *) reg first_tex0_r;
+                wire [15:0] previous_w;
+                wire [15:0] texture_w;
+                wire [15:0] primary_w;
+                edrv32_gpu2_pix_env_config #(.CHANNEL(c)) u_first_config (
+                    .enable_i(env_enable_w),
+                    .base_format_i(env_base_format_w),
+                    .mode_i(env_mode_w),
+                    .combine_i(env_combine_w),
+                    .selectors_o(first_selectors_w),
+                    .invert_o(first_invert_w),
+                    .functions_o(first_functions_w)
+                );
+                edrv32_gpu2_pix_env_config #(.CHANNEL(c)) u_feedback_config (
+                    .enable_i(env1_enable_i),
+                    .base_format_i(env1_base_format_i),
+                    .mode_i(env1_mode_i),
+                    .combine_i(env1_combine_i),
+                    .selectors_o(feedback_selectors_w),
+                    .invert_o(feedback_invert_w),
+                    .functions_o(feedback_functions_w)
+                );
+                // These state profiles precede operand selection by one existing edge.
+                // Process keep also retains distinct FF cells in the Yosys reference.
+                (* keep = "true" *) always @(posedge clk_i) begin
+                    first_tex0_r <= env0_enable_i;
+                    profile_r <= feedback_decode_w[0] ?
+                        {env1_constant_i[31:24], env1_constant_i[c*8 +: 8],
+                        feedback_functions_w, feedback_invert_w, feedback_selectors_w} :
+                        {env_constant_w[31:24], env_constant_w[c*8 +: 8],
+                        first_functions_w, first_invert_w, first_selectors_w};
+                end
+                (* keep = "true" *) always @(posedge clk_i or negedge rst_n_i) begin
                     if (!rst_n_i) feedback_r <= 3'b0;
                     else if (stop_i) feedback_r <= 3'b0;
                     else feedback_r <= feedback_decode_w;
                 end
-                assign selected_functions_w[c*8 +: 8] = feedback_r[0] ?
-                    feedback_functions_w[c*8 +: 8] : first_functions_w[c*8 +: 8];
-                for (a = 0; a < 3; a = a + 1) begin : g_argument
-                    assign selected_arguments_w[c*24+a*8 +: 8] = feedback_r[a] ?
-                        captured_arguments_r[lane*96+c*24+a*8 +: 8] :
-                        first_arguments_w[c*24+a*8 +: 8];
-                end
+                assign previous_w = feedback_r[0] ?
+                    {captured_color_r[lane*32+24 +: 8], captured_color_r[lane*32+c*8 +: 8]} :
+                    {primary_i[lane*32+24 +: 8], primary_i[lane*32+c*8 +: 8]};
+                assign texture_w = feedback_r[1] ?
+                    {captured_tex1_r[lane*32+24 +: 8], captured_tex1_r[lane*32+c*8 +: 8]} :
+                    first_tex0_r ? {tex0_i[lane*32+24 +: 8], tex0_i[lane*32+c*8 +: 8]} :
+                    {tex1_i[lane*32+24 +: 8], tex1_i[lane*32+c*8 +: 8]};
+                assign primary_w = feedback_r[2] ?
+                    {captured_primary_r[lane*32+24 +: 8], captured_primary_r[lane*32+c*8 +: 8]} :
+                    {primary_i[lane*32+24 +: 8], primary_i[lane*32+c*8 +: 8]};
+                assign selected_functions_w[c*3 +: 3] = profile_r[17:15];
+                edrv32_gpu2_pix_env_pick u_pick (
+                    .previous_i(previous_w),
+                    .texture_i(texture_w),
+                    .primary_i(primary_w),
+                    .constant_i(profile_r[33:18]),
+                    .selectors_i(profile_r[11:0]),
+                    .invert_i(profile_r[14:12]),
+                    .arguments_o(selected_arguments_w[c*24 +: 24])
+                );
             end
             edrv32_gpu2_pix_env_math u_env (
                 .clk_i(clk_i),
@@ -202,8 +228,8 @@ module edrv32_gpu2_pix_color (
                 .valid_o(env_valid_w[lane]),
                 .arguments_i(selected_arguments_w),
                 .functions_i(selected_functions_w),
-                .dot_i(feedback_valid_r ? feedback_dot_w : first_dot_w),
-                .scale_i(feedback_valid_r ? feedback_scale_w : first_scale_w),
+                .dot_i(selected_functions_w[2:1] == 2'b11),
+                .scale_i(scale_r),
                 .color_o(env_color_w[lane*32 +: 32])
             );
             edrv32_gpu2_pix_fog u_fog (
@@ -224,17 +250,19 @@ module edrv32_gpu2_pix_color (
 
     // RAM read at env output, then capture; the following edge enters env feedback/fog.
     always @(posedge clk_i) begin
-        env_tag_r <= {env_tag_r[47:0], feedback_valid_r,
+        env_tag_r <= {env_tag_r[53:0], feedback_valid_r,
             feedback_valid_r ? captured_slot_r : input_pointer_r};
         fog_tag_r <= {fog_tag_r[19:0], captured_slot_r};
-        captured_slot_r <= env_tag_r[52:48];
+        captured_slot_r <= env_tag_r[58:54];
         captured_color_r <= env_color_w;
-        captured_arguments_r <= feedback_arguments_w;
+        captured_primary_r <= unused_env_metadata_w[63:0];
+        captured_tex1_r <= unused_env_metadata_w[127:64];
         captured_factor_r <= unused_env_metadata_w[153:128];
         captured_coverage_r <= unused_env_metadata_w[169:154];
     end
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
+            configuration_ready_r <= 1'b0;
             allocated_r <= 6'b0;
             completed_r <= 6'b0;
             input_pointer_r <= 5'b0;
@@ -242,6 +270,7 @@ module edrv32_gpu2_pix_color (
             feedback_valid_r <= 1'b0;
             fog_valid_r <= 1'b0;
         end else if (stop_i) begin
+            configuration_ready_r <= 1'b0;
             allocated_r <= 6'b0;
             completed_r <= 6'b0;
             input_pointer_r <= 5'b0;
@@ -249,8 +278,9 @@ module edrv32_gpu2_pix_color (
             feedback_valid_r <= 1'b0;
             fog_valid_r <= 1'b0;
         end else begin
-            feedback_valid_r <= env_valid_w[0] && two_stages_w && !env_tag_r[53];
-            fog_valid_r <= env_valid_w[0] && (!two_stages_w || env_tag_r[53]);
+            configuration_ready_r <= !state_update_i;
+            feedback_valid_r <= env_valid_w[0] && two_stages_w && !env_tag_r[59];
+            fog_valid_r <= env_valid_w[0] && (!two_stages_w || env_tag_r[59]);
             if (accept_w) input_pointer_r <= input_pointer_r + 5'd1;
             if (result_accept_w) result_pointer_r <= result_pointer_r + 5'd1;
             case (allocated_change_w)

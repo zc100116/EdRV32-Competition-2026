@@ -55,3 +55,10 @@ Yosys 裸 LUT4 代理两 lane 合计 7162 LUT4；PDS 实测总计 4329 LUT（含
 
 - 对分配额（pixel 4400/4600/27/0 + target 500/650/0/5 = 4900/5250/27/5）：扣除激励后约 4081 LUT / 3301 FF / 28 APM / 5 DRM，LUT、FF、DRM 在额度内；APM 按已批准的完整 RGBA8 上限 32（env 8 + fog/coverage 8 + blend 16）在额度内，默认 565 剪去每 lane blend alpha 两积后为 28。
 - 各阶段用时（秒）：ip_generate 19.0、compile 4.2、synthesize 22.1、dev_map 11.7、pnr 113.2、report_timing 20.2。
+
+## 第三轮：fog_valid_r 锥修正后复测
+
+- 被测 RTL 63d8937e8；任务卡 8146f8065；Windows 测试 HEAD d8a5d0324，结果分支 9be488809（第二轮产物在 `round2/`）。条件同第二轮。
+- 时序：第 48 轮布通。Slow WNS −1.782 ns，估算 158.1 MHz，比第二轮（−1.053 ns / 178.6 MHz）差。
+- 最差路径：前 200 条里，136 条从探针顶层的 `env1_mode_r`、42 条从 `env0_enable_r` 出发，到两 lane `u_env` 的 APM X 输入或 `base0/1_r`。最差一条 8 级，依次经过：env 模式选择 → `u_first_arguments` 选择信号（扇出 64）→ 另一 lane 的 `selected_arguments` → 减法进位链 → x 操作数选择 → APM X。布线占 67.5%。
+- 资源：LUT 4605（+358）、FF 4382（+136）、APM 28、DRM 5、分布式 RAM 181；u_color 3104/1990（+325/+136），lane0/lane1 u_env 725/688、717/650（不对称已消除）。
