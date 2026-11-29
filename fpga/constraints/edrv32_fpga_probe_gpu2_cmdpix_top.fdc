@@ -1,0 +1,2 @@
+# Full GPU v2 command/pixel package PDS probe, 220 MHz.
+create_clock -name {clk_gpu2_cmdpix} [get_ports {clk_i}] -period {4.545} -waveform {0.000 2.272}

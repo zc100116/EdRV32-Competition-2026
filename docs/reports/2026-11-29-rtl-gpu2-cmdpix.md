@@ -50,6 +50,9 @@
 - 总线按事务轮转；同源读保持顺序，读AR/R和写AW/W/B独立；R/W各2拍缓冲，错误集中上报ERR2并排空已接收事务。
 - FRAME_END/失效token深4；槽payload保持至退休；后端状态/clear仅在pixel quiet边界切换；最后B后才退休/释放槽。
 - 原始资源日志`build/grp/resources_final.log`，JSON/逐单元日志`build/grp/resources/`；代理无器件布局，实际PPA按后续PDS卡。
+- 全P PDS探针：`edrv32_fpga_probe_gpu2_cmdpix_top`，36×32 LFSR驱动1136输入位、53输出字段逐字段寄存/折叠，4.545ns。
+- `python3 verif/block/gpu2_cmdpix/check_probe.py`：默认包/探针均28 APM、5 tile18、3 queue16×32、13 pixel32×32；lint零告警。
+- 探针代理10077 LUT6/10902 FF，较P本体+286 LUT/+2193 FF；日志`build/grp/check_probe.log`与`build/grp/cmdpix_probe/`。
 
 ## 验证与实测吞吐
 
