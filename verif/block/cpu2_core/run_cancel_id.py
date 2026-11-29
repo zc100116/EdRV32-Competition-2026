@@ -43,7 +43,7 @@ def main():
         out = OUT/f'w{width}'
         out.mkdir(exist_ok=True)
         with (out/'compile.log').open('w') as log:
-            subprocess.run(['verilator', '--binary', '--timing', '-Wall', '-DSIM_MODE', '-j', '4',
+            subprocess.run(['verilator', '--binary', '--timing', '-Wall', '-DSIM_MODE', '-j', '1',
                 '--top-module', 'tb', f'-GISSUE_WIDTH={width}', '-f', 'files.f', '--Mdir', str(out)],
                 cwd=ENV.parent, stdout=log, stderr=subprocess.STDOUT, check=True)
         for case in range(4):

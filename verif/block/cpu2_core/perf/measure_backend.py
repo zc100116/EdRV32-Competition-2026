@@ -3,6 +3,7 @@
 """Map a fixed CPU2 probe with the same IP geometry, with/without hierarchy flattening."""
 import argparse
 from collections import Counter, defaultdict
+from graphlib import TopologicalSorter
 import csv
 import importlib.util
 import json
@@ -88,13 +89,189 @@ def write_paths(paths, destination):
                              path['end']['signal'],';'.join(modules),chain])
 
 
+def capture_paths(graph, logic, roots, endpoints, order, starts, markers):
+    """Longest path through the registered async tag match into an operand capture."""
+    prefix, prefix_previous = {}, {}
+    for bit in order:
+        if bit in starts:
+            prefix[bit] = (0, 0)
+        elif bit in roots:
+            prefix[bit] = None
+        else:
+            choices = [source for source in graph[bit] if prefix[source] is not None]
+            if choices:
+                source = max(choices, key=lambda source: (prefix[source], -source))
+                prefix[bit] = (prefix[source][0] + int(is_lut(logic[bit][1])),
+                               prefix[source][1] + 1)
+                prefix_previous[bit] = source
+            else:
+                prefix[bit] = None
+    depth, previous = {}, {}
+    for bit in order:
+        if bit in markers and prefix[bit] is not None:
+            depth[bit] = prefix[bit]
+        elif bit in roots:
+            depth[bit] = None
+        else:
+            choices = [source for source in graph[bit] if depth[source] is not None]
+            if choices:
+                source = max(choices, key=lambda source: (depth[source], -source))
+                depth[bit] = (depth[source][0] + int(is_lut(logic[bit][1])),
+                              depth[source][1] + 1)
+                previous[bit] = source
+            else:
+                depth[bit] = None
+    ends = [end for end in endpoints if '.u_alu.' in end['signal'] and
+            any(field in end['signal'] for field in
+                ('held_data_r','held_ready_r','base_r','base_ready_r','select_r')) and
+            depth[end['bit']] is not None]
+    ranked = sorted(ends, key=lambda end: (depth[end['bit']],end['pin']), reverse=True)
+    paths = []
+    for end in ranked[:20]:
+        bit, steps = end['bit'], []
+        while bit in previous:
+            name, kind, src = logic[bit]
+            steps.append(dict(cell=name,type=kind,src=src,
+                              input_bit=previous[bit],output_bit=bit))
+            bit = previous[bit]
+        while bit in prefix_previous:
+            name, kind, src = logic[bit]
+            steps.append(dict(cell=name,type=kind,src=src,
+                              input_bit=prefix_previous[bit],output_bit=bit))
+            bit = prefix_previous[bit]
+        steps.reverse()
+        sources = []
+        for step in steps:
+            source = '|'.join(step['src']) or '<ABC:no-src>'
+            if sources and sources[-1]['src'] == source:
+                sources[-1]['levels'] += 1
+            else:
+                sources.append(dict(src=source,levels=1))
+        paths.append(dict(start=starts[bit],end=end,levels=len(steps),
+            lut_levels=sum(is_lut(step['type'])for step in steps),
+            carry_levels=sum(is_carry(step['type'])for step in steps),
+            mux_levels=sum(is_mux(step['type'])for step in steps),
+            inv_levels=sum(step['type']=='INV'for step in steps),sources=sources,steps=steps))
+    return paths
+
+
+def lut_paths(design, scoped=False):
+    """Rank all storage paths by ordinary LUT count; carry/MUX stay separate."""
+    graph, logic, roots, endpoints, _, _ = analyze(design, graph_only=True)
+    top, = [name for name, module in design['modules'].items()
+            if int(module.get('attributes', {}).get('top', '0'), 2)]
+    module = design['modules'][top]
+    memory_outputs = {}
+    aliases = {}
+    for name, net in module['netnames'].items():
+        if net['hide_name']:
+            continue
+        for index, bit in enumerate(net['bits']):
+            if isinstance(bit, int) and bit not in aliases:
+                aliases[bit] = name + (f'[{index}]' if len(net['bits']) > 1 else '')
+    for name, cell in module['cells'].items():
+        kind = cell['type']
+        if not (is_lutram(kind) or kind.startswith(('ip_ram_', 'ip_lutram_'))):
+            continue
+        for port, bits in cell['connections'].items():
+            if cell['port_directions'][port] == 'output':
+                for index, bit in enumerate(bits):
+                    if isinstance(bit, int):
+                        memory_outputs[bit] = dict(bit=bit, boundary=kind,
+                            signal=aliases.get(bit, f'<net {bit}>'),
+                            pin=f'{name}.{port}[{index}]', src=[])
+    order = list(TopologicalSorter(graph).static_order())
+    def owned(info):
+        if not scoped:
+            return True
+        name = info['pin']+' '+info['signal']
+        if '.u_lsu.' in name or any('edrv32_cpu2_lsu.v:' in src for src in info['src']):
+            return 'entry_' in name
+        return any('.u_'+unit+'.' in name or any('edrv32_cpu2_'+unit+'.v:' in src
+            for src in info['src']) for unit in
+            ('ib','snapshot','decode','decode0','decode1','issue','alu','branch','completion','commit'))
+    endpoints = [end for end in endpoints if end['boundary'] != 'top' and
+                 not end['boundary'].startswith('ip_r1_cut_') and owned(end)]
+    sets = {
+        'register': {bit: info for bit, info in roots.items() if info['boundary'] == 'FF' and owned(info)},
+        'ram_output': {bit: info for bit, info in memory_outputs.items()
+                       if '.u_icache.' not in info['pin']},
+        'icache_output': {bit: info for bit, info in memory_outputs.items()
+                          if '.u_icache.' in info['pin']},
+    }
+    bypass_outputs = {bit for name, net in module['netnames'].items()
+                      if '.u_ib.selected_w' in name for bit in net['bits'] if isinstance(bit, int)}
+    if scoped:
+        # The coordinator excludes the complete I$ bypass cone, including FF
+        # starts through its selection. Keep the uncut table alongside this one.
+        sets['register_after_bypass_cut'] = sets['register']
+    if scoped:
+        sets['exception_register'] = sets['register']
+    results = {}
+    for label, starts in sets.items():
+        depth, previous = {}, {}
+        for bit in order:
+            if bit in starts:
+                depth[bit] = (0, 0)
+            elif bit in roots or (label == 'register_after_bypass_cut' and bit in bypass_outputs):
+                depth[bit] = None
+            else:
+                choices = [source for source in graph[bit] if depth[source] is not None]
+                if choices:
+                    source = max(choices, key=lambda source: (depth[source], -source))
+                    depth[bit] = (depth[source][0] + int(is_lut(logic[bit][1])),
+                                  depth[source][1] + 1)
+                    previous[bit] = source
+                else:
+                    depth[bit] = None
+        ranked = sorted((end for end in endpoints if depth[end['bit']] is not None and
+                        (label != 'exception_register' or '.exception_tval_r' in end['signal'])),
+                        key=lambda end: (depth[end['bit']], end['pin']), reverse=True)
+        paths = []
+        for end in ranked[:20]:
+            bit, steps = end['bit'], []
+            while bit in previous:
+                name, kind, src = logic[bit]
+                steps.append(dict(cell=name, type=kind, src=src,
+                                  input_bit=previous[bit], output_bit=bit))
+                bit = previous[bit]
+            steps.reverse()
+            sources = []
+            for step in steps:
+                source = '|'.join(step['src']) or '<ABC:no-src>'
+                if sources and sources[-1]['src'] == source:
+                    sources[-1]['levels'] += 1
+                else:
+                    sources.append(dict(src=source, levels=1))
+            paths.append(dict(start=starts[bit], end=end, levels=len(steps),
+                lut_levels=sum(is_lut(step['type']) for step in steps),
+                carry_levels=sum(is_carry(step['type']) for step in steps),
+                mux_levels=sum(is_mux(step['type']) for step in steps),
+                inv_levels=sum(step['type']=='INV' for step in steps),
+                sources=sources, steps=steps))
+        results[label] = paths
+    if scoped:
+        capture_markers = {bit for name, net in module['netnames'].items()
+            if '.async_hit_w' in name
+            for bit in net['bits'] if isinstance(bit,int)}
+        registered_sources = {bit: info for bit, info in roots.items()
+            if info['boundary'] == 'FF' or 'div_complete_' in info['signal']}
+        results['load_capture_register'] = capture_paths(graph,logic,roots,endpoints,
+            order,registered_sources,capture_markers)
+        results['load_capture_ram'] = capture_paths(graph,logic,roots,endpoints,
+            order,memory_outputs,capture_markers)
+    return results
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('width', type=int, choices=(1, 2))
     parser.add_argument('--hierarchy', action='store_true')
+    parser.add_argument('--r1-scope', action='store_true',
+                        help='cut retained CPU modules for R1 internal path measurement')
     args = parser.parse_args()
     top = f'edrv32_fpga_probe_cpu2_core{args.width}_top'
-    out = ROOT/'build/cpu2_backend_ppa'/f'w{args.width}'/('hierarchy' if args.hierarchy else 'flatten')
+    out = ROOT/'build/cpu2_backend_ppa'/f'w{args.width}'/('r1_scope' if args.r1_scope else 'hierarchy' if args.hierarchy else 'flatten')
     out.mkdir(parents=True, exist_ok=True)
     spec = importlib.util.spec_from_file_location('geometry', ROOT/'fpga/scripts/measure_probe_cpu2_core.py')
     geometry = importlib.util.module_from_spec(spec)
@@ -105,10 +282,22 @@ def main():
     read_filelist(ROOT/f'rtl/filelists/cpu2_probe_core{args.width}.f', files, includes)
     script = out/'synth.ys'
     script.write_text('\n'.join([
-        'read_slang --allow-use-before-declare '+('--keep-hierarchy ' if args.hierarchy else '')+
+        'read_slang --allow-use-before-declare '+('--keep-hierarchy ' if args.hierarchy or args.r1_scope else '')+
         f'--top {top} -D FPGA_MODE '+
         ' '.join('-I'+p for p in sorted(includes))+' '+' '.join(files)+' '+str(models),
         f'hierarchy -check -top {top}',
+        *((['proc', 'memory_map edrv32_cpu2_frontend*',
+           # Keep both rewritten frontend children while cutting the retained parent logic.
+           'select -set frontend_retained edrv32_cpu2_frontend*/c:* '+
+               'edrv32_cpu2_frontend*/c:u_snapshot %d edrv32_cpu2_frontend*/c:u_ib %d',
+           'submod -name r1_frontend_retained @frontend_retained',
+           'select -clear',
+           'blackbox r1_frontend_retained '+ ' '.join('edrv32_cpu2_'+name+'*' for name in
+            ('fetch','predictor','tage','tage_update','icache','dcache','csr',
+             'rf','mul','div','id_agu','cache_ctrl')),
+           'setattr -set keep 1 w:*_r*',
+           'setattr -set keep 1 edrv32_cpu2_ib*/w:selected_w*',
+           'setattr -set keep 1 edrv32_cpu2_alu*/w:*async_hit_w*']) if args.r1_scope else []),
         f'synth_xilinx -top {top} -family xc7 '+('' if args.hierarchy else '-flatten ')+
         '-noiopad -noclkbuf -nobram',
         'opt_clean', f'write_json {out}/xc7.json', f'tee -o {out}/stat.json stat -json',
@@ -126,21 +315,24 @@ def main():
         for cell in design['modules'][top]['cells'].values():
             if cell['type']=='DSP48E1':
                 cell['type']='ip_dsp48e1'
+        if args.r1_scope:
+            # Hierarchical retained blocks are opaque timing boundaries, like DRM IPs.
+            for index, (name, module) in enumerate(list(design['modules'].items())):
+                if (name.startswith('edrv32_cpu2_') or name == 'r1_frontend_retained') and int(
+                        module.get('attributes', {}).get('blackbox', '0'), 2):
+                    cut = f'ip_r1_cut_{index}'
+                    design['modules'][cut] = module
+                    for cell in design['modules'][top]['cells'].values():
+                        if cell['type'] == name:
+                            cell['type'] = cut
         result = analyze(design)
         result['paths'] = result['paths'][:20]
         (out/'paths.json').write_text(json.dumps(result,indent=2)+'\n')
         write_paths(result['paths'], out/'worst20.csv')
-        early = analyze(design, starts=[r'u_core\.u_lsu\.early_data_r'],
-                        ends=[r'u_core\.u_alu.*skid_data_r',
-                              r'u_core\.u_completion.*(?:u_data|head_data_r)'])
-        early['paths'] = early['paths'][:20]
-        (out/'early-result-paths.json').write_text(json.dumps(early,indent=2)+'\n')
-        write_paths(early['paths'], out/'early-result-worst20.csv')
-        skid = analyze(design, starts=[r'u_core\.u_lsu\.early_data_r'],
-                       ends=[r'u_core\.u_alu.*skid_data_r'])
-        skid['paths'] = skid['paths'][:20]
-        (out/'early-skid-paths.json').write_text(json.dumps(skid,indent=2)+'\n')
-        write_paths(skid['paths'], out/'early-skid-worst20.csv')
+        by_lut = lut_paths(design, scoped=args.r1_scope)
+        (out/'paths-by-lut.json').write_text(json.dumps(by_lut, indent=2)+'\n')
+        for label, paths in by_lut.items():
+            write_paths(paths, out/(label+'-worst20.csv'))
     print(json.dumps(result['totals']),flush=True)
 
 

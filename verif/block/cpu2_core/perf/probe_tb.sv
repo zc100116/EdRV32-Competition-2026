@@ -6,6 +6,14 @@
 module probe_tb;
     parameter ISSUE_WIDTH = 2;
     tb #(.ISSUE_WIDTH(ISSUE_WIDTH)) harness();
+    wire [31:0] mem_predict_target_w;
+    generate
+        if (ISSUE_WIDTH == 2) begin : g_mem_prediction
+            assign mem_predict_target_w = harness.dut.u_branch.g_mem.predicted_target_r;
+        end else begin : g_no_mem_prediction
+            assign mem_predict_target_w = 32'd0;
+        end
+    endgenerate
     string path;
     integer fd;
     initial begin
@@ -37,7 +45,12 @@ module probe_tb;
         $fwrite(fd, ",execute1_source2_tag,trace0_valid,trace0_pc,trace1_valid,trace1_pc");
         $fwrite(fd, ",id0_wait1,id0_wait2,id1_wait1,id1_wait2,id0_source1_tag");
         $fwrite(fd, ",id0_source2_tag,id1_source1_tag,id1_source2_tag,id0_late,id1_late");
-        $fdisplay(fd, ",group_late,pipeline_stall,ex0_block,ex1_block,mem0_block,mem1_block");
+        $fwrite(fd, ",group_late,pipeline_stall,ex0_block,ex1_block,mem0_block,mem1_block");
+        $fwrite(fd, ",sq_drain,sq_output,dc_commit_ready,lsu_front_conflict");
+        $fwrite(fd, ",ex_train_valid,ex_train_pc,ex_train_tag,ex_train_taken");
+        $fwrite(fd, ",ex_train_prediction,ex_train_target,ex_predict_target");
+        $fwrite(fd, ",mem_train_valid,mem_train_pc,mem_train_tag,mem_train_taken");
+        $fdisplay(fd, ",mem_train_prediction,mem_train_target,mem_predict_target");
     end
     always @(posedge harness.clk) begin
         if (harness.rst_n) begin
@@ -152,7 +165,25 @@ module probe_tb;
             $fwrite(fd, ",%0h", harness.dut.u_alu.ex_block_w[0]);
             $fwrite(fd, ",%0h", harness.dut.u_alu.ex_block_w[1]);
             $fwrite(fd, ",%0h", harness.dut.u_alu.mem_block_w[0]);
-            $fdisplay(fd, ",%0h", harness.dut.u_alu.mem_block_w[1]);
+            $fwrite(fd, ",%0h", harness.dut.u_alu.mem_block_w[1]);
+            $fwrite(fd, ",%0h", harness.dut.u_lsu.sq_drain_w);
+            $fwrite(fd, ",%0h", harness.dut.u_lsu.sq_output_w);
+            $fwrite(fd, ",%0h", harness.dut.dc_commit_ready_w);
+            $fwrite(fd, ",%0h", harness.dut.u_lsu.front_conflict_w);
+            $fwrite(fd, ",%0h", harness.dut.ex_predict_train_valid_w);
+            $fwrite(fd, ",%0h", harness.dut.ex_predict_train_pc_w);
+            $fwrite(fd, ",%0h", harness.dut.ex_predict_train_tag_w);
+            $fwrite(fd, ",%0h", harness.dut.ex_predict_train_taken_w);
+            $fwrite(fd, ",%0h", harness.dut.ex_predict_train_prediction_w);
+            $fwrite(fd, ",%0h", harness.dut.ex_predict_train_target_w);
+            $fwrite(fd, ",%0h", harness.dut.u_branch.ex_predict_target_w);
+            $fwrite(fd, ",%0h", harness.dut.mem_predict_train_valid_w);
+            $fwrite(fd, ",%0h", harness.dut.mem_predict_train_pc_w);
+            $fwrite(fd, ",%0h", harness.dut.mem_predict_train_tag_w);
+            $fwrite(fd, ",%0h", harness.dut.mem_predict_train_taken_w);
+            $fwrite(fd, ",%0h", harness.dut.mem_predict_train_prediction_w);
+            $fwrite(fd, ",%0h", harness.dut.mem_predict_train_target_w);
+            $fdisplay(fd, ",%0h", mem_predict_target_w);
         end
     end
     final $fclose(fd);

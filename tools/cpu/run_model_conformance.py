@@ -90,11 +90,11 @@ def compile_cores(lint=False):
             files.append(str(PERF / 'old_tb.sv'))
         else:
             files.append(str(PERF / 'probe_tb.sv'))
-        action = ['--lint-only'] if lint else ['--binary', '-j', '4']
+        action = ['--lint-only'] if lint else ['--binary', '-j', '1']
         execute(['verilator', *action, '--timing', '-Wall', '-Wno-PROCASSINIT', '-DSIM_MODE',
                  '--top-module', top, '--Mdir', str(directory / 'obj'), '-o', 'sim',
                  *parameters, *files], directory / ('lint.log' if lint else 'compile.log'))
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    with ThreadPoolExecutor(max_workers=1) as pool:
         list(pool.map(compile_one, jobs))
 
 
