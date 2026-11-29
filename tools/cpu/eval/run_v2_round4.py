@@ -48,6 +48,9 @@ def main():
     parser.add_argument('--input-root', type=Path, default=Path('build/v017/input'))
     parser.add_argument('--zba-root', type=Path, default=Path('build/cpu-v2/isa/zba'))
     parser.add_argument('--output', type=Path)
+    parser.add_argument('--completion-entries', type=int, default=0)
+    parser.add_argument('--completion-same-cycle-credit', action='store_true')
+    parser.add_argument('--completion-head-authorization', action='store_true')
     args = parser.parse_args()
     output = args.output or Path('build/cpu-v2-round4') / (args.workload + '.jsonl')
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -61,7 +64,7 @@ def main():
             directory = (args.zba_root if isa else args.input_root) / args.workload
             program, symbols, trace = program_and_trace(directory)
             addresses = memory_trace(directory, program, trace)
-            divs = {mode: divider_cycles(directory, program, trace, mode)
+            divs = {mode: divider_cycles(directory, program, trace, mode, complete_schedule=True)
                     for mode in ('early-div', 'radix4-early')}
             instructions = trace.index(symbols['stop_time']) - trace.index(symbols['start_time'])
             for base in args.bases:
@@ -78,6 +81,10 @@ def main():
                     merge = LoadMerge(addresses, read_bytes, merge_early) if read_bytes else None
                     options.update(division_cycles=divs['radix4-early' if base == 'full'
                                                        else 'early-div'], load_merge=merge)
+                    options.update(completion_entries=args.completion_entries,
+                                   completion_addresses=addresses,
+                                   completion_same_cycle_credit=args.completion_same_cycle_credit,
+                                   completion_head_authorization=args.completion_head_authorization)
                     result = simulate(program, trace, symbols['start_time'], symbols['stop_time'],
                                       'V3s', **options, frontend_probe=IcacheProbe(1),
                                       frontend_registered_margin=True)

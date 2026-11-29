@@ -451,6 +451,52 @@ completion 收到 `branch_redirect_valid` 时，若该 tag 之后有存活项，
 
 **FP 源端口映射（I04）。** FP 域源固定使用 `source0..R−1`（F：0..2；FD：0..1，第三源补读复用 source0/1），`sourceR..S−1` 只承载整数源。FD 高32位每 bank 的 R+1 份副本对应 source0..R−1 加提交头读。
 
+**完成队列 PC（I04，用户 2026-11-28 确认）。** PC 在分配沿由 `allocate{j}_pc` 写 PC 宏，`*_complete` 不加 pc；无 rd 项仍占一个完成写槽（写 done/异常记录），模型口径不变。
+
+**early 与普通请求共读口（I05）。** 两者都由 LSU 发出，仲裁在 LSU 内完成，D$ 不另加预约端口：`dc_early_valid` 有效的拍，LSU 不新拉起普通读 `dc_req_valid`（early 优先，符合 CPU5.5"early 占用读口时不再接受另一普通读"）；若普通请求上一拍已拉起、仍在等待（valid 必须保持），本拍 early 让出读口，固定下一拍返回 `dc_early_hit=00`，该 load 走普通访问。`dc_req_ready` 仍只来自登记容量。实际请求 `dc_req_early=1` 只在紧接的下一拍被接受时复用 early 结果，否则按普通访问。例外（I05b）：已登记且 valid/tag/hit 成功的 early 结果被 `dc_req_early=1` 复用时不占 RAM 读口，可与下一条 early 查询同拍接受；未命中 early 的优先级、ready 容量和端口不变。
+
+**空队列下一 PC（I04）。** `branch_complete` 增 `branch_complete_next_pc`32（不跳为 PC+4）；completion 每 bank 用一份 `edrv32_ram_cpu2_completion` 保存，随完成记录写入，给出 `head{j}_next_pc`；commit 退休控制类用它更新 `next_pc_r`，非控制类用 PC+4。
+
+**rs3 补读捕获（I02，已被下文"WB 拍边界"取代）。** commit→completion 的 `retire_count` 同时接 issue（`retire_count_i`）；issue 用 `age_head` 和 `retire_count` 得到本沿退休的 tag，若等于待补读 rs3 的生产 tag，就捕获同沿的 `fp_wb`（或整数 WB）数据。每拍最多一个 FP 目的写，不需要另加 wb tag。
+
+**WB 区域复制（I01/I04）。** commit 另给 frontend `wb{j}_valid_copy`1、`wb{j}_rd_copy`5：与 `wb{j}_valid/rd` 同沿同值的独立寄存副本，加 `(* keep = "true", syn_preserve = 1 *)` 防止综合合并（沿探针第3轮写法）；fetch/IB 两区分接原件和副本，修正拍不变（CPU5.2"WB tag 应分区域复制"）。数据 `wb{j}_data` 不复制。单发射不实例化。
+
+**WB 拍边界（I04/I01/I02）。** `wb{j}_*`、`fp_wb_*` 是 commit 的寄存 WB 级输出：退休沿 t（`retire_count` 释放队头的同一沿）把退休项的 valid/rd/data 及新增 `wb{j}_tag`、`fp_wb_tag`（T）打入 WB 寄存器；周期 t+1 这些寄存值出现在端口上，沿 t+1 RF/LVT/FP RF 架构写入、IB 候选更新（"当沿架构写"指 WB 寄存值所在拍的结束沿）。周期 t+1 内 RF 用 WB 寄存值显式转发（CPU5.2，沿 RF 探针）。副本 `wb{j}_valid_copy/rd_copy` 与主口在同一退休沿各自寄存。MEM 等待源与 rs3 补读在沿 t+1 按 `wb{j}_tag`/`fp_wb_tag` 捕获 WB 数据——与架构写同沿，即"同沿 WB 数据供等待源"；被释放的 tag 最早在沿 t+1 重新分配、沿 t+2 之后才可能完成，不会混淆。issue 的 rs3 补读改用 `fp_wb_tag`，不再接 `retire_count`（取代上文"rs3 补读捕获"一段）。WB 级只装已退休项，不受取消影响。
+
+**F2 纠正 trace（I01）。** frontend→top 增 `f2_redirect_valid`1、`f2_redirect_pc`32（被纠正字 PC）、`f2_redirect_target`32（新取指 PC）、`f2_redirect_cause`2（1 方向、3 非控制），为注册的 F2 纠正当拍；top 转成 `trace_redirect_*`，stage 固定 1，tag 填 0（未分配完成 tag）。只供 trace。
+
+**TAGE 三方写碰撞（I01，用户 2026-11-28 确认）。** 待写项已占用且同拍 MEM、EX 都训练时，优先级待写项 > MEM > EX，EX 的表写入丢弃，过滤历史照常推进；不停顿、不加待写项、不加 ready/信用端口。fast gshare 与 BTB 同样适用，GHR 仍按全部解析条件分支推进。规格 5.4 已补。
+
+**I$ 响应按物理 bank 输出（I01/I05）。** 取代上表 `ic_resp_word{j}_*`：I$→fetch 改为 `ic_resp_bank{b}_way{k}_instr`32、`ic_resp_bank{b}_way_hit`2、`ic_resp_bank{b}_error`1，b=0 偶字 bank、b=1 奇字 bank。双发射命中直接给物理 RAM 输出，miss 返回按 bank 存放；fetch 按物理 bank 查 LVT（选路前并行），再选路，最后按 PC[2] 排成 PC/PC+4，候选 bit4 为 bank 选择（CPU5.2，沿探针）。跨行时奇 bank 来自行 A、偶 bank 来自行 B。单发射 64 位取指同样按 bank 输出（低字 bank0、高字 bank1）。
+
+**普通 load 拍边界（I05）。** 设 X 为 load 进入 LSU 本地入口（ID/EX 寄存器）后的执行拍：`dc_req` 必须在 X 被接受，中间不加寄存；命中数据在 X+1 由 D$ 同步 RAM 输出，`lsu_complete` 在 X+1 直接承接（fall-through），完成背压时 LSU 本地保持；completion 与 MEM 等待源在 X+1 末捕获（CPU7"DRM load→操作数捕获"段），消费者 X+2 执行。
+
+**trace 访存数据（I05/I04）。** `lsu_complete_mem_data`/`trace_mem_data`：load 填实际访问的原始 1/2/4/8 字节（低位对齐，未做符号扩展或 NaN boxing），其余位 0；store 填未移位的 store 数据低 size 字节，其余位 0。`mask` 为低位对齐的 size 掩码（1/3/F/FF），地址给原地址。设备 load 在退休时取 `commit_lsu_done_data` 的低 size 字节。
+
+**异常控制指令不训练（I01/I02）。** 产生异常（含目标未对齐）的控制指令不置 `ex/mem_predict_train_valid`，不装 BTB、不更新 TAGE/fast；frontend 不对预测目标做舍入。
+
+**CSR 读改写原子性（I04）。** CSRRS/RC/RW 的写值以本条 `csr_req` 返回的旧值为基（与 rd 一致），CSR 模块保存该基值到 `csr_commit`；issue 已保证 CSR 单发且等更老项到有序边界，同时只有一条未提交 CSR。
+
+**trace 目的域编码（V01）。** `trace_rd_domain` 每条 2 位：0 无写、1 整数、2 FP，同 allocate dest 编码；整数写 x0 记 0，FP f0 记 2。
+
+**FP 单精度单元端口（F02；convert/short 由 F04 修订）。** fma32 只用 `FPU_FORMAT` 派生 T、源固定 32 位；convert/short 的源/结果为 B 位（F 32、FD 64），承担全部 .S/.D 转换与短操作；各单元只保留实际使用的源（fma32 src1/2/3、convert src1/int_src、short src1/2），NaN-boxing 检查与扩展由 fpu_top 完成；握手/响应/取消字段照表。
+
+**FP 单元完成背压（F02）。** 单元输出设 2 项 skid；流水使能（含 APM 包装新增的 `enable_i` 接 APM 时钟使能）是由 skid 占用算出的**寄存**信号，按规格 5.1 区域复制（根 ≤8、叶 ≤16）；`unit_req_ready` 用同一寄存使能。不得把下游 `unit_resp_ready` 组合接到流水使能或 req_ready。无背压时 II1。
+
+### 实现补充（2026-11-28，模型对齐 A00/M01）
+
+依据 `docs/reports/2026-11-28-perf-cpu2-model-conformance.md`（D01–D08）与 `docs/reports/2026-11-28-perf-cpu2-completion-window.md`。原则：周期模型是设计参照，RTL 比模型多拍按缺陷修。
+
+| 项 | 结论 |
+|---|---|
+| D06 完成记录（用户确认） | 单发射 NONE/F 8 项、FD 16 项；双发射全部 16 项；全部用 LUTRAM 共享队列，删除 NONE 4 项 FF 结构；不加"释放后次拍可用"短环信用。T/信用位宽按 N 导出 |
+| D01 可缓存 store（用户确认） | 准备即 done（异常此时确定），退休沿生效；`commit_store_count` 通知 LSU 按序标记，LSU store 队列（初值 4 项，C11）按序每拍至多一项经 dc_commit 进写缓冲，无 dc_done；`lsu_complete_device`→`head{j}_device` 区分设备/非缓存 store，后者保持 commit_lsu 授权 + done。年轻 load/early 与队列同字时本地等待排空后走普通访问 |
+| D02 W1 BTB | 规格 5.4/5.5 已定：单发射 64 项按 8B 取指组索引 PC[8:3]，项内存位置；双发射字索引奇偶 bank 共 128 项。RTL 字索引为实现错误 |
+| D03 恢复沿 | 注册恢复沿取消旧 I$/前端上下文，同沿用寄存目标 PC 发 F1；同沿 valid&&ready 接受的新请求属于恢复后上下文，取消只清旧项，新请求下一拍正常返回并预留 2 条 IB 信用；旧 AXI 收完不回送 |
+| D01 维护接口 | 新增 `lsu_store_drained`（LSU→D$，1 位，寄存计数导出）：LSU 已提交未排空 store 项为空；D$ 与写缓冲空共同门控 fence/维护 ready。已准备未提交项不计入（年轻 store 要等 FENCE 退休才提交，计入会死锁） |
+| D07 W1 交付边界 | 单发射 early_resp_valid/tag/hit/data 同时接 issue：源为本拍执行的合格短 load 的消费者先分配进本地待发项，下一拍由 LSU 寄存 hit/data 驱动 EX 源；未命中则等普通完成，不进 ALU、不重发 load；hit 不组合反馈 ID，背压时源数据保持。双发射沿用 MEM 捕获 |
+| D05 MUL / D07 W1 短 load / D08 CSR | 按规格 5.2 延迟表实现：MUL 消费者 EX 间隔 4；单发射合格且命中短 load 间隔 1（early 捕获结果在下一拍作为源寄存值供 ID/EX，不组合反馈 hit）；CSR 读 2 且有序边界不多于模型 II3 |
+
 ## 影响
 
 审核通过后需修改CPU spec2.2/2.3、3、4、5、6及9的C01–C09；FPU spec2.4、3、4、5.1/5.4/5.5及9的F01/F02/F04/F05；CPU testplan2/4/6/7的T02/T03及对应CV02–CV14；FPU testplan4/6/7的FT01/FT03及FV10–FV15。C10、F03/F06与FT03中的未测数值继续待定；旧cpu/cache规格不改，外部总线无差异。

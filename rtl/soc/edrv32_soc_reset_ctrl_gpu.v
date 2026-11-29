@@ -38,8 +38,6 @@ module edrv32_soc_reset_ctrl_gpu (
     wire rst_gpu_copy_n_w;
     wire rst_aud_copy_n_w;
     wire rst_pix_copy_n_w;
-    wire rst_eth_rx_copy_n_w;
-    wire rst_eth_tx_copy_n_w;
     wire media_release_n_w;
     wire sys_release_n_w;
     wire soft_active_w;
@@ -126,7 +124,9 @@ module edrv32_soc_reset_ctrl_gpu (
         .rst_n_i(rst_mem_n_o),
         .rst_n_o(rst_mem_copy_n_w)
     );
-    // visual SoC 5.3.5: wait for the regional copies in every engine domain.
+    // visual SoC 5.3.5: wait for the copies of the on-board PLL engine domains.
+    // ETH clocks come from the PHY, held in reset until software clears
+    // PHY_CTRL.PHY_RST, so ETH copies must not gate SYS (gpu-soc-spec 5.3).
     edrv32_reset_copy u_gpu_copy (
         .clk_i(clk_gpu_i),
         .rst_n_i(rst_gpu_n_o),
@@ -142,19 +142,8 @@ module edrv32_soc_reset_ctrl_gpu (
         .rst_n_i(rst_pix_n_o),
         .rst_n_o(rst_pix_copy_n_w)
     );
-    edrv32_reset_copy u_eth_rx_copy (
-        .clk_i(clk_eth_rx_i),
-        .rst_n_i(rst_eth_rx_n_o),
-        .rst_n_o(rst_eth_rx_copy_n_w)
-    );
-    edrv32_reset_copy u_eth_tx_copy (
-        .clk_i(clk_eth_tx_i),
-        .rst_n_i(rst_eth_tx_n_o),
-        .rst_n_o(rst_eth_tx_copy_n_w)
-    );
     assign media_copies_n_w = rst_mem_copy_n_w && rst_gpu_copy_n_w
-        && rst_aud_copy_n_w && rst_pix_copy_n_w && rst_eth_rx_copy_n_w
-        && rst_eth_tx_copy_n_w;
+        && rst_aud_copy_n_w && rst_pix_copy_n_w;
     edrv32_cdc_sync_bit u_media_released (
         .clk_i(clk_sys_i),
         .rst_n_i(rst_sys_por_n_o && !soft_soc_r),
