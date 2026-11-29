@@ -62,11 +62,10 @@ BE1 后 RTL 与模型、估算的差距（Yosys LUT6 代理，`measure_backend.p
 
 | 字段 | 每组位数（双发射 / 单发射） | 读口 |
 |---|---|---|
-| RAS 恢复：组入口的 ras_data/ptr/count（应用本组任何 call/return 之前） | 263 / 133 | 1：重定向寄存后一拍，用寄存的 gid 异步读 |
-| slot0 的 RAS 动作类型（无/call/return/先 pop 后 push） | 2 / 2 | 随 RAS 读出 |
+| RAS 恢复：组入口的 ras_top（32 位）/ptr/count（应用本组任何 call/return 之前；2026-11-29 起不再保存完整内容） | 39 / 37 | 1：重定向寄存后一拍，用寄存的 gid 异步读 |
 | 训练字段 word0、word1 各一组（token、provider、alternate、4×index、4×tag、base_index、fast_index；单发射只有 fast_index） | 2×105 / 2×12 | 2（EX 训练组、MEM 训练组；单发射 1），每口按 slot 2 选 1 |
 
-- RAS 恢复：重定向指令为 slot1 时，frontend 用读出的组入口状态再应用 slot0 的动作（复用 F2 纠正已有的"重新应用前缀动作"逻辑），所以表里只存一份 RAS。
+- RAS 恢复（2026-11-29 用户确认，cpu-v2-spec v0.6 的 5.4）：写回组入口的 ptr/count，count 不为 0 时把 ras_top 写到 ptr−1，再应用重定向指令自己的动作（先 pop 后 push）；重定向指令为 slot1 时，不重放 slot0 的动作。其他项不恢复。表里只存一份 RAS 栈顶，F2 纠正的前缀动作不变。
 - pred_taken / pred_target（判断误预测用）随指令放在 IB 项和流水寄存器中，不进表。
 - branch、issue 不保存快照字段；completion 每 tag 只多存 gid 与 slot，供提交级重定向读恢复字段。
 

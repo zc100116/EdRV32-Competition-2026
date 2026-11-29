@@ -207,7 +207,7 @@ PDS必须列全部setup/hold WNS/TNS/WHS/THS、资源和宏等价，不能把探
 
 ### 前端、IB、发射与预测器
 
-每条IB记录保存PC/指令/取指异常/owner候选和预测token；K表字段按表分别传递，不能把长历史原样塞入IB。RAS快照采用完整RAS内容 `32×RAS_DEPTH` bit与指针 `log2(RAS_DEPTH)` bit、计数 `log2(RAS_DEPTH+1)` bit，分字段保存；两个字从同一原快照按程序顺序应用call/return，F2纠正重新应用保留前缀动作。
+每条IB记录保存PC/指令/取指异常/owner候选和预测token；K表字段按表分别传递，不能把长历史原样塞入IB。（2026-11-29 更新：只存栈顶、指针和计数，见 cpu-v2-spec v0.6 的 3.3、5.4。）RAS快照采用完整RAS内容 `32×RAS_DEPTH` bit与指针 `log2(RAS_DEPTH)` bit、计数 `log2(RAS_DEPTH+1)` bit，分字段保存；两个字从同一原快照按程序顺序应用call/return，F2纠正重新应用保留前缀动作。
 
 | 信号词干（加方向后缀） | 方向 | 位宽 | 语义/握手/取消 |
 |---|---|---:|---|
@@ -220,7 +220,7 @@ PDS必须列全部setup/hold WNS/TNS/WHS/THS、资源和宏等价，不能把探
 | fetch_push{j}_predict_provider / predict_alternate | fetch→IB | 3/1 | 0为base，1..K最长表 |
 | fetch_push{j}_predict_index{p} / predict_tag{p} | fetch→IB | W/10 | p=0..K−1，查询时快照 |
 | fetch_push{j}_predict_base_index / predict_fast_index | fetch→IB | 12/log2(GSHARE_ENTRIES) | 后续训练关联 |
-| fetch_push{j}_ras_data / ras_ptr / ras_count | fetch→IB | 32×RAS_DEPTH / log2深度 / log2(深度+1) | 发射后只由控制指令携带快照 |
+| fetch_push{j}_ras_data / ras_ptr / ras_count（2026-11-29 起改为 ras_top/ptr/count，栈顶 32 位，写快照表） | fetch→IB | 32×RAS_DEPTH / log2深度 / log2(深度+1) | 发射后只由控制指令携带快照 |
 | ib_head{j}_valid | IB→decode/issue | 1 | 固定双头，无ready组合回IF |
 | ib_head{j}_各字段 | IB→decode/issue | 同上逐字段 | 词干由fetch_push替换ib_head，读头不弹出 |
 | ib_remove_count | issue→IB | 2 | 当沿实际分配/执行接受的连续老前缀0..I |
@@ -447,7 +447,7 @@ completion 收到 `branch_redirect_valid` 时，若该 tag 之后有存活项，
 
 **I$ 跨行 LRU（I05）。** 双 bank 跨行组命中的两行组号相邻、奇偶不同。I$ 双 bank 的 LRU 按组号奇偶分两块，每块用 `edrv32_ram_cpu2_cache_lru`，地址 `{1'b0, set[8:1]}`，跨行命中同沿各写一块，不串行。总容量不变；单 bank I$ 与 D$ 各一块整 512 组。
 
-**RAS 恢复（I01）。** branch→frontend 随 `branch_redirect_*` 增 `branch_redirect_ras_data`（32×RAS_DEPTH）、`branch_redirect_ras_ptr`（log2深度）、`branch_redirect_ras_count`（log2(深度+1)），即该分支执行前的快照；另增 `branch_redirect_ras_pop`1、`branch_redirect_ras_push`1、`branch_redirect_link`32（分支 PC+4）。frontend 恢复快照后按本条类型先 pop 再 push。commit 重定向（陷阱、MRET、FENCE.I、串行化重取）不恢复 RAS，沿用当前内容：RAS 只是预测状态，不影响架构正确性，commit 不携带 RAS 快照。
+**RAS 恢复（I01；2026-11-29 更新：快照改为只存组入口的栈顶、指针和计数，恢复时只写回栈顶，不重放前缀动作，见 cpu-v2-spec v0.6 的 5.4；以下完整内容的恢复接口已取代，commit 重定向不恢复 RAS 的规定不变）。** branch→frontend 随 `branch_redirect_*` 增 `branch_redirect_ras_data`（32×RAS_DEPTH）、`branch_redirect_ras_ptr`（log2深度）、`branch_redirect_ras_count`（log2(深度+1)），即该分支执行前的快照；另增 `branch_redirect_ras_pop`1、`branch_redirect_ras_push`1、`branch_redirect_link`32（分支 PC+4）。frontend 恢复快照后按本条类型先 pop 再 push。commit 重定向（陷阱、MRET、FENCE.I、串行化重取）不恢复 RAS，沿用当前内容：RAS 只是预测状态，不影响架构正确性，commit 不携带 RAS 快照。
 
 **FP 源端口映射（I04）。** FP 域源固定使用 `source0..R−1`（F：0..2；FD：0..1，第三源补读复用 source0/1），`sourceR..S−1` 只承载整数源。FD 高32位每 bank 的 R+1 份副本对应 source0..R−1 加提交头读。
 
