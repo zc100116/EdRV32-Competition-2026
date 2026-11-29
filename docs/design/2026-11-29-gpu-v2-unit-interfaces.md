@@ -89,7 +89,7 @@ P 按 FRAME_END 的 tile 范围、行优先顺序发出；tile 内容在 P 的 t
 | 信号 | 位宽 | 说明 |
 |---|---|---|
 | gpu_stop | 1 | 寄存电平：ABORT 或 AXI 非 OKAY（规格 6）。G、T 停止接收新的流项、不再发新的总线请求，已发事务照常完成 |
-| geom_quiet / tile_quiet | 1/1 | G、T→P 寄存电平：没有在途总线事务。P 等两者为 1 且自身空闲后回 IDLE |
+| geom_quiet / tile_quiet | 1/1 | G、T→P 寄存电平：没有在途总线事务。P 等两者为 1 且自身空闲后回 IDLE（指执行侧无在途；公开 STATUS 仍按规格第 5 节的列表状态：ERR1/ERR2 后失败列表保持未完成、BUSY=1，ABORT 排空后才放弃列表回公开 IDLE） |
 
 ### 4.5 包到 P 的内部存储器口
 
