@@ -189,6 +189,29 @@ module edrv32_cpu2_alu #(
             reg ex_hold_r;
             wire ex_stall_w = ISSUE_WIDTH == 2 ?
                 ex_block_w[0] || mem_block_w[0] : pipeline_stall_o;
+            // Regional copies drive four bits; W2 operand2 uses two-bit leaves.
+            // Eight equal state copies share each local next-state root.
+            localparam HOLD_COPIES = (FPU_FORMAT == "NONE" ? 2 : 3)*B/4 +
+                (ISSUE_WIDTH == 2 ? B/4 : 0);
+            wire [HOLD_COPIES-1:0] hold_copy_w;
+            genvar hold_part;
+            for (hold_part = 0; hold_part < HOLD_COPIES;
+                hold_part = hold_part+1) begin : g_hold_copy
+                localparam GROUP = (hold_part/8)*8;
+                wire next_hold_w = ex_cancel_w || ex0_fire_o ? 1'b0 :
+                    ex_valid_w && ex_stall_w ? 1'b1 : hold_copy_w[GROUP];
+                if (1) begin : g_positive
+                    (* keep = "true", syn_preserve = 1, syn_keep = 1 *) reg hold_r;
+                    (* keep = "true" *) always @(posedge clk_i or negedge rst_n_i) begin
+                        if (!rst_n_i)
+                            hold_r <= 1'b0;
+                        else
+                            hold_r <= next_hold_w;
+                    end
+                    assign hold_copy_w[hold_part] = hold_r;
+                end
+            end
+
             wire [2:0] ex_ready_w;
             wire [B-1:0] ex_data_w [1:3];
             wire [4:0] mem_select_w [1:2];
@@ -198,15 +221,31 @@ module edrv32_cpu2_alu #(
                 wire [5:0] select_w = execute0_source1_select_i;
                 wire [T-1:0] tag_w = execute0_source1_tag_i;
                 reg [B-1:0] held_data_r;
-                wire [B-1:0] term_w [0:5];
-                assign term_w[0] = {B{select_w[0] || ex_hold_r}} & held_data_r;
-                assign term_w[1] = {B{select_w[1] && !ex_hold_r}} & forward_data_w[1];
-                assign term_w[2] = {B{select_w[2] && !ex_hold_r}} & forward_data_w[2];
-                assign term_w[3] = {B{select_w[3] && !ex_hold_r}} & forward_data_w[3];
-                assign term_w[4] = {B{select_w[4] && !ex_hold_r}} & forward_data_w[4];
-                assign term_w[5] = {B{select_w[5] && !ex_hold_r}} & forward_data_w[5];
-                wire [B-1:0] selected_w = term_w[0] | term_w[1] | term_w[2] |
-                    term_w[3] | term_w[4] | term_w[5];
+                wire [6*B-1:0] term_w;
+                genvar part;
+                for (part = 0; part < B/4; part = part+1) begin : g_select_part
+                    wire hold_w = hold_copy_w[0*B/4+part];
+                    assign term_w[4*part +: 4] =
+                        {4{select_w[0] || hold_w}} & held_data_r[4*part +: 4];
+                    assign term_w[1*B+4*part +: 4] =
+                        {4{select_w[1] && !hold_w}} &
+                        forward_data_w[1][4*part +: 4];
+                    assign term_w[2*B+4*part +: 4] =
+                        {4{select_w[2] && !hold_w}} &
+                        forward_data_w[2][4*part +: 4];
+                    assign term_w[3*B+4*part +: 4] =
+                        {4{select_w[3] && !hold_w}} &
+                        forward_data_w[3][4*part +: 4];
+                    assign term_w[4*B+4*part +: 4] =
+                        {4{select_w[4] && !hold_w}} &
+                        forward_data_w[4][4*part +: 4];
+                    assign term_w[5*B+4*part +: 4] =
+                        {4{select_w[5] && !hold_w}} &
+                        forward_data_w[5][4*part +: 4];
+                end
+                wire [B-1:0] selected_w = term_w[0 +: B] |
+                    term_w[B +: B] | term_w[2*B +: B] | term_w[3*B +: B] |
+                    term_w[4*B +: B] | term_w[5*B +: B];
                 wire selected_ready_w = |(select_w & forward_valid_w);
                 reg held_ready_r;
                 wire async_hit_w = async_forward_valid_i && async_forward_tag_i == tag_w;
@@ -259,18 +298,36 @@ module edrv32_cpu2_alu #(
                 assign ex_ready_w[0] = 1'b1;
             end
             if (1) begin : g_operand2
+                localparam HOLD_BITS = ISSUE_WIDTH == 2 ? 2 : 4;
                 wire [5:0] select_w = execute0_source2_select_i;
                 wire [T-1:0] tag_w = execute0_source2_tag_i;
                 reg [B-1:0] held_data_r;
-                wire [B-1:0] term_w [0:5];
-                assign term_w[0] = {B{select_w[0] || ex_hold_r}} & held_data_r;
-                assign term_w[1] = {B{select_w[1] && !ex_hold_r}} & forward_data_w[1];
-                assign term_w[2] = {B{select_w[2] && !ex_hold_r}} & forward_data_w[2];
-                assign term_w[3] = {B{select_w[3] && !ex_hold_r}} & forward_data_w[3];
-                assign term_w[4] = {B{select_w[4] && !ex_hold_r}} & forward_data_w[4];
-                assign term_w[5] = {B{select_w[5] && !ex_hold_r}} & forward_data_w[5];
-                wire [B-1:0] selected_w = term_w[0] | term_w[1] | term_w[2] |
-                    term_w[3] | term_w[4] | term_w[5];
+                wire [6*B-1:0] term_w;
+                genvar part;
+                for (part = 0; part < B/HOLD_BITS; part = part+1) begin : g_select_part
+                    wire hold_w = hold_copy_w[B/4+part];
+                    assign term_w[HOLD_BITS*part +: HOLD_BITS] =
+                        {HOLD_BITS{select_w[0] || hold_w}} &
+                        held_data_r[HOLD_BITS*part +: HOLD_BITS];
+                    assign term_w[1*B+HOLD_BITS*part +: HOLD_BITS] =
+                        {HOLD_BITS{select_w[1] && !hold_w}} &
+                        forward_data_w[1][HOLD_BITS*part +: HOLD_BITS];
+                    assign term_w[2*B+HOLD_BITS*part +: HOLD_BITS] =
+                        {HOLD_BITS{select_w[2] && !hold_w}} &
+                        forward_data_w[2][HOLD_BITS*part +: HOLD_BITS];
+                    assign term_w[3*B+HOLD_BITS*part +: HOLD_BITS] =
+                        {HOLD_BITS{select_w[3] && !hold_w}} &
+                        forward_data_w[3][HOLD_BITS*part +: HOLD_BITS];
+                    assign term_w[4*B+HOLD_BITS*part +: HOLD_BITS] =
+                        {HOLD_BITS{select_w[4] && !hold_w}} &
+                        forward_data_w[4][HOLD_BITS*part +: HOLD_BITS];
+                    assign term_w[5*B+HOLD_BITS*part +: HOLD_BITS] =
+                        {HOLD_BITS{select_w[5] && !hold_w}} &
+                        forward_data_w[5][HOLD_BITS*part +: HOLD_BITS];
+                end
+                wire [B-1:0] selected_w = term_w[0 +: B] |
+                    term_w[B +: B] | term_w[2*B +: B] | term_w[3*B +: B] |
+                    term_w[4*B +: B] | term_w[5*B +: B];
                 wire selected_ready_w = |(select_w & forward_valid_w);
                 reg held_ready_r;
                 wire async_hit_w = async_forward_valid_i && async_forward_tag_i == tag_w;
@@ -326,15 +383,31 @@ module edrv32_cpu2_alu #(
                 wire [5:0] select_w = execute0_source3_select_i;
                 wire [T-1:0] tag_w = execute0_source3_tag_i;
                 reg [B-1:0] held_data_r;
-                wire [B-1:0] term_w [0:5];
-                assign term_w[0] = {B{select_w[0] || ex_hold_r}} & held_data_r;
-                assign term_w[1] = {B{select_w[1] && !ex_hold_r}} & forward_data_w[1];
-                assign term_w[2] = {B{select_w[2] && !ex_hold_r}} & forward_data_w[2];
-                assign term_w[3] = {B{select_w[3] && !ex_hold_r}} & forward_data_w[3];
-                assign term_w[4] = {B{select_w[4] && !ex_hold_r}} & forward_data_w[4];
-                assign term_w[5] = {B{select_w[5] && !ex_hold_r}} & forward_data_w[5];
-                wire [B-1:0] selected_w = term_w[0] | term_w[1] | term_w[2] |
-                    term_w[3] | term_w[4] | term_w[5];
+                wire [6*B-1:0] term_w;
+                genvar part;
+                for (part = 0; part < B/4; part = part+1) begin : g_select_part
+                    wire hold_w = hold_copy_w[(ISSUE_WIDTH == 2 ? 3 : 2)*B/4+part];
+                    assign term_w[4*part +: 4] =
+                        {4{select_w[0] || hold_w}} & held_data_r[4*part +: 4];
+                    assign term_w[1*B+4*part +: 4] =
+                        {4{select_w[1] && !hold_w}} &
+                        forward_data_w[1][4*part +: 4];
+                    assign term_w[2*B+4*part +: 4] =
+                        {4{select_w[2] && !hold_w}} &
+                        forward_data_w[2][4*part +: 4];
+                    assign term_w[3*B+4*part +: 4] =
+                        {4{select_w[3] && !hold_w}} &
+                        forward_data_w[3][4*part +: 4];
+                    assign term_w[4*B+4*part +: 4] =
+                        {4{select_w[4] && !hold_w}} &
+                        forward_data_w[4][4*part +: 4];
+                    assign term_w[5*B+4*part +: 4] =
+                        {4{select_w[5] && !hold_w}} &
+                        forward_data_w[5][4*part +: 4];
+                end
+                wire [B-1:0] selected_w = term_w[0 +: B] |
+                    term_w[B +: B] | term_w[2*B +: B] | term_w[3*B +: B] |
+                    term_w[4*B +: B] | term_w[5*B +: B];
                 wire selected_ready_w = |(select_w & forward_valid_w);
                 reg held_ready_r;
                 wire async_hit_w = async_forward_valid_i && async_forward_tag_i == tag_w;
@@ -385,7 +458,7 @@ module edrv32_cpu2_alu #(
             wire [31:0] ex_src1_r = ex_src1_full_w[31:0];
             wire [31:0] ex_src2_r = ex_src2_full_w[31:0];
             assign ex0_src3_o = ex_data_w[3];
-            always @(posedge clk_i or negedge rst_n_i) begin
+            (* keep = "true" *) always @(posedge clk_i or negedge rst_n_i) begin
                 if (!rst_n_i)
                     ex_hold_r <= 1'b0;
                 else if (ex_cancel_w || ex0_fire_o)
@@ -487,6 +560,25 @@ module edrv32_cpu2_alu #(
             wire [31:0] late_result_w;
             if (ISSUE_WIDTH == 2) begin : g_late
                 reg hold_r;
+                // One copy drives four bits of each local late operand mux.
+                localparam MEM_HOLD_COPIES = 2*B/4;
+                wire [MEM_HOLD_COPIES-1:0] mem_hold_copy_w;
+                genvar mem_hold_part;
+                for (mem_hold_part = 0; mem_hold_part < MEM_HOLD_COPIES;
+                    mem_hold_part = mem_hold_part+1) begin : g_hold_copy
+                    localparam GROUP = (mem_hold_part/8)*8;
+                    wire next_hold_w = ex0_fire_o || mem_consume_w || mem_cancel_w ?
+                        1'b0 : mem_wait_w ? 1'b1 : mem_hold_copy_w[GROUP];
+                    if (1) begin : g_positive
+                        (* keep = "true", syn_preserve = 1, syn_keep = 1 *) reg copy_r;
+                        (* keep = "true" *) always @(posedge clk_i or negedge rst_n_i) begin
+                            if (!rst_n_i) copy_r <= 1'b0;
+                            else copy_r <= next_hold_w;
+                        end
+                        assign mem_hold_copy_w[mem_hold_part] = copy_r;
+                    end
+                end
+
                 assign mem_hold_r = hold_r;
                 reg [4:0] result_select_r;
                 reg [3:0] shift_select_r;
@@ -531,14 +623,28 @@ module edrv32_cpu2_alu #(
                     reg [4:0] select_r;
                     reg [T-1:0] tag_r;
                     reg held_ready_r;
-                    wire [B-1:0] term_w [0:4];
-                    assign term_w[0] = {B{select_r[0] || mem_hold_r}} & base_r;
-                    assign term_w[1] = {B{select_r[1] && !mem_hold_r}} & forward_data_w[1];
-                    assign term_w[2] = {B{select_r[2] && !mem_hold_r}} & forward_data_w[2];
-                    assign term_w[3] = {B{select_r[3] && !mem_hold_r}} & forward_data_w[3];
-                    assign term_w[4] = {B{select_r[4] && !mem_hold_r}} & forward_data_w[4];
-                    wire [B-1:0] selected_w = term_w[0] | term_w[1] | term_w[2] |
-                        term_w[3] | term_w[4];
+                    wire [5*B-1:0] term_w;
+                    genvar part;
+                    for (part = 0; part < B/4; part = part+1) begin : g_select_part
+                        wire hold_w = mem_hold_copy_w[0*B/4+part];
+                        assign term_w[4*part +: 4] =
+                            {4{select_r[0] || hold_w}} & base_r[4*part +: 4];
+                        assign term_w[1*B+4*part +: 4] =
+                            {4{select_r[1] && !hold_w}} &
+                            forward_data_w[1][4*part +: 4];
+                        assign term_w[2*B+4*part +: 4] =
+                            {4{select_r[2] && !hold_w}} &
+                            forward_data_w[2][4*part +: 4];
+                        assign term_w[3*B+4*part +: 4] =
+                            {4{select_r[3] && !hold_w}} &
+                            forward_data_w[3][4*part +: 4];
+                        assign term_w[4*B+4*part +: 4] =
+                            {4{select_r[4] && !hold_w}} &
+                            forward_data_w[4][4*part +: 4];
+                    end
+                    wire [B-1:0] selected_w = term_w[0 +: B] |
+                        term_w[B +: B] | term_w[2*B +: B] |
+                        term_w[3*B +: B] | term_w[4*B +: B];
                     wire selected_ready_w = (select_r[0] && base_ready_r) ||
                         |(select_r[4:1] & forward_valid_w[4:1]);
                     wire async_hit_w = async_forward_valid_i && async_forward_tag_i == tag_r;
@@ -591,14 +697,28 @@ module edrv32_cpu2_alu #(
                     reg [4:0] select_r;
                     reg [T-1:0] tag_r;
                     reg held_ready_r;
-                    wire [B-1:0] term_w [0:4];
-                    assign term_w[0] = {B{select_r[0] || mem_hold_r}} & base_r;
-                    assign term_w[1] = {B{select_r[1] && !mem_hold_r}} & forward_data_w[1];
-                    assign term_w[2] = {B{select_r[2] && !mem_hold_r}} & forward_data_w[2];
-                    assign term_w[3] = {B{select_r[3] && !mem_hold_r}} & forward_data_w[3];
-                    assign term_w[4] = {B{select_r[4] && !mem_hold_r}} & forward_data_w[4];
-                    wire [B-1:0] selected_w = term_w[0] | term_w[1] | term_w[2] |
-                        term_w[3] | term_w[4];
+                    wire [5*B-1:0] term_w;
+                    genvar part;
+                    for (part = 0; part < B/4; part = part+1) begin : g_select_part
+                        wire hold_w = mem_hold_copy_w[1*B/4+part];
+                        assign term_w[4*part +: 4] =
+                            {4{select_r[0] || hold_w}} & base_r[4*part +: 4];
+                        assign term_w[1*B+4*part +: 4] =
+                            {4{select_r[1] && !hold_w}} &
+                            forward_data_w[1][4*part +: 4];
+                        assign term_w[2*B+4*part +: 4] =
+                            {4{select_r[2] && !hold_w}} &
+                            forward_data_w[2][4*part +: 4];
+                        assign term_w[3*B+4*part +: 4] =
+                            {4{select_r[3] && !hold_w}} &
+                            forward_data_w[3][4*part +: 4];
+                        assign term_w[4*B+4*part +: 4] =
+                            {4{select_r[4] && !hold_w}} &
+                            forward_data_w[4][4*part +: 4];
+                    end
+                    wire [B-1:0] selected_w = term_w[0 +: B] |
+                        term_w[B +: B] | term_w[2*B +: B] |
+                        term_w[3*B +: B] | term_w[4*B +: B];
                     wire selected_ready_w = (select_r[0] && base_ready_r) ||
                         |(select_r[4:1] & forward_valid_w[4:1]);
                     wire async_hit_w = async_forward_valid_i && async_forward_tag_i == tag_r;
@@ -645,7 +765,7 @@ module edrv32_cpu2_alu #(
                         end
                     end
                 end
-                always @(posedge clk_i or negedge rst_n_i) begin
+                (* keep = "true" *) always @(posedge clk_i or negedge rst_n_i) begin
                     if (!rst_n_i)
                         hold_r <= 1'b0;
                     else if (ex0_fire_o || mem_consume_w || mem_cancel_w)
@@ -796,6 +916,28 @@ module edrv32_cpu2_alu #(
             reg ex_hold_r;
             wire ex_stall_w = ISSUE_WIDTH == 2 ?
                 ex_block_w[1] || mem_block_w[1] : pipeline_stall_o;
+            // Regional copies drive four bits; W2 operand2 uses two-bit leaves.
+            // Eight equal state copies share each local next-state root.
+            localparam HOLD_COPIES = 2*B/4 + (ISSUE_WIDTH == 2 ? B/4 : 0);
+            wire [HOLD_COPIES-1:0] hold_copy_w;
+            genvar hold_part;
+            for (hold_part = 0; hold_part < HOLD_COPIES;
+                hold_part = hold_part+1) begin : g_hold_copy
+                localparam GROUP = (hold_part/8)*8;
+                wire next_hold_w = ex_cancel_w || ex1_fire_o ? 1'b0 :
+                    ex_valid_w && ex_stall_w ? 1'b1 : hold_copy_w[GROUP];
+                if (1) begin : g_positive
+                    (* keep = "true", syn_preserve = 1, syn_keep = 1 *) reg hold_r;
+                    (* keep = "true" *) always @(posedge clk_i or negedge rst_n_i) begin
+                        if (!rst_n_i)
+                            hold_r <= 1'b0;
+                        else
+                            hold_r <= next_hold_w;
+                    end
+                    assign hold_copy_w[hold_part] = hold_r;
+                end
+            end
+
             wire [2:0] ex_ready_w;
             wire [B-1:0] ex_data_w [1:3];
             wire [4:0] mem_select_w [1:2];
@@ -805,15 +947,31 @@ module edrv32_cpu2_alu #(
                 wire [5:0] select_w = execute1_source1_select_i;
                 wire [T-1:0] tag_w = execute1_source1_tag_i;
                 reg [B-1:0] held_data_r;
-                wire [B-1:0] term_w [0:5];
-                assign term_w[0] = {B{select_w[0] || ex_hold_r}} & held_data_r;
-                assign term_w[1] = {B{select_w[1] && !ex_hold_r}} & forward_data_w[1];
-                assign term_w[2] = {B{select_w[2] && !ex_hold_r}} & forward_data_w[2];
-                assign term_w[3] = {B{select_w[3] && !ex_hold_r}} & forward_data_w[3];
-                assign term_w[4] = {B{select_w[4] && !ex_hold_r}} & forward_data_w[4];
-                assign term_w[5] = {B{select_w[5] && !ex_hold_r}} & forward_data_w[5];
-                wire [B-1:0] selected_w = term_w[0] | term_w[1] | term_w[2] |
-                    term_w[3] | term_w[4] | term_w[5];
+                wire [6*B-1:0] term_w;
+                genvar part;
+                for (part = 0; part < B/4; part = part+1) begin : g_select_part
+                    wire hold_w = hold_copy_w[0*B/4+part];
+                    assign term_w[4*part +: 4] =
+                        {4{select_w[0] || hold_w}} & held_data_r[4*part +: 4];
+                    assign term_w[1*B+4*part +: 4] =
+                        {4{select_w[1] && !hold_w}} &
+                        forward_data_w[1][4*part +: 4];
+                    assign term_w[2*B+4*part +: 4] =
+                        {4{select_w[2] && !hold_w}} &
+                        forward_data_w[2][4*part +: 4];
+                    assign term_w[3*B+4*part +: 4] =
+                        {4{select_w[3] && !hold_w}} &
+                        forward_data_w[3][4*part +: 4];
+                    assign term_w[4*B+4*part +: 4] =
+                        {4{select_w[4] && !hold_w}} &
+                        forward_data_w[4][4*part +: 4];
+                    assign term_w[5*B+4*part +: 4] =
+                        {4{select_w[5] && !hold_w}} &
+                        forward_data_w[5][4*part +: 4];
+                end
+                wire [B-1:0] selected_w = term_w[0 +: B] |
+                    term_w[B +: B] | term_w[2*B +: B] | term_w[3*B +: B] |
+                    term_w[4*B +: B] | term_w[5*B +: B];
                 wire selected_ready_w = |(select_w & forward_valid_w);
                 reg held_ready_r;
                 wire async_hit_w = async_forward_valid_i && async_forward_tag_i == tag_w;
@@ -866,18 +1024,36 @@ module edrv32_cpu2_alu #(
                 assign ex_ready_w[0] = 1'b1;
             end
             if (1) begin : g_operand2
+                localparam HOLD_BITS = ISSUE_WIDTH == 2 ? 2 : 4;
                 wire [5:0] select_w = execute1_source2_select_i;
                 wire [T-1:0] tag_w = execute1_source2_tag_i;
                 reg [B-1:0] held_data_r;
-                wire [B-1:0] term_w [0:5];
-                assign term_w[0] = {B{select_w[0] || ex_hold_r}} & held_data_r;
-                assign term_w[1] = {B{select_w[1] && !ex_hold_r}} & forward_data_w[1];
-                assign term_w[2] = {B{select_w[2] && !ex_hold_r}} & forward_data_w[2];
-                assign term_w[3] = {B{select_w[3] && !ex_hold_r}} & forward_data_w[3];
-                assign term_w[4] = {B{select_w[4] && !ex_hold_r}} & forward_data_w[4];
-                assign term_w[5] = {B{select_w[5] && !ex_hold_r}} & forward_data_w[5];
-                wire [B-1:0] selected_w = term_w[0] | term_w[1] | term_w[2] |
-                    term_w[3] | term_w[4] | term_w[5];
+                wire [6*B-1:0] term_w;
+                genvar part;
+                for (part = 0; part < B/HOLD_BITS; part = part+1) begin : g_select_part
+                    wire hold_w = hold_copy_w[B/4+part];
+                    assign term_w[HOLD_BITS*part +: HOLD_BITS] =
+                        {HOLD_BITS{select_w[0] || hold_w}} &
+                        held_data_r[HOLD_BITS*part +: HOLD_BITS];
+                    assign term_w[1*B+HOLD_BITS*part +: HOLD_BITS] =
+                        {HOLD_BITS{select_w[1] && !hold_w}} &
+                        forward_data_w[1][HOLD_BITS*part +: HOLD_BITS];
+                    assign term_w[2*B+HOLD_BITS*part +: HOLD_BITS] =
+                        {HOLD_BITS{select_w[2] && !hold_w}} &
+                        forward_data_w[2][HOLD_BITS*part +: HOLD_BITS];
+                    assign term_w[3*B+HOLD_BITS*part +: HOLD_BITS] =
+                        {HOLD_BITS{select_w[3] && !hold_w}} &
+                        forward_data_w[3][HOLD_BITS*part +: HOLD_BITS];
+                    assign term_w[4*B+HOLD_BITS*part +: HOLD_BITS] =
+                        {HOLD_BITS{select_w[4] && !hold_w}} &
+                        forward_data_w[4][HOLD_BITS*part +: HOLD_BITS];
+                    assign term_w[5*B+HOLD_BITS*part +: HOLD_BITS] =
+                        {HOLD_BITS{select_w[5] && !hold_w}} &
+                        forward_data_w[5][HOLD_BITS*part +: HOLD_BITS];
+                end
+                wire [B-1:0] selected_w = term_w[0 +: B] |
+                    term_w[B +: B] | term_w[2*B +: B] | term_w[3*B +: B] |
+                    term_w[4*B +: B] | term_w[5*B +: B];
                 wire selected_ready_w = |(select_w & forward_valid_w);
                 reg held_ready_r;
                 wire async_hit_w = async_forward_valid_i && async_forward_tag_i == tag_w;
@@ -940,7 +1116,7 @@ module edrv32_cpu2_alu #(
             assign ex1_src2_o = ex_src2_full_w;
             wire [31:0] ex_src1_r = ex_src1_full_w[31:0];
             wire [31:0] ex_src2_r = ex_src2_full_w[31:0];
-            always @(posedge clk_i or negedge rst_n_i) begin
+            (* keep = "true" *) always @(posedge clk_i or negedge rst_n_i) begin
                 if (!rst_n_i)
                     ex_hold_r <= 1'b0;
                 else if (ex_cancel_w || ex1_fire_o)
@@ -1040,6 +1216,25 @@ module edrv32_cpu2_alu #(
             wire [31:0] late_result_w;
             if (ISSUE_WIDTH == 2) begin : g_late
                 reg hold_r;
+                // One copy drives four bits of each local late operand mux.
+                localparam MEM_HOLD_COPIES = 2*B/4;
+                wire [MEM_HOLD_COPIES-1:0] mem_hold_copy_w;
+                genvar mem_hold_part;
+                for (mem_hold_part = 0; mem_hold_part < MEM_HOLD_COPIES;
+                    mem_hold_part = mem_hold_part+1) begin : g_hold_copy
+                    localparam GROUP = (mem_hold_part/8)*8;
+                    wire next_hold_w = ex1_fire_o || mem_consume_w || mem_cancel_w ?
+                        1'b0 : mem_wait_w ? 1'b1 : mem_hold_copy_w[GROUP];
+                    if (1) begin : g_positive
+                        (* keep = "true", syn_preserve = 1, syn_keep = 1 *) reg copy_r;
+                        (* keep = "true" *) always @(posedge clk_i or negedge rst_n_i) begin
+                            if (!rst_n_i) copy_r <= 1'b0;
+                            else copy_r <= next_hold_w;
+                        end
+                        assign mem_hold_copy_w[mem_hold_part] = copy_r;
+                    end
+                end
+
                 assign mem_hold_r = hold_r;
                 reg [4:0] result_select_r;
                 reg [3:0] shift_select_r;
@@ -1084,14 +1279,28 @@ module edrv32_cpu2_alu #(
                     reg [4:0] select_r;
                     reg [T-1:0] tag_r;
                     reg held_ready_r;
-                    wire [B-1:0] term_w [0:4];
-                    assign term_w[0] = {B{select_r[0] || mem_hold_r}} & base_r;
-                    assign term_w[1] = {B{select_r[1] && !mem_hold_r}} & forward_data_w[1];
-                    assign term_w[2] = {B{select_r[2] && !mem_hold_r}} & forward_data_w[2];
-                    assign term_w[3] = {B{select_r[3] && !mem_hold_r}} & forward_data_w[3];
-                    assign term_w[4] = {B{select_r[4] && !mem_hold_r}} & forward_data_w[4];
-                    wire [B-1:0] selected_w = term_w[0] | term_w[1] | term_w[2] |
-                        term_w[3] | term_w[4];
+                    wire [5*B-1:0] term_w;
+                    genvar part;
+                    for (part = 0; part < B/4; part = part+1) begin : g_select_part
+                        wire hold_w = mem_hold_copy_w[0*B/4+part];
+                        assign term_w[4*part +: 4] =
+                            {4{select_r[0] || hold_w}} & base_r[4*part +: 4];
+                        assign term_w[1*B+4*part +: 4] =
+                            {4{select_r[1] && !hold_w}} &
+                            forward_data_w[1][4*part +: 4];
+                        assign term_w[2*B+4*part +: 4] =
+                            {4{select_r[2] && !hold_w}} &
+                            forward_data_w[2][4*part +: 4];
+                        assign term_w[3*B+4*part +: 4] =
+                            {4{select_r[3] && !hold_w}} &
+                            forward_data_w[3][4*part +: 4];
+                        assign term_w[4*B+4*part +: 4] =
+                            {4{select_r[4] && !hold_w}} &
+                            forward_data_w[4][4*part +: 4];
+                    end
+                    wire [B-1:0] selected_w = term_w[0 +: B] |
+                        term_w[B +: B] | term_w[2*B +: B] |
+                        term_w[3*B +: B] | term_w[4*B +: B];
                     wire selected_ready_w = (select_r[0] && base_ready_r) ||
                         |(select_r[4:1] & forward_valid_w[4:1]);
                     wire async_hit_w = async_forward_valid_i && async_forward_tag_i == tag_r;
@@ -1144,14 +1353,28 @@ module edrv32_cpu2_alu #(
                     reg [4:0] select_r;
                     reg [T-1:0] tag_r;
                     reg held_ready_r;
-                    wire [B-1:0] term_w [0:4];
-                    assign term_w[0] = {B{select_r[0] || mem_hold_r}} & base_r;
-                    assign term_w[1] = {B{select_r[1] && !mem_hold_r}} & forward_data_w[1];
-                    assign term_w[2] = {B{select_r[2] && !mem_hold_r}} & forward_data_w[2];
-                    assign term_w[3] = {B{select_r[3] && !mem_hold_r}} & forward_data_w[3];
-                    assign term_w[4] = {B{select_r[4] && !mem_hold_r}} & forward_data_w[4];
-                    wire [B-1:0] selected_w = term_w[0] | term_w[1] | term_w[2] |
-                        term_w[3] | term_w[4];
+                    wire [5*B-1:0] term_w;
+                    genvar part;
+                    for (part = 0; part < B/4; part = part+1) begin : g_select_part
+                        wire hold_w = mem_hold_copy_w[1*B/4+part];
+                        assign term_w[4*part +: 4] =
+                            {4{select_r[0] || hold_w}} & base_r[4*part +: 4];
+                        assign term_w[1*B+4*part +: 4] =
+                            {4{select_r[1] && !hold_w}} &
+                            forward_data_w[1][4*part +: 4];
+                        assign term_w[2*B+4*part +: 4] =
+                            {4{select_r[2] && !hold_w}} &
+                            forward_data_w[2][4*part +: 4];
+                        assign term_w[3*B+4*part +: 4] =
+                            {4{select_r[3] && !hold_w}} &
+                            forward_data_w[3][4*part +: 4];
+                        assign term_w[4*B+4*part +: 4] =
+                            {4{select_r[4] && !hold_w}} &
+                            forward_data_w[4][4*part +: 4];
+                    end
+                    wire [B-1:0] selected_w = term_w[0 +: B] |
+                        term_w[B +: B] | term_w[2*B +: B] |
+                        term_w[3*B +: B] | term_w[4*B +: B];
                     wire selected_ready_w = (select_r[0] && base_ready_r) ||
                         |(select_r[4:1] & forward_valid_w[4:1]);
                     wire async_hit_w = async_forward_valid_i && async_forward_tag_i == tag_r;
@@ -1198,7 +1421,7 @@ module edrv32_cpu2_alu #(
                         end
                     end
                 end
-                always @(posedge clk_i or negedge rst_n_i) begin
+                (* keep = "true" *) always @(posedge clk_i or negedge rst_n_i) begin
                     if (!rst_n_i)
                         hold_r <= 1'b0;
                     else if (ex1_fire_o || mem_consume_w || mem_cancel_w)
