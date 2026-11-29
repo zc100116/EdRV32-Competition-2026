@@ -1,0 +1,409 @@
+FIRST 200
+2026-11-30T03:13:44+08:00 License checkout: fabric_shell from G:\Program\pango\PDS_2022.2-SP6.1\new_pds_00e04cf107df.lic
+2026-11-30T03:13:44+08:00 Compiling architecture definition.
+2026-11-30T03:13:51+08:00 E: Flow-0048: The format of file {G:/orca/EdRV32-FPGA/gpu2_cmdpix/ipcore/ip_ram_gpu2_queue/ip_ram_gpu2_queue.idf} is not supported.
+2026-11-30T03:13:51+08:00 E: 
+2026-11-30T03:13:51+08:00 E: Flow-0163: Failed to parse file "G:/orca/EdRV32-FPGA/gpu2_cmdpix/run_cmdpix.tcl" at line 4. Check if the command options or arguments are valid.
+2026-11-30T03:13:51+08:00 Analyzing project file 'G:/orca/EdRV32-FPGA/gpu2_cmdpix/gpu2_cmdpix.pds'.
+2026-11-30T03:13:51+08:00 EDRV32_STAGE BEGIN project
+2026-11-30T03:13:51+08:00 Executing : set_arch -family Logos2 -device PG2L200H -speedgrade -6 -package FBB676
+2026-11-30T03:13:51+08:00 Executing : set_arch -family Logos2 -device PG2L200H -speedgrade -6 -package FBB676 successfully.
+2026-11-30T03:13:51+08:00 EDRV32_STAGE END project
+2026-11-30T03:13:51+08:00 EDRV32_STAGE BEGIN ip_generate
+2026-11-30T03:13:51+08:00 EDRV32_STAGE BEGIN ip:ip_ram_gpu2_queue
+2026-11-30T03:13:57+08:00 IP Generator (Version 2022.2-SP6.1 build 138931)
+2026-11-30T03:13:57+08:00 Check out license ...
+2026-11-30T03:13:57+08:00 License checkout: fabric_ipc from G:\Program\pango\PDS_2022.2-SP6.1\new_pds_00e04cf107df.lic
+2026-11-30T03:13:57+08:00 Compiling architecture definition.
+2026-11-30T03:13:57+08:00 Compiling verification operator library.
+2026-11-30T03:13:57+08:00 Start generating at 2026-11-30 03:13
+2026-11-30T03:13:57+08:00 Instance: ip_ram_gpu2_queue (G:\orca\EdRV32-FPGA\gpu2_cmdpix\ipcore\ip_ram_gpu2_queue\ip_ram_gpu2_queue.idf)
+2026-11-30T03:13:57+08:00 IP: Pango Distributed Simple Dual Port RAM (1.3)
+2026-11-30T03:13:57+08:00 Part: Logos2-PG2L200H-FBB676--6
+2026-11-30T03:13:57+08:00 Create directory 'rtl' ...
+2026-11-30T03:13:57+08:00 Copy 'rtl\ipm_distributed_sdpram_v1_3.v.xml' to 'rtl' ...
+2026-11-30T03:13:57+08:00 Compile file 'rtl\ipm_distributed_sdpram_v1_3.v.xml' to 'rtl\ipm_distributed_sdpram_v1_3_ip_ram_gpu2_queue.v' ...
+2026-11-30T03:13:57+08:00 Copy 'ipm_distributed_sdpram_wrapper_v1_3.v.xml' ...
+2026-11-30T03:13:57+08:00 Copy 'ipm_distributed_sdpram_wrapper_v1_2_tb.v.xml' ...
+2026-11-30T03:13:57+08:00 Copy 'init_param_bin_exmp.dat' ...
+2026-11-30T03:13:57+08:00 Copy 'init_param_hex_exmp.dat' ...
+2026-11-30T03:13:57+08:00 Compile file 'ipm_distributed_sdpram_wrapper_v1_3.v.xml' to 'ip_ram_gpu2_queue.v' ...
+2026-11-30T03:13:57+08:00 Found top module 'ip_ram_gpu2_queue' in file 'ip_ram_gpu2_queue.v'.
+2026-11-30T03:13:57+08:00 Compile file 'ipm_distributed_sdpram_wrapper_v1_2_tb.v.xml' to 'ip_ram_gpu2_queue_tb.v' ...
+2026-11-30T03:13:57+08:00 Create template file 'ip_ram_gpu2_queue_tmpl.v' ...
+2026-11-30T03:13:57+08:00 Create template file 'ip_ram_gpu2_queue_tmpl.vhdl' ...
+2026-11-30T03:13:57+08:00 There are 2 source files to synthesize.
+2026-11-30T03:13:57+08:00 Synthesize ...
+2026-11-30T03:13:57+08:00 Invoke 'pds_shell.exe'
+2026-11-30T03:13:57+08:00 Action 'synthesize': finished normally
+2026-11-30T03:13:57+08:00 Done: 0 error(s), 0 warning(s)
+2026-11-30T03:13:57+08:00 Executing : add_design G:/orca/EdRV32-FPGA/gpu2_cmdpix/ipcore/ip_ram_gpu2_queue/ip_ram_gpu2_queue.idf
+2026-11-30T03:13:57+08:00 Executing : add_design G:/orca/EdRV32-FPGA/gpu2_cmdpix/ipcore/ip_ram_gpu2_queue/ip_ram_gpu2_queue.idf successfully.
+2026-11-30T03:13:57+08:00 EDRV32_STAGE END ip:ip_ram_gpu2_queue
+2026-11-30T03:13:57+08:00 EDRV32_STAGE BEGIN ip:ip_ram_gpu2_tile18
+2026-11-30T03:14:03+08:00 IP Generator (Version 2022.2-SP6.1 build 138931)
+2026-11-30T03:14:03+08:00 Check out license ...
+2026-11-30T03:14:03+08:00 License checkout: fabric_ipc from G:\Program\pango\PDS_2022.2-SP6.1\new_pds_00e04cf107df.lic
+2026-11-30T03:14:03+08:00 Compiling architecture definition.
+2026-11-30T03:14:03+08:00 Compiling verification operator library.
+2026-11-30T03:14:03+08:00 Start generating at 2026-11-30 03:13
+2026-11-30T03:14:03+08:00 Instance: ip_ram_gpu2_tile18 (G:\orca\EdRV32-FPGA\gpu2_cmdpix\ipcore\ip_ram_gpu2_tile18\ip_ram_gpu2_tile18.idf)
+2026-11-30T03:14:03+08:00 IP: Pango DRM Based Simple Dual Port RAM (1.10)
+2026-11-30T03:14:03+08:00 Part: Logos2-PG2L200H-FBB676--6
+2026-11-30T03:14:03+08:00 Create directory 'rtl' ...
+2026-11-30T03:14:03+08:00 Copy 'rtl\ipm2l_sdpram_v1_10.v.xml' to 'rtl' ...
+2026-11-30T03:14:03+08:00 Compile file 'rtl\ipm2l_sdpram_v1_10.v.xml' to 'rtl\ipm2l_sdpram_v1_10_ip_ram_gpu2_tile18.v' ...
+2026-11-30T03:14:03+08:00 Copy 'ipm2l_sdpram_wrapper_v1_10.v.xml' ...
+2026-11-30T03:14:03+08:00 Compile file 'ipm2l_sdpram_wrapper_v1_10.v.xml' to 'ip_ram_gpu2_tile18.v' ...
+2026-11-30T03:14:03+08:00 Found top module 'ip_ram_gpu2_tile18' in file 'ip_ram_gpu2_tile18.v'.
+2026-11-30T03:14:03+08:00 Copy 'ipm2l_sdpram_wrapper_v1_0_tb.v.xml' ...
+2026-11-30T03:14:03+08:00 Compile file 'ipm2l_sdpram_wrapper_v1_0_tb.v.xml' to 'ip_ram_gpu2_tile18_tb.v' ...
+2026-11-30T03:14:03+08:00 Copy 'init_param_bin_exmp.dat' ...
+2026-11-30T03:14:03+08:00 Copy 'init_param_hex_exmp.dat' ...
+2026-11-30T03:14:03+08:00 Run file 'createParam.tcl' ...
+2026-11-30T03:14:03+08:00 Run file 'creatResetValue.tcl' ...
+2026-11-30T03:14:03+08:00 Create template file 'ip_ram_gpu2_tile18_tmpl.v' ...
+2026-11-30T03:14:03+08:00 Create template file 'ip_ram_gpu2_tile18_tmpl.vhdl' ...
+2026-11-30T03:14:03+08:00 There are 2 source files to synthesize.
+2026-11-30T03:14:03+08:00 Synthesize ...
+2026-11-30T03:14:03+08:00 Invoke 'pds_shell.exe'
+2026-11-30T03:14:03+08:00 Action 'synthesize': finished normally
+2026-11-30T03:14:03+08:00 Done: 0 error(s), 0 warning(s)
+2026-11-30T03:14:03+08:00 Executing : add_design G:/orca/EdRV32-FPGA/gpu2_cmdpix/ipcore/ip_ram_gpu2_tile18/ip_ram_gpu2_tile18.idf
+2026-11-30T03:14:03+08:00 Executing : add_design G:/orca/EdRV32-FPGA/gpu2_cmdpix/ipcore/ip_ram_gpu2_tile18/ip_ram_gpu2_tile18.idf successfully.
+2026-11-30T03:14:03+08:00 EDRV32_STAGE END ip:ip_ram_gpu2_tile18
+2026-11-30T03:14:03+08:00 EDRV32_STAGE BEGIN ip:ip_lutram_gpu2_pixel32
+2026-11-30T03:14:09+08:00 IP Generator (Version 2022.2-SP6.1 build 138931)
+2026-11-30T03:14:09+08:00 Check out license ...
+2026-11-30T03:14:09+08:00 License checkout: fabric_ipc from G:\Program\pango\PDS_2022.2-SP6.1\new_pds_00e04cf107df.lic
+2026-11-30T03:14:09+08:00 Compiling architecture definition.
+2026-11-30T03:14:09+08:00 Compiling verification operator library.
+2026-11-30T03:14:09+08:00 Start generating at 2026-11-30 03:14
+2026-11-30T03:14:09+08:00 Instance: ip_lutram_gpu2_pixel32 (G:\orca\EdRV32-FPGA\gpu2_cmdpix\ipcore\ip_lutram_gpu2_pixel32\ip_lutram_gpu2_pixel32.idf)
+2026-11-30T03:14:09+08:00 IP: Pango Distributed Simple Dual Port RAM (1.3)
+2026-11-30T03:14:09+08:00 Part: Logos2-PG2L200H-FBB676--6
+2026-11-30T03:14:09+08:00 Create directory 'rtl' ...
+2026-11-30T03:14:09+08:00 Copy 'rtl\ipm_distributed_sdpram_v1_3.v.xml' to 'rtl' ...
+2026-11-30T03:14:09+08:00 Compile file 'rtl\ipm_distributed_sdpram_v1_3.v.xml' to 'rtl\ipm_distributed_sdpram_v1_3_ip_lutram_gpu2_pixel32.v' ...
+2026-11-30T03:14:09+08:00 Copy 'ipm_distributed_sdpram_wrapper_v1_3.v.xml' ...
+2026-11-30T03:14:09+08:00 Copy 'ipm_distributed_sdpram_wrapper_v1_2_tb.v.xml' ...
+2026-11-30T03:14:09+08:00 Copy 'init_param_bin_exmp.dat' ...
+2026-11-30T03:14:09+08:00 Copy 'init_param_hex_exmp.dat' ...
+2026-11-30T03:14:09+08:00 Compile file 'ipm_distributed_sdpram_wrapper_v1_3.v.xml' to 'ip_lutram_gpu2_pixel32.v' ...
+2026-11-30T03:14:09+08:00 Found top module 'ip_lutram_gpu2_pixel32' in file 'ip_lutram_gpu2_pixel32.v'.
+2026-11-30T03:14:09+08:00 Compile file 'ipm_distributed_sdpram_wrapper_v1_2_tb.v.xml' to 'ip_lutram_gpu2_pixel32_tb.v' ...
+2026-11-30T03:14:09+08:00 Create template file 'ip_lutram_gpu2_pixel32_tmpl.v' ...
+2026-11-30T03:14:09+08:00 Create template file 'ip_lutram_gpu2_pixel32_tmpl.vhdl' ...
+2026-11-30T03:14:09+08:00 There are 2 source files to synthesize.
+2026-11-30T03:14:09+08:00 Synthesize ...
+2026-11-30T03:14:09+08:00 Invoke 'pds_shell.exe'
+2026-11-30T03:14:09+08:00 Action 'synthesize': finished normally
+2026-11-30T03:14:09+08:00 Done: 0 error(s), 0 warning(s)
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-FPGA/gpu2_cmdpix/ipcore/ip_lutram_gpu2_pixel32/ip_lutram_gpu2_pixel32.idf
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-FPGA/gpu2_cmdpix/ipcore/ip_lutram_gpu2_pixel32/ip_lutram_gpu2_pixel32.idf successfully.
+2026-11-30T03:14:09+08:00 EDRV32_STAGE END ip:ip_lutram_gpu2_pixel32
+2026-11-30T03:14:09+08:00 EDRV32_STAGE END ip_generate
+2026-11-30T03:14:09+08:00 EDRV32_STAGE BEGIN compile
+2026-11-30T03:14:09+08:00 edrv32: repo G:/orca/EdRV32-Competition-2026
+2026-11-30T03:14:09+08:00 edrv32: include G:/orca/EdRV32-Competition-2026/rtl/include
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/common/edrv32_reset_copy.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/common/edrv32_reset_copy.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/tech/edrv32_apm_gpu2_setup_head.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/tech/edrv32_apm_gpu2_setup_head.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/tech/edrv32_ram_gpu2_queue.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/tech/edrv32_ram_gpu2_queue.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/tech/edrv32_ram_gpu2_tile18.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/tech/edrv32_ram_gpu2_tile18.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/tech/edrv32_ram_gpu2_pixel32.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/tech/edrv32_ram_gpu2_pixel32.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_compare.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_compare.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_stencil.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_stencil.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_logic.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_logic.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_tests.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_tests.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_env_config.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_env_config.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_env_pick.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_env_pick.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_env_args.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_env_args.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_env_math.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_env_math.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_env.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_env.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_fog.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_fog.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_blend.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_blend.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_buffer.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_buffer.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_rmw.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_rmw.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_color.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_color.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_path.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_path.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_address.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_address.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_row.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_row.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_dma.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_dma.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_stream.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_stream.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_backend.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_pix_backend.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_cmd_regs.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_cmd_regs.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_cmd_control.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_cmd_control.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_bus_arb.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_bus_arb.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_cmdpix.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/rtl/gpu2/edrv32_gpu2_cmdpix.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/fpga/rtl/edrv32_fpga_probe_gpu2_cmdpix_top.v
+2026-11-30T03:14:09+08:00 Executing : add_design G:/orca/EdRV32-Competition-2026/fpga/rtl/edrv32_fpga_probe_gpu2_cmdpix_top.v successfully.
+2026-11-30T03:14:09+08:00 Executing : add_constraint G:/orca/EdRV32-Competition-2026/fpga/constraints/edrv32_fpga_probe_gpu2_cmdpix_top.fdc
+2026-11-30T03:14:09+08:00 Executing : add_constraint G:/orca/EdRV32-Competition-2026/fpga/constraints/edrv32_fpga_probe_gpu2_cmdpix_top.fdc successfully.
+2026-11-30T03:14:09+08:00 
+2026-11-30T03:14:09+08:00 
+2026-11-30T03:14:09+08:00 Executing : compile -top_module edrv32_fpga_probe_gpu2_cmdpix_top -include_path G:/orca/EdRV32-Competition-2026/rtl/include -compiler_directives FPGA_MODE
+2026-11-30T03:14:09+08:00 
+2026-11-30T03:14:09+08:00 
+2026-11-30T03:14:09+08:00 Process "Compile" started.
+2026-11-30T03:14:09+08:00 Current time: Mon Nov 30 03:14:09 2026
+2026-11-30T03:14:09+08:00 Compiling architecture definition.
+2026-11-30T03:14:09+08:00 Analyzing project file 'G:/orca/EdRV32-FPGA/gpu2_cmdpix/gpu2_cmdpix.pds'.
+2026-11-30T03:14:09+08:00 License checkout: fabric_ads from G:\Program\pango\PDS_2022.2-SP6.1\new_pds_00e04cf107df.lic
+2026-11-30T03:14:09+08:00 Compiling verification operator library.
+2026-11-30T03:14:10+08:00 Loading technology operator library.
+2026-11-30T03:14:10+08:00 Compiling technology operator library.
+2026-11-30T03:14:10+08:00 Compiling technology operator (valence) library.
+2026-11-30T03:14:10+08:00 I: Enable Verilog2k features and keywords
+2026-11-30T03:14:10+08:00 Start rtl-analyze.
+2026-11-30T03:14:11+08:00 Executing : .rtl_analyze -work work -include_path {{G:/orca/EdRV32-Competition-2026/rtl/include} {G:/orca/EdRV32-FPGA/gpu2_cmdpix}} G:/orca/EdRV32-Competition-2026/rtl/common/edrv32_reset_copy.v
+2026-11-30T03:14:11+08:00 I: Verilog-0001: Analyzing file G:/orca/EdRV32-Competition-2026/rtl/common/edrv32_reset_copy.v
+2026-11-30T03:14:11+08:00 I: Verilog-0002: [G:/orca/EdRV32-Competition-2026/rtl/common/edrv32_reset_copy.v(line number: 6)] Analyzing module edrv32_reset_copy (library work)
+2026-11-30T03:14:11+08:00 I: [G:/orca/EdRV32-Competition-2026/rtl/common/edrv32_reset_copy.v(line number: 12)] Convert attribute name from syn_preserve to PAP_PRESERVE
+2026-11-30T03:14:11+08:00 Parsing done.
+2026-11-30T03:14:11+08:00 Executing : .rtl_analyze -work work -include_path {{G:/orca/EdRV32-Competition-2026/rtl/include} {G:/orca/EdRV32-FPGA/gpu2_cmdpix}} G:/orca/EdRV32-Competition-2026/rtl/common/edrv32_reset_copy.v successfully.
+2026-11-30T03:14:11+08:00 Executing : .rtl_analyze -work work -include_path {{G:/orca/EdRV32-Competition-2026/rtl/include} {G:/orca/EdRV32-FPGA/gpu2_cmdpix}} G:/orca/EdRV32-Competition-2026/rtl/tech/edrv32_apm_gpu2_setup_head.v
+2026-11-30T03:14:11+08:00 I: Verilog-0001: Analyzing file G:/orca/EdRV32-Competition-2026/rtl/tech/edrv32_apm_gpu2_setup_head.v
+2026-11-30T03:14:11+08:00 I: Found Verilog include file G:/orca/EdRV32-Competition-2026/rtl/include/edrv32_build_mode.vh
+2026-11-30T03:14:11+08:00 I: Verilog-0002: [G:/orca/EdRV32-Competition-2026/rtl/tech/edrv32_apm_gpu2_setup_head.v(line number: 6)] Analyzing module edrv32_apm_gpu2_setup_head (library work)
+2026-11-30T03:14:11+08:00 Parsing done.
+2026-11-30T03:14:11+08:00 Executing : .rtl_analyze -work work -include_path {{G:/orca/EdRV32-Competition-2026/rtl/include} {G:/orca/EdRV32-FPGA/gpu2_cmdpix}} G:/orca/EdRV32-Competition-2026/rtl/tech/edrv32_apm_gpu2_setup_head.v successfully.
+2026-11-30T03:14:11+08:00 Executing : .rtl_analyze -work work -include_path {{G:/orca/EdRV32-Competition-2026/rtl/include} {G:/orca/EdRV32-FPGA/gpu2_cmdpix}} G:/orca/EdRV32-Competition-2026/rtl/tech/edrv32_ram_gpu2_queue.v
+2026-11-30T03:14:11+08:00 I: Verilog-0001: Analyzing file G:/orca/EdRV32-Competition-2026/rtl/tech/edrv32_ram_gpu2_queue.v
+2026-11-30T03:14:11+08:00 I: Found Verilog include file G:/orca/EdRV32-Competition-2026/rtl/include/edrv32_build_mode.vh
+LAST 200
+2026-11-30T03:16:32+08:00 Total loads for routing: 66989.
+2026-11-30T03:16:32+08:00 Direct connect net size: 817
+2026-11-30T03:16:32+08:00 Build all design net take 728 msec.
+2026-11-30T03:16:32+08:00 Processing design graph takes 6.76 sec.
+2026-11-30T03:16:32+08:00 Delay table total memory: 72.73952103 MB
+2026-11-30T03:16:32+08:00 Route graph total memory: 324.79245853 MB
+2026-11-30T03:16:32+08:00 Route design total memory: 25.55047607 MB
+2026-11-30T03:16:32+08:00 Global routing takes 0.00 sec.
+2026-11-30T03:16:32+08:00 Total 16547 subnets.
+2026-11-30T03:16:32+08:00 Unrouted clock nets at iteration 0 (0.046 sec): 0
+2026-11-30T03:16:32+08:00 Total route nets size: 16545
+2026-11-30T03:16:37+08:00 Pre route takes 4.532 sec
+2026-11-30T03:16:40+08:00 Unrouted general nets at iteration 2 (MT total route time: 2.701 sec): 13574(overused: 76778)
+2026-11-30T03:16:43+08:00 Unrouted general nets at iteration 3 (MT total route time: 2.541 sec): 10740(overused: 56405)
+2026-11-30T03:16:45+08:00 Unrouted general nets at iteration 4 (MT total route time: 2.027 sec): 8558(overused: 38264)
+2026-11-30T03:16:47+08:00 Unrouted general nets at iteration 5 (MT total route time: 1.716 sec): 6781(overused: 26250)
+2026-11-30T03:16:49+08:00 Unrouted general nets at iteration 6 (MT total route time: 1.555 sec): 5517(overused: 19484)
+2026-11-30T03:16:50+08:00 Unrouted general nets at iteration 7 (MT total route time: 1.302 sec): 4309(overused: 15987)
+2026-11-30T03:16:52+08:00 Unrouted general nets at iteration 8 (MT total route time: 1.226 sec): 3422(overused: 11800)
+2026-11-30T03:16:53+08:00 Unrouted general nets at iteration 9 (MT total route time: 1.045 sec): 2648(overused: 8609)
+2026-11-30T03:16:55+08:00 Unrouted general nets at iteration 10 (MT total route time: 0.937 sec): 2118(overused: 6543)
+2026-11-30T03:16:56+08:00 Unrouted general nets at iteration 11 (MT total route time: 0.859 sec): 1736(overused: 5466)
+2026-11-30T03:16:58+08:00 Unrouted general nets at iteration 12 (MT total route time: 0.692 sec): 1399(overused: 3954)
+2026-11-30T03:16:59+08:00 Unrouted general nets at iteration 13 (MT total route time: 0.706 sec): 1247(overused: 3564)
+2026-11-30T03:17:00+08:00 Unrouted general nets at iteration 14 (MT total route time: 0.540 sec): 1031(overused: 2771)
+2026-11-30T03:17:01+08:00 Unrouted general nets at iteration 15 (MT total route time: 0.438 sec): 836(overused: 2077)
+2026-11-30T03:17:01+08:00 Unrouted general nets at iteration 16 (MT total route time: 0.323 sec): 725(overused: 1564)
+2026-11-30T03:17:02+08:00 Unrouted general nets at iteration 17 (MT total route time: 0.269 sec): 624(overused: 1415)
+2026-11-30T03:17:02+08:00 Unrouted general nets at iteration 18 (MT total route time: 0.243 sec): 498(overused: 1096)
+2026-11-30T03:17:03+08:00 Unrouted general nets at iteration 19 (MT total route time: 0.181 sec): 407(overused: 844)
+2026-11-30T03:17:03+08:00 Unrouted general nets at iteration 20 (MT total route time: 0.161 sec): 311(overused: 630)
+2026-11-30T03:17:04+08:00 Unrouted general nets at iteration 21 (MT total route time: 0.139 sec): 253(overused: 463)
+2026-11-30T03:17:05+08:00 Unrouted general nets at iteration 22 (MT total route time: 0.128 sec): 169(overused: 306)
+2026-11-30T03:17:06+08:00 Unrouted general nets at iteration 23 (MT total route time: 0.086 sec): 127(overused: 222)
+2026-11-30T03:17:06+08:00 Unrouted general nets at iteration 24 (MT total route time: 0.080 sec): 95(overused: 162)
+2026-11-30T03:17:07+08:00 Unrouted general nets at iteration 25 (MT total route time: 0.063 sec): 69(overused: 126)
+2026-11-30T03:17:07+08:00 Unrouted general nets at iteration 26 (MT total route time: 0.061 sec): 63(overused: 112)
+2026-11-30T03:17:07+08:00 Unrouted general nets at iteration 27 (MT total route time: 0.060 sec): 49(overused: 88)
+2026-11-30T03:17:07+08:00 Unrouted general nets at iteration 28 (MT total route time: 0.056 sec): 36(overused: 56)
+2026-11-30T03:17:08+08:00 Unrouted general nets at iteration 29 (MT total route time: 0.052 sec): 27(overused: 42)
+2026-11-30T03:17:08+08:00 Unrouted general nets at iteration 30 (MT total route time: 0.047 sec): 14(overused: 20)
+2026-11-30T03:17:08+08:00 Unrouted general nets at iteration 31 (MT total route time: 0.043 sec): 7(overused: 10)
+2026-11-30T03:17:10+08:00 Unrouted general nets at iteration 32 (MT total route time: 0.045 sec): 9(overused: 15)
+2026-11-30T03:17:11+08:00 Unrouted general nets at iteration 33 (MT total route time: 0.039 sec): 4(overused: 6)
+2026-11-30T03:17:11+08:00 Unrouted general nets at iteration 34 (MT total route time: 0.041 sec): 4(overused: 8)
+2026-11-30T03:17:11+08:00 Unrouted general nets at iteration 35 (MT total route time: 0.041 sec): 4(overused: 8)
+2026-11-30T03:17:12+08:00 Unrouted general nets at iteration 36 (MT total route time: 0.038 sec): 0(overused: 0)
+2026-11-30T03:17:12+08:00 ----General net take 0.035 sec(route net take 0.016 sec, inc cost take 0.019 sec, iter times: 1)
+2026-11-30T03:17:12+08:00 ----const net route take 0.050 sec
+2026-11-30T03:17:12+08:00 Unrouted nets at iteration 37 (0.086 sec): 1
+2026-11-30T03:17:12+08:00 ----General net take 0.041 sec(route net take 0.020 sec, inc cost take 0.021 sec, iter times: 1)
+2026-11-30T03:17:12+08:00 ----const net route take 0.001 sec
+2026-11-30T03:17:12+08:00 Unrouted nets at iteration 38 (0.044 sec): 1
+2026-11-30T03:17:12+08:00 ----General net take 0.252 sec(route net take 0.125 sec, inc cost take 0.123 sec, iter times: 6)
+2026-11-30T03:17:12+08:00 ----const net route take 0.002 sec
+2026-11-30T03:17:12+08:00 Unrouted nets at iteration 39 (0.256 sec): 0
+2026-11-30T03:17:12+08:00 Detailed routing takes 39.93 sec.
+2026-11-30T03:17:16+08:00 Fix violation Finished.
+2026-11-30T03:17:16+08:00 No hold violation.
+2026-11-30T03:17:16+08:00 Hold Violation Fix in router takes 3.41 sec.
+2026-11-30T03:17:16+08:00 Sort Original Nets take 0.014 sec
+2026-11-30T03:17:16+08:00 Build solution node for device pins which were mapped to more than one design pin take 0.075 sec
+2026-11-30T03:17:16+08:00 Total net: 16549, route succeed net: 16549
+2026-11-30T03:17:16+08:00 Generate routing result take 0.030 sec
+2026-11-30T03:17:16+08:00 Handle PERMUX permutation take 0.598 sec
+2026-11-30T03:17:16+08:00 Handle const net take 0.024 sec
+2026-11-30T03:17:16+08:00 Handle route through take 0.014 sec
+2026-11-30T03:17:17+08:00 Handle loads' routing node take 0.095 sec
+2026-11-30T03:17:17+08:00 Used SRB routing arc is 159421.
+2026-11-30T03:17:17+08:00 Finish routing takes 1.09 sec.
+2026-11-30T03:17:20+08:00 Total routing takes 64.14 sec.
+2026-11-30T03:17:20+08:00 
+2026-11-30T03:17:21+08:00 
+2026-11-30T03:17:21+08:00 Device Utilization Summary :
+2026-11-30T03:17:21+08:00 +------------------------------------------------------------------------------------+
+2026-11-30T03:17:21+08:00 | Logic Utilization                 | Used     | Available     | Utilization(%)     
+2026-11-30T03:17:21+08:00 +------------------------------------------------------------------------------------+
+2026-11-30T03:17:21+08:00 | Use of ADC                        | 0        | 1             | 0                  
+2026-11-30T03:17:21+08:00 | Use of ANALOG                     | 0        | 1             | 0                  
+2026-11-30T03:17:21+08:00 | Use of APM                        | 28       | 740           | 4                  
+2026-11-30T03:17:21+08:00 | Use of BKCL                       | 0        | 10            | 0                  
+2026-11-30T03:17:21+08:00 | Use of CCS                        | 1        | 1             | 100                
+2026-11-30T03:17:21+08:00 | Use of CLMA                       | 3033     | 30075         | 11                 
+2026-11-30T03:17:21+08:00 |   FF                              | 8618     | 240600        | 4                  
+2026-11-30T03:17:21+08:00 |   LUT                             | 7358     | 120300        | 7                  
+2026-11-30T03:17:21+08:00 |   LUT-FF pairs                    | 3234     | 120300        | 3                  
+2026-11-30T03:17:21+08:00 | Use of CLMS                       | 892      | 9875          | 10                 
+2026-11-30T03:17:21+08:00 |   FF                              | 2822     | 79000         | 4                  
+2026-11-30T03:17:21+08:00 |   LUT                             | 2251     | 39500         | 6                  
+2026-11-30T03:17:21+08:00 |   LUT-FF pairs                    | 1192     | 39500         | 4                  
+2026-11-30T03:17:21+08:00 |   Distributed RAM                 | 223      | 39500         | 1                  
+2026-11-30T03:17:21+08:00 | Use of DDRPHY_CPD                 | 0        | 20            | 0                  
+2026-11-30T03:17:21+08:00 | Use of DDRPHY_IOCLK_DIV           | 0        | 10            | 0                  
+2026-11-30T03:17:21+08:00 | Use of DDR_PHY                    | 0        | 40            | 0                  
+2026-11-30T03:17:21+08:00 | Use of DRM                        | 5        | 415           | 2                  
+2026-11-30T03:17:21+08:00 | Use of GCLK_INBUF_SYN             | 0        | 40            | 0                  
+2026-11-30T03:17:21+08:00 | Use of GPLL                       | 0        | 10            | 0                  
+2026-11-30T03:17:21+08:00 | Use of GSEB                       | 0        | 512           | 0                  
+2026-11-30T03:17:21+08:00 | Use of HARD0                      | 703      | 25050         | 3                  
+2026-11-30T03:17:21+08:00 | Use of HCKB                       | 4        | 120           | 4                  
+2026-11-30T03:17:21+08:00 |  HCKB dataused                    | 0        | 120           | 0                  
+2026-11-30T03:17:21+08:00 | Use of HCKMUX_TEST                | 0        | 10            | 0                  
+2026-11-30T03:17:21+08:00 | Use of HSSTLP                     | 0        | 2             | 0                  
+2026-11-30T03:17:21+08:00 | Use of IO                         | 3        | 400           | 1                  
+2026-11-30T03:17:21+08:00 |   IOBD                            | 2        | 192           | 2                  
+2026-11-30T03:17:21+08:00 |   IOBS                            | 1        | 208           | 1                  
+2026-11-30T03:17:21+08:00 | Use of IOCKB                      | 0        | 40            | 0                  
+2026-11-30T03:17:21+08:00 | Use of IOCKMUX_TEST               | 0        | 10            | 0                  
+2026-11-30T03:17:21+08:00 | Use of IOLHR                      | 3        | 500           | 1                  
+2026-11-30T03:17:21+08:00 | Use of KEYRAM                     | 0        | 1             | 0                  
+2026-11-30T03:17:21+08:00 | Use of MFG_TEST                   | 0        | 1             | 0                  
+2026-11-30T03:17:21+08:00 | Use of MRCKB                      | 0        | 20            | 0                  
+2026-11-30T03:17:21+08:00 | Use of MRCKMUX_TEST               | 0        | 10            | 0                  
+2026-11-30T03:17:21+08:00 | Use of MRPOSTMUX_TEST             | 0        | 10            | 0                  
+2026-11-30T03:17:21+08:00 | Use of PCIE                       | 0        | 1             | 0                  
+2026-11-30T03:17:21+08:00 | Use of PCKMUX_TEST                | 0        | 20            | 0                  
+2026-11-30T03:17:21+08:00 | Use of PLLMRMUX_TEST              | 0        | 10            | 0                  
+2026-11-30T03:17:21+08:00 | Use of PLLREFMUX_TEST             | 0        | 10            | 0                  
+2026-11-30T03:17:21+08:00 | Use of POSTGMUXLR_TEST            | 0        | 4             | 0                  
+2026-11-30T03:17:21+08:00 | Use of PPLL                       | 0        | 10            | 0                  
+2026-11-30T03:17:21+08:00 | Use of PREGMUXC_TEST              | 0        | 3             | 0                  
+2026-11-30T03:17:21+08:00 | Use of PREGMUXC_X16_200H_TEST     | 0        | 4             | 0                  
+2026-11-30T03:17:21+08:00 | Use of PREGMUXLR_TEST             | 0        | 10            | 0                  
+2026-11-30T03:17:21+08:00 | Use of RCKB                       | 0        | 40            | 0                  
+2026-11-30T03:17:21+08:00 |  RCKB dataused                    | 0        | 40            | 0                  
+2026-11-30T03:17:21+08:00 | Use of RCKMUX_TEST                | 0        | 10            | 0                  
+2026-11-30T03:17:21+08:00 | Use of SCANCHAIN                  | 0        | 1             | 0                  
+2026-11-30T03:17:21+08:00 | Use of SCKMUX_TEST                | 0        | 20            | 0                  
+2026-11-30T03:17:21+08:00 | Use of SFB                        | 0        | 5075          | 0                  
+2026-11-30T03:17:21+08:00 | Use of SPAD                       | 0        | 8             | 0                  
+2026-11-30T03:17:21+08:00 | Use of TSERDES                    | 0        | 80            | 0                  
+2026-11-30T03:17:21+08:00 | Use of USCM                       | 1        | 32            | 4                  
+2026-11-30T03:17:21+08:00 |  USCM dataused                    | 0        | 32            | 0                  
+2026-11-30T03:17:21+08:00 | Use of USCMMUX_TEST               | 0        | 32            | 0                  
+2026-11-30T03:17:21+08:00 +------------------------------------------------------------------------------------+
+2026-11-30T03:17:21+08:00 
+2026-11-30T03:17:23+08:00 Constructing timing graph ...
+2026-11-30T03:17:23+08:00 Timing graph has been constructed successfully
+2026-11-30T03:17:23+08:00 W: Timing-4087: Port 'fold_o' is not constrained, it is treated as combinational output.
+2026-11-30T03:17:23+08:00 W: Timing-4086: Port 'rst_n_i' is not constrained, it is treated as combinational input.
+2026-11-30T03:17:24+08:00 I: critical_path_diff_worst_slack: -339 ps. (place -497 ps, route -836 ps)
+2026-11-30T03:17:24+08:00 I: critical_path_diff_same_rate: 43.00%. (route 100, same 43)
+2026-11-30T03:17:24+08:00 Finished routing.
+2026-11-30T03:17:25+08:00 Design 'edrv32_fpga_probe_gpu2_cmdpix_top' has been placed and routed successfully.
+2026-11-30T03:17:25+08:00 Saving design to DB.
+2026-11-30T03:17:36+08:00 Finished placement and routing.
+2026-11-30T03:17:37+08:00 Action pnr: Real time elapsed is 0h:2m:36s
+2026-11-30T03:17:37+08:00 Action pnr: CPU time elapsed is 0h:0m:42s
+2026-11-30T03:17:37+08:00 Action pnr: Process CPU time elapsed is 0h:0m:48s
+2026-11-30T03:17:37+08:00 Current time: Mon Nov 30 03:17:37 2026
+2026-11-30T03:17:37+08:00 Action pnr: Peak memory pool usage is 2,587 MB
+2026-11-30T03:17:38+08:00 Action from compile to pnr: Total Real Time elapsed is 0h:3m:32s
+2026-11-30T03:17:38+08:00 Action from compile to pnr: Total CPU time elapsed is 0h:0m:55s
+2026-11-30T03:17:38+08:00 Action from compile to pnr: Total Process CPU Time elapsed is 0h:1m:1s
+2026-11-30T03:17:38+08:00 Process "Place & Route" done.
+2026-11-30T03:17:38+08:00 Executing : pnr -plc_decongestion 4 -slack_weight 10 -pin_cost_increasing_speed 600 -logic_optimize_lut6d_combing_strategy 0 -dc_duplication FALSE -dump_router_congestion_plot TRUE -report_timing -generate_bitstream FALSE successfully.
+2026-11-30T03:17:38+08:00 EDRV32_STAGE END pnr
+2026-11-30T03:17:38+08:00 EDRV32_STAGE BEGIN report_timing
+2026-11-30T03:17:38+08:00 
+2026-11-30T03:17:38+08:00 
+2026-11-30T03:17:38+08:00 Executing : report_timing -force_to_run -delay_type min_max -max_path 200 -nworst 1 -input_pins TRUE
+2026-11-30T03:17:38+08:00 
+2026-11-30T03:17:38+08:00 
+2026-11-30T03:17:38+08:00 Process "Report Timing" started.
+2026-11-30T03:17:38+08:00 Current time: Mon Nov 30 03:17:38 2026
+2026-11-30T03:17:38+08:00 Compiling architecture definition.
+2026-11-30T03:17:39+08:00 Analyzing project file 'G:/orca/EdRV32-FPGA/gpu2_cmdpix/gpu2_cmdpix.pds'.
+2026-11-30T03:17:39+08:00 Compiling verification operator library.
+2026-11-30T03:17:39+08:00 Compiling common defs.
+2026-11-30T03:17:39+08:00 Compiling prim grid devices.
+2026-11-30T03:17:44+08:00 Compiling gate devices.
+2026-11-30T03:17:45+08:00 Compiling gate operators.
+2026-11-30T03:17:46+08:00 Building architecture model.
+2026-11-30T03:17:49+08:00 Loading device packaging model.
+2026-11-30T03:17:49+08:00 Reading design from pnr DB.
+2026-11-30T03:17:51+08:00 Start Report Post-PnR timing.
+2026-11-30T03:17:55+08:00 NOTE: The technology fpga was specified.
+2026-11-30T03:17:55+08:00 NOTE: delay_model specified was generic_cmos.
+2026-11-30T03:17:55+08:00 NOTE: Using the fpga syntax tables...
+2026-11-30T03:17:55+08:00 Totals:
+2026-11-30T03:17:55+08:00  Calls to malloc = 0
+2026-11-30T03:17:55+08:00  Calls to calloc = 5993935
+2026-11-30T03:17:55+08:00 
+2026-11-30T03:17:55+08:00 Constructing timing graph ...
+2026-11-30T03:17:55+08:00 Timing graph has been constructed successfully
+2026-11-30T03:17:55+08:00 W: Timing-4087: Port 'fold_o' is not constrained, it is treated as combinational output.
+2026-11-30T03:17:55+08:00 W: Timing-4086: Port 'rst_n_i' is not constrained, it is treated as combinational input.
+2026-11-30T03:17:58+08:00 Report timing is finished successfully.
+2026-11-30T03:17:59+08:00 Action report_timing: Real time elapsed is 0h:0m:22s
+2026-11-30T03:17:59+08:00 Action report_timing: CPU time elapsed is 0h:0m:7s
+2026-11-30T03:17:59+08:00 Action report_timing: Process CPU time elapsed is 0h:0m:7s
+2026-11-30T03:17:59+08:00 Current time: Mon Nov 30 03:17:59 2026
+2026-11-30T03:17:59+08:00 Action report_timing: Peak memory pool usage is 1,647 MB
+2026-11-30T03:18:02+08:00 Action from compile to report_timing: Total Real Time elapsed is 0h:3m:54s
+2026-11-30T03:18:02+08:00 Action from compile to report_timing: Total CPU time elapsed is 0h:1m:2s
+2026-11-30T03:18:02+08:00 Action from compile to report_timing: Total Process CPU Time elapsed is 0h:1m:8s
+2026-11-30T03:18:02+08:00 Process "Report Timing" done.
+2026-11-30T03:18:02+08:00 Executing : report_timing -force_to_run -delay_type min_max -max_path 200 -nworst 1 -input_pins TRUE successfully.
+2026-11-30T03:18:02+08:00 EDRV32_STAGE END report_timing
+2026-11-30T03:18:02+08:00 edrv32: probe edrv32_fpga_probe_gpu2_cmdpix_top completed through timing; native reports in G:/orca/EdRV32-FPGA/gpu2_cmdpix
+ALL ERROR / CRITICAL WARNING
+2026-11-30T03:13:51+08:00 E: Flow-0048: The format of file {G:/orca/EdRV32-FPGA/gpu2_cmdpix/ipcore/ip_ram_gpu2_queue/ip_ram_gpu2_queue.idf} is not supported.
+2026-11-30T03:13:51+08:00 E: 
+2026-11-30T03:13:51+08:00 E: Flow-0163: Failed to parse file "G:/orca/EdRV32-FPGA/gpu2_cmdpix/run_cmdpix.tcl" at line 4. Check if the command options or arguments are valid.
+2026-11-30T03:13:57+08:00 Done: 0 error(s), 0 warning(s)
+2026-11-30T03:14:03+08:00 Done: 0 error(s), 0 warning(s)
+2026-11-30T03:14:09+08:00 Done: 0 error(s), 0 warning(s)

@@ -1,0 +1,99 @@
+SOURCE: G:\orca\EdRV32-FPGA\gpu2_cmdpix\device_map\edrv32_fpga_probe_gpu2_cmdpix_top.dmr
+Device Utilization Summary:
++-------------------------------------------------------------------------+
+| Logic Utilization     | Used      | Available     | Utilization(%)     
++-------------------------------------------------------------------------+
+| APM                   | 28        | 740           | 4                  
+| FF                    | 11440     | 319600        | 4                  
+| LUT                   | 8816      | 159800        | 6                  
+| Distributed RAM       | 223       | 39500         | 1                  
+| DRM                   | 5         | 415           | 2                  
+| IO                    | 3         | 400           | 1                  
+| RCKB                  | 0         | 40            | 0                  
+| SCANCHAIN             | 0         | 1             | 0                  
+| USCM                  | 1         | 32            | 4                  
+| CCS                   | 1         | 1             | 100                
+| ADC                   | 0         | 1             | 0                  
+| DDR_PHY               | 0         | 40            | 0                  
+| HSSTLP                | 0         | 2             | 0                  
+| GPLL                  | 0         | 10            | 0                  
+| PPLL                  | 0         | 10            | 0                  
+| DDRPHY_CPD            | 0         | 20            | 0                  
+| HCKB                  | 0         | 120           | 0                  
+| IOCKB                 | 0         | 40            | 0                  
+| MRCKB                 | 0         | 20            | 0                  
+| PCIE                  | 0         | 1             | 0                  
+| DDRPHY_IOCLK_DIV      | 0         | 10            | 0                  
+| ANALOG                | 0         | 1             | 0                  
+| TSERDES               | 0         | 80            | 0                  
+| KEYRAM                | 0         | 1             | 0                  
++-------------------------------------------------------------------------+
+
+Virtual IO Port Info:
+NULL
+
+
+P&R per-site totals (native values):
+Device Utilization Summary :
++------------------------------------------------------------------------------------+
+| Logic Utilization                 | Used     | Available     | Utilization(%)     
++------------------------------------------------------------------------------------+
+| Use of ADC                        | 0        | 1             | 0                  
+| Use of ANALOG                     | 0        | 1             | 0                  
+| Use of APM                        | 28       | 740           | 4                  
+| Use of BKCL                       | 0        | 10            | 0                  
+| Use of CCS                        | 1        | 1             | 100                
+| Use of CLMA                       | 3033     | 30075         | 11                 
+|   FF                              | 8618     | 240600        | 4                  
+|   LUT                             | 7358     | 120300        | 7                  
+|   LUT-FF pairs                    | 3234     | 120300        | 3                  
+| Use of CLMS                       | 892      | 9875          | 10                 
+|   FF                              | 2822     | 79000         | 4                  
+|   LUT                             | 2251     | 39500         | 6                  
+|   LUT-FF pairs                    | 1192     | 39500         | 4                  
+|   Distributed RAM                 | 223      | 39500         | 1                  
+| Use of DDRPHY_CPD                 | 0        | 20            | 0                  
+| Use of DDRPHY_IOCLK_DIV           | 0        | 10            | 0                  
+| Use of DDR_PHY                    | 0        | 40            | 0                  
+| Use of DRM                        | 5        | 415           | 2                  
+| Use of GCLK_INBUF_SYN             | 0        | 40            | 0                  
+| Use of GPLL                       | 0        | 10            | 0                  
+| Use of GSEB                       | 0        | 512           | 0                  
+| Use of HARD0                      | 703      | 25050         | 3                  
+| Use of HCKB                       | 4        | 120           | 4                  
+|  HCKB dataused                    | 0        | 120           | 0                  
+| Use of HCKMUX_TEST                | 0        | 10            | 0                  
+| Use of HSSTLP                     | 0        | 2             | 0                  
+| Use of IO                         | 3        | 400           | 1                  
+|   IOBD                            | 2        | 192           | 2                  
+|   IOBS                            | 1        | 208           | 1                  
+| Use of IOCKB                      | 0        | 40            | 0                  
+| Use of IOCKMUX_TEST               | 0        | 10            | 0                  
+| Use of IOLHR                      | 3        | 500           | 1                  
+| Use of KEYRAM                     | 0        | 1             | 0                  
+| Use of MFG_TEST                   | 0        | 1             | 0                  
+| Use of MRCKB                      | 0        | 20            | 0                  
+| Use of MRCKMUX_TEST               | 0        | 10            | 0                  
+| Use of MRPOSTMUX_TEST             | 0        | 10            | 0                  
+| Use of PCIE                       | 0        | 1             | 0                  
+| Use of PCKMUX_TEST                | 0        | 20            | 0                  
+| Use of PLLMRMUX_TEST              | 0        | 10            | 0                  
+| Use of PLLREFMUX_TEST             | 0        | 10            | 0                  
+| Use of POSTGMUXLR_TEST            | 0        | 4             | 0                  
+| Use of PPLL                       | 0        | 10            | 0                  
+| Use of PREGMUXC_TEST              | 0        | 3             | 0                  
+| Use of PREGMUXC_X16_200H_TEST     | 0        | 4             | 0                  
+| Use of PREGMUXLR_TEST             | 0        | 10            | 0                  
+| Use of RCKB                       | 0        | 40            | 0                  
+|  RCKB dataused                    | 0        | 40            | 0                  
+| Use of RCKMUX_TEST                | 0        | 10            | 0                  
+| Use of SCANCHAIN                  | 0        | 1             | 0                  
+| Use of SCKMUX_TEST                | 0        | 20            | 0                  
+| Use of SFB                        | 0        | 5075          | 0                  
+| Use of SPAD                       | 0        | 8             | 0                  
+| Use of TSERDES                    | 0        | 80            | 0                  
+| Use of USCM                       | 1        | 32            | 4                  
+|  USCM dataused                    | 0        | 32            | 0                  
+| Use of USCMMUX_TEST               | 0        | 32            | 0                  
++------------------------------------------------------------------------------------+
+
