@@ -7,9 +7,11 @@
 ../tech/edrv32_ram_gpu2_sfu_scratch.v
 ../tech/edrv32_ram_gpu2_sfu_meta.v
 ../tech/edrv32_ram_gpu2_sfu_word16.v
+../tech/edrv32_ram_gpu2_geom_sfu32.v
 ../tech/edrv32_ram_gpu2_sfu_word5.v
 ../tech/edrv32_ram_gpu2_sfu_queue.v
 ../tech/edrv32_ram_gpu2_sdp36.v
+../tech/edrv32_ram_gpu2_geom_rf32.v
 ../tech/edrv32_ram_gpu2_geom_word16.v
 ../tech/edrv32_ram_gpu2_geom_word16_128.v
 ../tech/edrv32_ram_gpu2_geom_word16_256.v
@@ -40,4 +42,5 @@
 ../gpu2/edrv32_gpu2_geom_area.v
 ../gpu2/edrv32_gpu2_geom_write.v
 ../gpu2/edrv32_gpu2_geom_draw.v
+../gpu2/edrv32_gpu2_geom_pending.v
 ../gpu2/edrv32_gpu2_geom.v

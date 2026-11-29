@@ -172,7 +172,7 @@ module edrv32_cpu2_decode #(
                     legal_w = funct3_w != 3'd4;
                     rs1_used_o = !funct3_w[2];
                     dest_o = 2'd1;
-                    if ((instr_i[31:20] >= 12'h001) && (instr_i[31:20] <= 12'h003))
+                    if ((instr_i[31:22] == 10'd0) && (|instr_i[21:20]))
                         fp_w = 1'b1;
                 end
             end

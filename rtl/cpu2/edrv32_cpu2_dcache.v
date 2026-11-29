@@ -258,6 +258,7 @@ module edrv32_cpu2_dcache #(
     wire accept_w;
     wire pop_w;
     wire replay_w;
+    wire pipe_early_miss_w;
     wire query_w;
     wire read_array_w;
     wire [31:0] query_addr_w;
@@ -278,19 +279,26 @@ module edrv32_cpu2_dcache #(
     wire unused_observation_w = miss_store_wait_w;
     wire [2*N-1:0] early_conflict_w;
     wire [1:0] early_hit_w;
-    wire [1:0] early_tag_write_conflict_w;
     wire early_array_write_w;
+    wire early_buffer_write_w;
+    wire early_reuse_w;
     wire [29:0] early_conflict_word_w;
     wire early_cancel_w;
     wire early_consume_w;
     wire [19:0] early_tag_way_w [0:1];
     wire [63:0] early_data_way_w [0:1];
     wire [1:0] hit_w;
+    wire [18:0] tag_unequal0_w;
+    wire [18:0] tag_unequal1_w;
+    wire [18:0] early_tag_unequal0_w;
+    wire [18:0] early_tag_unequal1_w;
+    wire response_saved_w;
+    wire response_lookup_w;
+    wire response_cached_w;
     wire pipe_use_w;
     wire pipe_ordered_w;
     wire pipe_resolved_w;
     wire pipe_miss_w;
-    wire response_pipe_w;
     wire [31:0] response0_w;
     wire [31:0] response1_w;
     wire [19:0] tag0_w;
@@ -360,12 +368,16 @@ module edrv32_cpu2_dcache #(
     assign data1_w = data_way_w[1];
     assign array_free_w = !scan_r && state_r == S_IDLE && maint_state_r == M_IDLE &&
         device_state_r == D_IDLE;
-    assign dc_req_ready_o = !scan_r && !refresh_busy_r && count_r < 2 && state_r == S_IDLE &&
+    assign dc_req_ready_o = !scan_r && !refresh_busy_r && !pipe_early_miss_w &&
+        count_r < 2 && state_r == S_IDLE &&
         (!valid_r[head_r] || pipe_valid_r || resolved_r[head_r]);
     assign accept_w = dc_req_valid_i && dc_req_ready_o;
     assign pop_w = dc_resp_valid_o && dc_resp_ready_i;
-    assign replay_w = !refresh_busy_r && !pipe_valid_r && array_free_w && valid_r[head_r] &&
-        !resolved_r[head_r];
+    // A failed early lookup is registered before the ordinary array retry.
+    // Port arbitration therefore never depends on the current RAM hit.
+    assign pipe_early_miss_w = pipe_valid_r && pipe_early_r && !(|pipe_early_hit_r);
+    assign replay_w = !refresh_busy_r && (!pipe_valid_r || pipe_early_miss_w) &&
+        array_free_w && valid_r[head_r] && !resolved_r[head_r];
     assign early_tag_match_w = early_valid_r && early_tag_r == dc_req_tag_i;
     assign refresh_needed_w = pending_stale_r[commit_index_w] &&
         pending_store_r[commit_index_w] && !pending_device_r[commit_index_w];
@@ -391,16 +403,20 @@ module edrv32_cpu2_dcache #(
     assign query_device_w = query_device_region_w || (query_rom_w && !query_store_w);
     assign query_error_w = !(query_cached_w || query_device_w);
     assign promote_w = accept_w && !refresh_start_w && dc_req_early_i &&
-        early_tag_match_w && |dc_early_hit_o;
+        early_tag_match_w && early_reuse_w;
     assign read_array_w = query_w && array_free_w && !promote_w;
     assign early_read_w = dc_early_valid_i && array_free_w &&
         (!read_array_w || (ISSUE_WIDTH == 2 &&
         (query_store_w || dc_early_addr_i[3:2] != query_addr_w[3:2])));
     assign port_addr_w = ISSUE_WIDTH == 1 && early_read_w ? dc_early_addr_i : query_addr_w;
     assign pipe_use_w = pipe_valid_r && (pipe_refresh_r || !resolved_r[pipe_slot_r]);
+    // Carry reduction keeps each RAM tag comparison to one ordinary LUT
+    // before its final validity/response qualification.
+    assign tag_unequal0_w = {1'b0, (tag0_w[17:0] ^ pipe_addr_r[31:14])} + 19'h3ffff;
+    assign tag_unequal1_w = {1'b0, (tag1_w[17:0] ^ pipe_addr_r[31:14])} + 19'h3ffff;
     assign hit_w = pipe_early_r ? pipe_early_hit_r :
-        {tag1_w[19] && tag1_w[17:0] == pipe_addr_r[31:14],
-        tag0_w[19] && tag0_w[17:0] == pipe_addr_r[31:14]};
+        {tag1_w[19] && !tag_unequal1_w[18],
+        tag0_w[19] && !tag_unequal0_w[18]};
     // A blocked older miss owns replay; younger lookups cannot start a fill/preparation.
     assign pipe_ordered_w = pipe_refresh_r || pipe_slot_r == head_r ||
         !valid_r[head_r] || resolved_r[head_r];
@@ -408,7 +424,7 @@ module edrv32_cpu2_dcache #(
         (pipe_cached_r && pipe_array_r && |hit_w &&
         (!pipe_store_r || (state_r == S_IDLE && maint_state_r == M_IDLE &&
         pipe_ordered_w)));
-    assign pipe_miss_w = pipe_use_w && pipe_ordered_w && pipe_cached_r &&
+    assign pipe_miss_w = pipe_use_w && !pipe_early_r && pipe_ordered_w && pipe_cached_r &&
         pipe_array_r && !(|hit_w) && state_r == S_IDLE && maint_state_r == M_IDLE &&
         device_state_r == D_IDLE && !commit_device_w;
     assign store_drain_wait_w = |pending_cached_store_w || !lsu_store_drained_i;
@@ -418,12 +434,21 @@ module edrv32_cpu2_dcache #(
     assign cancel_age_w = dc_cancel_tag_i - dc_age_head_i;
     assign pipe_canceled_w = !pipe_refresh_r && (canceled_r[pipe_slot_r] ||
         (dc_cancel_valid_i && pipe_age_w >= cancel_age_w));
-    assign response_pipe_w = pipe_use_w && !pipe_refresh_r &&
-        pipe_slot_r == head_r && pipe_resolved_w;
-    assign dc_resp_valid_o = valid_r[head_r] && !canceled_r[head_r] &&
-        (resolved_r[head_r] || response_pipe_w) &&
-        (maint_state_r == M_IDLE || (resolved_r[head_r] ?
-        result_device_r[head_r] || result_error_r[head_r] : pipe_device_r || pipe_error_r));
+    // Resolve the registered context before applying the current RAM hit.
+    assign response_lookup_w = valid_r[head_r] && !canceled_r[head_r] &&
+        !resolved_r[head_r] && pipe_use_w && !pipe_refresh_r && pipe_slot_r == head_r;
+    assign response_saved_w = valid_r[head_r] && !canceled_r[head_r] &&
+        resolved_r[head_r] && (maint_state_r == M_IDLE ||
+        result_device_r[head_r] || result_error_r[head_r]);
+    assign response_cached_w = response_lookup_w && maint_state_r == M_IDLE &&
+        pipe_cached_r && pipe_array_r &&
+        (!pipe_store_r || (state_r == S_IDLE && pipe_ordered_w));
+    assign dc_resp_valid_o = response_saved_w ||
+        (response_lookup_w && (pipe_device_r || pipe_error_r)) ||
+        (response_cached_w && pipe_early_r && |pipe_early_hit_r) ||
+        (response_cached_w && !pipe_early_r &&
+        ((tag0_w[19] && !tag_unequal0_w[18]) ||
+        (tag1_w[19] && !tag_unequal1_w[18])));
     assign dc_resp_tag_o = tag_r[head_r];
     assign dc_resp_beat_o = beat_r[head_r];
     // A valid response is either the saved head or its current pipe lookup.
@@ -481,11 +506,23 @@ module edrv32_cpu2_dcache #(
     assign dc_done_data_o = done_data_r;
     assign dc_early_resp_valid_o = early_valid_r;
     assign dc_early_resp_tag_o = early_tag_r;
+    assign early_tag_unequal0_w =
+        {1'b0, (early_tag_way_w[0][17:0] ^ early_addr_r[31:14])} + 19'h3ffff;
+    assign early_tag_unequal1_w =
+        {1'b0, (early_tag_way_w[1][17:0] ^ early_addr_r[31:14])} + 19'h3ffff;
     assign early_hit_w = {
-        early_tag_way_w[1][19] && early_tag_way_w[1][17:0] == early_addr_r[31:14],
-        early_tag_way_w[0][19] && early_tag_way_w[0][17:0] == early_addr_r[31:14]};
-    assign early_array_write_w = |early_tag_write_conflict_w ||
-        (data_write_w && data_write_addr_w[10:2] == early_addr_r[13:5]);
+        early_tag_way_w[1][19] && !early_tag_unequal1_w[18],
+        early_tag_way_w[0][19] && !early_tag_unequal0_w[18]};
+    // Early hits require array_free_w: scan, refill, writeback and
+    // maintenance tag writes are excluded by registered state. The write
+    // buffer is the only remaining writer and updates its tag set as well.
+    // Maintenance/fence acceptance discards the held query. Remaining
+    // writers use registered set addresses, independent of tag RAM results.
+    assign early_array_write_w = early_buffer_write_w ||
+        (scan_r && scan_idx_r == early_addr_r[13:5]) ||
+        (state_r == S_FILL && axi_rvalid_i && miss_addr_r[13:5] == early_addr_r[13:5]);
+    assign early_buffer_write_w = buffer_valid_r &&
+        buffer_addr_r[13:5] == early_addr_r[13:5];
     assign early_conflict_word_w = early_addr_r[31:2];
     // CPU 5.1: ID suppresses new queries whenever the shared cancel is valid.
     // Cancellation therefore only examines the already registered query tag.
@@ -493,10 +530,10 @@ module edrv32_cpu2_dcache #(
         (early_tag_r-dc_age_head_i) >= cancel_age_w;
     assign early_consume_w = accept_w && dc_req_early_i && early_valid_r &&
         early_tag_r == dc_req_tag_i;
-    assign dc_early_hit_o = early_valid_r && early_grant_r && early_cached_r &&
+    assign early_reuse_w = early_valid_r && early_grant_r && early_cached_r &&
         !(|early_conflict_w) && array_free_w && !maint_accept_w && !fence_accept_w &&
-        !early_array_write_w &&
-        !(buffer_valid_r && buffer_addr_r[31:2] == early_addr_r[31:2]) ?
+        !early_buffer_write_w;
+    assign dc_early_hit_o = early_reuse_w ?
         (early_held_r ? early_held_hit_r : early_hit_w) : 2'b00;
     assign early_shift0_w = early_data_way_w[0] >>
         {(ISSUE_WIDTH == 1 && early_addr_r[2]),early_addr_r[1:0],3'd0};
@@ -576,7 +613,9 @@ module edrv32_cpu2_dcache #(
     assign axi_wlast_o = device_state_r == D_WRITE || bus_beat_r == 3;
     assign axi_wvalid_o = device_state_r == D_WRITE ? !device_w_r : state_r == S_WB_DATA;
     assign axi_bready_o = device_state_r == D_B ? done_space_w : state_r == S_WB_B;
-    assign unused_w = ^{dc_req_data_i, dc_req_mask_i, axi_rid_i, axi_bid_i,
+    assign unused_w = ^{tag_unequal0_w[17:0], tag_unequal1_w[17:0],
+        early_tag_unequal0_w[17:0], early_tag_unequal1_w[17:0],
+        dc_req_data_i, dc_req_mask_i, axi_rid_i, axi_bid_i,
         miss_addr_r[1:0],
         pipe_buffer_addr_r[1:0], early_shift0_w[63:32], early_shift1_w[63:32],
         device_shift_w[63:32], port_addr_w[31:14], port_addr_w[2:0]};
@@ -618,8 +657,6 @@ module edrv32_cpu2_dcache #(
             assign tag_write_w = scan_r || (buffer_valid_r && buffer_way_r == WAY) ||
                 ((tag_fill_w || tag_replace_w) && victim_r == WAY) || clear_w ||
                 (wb_finish_w && wb_maint_r && victim_r == WAY);
-            assign early_tag_write_conflict_w[way] = tag_write_w &&
-                tag_addr_w == early_addr_r[13:5];
             always @(*) begin
                 tag_addr_w = miss_addr_r[13:5];
                 tag_data_w = {tag_fill_w, 1'b0, miss_addr_r[31:14]};
@@ -775,12 +812,13 @@ module edrv32_cpu2_dcache #(
             if (early_valid_r && ((|early_conflict_w) ||
                 (buffer_valid_r && buffer_addr_r[31:2] == early_addr_r[31:2])))
                 early_grant_r <= 1'b0;
-            if (early_cancel_w || early_consume_w || early_array_write_w) begin
+            if (early_cancel_w || early_consume_w || early_array_write_w ||
+                maint_accept_w || fence_accept_w) begin
                 early_valid_r <= 1'b0;
                 early_grant_r <= 1'b0;
                 early_held_r <= 1'b0;
             end
-            if (dc_early_valid_i) begin
+            if (dc_early_valid_i && !maint_accept_w && !fence_accept_w) begin
                 early_valid_r <= 1'b1;
                 early_grant_r <= early_read_w &&
                     !(buffer_valid_r && buffer_addr_r[31:2] == dc_early_addr_i[31:2]);

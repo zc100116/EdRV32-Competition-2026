@@ -460,7 +460,7 @@ module edrv32_gpu2_sfu (
                         : FIELD == 2 ? front2_w : front3_w)
                     : FIELD == 1 && field1_update1_w ? arithmetic_data_w[63:32]
                         : arithmetic_data_w[31:0];
-                edrv32_ram_gpu2_sfu_scratch u_field (
+                edrv32_ram_gpu2_geom_sfu32 u_field (
                     .clk_i(clk_i),
                     .wr_en_i(wr_en_w),
                     .wr_addr_i(wr_id_w),
@@ -486,7 +486,7 @@ module edrv32_gpu2_sfu (
                 forward_r <= {2{ahead_valid_w[WR] && ahead_slot_w[WR*3 +: 3] == SLOT
                     && ahead_id_w[WR*5 +: 5] == prefetch_id_w[RD*5 +: 5]}};
             end
-            edrv32_ram_gpu2_sfu_scratch u_result (
+            edrv32_ram_gpu2_geom_sfu32 u_result (
                 .clk_i(clk_i),
                 .wr_en_i(complete_valid_w[WR] && complete_slot_w[WR*3 +: 3] == SLOT),
                 .wr_addr_i(complete_id_w[WR*5 +: 5]),

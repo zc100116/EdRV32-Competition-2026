@@ -775,6 +775,28 @@ module tb # (parameter ISSUE_WIDTH=2, parameter FORMAT = 0);
         dc_req_valid_i = 0;
         dc_req_early_i = 0;
         drain();
+        // A granted early miss waits for its registered decision before retry.
+        maintain(2,32'h100001a0,32);
+        step();dc_early_valid_i=1;dc_early_addr_i=32'h100001a0;dc_early_tag_i=T'(3);
+        tick();
+        if(!dc_early_resp_valid_o || dc_early_hit_o!=0 || !dut.early_grant_r)
+            $fatal(1,"early miss query/grant");
+        step();dc_early_valid_i=0;dc_req_valid_i=1;dc_req_early_i=1;
+        dc_req_tag_i=T'(3);dc_req_addr_i=32'h100001a0;#1;
+        if(!dc_req_ready_o || !dut.promote_w || dut.read_array_w)
+            $fatal(1,"early miss must reserve by registered grant");
+        expected_addr[push % 128]=32'h100001a0;
+        expected_tag[push % 128]=T'(3);expected_beat[push % 128]=0;
+        expected_store[push % 128]=0;expected_device[push % 128]=0;
+        expected_error[push % 128]=0;push++;
+        tick();
+        if(dc_resp_valid_o || !dut.pipe_early_miss_w || !dut.replay_w ||
+            !dut.read_array_w || dut.pipe_miss_w)
+            $fatal(1,"registered early miss retry edge");
+        step();dc_req_valid_i=0;dc_req_early_i=0;tick();
+        if(dut.pipe_early_r || !dut.pipe_valid_r || !dut.pipe_miss_w)
+            $fatal(1,"early miss ordinary lookup after one edge");
+        step();drain();
         // Successful early promotion and the following query share the port each cycle.
         step();
         dc_early_valid_i = 1;
@@ -868,6 +890,21 @@ module tb # (parameter ISSUE_WIDTH=2, parameter FORMAT = 0);
         dc_req_early_i=1; send(32'h10000020,0,2,0,T'(1),0,0);
         dc_req_early_i=0; drain();
         if(dc_early_resp_valid_o) $fatal(1,"consumed held query remained valid");
+        // Maintenance acceptance discards the one held query even for an
+        // unrelated clean range. Fence acceptance also wins over a new query.
+        hold_early(32'h10000020,T'(1));
+        maintain(1,32'h10000040,32);
+        if(dc_early_resp_valid_o || dc_early_hit_o!=0)
+            $fatal(1,"unrelated maintenance retained held query");
+        hold_early(32'h10000020,T'(1));
+        step();dc_fence_valid_i=1;dc_fence_clean_all_i=0;
+        dc_early_valid_i=1;dc_early_addr_i=32'h10000040;dc_early_tag_i=T'(2);
+        if(!dc_fence_ready_o)$fatal(1,"held query blocked fence acceptance");
+        tick();
+        if(dc_early_resp_valid_o || dc_early_hit_o!=0 || dut.early_grant_r)
+            $fatal(1,"fence/new-query acceptance priority");
+        step();dc_fence_valid_i=0;dc_early_valid_i=0;
+        while(!dc_fence_done_o)tick();step();
         // Any refill into the held set invalidates it, even in the other way.
         hold_early(32'h10000020,T'(1));
         load(32'h8000c020);

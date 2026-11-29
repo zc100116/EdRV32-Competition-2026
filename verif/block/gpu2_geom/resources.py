@@ -43,7 +43,9 @@ tops = sys.argv[1:] or [
     'edrv32_gpu2_geom_assemble', 'edrv32_gpu2_geom_index', 'edrv32_gpu2_geom_math',
     'edrv32_gpu2_geom_q4', 'edrv32_gpu2_geom_intersect', 'edrv32_gpu2_geom_project',
     'edrv32_gpu2_geom_vertex', 'edrv32_gpu2_geom_clip', 'edrv32_gpu2_geom_area',
-    'edrv32_gpu2_geom_bin', 'edrv32_gpu2_geom_write', 'edrv32_gpu2_geom_draw',
+    'edrv32_gpu2_geom_bin', 'edrv32_gpu2_geom_write', 'edrv32_gpu2_geom_bbox',
+    'edrv32_gpu2_geom_source', 'edrv32_gpu2_geom_fields', 'edrv32_gpu2_geom_pending',
+    'edrv32_gpu2_geom_draw',
     'edrv32_gpu2_geom',
 ]
 version = subprocess.check_output(['yosys', '-V'], text=True).strip()
@@ -72,6 +74,9 @@ for top in tops:
             depth.update((bit, 0) for bit in port['bits'])
     combinational = []
     endpoints = []
+    for port in design['ports'].values():
+        if port['direction'] == 'output':
+            endpoints.extend(port['bits'])
     for cell in cells.values():
         inputs, outputs = [], []
         for name, bits in cell['connections'].items():

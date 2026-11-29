@@ -80,12 +80,12 @@ module edrv32_gpu2_geom_vertex (
     reg [127:0] operand_b_r;
     reg [127:0] operand_c_r;
     reg [13:0] operand_tag_r;
-    // RAM outputs terminate here: swizzle and sign selection start at registers.
+    // Synchronous RF outputs replace the former RF capture edge.
     reg source_valid_r;
     reg [4:0] source_op_r;
-    reg [127:0] read0_r;
     reg [127:0] read1_r;
-    reg [127:0] read2_r;
+    (* keep = "true", syn_preserve = 1 *) reg [7:0] source_attribute_r;
+    wire [127:0] source1_rf_w;
     reg [13:0] source_tag_r;
     reg [7:0] source_swizzle0_r;
     reg [7:0] source_swizzle1_r;
@@ -104,8 +104,8 @@ module edrv32_gpu2_geom_vertex (
     wire [127:0] rf0_w;
     wire [127:0] rf1_w;
     wire [127:0] rf2_w;
-    wire [127:0] constant1_w;
-    wire [127:0] constant2_w;
+    wire [9:0] read_address1_w;
+    wire [9:0] read_address2_w;
     wire [127:0] source0_w;
     wire [127:0] source1_w;
     wire [127:0] source2_w;
@@ -141,6 +141,10 @@ module edrv32_gpu2_geom_vertex (
     assign rf_addr1_w = {context_r, instruction_r[34:30]};
     assign rf_addr2_w = {context_r, instruction_r[51:47]};
     assign rf_write_addr_w = math_tag_i[12:4];
+    assign read_address1_w = opcode_w == 5'd18 || instruction_r[29]
+        ? {3'b100, constant1_addr_w} : {1'b0, rf_addr1_w};
+    assign read_address2_w = instruction_r[46]
+        ? {3'b100, constant2_addr_w} : {1'b0, rf_addr2_w};
     assign store_valid_o = store_valid_r;
     assign store_context_o = store_tag_r[12:9];
     assign store_index_o = store_tag_r[6:4];
@@ -177,8 +181,13 @@ module edrv32_gpu2_geom_vertex (
     end
     genvar bank;
     genvar lane;
-    genvar half;
+    genvar region;
     generate
+        for (region = 0; region < 8; region = region + 1) begin : g_attribute
+            // Select after swizzle/modifiers: the RF read path stays within two LUTs.
+            assign source1_w[region*16 +: 16] = source_attribute_r[region]
+                ? read1_r[region*16 +: 16] : source1_rf_w[region*16 +: 16];
+        end
         for (bank = 0; bank < PROGRAM_BANKS; bank = bank + 1) begin : g_program
             edrv32_ram_gpu2_sdp36 u_program (
                 .clk_i(clk_i),
@@ -193,68 +202,59 @@ module edrv32_gpu2_geom_vertex (
         for (lane = 0; lane < 4; lane = lane + 1) begin : g_rf_lane
             assign store_data_o[lane*32 +: 32] = store_tag_r[lane]
                 ? store_data_r[lane*32 +: 32] : 32'b0;
-            for (half = 0; half < 2; half = half + 1) begin : g_half
-                wire write_w;
-                assign write_w = math_valid_i && !math_tag_i[13] && math_tag_i[lane];
-                edrv32_ram_gpu2_geom_word16 u_rf0 (
-                    .clk_i(clk_i),
-                    .wr_en_i(write_w),
-                    .wr_addr_i(rf_write_addr_w),
-                    .wr_data_i(math_data_i[lane*32+half*16 +: 16]),
-                    .rd_addr_i(rf_addr0_w),
-                    .rd_data_o(rf0_w[lane*32+half*16 +: 16])
-                );
-                edrv32_ram_gpu2_geom_word16 u_rf1 (
-                    .clk_i(clk_i),
-                    .wr_en_i(write_w),
-                    .wr_addr_i(rf_write_addr_w),
-                    .wr_data_i(math_data_i[lane*32+half*16 +: 16]),
-                    .rd_addr_i(rf_addr1_w),
-                    .rd_data_o(rf1_w[lane*32+half*16 +: 16])
-                );
-                edrv32_ram_gpu2_geom_word16 u_rf2 (
-                    .clk_i(clk_i),
-                    .wr_en_i(write_w),
-                    .wr_addr_i(rf_write_addr_w),
-                    .wr_data_i(math_data_i[lane*32+half*16 +: 16]),
-                    .rd_addr_i(rf_addr2_w),
-                    .rd_data_o(rf2_w[lane*32+half*16 +: 16])
-                );
-                edrv32_ram_gpu2_geom_word16_128 u_constant1 (
-                    .clk_i(clk_i),
-                    .wr_en_i(constant_write_i),
-                    .wr_addr_i(constant_addr_i),
-                    .wr_data_i(constant_data_i[lane*32+half*16 +: 16]),
-                    .rd_addr_i(constant1_addr_w),
-                    .rd_data_o(constant1_w[lane*32+half*16 +: 16])
-                );
-                edrv32_ram_gpu2_geom_word16_128 u_constant2 (
-                    .clk_i(clk_i),
-                    .wr_en_i(constant_write_i),
-                    .wr_addr_i(constant_addr_i),
-                    .wr_data_i(constant_data_i[lane*32+half*16 +: 16]),
-                    .rd_addr_i(constant2_addr_w),
-                    .rd_data_o(constant2_w[lane*32+half*16 +: 16])
-                );
-            end
+            wire write_w;
+            wire [9:0] mixed_address_w;
+            wire [31:0] mixed_data_w;
+            assign write_w = math_valid_i && !math_tag_i[13] && math_tag_i[lane];
+            assign mixed_address_w = constant_write_i
+                ? {3'b100, constant_addr_i} : {1'b0, rf_write_addr_w};
+            assign mixed_data_w = constant_write_i
+                ? constant_data_i[lane*32 +: 32] : math_data_i[lane*32 +: 32];
+            edrv32_ram_gpu2_geom_rf32 u_rf0 (
+                .clk_i(clk_i),
+                .wr_en_i(write_w),
+                .wr_addr_i({1'b0, rf_write_addr_w}),
+                .wr_data_i(math_data_i[lane*32 +: 32]),
+                .rd_en_i(enqueue_w),
+                .rd_addr_i({1'b0, rf_addr0_w}),
+                .rd_data_o(rf0_w[lane*32 +: 32])
+            );
+            edrv32_ram_gpu2_geom_rf32 u_rf1 (
+                .clk_i(clk_i),
+                .wr_en_i(write_w || constant_write_i),
+                .wr_addr_i(mixed_address_w),
+                .wr_data_i(mixed_data_w),
+                .rd_en_i(enqueue_w),
+                .rd_addr_i(read_address1_w),
+                .rd_data_o(rf1_w[lane*32 +: 32])
+            );
+            edrv32_ram_gpu2_geom_rf32 u_rf2 (
+                .clk_i(clk_i),
+                .wr_en_i(write_w || constant_write_i),
+                .wr_addr_i(mixed_address_w),
+                .wr_data_i(mixed_data_w),
+                .rd_en_i(enqueue_w),
+                .rd_addr_i(read_address2_w),
+                .rd_data_o(rf2_w[lane*32 +: 32])
+            );
         end
     endgenerate
     edrv32_gpu2_geom_source u_source0 (
-        .data_i(read0_r),
+        .data_i(rf0_w),
         .swizzle_i(source_swizzle0_r),
         .absolute_i(source_absolute_r),
         .negate_i(source_negate_r[0]),
         .data_o(source0_w)
     );
     edrv32_gpu2_geom_source u_source1 (
-        .data_i(read1_r),
+        .data_i(rf1_w),
         .swizzle_i(source_swizzle1_r),
         .absolute_i(1'b0),
         .negate_i(source_negate_r[1]),
-        .data_o(source1_w)
+        .data_o(source1_rf_w)
     );
     edrv32_gpu2_geom_source u_source2 (
-        .data_i(read2_r),
+        .data_i(rf2_w),
         .swizzle_i(source_swizzle2_r),
         .absolute_i(1'b0),
         .negate_i(source_negate_r[2]),
@@ -348,10 +348,8 @@ module edrv32_gpu2_geom_vertex (
         if (enqueue_w) begin
             source_op_r <= opcode_w == 5'd14 || opcode_w == 5'd15 || opcode_w == 5'd18
                 ? 5'd1 : opcode_w;
-            read0_r <= rf0_w;
-            read1_r <= opcode_w == 5'd14 ? attr_data_i
-                : opcode_w == 5'd18 || instruction_r[29] ? constant1_w : rf1_w;
-            read2_r <= instruction_r[46] ? constant2_w : rf2_w;
+            source_attribute_r <= {8{opcode_w == 5'd14}};
+            if (opcode_w == 5'd14) read1_r <= attr_data_i;
             source_tag_r <= {opcode_w == 5'd15, context_r, instruction_r[9:5],
                 (opcode_w == 5'd15 && instruction_r[9:5] >= 5'd5)
                 ? {3'b0, instruction_r[10]} : instruction_r[13:10]};

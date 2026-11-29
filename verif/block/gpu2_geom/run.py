@@ -4,6 +4,7 @@ from pathlib import Path
 import struct
 import subprocess
 import sys
+from collections import OrderedDict
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
@@ -32,8 +33,35 @@ class Memory(Ddr):
 
 ddr = Memory()
 commands, frames = [], []
+generations = []
+lookups = []
 areas = []
 original_emit = g.emit
+
+
+class InputCache(OrderedDict):
+    def clear(self):
+        super().clear()
+        self.slots = {}
+        self.next_slot = 0
+
+    def __contains__(self, index):
+        hit = super().__contains__(index)
+        lookups.append((index, int(hit), self.slots[index] if hit else self.next_slot))
+        return hit
+
+    def __setitem__(self, index, point):
+        self.slots[index] = self.next_slot
+        self.next_slot = (self.next_slot + 1) % 64
+        super().__setitem__(index, point)
+
+    def popitem(self, last=True):
+        # Some Python builds implement popitem via a membership check; it is not a lookup.
+        index = next(reversed(self) if last else iter(self))
+        point = OrderedDict.__getitem__(self, index)
+        OrderedDict.__delitem__(self, index)
+        del self.slots[index]
+        return index, point
 
 
 def capture_area(frame, points, provoking):
@@ -79,6 +107,8 @@ def begin(slot, width=128, height=128):
     ddr.write(target, struct.pack('<8I', *words))
     command(0x10, target, base + 0x20000, slot=slot)
     frame = g.begin_frame(ddr, target, base + 0x20000)
+    frame.cache = InputCache()
+    generations.append(len(ddr.writes))
     return base
 
 
@@ -98,7 +128,7 @@ def state(points=None, flags=0, viewport=128, scissor=None, pixel=0x1b000, curre
                      [index / 8, .3, 0, 1.25] if attr in (3, 4) else
                      [-.7 if index == 0 else .8, 0, 0, 1])
             ddr.write(next_data + index * 16, struct.pack('<4I', *(f.bits(x) for x in value)))
-        next_data += 0x1000
+        next_data += ((max(0x1000, len(points) * 16) + 4095) // 4096) * 4096
     packet[12] = flags
     packet[13:17] = [(-17 & 65535) | (23 << 16), viewport | viewport << 16,
                      f.bits(.1), f.bits(.9)]
@@ -112,14 +142,14 @@ def state(points=None, flags=0, viewport=128, scissor=None, pixel=0x1b000, curre
     return points
 
 
-def draw(kind, count, indices=None):
+def draw(kind, count, indices=None, action=1):
     global next_index
     if indices is None:
-        command(0x20, p3=kind, count=count)
+        command(0x20, p3=kind, count=count, action=action)
         indices = range(count)
     else:
         ddr.write(next_index, struct.pack('<' + 'H' * len(indices), *indices))
-        command(0x21, next_index, kind, count=len(indices))
+        command(0x21, next_index, kind, count=len(indices), action=action)
         next_index += 0x400
     ddr.record = True
     g.draw(frame, kind, indices, model_program, constants)
@@ -192,6 +222,7 @@ end(0)
 # Abort after DRAW's first accepted input read, before any record has been produced.
 begin(1)
 command(0x20, p3=4, count=3, action=2)
+lookups.append((0, 0, 0))
 begin(1)
 state([(.1, .2, 0, 1)])
 draw(0, 1)
@@ -234,6 +265,46 @@ state([(.3, .4, 0, 1)], flags=1 << 10)
 draw(0, 1)
 end(1)
 
+# D1 command-path measurement has no input/execute overlap and reuses the existing clip RAM.
+subprocess.run([sys.executable, str(ROOT / 'verif/unit/gpu2_geom_vertex/perf.py'), '--emit-only'],
+               cwd=ROOT, check=True)
+d1_rows = [int(row, 16) for row in (ROOT / 'build/grg/perf/program.hex').read_text().splitlines()]
+d1_banks = [int(row, 16) for row in (ROOT / 'build/grg/perf/constants.hex').read_text().splitlines()]
+ddr.write(0x180000, b''.join(row.to_bytes(22, 'little') + bytes(10) for row in d1_rows))
+ddr.write(0x188000, b''.join(row.to_bytes(16, 'little') for row in d1_banks))
+command(2, 0x180000, 1024 << 10)
+command(3, 0x188000, 128 << 7)
+model_program = [v.decode(row & ((1 << 64) - 1)) for row in d1_rows]
+constants = {index: list(struct.unpack('<4I', row.to_bytes(16, 'little')))
+             for index, row in enumerate(d1_banks)}
+begin(0)
+points = [(-.4, -.4, 0, 1), (.4, -.4, 0, 1), (-.4, .4, 0, 1)] * 512
+state(points)
+draw(4, len(points), action=4)
+grid_points = [(-.4 + x * .8 / 32, -.4 + y * .4, 0, 1)
+               for y in range(3) for x in range(33)]
+indices = []
+for y in range(2):
+    for x in range(32):
+        a, b = y * 33 + x, (y + 1) * 33 + x
+        indices += [a, a + 1, b, a + 1, b + 1, b]
+state(grid_points)
+draw(4, 0, indices, action=5)
+end(0)
+
+# A conventional 32x32 vertex grid, separate record generation from the large array draw.
+begin(1)
+points = [(-.4 + x * .8 / 31, -.4 + y * .8 / 31, 0, 1)
+          for y in range(32) for x in range(32)]
+indices = []
+for y in range(31):
+    for x in range(31):
+        a, b = y * 32 + x, (y + 1) * 32 + x
+        indices += [a, a + 1, b, a + 1, b + 1, b]
+state(points)
+draw(4, 0, indices, action=6)
+end(1)
+
 # Input pages include only command payloads; model writes are overwritten by the scoreboard.
 with (OUT / 'input.hex').open('w') as stream:
     for page, data in sorted(ddr.pages.items()):
@@ -245,6 +316,13 @@ with (OUT / 'commands.txt').open('w') as stream:
 with (OUT / 'writes.txt').open('w') as stream:
     for address, data in ddr.writes:
         stream.write(f'{address:08x} {int.from_bytes(data, "little"):064x}\n')
+for number, (start, stop) in enumerate(zip(generations, generations[1:] + [len(ddr.writes)])):
+    with (OUT / f'generation{number}.txt').open('w') as stream:
+        stream.write(f'{stop - start:x}\n')
+        for address, data in ddr.writes[start:stop]:
+            stream.write(f'{address:08x} {int.from_bytes(data, "little"):064x}\n')
+(OUT / 'lookups.txt').write_text(''.join(f'{index:x} {hit:x} {slot:x}\n'
+                                        for index, hit, slot in lookups))
 (OUT / 'frames.txt').write_text(''.join(f'{count:x} {slot:x}\n' for count, slot in frames))
 (OUT / 'areas.txt').write_text(''.join(f'{area & ((1 << 37) - 1):010x}\n' for area in areas))
 (OUT / 'fixture.txt').write_text(f'commands={len(commands)} writes={len(ddr.writes)} frames={len(frames)}\n')

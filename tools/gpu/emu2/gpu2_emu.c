@@ -1129,6 +1129,16 @@ void gpu2_emu_write(struct gpu2_emu *g, uint32_t offset, uint32_t v)
 {
     switch (offset) {
     case 4:
+        if (v & 8) {
+            /* Spec 4: SOFT_RST resets registers/control; data RAM keeps contents. */
+            for (int i = 0; i < 2; ++i) { free_frame(g->frames[i]); g->frames[i] = NULL; }
+            g->ctrl = g->irq_en = g->irq_stat = g->err_code = 0;
+            g->desc_base = g->desc_count = g->done_count = 0;
+            g->retired_frame = g->fence_seq = g->slots[0] = g->slots[1] = 0;
+            g->pixel_address = g->target_address = g->command_index = 0;
+            g->error = g->pending_count = g->slot = 0;
+            break;
+        }
         g->ctrl = v & 1;
         if (v & 4) {
             g->pending_count = 0; g->slots[0] = g->slots[1] = 0; g->error = 0;

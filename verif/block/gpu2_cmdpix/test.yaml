@@ -1,0 +1,10 @@
+top: control_tb
+files: files.f
+defines: SIM_MODE
+parameters:
+software:
+timeout: 120
+pass: PASS
+tier: smoke full
+simulator: verilator
+runner: python3 verif/block/gpu2_cmdpix/run.py

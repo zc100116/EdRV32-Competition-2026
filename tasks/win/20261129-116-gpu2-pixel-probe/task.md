@@ -1,4 +1,19 @@
-# 卡 116 第二轮：GPU v2 完整像素通路探针（片元输入 → 像素算术 → tile 缓冲读改写）
+# 卡 116 第三轮：完整像素通路复测（fog_valid_r 锥修正）
+
+第二轮（结果分支 42bb222a3）：LUT 4247 / FF 4246 / APM 28 / DRM 5，Slow WNS −1.053 ns（178.6 MHz），最差路径从 `u_color/fog_valid_r` 到两 lane `u_env` 的 APM X 输入，6–9 级。本轮只换被测 RTL，其余全部按第二轮执行（同一工程目录 `G:\orca\EdRV32-FPGA\gpu2_pixel`、同一驱动、同一产物格式）。
+
+| 项 | 第三轮内容 |
+|---|---|
+| 代码 | 本轮任务卡提交（`git log -1 --format=%H origin/zc100116/gpu-dev -- tasks/win/20261129-116-gpu2-pixel-probe`）；被测 RTL 为 63d8937e8 起的像素通路（之后的提交不改探针文件）。相对第二轮只改了 `edrv32_gpu2_pix_color.v`、`edrv32_gpu2_pix_env.v`，新增 `edrv32_gpu2_pix_env_args.v`、`edrv32_gpu2_pix_env_math.v`（文件列表 `gpu2_probe_pixel.f` 已加入） |
+| IP | 与第二轮相同、未改说明和包装；工程 ipcore 里的 3 个 IP 由流程照常重新生成即可 |
+| 结果分支 | 继续用 `win/20261129-116-gpu2-pixel-probe`：第二轮的 result.md 和 artifacts 移到 `round2/`，合入本轮任务卡提交 |
+| result.md | 加一节与第二轮的对比：WNS、估算频率、最差路径起点和级数、LUT/FF/APM/DRM、u_color 及两 lane u_env 的 LUT/FF |
+
+---
+
+# 第二轮任务卡（保留供参照）
+
+## 卡 116 第二轮：GPU v2 完整像素通路探针（片元输入 → 像素算术 → tile 缓冲读改写）
 
 第一轮（结果分支 `win/20261129-116-gpu2-pixel-probe` 7d5472d34）只测了两 lane 像素算术：LUT 4329、FF 3559、APM 32、DRM 0、WNS −0.707 ns。本轮按下面各项替换第一轮的对应内容；没有提到的节（环境、第 6 节产物格式、提取脚本、通过判据）照旧。
 

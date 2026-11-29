@@ -39,7 +39,13 @@ class Gpu:
 
     def write(self, offset, value):
         value &= 0xffffffff
-        if offset == 0x004:
+        if offset == 0x004 and value & 8:
+            # Spec 4: SOFT_RST in IDLE resets all registers and control state;
+            # data RAM (program, constants, loaded state words) keeps contents.
+            keep = self.program, self.constants, self.state
+            self.__init__(self.ddr)
+            self.program, self.constants, self.state = keep
+        elif offset == 0x004:
             self.ctrl = value & 1
             if value & 4:
                 self.pending.clear()
