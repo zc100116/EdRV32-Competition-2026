@@ -1,3 +1,5 @@
+../../../../rtl/cpu/edrv32_cpu2_late_mux8.v
+../../../../rtl/cpu/edrv32_cpu2_payload_leaf16.v
 +incdir+../../../../rtl/include
 ../../../../rtl/cpu2/edrv32_cpu2_icache.v
 ../../../../rtl/tech/edrv32_ram_cpu2_icache_data54.v

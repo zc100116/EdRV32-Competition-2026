@@ -1,3 +1,5 @@
+../../../rtl/cpu/edrv32_cpu2_late_mux8.v
+../../../rtl/cpu/edrv32_cpu2_payload_leaf16.v
 tb.sv
 +incdir+../../../rtl/include
 ../../../rtl/cpu2/edrv32_cpu2_frontend.v

@@ -175,13 +175,13 @@ module edrv32_cpu2_icache #(
     generate
         for (compare_way = 0; compare_way < 2;
             compare_way = compare_way+1) begin : g_tag_compare
-            wire [18:0] unequal0_w = {1'b0,
-                (tag0_w[compare_way][17:0] ^ pipe_bank0_addr_r[31:14])} + 19'h3ffff;
-            wire [18:0] unequal1_w = {1'b0,
-                (tag1_w[compare_way][17:0] ^ pipe_bank1_addr_r[31:14])} + 19'h3ffff;
-            wire unused_carry_w = ^{unequal0_w[17:0], unequal1_w[17:0]};
-            assign hit0_w[compare_way] = tag0_w[compare_way][18] && !unequal0_w[18];
-            assign hit1_w[compare_way] = tag1_w[compare_way][18] && !unequal1_w[18];
+            wire [19:0] unequal0_w = {1'b0, !tag0_w[compare_way][18],
+            (tag0_w[compare_way][17:0] ^ pipe_bank0_addr_r[31:14])} + 20'h7ffff;
+            wire [19:0] unequal1_w = {1'b0, !tag1_w[compare_way][18],
+            (tag1_w[compare_way][17:0] ^ pipe_bank1_addr_r[31:14])} + 20'h7ffff;
+            wire unused_carry_w = ^{unequal0_w[18:0], unequal1_w[18:0]};
+            assign hit0_w[compare_way] = !unequal0_w[19];
+            assign hit1_w[compare_way] = !unequal1_w[19];
         end
     endgenerate
     assign complete0_w = done0_r[pipe_slot_r] || pma_error0_w ||
@@ -190,37 +190,321 @@ module edrv32_cpu2_icache #(
         (cacheable1_w && |hit1_w);
     assign pipe_complete_w = complete0_w && complete1_w;
     assign response_pipe_w = pipe_use_w && pipe_slot_r == head_r;
-    assign ic_resp_valid_o = valid_r[head_r] &&
-        ((done0_r[head_r] && done1_r[head_r]) || (response_pipe_w && pipe_complete_w));
+    wire [7:0] lookup_lo_w;
+    wire [7:0] lookup_hi_w;
+    wire [7:0] lookup_flags_w;
+    wire head_done_w;
+    wire [7:0] head_done_q_w;
+    wire unused_head_done_w = ^(head_done_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_head_done (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, 1'b0}),
+        .data1_i({{7{1'b0}}, done1_r[head_r]}),
+        .select_i(done0_r[head_r]),
+        .data_o(head_done_q_w)
+    );
+    assign head_done_w = head_done_q_w[0:0];
+    wire [2:0] lookup_any_w = {1'b0,head_done_w,response_pipe_w} + 3'd3;
+    wire unused_lookup_any_w = ^lookup_any_w[1:0];
+    wire [7:0] lookup_admission_q_w;
+    wire unused_lookup_admission_w = ^(lookup_admission_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_lookup_admission (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, 1'b0}),
+        .data1_i({{7{1'b0}}, lookup_any_w[2]}),
+        .select_i(valid_r[head_r]),
+        .data_o(lookup_admission_q_w)
+    );
+    assign ic_resp_lookup_valid_o = lookup_admission_q_w[0:0];
+    wire [3:0] h00_complete0_w = {1'b0,done0_r[pipe_slot_r],
+    pma_error0_w,(cacheable0_w && 1'b0)} + 4'h7;
+    wire unused_h00_complete0_w = ^h00_complete0_w[2:0];
+    wire [3:0] h00_complete1_w = {1'b0,done1_r[pipe_slot_r],
+    pma_error1_w,(cacheable1_w && 1'b0)} + 4'h7;
+    wire unused_h00_complete1_w = ^h00_complete1_w[2:0];
+    wire [3:0] h00_incomplete_w = {1'b0,!response_pipe_w,
+    !h00_complete0_w[3],!h00_complete1_w[3]} + 4'h7;
+    wire [2:0] h00_available_w = {1'b0,head_done_w,!h00_incomplete_w[3]} + 3'd3;
+    wire unused_h00_conditions_w = ^{h00_incomplete_w[2:0],h00_available_w[1:0]};
+    wire valid_h00_w;
+    wire miss_h00_w;
+    wire [7:0] h00_valid_q_w;
+    wire unused_h00_valid_w = ^(h00_valid_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_h00_valid (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, 1'b0}),
+        .data1_i({{7{1'b0}}, h00_available_w[2]}),
+        .select_i(valid_r[head_r]),
+        .data_o(h00_valid_q_w)
+    );
+    assign valid_h00_w = h00_valid_q_w[0:0];
+    wire [7:0] h00_miss_q_w;
+    wire unused_h00_miss_w = ^(h00_miss_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_h00_miss (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, ic_resp_lookup_valid_o}),
+        .data1_i({{7{1'b0}}, 1'b0}),
+        .select_i(valid_h00_w),
+        .data_o(h00_miss_q_w)
+    );
+    assign miss_h00_w = h00_miss_q_w[0:0];
+    wire [7:0] flags_h00_w = {6'd0,miss_h00_w,valid_h00_w};
+    wire [3:0] h01_complete0_w = {1'b0,done0_r[pipe_slot_r],
+    pma_error0_w,(cacheable0_w && 1'b0)} + 4'h7;
+    wire unused_h01_complete0_w = ^h01_complete0_w[2:0];
+    wire [3:0] h01_complete1_w = {1'b0,done1_r[pipe_slot_r],
+    pma_error1_w,(cacheable1_w && 1'b1)} + 4'h7;
+    wire unused_h01_complete1_w = ^h01_complete1_w[2:0];
+    wire [3:0] h01_incomplete_w = {1'b0,!response_pipe_w,
+    !h01_complete0_w[3],!h01_complete1_w[3]} + 4'h7;
+    wire [2:0] h01_available_w = {1'b0,head_done_w,!h01_incomplete_w[3]} + 3'd3;
+    wire unused_h01_conditions_w = ^{h01_incomplete_w[2:0],h01_available_w[1:0]};
+    wire valid_h01_w;
+    wire miss_h01_w;
+    wire [7:0] h01_valid_q_w;
+    wire unused_h01_valid_w = ^(h01_valid_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_h01_valid (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, 1'b0}),
+        .data1_i({{7{1'b0}}, h01_available_w[2]}),
+        .select_i(valid_r[head_r]),
+        .data_o(h01_valid_q_w)
+    );
+    assign valid_h01_w = h01_valid_q_w[0:0];
+    wire [7:0] h01_miss_q_w;
+    wire unused_h01_miss_w = ^(h01_miss_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_h01_miss (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, ic_resp_lookup_valid_o}),
+        .data1_i({{7{1'b0}}, 1'b0}),
+        .select_i(valid_h01_w),
+        .data_o(h01_miss_q_w)
+    );
+    assign miss_h01_w = h01_miss_q_w[0:0];
+    wire [7:0] flags_h01_w = {6'd0,miss_h01_w,valid_h01_w};
+    wire [3:0] h10_complete0_w = {1'b0,done0_r[pipe_slot_r],
+    pma_error0_w,(cacheable0_w && 1'b1)} + 4'h7;
+    wire unused_h10_complete0_w = ^h10_complete0_w[2:0];
+    wire [3:0] h10_complete1_w = {1'b0,done1_r[pipe_slot_r],
+    pma_error1_w,(cacheable1_w && 1'b0)} + 4'h7;
+    wire unused_h10_complete1_w = ^h10_complete1_w[2:0];
+    wire [3:0] h10_incomplete_w = {1'b0,!response_pipe_w,
+    !h10_complete0_w[3],!h10_complete1_w[3]} + 4'h7;
+    wire [2:0] h10_available_w = {1'b0,head_done_w,!h10_incomplete_w[3]} + 3'd3;
+    wire unused_h10_conditions_w = ^{h10_incomplete_w[2:0],h10_available_w[1:0]};
+    wire valid_h10_w;
+    wire miss_h10_w;
+    wire [7:0] h10_valid_q_w;
+    wire unused_h10_valid_w = ^(h10_valid_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_h10_valid (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, 1'b0}),
+        .data1_i({{7{1'b0}}, h10_available_w[2]}),
+        .select_i(valid_r[head_r]),
+        .data_o(h10_valid_q_w)
+    );
+    assign valid_h10_w = h10_valid_q_w[0:0];
+    wire [7:0] h10_miss_q_w;
+    wire unused_h10_miss_w = ^(h10_miss_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_h10_miss (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, ic_resp_lookup_valid_o}),
+        .data1_i({{7{1'b0}}, 1'b0}),
+        .select_i(valid_h10_w),
+        .data_o(h10_miss_q_w)
+    );
+    assign miss_h10_w = h10_miss_q_w[0:0];
+    wire [7:0] flags_h10_w = {6'd0,miss_h10_w,valid_h10_w};
+    wire [3:0] h11_complete0_w = {1'b0,done0_r[pipe_slot_r],
+    pma_error0_w,(cacheable0_w && 1'b1)} + 4'h7;
+    wire unused_h11_complete0_w = ^h11_complete0_w[2:0];
+    wire [3:0] h11_complete1_w = {1'b0,done1_r[pipe_slot_r],
+    pma_error1_w,(cacheable1_w && 1'b1)} + 4'h7;
+    wire unused_h11_complete1_w = ^h11_complete1_w[2:0];
+    wire [3:0] h11_incomplete_w = {1'b0,!response_pipe_w,
+    !h11_complete0_w[3],!h11_complete1_w[3]} + 4'h7;
+    wire [2:0] h11_available_w = {1'b0,head_done_w,!h11_incomplete_w[3]} + 3'd3;
+    wire unused_h11_conditions_w = ^{h11_incomplete_w[2:0],h11_available_w[1:0]};
+    wire valid_h11_w;
+    wire miss_h11_w;
+    wire [7:0] h11_valid_q_w;
+    wire unused_h11_valid_w = ^(h11_valid_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_h11_valid (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, 1'b0}),
+        .data1_i({{7{1'b0}}, h11_available_w[2]}),
+        .select_i(valid_r[head_r]),
+        .data_o(h11_valid_q_w)
+    );
+    assign valid_h11_w = h11_valid_q_w[0:0];
+    wire [7:0] h11_miss_q_w;
+    wire unused_h11_miss_w = ^(h11_miss_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_h11_miss (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, ic_resp_lookup_valid_o}),
+        .data1_i({{7{1'b0}}, 1'b0}),
+        .select_i(valid_h11_w),
+        .data_o(h11_miss_q_w)
+    );
+    assign miss_h11_w = h11_miss_q_w[0:0];
+    wire [7:0] flags_h11_w = {6'd0,miss_h11_w,valid_h11_w};
+    wire [7:0] lookup0_q_w;
+    wire unused_lookup0_w = ^(lookup0_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_lookup0 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, flags_h00_w}),
+        .data1_i({{0{1'b0}}, flags_h10_w}),
+        .select_i((|hit0_w)),
+        .data_o(lookup0_q_w)
+    );
+    assign lookup_lo_w = lookup0_q_w[7:0];
+    wire [7:0] lookup1_q_w;
+    wire unused_lookup1_w = ^(lookup1_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_lookup1 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, flags_h01_w}),
+        .data1_i({{0{1'b0}}, flags_h11_w}),
+        .select_i((|hit0_w)),
+        .data_o(lookup1_q_w)
+    );
+    assign lookup_hi_w = lookup1_q_w[7:0];
+    wire [7:0] lookup_final_q_w;
+    wire unused_lookup_final_w = ^(lookup_final_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_lookup_final (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, lookup_lo_w}),
+        .data1_i({{0{1'b0}}, lookup_hi_w}),
+        .select_i((|hit1_w)),
+        .data_o(lookup_final_q_w)
+    );
+    assign lookup_flags_w = lookup_final_q_w[7:0];
+    wire unused_lookup_flags_w = ^lookup_flags_w[7:2];
+    assign ic_resp_valid_o = lookup_flags_w[0];
     // Admission assumes a hit. Only the registered miss result can revoke it.
-    assign ic_resp_lookup_valid_o = valid_r[head_r] &&
-        ((done0_r[head_r] && done1_r[head_r]) || response_pipe_w);
-    assign ic_resp_lookup_miss_o = ic_resp_lookup_valid_o && !ic_resp_valid_o;
+
+    assign ic_resp_lookup_miss_o = lookup_flags_w[1];
     assign pop_w = ic_resp_valid_o && ic_resp_ready_i;
-    assign ic_resp_bank0_way0_instr_o = response_pipe_w && !done0_r[head_r] ?
-        data_w[0] : word00_r[head_r][31:0];
-    assign ic_resp_bank0_way0_control_o = response_pipe_w && !done0_r[head_r] ?
-        control_w[0] : word00_r[head_r][53:32];
-    assign ic_resp_bank0_way1_instr_o = response_pipe_w && !done0_r[head_r] ?
-        data_w[1] : word01_r[head_r][31:0];
-    assign ic_resp_bank0_way1_control_o = response_pipe_w && !done0_r[head_r] ?
-        control_w[1] : word01_r[head_r][53:32];
-    assign ic_resp_bank1_way0_instr_o = response_pipe_w && !done1_r[head_r] ?
-        data_w[2] : word10_r[head_r][31:0];
-    assign ic_resp_bank1_way0_control_o = response_pipe_w && !done1_r[head_r] ?
-        control_w[2] : word10_r[head_r][53:32];
-    assign ic_resp_bank1_way1_instr_o = response_pipe_w && !done1_r[head_r] ?
-        data_w[3] : word11_r[head_r][31:0];
-    assign ic_resp_bank1_way1_control_o = response_pipe_w && !done1_r[head_r] ?
-        control_w[3] : word11_r[head_r][53:32];
-    assign ic_resp_bank0_way_hit_o = response_pipe_w && !done0_r[head_r] ?
-        hit0_w : hit0_r[head_r];
-    assign ic_resp_bank1_way_hit_o = response_pipe_w && !done1_r[head_r] ?
-        hit1_w : hit1_r[head_r];
-    assign ic_resp_bank0_error_o = response_pipe_w && !done0_r[head_r] ?
-        pma_error0_w : error0_r[head_r];
-    assign ic_resp_bank1_error_o = response_pipe_w && !done1_r[head_r] ?
-        pma_error1_w : error1_r[head_r];
+    wire [55:0] source_b0_w0_w;
+    generate
+        wire [63:0] source_b0_w0_a_w = {{8{1'b0}}, {error0_r[head_r], hit0_r[head_r][0],
+            word00_r[head_r]}};
+        wire [63:0] source_b0_w0_b_w = {{8{1'b0}}, {pma_error0_w, hit0_w[0], control_w[0],
+            data_w[0]}};
+        wire [63:0] source_b0_w0_q_w;
+        wire unused_source_b0_w0_w = ^(source_b0_w0_q_w >> 56);
+        genvar source_b0_w0_part;
+        for (source_b0_w0_part = 0; source_b0_w0_part < 4; source_b0_w0_part =
+            source_b0_w0_part+1) begin : g_source_b0_w0
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_payload_leaf16 u_mux (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i(source_b0_w0_a_w[16*source_b0_w0_part +: 16]),
+                .data1_i(source_b0_w0_b_w[16*source_b0_w0_part +: 16]),
+                .live_i(1'b1),
+                .known_way1_i(1'b0),
+                .late_way1_i(response_pipe_w && !done0_r[head_r]),
+                .data_o(source_b0_w0_q_w[16*source_b0_w0_part +: 16])
+            );
+        end
+        assign source_b0_w0_w = source_b0_w0_q_w[55:0];
+    endgenerate
+    assign ic_resp_bank0_way0_instr_o = source_b0_w0_w[31:0];
+    assign ic_resp_bank0_way0_control_o = source_b0_w0_w[53:32];
+    wire [55:0] source_b0_w1_w;
+    generate
+        wire [63:0] source_b0_w1_a_w = {{8{1'b0}}, {error0_r[head_r], hit0_r[head_r][1],
+            word01_r[head_r]}};
+        wire [63:0] source_b0_w1_b_w = {{8{1'b0}}, {pma_error0_w, hit0_w[1], control_w[1],
+            data_w[1]}};
+        wire [63:0] source_b0_w1_q_w;
+        wire unused_source_b0_w1_w = ^(source_b0_w1_q_w >> 56);
+        genvar source_b0_w1_part;
+        for (source_b0_w1_part = 0; source_b0_w1_part < 4; source_b0_w1_part =
+            source_b0_w1_part+1) begin : g_source_b0_w1
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_payload_leaf16 u_mux (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i(source_b0_w1_a_w[16*source_b0_w1_part +: 16]),
+                .data1_i(source_b0_w1_b_w[16*source_b0_w1_part +: 16]),
+                .live_i(1'b1),
+                .known_way1_i(1'b0),
+                .late_way1_i(response_pipe_w && !done0_r[head_r]),
+                .data_o(source_b0_w1_q_w[16*source_b0_w1_part +: 16])
+            );
+        end
+        assign source_b0_w1_w = source_b0_w1_q_w[55:0];
+    endgenerate
+    assign ic_resp_bank0_way1_instr_o = source_b0_w1_w[31:0];
+    assign ic_resp_bank0_way1_control_o = source_b0_w1_w[53:32];
+    wire [55:0] source_b1_w0_w;
+    generate
+        wire [63:0] source_b1_w0_a_w = {{8{1'b0}}, {error1_r[head_r], hit1_r[head_r][0],
+            word10_r[head_r]}};
+        wire [63:0] source_b1_w0_b_w = {{8{1'b0}}, {pma_error1_w, hit1_w[0], control_w[2],
+            data_w[2]}};
+        wire [63:0] source_b1_w0_q_w;
+        wire unused_source_b1_w0_w = ^(source_b1_w0_q_w >> 56);
+        genvar source_b1_w0_part;
+        for (source_b1_w0_part = 0; source_b1_w0_part < 4; source_b1_w0_part =
+            source_b1_w0_part+1) begin : g_source_b1_w0
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_payload_leaf16 u_mux (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i(source_b1_w0_a_w[16*source_b1_w0_part +: 16]),
+                .data1_i(source_b1_w0_b_w[16*source_b1_w0_part +: 16]),
+                .live_i(1'b1),
+                .known_way1_i(1'b0),
+                .late_way1_i(response_pipe_w && !done1_r[head_r]),
+                .data_o(source_b1_w0_q_w[16*source_b1_w0_part +: 16])
+            );
+        end
+        assign source_b1_w0_w = source_b1_w0_q_w[55:0];
+    endgenerate
+    assign ic_resp_bank1_way0_instr_o = source_b1_w0_w[31:0];
+    assign ic_resp_bank1_way0_control_o = source_b1_w0_w[53:32];
+    wire [55:0] source_b1_w1_w;
+    generate
+        wire [63:0] source_b1_w1_a_w = {{8{1'b0}}, {error1_r[head_r], hit1_r[head_r][1],
+            word11_r[head_r]}};
+        wire [63:0] source_b1_w1_b_w = {{8{1'b0}}, {pma_error1_w, hit1_w[1], control_w[3],
+            data_w[3]}};
+        wire [63:0] source_b1_w1_q_w;
+        wire unused_source_b1_w1_w = ^(source_b1_w1_q_w >> 56);
+        genvar source_b1_w1_part;
+        for (source_b1_w1_part = 0; source_b1_w1_part < 4; source_b1_w1_part =
+            source_b1_w1_part+1) begin : g_source_b1_w1
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_payload_leaf16 u_mux (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i(source_b1_w1_a_w[16*source_b1_w1_part +: 16]),
+                .data1_i(source_b1_w1_b_w[16*source_b1_w1_part +: 16]),
+                .live_i(1'b1),
+                .known_way1_i(1'b0),
+                .late_way1_i(response_pipe_w && !done1_r[head_r]),
+                .data_o(source_b1_w1_q_w[16*source_b1_w1_part +: 16])
+            );
+        end
+        assign source_b1_w1_w = source_b1_w1_q_w[55:0];
+    endgenerate
+    assign ic_resp_bank1_way1_instr_o = source_b1_w1_w[31:0];
+    assign ic_resp_bank1_way1_control_o = source_b1_w1_w[53:32];
+    assign ic_resp_bank0_way_hit_o = {source_b0_w1_w[54], source_b0_w0_w[54]};
+    assign ic_resp_bank1_way_hit_o = {source_b1_w1_w[54], source_b1_w0_w[54]};
+    assign ic_resp_bank0_error_o = source_b0_w0_w[55];
+    assign ic_resp_bank1_error_o = source_b1_w0_w[55];
     assign replacement0_w = !tag0_w[0][18] ? 1'b0 : !tag0_w[1][18] ? 1'b1 : lru0_w;
     assign replacement1_w = !tag1_w[0][18] ? 1'b0 : !tag1_w[1][18] ? 1'b1 : lru1_w;
     assign ic_inv_ready_o = !scan_r;
@@ -240,7 +524,7 @@ module edrv32_cpu2_icache #(
     assign tag_install_w = fill_last_w && miss_cacheable_r && !scan_r && !inv_start_w &&
         !fill_invalidated_r && !fill_error_r && axi_rresp_i == 2'b00;
     assign fill_addr_w = {miss_addr_r[13:5], fill_beat_r};
-    assign unused_w = ^{axi_rid_i, pipe_odd_r,
+    assign unused_w = ^{source_b0_w1_w[55], source_b1_w1_w[55],axi_rid_i, pipe_odd_r,
         miss_addr_r[2:0], slot_addr1_w[1:0], slot_bank0_addr_w[2:0],
         slot_bank1_addr_w[2:0], pipe_bank0_addr_r[13:0], pipe_bank1_addr_r[13:0],
         read_bank0_addr_w[2:0],
