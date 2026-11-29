@@ -26,8 +26,10 @@ module early_miss_tb;
         end
     end
     final begin
-        $display("TC1_EARLY_MISS width=%0d count=%0d cycles=%0d percent=%.6f",
-            ISSUE_WIDTH, misses_r, roi_cycles_r, 100.0*real'(misses_r)/real'(roi_cycles_r));
+        if (harness.perf_enabled) begin
+            $display("TC1_EARLY_MISS width=%0d count=%0d cycles=%0d percent=%.6f",
+                ISSUE_WIDTH, misses_r, roi_cycles_r, 100.0*real'(misses_r)/real'(roi_cycles_r));
+        end
     end
 endmodule
 /* verilator lint_on BLKSEQ */
