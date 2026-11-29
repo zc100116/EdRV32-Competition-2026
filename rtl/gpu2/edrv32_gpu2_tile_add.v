@@ -38,12 +38,14 @@ module edrv32_gpu2_tile_add (
         .mantissa_i(a_i[47:0]),
         .gap_i(gap_a_w),
         .guard_i(!difference_i),
+        .negate_i(1'b0),
         .aligned_o(aligned_a_w)
     );
     edrv32_gpu2_tile_align48 u_align_b (
         .mantissa_i(b_i[47:0]),
         .gap_i(gap_b_w),
         .guard_i(!difference_i),
+        .negate_i(difference_i && subtract_i),
         .aligned_o(aligned_b_w)
     );
     reg valid_r;
@@ -64,8 +66,7 @@ module edrv32_gpu2_tile_add (
         end else if (difference_i) begin
             // Step 3: shared three-vertex exponent, without ADD's three guards.
             a_r <= {{30{aligned_a_w[51]}}, aligned_a_w};
-            b_r <= subtract_i ? -{{30{aligned_b_w[51]}}, aligned_b_w} :
-                {{30{aligned_b_w[51]}}, aligned_b_w};
+            b_r <= {{30{aligned_b_w[51]}}, aligned_b_w};
             exponent_r <= common_exponent_i;
             passthrough_r <= 1'b0;
         end else if (a_i[47:0] == 48'b0) begin
