@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | v0.24 |
+| 版本 | v0.25 |
 | 日期 | 2026-11-29 |
 | 状态 | 草案；供协调者审核，不替代正在上板的 gpu-spec v0.6 |
 | 范围 | GPU v2 IP、原生命令、ES 1.1 驱动及桌面 GL 1.x 兼容层的边界 |
@@ -177,7 +177,7 @@ bin 必须为每个 64×64 tile 按原 draw/图元顺序保存一串列表项，
 
 ### 2.4 顶点微码 ISA 与算术
 
-每上下文必须有 32 个 vec4 FP32 寄存器；源必须支持 xyzw swizzle、negate、absolute，目的写 mask 必须保留未写分量。每拍必须可读取 3 个 RF 源和至多 2 个不同 draw 常量；常量索引初值 7 位、128 vec4。所有上下文必须按同一静态指令次序轮转，驱动排程必须消除 RAW 和唯一 RF 写回口冲突。
+每上下文必须有 32 个 vec4 FP32 寄存器；源必须支持 xyzw swizzle 和 negate，src0 还必须支持 absolute；目的写 mask 必须保留未写分量。src0 只能是 RF；src1、src2 可以是 RF 或 draw 常量（7 位索引、128 vec4），常量在 draw 期间不可变，直接作为指令源读取，没有 LOAD_CONST 指令。因此每拍最多读取 3 个 RF 源和 2 个不同常量。驱动必须把可交换运算的常量放到 src1/src2，把需要 absolute 的源放到 src0。所有上下文必须按同一静态指令次序轮转，驱动排程必须消除 RAW 和唯一 RF 写回口冲突。
 
 | 指令类 | 必须提供的语义 |
 |---|---|
@@ -187,7 +187,36 @@ bin 必须为每个 64×64 tile 按原 draw/图元顺序保存一串列表项，
 | RCP、RSQ、LOG2、EXP2 | 标量 SFU；pow 必须由 LOG2→MUL→EXP2 组成 |
 | LOOP、ENDLOOP、LOAD_CONST_REL | 定次数灯循环、base+lamp_index×stride+field；初值计数 1..8、方向灯 stride2、完整灯 stride8；默认程序应完全展开 |
 
-程序存储必须为 1024 行，每行由 64 位指令体和静态排程控制字段组成。控制编码/宽度 **[待定 G2-06]**：初值每上下文 8 位等待，14 上下文合计每行 176 有效位、5 DRM；行宽必须由 VERTEX_CONTEXTS 派生，不作为独立参数。程序必须按状态加载，不能假设所有变体常驻。
+程序存储必须为 1024 行，每行由 64 位指令体和静态排程控制字段组成。指令体（小端 uint64）：
+
+| 位 | 字段 |
+|---|---|
+| [4:0] | opcode：0 END、1 MOV、2 ADD、3 MUL、4 FMA、5 MIN、6 MAX、7 SELECT、8 DP3、9 DP4、10 RCP、11 RSQ、12 LOG2、13 EXP2、14 LOAD_ATTR、15 STORE_VERTEX、16 LOOP、17 ENDLOOP、18 LOAD_CONST_REL，其余保留 |
+| [9:5] | dst：RF 寄存器号；STORE_VERTEX 为输出槽 |
+| [13:10] | 写 mask，[10] 为 x |
+| [18:14] | src0 RF 寄存器号 |
+| [26:19] | src0 swizzle：每个结果分量 2 位，[20:19] 为 x 分量取自的源分量 |
+| [27]、[28] | src0 negate、absolute |
+| [29] | src1 类型：0 RF、1 常量 |
+| [36:30] | src1 索引（RF 只用 [34:30]） |
+| [44:37] | src1 swizzle，格式同 src0 |
+| [45] | src1 negate |
+| [46]、[53:47]、[61:54]、[62] | src2 类型、索引、swizzle、negate，格式同 src1 |
+| [63] | 写 0 |
+
+| 指令 | 操作数 |
+|---|---|
+| ADD、MUL、MIN、MAX、DP3、DP4 | src0、src1 |
+| FMA | src0*src1+src2，末尾舍入一次 |
+| SELECT | src0 符号位为 0 选 src1，否则选 src2（2.4 特殊值规则） |
+| MOV、RCP、RSQ、LOG2、EXP2 | 只用 src1；SFU 取 src1 的 x 分量并广播 |
+| LOAD_ATTR | src1 索引 [2:0] 为属性号（0 position、1 normal、2 color、3 tex0、4 tex1、5 point size），类型位写 0 |
+| STORE_VERTEX | 输出槽（0 position、1 color、2 back_color、3 tex0、4 tex1、5 fog、6 用户面距离）写入 src1；fog 和用户面距离只取 x |
+| LOOP | src1 索引 [2:0] 为次数−1（1–8 次）；不允许嵌套 |
+| ENDLOOP、END | 无操作数 |
+| LOAD_CONST_REL | 读常量 `src1索引+lamp_index×stride` 到 dst；stride 为 src2 索引 [3:0]；base 与 field 由驱动合并进 src1 索引 |
+
+排程控制字段的编码/宽度 **[待定 G2-06]**：初值每上下文 8 位等待，14 上下文合计每行 176 有效位、5 DRM；行宽必须由 VERTEX_CONTEXTS 派生，不作为独立参数。程序必须按状态加载，不能假设所有变体常驻。
 
 FP32 基本运算必须按 IEEE 754 单精度 round-to-nearest-even 逐操作舍入；点积必须逐级舍入，不能以融合点积替代。非正规数必须按 IEEE 输入和输出，不得清零；±0 和 ±Inf 按 IEEE；任何 NaN 结果必须输出 0x7FC00000。MIN/MAX 必须按位模式的全序比较：负数的有序键为按位取反，非负数为最高位置 1，比较有序键，因此 −0 小于 +0，NaN 排在同号 Inf 之外。SELECT 必须只看条件的符号位：为 0 选第一源，为 1 选第二源，−0 选第二源。SFU 定义域按公开 GL 表达式处理；不得把研究脚本未覆盖范围声称为已验证。
 
@@ -446,3 +475,4 @@ ABORT 必须停止取新命令，同时放弃全部未完成的列表（最多�
 | 2026-11-29 | v0.22 | 索引缓存按图元查找：每个图元按装配后的顶点顺序查找，共用顶点每个图元都查，尾部不足一个图元的索引不变换，LINE_LOOP 闭合段再查首索引。装配窗口不需要另存顶点输出，按用户2026-11-29的规则取推荐项（G-M02c 提出） |
 | 2026-11-29 | v0.23 | 裁剪交点结果为 ±0 时统一为 +0：两乘积相等时 RNE 减法两个方向都得 +0，再乘正负 RCP 会得到不同符号的零，统一后共享边逐位相同。G-M02c 提出，按用户2026-11-29的规则取推荐项 |
 | 2026-11-29 | v0.24 | 写明多边形逐面裁剪的输出顺序和扇形拆分的 v0，它们决定裁剪记录的分配顺序；与 G-M02c 模型（a1b83cece）一致 |
+| 2026-11-29 | v0.25 | 写明 64 位顶点指令体：src0 只读 RF 并带 negate/absolute，src1/src2 可读 RF 或 7 位常量并带 negate；常量直接作源，无 LOAD_CONST；各指令的操作数、属性号、输出槽、LOOP 和 LOAD_CONST_REL 字段。依据：M-5 全部 14 种状态的 1136 条微码中，absolute 只用于第一个源，常量在第一个源时只有可交换的 ADD，每条最多 2 个不同常量，这样放进 64 位不增加指令。排程控制字段仍为 G2-06。按用户2026-11-29的规则取推荐项 |
