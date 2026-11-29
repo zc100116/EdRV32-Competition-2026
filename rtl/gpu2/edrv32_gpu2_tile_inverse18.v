@@ -1,7 +1,7 @@
 // File: edrv32_gpu2_tile_inverse18.v
 // Spec: gpu-v2-spec 2.6.9 and inherited P18 midpoint/one-Newton arithmetic.
 // Description: Full 1024-entry seed, two rounded products, then exact N18.
-//              Fourteen edges, II1, two existing native APM wrappers and one seed ROM.
+//              Fourteen edges, II1, two existing native APM wrappers; pair shares a dual-read ROM.
 // Clock domain: clk_gpu.
 module edrv32_gpu2_tile_inverse18 (
     // Clock and reset.
@@ -11,6 +11,8 @@ module edrv32_gpu2_tile_inverse18 (
     // Canonical P18: exponent[28:19], sign[18], magnitude[17:0].
     input wire valid_i,
     input wire [28:0] normal_i,
+    // Synchronous seed for normal_i from the preceding edge, read by the pair.
+    input wire [17:0] seed_i,
 
     // Canonical P18 reciprocal; inverse(0) is zero as defined by the model.
     output wire valid_o,
@@ -21,13 +23,6 @@ module edrv32_gpu2_tile_inverse18 (
         if (!rst_n_i) valid_r <= 14'b0;
         else valid_r <= {valid_r[12:0], valid_i};
     end
-    wire [17:0] seed_w;
-    edrv32_rom_gpu_recip_p18 u_seed (
-        .clk_i(clk_i),
-        .en_i(1'b1),
-        .addr_i(normal_i[16:7]),
-        .rd_data_o(seed_w)
-    );
     reg [17:0] s1_mantissa_r;
     // Sign, zero, and exponent cross exactly the eleven edges preceding N18.
     reg [11:0] metadata_r [0:10];
@@ -38,7 +33,7 @@ module edrv32_gpu2_tile_inverse18 (
         metadata_r[0] <= {normal_i[17:0] == 18'b0, normal_i[18], normal_i[28:19]};
         for (stage = 1; stage < 11; stage = stage+1)
             metadata_r[stage] <= metadata_r[stage-1];
-        seed_delay_r[0] <= seed_w;
+        seed_delay_r[0] <= seed_i;
         for (stage = 1; stage < 4; stage = stage+1)
             seed_delay_r[stage] <= seed_delay_r[stage-1];
     end
@@ -46,7 +41,7 @@ module edrv32_gpu2_tile_inverse18 (
     edrv32_gpu2_tile_product18 u_first (
         .clk_i(clk_i),
         .a_i(s1_mantissa_r),
-        .b_i(seed_w),
+        .b_i(seed_i),
         .product_o(first_product_w)
     );
     wire [19:0] first_rounded_w;

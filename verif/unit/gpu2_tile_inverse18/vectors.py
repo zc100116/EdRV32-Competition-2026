@@ -25,4 +25,6 @@ def generate(path):
                 a, b = boundary[index // len(boundary)], boundary[index % len(boundary)]
             else:
                 a, b = rng.randrange(1 << 18), rng.randrange(1 << 18)
-            output.write(f'{packed(q):x} {packed(persp.inverse(q)):x} {a:x} {b:x} {a*b:x}\n')
+            q1 = setup.BF(-(1 if q.m > 0 else -1)*((3 << 17)-1-abs(q.m)), -q.e) if q.m else q
+            output.write(f'{packed(q):x} {packed(persp.inverse(q)):x} {a:x} {b:x} {a*b:x} '
+                         f'{packed(q1):x} {packed(persp.inverse(q1)):x}\n')
