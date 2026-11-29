@@ -77,4 +77,4 @@ fixture普通tag miss：64/128为313/2285=13.6980%，192为313/2287=13.6861%；�
 全局bank请求寄存边界增加1拍首命中延迟，保持II1；RAM后另捕获256bit，分开way选择与8tap返回路由。
 cache资源复现`python3 verif/block/gpu2_tile/cache/resources.py`，日志`build/grt/cache_resources/yosys.log`。
 cache代理8009LUT含1696估算LR，扣data500后7509，尚未计寻址/过滤；ltp10为选槽→tap掩码，未达到≤7。
-这是未收敛的资源/时序结果，未放宽硬额，需PDS校准再决定结构调整；不代表完整T包资源验收。
+探针86c4e13f5已通过lint，16DRM/34LUTRAM与子块一致；PDS待测，硬额未放宽，不代表完整T包资源验收。
