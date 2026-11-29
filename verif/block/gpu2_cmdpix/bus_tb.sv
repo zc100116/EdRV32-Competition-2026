@@ -38,6 +38,15 @@ module bus_tb;
     logic [255:0] prd_rdata_o;
     logic [1:0] prd_rresp_o;
     logic prd_rlast_o;
+    logic cmd_arvalid_i;
+    logic cmd_arready_o;
+    logic [31:0] cmd_araddr_i;
+    logic [3:0] cmd_arlen_i;
+    logic cmd_rvalid_o;
+    logic cmd_rready_i;
+    logic [255:0] cmd_rdata_o;
+    logic [1:0] cmd_rresp_o;
+    logic cmd_rlast_o;
     logic gwr_awvalid_i;
     logic gwr_awready_o;
     logic [31:0] gwr_awaddr_i;
@@ -134,6 +143,15 @@ module bus_tb;
         .prd_rdata_o(prd_rdata_o),
         .prd_rresp_o(prd_rresp_o),
         .prd_rlast_o(prd_rlast_o),
+        .cmd_arvalid_i(cmd_arvalid_i),
+        .cmd_arready_o(cmd_arready_o),
+        .cmd_araddr_i(cmd_araddr_i),
+        .cmd_arlen_i(cmd_arlen_i),
+        .cmd_rvalid_o(cmd_rvalid_o),
+        .cmd_rready_i(cmd_rready_i),
+        .cmd_rdata_o(cmd_rdata_o),
+        .cmd_rresp_o(cmd_rresp_o),
+        .cmd_rlast_o(cmd_rlast_o),
         .gwr_awvalid_i(gwr_awvalid_i),
         .gwr_awready_o(gwr_awready_o),
         .gwr_awaddr_i(gwr_awaddr_i),
@@ -190,16 +208,15 @@ module bus_tb;
         .fault_o(fault_o),
         .quiet_o(quiet_o)
     );
-
     integer cycle, faults, expected_faults;
-    logic [3:0] ar_valid, ar_ready, r_valid, r_ready, r_last;
-    wire [31:0] ar_addr [0:3];
-    wire [3:0] ar_len [0:3];
-    wire [255:0] r_data [0:3];
-    wire [1:0] r_resp [0:3];
-    integer submitted [0:3];
-    integer completed [0:3];
-    integer consumed [0:3];
+    logic [4:0] ar_valid, ar_ready, r_valid, r_ready, r_last;
+    wire [31:0] ar_addr [0:4];
+    wire [3:0] ar_len [0:4];
+    wire [255:0] r_data [0:4];
+    wire [1:0] r_resp [0:4];
+    integer submitted [0:4];
+    integer completed [0:4];
+    integer consumed [0:4];
     integer read_beats;
     logic [1:0] aw_valid, aw_ready, w_valid, w_ready, w_last, b_valid, b_ready;
     wire [31:0] aw_addr [0:1];
@@ -309,8 +326,17 @@ module bus_tb;
     assign b_valid[1] = pwr_bvalid_o;
     assign b_resp[1] = pwr_bresp_o;
 
+    assign cmd_arvalid_i = ar_valid[4];
+    assign cmd_araddr_i = ar_addr[4];
+    assign cmd_arlen_i = ar_len[4];
+    assign cmd_rready_i = r_ready[4];
+    assign ar_ready[4] = cmd_arready_o;
+    assign r_valid[4] = cmd_rvalid_o;
+    assign r_data[4] = cmd_rdata_o;
+    assign r_resp[4] = cmd_rresp_o;
+    assign r_last[4] = cmd_rlast_o;
     generate
-        for(genvar p=0;p<4;p=p+1) begin : g_read
+        for(genvar p=0;p<5;p=p+1) begin : g_read
             assign ar_valid[p]=submitted[p]<24 && submitted[p]==completed[p];
             assign ar_addr[p]=read_base(p,submitted[p]);
             assign ar_len[p]=length(submitted[p]);
@@ -448,7 +474,7 @@ module bus_tb;
         m_axi_bvalid_i=0; m_axi_bid_i=0; m_axi_bresp_i=0;
         read_active=0; write_active=0;
         held_ar=0; held_aw=0; held_w=0; held_r=0;
-        for(integer p=0;p<4;p=p+1) begin
+        for(integer p=0;p<5;p=p+1) begin
             submitted[p]=0; completed[p]=0; consumed[p]=0;
         end
         for(integer p=0;p<2;p=p+1) begin
@@ -456,16 +482,16 @@ module bus_tb;
         end
         repeat(4) @(negedge clk_i);
         rst_n_i=1;
-        wait(completed[0]==24 && completed[1]==24 && completed[2]==24 && completed[3]==24
+        wait(completed[0]==24 && completed[1]==24 && completed[2]==24 && completed[3]==24 && completed[4]==24
              && w_completed[0]==18 && w_completed[1]==18);
         repeat(6) @(negedge clk_i);
-        if(!quiet_o || faults!=expected_faults || expected_faults==0 || read_beats!=608)
+        if(!quiet_o || faults!=expected_faults || expected_faults==0 || read_beats!=760)
             $fatal(1,"quiet/faults/beats q=%b faults=%0d/%0d beats=%0d",
                    quiet_o,faults,expected_faults,read_beats);
         soft_reset_i=1; @(negedge clk_i); soft_reset_i=0;
         repeat(2) @(negedge clk_i);
         if(!quiet_o || fault_o) $fatal(1,"SOFT_RST bus state");
-        $display("PASS bus arbiter: 96 reads/608 beats, 36 writes, ID reorder, stalls, ERR2");
+        $display("PASS bus arbiter: 120 reads/760 beats, 36 writes, ID reorder, stalls, ERR2");
         $finish;
     end
 endmodule
