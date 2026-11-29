@@ -8,7 +8,7 @@
 复现：加载 edrv32 环境，在 `build/r2m/inputs/` 按负载名放上述 ELF/trace；`python3.12 build/r2m/baseline_measure.py <负载> <1|2> baseline`。
 变体：`python3.12 build/r2m/measure.py <负载> <1|2> <S编号>`，仅重放表中有数值项；VM 最多并行 6 个；本机命令前加 `flock /tmp/edrv32-sim.lock bash -c "ulimit -v 2097152; ..."` 串行。
 S1/S2：TAGE 标签表/base 晚 1/2 拍；S3：gshare 晚 1 拍；S5：S1+S3；以上历史保持基线出队沿。
-S6：完整 RAS 保存/恢复；S7：仅表写队列限为当拍一条+待存一项，丢弃 EX 的 BTB/gshare/TAGE 写，历史保持不限长事件序列的出队沿。
+S6：完整 RAS 保存/恢复（W1 render 由协调者在本机补跑：`build/r2m/S6-render-w1-local.log`，139 s，峰值 RSS 217 MiB，脚本与输入相同）；S7：仅表写队列限为当拍一条+待存一项，丢弃 EX 的 BTB/gshare/TAGE 写，历史保持不限长事件序列的出队沿。
 S8：队列/表写保持基线，仅 GHR/TAGE 历史在 MEM/EX 解析沿推进，同拍 MEM 先、EX 后。
 S9：GHR/TAGE 历史和 BTB 均比基线晚 1 拍；gshare/TAGE/base 表不变。W2 任一点 |Δ%|>0.1 时先上报；历史/BTB 分离实验未运行。
 S9 RTL 核实于 `2f8d634df`：edrv32_cpu2_frontend.v `:329–399` 训练寄存、`:682–699` 重定向 F1；edrv32_cpu2_predictor.v `:242–258` GHR、`:346–379` BTB 沿写/仅 pending 旁路；rtl/tech/edrv32_ram_cpu2_btb.v `:36–39` 沿写；edrv32_cpu2_tage.v `:307–319,626–628` 历史/折叠沿写，`:790–821` 表旁路。
@@ -42,7 +42,7 @@ B 为基线；方向/return 为退休测量区间误预测次数；丢 EX、MEM+
 |S5|2|render|535650|+51|+0.00952|11322|+12|6197|0/0|8260/34521|
 |S6|1|coremark|2679618|+0|+0.00000|45740|+0|305|0/0|0/0|
 |S6|1|vision|2168952|+0|+0.00000|46403|+0|863|0/0|0/0|
-|S6|1|render|未运行|未运行|未运行|未运行|未运行|未运行|未运行|未运行|
+|S6|1|render|718999|+0|+0.00000|17293|+0|7118|0/0|0/0|
 |S6|2|coremark|1614826|+0|+0.00000|10321|+0|235|0/0|23951/23958|
 |S6|2|vision|1322172|+0|+0.00000|30551|+0|863|0/0|33052/33052|
 |S6|2|render|535599|+0|+0.00000|11310|+0|6197|0/0|8285/34551|

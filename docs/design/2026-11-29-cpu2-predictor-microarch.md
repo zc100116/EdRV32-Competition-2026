@@ -88,7 +88,7 @@ RTL 原型数据来自 `docs/reports/2026-11-29-resource-cpu2-predictor-prototyp
 - 参考模型评估（R2-M，`docs/reports/2026-11-29-perf-cpu2-predictor-variants.md`，`438198dd7`；全部是 Python 周期模型，没有 RTL 数据）。W2 的周期变化，依次为 CoreMark、vision、render：
   - S1（TAGE 表晚 1 拍）：+0.0146%、+0.0186%、+0.0095%；S2（晚 2 拍，即 C2a）：+0.0131%、+0.0163%、−0.0063%。
   - S3（gshare 表晚 1 拍，对应 A1）：+3、0、0 拍；W1 CoreMark 0 拍、vision −10 拍，W1 render 没有结果。S5（S1+S3）：+237、+246、+51 拍。
-  - S6（恢复完整 RAS）与基线（只恢复栈顶）比较：W2 三个负载及 W1 CoreMark、vision 的周期和 return 误预测次数都相同；W1 render 待补。
+  - S6（恢复完整 RAS）与基线（只恢复栈顶）比较：六个点（W1、W2 各三个负载）的周期和 return 误预测次数全部相同。模型的检查点是组入口状态，恢复后只应用当前指令自己的动作（`pipe_model.py` 的 `fetch_request`、`restore`），本来就不重放 slot0 前缀动作，所以周期参考已经包含 B 节的两项内容；但 S6 不单独测量 slot0 前缀重放的影响。
   - S7（Q 只有一项）：三个负载的丢弃次数和周期变化都是 0。S8（历史在解析沿推进）：−134、−4、+208 拍。
   - S9（历史和 BTB 晚 1 拍，对应现在的 RTL）：+0.0016%、+0.0830%、+0.0456%；W1 只有 render 有结果，−172 拍（−0.0239%）。这远小于 RTL 与参考的差距（W2：+1.12%、+3.66%、+3.06%），不是主因；是否修复以及怎样修复，等 R1 完成归因后再定。
 
