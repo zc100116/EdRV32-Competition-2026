@@ -1,0 +1,111 @@
+"""setup.py — GPU v2 §2.6.1–8,10 source48 geometry arithmetic.
+Full integer products, half-away rounding, exact tile/pixel relocation.
+Values are BF(m,e) memory objects; no byte format or clock domain.
+"""
+from dataclasses import dataclass
+from . import fp32
+from .raster import edge
+from .sfu import RCP
+
+
+@dataclass(frozen=True)
+class BF:
+    m: int
+    e: int = 0
+
+
+def shift(m, amount):
+    if amount <= 0:
+        return m << -amount
+    q = (abs(m) + (1 << (amount - 1))) >> amount
+    return -q if m < 0 else q
+
+
+def normal(m, e=0):
+    if m == 0:
+        return BF(0, 0)
+    amount = abs(m).bit_length() - 47
+    value = shift(m, amount)
+    if abs(value) >= 1 << 47:
+        amount += 1
+        value = shift(m, amount)
+    return BF(value, e + amount)
+
+
+def from_fp32(word):
+    m, e = fp32.finite(word)
+    return normal(m, e)
+
+
+def plus(a, b):
+    if a.m == 0:
+        return b
+    if b.m == 0:
+        return a
+    e = max(a.e, b.e) - 3
+    return normal(shift(a.m, e - a.e) + shift(b.m, e - b.e), e)
+
+
+def times(a, b):
+    return normal(a.m * b.m, a.e + b.e)
+
+
+def inverse_area(area):
+    k = area.bit_length() - 1
+    m = shift(area, k - 31)
+    if m == 1 << 32:
+        m >>= 1
+        k += 1
+    seed, exponent = fp32.finite(RCP[(m - (1 << 31)) >> 25])
+    y = shift(seed, -31 - exponent)
+    for _ in range(2):
+        y = shift(y * ((2 << 31) - shift(m * y, 31)), 31)
+    return BF(y, -31 - k)
+
+
+def anchor(vertices):
+    return tuple(min(p[k] for p in vertices) // 1024 * 64 for k in (0, 1))
+
+
+def source48(vertices, values):
+    """Triangle vertices and their three BF attributes -> (S,gx,gy,e)."""
+    a, b, c = vertices
+    if edge(a, b, c) < 0:
+        b, c = c, b
+        values = (values[0], values[2], values[1])
+    inv = inverse_area(edge(a, b, c))
+    attrs = [normal(v.m, v.e) for v in values]
+    e = max(v.e for v in attrs)
+    v0, v1, v2 = [shift(v.m, e - v.e) for v in attrs]
+    d1, d2 = v1 - v0, v2 - v0
+    dx1, dy1 = b[0] - a[0], b[1] - a[1]
+    dx2, dy2 = c[0] - a[0], c[1] - a[1]
+    gx = times(normal(d1 * dy2 - d2 * dy1, e + 4), inv)
+    gy = times(normal(dx1 * d2 - dx2 * d1, e + 4), inv)
+    ax, ay = anchor(vertices)
+    px = times(gx, BF(16 * ax + 8 - a[0], -4))
+    py = times(gy, BF(16 * ay + 8 - a[1], -4))
+    start = plus(BF(v0, e), plus(px, py))
+    common = max(v.e + abs(v.m).bit_length() for v in (start, gx, gy)) - 47
+    fields = tuple(shift(v.m, common - v.e) for v in (start, gx, gy))
+    if max(map(abs, fields)) >= 1 << 47:
+        common += 1
+        fields = tuple(shift(v.m, common - v.e) for v in (start, gx, gy))
+    return (*fields, common)
+
+
+def relocate(record, source_anchor, tile):
+    s, gx, gy, e = record
+    return (s + (tile[0] - source_anchor[0]) * gx
+            + (tile[1] - source_anchor[1]) * gy, gx, gy, e)
+
+
+def evaluate(record, origin, x, y):
+    s, gx, gy, e = record
+    return BF(s + (x - origin[0]) * gx + (y - origin[1]) * gy, e)
+
+
+def quantize(value, bits):
+    """§2.6.10 normalized BF depth (16/24) or color (8) at output."""
+    maximum = (1 << bits) - 1
+    return min(maximum, max(0, shift(value.m * maximum, -value.e)))
