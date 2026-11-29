@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | v0.13 |
+| 版本 | v0.14 |
 | 日期 | 2026-11-29 |
 | 状态 | 草案；供协调者审核，不替代正在上板的 gpu-spec v0.6 |
 | 范围 | GPU v2 IP、原生命令、ES 1.1 驱动及桌面 GL 1.x 兼容层的边界 |
@@ -25,7 +25,7 @@ clk_gpu 必须按 200 MHz 设计，150 MHz 为保底目标 **[待定 G2-01]**。
 | 编号 | 功能 | 硬件 | 驱动 | 桌面兼容层 |
 |---|---|---|---|---|
 | F01 | float/fixed、合法 BYTE/SHORT 等数组类型、当前属性、VBO | FP32 输入/运算 | 转换、stride、enable、offset、对象生命周期 | immediate mode 收集为数组 |
-| F02 | DrawArrays/Elements、7 种基本图元 | 三角形、点/线覆盖 | 装配 strips/fans/loops、索引与 provoking vertex | QUADS 转三角形，display list 展开 |
+| F02 | DrawArrays/Elements、7 种基本图元 | 7 种图元装配（含 strip/fan/loop 的绕向和 provoking vertex）、三角形、点/线覆盖 | 索引类型转换、分批时保持 strip/fan/loop 连续 | QUADS 转三角形，display list 展开 |
 | F03 | MV/P/两套纹理矩阵、法线逆转置 | vec4 微码 | 矩阵乘法、栈、逆转置、调用时状态捕获 | glOrtho 等桌面调用转换 |
 | F04 | 8 灯、材质、双面、NORMALIZE/RESCALE_NORMAL | 眼空间微码、RCP/RSQ/幂 | 灯/材质常量、COLOR_MATERIAL | 桌面状态映射 |
 | F05 | 六视锥面、一个用户面 | 固定裁剪、扇分、投影 | 用户方程按调用时 MV 变换 | 桌面裁剪接口转换 |
@@ -63,43 +63,75 @@ FBO、NPOT、各向异性、matrix palette、stipple 不在本轮目标。桌面
 
 ### 2.2 原生命令与状态包
 
-几何命令和像素命令必须放在同一条命令列表中，由 DESC_BASE、DESC_COUNT 和 DOORBELL 启动，并按列表顺序译码；两侧怎样并行、上一条列表未完成时怎样提交下一条，见第 5 节。命令必须以小端存于 DDR，列表基址初值 64 B 对齐；每条头部 32 B，负载由地址引用。以下编码/字段布局为 **[待定 G2-03]** 的推荐初值，不与 v0.6 二进制兼容。状态必须分为几何状态包和像素状态包，两者都必须捕获不可变的 draw 版本：几何侧每个 draw 读取一次几何状态包；像素侧通过 tile 列表的状态项读取像素状态包。目标状态由 FRAME_BEGIN 的目标描述符给出，不放进状态包。GPU 不得在回放时读取已经被 N+1 覆盖的 N 全局状态。
+几何命令和像素命令必须放在同一条命令列表中，由 DESC_BASE、DESC_COUNT 和 DOORBELL 启动，并按列表顺序译码；两侧怎样并行、上一条列表未完成时怎样提交下一条，见第 5 节。命令必须以小端存于 DDR，列表基址 32 B 对齐，DESC_COUNT 为命令条数；每条命令 32 B，负载由地址引用。编码不与 v0.6 二进制兼容。
 
-头部初值：word0=[7:0] opcode、[8] slot、其余 0；word1=draw/state ID；word2=payload 地址；word3=payload 字节数；word4..7=下表命令参数。固定头和各负载必须由协调者维护的寄存器/格式描述生成 RTL/C/Python 定义。
+以下逐位布局是按 G2-03 已确认结构编写的初值，整体评审后定稿 **[待定 G2-03]**。所有字为小端 uint32；表中没有列出的位和字必须写 0，硬件不检查保留位。
 
-| 初值 opcode | 命令 | 必须具有的字段与行为 |
-|---|---|---|
-| 0x01 | STATE | state ID、几何状态包地址/长度、像素状态包地址（固定 128 B）；发布后只影响后续 draw；只改一份时，另一份可沿用原地址 |
-| 0x02 | PROGRAM | 程序地址、行数、入口；装入当前状态对应微码 |
-| 0x03 | CONSTANTS | vec4 常量地址、首索引、数量；draw 期间不可变 |
-| 0x10 | FRAME_BEGIN | slot、frame_id、目标描述符、顶点/bin 内存区域；槽所需的地址全部由本命令的负载给出；目标描述符给出 C/D/S 各自是否从 DDR 载入原内容、是否写出；槽为 FREE 后建立本槽所有权 |
-| 0x11 | CLEAR | C/D/S 值和 enable、scissor、各写 mask；必须按命令顺序 bin |
-| 0x20 | DRAW_ARRAYS | primitive、first/count、输入描述符、state ID |
-| 0x21 | DRAW_ELEMENTS | primitive、index 地址/type/count、输入描述符、state ID |
-| 0x22 | DRAW_QUAD | 可选快通道记录地址/count；仅使能配置可用 |
-| 0x30 | BIN_SEAL | slot；写出全部列表尾块；此前几何和 bin 写响应完成后槽 ready |
-| 0x31 | TILE_RENDER | slot、tile 范围；交给像素侧排队，依次读取封存 bin、load、setup、绘制、store |
-| 0x41 | FRAME_END | slot、frame_id；随本槽的 TILE_RENDER 按顺序交给像素侧，不阻塞后续译码；最后 tile 读完且目标 B 响应完成后退休 |
-| 0x42 | FENCE | 序列号；此前命令所有写响应完成后发布完成 |
-| 0x43 | TEX_INVALIDATE | 无参数；按列表顺序交给像素侧，不阻塞译码；像素侧执行到它时清除整个纹理 cache 的有效位 |
+**命令头**：每条命令 32 B，按 32 B 对齐。word0[7:0] 为 opcode，word0[8] 为 slot（只用于 FRAME_BEGIN，其余命令写 0）；word1 为序号（FRAME_BEGIN、FRAME_END 为 frame_id，FENCE 为序列号，其余写 0）；word2 为负载或数据地址；word3–7 为命令参数。所有地址都是 32 位 DDR 物理地址。
 
-两个状态包的字段组推荐初值如下，块内位偏移/长度属于 **[待定 G2-03]**；每组必须有独立的布局定义，不能只传GL状态指针。像素状态包必须固定为 128 B、按 128 B 对齐；逐位编码时必须核对全部像素字段都能放下，放不下时必须重新提出，不得删除 API 功能。两个包在引用它们的 draw 执行期间都必须保持不变。
+| opcode | 命令 | 字段 | 行为 |
+|---|---|---|---|
+| 0x01 | STATE | word2 几何状态包地址、word3 像素状态包地址，均按 128 B 对齐 | 两个包都固定 128 B。几何侧每条 STATE 读取一次几何包；像素包由 tile 列表的状态项引用。只影响后续 draw；只改一份时，驱动沿用另一份原地址 |
+| 0x02 | PROGRAM | word2 程序地址（32 B 对齐）；word3[9:0] 首行、[20:10] 行数 1–1024 | 每行在 DDR 中占 32 B：字节 0–7 为 64 位指令体，8–21 为排程控制（布局 **[待定 G2-06]**），22–31 写 0。只影响后续 draw |
+| 0x03 | CONSTANTS | word2 常量地址（16 B 对齐）；word3[6:0] 首索引、[14:7] 数量 1–128 | 每项为 16 B 的 vec4 FP32。只影响后续 draw；与在途顶点的隔离方式 **[待定 G2-06]** |
+| 0x10 | FRAME_BEGIN | word0[8] slot；word1 frame_id；word2 目标描述符地址（32 B 对齐） | 槽为 FREE 后建立本槽所有权；此后的 draw、CLEAR、FRAME_END 都属于本槽 |
+| 0x11 | CLEAR | word2 clear 记录地址（32 B 对齐） | 按命令顺序向相交的 tile 追加 clear 项；记录必须保持到本槽退休 |
+| 0x20 | DRAW_ARRAYS | word3[2:0] 图元；word4 first；word5 count | 使用当前 STATE |
+| 0x21 | DRAW_ELEMENTS | word2 索引地址（uint16，2 B 对齐）；word3[2:0] 图元；word5 count | 使用当前 STATE |
+| 0x22 | DRAW_QUAD | word2 快通道记录地址；word5 count | 可选，仅使能配置可用 |
+| 0x41 | FRAME_END | word1 frame_id；word3[4:0] tile x0、[9:5] y0、[14:10] x1、[19:15] y1（含两端） | 几何侧写出本槽全部列表尾块，此前几何和 bin 写响应完成后槽为 READY；同时按列表顺序交给像素侧，不阻塞译码。像素侧等槽 READY 后处理指定范围的 tile，最后一个目标 B 响应返回后更新 RETIRED_FRAME、置 IRQ_STAT.FRAME，槽恢复 FREE |
+| 0x42 | FENCE | word1 序列号 | 此前所有命令及其写响应完成后写 FENCE_SEQ，再继续译码 |
+| 0x43 | TEX_INVALIDATE | 无 | 按列表顺序交给像素侧，不阻塞译码；像素侧执行到它时清除整个纹理 cache 的有效位 |
 
-| 状态包 | 字段组 | 必须包含的负载 |
-|---|---|---|
-| 几何 | vertex | 程序地址/行数/入口、常量地址/数量、输入描述 |
-| 几何 | 变换与剔除 | viewport整数框、DepthRange FP32、用户裁剪面、front face/cull、退化三角形剔除 |
-| 几何 | 输出 | 输出顶点格式：属性布局、双面扩展记录、flat 裁剪私有记录所需的 flat 标志 |
-| 像素 | raster | scissor、点线/smooth/sprite状态、PolygonOffset、flat/双面属性选择（含正面方向） |
-| 像素 | texture[0..1] | enable、图像/采样描述符、base format、env/COMBINE sources/operands/scales、常量色 |
-| 像素 | fog | enable、fogRGB；因子计算参数必须进入顶点常量 |
-| 像素 | pixel | alpha/depth/stencil enable/函数/ref/读写mask/三操作、blend因子、logic opcode、RGBA/depth mask、dither |
+图元编码与 GL 枚举值相同：0 POINTS、1 LINES、2 LINE_LOOP、3 LINE_STRIP、4 TRIANGLES、5 TRIANGLE_STRIP、6 TRIANGLE_FAN，7 保留。硬件必须按 ES 规则装配全部 7 种图元，包括 strip 奇数三角形的绕向和每个图元的 provoking vertex（F02）。内部索引只有 uint16，驱动把 UNSIGNED_BYTE 转为 uint16 并分批保持顺序。
 
-目标描述符由 FRAME_BEGIN 给出；clear值必须随CLEAR命令保存。正反面剔除和退化三角形剔除必须在写 tile 列表前完成；PolygonOffset 使用 setup 得到的深度斜率，在像素侧应用。
+状态必须分为几何状态包和像素状态包，两者都必须捕获不可变的 draw 版本，并在引用它们的 draw 执行期间保持不变：几何侧每个 draw 使用当前几何包；像素侧通过 tile 列表的状态项读取像素包。目标状态由 FRAME_BEGIN 的目标描述符给出，不放进状态包。顶点程序和常量由 PROGRAM、CONSTANTS 装入片上存储，几何包只给程序入口。正反面剔除和退化三角形剔除必须在写 tile 列表前完成；PolygonOffset 使用 setup 得到的深度斜率，在像素侧应用。GPU 不得在回放时读取已经被 N+1 覆盖的 N 全局状态。
 
-目标描述符必须含颜色/D/S 基址、pitch、尺寸、格式、load/store 选择。纹理描述符必须含 base format、内部存储格式、第 0 级地址、宽高的 log2、mip 级数、MIN/MAG、wrap 和 env。一个纹理的全部 mip 级必须按固定规则连续存放，各级偏移和 pitch 由硬件从上述字段推导；行和块的排列规则 **[待定 G2-10]**。驱动必须按该规则分配内存，并负责单级重新上传。纹理 cache 必须以 DDR 地址作为身份，不得使用应用对象名或对象版本；内存内容改变后的旧行由 TEX_INVALIDATE 清除。
+**几何状态包**（128 B，按 128 B 对齐）：
 
-输入描述符必须分别给 position4、normal3、color4、tex0/tex1 vec4、point size 的地址/stride/当前值选择。驱动必须把启用数组转换为 FP32；缺失 position.w、texture.q 初值为 1，其余缺失分量按 ES 默认属性补足。DrawElements 的公开索引类型必须支持 UNSIGNED_BYTE/UNSIGNED_SHORT；内部初值 uint16，驱动必须分批保持顺序。64 B 原始顶点仅用于适合其字段的 D1 基准，不得把通用双 vec4 纹理输入强制截成 64 B。
+| 字 | 字段 |
+|---|---|
+| w0–w11 | 6 个输入属性，依次为 position、normal、color、tex0、tex1、point size；属性 k 占 w(2k)、w(2k+1)：w(2k) 为地址（4 B 对齐）；w(2k+1)[7:0] 为 stride 字节数，[9:8] 为分量数−1 |
+| w12 | [9:0] 程序入口行；[10] 使用双面扩展记录；[11] flat；[12] 用户裁剪面启用；[13] 剔除启用；[15:14] 剔除面：1 正面、2 背面、3 两面；[16] 正面方向：0 CCW、1 CW |
+| w13–w14 | viewport：w13[15:0] x、[31:16] y（signed16），w14[15:0] 宽、[31:16] 高；内部左上坐标 |
+| w15–w16 | DepthRange near、far，FP32 |
+| w17–w18 | scissor：w17[11:0] x、[23:12] y、[24] 启用；w18[11:0] 宽、[23:12] 高；bin 用它裁去不相交的 tile |
+
+输入数组必须是 FP32。硬件按分量数读取，缺失分量按 (0,0,0,1) 补足。没有启用的数组，驱动必须把当前值写进一个 16 B 缓冲，地址指向它，stride 写 0；顶点程序不读取的属性不会被取数。DrawElements 的公开索引类型必须支持 UNSIGNED_BYTE/UNSIGNED_SHORT。64 B 原始顶点仅用于适合其字段的 D1 基准，不得把通用双 vec4 纹理输入强制截成 64 B。
+
+**像素状态包**（128 B，按 128 B 对齐）：
+
+| 字 | 字段 |
+|---|---|
+| w0 | [0] scissor 启用；[1] point smooth；[2] line smooth；[3] point sprite；[4]、[5] 纹理单元 0、1 的 COORD_REPLACE；[6] POLYGON_OFFSET_FILL；[7] flat；[8] 双面；[9] 正面方向 CW；[10] 雾；[11] alpha test；[12] depth test；[13] depth mask；[14] stencil test；[15] blend；[16] logic op；[17] dither；[21:18] RGBA 写 mask（R 在 [18]）；[24:22] alpha 函数；[27:25] depth 函数；[31:28] logic opcode |
+| w1–w2 | scissor：w1[11:0] x、[23:12] y；w2[11:0] 宽、[23:12] 高 |
+| w3–w4 | PolygonOffset factor、units，FP32 |
+| w5 | [7:0] alpha ref（UNORM8）；[15:8]、[23:16]、[31:24] 雾颜色 R、G、B（UNORM8） |
+| w6 | stencil：[2:0] 函数、[10:3] ref、[18:11] value mask、[26:19] write mask、[29:27] sfail 操作 |
+| w7 | [2:0] zfail 操作、[5:3] zpass 操作；[9:6] blend src 因子、[13:10] blend dst 因子 |
+| w8–w11 | 纹理单元 0，布局见下 |
+| w12–w15 | 纹理单元 1，布局同上 |
+
+纹理单元 4 个字：t0[0] 启用、[3:1] 内部格式、[6:4] base format、[10:7] log2 宽、[14:11] log2 高、[18:15] mip 级数−1、[21:19] MIN、[22] MAG、[23] wrap S、[24] wrap T（0 REPEAT、1 CLAMP_TO_EDGE）、[27:25] env 模式；t1 第 0 级地址（64 B 对齐）；t2 env 常量色 RGBA8（R 在 [7:0]）；t3 COMBINE：[2:0] RGB 函数、[5:3] alpha 函数、[7:6]/[9:8]/[11:10] RGB source0–2、[13:12]/[15:14]/[17:16] alpha source0–2、[19:18]/[21:20]/[23:22] RGB operand0–2、[24]/[25]/[26] alpha operand0–2、[28:27] RGB_SCALE、[30:29] ALPHA_SCALE（0 为 1、1 为 2、2 为 4）。
+
+| 字段 | 编码 |
+|---|---|
+| 比较函数（alpha/depth/stencil） | 0–7：NEVER、LESS、EQUAL、LEQUAL、GREATER、NOTEQUAL、GEQUAL、ALWAYS |
+| stencil 操作 | 0–5：KEEP、ZERO、REPLACE、INCR、DECR、INVERT |
+| blend 因子（src、dst 共用） | 0–10：ZERO、ONE、SRC_COLOR、ONE_MINUS_SRC_COLOR、DST_COLOR、ONE_MINUS_DST_COLOR、SRC_ALPHA、ONE_MINUS_SRC_ALPHA、DST_ALPHA、ONE_MINUS_DST_ALPHA、SRC_ALPHA_SATURATE；只能使用 ES 对 src、dst 各自允许的值 |
+| logic opcode | 0–15：按 GL 的 CLEAR…SET 顺序 |
+| 内部格式 | 0–7：RGBA8888、RGB888、LA88、L8、A8、RGB565、RGBA4444、RGBA5551 |
+| base format | 0–4：A、L、LA、RGB、RGBA |
+| MIN | 0–5：NEAREST、LINEAR、NEAREST_MIPMAP_NEAREST、LINEAR_MIPMAP_NEAREST、NEAREST_MIPMAP_LINEAR、LINEAR_MIPMAP_LINEAR；MAG 0 NEAREST、1 LINEAR |
+| env 模式 | 0–5：MODULATE、DECAL、BLEND、REPLACE、ADD、COMBINE |
+| COMBINE 函数 | RGB 0–7：REPLACE、MODULATE、ADD、ADD_SIGNED、INTERPOLATE、SUBTRACT、DOT3_RGB、DOT3_RGBA；alpha 只用 0–5 |
+| COMBINE source / operand | source 0–3：TEXTURE、CONSTANT、PRIMARY_COLOR、PREVIOUS；RGB operand 0–3：SRC_COLOR、ONE_MINUS_SRC_COLOR、SRC_ALPHA、ONE_MINUS_SRC_ALPHA；alpha operand 0 SRC_ALPHA、1 ONE_MINUS_SRC_ALPHA |
+
+纹理的全部 mip 级必须按固定规则连续存放，各级偏移和 pitch 由硬件从第 0 级地址、log2 宽高和内部格式推导；行和块的排列规则 **[待定 G2-10]**。驱动必须按该规则分配内存，并负责单级重新上传。纹理 cache 必须以 DDR 地址作为身份，不得使用应用对象名或对象版本；内存内容改变后的旧行由 TEX_INVALIDATE 清除。
+
+**目标描述符**（32 B，FRAME_BEGIN 引用）：w0 颜色基址、w1 深度基址、w2 模板基址（仅 D16+S8 使用）；w3[15:0] 颜色 pitch 字节数；w4[15:0] 深度 pitch、[31:16] 模板 pitch；w5[11:0] 宽、[23:12] 高、[24] 颜色格式（0 RGB565、1 RGBA8888）、[25] 深度模板格式（0 D16 加独立 S8、1 D24S8 打包）、[26]/[27]/[28] 载入 C/D/S、[29]/[30]/[31] 写出 C/D/S；w6 变换后顶点区域基址（128 B 对齐）；w7 bin 基址（64 B 对齐，不得为 0）。各区域容量由驱动按实际裁剪扩增和 draw 数分配，硬件不检查。
+
+**clear 记录**（32 B，按 32 B 对齐）：r0 清除颜色 RGBA8（R 在 [7:0]），像素侧按目标格式和 dither 转换；r1[23:0] 清除深度（目标深度格式的整数，D16 在 [15:0]）、[31:24] 清除模板值；r2[0]/[1]/[2] 清除 C/D/S、[6:3] RGBA 写 mask、[7] depth mask、[15:8] stencil write mask、[16] scissor 启用、[17] dither；r3[11:0] scissor x、[23:12] y；r4[11:0] 宽、[23:12] 高。
 
 ### 2.3 变换后顶点和 bin 格式
 
@@ -131,7 +163,7 @@ bin 必须为每个 64×64 tile 按原 draw/图元顺序保存一串列表项，
 
 三角形使用三个顶点地址，线使用前两个，点使用第一个。状态和 clear 项的 word0 分别给出像素状态包和 clear 记录的地址。没有使用的地址字段写 0；像素状态包必须按 128 B 对齐，clear 记录必须按 32 B 对齐。
 
-列表块为 64 B，按 64 B 对齐，存放最多 5 项（word0–14）。word15[25:0] 为下一块地址除以 64，0 表示结束；word15[28:26] 为有效项数 0–5，word15[31:29] 写 0。每个 tile 的首块必须位于 `bin基址+64×tile序号`，tile 序号按行优先计算，不另设首地址表；空 tile 也必须写有效项数为 0 的首块。后续块从首块区域之后按顺序分配，bin 基址不得为 0。硬件必须先分配下一块，再一次写出已满的 64 B 块；写出后不得回读或改写。BIN_SEAL 必须写出所有尾块，包括没有填满的块和空 tile 的首块。
+列表块为 64 B，按 64 B 对齐，存放最多 5 项（word0–14）。word15[25:0] 为下一块地址除以 64，0 表示结束；word15[28:26] 为有效项数 0–5，word15[31:29] 写 0。每个 tile 的首块必须位于 `bin基址+64×tile序号`，tile 序号按行优先计算，不另设首地址表；空 tile 也必须写有效项数为 0 的首块。后续块从首块区域之后按顺序分配，bin 基址不得为 0。硬件必须先分配下一块，再一次写出已满的 64 B 块；写出后不得回读或改写。FRAME_END 必须写出所有尾块，包括没有填满的块和空 tile 的首块。
 
 每个 tile 必须记录当前帧槽最近写入的像素状态包地址，开始一个新的帧槽时为无效。图元的像素状态包地址不同时，必须先追加状态项，再追加图元项；只改变几何状态包不追加状态项。clear 必须按命令顺序追加到相交的 tile。
 
@@ -196,7 +228,7 @@ setup 必须为4乘法池、10三角形在途、每三角形最多4活动属性�
 
 坐标必须先乘该级尺寸并转换至 Q8 纹素单位。nearest 必须取 floor(u)；linear 必须减半纹素，再按 Q8 小数生成四权重，以 R(sum/65536) 逐 RGBA 过滤。跨 mip linear 必须按 Q8 小数 R((a*(256−f)+b*f)/256)。mip-nearest 必须取最近级而非一律 floor。MIN/MAG 必须先用未夹至非负值的 λ 判定：MAG=LINEAR 且 MIN 为 NEAREST_MIPMAP_NEAREST 或 NEAREST_MIPMAP_LINEAR 时 c=0.5，否则 c=0；λ≤c 必须使用 level0 的 MAG，其余必须使用 MIN。精确 Q8 计算与 mip tie **[待定 G2-10]**，初值 mip-nearest 采用 ceil(λ+0.5)−1 并夹至合法级。两套一般 q 必须分别计算坐标和 LOD。
 
-texture cache 必须只缓存 DDR texture 对象，默认64 KiB，可配128/192 KiB；不得继续使用旧版两半常驻纹理 RAM 语义。一个采样器必须先 texture0/env0，再 texture1/env1，disabled stage 必须跳过；反馈必须保存 PRIMARY/PREVIOUS 和阶段身份。cache refill/eviction 不得改变输出；更新同一纹理时，驱动必须先等待此前采样者退休，再改写内存并完成 BSP 一致性操作，然后提交 TEX_INVALIDATE，之后才能提交使用新内容的绘制。像素侧按列表顺序执行，TILE_RENDER 和 TEX_INVALIDATE 之间不得重排。第一版只支持整个 cache 失效，不支持按地址范围失效。line/组相联、四 bank 交织、miss 合并和 RGB8/32位端口布局 **[待定 G2-10]**，初值四 bank、64 B line、4-way。不得因 miss 或合法大纹理改用低质量纹理。
+texture cache 必须只缓存 DDR texture 对象，默认64 KiB，可配128/192 KiB；不得继续使用旧版两半常驻纹理 RAM 语义。一个采样器必须先 texture0/env0，再 texture1/env1，disabled stage 必须跳过；反馈必须保存 PRIMARY/PREVIOUS 和阶段身份。cache refill/eviction 不得改变输出；更新同一纹理时，驱动必须先等待此前采样者退休，再改写内存并完成 BSP 一致性操作，然后提交 TEX_INVALIDATE，之后才能提交使用新内容的绘制。像素侧按列表顺序执行，FRAME_END 和 TEX_INVALIDATE 之间不得重排。第一版只支持整个 cache 失效，不支持按地址范围失效。line/组相联、四 bank 交织、miss 合并和 RGB8/32位端口布局 **[待定 G2-10]**，初值四 bank、64 B line、4-way。不得因 miss 或合法大纹理改用低质量纹理。
 
 ### 2.9 纹理环境、雾和像素运算
 
@@ -269,27 +301,29 @@ quad 快通道、后处理 AA 可配置，默认必须关闭。对象运动/碰�
 |---|---|---|---|---|
 | 0x000 | ID | RO | 0x0006_0200（初值） | TYPE=6、VERSION=0x0200 |
 | 0x004–0x07C | 公共引擎寄存器 | 按SoC | 按SoC | CTRL/STATUS/IRQ/DESC/DOORBELL/DONE_COUNT/PERF 等按公共表，不重分配 |
-| 0x108 | SLOT_STATUS | RO | 0 | 初值每槽2位：FREE/BUILD/READY/RENDER；完成回FREE |
-| 0x10C | RETIRED_FRAME | RO | 0 | 最近已完成目标写响应的 frame_id |
-| 0x114 | CAPS | RO | 参数值 | 初值打包目标格式、MAX_TEXTURE_SIZE、quad/AA能力 |
-| 0x118 | LIST_STATUS | RO | 1 | bit0 LIST_READY：为1时可以写 DOORBELL 提交下一条列表，规则见第5节；偏移和位置为 **[待定 G2-03]** 初值 |
+| 0x100 | SLOT_STATUS | RO | 0 | [1:0] 槽0、[3:2] 槽1：0 FREE、1 BUILD、2 READY、3 RENDER |
+| 0x104 | RETIRED_FRAME | RO | 0 | 最近完成的 FRAME_END 的 frame_id（目标最后 B 响应已返回） |
+| 0x108 | FENCE_SEQ | RO | 0 | 最近完成的 FENCE 的序列号 |
+| 0x10C | CAPS | RO | 参数值 | [0] 支持 RGBA8888 目标、[1] 支持 D24S8、[5:2] log2 MAX_TEXTURE_SIZE、[7:6] 纹理 cache：0 为 64、1 为 128、2 为 192 KiB、[8] DRAW_QUAD、[9] 后处理 AA；RGB565 和 D16+S8 总是支持 |
+| 0x110 | LIST_STATUS | RO | 1 | [0] LIST_READY：为1时可以写 DOORBELL 提交下一条列表，规则见第5节 |
 
+IRQ_STAT 沿用公共位：DONE 为一条列表完成，FRAME 为一条 FRAME_END 完成（RETIRED_FRAME 已更新），ERROR 见第6节；不设私有中断位。
 PERF[0..15] 初值：busy、变换顶点、裁后非退化三角形、tile引用、通过像素、纹理miss、DDR读等待、DDR写等待、顶点周期、setup周期、光栅周期、纹理周期、load/store周期、输入cache miss、tile顶点cache miss、0。PERF 必须按 SoC 事件寄存一拍后计数、按位宽回绕；功能完成序号不得以 PERF 替代。
 
 ## 5. 行为与时序
 
-槽必须按 FREE→BUILD→READY→RENDER→FREE 工作。BIN_SEAL 必须等待本槽几何/bin 写响应；像素侧必须只读 READY/RENDER 槽。N 像素读槽 A 时，N+1 几何可写槽 B；不得复制顶点/setup/纹理算术 lane。M-9 下 setup 属于 tile 消费侧，必须在像素处理前为每引用重建；不能沿用旧 M-7 把每源 setup 预写 DDR 的时序。
+槽必须按 FREE→BUILD→READY→RENDER→FREE 工作。FRAME_END 必须等待本槽几何/bin 写响应后才把槽置为 READY；像素侧必须只读 READY/RENDER 槽。N 像素读槽 A 时，N+1 几何可写槽 B；不得复制顶点/setup/纹理算术 lane。M-9 下 setup 属于 tile 消费侧，必须在像素处理前为每引用重建；不能沿用旧 M-7 把每源 setup 预写 DDR 的时序。
 
 命令必须按列表顺序译码，按以下规则交给两侧：
 
-- 几何命令按列表顺序交给几何侧。TILE_RENDER 进入像素侧队列后，译码必须继续；像素侧按列表中的顺序执行，并且必须等到本槽 BIN_SEAL 完成后才能开始。每个帧槽从 FRAME_BEGIN 到 FRAME_END 必须只有一条 TILE_RENDER；队列最多保存两条 TILE_RENDER，每个帧槽一条。
-- FRAME_END 必须排在本槽最后一条 TILE_RENDER 之后，并按列表顺序交给像素侧，不得阻塞后续命令的译码。像素侧处理完本帧且最后一个目标 B 响应返回后，必须更新 RETIRED_FRAME，并把槽恢复为 FREE。
+- 几何命令按列表顺序交给几何侧。FRAME_END 同时交给几何侧（写出尾块）和像素侧队列，译码必须继续；像素侧按列表中的顺序执行，每条 FRAME_END 必须等到本槽为 READY 后才能开始处理 tile。像素侧队列最多保存两条 FRAME_END，每个帧槽一条；TEX_INVALIDATE 也按列表顺序进入像素侧队列。队列满时译码必须等待，几何侧继续执行；队列深度初值 4 项 **[待定 G2-08]**。
+- 像素侧处理完一条 FRAME_END 指定的 tile 且最后一个目标 B 响应返回后，必须更新 RETIRED_FRAME、置 IRQ_STAT.FRAME，并把槽恢复为 FREE。
 - 译码到 FRAME_BEGIN 时，如果指定的槽不是 FREE，必须停止译码并等待。几何侧已经接收的命令和像素侧的任务必须继续执行，不得等待译码。软件必须先提交会释放该槽的 FRAME_END，再提交复用该槽的 FRAME_BEGIN。
 - 译码到 FENCE 时，必须等此前所有命令及其写响应完成，再发布序列号并继续译码。需要两帧重叠时，不要在两帧之间放 FENCE；软件通过 RETIRED_FRAME 判断一帧是否完成。
 
 一帧画到一半需要读回或拷贝目标（ReadPixels、CopyTex(Sub)Image、Finish）时，驱动必须把这一帧分成多段，每段按普通帧处理：
 
-- 每段占用一个帧槽一次，命令为 FRAME_BEGIN → 几何命令 → BIN_SEAL → TILE_RENDER → FRAME_END。读回前的一段必须写出后续还要用的 C/D/S；驱动等 RETIRED_FRAME 到达该段的 frame_id 后再读回。
+- 每段占用一个帧槽一次，命令为 FRAME_BEGIN → 几何命令 → FRAME_END。读回前的一段必须写出后续还要用的 C/D/S；驱动等 RETIRED_FRAME 到达该段的 frame_id 后再读回。
 - 后一段的 FRAME_BEGIN 设置为从 DDR 载入原内容。像素侧开始这一段的载入前，必须等此前全部写响应返回。普通帧只有一段。
 - 不设单独的物化命令。
 
@@ -365,7 +399,7 @@ ABORT 必须停止取新命令，同时放弃全部未完成的列表（最多�
 |---|---|---|
 | G2-01 | 200MHz设计/150保底、W256有效η=.55、GPU份额1.5GB/s | PDS小探针→整片P&R→板测 |
 | G2-02 | 公开范围：viewport1280×720、point/line[1,1]、桌面函数集合见2.1 | API清单/点线模型完成、驱动Task前 |
-| G2-03 | 已确认：一条按序译码的命令列表，删除两个槽描述符寄存器；上一条列表译码完即可提交下一条，最多两条未完成，LIST_READY 指示可否提交；一帧中途读回时分段，每段占一个帧槽一次、只有一条 TILE_RENDER，删除 MATERIALIZE 和 MATERIALIZED_SEQ；状态分为几何状态包和固定 128 B 的像素状态包；mip 连续存放，增加整个纹理 cache 失效的 TEX_INVALIDATE；列表按提交顺序完成，DONE_COUNT 按列表计数；待定：LIST_READY 的位置，以及逐位编码，其余初值见2.2/3/4/6 | 驱动与模型联合评审，RTL并行前 |
+| G2-03 | 已确认：一条按序译码的命令列表，删除两个槽描述符寄存器；上一条列表译码完即可提交下一条，最多两条未完成，LIST_READY 指示可否提交；一帧中途读回时分段，每段占一个帧槽一次，删除 MATERIALIZE 和 MATERIALIZED_SEQ；状态分为几何状态包和固定 128 B 的像素状态包；mip 连续存放，增加整个纹理 cache 失效的 TEX_INVALIDATE；列表按提交顺序完成，DONE_COUNT 按列表计数；命令、状态包、目标描述符、clear 记录和私有寄存器的逐位初值见 2.2、第 4 节，待整体评审定稿；PROGRAM 行内排程控制归 G2-06，其余初值见2.2/3/4/6 | 驱动与模型联合评审，RTL并行前 |
 | G2-04 | 已确认：64B主记录和双面光照的32B扩展布局，保持FP32；顶点 cache 如何存放两种记录归G2-05 | 全ES状态字段枚举和跨tile逐位模型、bin RTL前 |
 | G2-05 | 已确认：12B列表项直接存顶点地址，64B块存5项；待定：尾块缓冲bank和端口、顶点cache组织、真实流量 | 格式原型和实际DDR字节计数、bin RTL前 |
 | G2-06 | 1024×(64+控制)；控制初值14×8，总176有效位/5DRM | 静态排程编码、所有状态容量验证、顶点RTL前 |
@@ -393,3 +427,4 @@ ABORT 必须停止取新命令，同时放弃全部未完成的列表（最多�
 | 2026-11-29 | v0.11 | 纹理全部 mip 级连续存放，描述符只给第 0 级地址、宽高 log2 和级数，各级偏移和 pitch 由硬件推导；增加 TEX_INVALIDATE（初值 opcode 0x43），按列表顺序在像素侧清除整个纹理 cache 的有效位，写明驱动更新纹理的顺序。用户2026-11-29确认 3.4，依据 docs/design/2026-11-29-gpu-v2-contracts.md |
 | 2026-11-29 | v0.12 | 删除纹理描述符和 cache 身份中的对象版本，cache 只以 DDR 地址为身份，旧数据由 TEX_INVALIDATE 清除。用户2026-11-29确认 |
 | 2026-11-29 | v0.13 | 两条未完成的列表必须按提交顺序完成，DONE_COUNT 每完成一条列表加 1；软件用 DONE_COUNT 判断列表完成、RETIRED_FRAME 判断帧完成。用户2026-11-29确认 |
+| 2026-11-29 | v0.14 | 写入逐位布局初值：32 B 命令头和各命令字段；BIN_SEAL、TILE_RENDER 并入 FRAME_END（写出尾块、按 tile 范围渲染、退休），slot 只在 FRAME_BEGIN 中给出；几何状态包 128 B，含 6 个输入属性的地址/stride/分量数、程序入口、剔除、viewport、DepthRange 和 bin 用的 scissor，程序和常量仍由 PROGRAM/CONSTANTS 装入；未启用数组用 stride 0 指向当前值；像素状态包、目标描述符和 clear 记录的逐位布局及枚举编码；私有寄存器改为 0x100–0x110，新增 FENCE_SEQ，FRAME_END 完成置 IRQ_STAT.FRAME。7 种图元改由硬件装配（F02），图元编码等于 GL 枚举值。没有重大性能/资源权衡的选择由协调者按用户2026-11-29的规则决定，依据 docs/design/2026-11-29-gpu-v2-encoding.md |
