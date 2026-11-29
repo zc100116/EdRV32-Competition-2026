@@ -598,6 +598,12 @@ def simulate(program, trace, begin, end, variant='V0', *, e_penalty=3, d_penalty
 
     def id_early_load(instruction, issued):
         base = instruction.sources[-1] if instruction.sources else 0
+        if window and base:
+            # CPU5.2 / I04: a writer still in the CQ, or retiring on this edge
+            # (WB readable only next tick), cannot supply the early address.
+            producers = [r for r, _, _, _ in window.entries] + retirement
+            if any(base in destinations(r.instruction) for r in producers):
+                return False
         # D1 qualifies the next cycle's D2 address. Present D2/E/M then
         # occupy E/M/W; only the future RF/WB inputs may feed the early AGU.
         address_e, address_m, address_w = ((decode_pending, e, m) if decode_split else
