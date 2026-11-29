@@ -448,10 +448,13 @@ module edrv32_cpu2_dcache #(
     assign response_cached_w = response_lookup_w && maint_state_r == M_IDLE &&
         pipe_cached_r && pipe_array_r &&
         (!pipe_store_r || (state_r == S_IDLE && pipe_ordered_w));
-    assign dc_resp_valid_o = response_saved_w ||
+    (* keep = "true", syn_keep = 1 *) wire response_normal_w =
+        response_cached_w && !pipe_early_r;
+    (* keep = "true", syn_keep = 1 *) wire response_registered_w = response_saved_w ||
         (response_lookup_w && (pipe_device_r || pipe_error_r)) ||
-        (response_cached_w && pipe_early_r && |pipe_early_hit_r) ||
-        (response_cached_w && !pipe_early_r &&
+        (response_cached_w && pipe_early_r && |pipe_early_hit_r);
+    assign dc_resp_valid_o = response_registered_w ||
+        (response_normal_w &&
         ((tag0_w[19] && !tag_unequal0_w[18]) ||
         (tag1_w[19] && !tag_unequal1_w[18])));
     assign dc_resp_tag_o = tag_r[head_r];
