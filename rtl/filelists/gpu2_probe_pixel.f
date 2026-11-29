@@ -1,0 +1,10 @@
++incdir+../include
+../tech/edrv32_apm_gpu2_setup_head.v
+../gpu2/edrv32_gpu2_pix_compare.v
+../gpu2/edrv32_gpu2_pix_stencil.v
+../gpu2/edrv32_gpu2_pix_logic.v
+../gpu2/edrv32_gpu2_pix_tests.v
+../gpu2/edrv32_gpu2_pix_env.v
+../gpu2/edrv32_gpu2_pix_fog.v
+../gpu2/edrv32_gpu2_pix_blend.v
+../../fpga/rtl/edrv32_fpga_probe_gpu2_pixel_top.v
