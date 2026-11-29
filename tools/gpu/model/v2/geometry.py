@@ -239,7 +239,7 @@ def emit(frame, points, provoking):
         if flags & (1 << 13) and ((flags >> 14) & (1 if front else 2)):
             return
     xs, ys = zip(*(p.screen for p in points))
-    smooth_point = len(points) == 1 and words(frame.ddr, frame.state.pixel_address, 1)[0] & 2
+    smooth_point = len(points) == 1 and frame.state.flags & (1 << 17)  # spec 2.2 w12[17]
     if len(points) == 1 and not smooth_point:
         bounds = (xs[0] // 16, ys[0] // 16, xs[0] // 16, ys[0] // 16)
     else:

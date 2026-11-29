@@ -108,6 +108,11 @@ def point_line_scenes():
                 state[0] |= 1
                 state[1], state[2] = 1 | 1 << 12, (size-2) | (size-2) << 12
             scene.d.write(scene.pixel, sg.pack(state))
+            if primitive == 0 and mode & 1:
+                # Spec 2.2 w12[17]: geometry copy of POINT_SMOOTH for the bin bbox.
+                geometry = list(struct.unpack('<32I', scene.d.read(scene.geom, 128)))
+                geometry[12] |= 1 << 17
+                scene.d.write(scene.geom, sg.pack(geometry))
             cmds = scene.commands()
             cmds[-3] = sg.command(0x20, p=primitive, count=len(positions))
             scene.d.write(0x6000, b''.join(cmds))

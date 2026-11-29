@@ -475,7 +475,7 @@ static void emit(struct gpu2_emu *g, Frame *f, Vertex *p, int n, int provoking)
     }
     int kind = 3 - n;
     item[0] |= (uint32_t)kind << 27 | (uint32_t)(kind ? 0 : provoking) << 30;
-    if (n == 1 && !(readn(g, g->pixel_address, 4) & 2)) {
+    if (n == 1 && !(g->state[12] & (1u << 17))) {  /* spec 2.2 w12[17] */
         x0 = x1 = floor_div(x0, 16);
         y0 = y1 = floor_div(y0, 16);
     } else {
