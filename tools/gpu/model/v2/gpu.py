@@ -35,7 +35,7 @@ class Gpu:
                 0x020: self.desc_base, 0x024: self.desc_count, 0x02c: self.done_count,
                 0x100: self.slots[0] | self.slots[1] << 2,
                 0x104: self.retired_frame, 0x108: self.fence_seq,
-                0x10c: 0x23, 0x110: int(len(self.pending) < 2)}.get(offset, 0)
+                0x10c: 0x23, 0x110: int(len(self.pending) < 2 and not self.error)}.get(offset, 0)
 
     def write(self, offset, value):
         value &= 0xffffffff

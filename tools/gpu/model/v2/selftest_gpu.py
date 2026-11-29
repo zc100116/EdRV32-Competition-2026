@@ -215,6 +215,13 @@ def register_tests():
     submit(g, 0x6000, [command(0x42, seq=77)])
     g.run()
     equal('abort-recovery', g.read(0x108), 77)
+    # One failed list: LIST_READY=0 and DOORBELL ignored until ABORT (spec 5/6).
+    submit(g, 0x6000, [command(0xfe)])
+    g.run()
+    submit(g, 0x6000, [command(0x42, seq=88)])
+    equal('error-doorbell', (g.read(8), g.read(0x110), len(g.pending)), (5, 0, 1))
+    g.write(4, 4)
+    g.write(0x10, 2)
     g.done_count = 0xffffffff
     submit(g, 0x6000, [])
     g.run()

@@ -1120,7 +1120,7 @@ uint32_t gpu2_emu_read(const struct gpu2_emu *g, uint32_t offset)
     case 32: return g->desc_base; case 36: return g->desc_count; case 44: return g->done_count;
     case 0x100: return g->slots[0] | g->slots[1] << 2;
     case 0x104: return g->retired_frame; case 0x108: return g->fence_seq;
-    case 0x10c: return 0x23; case 0x110: return g->pending_count < 2;
+    case 0x10c: return 0x23; case 0x110: return g->pending_count < 2 && !g->error;
     default: return 0;
     }
 }
@@ -1150,7 +1150,7 @@ void gpu2_emu_write(struct gpu2_emu *g, uint32_t offset, uint32_t v)
     case 32: g->desc_base = v; break;
     case 36: g->desc_count = v; break;
     case 40:
-        if (g->pending_count < 2) {
+        if (g->pending_count < 2 && !g->error) {
             g->pending[g->pending_count][0] = g->desc_base;
             g->pending[g->pending_count++][1] = g->desc_count;
         }
