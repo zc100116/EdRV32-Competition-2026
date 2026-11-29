@@ -98,7 +98,8 @@ module edrv32_gpu2_geom_clip (
     reg [7:0] write_addr_w;
     reg write_enable_w;
     reg [127:0] write_data_w;
-    wire [127:0] read_data_w;
+    // Retain the four-page mux boundary before the three-component mux.
+    (* keep = "true" *) wire [127:0] read_data_w;
     wire [31:0] read_component_w;
     wire write_start_w;
     wire write_done_w;

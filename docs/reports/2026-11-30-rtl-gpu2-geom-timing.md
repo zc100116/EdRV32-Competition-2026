@@ -34,6 +34,19 @@ A的真实cache读实现：8字段×8列的64个新64×16 LUTRAM、两级地址�
 A修复后的完整D1中间256=12283拍，47.980469拍/顶点；整DRAW75616/1536=49.229167，明确不满足37.9上限。增加写地址分发前读延迟已超限，不能据此宣称可接受。
 未锁类别的中间网表（不作为功能通过版本）34902LUT/18880FD+1973SRL=20853FF/14APM/28DRM；端点1539/1039、最差12/6；锁类别后的当前网表及逐位单测仍在测。独立fields1422LUT/148FD，0/0、最差2/2；PDS保留区域复制时fields结构648FF，Yosys合并同值地址后148FD，不能把差500算作物理节省。
 9700d63e8锁类别版本最终代理34949LUT/18882FD+1973SRL=20855FF/14APM/28DRM；65782端点，1493/1062、最差13/6。相对前一功能通过版3541/1243，减少2048/181，仍未达0/0；LUT增加1229，D1失败，未获接受。生产post单测416/128/48/512全部通过。
-最新日志resources-r2-cache-lock.log/timing-r2-cache-lock.log及该网表的timing.{json,tsv}已归档build/grg/remote/r2-srl-fixed；源RTL、详细B候选与结果均已提交，尚未实现G2-05偏离或发送worker_done。
+日志resources-r2-cache-lock.log/timing-r2-cache-lock.log及该网表的timing.{json,tsv}已归档build/grg/remote/r2-srl-fixed；A为失败实验，随后由下述获批B取代。
 当前只完成控制第一步，cache/LUTRAM物理读口复制、clip、其余math内部超限端点尚未修完；所有新增拍/寄存及最终资源/D1将随实际结果补齐。
 结构选择及只列未做的math/SFU/index/post/front减面积清单：docs/design/2026-11-30-gpu2-geom-timing-convergence.md；尾块bank初值的变更须先ask。
+B经msg_02e9ee110934批准：尾块四个64×480行复用4个SDP72，元数据55bit复用1个SDP72，cache复用2个SDP72，总27DRM；接口记录G2-05已由协调者修改。
+1279ff08d实现tail半字RMW、元数据预读；bin_perf用320请求/160个模型DDR beat，对比9700d63e8与新实现，12类latency分布逐项完全相等，未增加bin周期；日志bin-perf-B.log。
+bfe293ab2实现cache同步单拍返回及请求/返回重叠，post保存10bit在途描述；native、SFU、短通路独立仲裁，同拍可分别服务V/B，仍只用既有14APM。短通路独立tag增加45FF，防止不同端口同拍请求相互覆盖tag。
+完整107命令/9帧/8278写beat/3585读beat逐字节通过；D1中间256=8934拍/34.898438，满足37.9上限；core仍7492/256=29.265625、5.125467M/s@150。
+datapath416/交点128/生产投影48/bbox512及全部顶点ISA回归通过；新增三通路同拍请求与12/56拍重合返回逐位/tag检查通过；lint0告警。日志{block,datapath,vertex,perf,lint}-r2-B-ports.log。
+B ports代理33604LUT/18708FD+2039SRL等效=20747FF/14APM/27DRM/1432代理LR；63907端点，2074/1504超限，最差13/7。相对A减少1345LUT/108等效FF/1DRM，但RAM超限增加442，不宣称时序通过；网表存档build/grg/r2-B-ports。
+d756379ab把PROGRAM RAM先捕获opcode/index八位再译码/启动；post reciprocal复制为operand/pack两个32×32读口，16个区域读地址FF直接驱动物理端口；增加16代理LR，消除return-ready到读地址组合路径。用户面距离32bit+context4+valid捕获后分类，不再延伸RAM出口。
+aa1b52041把DP加法器低三位对齐移至E1、LZ移至E2、全归一化/指数分类置E3、E4仅RNE，保持4拍；10157标量/2048向量/2850对齐/59508归一化及生产datapath均通过。
+这批完整107命令逐字节通过，D1=8938/256=34.914062；代理33749LUT/18806FD+2039=20845等效FF/14APM/27DRM；64242端点1038/875，最差12/6。相对上一批普通超限减1036，RAM超限减629；仍失败。网表build/grg/r2-add-user，日志*-r2-add-user.log。
+裁剪重场景：32独立三角形中16个顶点跨近平面，原1128.6875拍/图元（36118拍）；32叶+host握手首版1519.125拍/图元（48612拍），增加34.592%。112命令/10帧/8570写beat/3643读beat逐字节通过，D1仍8938拍。
+clip首版独立代理1896LUT/834FD/512代理LR，3579端点0/64、最差4/3；64条超限是user da/db的RAM/数学返回合并，已改为从捕获后a_r/b_r取数复验中。结构新增604FF，综合会合并同值区域复制，不能将代理834FD当作PDS真实开销。
+3e94b879c最终112命令仍全部通过，D1/裁剪重场景数字不变；全G33826LUT/18841FD+2039=20880等效FF/14APM/27DRM，64889端点564/574、最差11/6，相对前批减474/301。网表build/grg/r2-clip-final；日志*-r2-clip-final.log。
+用户面da/db改从a_r/b_r之后，剩64条超限移到a_r/b_r低32位，原因是ABC跨越page/component mux重组为三层；保留page输出组合边界后，独立clip3579端点0/0、最差4/2。该属性不改变仿真值/周期，日志timing-r2-clip-keep.log；全G最终仍需复验。
