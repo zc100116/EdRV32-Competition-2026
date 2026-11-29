@@ -33,5 +33,7 @@ A的真实cache读实现：8字段×8列的64个新64×16 LUTRAM、两级地址�
 首测write8的sx错误：旧post请求/授予是当拍接口，接受后类别仍可从operand切到pack；现接受时锁定类别，并在共享reciprocal端口被pack占用时持有已捕获的数据。增加在途slot/field稳定性检查，修复后107命令/9帧/8278写beat逐字节及寿命检查全部通过，lint0告警。
 A修复后的完整D1中间256=12283拍，47.980469拍/顶点；整DRAW75616/1536=49.229167，明确不满足37.9上限。增加写地址分发前读延迟已超限，不能据此宣称可接受。
 未锁类别的中间网表（不作为功能通过版本）34902LUT/18880FD+1973SRL=20853FF/14APM/28DRM；端点1539/1039、最差12/6；锁类别后的当前网表及逐位单测仍在测。独立fields1422LUT/148FD，0/0、最差2/2；PDS保留区域复制时fields结构648FF，Yosys合并同值地址后148FD，不能把差500算作物理节省。
+9700d63e8锁类别版本最终代理34949LUT/18882FD+1973SRL=20855FF/14APM/28DRM；65782端点，1493/1062、最差13/6。相对前一功能通过版3541/1243，减少2048/181，仍未达0/0；LUT增加1229，D1失败，未获接受。生产post单测416/128/48/512全部通过。
+最新日志resources-r2-cache-lock.log/timing-r2-cache-lock.log及该网表的timing.{json,tsv}已归档build/grg/remote/r2-srl-fixed；源RTL、详细B候选与结果均已提交，尚未实现G2-05偏离或发送worker_done。
 当前只完成控制第一步，cache/LUTRAM物理读口复制、clip、其余math内部超限端点尚未修完；所有新增拍/寄存及最终资源/D1将随实际结果补齐。
 结构选择及只列未做的math/SFU/index/post/front减面积清单：docs/design/2026-11-30-gpu2-geom-timing-convergence.md；尾块bank初值的变更须先ask。
