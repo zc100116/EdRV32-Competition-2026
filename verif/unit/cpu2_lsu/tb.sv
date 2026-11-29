@@ -502,10 +502,12 @@ module tb #(parameter ISSUE_WIDTH=2, parameter FORMAT=2);
         dc_req_ready_i=0; issue(32'h2003,32'h10000004,0,2,1);
         dc_early_resp_valid_i=1; dc_early_resp_tag_i=2; dc_early_hit_i=1; tick();
         if(!early_resp_valid_o || early_resp_hit_o) $fatal(1,"delayed normal request used old early data");
-        step(); dc_early_resp_valid_i=0;
         repeat(3) begin tick(); if(!dc_req_valid_o || dc_req_addr_o!=32'h10000004)
             $fatal(1,"backpressured request changed"); end
-        step(); dc_req_ready_i=1; prep(0,32'h10000004,32'h1234); complete(64'h1234);
+        step(); dc_req_ready_i=1; tick();
+        if(early_resp_hit_o) $fatal(1,"held query forwarded for a load that already left EX");
+        step(); dc_early_resp_valid_i=0;
+        prep(0,32'h10000004,32'h1234); complete(64'h1234);
         // Store-word conflicts wait locally and release when the committed beat drains.
         issue(32'h2023,32'h10000000,64'h01020304,0);
         prep(0,32'h10000000,0); complete(0);

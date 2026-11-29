@@ -216,6 +216,9 @@ module edrv32_cpu2_dcache #(
     reg [31:0] early_addr_r;
     reg [T-1:0] early_tag_r;
     reg early_cached_r;
+    reg early_held_r;
+    reg [31:0] early_held_data_r;
+    reg [1:0] early_held_hit_r;
     reg [31:0] miss_addr_r;
     reg miss_slot_r;
     reg victim_r;
@@ -272,6 +275,12 @@ module edrv32_cpu2_dcache #(
     wire unused_observation_w = miss_store_wait_w;
     wire [2*N-1:0] early_conflict_w;
     wire [1:0] early_hit_w;
+    wire [1:0] early_tag_write_conflict_w;
+    wire early_array_write_w;
+    wire [29:0] early_conflict_word_w;
+    wire [T-1:0] early_cancel_tag_w;
+    wire early_cancel_w;
+    wire early_consume_w;
     wire [19:0] early_tag_way_w [0:1];
     wire [63:0] early_data_way_w [0:1];
     wire [1:0] hit_w;
@@ -382,7 +391,8 @@ module edrv32_cpu2_dcache #(
         early_tag_r == dc_req_tag_i && |dc_early_hit_o;
     assign read_array_w = query_w && array_free_w && !promote_w;
     assign early_read_w = dc_early_valid_i && array_free_w &&
-        (!read_array_w || (ISSUE_WIDTH == 2 && dc_early_addr_i[3:2] != query_addr_w[3:2]));
+        (!read_array_w || (ISSUE_WIDTH == 2 &&
+        (query_store_w || dc_early_addr_i[3:2] != query_addr_w[3:2])));
     assign port_addr_w = ISSUE_WIDTH == 1 && early_read_w ? dc_early_addr_i : query_addr_w;
     assign pipe_use_w = pipe_valid_r && (pipe_refresh_r || !resolved_r[pipe_slot_r]);
     assign hit_w = pipe_early_r ? pipe_early_hit_r :
@@ -469,15 +479,25 @@ module edrv32_cpu2_dcache #(
     assign early_hit_w = {
         early_tag_way_w[1][19] && early_tag_way_w[1][17:0] == early_addr_r[31:14],
         early_tag_way_w[0][19] && early_tag_way_w[0][17:0] == early_addr_r[31:14]};
-    assign dc_early_hit_o = early_grant_r && early_cached_r && array_free_w &&
-        !maint_accept_w && !fence_accept_w &&
-        !(buffer_valid_r && buffer_addr_r[31:2] == early_addr_r[31:2]) ? early_hit_w : 2'b00;
+    assign early_array_write_w = |early_tag_write_conflict_w ||
+        (data_write_w && data_write_addr_w[10:2] == early_addr_r[13:5]);
+    assign early_conflict_word_w = early_addr_r[31:2];
+    assign early_cancel_tag_w = dc_early_valid_i ? dc_early_tag_i : early_tag_r;
+    assign early_cancel_w = dc_cancel_valid_i &&
+        (early_cancel_tag_w-dc_age_head_i) >= cancel_age_w;
+    assign early_consume_w = accept_w && dc_req_early_i && early_valid_r &&
+        early_tag_r == dc_req_tag_i;
+    assign dc_early_hit_o = early_valid_r && early_grant_r && early_cached_r &&
+        !(|early_conflict_w) && array_free_w && !maint_accept_w && !fence_accept_w &&
+        !early_array_write_w &&
+        !(buffer_valid_r && buffer_addr_r[31:2] == early_addr_r[31:2]) ?
+        (early_held_r ? early_held_hit_r : early_hit_w) : 2'b00;
     assign early_shift0_w = early_data_way_w[0] >>
         {(ISSUE_WIDTH == 1 && early_addr_r[2]),early_addr_r[1:0],3'd0};
-    assign dc_early_way0_data_o = early_shift0_w[31:0];
+    assign dc_early_way0_data_o = early_held_r ? early_held_data_r : early_shift0_w[31:0];
     assign early_shift1_w = early_data_way_w[1] >>
         {(ISSUE_WIDTH == 1 && early_addr_r[2]),early_addr_r[1:0],3'd0};
-    assign dc_early_way1_data_o = early_shift1_w[31:0];
+    assign dc_early_way1_data_o = early_held_r ? early_held_data_r : early_shift1_w[31:0];
     assign device_shift_w = axi_rdata_i >> {device_addr_r[2:0], 3'd0};
     assign maint_req_ready_o = !scan_r && maint_state_r == M_IDLE &&
         lsu_store_drained_i && !buffer_valid_r;
@@ -576,7 +596,7 @@ module edrv32_cpu2_dcache #(
                 pending_store_r[record] && !pending_device_r[record] && !pending_stale_r[record];
             assign early_conflict_w[record] = pending_valid_r[record] &&
                 pending_store_r[record] &&
-                pending_addr_r[record][31:2] == dc_early_addr_i[31:2];
+                pending_addr_r[record][31:2] == early_conflict_word_w;
         end
         for (way = 0; way < 2; way = way + 1) begin : g_way
             localparam WAY = way != 0;
@@ -592,6 +612,8 @@ module edrv32_cpu2_dcache #(
             assign tag_write_w = scan_r || (buffer_valid_r && buffer_way_r == WAY) ||
                 ((tag_fill_w || tag_replace_w) && victim_r == WAY) || clear_w ||
                 (wb_finish_w && wb_maint_r && victim_r == WAY);
+            assign early_tag_write_conflict_w[way] = tag_write_w &&
+                tag_addr_w == early_addr_r[13:5];
             always @(*) begin
                 tag_addr_w = miss_addr_r[13:5];
                 tag_data_w = {tag_fill_w, 1'b0, miss_addr_r[31:14]};
@@ -652,7 +674,8 @@ module edrv32_cpu2_dcache #(
                 );
                 for (word_bank = 0; word_bank < 4; word_bank = word_bank+1) begin : g_bank
                     localparam [1:0] BANK = word_bank;
-                    wire normal_read_w = (read_array_w && query_addr_w[3:2] == BANK) ||
+                    wire normal_read_w = (read_array_w && !query_store_w &&
+                        query_addr_w[3:2] == BANK) ||
                         (state_r == S_WB_READ && read_data_addr_w[0] == BANK[1]);
                     wire early_bank_read_w = early_read_w && dc_early_addr_i[3:2] == BANK;
                     wire [9:0] normal_row_w = {read_data_addr_w[10:2],read_data_addr_w[1]};
@@ -720,6 +743,7 @@ module edrv32_cpu2_dcache #(
             buffer_valid_r <= 1'b0;
             early_valid_r <= 1'b0;
             early_grant_r <= 1'b0;
+            early_held_r <= 1'b0;
             bus_beat_r <= 2'd0;
             fill_error_r <= 1'b0;
             segment_dirty_r <= 32'd0;
@@ -741,10 +765,21 @@ module edrv32_cpu2_dcache #(
                 refresh_error_r <= 1'b0;
             end
             if (commit_fire_w && refresh_failed_w) refresh_error_r <= 1'b0;
-            early_valid_r <= dc_early_valid_i && !(dc_cancel_valid_i &&
-                ((dc_early_tag_i - dc_age_head_i) >= cancel_age_w));
-            early_grant_r <= early_read_w && !(|early_conflict_w) &&
-                !(buffer_valid_r && buffer_addr_r[31:2] == dc_early_addr_i[31:2]);
+            if (early_valid_r && !early_held_r) early_held_r <= 1'b1;
+            if (early_valid_r && ((|early_conflict_w) ||
+                (buffer_valid_r && buffer_addr_r[31:2] == early_addr_r[31:2])))
+                early_grant_r <= 1'b0;
+            if (early_cancel_w || early_consume_w || early_array_write_w) begin
+                early_valid_r <= 1'b0;
+                early_grant_r <= 1'b0;
+                early_held_r <= 1'b0;
+            end
+            if (dc_early_valid_i) begin
+                early_valid_r <= !early_cancel_w;
+                early_grant_r <= early_read_w &&
+                    !(buffer_valid_r && buffer_addr_r[31:2] == dc_early_addr_i[31:2]);
+                early_held_r <= 1'b0;
+            end
             if (scan_r) begin
                 scan_idx_r <= scan_idx_r + 9'd1;
                 if (scan_idx_r == 511) scan_r <= 1'b0;
@@ -996,11 +1031,17 @@ module edrv32_cpu2_dcache #(
             pipe_early1_r <= dc_early_way1_data_o;
             pipe_early_hit_r <= dc_early_hit_o;
         end
-        early_addr_r <= dc_early_addr_i;
-        early_tag_r <= dc_early_tag_i;
-        early_cached_r <=
-            dc_early_addr_i[31:SRAM_BITS] == EDRV32_SRAM_BASE[31:SRAM_BITS] ||
-            dc_early_addr_i[31:DDR_BITS] == EDRV32_DDR_BASE[31:DDR_BITS];
+        if (dc_early_valid_i) begin
+            early_addr_r <= dc_early_addr_i;
+            early_tag_r <= dc_early_tag_i;
+            early_cached_r <=
+                dc_early_addr_i[31:SRAM_BITS] == EDRV32_SRAM_BASE[31:SRAM_BITS] ||
+                dc_early_addr_i[31:DDR_BITS] == EDRV32_DDR_BASE[31:DDR_BITS];
+        end
+        if (early_valid_r && !early_held_r) begin
+            early_held_data_r <= early_hit_w[1] ? early_shift1_w[31:0] : early_shift0_w[31:0];
+            early_held_hit_r <= early_hit_w;
+        end
         if (pipe_use_w && pipe_resolved_w && !pipe_refresh_r) begin
             result0_r[pipe_slot_r] <= response0_w;
             result1_r[pipe_slot_r] <= response1_w;

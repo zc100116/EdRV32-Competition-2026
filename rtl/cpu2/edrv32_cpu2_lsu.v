@@ -467,7 +467,11 @@ module edrv32_cpu2_lsu #(
     assign early_block_w = early_conflict_w;
     assign ordinary_valid_w = state_r == S_REQUEST ||
         (front_request_w && !front_misaligned_w);
-    assign early_associate_w = dc_req_valid_o && dc_req_ready_i && dc_req_early_o &&
+    // Only the current EX delivery may drive its following MEM forwarding pulse.
+    // A held query consumed later by the active/lookahead path still serves Dcache,
+    // but its data cannot stand in for an unrelated instruction now entering MEM.
+    assign early_associate_w = input_fire_w && entry_ex_w && !queue_request_w &&
+        dc_req_valid_o && dc_req_ready_i && dc_req_early_o && dc_early_resp_valid_i &&
         dc_req_tag_o == dc_early_resp_tag_i;
     assign early_result_tag_w = early_blocked_r ? early_blocked_tag_r : dc_early_resp_tag_i;
     assign early_funct3_w = entry_valid_r && entry_tag_r == dc_early_resp_tag_i ?

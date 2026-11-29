@@ -145,6 +145,35 @@ module tb;
     longint unsigned perf_early_word_block;
     longint unsigned perf_early_expired;
     longint unsigned perf_early_reason [0:6];
+    longint unsigned perf_absent_source [0:2];
+    longint unsigned perf_absent_age [0:15];
+    longint unsigned perf_wait_kind [0:6];
+    longint unsigned perf_wait_hist [0:15];
+    longint unsigned perf_wait_run [0:3];
+    longint unsigned perf_wait_early_failed;
+    longint unsigned perf_wait_div_entry;
+    integer record_wait_kind [0:(1<<CQ_T)-1];
+    bit record_early_failed [0:(1<<CQ_T)-1];
+    bit record_store_tag_block [0:(1<<CQ_T)-1];
+    bit record_cache_miss [0:(1<<CQ_T)-1];
+    longint unsigned perf_store_tag_blocks, perf_store_tag_wait, perf_store_tag_useful;
+    bit observed_store_tag_wait;
+    wire [3:0] audit_source_ready;
+    wire [3:0] audit_source_wait;
+    wire [CQ_T-1:0] audit_producer [0:3];
+    assign audit_producer[0]=dut.execute0_source1_tag_w;
+    assign audit_producer[1]=dut.execute0_source2_tag_w;
+    assign audit_producer[2]=dut.execute1_source1_tag_w;
+    assign audit_producer[3]=dut.execute1_source2_tag_w;
+    assign audit_source_ready[1:0]=dut.u_alu.g_pipe0.ex_ready_w[1:0];
+    assign audit_source_wait[1:0]={2{dut.u_alu.ex_block_w[0]}} & ~audit_source_ready[1:0];
+    generate if(ISSUE_WIDTH==2) begin : g_audit_pipe1
+        assign audit_source_ready[3:2]=dut.u_alu.g_pipe1.ex_ready_w[1:0];
+        assign audit_source_wait[3:2]={2{dut.u_alu.ex_block_w[1]}} & ~audit_source_ready[3:2];
+    end else begin : g_audit_single
+        assign audit_source_ready[3:2]=2'b11;
+        assign audit_source_wait[3:2]=~audit_source_ready[3:2];
+    end endgenerate
     longint unsigned perf_pair_load_wait;
     longint unsigned perf_pair_alu_wait;
     longint unsigned perf_pair_mul_wait;
@@ -220,7 +249,12 @@ module tb;
             for(int k=0;k<3;k++)perf_async_wait[k]=0;
             perf_ex_wait=0;perf_mem_wait=0;perf_branch_mem_wait=0;
             perf_early_port_block=0;perf_early_word_block=0;perf_early_expired=0;
-            for(int n=0;n<7;n++) perf_early_reason[n]=0;
+            for(int n=0;n<7;n++) begin perf_early_reason[n]=0;perf_wait_kind[n]=0;end
+            for(int n=0;n<3;n++) perf_absent_source[n]=0;
+            for(int n=0;n<16;n++) begin perf_absent_age[n]=0;perf_wait_hist[n]=0;end
+            for(int n=0;n<4;n++) perf_wait_run[n]=0;
+            perf_wait_early_failed=0;perf_wait_div_entry=0;
+            perf_store_tag_blocks=0;perf_store_tag_wait=0;perf_store_tag_useful=0;
             perf_pair_load_wait=0;perf_pair_alu_wait=0;perf_pair_mul_wait=0;
             for(int k=0;k<36;k++)perf_pair_types[k]=0;
             perf_miss_store_waits=0;perf_miss_store_cycles=0;perf_miss_store_active=0;
@@ -288,13 +322,30 @@ module tb;
                 $fatal(1, "FAIL timeout width=%0d cycles=%0d retired=%0d pc=%08x",
                     ISSUE_WIDTH, cycles, retired, debug[63:32]);
             if (dut.allocate_valid_w) begin
+                record_wait_kind[dut.allocate0_tag_w]=wait_kind(dut.allocate0_instr_w);
+                record_early_failed[dut.allocate0_tag_w]=0;
+                record_store_tag_block[dut.allocate0_tag_w]=0;
+                record_cache_miss[dut.allocate0_tag_w]=0;
                 allocated_at[dut.allocate0_tag_w]=cycles;
                 record_kind[dut.allocate0_tag_w]=instruction_kind(dut.allocate0_instr_w);
                 if(dut.allocate_count_w==2) begin
+                    record_wait_kind[dut.allocate1_tag_w]=wait_kind(dut.allocate1_instr_w);
+                    record_early_failed[dut.allocate1_tag_w]=0;
+                    record_store_tag_block[dut.allocate1_tag_w]=0;
+                    record_cache_miss[dut.allocate1_tag_w]=0;
                     allocated_at[dut.allocate1_tag_w]=cycles;
                     record_kind[dut.allocate1_tag_w]=instruction_kind(dut.allocate1_instr_w);
                 end
             end
+            if(dut.dc_early_valid_w && dut.u_dcache.array_free_w &&
+                dut.u_dcache.read_array_w && dut.u_dcache.query_store_w &&
+                !dut.u_dcache.early_read_w) begin
+                record_store_tag_block[dut.dc_early_tag_w]=1;
+                if(perf_started) perf_store_tag_blocks++;
+            end
+            if(dut.u_dcache.pipe_use_w && dut.u_dcache.pipe_cached_r &&
+                !dut.u_dcache.pipe_store_r && dut.u_dcache.pipe_miss_w)
+                record_cache_miss[dut.u_dcache.pipe_tag_r]=1;
             if(perf_begin_event_w) begin
                 perf_started=1;
                 perf_start=cycles;
@@ -338,7 +389,16 @@ module tb;
                     !(dut.dc_early_resp_valid_w && |dut.dc_early_hit_w &&
                       dut.dc_req_tag_w==dut.dc_early_resp_tag_w)) begin
                     perf_early_expired++;
-                    if(!dut.dc_early_resp_valid_w) perf_early_reason[0]++;
+                    record_early_failed[dut.dc_req_tag_w]=1;
+                    if(!dut.dc_early_resp_valid_w) begin
+                        longint unsigned age;
+                        perf_early_reason[0]++;
+                        age=cycles-allocated_at[dut.dc_req_tag_w];
+                        perf_absent_age[age<15 ? int'(age) : 15]++;
+                        if(dut.u_lsu.queue_request_w) perf_absent_source[0]++;
+                        else if(dut.u_lsu.entry_data_valid_r) perf_absent_source[1]++;
+                        else perf_absent_source[2]++;
+                    end
                     else if(dut.dc_req_tag_w!=dut.dc_early_resp_tag_w) perf_early_reason[1]++;
                     else if(!dut.u_dcache.early_grant_r) perf_early_reason[2]++;
                     else if(!dut.u_dcache.early_cached_r) perf_early_reason[3]++;
@@ -346,6 +406,30 @@ module tb;
                     else if(!( |dut.u_dcache.early_hit_w)) perf_early_reason[5]++;
                     else perf_early_reason[6]++;
                 end
+                observed_store_tag_wait=0;
+                for(int op=0;op<4;op++) begin
+                    if(audit_source_wait[op]) begin
+                        if(record_store_tag_block[audit_producer[op]] &&
+                            !record_cache_miss[audit_producer[op]]) observed_store_tag_wait=1;
+                        perf_wait_kind[record_wait_kind[audit_producer[op]]]++;
+                        perf_wait_early_failed+=64'(record_early_failed[audit_producer[op]]);
+                        perf_wait_run[op]++;
+                    end else if(perf_wait_run[op]!=0) begin
+                        perf_wait_hist[perf_wait_run[op]<15 ? int'(perf_wait_run[op]) : 15]++;
+                        perf_wait_run[op]=0;
+                    end
+                end
+                if(observed_store_tag_wait) begin
+                    perf_store_tag_wait++;
+                    if(dut.ib_head0_valid_w && dut.allocate_credit_w!=0 &&
+                        dut.u_issue.serial_ready_w && dut.u_issue.sources_ready_w[0] &&
+                        dut.u_issue.units_ready_w[0] && !dut.u_issue.cancel_valid_i &&
+                        !dut.u_issue.redirect_valid_i && !(|dut.u_alu.mem_block_w) &&
+                        dut.u_dcache.array_free_w && !dut.u_dcache.refresh_busy_r)
+                        perf_store_tag_useful++;
+                end
+                perf_wait_div_entry+=64'(dut.execute0_valid_w && dut.execute0_class_w==5 &&
+                    !dut.div_req_ready_w);
                 if(dut.issue_hpm_w[1]) begin
                     bit [5:0] pair_kind;
                     pair_kind=6'(6*instruction_kind(dut.ib_head0_instr_w)+
@@ -428,6 +512,18 @@ module tb;
                         $display("EARLY_EXPIRED absent=%0d tag=%0d port=%0d uncached=%0d busy=%0d miss=%0d store=%0d",
                             perf_early_reason[0],perf_early_reason[1],perf_early_reason[2],
                             perf_early_reason[3],perf_early_reason[4],perf_early_reason[5],perf_early_reason[6]);
+                        $display("EARLY_ABSENT queue=%0d entry=%0d ex=%0d",
+                            perf_absent_source[0],perf_absent_source[1],perf_absent_source[2]);
+                        for(int n=0;n<16;n++) if(perf_absent_age[n]!=0)
+                            $display("EARLY_ABSENT_AGE cycles=%0d count=%0d",n,perf_absent_age[n]);
+                        for(int n=0;n<7;n++)
+                            $display("EX_WAIT_KIND kind=%0d operand_cycles=%0d",n,perf_wait_kind[n]);
+                        for(int n=1;n<16;n++) if(perf_wait_hist[n]!=0)
+                            $display("EX_WAIT_RUN cycles=%0d count=%0d",n,perf_wait_hist[n]);
+                        $display("EX_WAIT_CHAIN early_failed_operand_cycles=%0d div_entry_cycles=%0d",
+                            perf_wait_early_failed,perf_wait_div_entry);
+                        $display("STORE_TAG blocks=%0d hit_ex_wait_cycles=%0d useful_id_cycles=%0d",
+                            perf_store_tag_blocks,perf_store_tag_wait,perf_store_tag_useful);
                         $display("PAIR_OPERAND load=%0d alu=%0d mul=%0d",
                             perf_pair_load_wait,perf_pair_alu_wait,perf_pair_mul_wait);
                         for(int k=0;k<36;k++)if(perf_pair_types[k]!=0)
@@ -488,6 +584,11 @@ module tb;
         end
     end
     /* verilator lint_off UNUSEDSIGNAL */
+    function automatic integer wait_kind(input bit [31:0] code);
+        if(code[6:0]==7'h33 && code[31:25]==1 && code[14]) return 5;
+        if(code[6:0]==7'h73 || code[6:0]==7'h0f) return 6;
+        return instruction_kind(code);
+    endfunction
     function automatic integer instruction_kind(input bit [31:0] code);
         case(code[6:0])
             7'h03: return 1;

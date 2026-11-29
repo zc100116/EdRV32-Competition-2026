@@ -405,6 +405,18 @@ module tb # (parameter ISSUE_WIDTH=2, parameter FORMAT = 0);
         issued_tag++;
         drain();
     endtask
+    task automatic hold_early(input [31:0] addr, input [T-1:0] tag);
+        step(); dc_early_valid_i=1; dc_early_addr_i=addr; dc_early_tag_i=tag;
+        tick();
+        if(!dc_early_resp_valid_o || dc_early_hit_o==0)
+            $fatal(1,"held query must start from a cached hit");
+        step(); dc_early_valid_i=0; tick(); step();
+    endtask
+    task automatic check_held(input [31:0] addr, input [T-1:0] tag);
+        if(!dc_early_resp_valid_o || dc_early_resp_tag_o!=tag || dc_early_hit_o==0 ||
+            (dc_early_hit_o[1] ? dc_early_way1_data_o : dc_early_way0_data_o)!==expected_word(addr))
+            $fatal(1,"held query changed across EX delay/RAM overwrite");
+    endtask
     task automatic store_word(input [31:0] addr, input [31:0] data, input [3:0] mask);
         reg [T-1:0] tag;
         tag = T'(issued_tag);
@@ -735,7 +747,7 @@ module tb # (parameter ISSUE_WIDTH=2, parameter FORMAT = 0);
         dc_done_ready_i = 0;
         drain();
         load(32'h10000020);
-        // A fixed next-cycle early query is reused only by the following request.
+        // An early query can promote its first EX request without an added stage.
         step();
         dc_early_valid_i = 1;
         dc_early_addr_i = 32'h10000020;
@@ -831,6 +843,50 @@ module tb # (parameter ISSUE_WIDTH=2, parameter FORMAT = 0);
                 step();dc_req_valid_i=0;dc_early_valid_i=0;drain();
             end
         end
+        // Store preparation needs its tag, not a data read. W2's independent tag
+        // copies permit an early load in the same word bank at the same edge.
+        step(); dc_req_valid_i=1; dc_req_store_i=1; dc_req_size_i=2;
+        dc_req_tag_i=T'(2); dc_req_addr_i=32'h10000020;
+        dc_early_valid_i=1; dc_early_tag_i=T'(3); dc_early_addr_i=32'h10000040;
+        expected_addr[push%128]=dc_req_addr_i; expected_tag[push%128]=T'(2);
+        expected_beat[push%128]=0; expected_store[push%128]=1;
+        expected_device[push%128]=0; expected_error[push%128]=0; push++;
+        tick();
+        if(!dc_resp_valid_o || !dc_early_resp_valid_o)
+            $fatal(1,"store tag query/early response missing");
+        if(ISSUE_WIDTH==2) begin
+            if(dc_early_hit_o==0 ||
+                (dc_early_hit_o[1] ? dc_early_way1_data_o : dc_early_way0_data_o)!==
+                expected_word(32'h10000040)) $fatal(1,"store prepared using an unnecessary data read");
+        end else if(dc_early_hit_o!=0) $fatal(1,"W1 shared tag port conflict ignored");
+        step(); dc_req_valid_i=0; dc_early_valid_i=0; drain();
+        authorize(32'h10000020,T'(2),0,32'h778899aa,4'hf,0,1);
+        // The one latest query survives EX holds and unrelated ordinary RAM reads.
+        hold_early(32'h10000020,T'(1));
+        load(32'h10000040); // Same word bank, different tag/data row.
+        repeat(3) tick(); step(); check_held(32'h10000020,T'(1));
+        dc_req_early_i=1; send(32'h10000020,0,2,0,T'(1),0,0);
+        dc_req_early_i=0; drain();
+        if(dc_early_resp_valid_o) $fatal(1,"consumed held query remained valid");
+        // Any refill into the held set invalidates it, even in the other way.
+        hold_early(32'h10000020,T'(1));
+        load(32'h8000c020);
+        if(dc_early_resp_valid_o || dc_early_hit_o!=0)
+            $fatal(1,"same-set refill retained held query");
+        dc_req_early_i=1; send(32'h10000020,0,2,0,T'(1),0,0);
+        dc_req_early_i=0; drain();
+        // A pending same-word store permanently removes grant; draining its data
+        // also invalidates the held set. A later query must observe the new word.
+        hold_early(32'h10000020,T'(1));
+        send(32'h10000020,1,2,0,T'(2),0,0); drain();
+        if(dc_early_hit_o!=0) $fatal(1,"new pending store must mask held hit immediately");
+        repeat(2) tick(); step();
+        if(dc_early_hit_o!=0) $fatal(1,"pending same-word store retained held grant");
+        authorize(32'h10000020,T'(2),0,32'h9abc5678,4'hf,0,1);
+        if(dc_early_resp_valid_o || dc_early_hit_o!=0)
+            $fatal(1,"same-word store drain retained held query");
+        dc_req_early_i=1; send(32'h10000020,0,2,0,T'(1),0,0);
+        dc_req_early_i=0; drain();
         // Both reserved contexts retain hit responses during backpressure.
         dc_resp_ready_i = 0;
         send(32'h10000020, 0, 2, 0, T'(0), 0, 0);

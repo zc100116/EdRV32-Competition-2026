@@ -599,6 +599,14 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
         tick();
         head0(32'h00028333); tick();
         if (execute0_source1_select_o!=2) $fatal(1,"early-load projection");
+        reset(); head0(32'h00100293); tick();
+        // Current committed WB is usable by ID AGU while pending clears on this edge.
+        head0(32'h0002a303); wb0_valid_i=1; wb0_rd_i=5;
+        wb0_tag_i='1; wb0_data_i=32'h10000000; #1;
+        if (early_req_valid_o) $fatal(1,"older WAW WB incorrectly cleared AGU pending");
+        wb0_tag_i=0; #1;
+        if (!early_req_valid_o || early_req_addr_o!=32'h10000000)
+            $fatal(1,"current retiring producer must qualify WB-fed AGU");
         reset();
         // Latest WAW writer is canceled; RF waits until surviving older writes retire.
         head0(32'h00100293); tick();
@@ -655,7 +663,17 @@ module tb #(parameter ISSUE_WIDTH=2, parameter [31:0] FPU_FORMAT="NONE");
             if (!allocate_valid_o || id0_source1_data_o!=321)
                 $fatal(1,"full-ring barrier did not clear at retirement");
         end
-        reset(); head0(32'h34002573); // CSR read requires a drained prior boundary.
+        reset();
+        if (ISSUE_WIDTH==2) begin
+            // The inactive lane1 tag may alias a later lane0 DIV after tag wrap.
+            for (int n=0;n<(1<<T)-1;n++) begin head0(32'h00000013);tick();end
+            head0(32'h00000013); ib_head1_valid_i=1; ib_head1_instr_i=32'h00000013;
+            tick(); @(negedge clk_i); ib_head1_valid_i=0;
+            for (int n=0;n<(1<<T)-1;n++) begin head0(32'h00000013);tick();end
+        end
+        head0(32'h020043b3); tick(); // A genuine outstanding long unit, not credit alone.
+        @(negedge clk_i); ib_head0_valid_i=0; tick();
+        head0(32'h34002573); // CSR read requires a drained prior boundary.
         allocate_credit_i=((T+1)'(1)<<T)-1; #1;
         if (allocate_valid_o) $fatal(1,"CSR issued behind unrelated outstanding work");
         allocate_credit_i=(T+1)'(1)<<T; tick();

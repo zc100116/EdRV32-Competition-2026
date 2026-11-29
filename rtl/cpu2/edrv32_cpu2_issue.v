@@ -365,6 +365,7 @@ module edrv32_cpu2_issue #(
         end
     endgenerate
     wire [31:1] x_pending_w;
+    wire [31:1] x_agu_pending_w;
     wire [31:1] x_stale_w;
     wire [T-1:0] x_tag_w [1:31];
     // The latest sole fixed-pipeline item has left MEM and retires on the next
@@ -376,7 +377,7 @@ module edrv32_cpu2_issue #(
     wire fixed_exit_w = !ex_valid_w[0] && !mem0_valid_i && !ex_valid_w[1] && !mem1_valid_i;
     wire sole_retire_credit_w = fixed_exit_w &&
         ((allocate_credit_i == N_COUNT-1'b1 &&
-        ((latest0_w && fixed0_w) || (latest1_w && ex_class_w[1] <= 2))) ||
+        (latest0_w ? fixed0_w : latest1_w && ex_class_w[1] <= 2)) ||
         (ISSUE_WIDTH == 2 && allocate_credit_i == N_COUNT-{{(T-1){1'b0}},2'd2} &&
         ex_tag_w[0] == tail_r-{{(T-2){1'b0}},2'd2} && latest1_w &&
         ex_class_w[0] <= 2 && ex_class_w[1] <= 2));
@@ -398,6 +399,9 @@ module edrv32_cpu2_issue #(
                 d_dest_w[1] == 2'd1 && d_rd_w[1] == REGNO;
             wire retire_w = (wb0_valid_i && wb0_rd_i == REGNO && wb0_tag_i == tag_r) ||
                 (ISSUE_WIDTH == 2 && wb1_valid_i && wb1_rd_i == REGNO && wb1_tag_i == tag_r);
+            // The registered committed WB value is already available to the AGU
+            // bypass on this edge; reuse the scoreboard's existing tag match.
+            assign x_agu_pending_w[x_row] = pending_r && !retire_w;
             always @(posedge clk_i or negedge rst_n_i) begin
                 if (!rst_n_i) begin
                     pending_r <= 1'b0;
@@ -856,7 +860,7 @@ module edrv32_cpu2_issue #(
         .id_candidates_i(ib_head0_candidates_i),
         .id_imm_i(d_imm_w[0]),
         .id_tag_i(slot_tag_w[0]),
-        .rs1_pending_i(pending_w[0] || stale_w[0]),
+        .rs1_pending_i((d_rs1_w[0] != 0 && x_agu_pending_w[d_rs1_w[0]]) || stale_w[0]),
         .wb0_valid_i(wb0_valid_i),
         .wb0_rd_i(wb0_rd_i),
         .wb0_data_i(wb0_data_i),
@@ -896,7 +900,8 @@ module edrv32_cpu2_issue #(
         .id_candidates_i(ib_head1_candidates_i),
         .id_imm_i(d_imm_w[1]),
         .id_tag_i(slot_tag_w[1]),
-        .rs1_pending_i(pending_w[2] || stale_w[2] || raw_w[0]),
+        .rs1_pending_i((d_rs1_w[1] != 0 && x_agu_pending_w[d_rs1_w[1]]) ||
+            stale_w[2] || raw_w[0]),
         .wb0_valid_i(wb0_valid_i),
         .wb0_rd_i(wb0_rd_i),
         .wb0_data_i(wb0_data_i),
