@@ -452,7 +452,7 @@ module tb;
             @(negedge clk);
             command_valid = 0;
             commands++;
-            if (action >= 4 && action <= 6) begin
+            if (action >= 4 && action <= 7) begin
                 for (integer state_index = 0; state_index < 63; state_index++) begin
                     state_clocks[state_index] = 0;
                     batch_clocks[state_index] = 0;
@@ -490,6 +490,9 @@ module tb;
                          action, frontend_active_cycles, vertex_cycles - measure_vertex_cycles,
                          backend_active_cycles, post_active_cycles, victim_wait_cycles,
                          backend_math_issues, vertex_math_stalls);
+                if (action == 7)
+                    $display("CLIP_HALF triangles=32 near_crossing=16 clocks=%0d clocks_per_primitive=%f",
+                             cycles - measure_cycles, $itor(cycles - measure_cycles) / 32.0);
                 $write("PROFILE action=%0d attribute_ar=%0d attribute_beats=%0d index_beats=%0d write_beats=%0d Bstates=",
                        action, attribute_ar, attribute_beats, index_beats, profile_writes);
                 for (integer state_index = 0; state_index < 63; state_index++)

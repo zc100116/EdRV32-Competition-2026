@@ -327,6 +327,18 @@ draw(4, 0, [2, 0, 1])
 next_index -= 2
 end(0)
 
+# Exactly half of 32 independent triangles cross the near clip plane.
+command(2, 0x1000, len(bodies) << 10)
+model_program = [v.decode(body) for body in bodies]
+begin(1)
+points = []
+for triangle in range(32):
+    points += [(-.4, -.4, -1.5 if triangle & 1 else 0, 1),
+               (.4, -.4, 0, 1), (-.4, .4, 0, 1)]
+state(points)
+draw(4, len(points), action=7)
+end(1)
+
 # Input pages include only command payloads; model writes are overwritten by the scoreboard.
 with (OUT / 'input.hex').open('w') as stream:
     for page, data in sorted(ddr.pages.items()):

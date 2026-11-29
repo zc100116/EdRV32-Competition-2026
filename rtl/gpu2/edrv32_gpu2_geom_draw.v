@@ -365,6 +365,22 @@ module edrv32_gpu2_geom_draw (
     reg [127:0] clip_host_write_data_w;
     reg [7:0] clip_host_read_addr_w;
     wire [127:0] clip_host_data_w;
+    wire clip_host_write_done_w;
+    wire clip_host_read_accept_w;
+    wire clip_host_read_valid_w;
+    wire clip_host_read_ready_w;
+    wire clip_host_read_request_w;
+    wire clip_backend_read_request_w;
+    wire clip_post_read_request_w;
+    wire clip_backend_read_valid_w;
+    reg clip_read_busy_r;
+    reg clip_read_post_r;
+    reg [2:0] clip_read_field_r;
+    wire clip_read_post_w;
+    reg clip_write_busy_r;
+    reg [1:0] clip_write_owner_r;
+    wire [1:0] clip_write_owner_w;
+    wire clip_write_request_w;
     wire clip_ready_w;
     wire clip_done_w;
     wire [3:0] clip_count_w;
@@ -464,14 +480,49 @@ module edrv32_gpu2_geom_draw (
         || (backend_state_r == S_COPY_READ && !primitive_saved_w);
     assign backend_cache_grant_w = cache_read_phase_r && cache_read_owner_r == 2'd2;
     assign backend_read_w = backend_state_r == B_META
-        ? primitive_metadata_ready_w && (primitive_saved_w || backend_cache_grant_w)
-        : backend_state_r == S_COPY_READ && (primitive_saved_w || backend_cache_grant_w);
+        ? primitive_metadata_ready_w
+            && (primitive_saved_w ? clip_backend_read_valid_w : backend_cache_grant_w)
+        : backend_state_r == S_COPY_READ
+            && (primitive_saved_w ? clip_backend_read_valid_w : backend_cache_grant_w);
     assign primitive_metadata_w = primitive_saved_w ? clip_host_data_w : cache_effective_w;
     assign copy_source_w = primitive_saved_w ? clip_host_data_w : cache_effective_w;
     assign clip_host_available_w = !clip_running_r;
+    assign clip_backend_read_request_w = (backend_state_r == B_META
+            && primitive_metadata_ready_w && primitive_saved_w)
+        || (backend_state_r == S_COPY_READ && primitive_saved_w)
+        || backend_state_r == S_FINAL_META_READ || backend_state_r == S_TRI_META_READ;
+    assign clip_post_read_request_w = post_raw_valid_w && post_source_clip_w;
+    assign clip_read_post_w = clip_post_read_request_w;
+    assign clip_host_read_request_w = clip_host_available_w && !clip_read_busy_r
+        && (clip_backend_read_request_w || clip_post_read_request_w);
+    assign clip_host_read_ready_w = clip_read_post_r ? post_raw_return_ready_w : 1'b1;
+    assign clip_backend_read_valid_w = clip_host_read_valid_w && !clip_read_post_r;
+    assign clip_write_owner_w = clip_write_busy_r ? clip_write_owner_r
+        : backend_state_r == S_COPY_WRITE ? 2'd1
+        : post_metadata_valid_w && post_source_clip_w ? 2'd2 : 2'd0;
+    assign clip_write_request_w = backend_state_r == S_COPY_WRITE
+        || (post_metadata_valid_w && post_source_clip_w) || front_save_write_valid_w;
+    always @(posedge clk_i or negedge unit_rst_n_w) begin
+        if (!unit_rst_n_w) begin
+            clip_read_busy_r <= 1'b0;
+            clip_write_busy_r <= 1'b0;
+        end else begin
+            if (clip_host_read_accept_w) clip_read_busy_r <= 1'b1;
+            if (clip_host_read_valid_w && clip_host_read_ready_w) clip_read_busy_r <= 1'b0;
+            if (clip_host_write_w && !clip_write_busy_r) clip_write_busy_r <= 1'b1;
+            if (clip_host_write_done_w) clip_write_busy_r <= 1'b0;
+        end
+    end
+    always @(posedge clk_i) begin
+        if (clip_host_read_accept_w) begin
+            clip_read_post_r <= clip_read_post_w;
+            clip_read_field_r <= clip_host_read_addr_w[2:0];
+        end
+        if (clip_host_write_w && !clip_write_busy_r) clip_write_owner_r <= clip_write_owner_w;
+    end
     assign fan_index_w = emit_vertex_r == 0 ? 4'd0
         : size_r == 3 ? fan_r + {2'b0, emit_vertex_r} - 4'd1 : {2'b0, emit_vertex_r};
-    assign post_raw_ready_w = post_source_clip_w ? clip_host_available_w
+    assign post_raw_ready_w = post_source_clip_w ? clip_host_read_valid_w && clip_read_post_r
         : cache_read_phase_r && cache_read_owner_r == 2'd1;
     assign front_save_read_ready_w = cache_read_phase_r && cache_read_owner_r == 2'd0;
     assign cache_backend_request_w = backend_cache_request_w
@@ -485,12 +536,11 @@ module edrv32_gpu2_geom_draw (
     assign cache_read_consumed_w = cache_read_owner_r == 2'd2 ? backend_cache_request_w
         : cache_read_owner_r == 2'd1 ? post_raw_return_ready_w
         : front_save_read_valid_w;
-    assign front_save_write_ready_w = clip_host_available_w
-        && backend_state_r != S_COPY_WRITE && !(post_metadata_valid_w && post_source_clip_w);
+    assign front_save_write_ready_w = clip_host_write_done_w && clip_write_owner_r == 0;
     assign cache_post_write_w = post_metadata_valid_w && !post_source_clip_w && !vertex_store_w;
     assign cache_write_w = !gpu_stop_i && (vertex_store_w || cache_post_write_w);
     assign post_metadata_ready_w = !gpu_stop_i && (post_source_clip_w
-        ? clip_host_available_w && backend_state_r != S_COPY_WRITE : !vertex_store_w);
+        ? clip_host_write_done_w && clip_write_owner_r == 2 : !vertex_store_w);
     assign stage_write_w = !gpu_stop_i && (post_stage_write_w || front_write_valid_w);
     assign stage_write_addr_w = post_stage_write_w ? post_stage_addr_w : front_write_addr_w;
     assign stage_write_data_w = post_stage_write_w ? post_stage_data_w : front_write_data_w;
@@ -573,23 +623,22 @@ module edrv32_gpu2_geom_draw (
                 backend_state_r == B_META ? 3'd7 : field_r};
         if (post_raw_valid_w && post_source_clip_w)
             clip_host_read_addr_w = {final_bank_r, final_vertex_r, post_raw_field_w};
-        clip_host_write_w = front_save_write_valid_w && front_save_write_ready_w;
+        clip_host_write_w = clip_host_available_w
+            && backend_state_r != S_CLIP_START && clip_write_request_w;
         clip_host_write_addr_w = {1'b1, 3'b111, front_save_vertex_w, front_save_field_w};
         clip_host_write_data_w = front_save_data_w;
-        if (backend_state_r == S_COPY_WRITE) begin
-            clip_host_write_w = 1'b1;
+        if (clip_write_owner_w == 1) begin
             clip_host_write_addr_w = {1'b0, 2'b0, emit_vertex_r, field_r};
             clip_host_write_data_w = copy_data_r;
         end
-        if (post_metadata_valid_w && post_source_clip_w) begin
-            clip_host_write_w = post_metadata_ready_w;
+        if (clip_write_owner_w == 2) begin
             clip_host_write_addr_w = {final_bank_r, final_vertex_r, 3'd7};
             clip_host_write_data_w = post_metadata_data_w;
         end
         post_raw_data_w = post_source_clip_w ? clip_host_data_w : cache_effective_w;
         if (post_source_clip_w && geometry_r[12][11] && clipped_r) begin
-            if (post_raw_field_w == 1) post_raw_data_w = provoking_color_r;
-            if (post_raw_field_w == 2) post_raw_data_w = provoking_back_r;
+            if (clip_read_field_r == 1) post_raw_data_w = provoking_color_r;
+            if (clip_read_field_r == 2) post_raw_data_w = provoking_back_r;
         end
         math_request_valid_w = clip_math_valid_w && clip_math_ready_w;
         math_request_op_w = clip_math_op_w;
@@ -946,7 +995,8 @@ module edrv32_gpu2_geom_draw (
         .stage_write_data_o(post_stage_data_w),
         .raw_request_o(post_raw_valid_w),
         .raw_grant_i(post_raw_ready_w),
-        .raw_capture_i(cache_read_accept_w && cache_read_client_w == 2'd1),
+        .raw_capture_i((cache_read_accept_w && cache_read_client_w == 2'd1)
+            || (clip_host_read_accept_w && clip_read_post_w)),
         .raw_return_ready_o(post_raw_return_ready_w),
         .raw_slot_o(post_raw_slot_w),
         .raw_field_o(post_raw_field_w),
@@ -987,9 +1037,14 @@ module edrv32_gpu2_geom_draw (
         .clk_i(clk_i),
         .rst_n_i(unit_rst_n_w),
         .host_write_i(clip_host_write_w),
+        .host_write_done_o(clip_host_write_done_w),
         .host_write_addr_i(clip_host_write_addr_w),
         .host_write_data_i(clip_host_write_data_w),
         .host_read_addr_i(clip_host_read_addr_w),
+        .host_read_valid_i(clip_host_read_request_w),
+        .host_read_accept_o(clip_host_read_accept_w),
+        .host_read_valid_o(clip_host_read_valid_w),
+        .host_read_ready_i(clip_host_read_ready_w),
         .host_read_data_o(clip_host_data_w),
         .start_valid_i(backend_state_r == S_CLIP_START),
         .start_ready_o(clip_ready_w),
@@ -1249,7 +1304,7 @@ module edrv32_gpu2_geom_draw (
                     end
                     B_WAIT_ORIGINAL: if (original_done_r) backend_state_r <= S_COPY_READ;
                     S_COPY_READ: if (backend_read_w) backend_state_r <= S_COPY_WRITE;
-                    S_COPY_WRITE: begin
+                    S_COPY_WRITE: if (clip_host_write_done_w && clip_write_owner_r == 1) begin
                         field_r <= field_r + 3'd1;
                         if (field_r == 7) begin
                             emit_vertex_r <= emit_vertex_r + 2'd1;
@@ -1270,7 +1325,7 @@ module edrv32_gpu2_geom_draw (
                         backend_state_r <= clip_count_w < {2'b0, size_r}
                             ? B_QNEXT : S_FINAL_META_READ;
                     end
-                    S_FINAL_META_READ: begin
+                    S_FINAL_META_READ: if (clip_backend_read_valid_w) begin
                         if (clip_host_data_w[96] && !(geometry_r[12][11] && clipped_r))
                             backend_state_r <= S_FINAL_NEXT;
                         else backend_state_r <= B_SLOW_START;
@@ -1284,7 +1339,7 @@ module edrv32_gpu2_geom_draw (
                             backend_state_r <= S_TRI_META_READ;
                         end else backend_state_r <= S_FINAL_META_READ;
                     end
-                    S_TRI_META_READ: begin
+                    S_TRI_META_READ: if (clip_backend_read_valid_w) begin
                         emit_vertex_r <= emit_vertex_r + 2'd1;
                         if (emit_vertex_r + 2'd1 == size_r)
                             backend_state_r <= size_r == 3 ? S_AREA : S_BBOX;
@@ -1394,7 +1449,7 @@ module edrv32_gpu2_geom_draw (
             if (emit_vertex_r == provoking_r && field_r == 1) provoking_color_r <= copy_source_w;
             if (emit_vertex_r == provoking_r && field_r == 2) provoking_back_r <= copy_source_w;
         end
-        if (backend_state_r == S_TRI_META_READ) begin
+        if (backend_state_r == S_TRI_META_READ && clip_backend_read_valid_w) begin
             triangle_address_r[emit_vertex_r] <= clip_host_data_w[31:0];
             triangle_x_r[emit_vertex_r] <= clip_host_data_w[63:32];
             triangle_y_r[emit_vertex_r] <= clip_host_data_w[95:64];

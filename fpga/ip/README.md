@@ -213,7 +213,7 @@ GPU v2 setup/存储探针（G-P03/G-P04，220 MHz；APM 直接例化 GTP_APM_E2�
 | ip_lutram_gpu2_sfu_word5 | [创建说明](ip_lutram_gpu2_sfu_word5.md) | 旧32×5区域；当前G/SFU不再例化，IP几何未改 |
 | Geometry RF32 composite | [创建说明](ip_ram_gpu2_geom_rf32.md) | 12个既有1024×36 SDP，RF/常量同端口，保持原读边沿 |
 | Geometry SFU32 composite | [创建说明](ip_lutram_gpu2_geom_sfu32.md) | 14×32×32 scratch，28个既有LUTRAM及同步读，替代14DRM |
-| ip_lutram_gpu2_geom_word16_64 | [创建说明](ip_lutram_gpu2_geom_word16_64.md) | A读分发实验64×16叶；当前B输出cache不例化 |
+| ip_lutram_gpu2_geom_word16_64 | [创建说明](ip_lutram_gpu2_geom_word16_64.md) | G clip 4页×8列共32个64×16叶，读写根/叶FF分发 |
 | Geometry tail64 composite | [组织说明](ip_ram_gpu2_geom_tail64.md) | G2-05 B：4个既有SDP72，480行，CHECK/INSERT读改写 |
 | Geometry bin metadata composite | [组织说明](ip_ram_gpu2_geom_bin_metadata.md) | 1个既有SDP72，55位有效metadata，交接沿预取 |
 | Geometry output cache composite | [组织说明](ip_ram_gpu2_geom_fields.md) | 2个既有SDP72组成512×128，同沿消费旧回应答并接受新请求 |
