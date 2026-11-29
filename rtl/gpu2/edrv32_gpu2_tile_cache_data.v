@@ -47,6 +47,8 @@ module edrv32_gpu2_tile_cache_data #(
             wire [1:0] b_way_w;
             wire [1:0] a_word_w;
             wire [1:0] b_word_w;
+            wire unused_set_w;
+            assign unused_set_w = ^{a_set_w[9:8],b_set_w[9:8]};
             wire [31:0] fill_a_w;
             wire [31:0] fill_b_w;
             wire [31:0] a_data_w [0:4*SEGMENTS-1];
@@ -111,14 +113,14 @@ module edrv32_gpu2_tile_cache_data #(
                     localparam [1:0] SEGMENT = segment;
                     localparam INDEX = way*SEGMENTS+segment;
                     wire fill_w;
+                    // Read ways/segments in parallel; the registered selector chooses
+                    // the result. Read enables do not depend on the address arbitration.
                     wire a_read_w;
                     wire b_read_w;
                     assign fill_w = fill_valid_i && fill_way_i == WAY &&
                         fill_set_i[9:8] == SEGMENT;
-                    assign a_read_w = read_valid_i[bank*2] && a_way_w == WAY &&
-                        a_set_w[9:8] == SEGMENT;
-                    assign b_read_w = read_valid_i[bank*2+1] && b_way_w == WAY &&
-                        b_set_w[9:8] == SEGMENT;
+                    assign a_read_w = read_valid_i[bank*2];
+                    assign b_read_w = read_valid_i[bank*2+1];
                     edrv32_ram_gpu2_tile_data u_segment (
                         .clk_i(clk_i),
                         .a_en_i(fill_w || a_read_w),
