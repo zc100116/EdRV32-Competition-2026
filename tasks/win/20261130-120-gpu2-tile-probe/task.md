@@ -1,3 +1,16 @@
+# 卡 120 第 2 轮：T 包 setup 重构加 draw 整改后重测，165 MHz（2026-11-30）
+
+GPU 设计频率已改为 150 MHz（spec v0.36），探针约束 `fpga/constraints/edrv32_fpga_probe_gpu2_tile_top.fdc` 已改为 6.061 ns。本轮除以下几点外，流程、产物和模板与第 1 轮（下文）相同。
+
+1. **代码**：被测 RTL `868b010ef`（setup 改为 B① 固定流水，量化窄窗口，纹理 cache 全局两 line 查重）。在共享检出 `G:\orca\EdRV32-Competition-2026` 里 `git fetch origin`，用 `git log -1 --format=%H origin/zc100116/gpu-dev -- tasks/win/20261130-120-gpu2-tile-probe` 找到本轮提交，执行 `git worktree add -B win/20261130-120-gpu2-tile-probe-r2 G:/orca/p120/EdRV32-Competition-2026 <本轮提交>`，记录 HEAD。共享检出里只允许 fetch/show/log/worktree add。
+2. **工程**：新建 `G:\orca\p120\EdRV32-FPGA\gpu2_tile`（导入脚本按 `../../EdRV32-Competition-2026` 找到上面的 worktree）。本机不允许递归删除，旧工程不动。
+3. **IP**：按本轮提交的 `rtl/filelists/gpu2_tile.f` 里的 tech 包装共 9 种：`ip_lutram_gpu2_setup92`、`ip_ram_gpu2_sdp72`、`ip_rom_gpu2_tile_p18`（初始化 `fpga/ip/gpu_recip_p18.dat`）、`ip_lutram_gpu2_tile_16x32`、`ip_lutram_gpu2_tile_32x32`、`ip_lutram_gpu2_tile_64x32`、`ip_lutram_gpu2_tile_256x2`、`ip_lutram_gpu2_tile_256x20`、`ip_ram_gpu2_tile_data`。`.idf` 可以从第 1 轮工程 `G:\orca\EdRV32-FPGA\gpu2_tile\ipcore` 和卡 118 工程 `G:\orca\p118\EdRV32-FPGA\gpu2_geom\ipcore`（sdp72）复制，然后逐个对照本轮提交里的 `fpga/ip/<名>.md` 核对，并在新工程里重新生成。驱动脚本的 `edrv32_ips` 设为这 9 种。各 IP 的实例数以综合结果为准，写进 result.md；某种 IP 综合后没有实例，照实记录即可。
+4. **派卡前的资源估算**（CLAUDE.md 10.3；Yosys，LUT 含 LUTRAM 估算，LUT/FF/APM/DRM）：完整 T 59023/32277/94/26。一级模块：frontend 568/1093/0/0，vertices 3506/1535/0/2，setup 12529/7645/30/7，draw 42472/21791/64/17，fragments 186/324/0/0。超过 5k 的二级模块：fixed_plane 9596/5492/24/0，interpolate 5584/3348/0/0，quantize_pair 6748/2137/0/0，perspective 7570/5468/8/1，sampler 13462/6562/56/16（其中 cache 8132/2565/0/16）。sampler、perspective、raster+interpolate 已知超出分配额，用户已知情；本卡的目的就是取得真实数字。result.md 里逐项和 PDS 的 resource_hier 对比，并与第 1 轮实测（LUT 127391）并列。
+5. **监控**：每 1～2 分钟看一次日志，打印一行进度。布局后日志出现 `Worst slack is ... after placement` 时，用 ask 发给协调者；WNS 低于 -3 ns，或者日志超过 30 分钟没有新行，也用 ask 报告，附上 place_route 进程相隔 2 分钟的两次 CPU 秒数和内存。worker 不自行停止进程。
+6. **推送和收尾**：只推送 `win/20261130-120-gpu2-tile-probe-r2`。完成后执行 `git worktree remove G:/orca/p120/EdRV32-Competition-2026`，删除失败就照录，不要递归删除；共享检出不切分支，工程目录保留。
+
+---
+
 # 卡 120：GPU v2 tile 侧包（T）整包时序/资源探针（Windows worker 命令行后台运行）
 
 ## 1. 目标
