@@ -457,6 +457,7 @@ module edrv32_cpu2_backend #(
     function [31:0] bypass;
         input [4:0] rs_i;
         input [31:0] rf_data_i;
+        input [31:0] port_data_i;
         begin
             if (rs_i == 5'd0)
                 bypass = 32'b0;
@@ -465,7 +466,7 @@ module edrv32_cpu2_backend #(
             else if (mw_v_w && mw_wen_r && mw_rd_r == rs_i)
                 bypass = mw_res_r;
             else if (rf_we_w && rf_wa_w == rs_i)
-                bypass = rf_wd_w;
+                bypass = port_data_i;
             else
                 bypass = rf_data_i;
         end
@@ -484,8 +485,16 @@ module edrv32_cpu2_backend #(
     wire e_accept_w;
     assign d_src1_w = src_state(d_rs1_w, d_use1_w);
     assign d_src2_w = src_state(d_rs2_w, d_use2_w);
-    assign d_op1_w = bypass(d_rs1_w, rf_rd1_w);
-    assign d_op2_w = bypass(d_rs2_w, rf_rd2_w);
+    assign d_op1_w = bypass(d_rs1_w, rf_rd1_w, rf_wd_w);
+    assign d_op2_w = bypass(d_rs2_w, rf_rd2_w, rf_wd_w);
+    // Early address operand: the WB-stage MUL final add never feeds the D$ address
+    // (PDS card 123 critical path); such a load takes the normal E access.
+    wire wb_mul_rs1_w;
+    wire [31:0] rf_wd_alu_w;
+    wire [31:0] d_eop1_w;
+    assign wb_mul_rs1_w = wb_valid_r && wb_wen_r && wb_mul_r && wb_rd_r == d_rs1_w;
+    assign rf_wd_alu_w = wb_valid_r && wb_wen_r ? wb_res_r : div_data_w;
+    assign d_eop1_w = bypass(d_rs1_w, rf_rd1_w, rf_wd_alu_w);
     // WAW against a pending DIV result, and DIV issue/port ownership.
     assign d_hazard_w = d_src1_w[3] || d_src2_w[3] ||
         (d_wen_w && (((div_busy_w || div_uncommitted_r) && div_rd_w == d_rd_w) ||
@@ -496,9 +505,9 @@ module edrv32_cpu2_backend #(
     assign d_fire_w = ib_valid_i && !flush_any_w && !d_hazard_w && !d_block_w && e_accept_w;
     assign ib_pop_o = d_fire_w;
     // spec 5.2: early address only from RF/completed values; stores never go early.
-    assign d_early_ok_w = d_load_w && d_src1_w[0] && !ib_err_i;
+    assign d_early_ok_w = d_load_w && d_src1_w[0] && !wb_mul_rs1_w && !ib_err_i;
     assign d_go_w = d_fire_w && d_early_ok_w && dc_d_port_ok_i;
-    assign dc_d_addr_o = d_op1_w + d_imm_w;
+    assign dc_d_addr_o = d_eop1_w + d_imm_w;
     assign dc_d_funct3_o = d_f3_w;
     assign dc_d_go_o = d_go_w;
 
@@ -627,6 +636,7 @@ module edrv32_cpu2_backend #(
     edrv32_cpu2_div u_div (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
+        .capture_i(de_v_w && de_div_r),
         .start_i(e_fire_w && de_div_r),
         .funct3_i(de_instr_r[14:12]),
         .src1_i(e_op1_w),

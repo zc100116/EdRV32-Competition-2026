@@ -8,7 +8,9 @@ module edrv32_cpu2_div (
     input wire clk_i,
     input wire rst_n_i,
 
-    // Start on the E->M edge; kill before the instruction retires.
+    // Operands are captured every cycle the DIV waits in E (the divider is idle then);
+    // start on the E->M edge; kill before the instruction retires.
+    input wire capture_i,
     input wire start_i,
     input wire [2:0] funct3_i,
     input wire [31:0] src1_i,
@@ -148,7 +150,7 @@ module edrv32_cpu2_div (
     end
 
     always @(posedge clk_i) begin
-        if (start_i && state_r == S_IDLE) begin
+        if (capture_i && state_r == S_IDLE) begin
             rd_r <= rd_i;
             src1_r <= src1_i;
             src2_r <= src2_i;
