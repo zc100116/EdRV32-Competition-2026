@@ -243,7 +243,8 @@ module edrv32_gpu2_geom_front (
     assign save_write_valid_o = state_r == S_SAVE_WRITE && !gpu_stop_i;
     assign save_vertex_o = save_vertex_r;
     assign save_write_data_o = saved_data_r;
-    assign vector_bytes_w = burst_r ? 6'd16 : {1'b0, components_r, 2'b0};
+    // Burst admission already requires four components; no second size mux.
+    assign vector_bytes_w = {1'b0, components_r, 2'b0};
     assign next_offset_w = {1'b0, offset_r} + vector_bytes_w;
     assign read_span_w = {4'b0, address_r[4:0]}
         + (burst_r ? {vertices_r, 4'b0} : {3'b0, vector_bytes_w}) - 9'd1;
@@ -270,7 +271,7 @@ module edrv32_gpu2_geom_front (
     assign grd_arlen_o = state_r == S_INDEX_AR ? 4'b0 : read_span_w[8:5];
     assign grd_rready_o = gpu_stop_i ? read_pending_r : state_r == S_INDEX_R
         || (state_r == S_ATTR_STREAM && (!buffer_valid_r
-            || (stage_write_fire_w && next_offset_w >= 32)));
+            || (stage_write_ready_i && next_offset_w >= 32)));
     assign receive_w = grd_rvalid_i && grd_rready_o;
     always @(*) begin
         stage_write_addr_o = {1'b0, bank_r, fetch_context_r[3:0], attribute_r};
