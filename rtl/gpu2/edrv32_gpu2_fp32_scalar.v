@@ -29,6 +29,8 @@ module edrv32_gpu2_fp32_scalar (
     wire [6:0] a_lz_w;
     wire [6:0] b_lz_w;
     wire [6:0] c_lz_w;
+    wire [5:0] unused_lz_high_w;
+    assign unused_lz_high_w = {a_lz_w[6:5], b_lz_w[6:5], c_lz_w[6:5]};
     edrv32_gpu2_fp32_lz24 u_lz_a (
         .data_i(a_mantissa_w),
         .count_o(a_lz_w)
@@ -87,12 +89,14 @@ module edrv32_gpu2_fp32_scalar (
         s1_a_lz_r <= a_lz_w[4:0];
         s1_b_lz_r <= b_lz_w[4:0];
         s1_c_lz_r <= c_lz_w[4:0];
-        s1_a_exp_r <= (a_i[30:23] == 0 ? -10'sd126
-            : $signed({2'b0, a_i[30:23]}) - 10'sd127) - $signed({3'b0, a_lz_w});
-        s1_b_exp_r <= (b_i[30:23] == 0 ? -10'sd126
-            : $signed({2'b0, b_i[30:23]}) - 10'sd127) - $signed({3'b0, b_lz_w});
-        s1_c_exp_r <= (c_w[30:23] == 0 ? -10'sd126
-            : $signed({2'b0, c_w[30:23]}) - 10'sd127) - $signed({3'b0, c_lz_w});
+        // Capture raw exponents beside LZ. Subtract the normalization distance
+        // at E2, keeping input selection -> LZ -> exponent carry off one edge.
+        s1_a_exp_r <= a_i[30:23] == 0 ? -10'sd126
+            : $signed({2'b0, a_i[30:23]}) - 10'sd127;
+        s1_b_exp_r <= b_i[30:23] == 0 ? -10'sd126
+            : $signed({2'b0, b_i[30:23]}) - 10'sd127;
+        s1_c_exp_r <= c_w[30:23] == 0 ? -10'sd126
+            : $signed({2'b0, c_w[30:23]}) - 10'sd127;
         // Classify each input at E1, then combine special cases at E2. The
         // canonical special-data pipeline and arithmetic return edge stay fixed.
         classes_r <= {c_nan_w, b_nan_w, a_nan_w, c_inf_w, b_inf_w, a_inf_w};
@@ -120,10 +124,15 @@ module edrv32_gpu2_fp32_scalar (
     wire [23:0] s2_b_w;
     wire [23:0] s2_c_w;
     wire signed [9:0] s2_product_exp_w;
+    wire [5:0] s2_lz_sum_w;
+    wire signed [9:0] s2_c_exp_w;
     assign s2_a_w = s1_a_r << s1_a_lz_r;
     assign s2_b_w = s1_b_r << s1_b_lz_r;
     assign s2_c_w = s1_c_r << s1_c_lz_r;
-    assign s2_product_exp_w = s1_a_exp_r + s1_b_exp_r;
+    assign s2_lz_sum_w = {1'b0, s1_a_lz_r} + {1'b0, s1_b_lz_r};
+    assign s2_product_exp_w = s1_a_exp_r + s1_b_exp_r
+        - $signed({4'b0, s2_lz_sum_w});
+    assign s2_c_exp_w = s1_c_exp_r - $signed({5'b0, s1_c_lz_r});
     wire [47:0] s5_product_w;
     edrv32_apm_gpu2_u24xu24 u_product (
         .clk_i(clk_i),
@@ -142,8 +151,8 @@ module edrv32_gpu2_fp32_scalar (
     reg s2_c_zero_r;
     always @(posedge clk_i) begin
         s2_product_exp_r <= s2_product_exp_w;
-        s2_c_exp_r <= s1_c_exp_r;
-        s2_c_exp_m1_r <= s1_c_exp_r - 10'sd1;
+        s2_c_exp_r <= s2_c_exp_w;
+        s2_c_exp_m1_r <= s2_c_exp_w - 10'sd1;
         s2_product_zero_r <= product_zero_r[0];
         s2_c_zero_r <= addend_zero_r[0];
     end
