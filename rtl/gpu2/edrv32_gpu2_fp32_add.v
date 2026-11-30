@@ -63,7 +63,8 @@ module edrv32_gpu2_fp32_add (
     // bits mean that shifting by 0..3 loses no bits and needs no sticky logic.
     assign a_pre_aligned_w = {|b_i[30:23], b_i[22:0], 3'b0} >> a_low_shift_w;
     assign b_pre_aligned_w = {|a_i[30:23], a_i[22:0], 3'b0} >> b_low_shift_w;
-    assign shift_w = a_big_w ? a_shift_w : b_shift_w;
+    // Fraction ordering cannot affect the distance when exponents are equal.
+    assign shift_w = exponent_a_big_w ? a_shift_w : b_shift_w;
     assign raw_exponent_delta_w = {1'b0, a_i[30:23]} - {1'b0, b_i[30:23]};
     assign big_exp_w = exponent_a_big_w ? a_exp_w : b_exp_w;
     assign small_mantissa_w = a_big_w ? a_pre_aligned_w : b_pre_aligned_w;

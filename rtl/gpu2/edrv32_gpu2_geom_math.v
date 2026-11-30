@@ -151,18 +151,19 @@ module edrv32_gpu2_geom_math (
             wire [31:0] a_w;
             wire [31:0] b_w;
             wire [31:0] c_w;
-            wire [31:0] key_a_w;
-            wire [31:0] key_b_w;
+            wire less_w;
             reg [31:0] s1_data_r;
             assign a_w = req_a_i[lane*32 +: 32];
             assign b_w = req_b_i[lane*32 +: 32];
             assign c_w = req_c_i[lane*32 +: 32];
-            assign key_a_w = a_w[31] ? ~a_w : {1'b1, a_w[30:0]};
-            assign key_b_w = b_w[31] ? ~b_w : {1'b1, b_w[30:0]};
+            // Compare magnitudes beside sign classification, without first
+            // complementing both 32-bit keys. Equal operands select equal bits.
+            assign less_w = a_w[31] != b_w[31] ? a_w[31]
+                : ((a_w[30:0] < b_w[30:0]) ^ a_w[31]);
             always @(posedge clk_i) begin
                 case (req_op_i)
-                    5'd5: s1_data_r <= key_a_w < key_b_w ? a_w : b_w;
-                    5'd6: s1_data_r <= key_a_w > key_b_w ? a_w : b_w;
+                    5'd5: s1_data_r <= less_w ? a_w : b_w;
+                    5'd6: s1_data_r <= less_w ? b_w : a_w;
                     5'd7: s1_data_r <= a_w[31] ? c_w : b_w;
                     default: s1_data_r <= b_w;
                 endcase
