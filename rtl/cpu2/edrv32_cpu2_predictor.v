@@ -2221,10 +2221,9 @@ module edrv32_cpu2_predictor #(
             assign query_tag_w[word] = tag_w;
             wire [58:0] selected_btb_w;
             assign selected_btb_w = query_btb_w[word];
-            wire [25:0] unequal_w = {1'b0, !valid_w,
-            (selected_btb_w[58:35] ^ tag_w)} + 26'h1ffffff;
-            wire unused_unequal_w = ^unequal_w[24:0];
-            assign query_hit_w[word] = !unequal_w[25];
+            // Redirect-to-RAS includes this asynchronous BTB lookup. Keep tag
+            // equality as a reduction instead of serializing it through carry.
+            assign query_hit_w[word] = valid_w && selected_btb_w[58:35] == tag_w;
             wire unused_word_w;
             assign unused_word_w = ^{pending_tag_w, pc_w[1:0],
                 selected_btb_w[34:0]};
