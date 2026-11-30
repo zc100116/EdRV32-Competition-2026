@@ -74,7 +74,7 @@ module edrv32_cpu2_top #(
     wire [31:0] ib_instr_w;
     wire [31:0] ib_pc_w;
     wire ib_err_w;
-    wire [84:0] ib_bp_w;
+    wire [166:0] ib_bp_w;
     wire ib_pop_w;
     wire redir_valid_w;
     wire [31:0] redir_pc_w;
@@ -82,7 +82,7 @@ module edrv32_cpu2_top #(
     wire irq_wake_w;
     wire bpu_valid_w;
     wire [31:0] bpu_pc_w;
-    wire [84:0] bpu_bp_w;
+    wire [166:0] bpu_bp_w;
     wire bpu_cond_w;
     wire bpu_jump_w;
     wire bpu_jalr_w;

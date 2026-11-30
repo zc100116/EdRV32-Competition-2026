@@ -19,7 +19,7 @@ module edrv32_cpu2_frontend (
     // Registered predictor training event.
     input wire bpu_valid_i,
     input wire [31:0] bpu_pc_i,
-    input wire [84:0] bpu_bp_i,
+    input wire [166:0] bpu_bp_i,
     input wire bpu_cond_i,
     input wire bpu_jump_i,
     input wire bpu_jalr_i,
@@ -34,7 +34,7 @@ module edrv32_cpu2_frontend (
     output wire [31:0] ib_instr_o,
     output wire [31:0] ib_pc_o,
     output wire ib_err_o,
-    output wire [84:0] ib_bp_o,
+    output wire [166:0] ib_bp_o,
     input wire ib_pop_i,
 
     // I$.
@@ -60,7 +60,8 @@ module edrv32_cpu2_frontend (
     `include "edrv32_soc_map.vh"
     /* verilator lint_on UNUSEDPARAM */
     // BP bundle per instruction (backend unpacks [30] taken, [29:0] target):
-    // {ras_cnt[3:0], ras_ptr[2:0], ras_top[31:0], gidx[11:0], ctr[1:0], btb_hit,
+    // {tage_tok, tage_prov[2:0], tage_pred, tage_alt, tage_info[75:0],
+    //  ras_cnt[3:0], ras_ptr[2:0], ras_top[31:0], gidx[11:0], ctr[1:0], btb_hit,
     //  pred_taken, pred_target[31:2]}.
     localparam K_COND = 2'd0;
     localparam K_JUMP = 2'd1;
@@ -77,7 +78,7 @@ module edrv32_cpu2_frontend (
     reg [11:0] f1_ghr_r;
     reg f2_valid_r;
     reg [31:0] f2_pc_r;
-    reg [1:0] f2_mask_r;
+    reg f2_w0_r;
     reg f2_hit_r;
     reg f2_err_r;
     reg f2_cacheable_r;
@@ -91,6 +92,16 @@ module edrv32_cpu2_frontend (
     reg [31:0] f2_next_r;
     reg f2_miss_r;
     reg [11:0] ghr_r;
+    reg [1:0] f2_ftaken_r;
+    reg [1:0] f2_tok_r;
+    reg [1:0] f2_tdir_r;
+    reg [5:0] f2_tprov_r;
+    reg [1:0] f2_talt_r;
+    reg [75:0] f2_tinfo_r;
+    reg [29:0] f2_tgt0_r;
+    reg [29:0] f2_tgt1_r;
+    reg [1:0] f2_call_r;
+    reg [1:0] f2_ret_r;
     wire [58:0] btb_wd_w;
     wire btb_we_w [0:1];
     wire btb_alloc_w;
@@ -106,7 +117,7 @@ module edrv32_cpu2_frontend (
     // ------------------------------------------------------------------
     // IB: 8-group FIFO plus head instruction register and pending second word.
     // ------------------------------------------------------------------
-    localparam GW = 185;
+    localparam GW = 273;
     reg [GW-1:0] fifo_r [0:7];
     reg [2:0] fifo_rd_r;
     reg [2:0] fifo_wr_r;
@@ -115,12 +126,12 @@ module edrv32_cpu2_frontend (
     reg [31:0] head_instr_r;
     reg [31:0] head_pc_r;
     reg head_err_r;
-    reg [84:0] head_bp_r;
+    reg [166:0] head_bp_r;
     reg next_valid_r;
     reg [GW-1:0] next_grp_r;
     wire [GW-1:0] f2_grp_w;
     wire [GW-1:0] fifo_out_w;
-    wire [149:0] head_next_w;
+    wire [231:0] head_next_w;
     wire f2_push_w;
     wire head_free_w;
     wire load_next_w;
@@ -142,16 +153,32 @@ module edrv32_cpu2_frontend (
     assign ic_miss_addr_o = f2_pc_r;
     assign ic_miss_cacheable_o = f2_cacheable_r;
 
+    // spec 5.4: F2 replaces the fast direction of token words with TAGE; a different
+    // group outcome is corrected here with a one-group bubble.
+    wire [1:0] c_taken_w;
+    wire c_t0_w;
+    wire c_t1_w;
+    wire [31:0] c_next_w;
+    wire f2_ovr_w;
+    assign c_taken_w = (f2_tok_r & f2_tdir_r) | (~f2_tok_r & f2_ftaken_r);
+    assign c_t0_w = f2_w0_r && c_taken_w[0];
+    assign c_t1_w = c_taken_w[1] && !c_t0_w;
+    assign c_next_w = c_t0_w ? {f2_tgt0_r, 2'b00} : c_t1_w ? {f2_tgt1_r, 2'b00} :
+        {f2_pc_r[31:3] + 29'd1, 3'b000};
+    assign f2_ovr_w = f2_push_w && {c_t1_w, c_t0_w} != f2_taken_r;
+
     // Group format: {pc[31:3], mask, instr1, instr0, err, taken[1:0], target[31:2],
-    //  ctr1, ctr0, btb_hit[1:0], ghr, ras[38:0]}.
-    assign f2_grp_w = {f2_pc_r[31:3], f2_mask_r, f2_data_r, f2_err_r, f2_taken_r,
-        f2_target_r, f2_ctr_r, f2_btb_hit_r, f2_ghr_r, f2_ras_r};
+    //  ctr1, ctr0, btb_hit[1:0], ghr, ras[38:0], tage_info[75:0], tok[1:0], prov[5:0],
+    //  tdir[1:0], talt[1:0]}.
+    assign f2_grp_w = {f2_pc_r[31:3], {!c_t0_w, f2_w0_r}, f2_data_r, f2_err_r,
+        {c_t1_w, c_t0_w}, c_next_w[31:2], f2_ctr_r, f2_btb_hit_r, f2_ghr_r, f2_ras_r,
+        f2_tinfo_r, f2_tok_r, f2_tprov_r, f2_tdir_r, f2_talt_r};
 
     /* verilator lint_off UNUSEDSIGNAL */
-    function [149:0] word_of;
-        // Returns {instr, pc, err, bp} of word w in group g.
-        input [GW-1:0] grp;
-        input w;
+    function [231:0] word_of;
+        // Returns {instr, pc, err, bp} of word w_i in group g.
+        input [GW-1:0] grp_i;
+        input w_i;
         reg [28:0] g_pc;
         reg [31:0] instr;
         reg [1:0] taken;
@@ -161,25 +188,36 @@ module edrv32_cpu2_frontend (
         reg [11:0] ghr;
         reg [38:0] ras;
         reg [11:0] gidx;
+        reg [75:0] tinfo;
+        reg [1:0] tok;
+        reg [5:0] tprov;
+        reg [1:0] tdir;
+        reg [1:0] talt;
         begin
-            g_pc = grp[184:156];
-            instr = w ? grp[153:122] : grp[121:90];
-            taken = grp[88:87];
-            target = grp[86:57];
-            ctr = grp[56:53];
-            btb = grp[52:51];
-            ghr = grp[50:39];
-            ras = grp[38:0];
-            gidx = {g_pc[10:0], w} ^ ghr;
-            word_of = {instr, g_pc, w, 2'b00, grp[89], ras, gidx,
-                (w ? ctr[3:2] : ctr[1:0]), btb[w], taken[w], target};
+            g_pc = grp_i[272:244];
+            instr = w_i ? grp_i[241:210] : grp_i[209:178];
+            taken = grp_i[176:175];
+            target = grp_i[174:145];
+            ctr = grp_i[144:141];
+            btb = grp_i[140:139];
+            ghr = grp_i[138:127];
+            ras = grp_i[126:88];
+            tinfo = grp_i[87:12];
+            tok = grp_i[11:10];
+            tprov = grp_i[9:4];
+            tdir = grp_i[3:2];
+            talt = grp_i[1:0];
+            gidx = {g_pc[10:0], w_i} ^ ghr;
+            word_of = {instr, g_pc, w_i, 2'b00, grp_i[177], tok[w_i],
+                (w_i ? tprov[5:3] : tprov[2:0]), tdir[w_i], talt[w_i], tinfo, ras, gidx,
+                (w_i ? ctr[3:2] : ctr[1:0]), btb[w_i], taken[w_i], target};
         end
     endfunction
     /* verilator lint_on UNUSEDSIGNAL */
 
     assign fifo_out_w = fifo_r[fifo_rd_r];
     assign head_next_w = load_next_w ? word_of(next_grp_r, 1'b1) :
-        load_fifo_w ? word_of(fifo_out_w, !fifo_out_w[154]) : word_of(f2_grp_w, !f2_mask_r[0]);
+        load_fifo_w ? word_of(fifo_out_w, !fifo_out_w[242]) : word_of(f2_grp_w, !f2_w0_r);
     // Head refills from the pending second word, else the FIFO, else F2 directly.
     assign head_free_w = !head_valid_r || ib_pop_i;
     assign load_next_w = head_free_w && next_valid_r;
@@ -212,10 +250,10 @@ module edrv32_cpu2_frontend (
                 next_valid_r <= 1'b0;
             end else if (load_fifo_w) begin
                 head_valid_r <= 1'b1;
-                next_valid_r <= fifo_out_w[155:154] == 2'b11;
+                next_valid_r <= fifo_out_w[243:242] == 2'b11;
             end else if (load_f2_w) begin
                 head_valid_r <= 1'b1;
-                next_valid_r <= f2_mask_r == 2'b11;
+                next_valid_r <= f2_w0_r && !c_t0_w;
             end else if (ib_pop_i) begin
                 head_valid_r <= 1'b0;
             end
@@ -312,9 +350,10 @@ module edrv32_cpu2_frontend (
     // Credit from registered counts: FIFO groups plus groups in F1/F2 stay within 8.
     assign launch_ok_w = ic_ready_i && !sleep_r && !f2_miss_w && !f2_miss_r &&
         fifo_cnt_r <= 4'd5;
-    assign f1_kill_w = redir_valid_i || f2_miss_w;
+    assign f1_kill_w = redir_valid_i || f2_miss_w || f2_ovr_w;
     assign f1_go_w = f1_valid_r && !f1_kill_w;
-    assign next_pc_w = redir_valid_i ? redir_pc_i : f1_go_w ? pred_next_w : pc_r;
+    assign next_pc_w = redir_valid_i ? redir_pc_i : f2_ovr_w ? c_next_w :
+        f1_go_w ? pred_next_w : pc_r;
     assign launch_w = launch_ok_w && !(redir_valid_i && redir_sleep_i);
     assign ic_rd_en_o = launch_w;
     assign ic_rd_addr_o = next_pc_w;
@@ -367,7 +406,7 @@ module edrv32_cpu2_frontend (
             end
         end else if (f1_go_w) begin
             f2_pc_r <= f1_pc_r;
-            f2_mask_r <= {!t0_w, !f1_pc_r[2]};
+            f2_w0_r <= !f1_pc_r[2];
             f2_hit_r <= ic_hit_i;
             f2_err_r <= f1_pma_err_w;
             f2_cacheable_r <= f1_cacheable_w;
@@ -379,8 +418,43 @@ module edrv32_cpu2_frontend (
             f2_ghr_r <= f1_ghr_r;
             f2_ras_r <= {ras_cnt_r, ras_ptr_r, ras_top_w};
             f2_next_r <= pred_next_w;
+            f2_ftaken_r <= taken_w;
+            f2_tok_r <= {btb_hit_w[1] && btb_rd_w[1][31:30] == K_COND,
+                btb_hit_w[0] && btb_rd_w[0][31:30] == K_COND};
+            f2_tdir_r <= tage_dir_w;
+            f2_tprov_r <= tage_prov_w;
+            f2_talt_r <= tage_alt_w;
+            f2_tinfo_r <= tage_info_w;
+            f2_tgt0_r <= tgt_w[0][31:2];
+            f2_tgt1_r <= tgt_w[1][31:2];
+            f2_call_r <= {btb_rd_w[1][32], btb_rd_w[0][32]};
+            f2_ret_r <= {btb_rd_w[1][31:30] == K_RET, btb_rd_w[0][31:30] == K_RET};
         end
     end
+
+    // TAGE: F0 read, F1 directions, training on token conditional branches.
+    wire [1:0] tage_dir_w;
+    wire [5:0] tage_prov_w;
+    wire [1:0] tage_alt_w;
+    wire [75:0] tage_info_w;
+    edrv32_cpu2_tage u_tage (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .rd_en_i(launch_w),
+        .rd_pc_i(next_pc_w),
+        .f1_pc_i(f1_pc_r),
+        .dir_o(tage_dir_w),
+        .prov_o(tage_prov_w),
+        .alt_o(tage_alt_w),
+        .info_o(tage_info_w),
+        .ev_valid_i(bpu_valid_i && bpu_cond_i && bpu_bp_i[166]),
+        .ev_pc_i(bpu_pc_i),
+        .ev_taken_i(bpu_taken_i),
+        .ev_info_i(bpu_bp_i[160:85]),
+        .ev_prov_i(bpu_bp_i[165:163]),
+        .ev_pred_i(bpu_bp_i[162]),
+        .ev_alt_i(bpu_bp_i[161])
+    );
 
     // Fetch PMA: execute permission and cacheability of the group.
     edrv32_cache_pma u_pma (
@@ -433,70 +507,67 @@ module edrv32_cpu2_frontend (
         gs_last_data_r <= gs_wr_data_w;
     end
 
-    // RAS: speculative update in F1; recovery from the mispredicted instruction's snapshot.
-    wire [3:0] snap_cnt_w;
-    wire [2:0] snap_ptr_w;
-    wire [31:0] snap_top_w;
+    // RAS (spec 5.4): F1 speculative update; F2 correction and backend recovery restore
+    // a group snapshot {cnt, ptr, top}, write the top back, then pop and/or push.
     wire ras_fix_w;
     wire f1_call_w;
     wire f1_ret_w;
-    wire [31:0] f1_link_w;
     wire tw_w;
-    assign snap_cnt_w = bpu_bp_i[84:81];
-    assign snap_ptr_w = bpu_bp_i[80:78];
-    assign snap_top_w = bpu_bp_i[77:46];
+    wire c_tw_w;
+    wire rs_any_w;
+    wire rs_restore_w;
+    wire [3:0] rs_cnt_w;
+    wire [2:0] rs_ptr_w;
+    wire [31:0] rs_top_w;
+    wire rs_pop_w;
+    wire rs_push_w;
+    wire [31:0] rs_val_w;
     assign ras_fix_w = bpu_valid_i && bpu_mispredict_i;
     assign tw_w = t1_w;
     assign f1_call_w = (t0_w || t1_w) && btb_rd_w[tw_w][32];
     assign f1_ret_w = (t0_w || t1_w) && btb_rd_w[tw_w][31:30] == K_RET;
-    assign f1_link_w = {f1_pc_r[31:3], tw_w, 2'b00} + 32'd4;
+    assign c_tw_w = c_t1_w;
+    assign rs_any_w = ras_fix_w || f2_ovr_w || f1_go_w;
+    assign rs_restore_w = ras_fix_w || f2_ovr_w;
+    assign {rs_cnt_w, rs_ptr_w, rs_top_w} = ras_fix_w ? bpu_bp_i[84:46] :
+        f2_ovr_w ? f2_ras_r : {ras_cnt_r, ras_ptr_r, 32'b0};
+    assign rs_pop_w = ras_fix_w ? bpu_ret_i :
+        f2_ovr_w ? (c_t0_w || c_t1_w) && f2_ret_r[c_tw_w] : f1_ret_w;
+    assign rs_push_w = ras_fix_w ? bpu_call_i :
+        f2_ovr_w ? (c_t0_w || c_t1_w) && f2_call_r[c_tw_w] : f1_call_w;
+    assign rs_val_w = ras_fix_w ? bpu_pc_i + 32'd4 :
+        f2_ovr_w ? {f2_pc_r[31:3], c_tw_w, 2'b00} + 32'd4 :
+        {f1_pc_r[31:3], tw_w, 2'b00} + 32'd4;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             ras_ptr_r <= 3'd0;
             ras_cnt_r <= 4'd0;
-        end else if (ras_fix_w) begin
-            if (bpu_ret_i && bpu_call_i) begin
-                ras_ptr_r <= snap_cnt_w == 4'd0 ? snap_ptr_w + 3'd1 : snap_ptr_w;
-                ras_cnt_r <= snap_cnt_w == 4'd0 ? 4'd1 : snap_cnt_w;
-            end else if (bpu_ret_i) begin
-                ras_ptr_r <= snap_cnt_w == 4'd0 ? snap_ptr_w : snap_ptr_w - 3'd1;
-                ras_cnt_r <= snap_cnt_w == 4'd0 ? 4'd0 : snap_cnt_w - 4'd1;
-            end else if (bpu_call_i) begin
-                ras_ptr_r <= snap_ptr_w + 3'd1;
-                ras_cnt_r <= snap_cnt_w == 4'd8 ? 4'd8 : snap_cnt_w + 4'd1;
+        end else if (rs_any_w) begin
+            if (rs_pop_w && rs_push_w) begin
+                ras_ptr_r <= rs_cnt_w == 4'd0 ? rs_ptr_w + 3'd1 : rs_ptr_w;
+                ras_cnt_r <= rs_cnt_w == 4'd0 ? 4'd1 : rs_cnt_w;
+            end else if (rs_pop_w) begin
+                ras_ptr_r <= rs_cnt_w == 4'd0 ? rs_ptr_w : rs_ptr_w - 3'd1;
+                ras_cnt_r <= rs_cnt_w == 4'd0 ? 4'd0 : rs_cnt_w - 4'd1;
+            end else if (rs_push_w) begin
+                ras_ptr_r <= rs_ptr_w + 3'd1;
+                ras_cnt_r <= rs_cnt_w == 4'd8 ? 4'd8 : rs_cnt_w + 4'd1;
             end else begin
-                ras_ptr_r <= snap_ptr_w;
-                ras_cnt_r <= snap_cnt_w;
-            end
-        end else if (f1_go_w) begin
-            if (f1_ret_w && f1_call_w) begin
-                ras_ptr_r <= ras_cnt_r == 4'd0 ? ras_ptr_r + 3'd1 : ras_ptr_r;
-                ras_cnt_r <= ras_cnt_r == 4'd0 ? 4'd1 : ras_cnt_r;
-            end else if (f1_ret_w) begin
-                ras_ptr_r <= ras_cnt_r == 4'd0 ? ras_ptr_r : ras_ptr_r - 3'd1;
-                ras_cnt_r <= ras_cnt_r == 4'd0 ? 4'd0 : ras_cnt_r - 4'd1;
-            end else if (f1_call_w) begin
-                ras_ptr_r <= ras_ptr_r + 3'd1;
-                ras_cnt_r <= ras_cnt_r == 4'd8 ? 4'd8 : ras_cnt_r + 4'd1;
+                ras_ptr_r <= rs_ptr_w;
+                ras_cnt_r <= rs_cnt_w;
             end
         end
     end
-    // Stack entries: restore the snapshot top, then the instruction's own push.
     always @(posedge clk_i) begin
-        if (ras_fix_w) begin
-            if (bpu_call_i && bpu_ret_i && snap_cnt_w != 4'd0)
-                ras_r[snap_ptr_w - 3'd1] <= bpu_pc_i + 32'd4;
+        if (rs_any_w) begin
+            if (rs_pop_w && rs_push_w && rs_cnt_w != 4'd0)
+                ras_r[rs_ptr_w - 3'd1] <= rs_val_w;
             else begin
-                if (snap_cnt_w != 4'd0)
-                    ras_r[snap_ptr_w - 3'd1] <= snap_top_w;
-                if (bpu_call_i)
-                    ras_r[snap_ptr_w] <= bpu_pc_i + 32'd4;
+                if (rs_restore_w && rs_cnt_w != 4'd0)
+                    ras_r[rs_ptr_w - 3'd1] <= rs_top_w;
+                if (rs_push_w)
+                    ras_r[rs_ptr_w] <= rs_val_w;
             end
-        end else if (f1_go_w && f1_call_w) begin
-            if (f1_ret_w && ras_cnt_r != 4'd0)
-                ras_r[ras_ptr_r - 3'd1] <= f1_link_w;
-            else
-                ras_r[ras_ptr_r] <= f1_link_w;
         end
     end
 
@@ -505,11 +576,12 @@ module edrv32_cpu2_frontend (
     // ------------------------------------------------------------------
     wire [4:0] ib_count_w;
     assign ib_count_w = {fifo_cnt_r, 1'b0} + {4'b0, head_valid_r} + {4'b0, next_valid_r};
-    assign debug_o = {sleep_r, 1'b0, f2_miss_w,
+    assign debug_o = {sleep_r, f2_ovr_w, f2_miss_w,
         ib_count_w > 5'd7 ? 3'd7 : ib_count_w[2:0], f2_valid_r, f1_valid_r};
 
     /* verilator lint_off UNUSEDSIGNAL */
     wire unused_w = ^{unused_device_w, f2_hit_r, btb_rd_w[0][58:45], btb_rd_w[1][58:45],
-        bpu_pc_i[1:0], bpu_target_i[1:0], f1_ghr_r, bpu_bp_i[30:0]};
+        bpu_pc_i[1:0], bpu_target_i[1:0], f1_ghr_r, bpu_bp_i[30:0], f2_target_r,
+        f2_taken_r[1]};
     /* verilator lint_on UNUSEDSIGNAL */
 endmodule

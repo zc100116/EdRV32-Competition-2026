@@ -7,6 +7,10 @@
 ../tech/edrv32_ram_cpu2_cache_dtag.v
 ../tech/edrv32_ram_cpu2_cache_lru.v
 ../cache/edrv32_cache_pma.v
+../tech/edrv32_ram_cpu2_tage.v
+../tech/edrv32_ram_cpu2_tage_train.v
+../tech/edrv32_ram_cpu2_base_train.v
+../cpu2/edrv32_cpu2_tage.v
 ../cpu2/edrv32_cpu2_frontend.v
 ../cpu2/edrv32_cpu2_icache.v
 ../cpu2/edrv32_cpu2_mul.v

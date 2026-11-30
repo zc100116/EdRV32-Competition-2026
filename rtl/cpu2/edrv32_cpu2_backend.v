@@ -16,7 +16,7 @@ module edrv32_cpu2_backend #(
     input wire [31:0] ib_instr_i,
     input wire [31:0] ib_pc_i,
     input wire ib_err_i,
-    input wire [84:0] ib_bp_i,
+    input wire [166:0] ib_bp_i,
     output wire ib_pop_o,
 
     // Registered redirect to the frontend.
@@ -28,7 +28,7 @@ module edrv32_cpu2_backend #(
     // Registered predictor training event from E.
     output wire bpu_valid_o,
     output wire [31:0] bpu_pc_o,
-    output wire [84:0] bpu_bp_o,
+    output wire [166:0] bpu_bp_o,
     output wire bpu_cond_o,
     output wire bpu_jump_o,
     output wire bpu_jalr_o,
@@ -172,7 +172,7 @@ module edrv32_cpu2_backend #(
     reg de_exc_r;
     reg [3:0] de_cause_r;
     reg [31:0] de_tval_r;
-    reg [84:0] de_bp_r;
+    reg [166:0] de_bp_r;
     reg [3:0] de_sys_r;
 
     // E/M register.
@@ -421,7 +421,7 @@ module edrv32_cpu2_backend #(
     assign mw_res_ok_w = mw_done_r && !mw_late_r;
 
     function [3:0] src_state;
-        input [4:0] rs;
+        input [4:0] rs_i;
         input use_i;
         // Returns {stall, sel_m, sel_w, early_ok}.
         reg e_match;
@@ -429,13 +429,13 @@ module edrv32_cpu2_backend #(
         reg w_match;
         reg d_match;
         begin
-            e_match = de_v_w && de_wen_r && de_rd_r == rs;
-            m_match = em_v_w && em_wen_r && em_rd_r == rs;
-            w_match = mw_v_w && mw_wen_r && mw_rd_r == rs;
-            d_match = ((div_busy_w || div_uncommitted_r) && div_rd_w == rs) ||
-                (de_v_w && de_div_r && de_rd_r == rs);
+            e_match = de_v_w && de_wen_r && de_rd_r == rs_i;
+            m_match = em_v_w && em_wen_r && em_rd_r == rs_i;
+            w_match = mw_v_w && mw_wen_r && mw_rd_r == rs_i;
+            d_match = ((div_busy_w || div_uncommitted_r) && div_rd_w == rs_i) ||
+                (de_v_w && de_div_r && de_rd_r == rs_i);
             src_state = 4'b0001;
-            if (!use_i || rs == 5'd0) begin
+            if (!use_i || rs_i == 5'd0) begin
                 src_state = 4'b0001;
             end else if (d_match) begin
                 src_state = 4'b1000;
@@ -455,19 +455,19 @@ module edrv32_cpu2_backend #(
     endfunction
 
     function [31:0] bypass;
-        input [4:0] rs;
-        input [31:0] rf_data;
+        input [4:0] rs_i;
+        input [31:0] rf_data_i;
         begin
-            if (rs == 5'd0)
+            if (rs_i == 5'd0)
                 bypass = 32'b0;
-            else if (em_v_w && em_wen_r && em_rd_r == rs)
+            else if (em_v_w && em_wen_r && em_rd_r == rs_i)
                 bypass = em_res_r;
-            else if (mw_v_w && mw_wen_r && mw_rd_r == rs)
+            else if (mw_v_w && mw_wen_r && mw_rd_r == rs_i)
                 bypass = mw_res_r;
-            else if (rf_we_w && rf_wa_w == rs)
+            else if (rf_we_w && rf_wa_w == rs_i)
                 bypass = rf_wd_w;
             else
-                bypass = rf_data;
+                bypass = rf_data_i;
         end
     endfunction
 
@@ -795,7 +795,7 @@ module edrv32_cpu2_backend #(
     // Predictor training event, registered at the E->M edge.
     reg bpu_valid_r;
     reg [31:0] bpu_pc_r;
-    reg [84:0] bpu_bp_r;
+    reg [166:0] bpu_bp_r;
     reg bpu_cond_r;
     reg bpu_jump_r;
     reg bpu_jalr_r;
@@ -1176,7 +1176,7 @@ module edrv32_cpu2_backend #(
     assign trace_tval_o = w_irq_w && !w_exc_w ? 32'b0 : w_tval_w;
 
     /* verilator lint_off UNUSEDSIGNAL */
-    wire unused_w = ^{unused_device_w, em_div_r, mw_load_r, de_bp_r[84:31],
+    wire unused_w = ^{unused_device_w, em_div_r, mw_load_r, de_bp_r[166:31],
         d_src2_w[0]};
     /* verilator lint_on UNUSEDSIGNAL */
 endmodule
