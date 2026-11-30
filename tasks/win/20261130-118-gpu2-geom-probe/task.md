@@ -1,8 +1,8 @@
 # 卡 118 第 2 轮：G 包时序收敛后重测（2026-11-30）
 
-本轮流程、环境、步骤 3～8 与第 1 轮（下文）相同，只改以下几点：
+本轮流程、环境、步骤 3～7 与第 1 轮（下文）相同，第 1、8 步由下面第 1、5 点取代，只改以下几点：
 
-1. **代码**：被测 RTL `7c5aba6fb`（G 包时序收敛冻结版）。在 `win/20261130-118-gpu2-geom-probe` 分支上 `git fetch` 后，用 `git log -1 --format=%H origin/zc100116/gpu-dev -- tasks/win/20261130-118-gpu2-geom-probe` 找到本轮提交并 `git reset --hard` 到它（第 1 轮 result.md 和 artifacts 已在 `origin/win/20261130-118-gpu2-geom-probe`，本轮覆盖写入，旧内容可从该分支历史找回）。记录 HEAD。
+1. **独立检出（可与其他卡并行）**：本轮不用共享检出 `G:\orca\EdRV32-Competition-2026` 跑，那里同时有别的卡在用，不要在其中切分支或 reset。在共享检出里 `git fetch origin`，用 `git log -1 --format=%H origin/zc100116/gpu-dev -- tasks/win/20261130-118-gpu2-geom-probe` 找到本轮提交，然后建独立 worktree：`git worktree add -B win/20261130-118-gpu2-geom-probe G:/orca/p118/EdRV32-Competition-2026 <本轮提交>`。第 1 轮的 result.md 和 artifacts 在 `origin/win/20261130-118-gpu2-geom-probe` 上，本轮覆盖写入，旧内容可从该分支历史找回。被测 RTL 为 `7c5aba6fb`（G 包时序收敛冻结版）。记录 HEAD。之后所有仓库操作（生成 SFU ROM、提交、推送）都在这个 worktree 里做。
 2. **IP**：清单改为下表，选项以本轮提交里的 `fpga/ip/<名>.md` 为准；工程目录 ipcore 里第 1 轮的 `.idf` 逐个对照说明更新，不在下表的删掉，然后从头生成。`run_geom.tcl` 的 `edrv32_ips` 同步改成这 6 个。
 
    | IP | 实例数 |
@@ -15,10 +15,11 @@
    | `ip_lutram_gpu2_geom_word16_64` | 32 |
 
    APM 不变：GTP_APM_E2 原语 head×6 + shift16×6 + s18xs18×2 = 14。
-3. **工程**：综合前删除 `G:\orca\EdRV32-FPGA\gpu2_geom` 下上一轮的综合/布局布线输出目录（ipcore 和驱动脚本保留），保证从头跑。
+3. **工程**：新工程目录为 `G:\orca\p118\EdRV32-FPGA\gpu2_geom`。导入脚本按 `../../EdRV32-Competition-2026` 找仓库，这个布局正好指向上面的 worktree。把第 1 轮工程 `G:\orca\EdRV32-FPGA\gpu2_geom\ipcore` 下的 `.idf` 复制过来，按第 2 点更新后从头生成；`run_geom.tcl` 里的 `edrv32_project_dir` 改成新目录，`source` 新 worktree 里的 `fpga/scripts/flow_probe_gpu2.tcl`；pds_shell 的 `-work_dir` 同步改。第 1 轮的工程目录不要动。
 4. **新增产物 `fanout.txt`**：从综合或映射的原生报告中摘出扇出最大的前 50 个 net（net 名、扇出、驱动单元）；同时列出扇出超过 16 的 net 总数。PDS 报告里没有这一节就写"未取得"，并写明查过哪些报告文件。
-5. **布线监控**：日志一出现 `Worst slack is ... after placement` 就把这一行用 ask 发给协调者。若 WNS 低于 -3 ns，或布线阶段日志超过 30 分钟没有新行，也用 ask 报告（附 place_route 进程两次相隔 2 分钟的 CPU 秒数和内存），由协调者决定是否停止布线、改取布线前时序。worker 不自行停止。
-6. **result.md**：在第 1 轮模板基础上增加"与第 1 轮对比"一节（WNS、LUT、FF、DRM、APM、分布式 RAM、CLM 占用各一行，两轮数字并列）和"扇出"一节。资源按模块层次时，需能看出 math 每个 lane、SFU 两份和 bin。
+5. **收尾**：清理只针对本卡的 worktree 和工程目录；完成后执行 `git worktree remove G:/orca/p118/EdRV32-Competition-2026`（工程目录 `G:\\orca\\p118\\EdRV32-FPGA` 保留），共享检出不切分支。
+6. **布线监控**：日志一出现 `Worst slack is ... after placement` 就把这一行用 ask 发给协调者。若 WNS 低于 -3 ns，或布线阶段日志超过 30 分钟没有新行，也用 ask 报告（附 place_route 进程两次相隔 2 分钟的 CPU 秒数和内存），由协调者决定是否停止布线、改取布线前时序。worker 不自行停止。
+7. **result.md**：在第 1 轮模板基础上增加"与第 1 轮对比"一节（WNS、LUT、FF、DRM、APM、分布式 RAM、CLM 占用各一行，两轮数字并列）和"扇出"一节。资源按模块层次时，需能看出 math 每个 lane、SFU 两份和 bin。
 
 ---
 
