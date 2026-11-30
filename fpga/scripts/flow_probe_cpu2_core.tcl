@@ -40,8 +40,8 @@ edrv32_stage project {
     # PDS User Guide 9.7, set_arch; values identify the task's target device.
     set_arch -family Logos2 -device PG2L200H -speedgrade -6 -package FBB676
 
-    # W1 rewrite (design 2026-11-30-cpu2-rewrite-microarch); the W2 list is
-    # set when W2 is rewritten.
+    # Rewritten W1 (probe 1) and W2 (probe 2) use the same IP types
+    # (design 2026-11-30-cpu2-rewrite-microarch).
     set edrv32_ips {
         ip_lutram_cpu2_rf ip_lutram_cpu2_btb
         ip_ram_cpu2_base ip_ram_cpu2_base_train
