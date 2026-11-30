@@ -17,12 +17,20 @@ module edrv32_gpu2_sfu_scale (
     (* keep = "true" *) wire signed [10:0] biased_exponent_w;
     (* keep = "true" *) wire [4:0] delta_w;
     (* keep = "true" *) wire [4:0] shift_w;
+    wire [9:0] unused_normal_sum_w;
+    (* keep = "true" *) wire normal_w;
     assign biased_exponent_w = $signed({3'b0, data_i[30:23]})
         + $signed({scale_i[9], scale_i});
     assign delta_w = 5'd1 - biased_exponent_w[4:0];
+    // For scale -256..-1, positive bias is exp+scale[7:0] >=257.
+    // Its strict carry is available before an eleven-bit zero/sign reduction.
+    // More negative scales always underflow; nonnegative scales are normal.
+    assign unused_normal_sum_w = {2'b0, data_i[30:23]}
+        + {2'b0, scale_i[7:0]} + 10'd255;
+    assign normal_w = !scale_i[9] || (scale_i[8] && unused_normal_sum_w[9]);
     // Values below half the minimum subnormal round to zero independently of
     // the barrel. Keep that classification off the low-shift selection path.
-    assign shift_w = biased_exponent_w >= 11'sd1 ? 5'd0 : delta_w;
+    assign shift_w = normal_w ? 5'd0 : delta_w;
     // Plain shifts carry mantissa/guard; independent prefix FF preserve all
     // discarded bits before the final shift/RNE edge.
     function [3:0] sticky_prefix;
