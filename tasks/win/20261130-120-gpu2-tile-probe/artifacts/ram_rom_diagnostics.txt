@@ -1,0 +1,70 @@
+SOURCE: synthesize/run.log
+DPRAM packing count: 26
+DRC-0006 in final synthesis: False
+ALL PACKING LINES
+I: Packing u_tile/u_setup/u_setup_math/u_issue/N24094 and u_tile/u_setup/u_setup_math/u_issue/N1537 into one dual port dpram
+I: Packing u_tile/u_setup/u_setup_math/u_issue/N8716 and u_tile/u_setup/u_setup_math/u_issue/N447 into one dual port dpram
+I: Packing u_tile/u_setup/u_setup_math/u_issue/N665 and u_tile/u_setup/u_setup_math/u_issue/N883 into one dual port dpram
+I: Packing u_tile/u_setup/u_setup_math/u_issue/N16405 and u_tile/u_setup/u_setup_math/u_issue/N1755 into one dual port dpram
+I: Packing u_tile/u_setup/u_setup_math/u_issue/N26191 and u_tile/u_setup/u_setup_math/u_issue/N10114 into one dual port dpram
+I: Packing u_tile/u_setup/u_setup_math/u_issue/N556 and u_tile/u_setup/u_setup_math/u_issue/N774 into one dual port dpram
+I: Packing u_tile/u_setup/u_setup_math/u_issue/N992 and u_tile/u_setup/u_setup_math/u_issue/N1210 into one dual port dpram
+I: Packing u_tile/u_setup/u_setup_math/u_issue/N1428 and u_tile/u_setup/u_setup_math/u_issue/N1646 into one dual port dpram
+I: Packing u_tile/u_setup/u_setup_math/u_issue/N2425 and u_tile/u_setup/u_setup_math/u_issue/N17803 into one dual port dpram
+I: Packing u_tile/u_setup/u_setup_math/u_issue/N27589 and u_tile/u_setup/u_setup_math/u_issue/N11512 into one dual port dpram
+I: Packing u_tile/u_setup/u_setup_math/u_issue/N3823 and u_tile/u_setup/u_setup_math/u_issue/N19201 into one dual port dpram
+I: Packing u_tile/u_setup/u_setup_math/u_issue/N19900 and u_tile/u_setup/u_setup_math/u_issue/N28987 into one dual port dpram
+I: Packing u_tile/u_setup/u_setup_math/u_issue/N12910 and u_tile/u_setup/u_setup_math/u_issue/N5221 into one dual port dpram
+I: Packing u_tile/u_setup/u_setup_math/u_issue/N1101 and u_tile/u_setup/u_setup_math/u_issue/N21298 into one dual port dpram
+I: Packing u_tile/u_setup/u_setup_math/u_issue/N21997 and u_tile/u_setup/u_setup_math/u_issue/N5920 into one dual port dpram
+I: Packing u_tile/u_setup/u_setup_math/u_issue/N13609 and u_tile/u_setup/u_setup_math/u_issue/N29686 into one dual port dpram
+I: Packing u_tile/u_setup/u_setup_math/u_issue/N14308 and u_tile/u_setup/u_setup_math/u_issue/N22696 into one dual port dpram
+I: Packing u_tile/u_setup/u_setup_math/u_issue/N6619 and u_tile/u_setup/u_setup_math/u_issue/N15007 into one dual port dpram
+I: Packing u_tile/u_setup/u_setup_math/u_issue/N1319 and u_tile/u_setup/u_setup_math/u_issue/N23395 into one dual port dpram
+I: Packing u_tile/u_setup/u_setup_math/u_issue/N7318 and u_tile/u_setup/u_setup_math/u_issue/N8017 into one dual port dpram
+I: Packing u_tile/u_setup/u_setup_math/u_issue/N15706 and u_tile/u_setup/u_setup_math/u_issue/N24793 into one dual port dpram
+I: Packing u_tile/u_setup/u_setup_math/u_issue/N25492 and u_tile/u_setup/u_setup_math/u_issue/N9415 into one dual port dpram
+I: Packing u_tile/u_setup/u_setup_math/u_issue/N17104 and u_tile/u_setup/u_setup_math/u_issue/N26890 into one dual port dpram
+I: Packing u_tile/u_setup/u_setup_math/u_issue/N10813 and u_tile/u_setup/u_setup_math/u_issue/N3124 into one dual port dpram
+I: Packing u_tile/u_setup/u_setup_math/u_issue/N18502 and u_tile/u_setup/u_setup_math/u_issue/N28288 into one dual port dpram
+I: Packing u_tile/u_setup/u_setup_math/u_issue/N12211 and u_tile/u_setup/u_setup_math/u_issue/N4522 into one dual port dpram
+
+RAM/ROM inference (total 0, first <=60 raw lines)
+
+syn_ramstyle (total 0, first <=60 raw lines)
+
+syn_romstyle (total 0, first <=60 raw lines)
+
+registers (total 2, first <=60 raw lines)
+Total Registers: 47412 of 319600 (14.83%)
+  Clock Enable    Sync Set/Reset    Async Set/Reset    Total Registers
+
+logic (total 4, first <=60 raw lines)
+Building architecture floorplan logic view.
+Start logic-optimization.
+Executing : logic-optimization successfully. Time elapsed: 179.524s wall, 23.016s user + 1.703s system = 24.719s CPU (13.8%)
+	LUTs as logic: 120489
+
+Attribute command evidence from run_tile.log (first <=60)
+[2026-11-30 06:59:49] I: [G:/orca/EdRV32-FPGA/gpu2_tile/ipcore/ip_lutram_gpu2_setup92/rtl/ipm_distributed_sdpram_v1_3_ip_lutram_gpu2_setup92.v(line number: 29)] Convert attribute name from syn_ramstyle to PAP_RAM_STYLE
+[2026-11-30 06:59:49] I: [G:/orca/EdRV32-FPGA/gpu2_tile/ipcore/ip_lutram_gpu2_tile_16x32/rtl/ipm_distributed_sdpram_v1_3_ip_lutram_gpu2_tile_16x32.v(line number: 29)] Convert attribute name from syn_ramstyle to PAP_RAM_STYLE
+[2026-11-30 06:59:49] I: [G:/orca/EdRV32-FPGA/gpu2_tile/ipcore/ip_lutram_gpu2_tile_32x32/rtl/ipm_distributed_sdpram_v1_3_ip_lutram_gpu2_tile_32x32.v(line number: 29)] Convert attribute name from syn_ramstyle to PAP_RAM_STYLE
+[2026-11-30 06:59:49] I: [G:/orca/EdRV32-FPGA/gpu2_tile/ipcore/ip_lutram_gpu2_tile_64x32/rtl/ipm_distributed_sdpram_v1_3_ip_lutram_gpu2_tile_64x32.v(line number: 29)] Convert attribute name from syn_ramstyle to PAP_RAM_STYLE
+[2026-11-30 06:59:49] I: [G:/orca/EdRV32-FPGA/gpu2_tile/ipcore/ip_lutram_gpu2_tile_256x20/rtl/ipm_distributed_sdpram_v1_3_ip_lutram_gpu2_tile_256x20.v(line number: 29)] Convert attribute name from syn_ramstyle to PAP_RAM_STYLE
+[2026-11-30 06:59:49] I: [G:/orca/EdRV32-FPGA/gpu2_tile/ipcore/ip_lutram_gpu2_tile_256x2/rtl/ipm_distributed_sdpram_v1_3_ip_lutram_gpu2_tile_256x2.v(line number: 29)] Convert attribute name from syn_ramstyle to PAP_RAM_STYLE
+
+ADS per-module LUT ranking: 未取得；synthesis .snr提供总Cell Usage和Mapping Summary，未提供模块LUT排序。以下为device_map模块排名，非综合日志模块排名：
+Full instance path	LUT	FF	Distributed RAM	APM	DRM
+
+edrv32_fpga_probe_gpu2_tile_top/u_tile	127238	45834	6904	88	19
+edrv32_fpga_probe_gpu2_tile_top/u_tile/u_setup	94856	21371	4392	24	0
+edrv32_fpga_probe_gpu2_tile_top/u_tile/u_setup/u_setup_math	87619	16128	3776	24	0
+edrv32_fpga_probe_gpu2_tile_top/u_tile/u_draw	29171	21573	2268	64	17
+edrv32_fpga_probe_gpu2_tile_top/u_tile/u_setup/u_setup_math/u_issue	12013	3374	0	0	0
+edrv32_fpga_probe_gpu2_tile_top/u_tile/u_draw/u_sampler	10070	6429	1454	56	16
+edrv32_fpga_probe_gpu2_tile_top/u_tile/u_draw/u_sampler/u_cache	6575	2524	1000	0	16
+edrv32_fpga_probe_gpu2_tile_top/u_tile/u_draw/u_perspective	5355	5399	199	8	1
+edrv32_fpga_probe_gpu2_tile_top/u_tile/u_draw/u_quantize	5222	2152	0	0	0
+edrv32_fpga_probe_gpu2_tile_top/u_tile/u_setup/u_geometry	4287	4594	0	0	0
+
+RAM/ROM inference/expansion warnings (first <=60; absent means 未取得)

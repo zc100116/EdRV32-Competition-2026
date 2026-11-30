@@ -1,0 +1,9 @@
+未取得。布线前估计报告请求被PDS拒绝；不构成布线后时序。
+E: Flow-0013: The input DB 'G:/orca/EdRV32-FPGA/gpu2_tile/device_map/edrv32_fpga_probe_gpu2_tile_top_map.adf' should be of phase 'PNR'.
+COMMAND:
+open_project {G:/orca/EdRV32-FPGA/gpu2_tile/gpu2_tile.pds}
+report_timing -input_db_file {G:/orca/EdRV32-FPGA/gpu2_tile/device_map/edrv32_fpga_probe_gpu2_tile_top_map.adf} -force_to_run -delay_type min_max -max_path 200 -nworst 1 -input_pins TRUE
+
+仅布局日志原文（布线前估计，原始整数单位未在该行标注）：
+Worst slack is -14423, TNS after placement is -370081397.
+WNS/TNS/WHS/THS正式报告、估算频率、起终点及逻辑级数均未取得。
