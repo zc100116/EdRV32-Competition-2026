@@ -174,6 +174,80 @@ module edrv32_cpu2_completion #(
     // ID guarantees credit and suppresses allocation on registered cancellation.
     wire allocate_w = allocate_valid_i;
     wire [1:0] add_count_w = allocate_w ? allocate_count_i : 2'd0;
+    // Registered credit arithmetic precedes the late ID allocation count.
+    wire [T:0] credit_base_w = credit_r + {{(T-1){1'b0}},retire_count_i};
+    wire [T:0] credit_minus1_w = credit_base_w - {{T{1'b0}},1'b1};
+    wire [T:0] credit_minus2_w = credit_base_w - {{(T-1){1'b0}},2'd2};
+    wire [T:0] credit_minus3_w = credit_base_w - {{(T-1){1'b0}},2'd3};
+    wire [9:0] credit_pair_w;
+    wire [4:0] credit_allocated_w;
+    wire [4:0] credit_selected_w;
+    wire unused_credit_extended_w = ^(credit_selected_w >> (T+1));
+    generate
+        wire [9:0] credit_pair_a_w = {{{(4-T){1'b0}},credit_minus1_w},{{(4-T){1'b0}},
+            credit_base_w}};
+        wire [9:0] credit_pair_b_w = {{{(4-T){1'b0}},credit_minus3_w},{{(4-T){1'b0}},
+            credit_minus2_w}};
+        wire [3:0] credit_pair_select_w;
+        assign credit_pair_select_w[1] = allocate_count_i[1];
+        wire [7:0] credit_pair_copy1_q_w;
+        wire unused_credit_pair_copy1_w = ^(credit_pair_copy1_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_credit_pair_copy1 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{credit_pair_select_w[1]}}}),
+            .data1_i({{6{1'b0}}, {2{credit_pair_select_w[1]}}}),
+            .select_i(1'b0),
+            .data_o(credit_pair_copy1_q_w)
+        );
+        assign credit_pair_select_w[2 +: 2] = credit_pair_copy1_q_w[1:0];
+        wire [7:0] credit_pair0_q_w;
+        wire unused_credit_pair0_w = ^(credit_pair0_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_credit_pair0 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, credit_pair_a_w[7:0]}),
+            .data1_i({{0{1'b0}}, credit_pair_b_w[7:0]}),
+            .select_i(credit_pair_select_w[2]),
+            .data_o(credit_pair0_q_w)
+        );
+        assign credit_pair_w[7:0] = credit_pair0_q_w[7:0];
+        wire [7:0] credit_pair8_q_w;
+        wire unused_credit_pair8_w = ^(credit_pair8_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_credit_pair8 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, credit_pair_a_w[9:8]}),
+            .data1_i({{6{1'b0}}, credit_pair_b_w[9:8]}),
+            .select_i(credit_pair_select_w[2]),
+            .data_o(credit_pair8_q_w)
+        );
+        assign credit_pair_w[9:8] = credit_pair8_q_w[1:0];
+        wire unused_credit_pair_select_w = ^credit_pair_select_w;
+        assign credit_pair_select_w[0] = 1'b0;
+        wire [7:0] credit_allocated_q_w;
+        wire unused_credit_allocated_w = ^(credit_allocated_q_w >> 5);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_credit_allocated (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{3{1'b0}}, credit_pair_w[4:0]}),
+            .data1_i({{3{1'b0}}, credit_pair_w[9:5]}),
+            .select_i(allocate_count_i[0]),
+            .data_o(credit_allocated_q_w)
+        );
+        assign credit_allocated_w = credit_allocated_q_w[4:0];
+        wire [7:0] credit_selected_q_w;
+        wire unused_credit_selected_w = ^(credit_selected_q_w >> 5);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_credit_selected (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{3{1'b0}}, {{(4-T){1'b0}},credit_base_w}}),
+            .data1_i({{3{1'b0}}, credit_allocated_w}),
+            .select_i(allocate_w),
+            .data_o(credit_selected_q_w)
+        );
+        assign credit_selected_w = credit_selected_q_w[4:0];
+    endgenerate
     assign allocate_credit_o = credit_r;
     assign age_head_o = head_r;
     assign cancel_valid_o = commit_cancel_valid_i || branch_cancel_w;
@@ -189,9 +263,7 @@ module edrv32_cpu2_completion #(
                 credit_r <= DEPTH-{1'b0, cancel_distance_w}+
                     {{(T-1){1'b0}}, retire_count_i};
             else
-                credit_r <= credit_r+
-                    {{(T-1){1'b0}}, retire_count_i}-
-                    {{(T-1){1'b0}}, add_count_w};
+            credit_r <= credit_selected_w[T:0];
         end
     end
     wire [T-1:0] head_tag_w [0:1];
@@ -598,8 +670,38 @@ module edrv32_cpu2_completion #(
     endgenerate
     generate
         if (0 < S) begin : g_source0
-            assign source0_ready_o = source_valid_w[0] &&
-                done_w[source_tag_w[0]];
+            // The existing done-bit read has the same tag address and depth.
+            wire [2*N-1:0] source_done_tree_w;
+            assign source_done_tree_w[N +: N] = done_w;
+            assign source_done_tree_w[0] = 1'b0;
+            wire unused_source_done_tree_w = source_done_tree_w[0];
+            genvar source_node;
+            for (source_node=1; source_node<N; source_node=source_node+1) begin : g_done_read
+                localparam SELECT_BIT = T-$clog2(source_node+1);
+                wire [7:0] done_node_q_w;
+                wire unused_done_node_w = ^(done_node_q_w >> 1);
+                (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_done_node (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{7{1'b0}}, source_done_tree_w[2*source_node]}),
+                    .data1_i({{7{1'b0}}, source_done_tree_w[2*source_node+1]}),
+                    .select_i(source_tag_w[0][SELECT_BIT]),
+                    .data_o(done_node_q_w)
+                );
+                assign source_done_tree_w[source_node] = done_node_q_w[0:0];
+            end
+            wire [7:0] done_qualify_q_w;
+            wire unused_done_qualify_w = ^(done_qualify_q_w >> 1);
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_done_qualify (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i({{7{1'b0}}, 1'b0}),
+                .data1_i({{7{1'b0}}, source_valid_w[0]}),
+                .select_i(source_done_tree_w[1]),
+                .data_o(done_qualify_q_w)
+            );
+            assign source0_ready_o = done_qualify_q_w[0:0];
+
             assign source0_data_o = selected_read_w[0];
         end else begin : g_no_source0
             assign source0_ready_o = 1'b0;
@@ -608,8 +710,38 @@ module edrv32_cpu2_completion #(
     endgenerate
     generate
         if (1 < S) begin : g_source1
-            assign source1_ready_o = source_valid_w[1] &&
-                done_w[source_tag_w[1]];
+            // The existing done-bit read has the same tag address and depth.
+            wire [2*N-1:0] source_done_tree_w;
+            assign source_done_tree_w[N +: N] = done_w;
+            assign source_done_tree_w[0] = 1'b0;
+            wire unused_source_done_tree_w = source_done_tree_w[0];
+            genvar source_node;
+            for (source_node=1; source_node<N; source_node=source_node+1) begin : g_done_read
+                localparam SELECT_BIT = T-$clog2(source_node+1);
+                wire [7:0] done_node_q_w;
+                wire unused_done_node_w = ^(done_node_q_w >> 1);
+                (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_done_node (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{7{1'b0}}, source_done_tree_w[2*source_node]}),
+                    .data1_i({{7{1'b0}}, source_done_tree_w[2*source_node+1]}),
+                    .select_i(source_tag_w[1][SELECT_BIT]),
+                    .data_o(done_node_q_w)
+                );
+                assign source_done_tree_w[source_node] = done_node_q_w[0:0];
+            end
+            wire [7:0] done_qualify_q_w;
+            wire unused_done_qualify_w = ^(done_qualify_q_w >> 1);
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_done_qualify (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i({{7{1'b0}}, 1'b0}),
+                .data1_i({{7{1'b0}}, source_valid_w[1]}),
+                .select_i(source_done_tree_w[1]),
+                .data_o(done_qualify_q_w)
+            );
+            assign source1_ready_o = done_qualify_q_w[0:0];
+
             assign source1_data_o = selected_read_w[1];
         end else begin : g_no_source1
             assign source1_ready_o = 1'b0;
@@ -618,8 +750,38 @@ module edrv32_cpu2_completion #(
     endgenerate
     generate
         if (2 < S) begin : g_source2
-            assign source2_ready_o = source_valid_w[2] &&
-                done_w[source_tag_w[2]];
+            // The existing done-bit read has the same tag address and depth.
+            wire [2*N-1:0] source_done_tree_w;
+            assign source_done_tree_w[N +: N] = done_w;
+            assign source_done_tree_w[0] = 1'b0;
+            wire unused_source_done_tree_w = source_done_tree_w[0];
+            genvar source_node;
+            for (source_node=1; source_node<N; source_node=source_node+1) begin : g_done_read
+                localparam SELECT_BIT = T-$clog2(source_node+1);
+                wire [7:0] done_node_q_w;
+                wire unused_done_node_w = ^(done_node_q_w >> 1);
+                (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_done_node (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{7{1'b0}}, source_done_tree_w[2*source_node]}),
+                    .data1_i({{7{1'b0}}, source_done_tree_w[2*source_node+1]}),
+                    .select_i(source_tag_w[2][SELECT_BIT]),
+                    .data_o(done_node_q_w)
+                );
+                assign source_done_tree_w[source_node] = done_node_q_w[0:0];
+            end
+            wire [7:0] done_qualify_q_w;
+            wire unused_done_qualify_w = ^(done_qualify_q_w >> 1);
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_done_qualify (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i({{7{1'b0}}, 1'b0}),
+                .data1_i({{7{1'b0}}, source_valid_w[2]}),
+                .select_i(source_done_tree_w[1]),
+                .data_o(done_qualify_q_w)
+            );
+            assign source2_ready_o = done_qualify_q_w[0:0];
+
             assign source2_data_o = selected_read_w[2];
         end else begin : g_no_source2
             assign source2_ready_o = 1'b0;
@@ -628,8 +790,38 @@ module edrv32_cpu2_completion #(
     endgenerate
     generate
         if (3 < S) begin : g_source3
-            assign source3_ready_o = source_valid_w[3] &&
-                done_w[source_tag_w[3]];
+            // The existing done-bit read has the same tag address and depth.
+            wire [2*N-1:0] source_done_tree_w;
+            assign source_done_tree_w[N +: N] = done_w;
+            assign source_done_tree_w[0] = 1'b0;
+            wire unused_source_done_tree_w = source_done_tree_w[0];
+            genvar source_node;
+            for (source_node=1; source_node<N; source_node=source_node+1) begin : g_done_read
+                localparam SELECT_BIT = T-$clog2(source_node+1);
+                wire [7:0] done_node_q_w;
+                wire unused_done_node_w = ^(done_node_q_w >> 1);
+                (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_done_node (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{7{1'b0}}, source_done_tree_w[2*source_node]}),
+                    .data1_i({{7{1'b0}}, source_done_tree_w[2*source_node+1]}),
+                    .select_i(source_tag_w[3][SELECT_BIT]),
+                    .data_o(done_node_q_w)
+                );
+                assign source_done_tree_w[source_node] = done_node_q_w[0:0];
+            end
+            wire [7:0] done_qualify_q_w;
+            wire unused_done_qualify_w = ^(done_qualify_q_w >> 1);
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_done_qualify (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i({{7{1'b0}}, 1'b0}),
+                .data1_i({{7{1'b0}}, source_valid_w[3]}),
+                .select_i(source_done_tree_w[1]),
+                .data_o(done_qualify_q_w)
+            );
+            assign source3_ready_o = done_qualify_q_w[0:0];
+
             assign source3_data_o = selected_read_w[3];
         end else begin : g_no_source3
             assign source3_ready_o = 1'b0;
@@ -638,8 +830,38 @@ module edrv32_cpu2_completion #(
     endgenerate
     generate
         if (4 < S) begin : g_source4
-            assign source4_ready_o = source_valid_w[4] &&
-                done_w[source_tag_w[4]];
+            // The existing done-bit read has the same tag address and depth.
+            wire [2*N-1:0] source_done_tree_w;
+            assign source_done_tree_w[N +: N] = done_w;
+            assign source_done_tree_w[0] = 1'b0;
+            wire unused_source_done_tree_w = source_done_tree_w[0];
+            genvar source_node;
+            for (source_node=1; source_node<N; source_node=source_node+1) begin : g_done_read
+                localparam SELECT_BIT = T-$clog2(source_node+1);
+                wire [7:0] done_node_q_w;
+                wire unused_done_node_w = ^(done_node_q_w >> 1);
+                (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_done_node (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{7{1'b0}}, source_done_tree_w[2*source_node]}),
+                    .data1_i({{7{1'b0}}, source_done_tree_w[2*source_node+1]}),
+                    .select_i(source_tag_w[4][SELECT_BIT]),
+                    .data_o(done_node_q_w)
+                );
+                assign source_done_tree_w[source_node] = done_node_q_w[0:0];
+            end
+            wire [7:0] done_qualify_q_w;
+            wire unused_done_qualify_w = ^(done_qualify_q_w >> 1);
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_done_qualify (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i({{7{1'b0}}, 1'b0}),
+                .data1_i({{7{1'b0}}, source_valid_w[4]}),
+                .select_i(source_done_tree_w[1]),
+                .data_o(done_qualify_q_w)
+            );
+            assign source4_ready_o = done_qualify_q_w[0:0];
+
             assign source4_data_o = selected_read_w[4];
         end else begin : g_no_source4
             assign source4_ready_o = 1'b0;
@@ -820,7 +1042,7 @@ module edrv32_cpu2_completion #(
         (commit_cancel_record_w ? unused_cancel_sid_w[SID-1:1] : after_serial_gid_w) :
         branch_redirect_sid_i[SID-1:1];
     assign snapshot_cancel_keep_group_o = !commit_cancel_valid_i && branch_redirect_valid_i;
-    wire unused_configuration_w = ^{allocate1_tag_i, allocate1_pc_i, allocate1_instr_i,
+    wire unused_configuration_w = ^{add_count_w,allocate1_tag_i, allocate1_pc_i, allocate1_instr_i,
         allocate1_rd_i, allocate1_dest_i, allocate1_store_i, allocate1_divide_i,
         allocate1_double_beat_i, allocate1_sid_i, allocate1_group_last_i,
         allocate_kind_w[1],write_accept_w[2:0], source_valid_w,
