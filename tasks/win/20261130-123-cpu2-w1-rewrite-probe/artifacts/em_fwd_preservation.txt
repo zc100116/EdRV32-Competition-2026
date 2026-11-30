@@ -1,0 +1,515 @@
+Source: synthesize/edrv32_fpga_probe_cpu2_core1_top_syn.vm
+    wire [31:0] em_fwd_r;
+    wire [31:0] em_res_r;
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[0]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[0]  (
+            .Q (em_fwd_r[0]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[0]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[1]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[1]  (
+            .Q (em_fwd_r[1]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[1]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[2]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[2]  (
+            .Q (em_fwd_r[2]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[2]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[3]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[3]  (
+            .Q (em_fwd_r[3]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[3]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[4]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[4]  (
+            .Q (em_fwd_r[4]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[4]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[5]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[5]  (
+            .Q (em_fwd_r[5]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[5]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[6]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[6]  (
+            .Q (em_fwd_r[6]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[6]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[7]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[7]  (
+            .Q (em_fwd_r[7]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[7]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[8]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[8]  (
+            .Q (em_fwd_r[8]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[8]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[9]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[9]  (
+            .Q (em_fwd_r[9]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[9]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[10]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[10]  (
+            .Q (em_fwd_r[10]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[10]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[11]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[11]  (
+            .Q (em_fwd_r[11]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[11]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[12]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[12]  (
+            .Q (em_fwd_r[12]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[12]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[13]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[13]  (
+            .Q (em_fwd_r[13]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[13]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[14]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[14]  (
+            .Q (em_fwd_r[14]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[14]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[15]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[15]  (
+            .Q (em_fwd_r[15]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[15]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[16]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[16]  (
+            .Q (em_fwd_r[16]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[16]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[17]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[17]  (
+            .Q (em_fwd_r[17]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[17]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[18]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[18]  (
+            .Q (em_fwd_r[18]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[18]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[19]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[19]  (
+            .Q (em_fwd_r[19]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[19]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[20]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[20]  (
+            .Q (em_fwd_r[20]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[20]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[21]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[21]  (
+            .Q (em_fwd_r[21]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[21]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[22]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[22]  (
+            .Q (em_fwd_r[22]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[22]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[23]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[23]  (
+            .Q (em_fwd_r[23]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[23]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[24]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[24]  (
+            .Q (em_fwd_r[24]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[24]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[25]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[25]  (
+            .Q (em_fwd_r[25]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[25]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[26]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[26]  (
+            .Q (em_fwd_r[26]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[26]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[27]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[27]  (
+            .Q (em_fwd_r[27]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[27]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[28]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[28]  (
+            .Q (em_fwd_r[28]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[28]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[29]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[29]  (
+            .Q (em_fwd_r[29]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[29]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[30]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[30]  (
+            .Q (em_fwd_r[30]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[30]));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_E /* \em_fwd_r[31]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_fwd_r[31]  (
+            .Q (em_fwd_r[31]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[31]));
+    GTP_DFF_E /* \em_res_r[0]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[0]  (
+            .Q (em_res_r[0]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[0]));
+    GTP_DFF_E /* \em_res_r[1]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[1]  (
+            .Q (em_res_r[1]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[1]));
+    GTP_DFF_E /* \em_res_r[2]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[2]  (
+            .Q (em_res_r[2]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[2]));
+    GTP_DFF_E /* \em_res_r[3]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[3]  (
+            .Q (em_res_r[3]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[3]));
+    GTP_DFF_E /* \em_res_r[4]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[4]  (
+            .Q (em_res_r[4]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[4]));
+    GTP_DFF_E /* \em_res_r[5]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[5]  (
+            .Q (em_res_r[5]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[5]));
+    GTP_DFF_E /* \em_res_r[6]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[6]  (
+            .Q (em_res_r[6]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[6]));
+    GTP_DFF_E /* \em_res_r[7]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[7]  (
+            .Q (em_res_r[7]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[7]));
+    GTP_DFF_E /* \em_res_r[8]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[8]  (
+            .Q (em_res_r[8]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[8]));
+    GTP_DFF_E /* \em_res_r[9]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[9]  (
+            .Q (em_res_r[9]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[9]));
+    GTP_DFF_E /* \em_res_r[10]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[10]  (
+            .Q (em_res_r[10]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[10]));
+    GTP_DFF_E /* \em_res_r[11]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[11]  (
+            .Q (em_res_r[11]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[11]));
+    GTP_DFF_E /* \em_res_r[12]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[12]  (
+            .Q (em_res_r[12]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[12]));
+    GTP_DFF_E /* \em_res_r[13]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[13]  (
+            .Q (em_res_r[13]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[13]));
+    GTP_DFF_E /* \em_res_r[14]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[14]  (
+            .Q (em_res_r[14]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[14]));
+    GTP_DFF_E /* \em_res_r[15]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[15]  (
+            .Q (em_res_r[15]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[15]));
+    GTP_DFF_E /* \em_res_r[16]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[16]  (
+            .Q (em_res_r[16]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[16]));
+    GTP_DFF_E /* \em_res_r[17]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[17]  (
+            .Q (em_res_r[17]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[17]));
+    GTP_DFF_E /* \em_res_r[18]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[18]  (
+            .Q (em_res_r[18]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[18]));
+    GTP_DFF_E /* \em_res_r[19]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[19]  (
+            .Q (em_res_r[19]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[19]));
+    GTP_DFF_E /* \em_res_r[20]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[20]  (
+            .Q (em_res_r[20]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[20]));
+    GTP_DFF_E /* \em_res_r[21]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[21]  (
+            .Q (em_res_r[21]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[21]));
+    GTP_DFF_E /* \em_res_r[22]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[22]  (
+            .Q (em_res_r[22]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[22]));
+    GTP_DFF_E /* \em_res_r[23]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[23]  (
+            .Q (em_res_r[23]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[23]));
+    GTP_DFF_E /* \em_res_r[24]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[24]  (
+            .Q (em_res_r[24]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[24]));
+    GTP_DFF_E /* \em_res_r[25]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[25]  (
+            .Q (em_res_r[25]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[25]));
+    GTP_DFF_E /* \em_res_r[26]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[26]  (
+            .Q (em_res_r[26]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[26]));
+    GTP_DFF_E /* \em_res_r[27]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[27]  (
+            .Q (em_res_r[27]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[27]));
+    GTP_DFF_E /* \em_res_r[28]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[28]  (
+            .Q (em_res_r[28]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[28]));
+    GTP_DFF_E /* \em_res_r[29]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[29]  (
+            .Q (em_res_r[29]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[29]));
+    GTP_DFF_E /* \em_res_r[30]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[30]  (
+            .Q (em_res_r[30]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[30]));
+    GTP_DFF_E /* \em_res_r[31]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \em_res_r[31]  (
+            .Q (em_res_r[31]),
+            .CE (e_fire_w),
+            .CLK (clk_i),
+            .D (N839[31]));
