@@ -106,7 +106,10 @@ module edrv32_cpu2_div #(
     assign complete_cancel_w = cancel_valid_i && complete_distance_w >= cancel_distance_w;
     assign final_state_w = state_r == S_CORRECT || (state_r == S_ALIGN && special_r);
     // A separate result register permits the next E0 on the preceding operation's final edge.
-    assign div_req_ready_o = state_r == S_IDLE || (final_state_w && !complete_valid_r);
+    // The existing ready predicate is one five-input registered-state table.
+    localparam [31:0] READY_STATES = 32'h0005040f;
+    assign div_req_ready_o = READY_STATES[{state_r,special_r,complete_valid_r}];
+
     // Project one registered kernel stage for ID; EX still uses the ordinary ready.
     assign div_id_credit_o = state_r == S_IDLE || (state_r == S_PREPARE && special_w) ||
         (!complete_valid_r && (final_state_w ||
