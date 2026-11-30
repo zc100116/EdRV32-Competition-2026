@@ -1,3 +1,14 @@
+# 卡 123 第 4 轮：ALU 前递专用副本和 RAS 延迟写后复测（2026-11-30）
+
+第 3 轮结果（33201c391）：WNS -0.117 ns，161.9 MHz，LUT 8112。最差路径：ALU 前递环 `em_res_r → em_res_r`（布线占 83%），以及 `f1_pc_r → ras_r[*]`。被测 RTL 改为 `69594b1c3`（E 级 ALU 前递读 `em_fwd_r` 副本，带 keep/syn_preserve；RAS 存储的写入推迟一拍，读栈顶时旁路待写的值）。
+
+本轮做法与第 3 轮完全相同，只改以下几处：
+1. 分支 `win/20261130-123-cpu2-w1-rewrite-probe-r4`，worktree `G:/orca/p123d/EdRV32-Competition-2026`，工程 `G:\orca\p123d\EdRV32-FPGA\cpu2_core1`；IP 从第 3 轮工程 `G:\orca\p123c\EdRV32-FPGA\cpu2_core1\ipcore` 复制。
+2. result.md 的"与上一轮对比"列出第 1–4 轮；另外确认综合后 `em_fwd_r` 没有和 `em_res_r` 合并（在 resource_hier、综合报告或网表里查得到 `em_fwd_r` 的寄存器；查不到写"未取得"）。提交信息 `win: 123 r4 results`，只推送本轮分支。
+3. Flow-0048/Flow-0163 两行已知，不用 ask。
+
+---
+
 # 卡 123 第 3 轮：CSR 置位/清零改为各寄存器自取旧值后复测（2026-11-30）
 
 第 2 轮结果（379a38fb4）：WNS -0.104 ns，162.2 MHz，LUT 7783。违例路径全部从 CSR 读多路选择器经 CSRRS/CSRRC 到各 CSR 寄存器。被测 RTL 改为 `4b393458a`（每个寄存器用自己的旧值做置位/清零，读多路选择器只送 rd 和 trace）。
