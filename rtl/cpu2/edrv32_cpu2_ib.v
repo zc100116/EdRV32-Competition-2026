@@ -1036,8 +1036,7 @@ module edrv32_cpu2_ib #(
                 wire from_input_w = {1'b0,offset_w} >= count_r;
                 wire position_w = head_next_w[0] ^ (bank == 1);
                 reg [PAYLOAD-1:0] next_payload_w;
-                wire unused_next_payload_w = ^{next_payload_w[126:105], next_payload_w[72:41],
-                    next_payload_w[39:7], next_payload_w[1:0]};
+                wire unused_next_payload_w = ^next_payload_w;
                 wire input_slot_w = offset_w[0] ^ count_r[0];
                 wire [1:0] payload_source_w = {from_input_w,
                     from_input_w ? input_slot_w : position_w};
@@ -1053,6 +1052,424 @@ module edrv32_cpu2_ib #(
                         endcase
                     end
                 end
+                wire [37:0] head_rest_w;
+                wire [37:0] bank_rest_w;
+                wire [37:0] input_rest_w;
+                wire [37:0] source_rest_w;
+                wire [37:0] head_bank_rest_a_w = {bank_data_w[0][104:73],bank_data_w[0][40],
+                    bank_data_w[0][6:2]};
+                wire [37:0] head_bank_rest_b_w = {bank_data_w[1][104:73],bank_data_w[1][40],
+                    bank_data_w[1][6:2]};
+                wire [7:0] head_bank_rest_select_w;
+                assign head_bank_rest_select_w[1] = position_w;
+                wire [7:0] head_bank_rest_copy1_q_w;
+                wire unused_head_bank_rest_copy1_w = ^(head_bank_rest_copy1_q_w >> 2);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_bank_rest_copy1 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{6{1'b0}}, {2{head_bank_rest_select_w[1]}}}),
+                    .data1_i({{6{1'b0}}, {2{head_bank_rest_select_w[1]}}}),
+                    .select_i(1'b0),
+                    .data_o(head_bank_rest_copy1_q_w)
+                );
+                assign head_bank_rest_select_w[2 +: 2] = head_bank_rest_copy1_q_w[1:0];
+                wire [7:0] head_bank_rest_copy2_q_w;
+                wire unused_head_bank_rest_copy2_w = ^(head_bank_rest_copy2_q_w >> 2);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_bank_rest_copy2 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{6{1'b0}}, {2{head_bank_rest_select_w[2]}}}),
+                    .data1_i({{6{1'b0}}, {2{head_bank_rest_select_w[2]}}}),
+                    .select_i(1'b0),
+                    .data_o(head_bank_rest_copy2_q_w)
+                );
+                assign head_bank_rest_select_w[4 +: 2] = head_bank_rest_copy2_q_w[1:0];
+                wire [7:0] head_bank_rest_copy3_q_w;
+                wire unused_head_bank_rest_copy3_w = ^(head_bank_rest_copy3_q_w >> 2);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_bank_rest_copy3 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{6{1'b0}}, {2{head_bank_rest_select_w[3]}}}),
+                    .data1_i({{6{1'b0}}, {2{head_bank_rest_select_w[3]}}}),
+                    .select_i(1'b0),
+                    .data_o(head_bank_rest_copy3_q_w)
+                );
+                assign head_bank_rest_select_w[6 +: 2] = head_bank_rest_copy3_q_w[1:0];
+                wire [7:0] head_bank_rest0_q_w;
+                wire unused_head_bank_rest0_w = ^(head_bank_rest0_q_w >> 8);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_bank_rest0 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{0{1'b0}}, head_bank_rest_a_w[7:0]}),
+                    .data1_i({{0{1'b0}}, head_bank_rest_b_w[7:0]}),
+                    .select_i(head_bank_rest_select_w[4]),
+                    .data_o(head_bank_rest0_q_w)
+                );
+                assign bank_rest_w[7:0] = head_bank_rest0_q_w[7:0];
+                wire [7:0] head_bank_rest8_q_w;
+                wire unused_head_bank_rest8_w = ^(head_bank_rest8_q_w >> 8);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_bank_rest8 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{0{1'b0}}, head_bank_rest_a_w[15:8]}),
+                    .data1_i({{0{1'b0}}, head_bank_rest_b_w[15:8]}),
+                    .select_i(head_bank_rest_select_w[4]),
+                    .data_o(head_bank_rest8_q_w)
+                );
+                assign bank_rest_w[15:8] = head_bank_rest8_q_w[7:0];
+                wire [7:0] head_bank_rest16_q_w;
+                wire unused_head_bank_rest16_w = ^(head_bank_rest16_q_w >> 8);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_bank_rest16 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{0{1'b0}}, head_bank_rest_a_w[23:16]}),
+                    .data1_i({{0{1'b0}}, head_bank_rest_b_w[23:16]}),
+                    .select_i(head_bank_rest_select_w[5]),
+                    .data_o(head_bank_rest16_q_w)
+                );
+                assign bank_rest_w[23:16] = head_bank_rest16_q_w[7:0];
+                wire [7:0] head_bank_rest24_q_w;
+                wire unused_head_bank_rest24_w = ^(head_bank_rest24_q_w >> 8);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_bank_rest24 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{0{1'b0}}, head_bank_rest_a_w[31:24]}),
+                    .data1_i({{0{1'b0}}, head_bank_rest_b_w[31:24]}),
+                    .select_i(head_bank_rest_select_w[5]),
+                    .data_o(head_bank_rest24_q_w)
+                );
+                assign bank_rest_w[31:24] = head_bank_rest24_q_w[7:0];
+                wire [7:0] head_bank_rest32_q_w;
+                wire unused_head_bank_rest32_w = ^(head_bank_rest32_q_w >> 6);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_bank_rest32 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{2{1'b0}}, head_bank_rest_a_w[37:32]}),
+                    .data1_i({{2{1'b0}}, head_bank_rest_b_w[37:32]}),
+                    .select_i(head_bank_rest_select_w[6]),
+                    .data_o(head_bank_rest32_q_w)
+                );
+                assign bank_rest_w[37:32] = head_bank_rest32_q_w[5:0];
+                wire unused_head_bank_rest_select_w = ^head_bank_rest_select_w;
+                assign head_bank_rest_select_w[0] = 1'b0;
+                wire [37:0] head_input_rest_a_w = {incoming_w[0][104:73],incoming_w[0][40],
+                    incoming_w[0][6:2]};
+                wire [37:0] head_input_rest_b_w = {incoming_w[1][104:73],incoming_w[1][40],
+                    incoming_w[1][6:2]};
+                wire [7:0] head_input_rest_select_w;
+                assign head_input_rest_select_w[1] = input_slot_w;
+                wire [7:0] head_input_rest_copy1_q_w;
+                wire unused_head_input_rest_copy1_w = ^(head_input_rest_copy1_q_w >> 2);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_input_rest_copy1 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{6{1'b0}}, {2{head_input_rest_select_w[1]}}}),
+                    .data1_i({{6{1'b0}}, {2{head_input_rest_select_w[1]}}}),
+                    .select_i(1'b0),
+                    .data_o(head_input_rest_copy1_q_w)
+                );
+                assign head_input_rest_select_w[2 +: 2] = head_input_rest_copy1_q_w[1:0];
+                wire [7:0] head_input_rest_copy2_q_w;
+                wire unused_head_input_rest_copy2_w = ^(head_input_rest_copy2_q_w >> 2);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_input_rest_copy2 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{6{1'b0}}, {2{head_input_rest_select_w[2]}}}),
+                    .data1_i({{6{1'b0}}, {2{head_input_rest_select_w[2]}}}),
+                    .select_i(1'b0),
+                    .data_o(head_input_rest_copy2_q_w)
+                );
+                assign head_input_rest_select_w[4 +: 2] = head_input_rest_copy2_q_w[1:0];
+                wire [7:0] head_input_rest_copy3_q_w;
+                wire unused_head_input_rest_copy3_w = ^(head_input_rest_copy3_q_w >> 2);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_input_rest_copy3 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{6{1'b0}}, {2{head_input_rest_select_w[3]}}}),
+                    .data1_i({{6{1'b0}}, {2{head_input_rest_select_w[3]}}}),
+                    .select_i(1'b0),
+                    .data_o(head_input_rest_copy3_q_w)
+                );
+                assign head_input_rest_select_w[6 +: 2] = head_input_rest_copy3_q_w[1:0];
+                wire [7:0] head_input_rest0_q_w;
+                wire unused_head_input_rest0_w = ^(head_input_rest0_q_w >> 8);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_input_rest0 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{0{1'b0}}, head_input_rest_a_w[7:0]}),
+                    .data1_i({{0{1'b0}}, head_input_rest_b_w[7:0]}),
+                    .select_i(head_input_rest_select_w[4]),
+                    .data_o(head_input_rest0_q_w)
+                );
+                assign input_rest_w[7:0] = head_input_rest0_q_w[7:0];
+                wire [7:0] head_input_rest8_q_w;
+                wire unused_head_input_rest8_w = ^(head_input_rest8_q_w >> 8);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_input_rest8 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{0{1'b0}}, head_input_rest_a_w[15:8]}),
+                    .data1_i({{0{1'b0}}, head_input_rest_b_w[15:8]}),
+                    .select_i(head_input_rest_select_w[4]),
+                    .data_o(head_input_rest8_q_w)
+                );
+                assign input_rest_w[15:8] = head_input_rest8_q_w[7:0];
+                wire [7:0] head_input_rest16_q_w;
+                wire unused_head_input_rest16_w = ^(head_input_rest16_q_w >> 8);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_input_rest16 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{0{1'b0}}, head_input_rest_a_w[23:16]}),
+                    .data1_i({{0{1'b0}}, head_input_rest_b_w[23:16]}),
+                    .select_i(head_input_rest_select_w[5]),
+                    .data_o(head_input_rest16_q_w)
+                );
+                assign input_rest_w[23:16] = head_input_rest16_q_w[7:0];
+                wire [7:0] head_input_rest24_q_w;
+                wire unused_head_input_rest24_w = ^(head_input_rest24_q_w >> 8);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_input_rest24 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{0{1'b0}}, head_input_rest_a_w[31:24]}),
+                    .data1_i({{0{1'b0}}, head_input_rest_b_w[31:24]}),
+                    .select_i(head_input_rest_select_w[5]),
+                    .data_o(head_input_rest24_q_w)
+                );
+                assign input_rest_w[31:24] = head_input_rest24_q_w[7:0];
+                wire [7:0] head_input_rest32_q_w;
+                wire unused_head_input_rest32_w = ^(head_input_rest32_q_w >> 6);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_input_rest32 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{2{1'b0}}, head_input_rest_a_w[37:32]}),
+                    .data1_i({{2{1'b0}}, head_input_rest_b_w[37:32]}),
+                    .select_i(head_input_rest_select_w[6]),
+                    .data_o(head_input_rest32_q_w)
+                );
+                assign input_rest_w[37:32] = head_input_rest32_q_w[5:0];
+                wire unused_head_input_rest_select_w = ^head_input_rest_select_w;
+                assign head_input_rest_select_w[0] = 1'b0;
+                wire [37:0] head_source_rest_a_w = bank_rest_w;
+                wire [37:0] head_source_rest_b_w = input_rest_w;
+                wire [7:0] head_source_rest_select_w;
+                assign head_source_rest_select_w[1] = from_input_w;
+                wire [7:0] head_source_rest_copy1_q_w;
+                wire unused_head_source_rest_copy1_w = ^(head_source_rest_copy1_q_w >> 2);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_source_rest_copy1 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{6{1'b0}}, {2{head_source_rest_select_w[1]}}}),
+                    .data1_i({{6{1'b0}}, {2{head_source_rest_select_w[1]}}}),
+                    .select_i(1'b0),
+                    .data_o(head_source_rest_copy1_q_w)
+                );
+                assign head_source_rest_select_w[2 +: 2] = head_source_rest_copy1_q_w[1:0];
+                wire [7:0] head_source_rest_copy2_q_w;
+                wire unused_head_source_rest_copy2_w = ^(head_source_rest_copy2_q_w >> 2);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_source_rest_copy2 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{6{1'b0}}, {2{head_source_rest_select_w[2]}}}),
+                    .data1_i({{6{1'b0}}, {2{head_source_rest_select_w[2]}}}),
+                    .select_i(1'b0),
+                    .data_o(head_source_rest_copy2_q_w)
+                );
+                assign head_source_rest_select_w[4 +: 2] = head_source_rest_copy2_q_w[1:0];
+                wire [7:0] head_source_rest_copy3_q_w;
+                wire unused_head_source_rest_copy3_w = ^(head_source_rest_copy3_q_w >> 2);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_source_rest_copy3 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{6{1'b0}}, {2{head_source_rest_select_w[3]}}}),
+                    .data1_i({{6{1'b0}}, {2{head_source_rest_select_w[3]}}}),
+                    .select_i(1'b0),
+                    .data_o(head_source_rest_copy3_q_w)
+                );
+                assign head_source_rest_select_w[6 +: 2] = head_source_rest_copy3_q_w[1:0];
+                wire [7:0] head_source_rest0_q_w;
+                wire unused_head_source_rest0_w = ^(head_source_rest0_q_w >> 8);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_source_rest0 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{0{1'b0}}, head_source_rest_a_w[7:0]}),
+                    .data1_i({{0{1'b0}}, head_source_rest_b_w[7:0]}),
+                    .select_i(head_source_rest_select_w[4]),
+                    .data_o(head_source_rest0_q_w)
+                );
+                assign source_rest_w[7:0] = head_source_rest0_q_w[7:0];
+                wire [7:0] head_source_rest8_q_w;
+                wire unused_head_source_rest8_w = ^(head_source_rest8_q_w >> 8);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_source_rest8 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{0{1'b0}}, head_source_rest_a_w[15:8]}),
+                    .data1_i({{0{1'b0}}, head_source_rest_b_w[15:8]}),
+                    .select_i(head_source_rest_select_w[4]),
+                    .data_o(head_source_rest8_q_w)
+                );
+                assign source_rest_w[15:8] = head_source_rest8_q_w[7:0];
+                wire [7:0] head_source_rest16_q_w;
+                wire unused_head_source_rest16_w = ^(head_source_rest16_q_w >> 8);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_source_rest16 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{0{1'b0}}, head_source_rest_a_w[23:16]}),
+                    .data1_i({{0{1'b0}}, head_source_rest_b_w[23:16]}),
+                    .select_i(head_source_rest_select_w[5]),
+                    .data_o(head_source_rest16_q_w)
+                );
+                assign source_rest_w[23:16] = head_source_rest16_q_w[7:0];
+                wire [7:0] head_source_rest24_q_w;
+                wire unused_head_source_rest24_w = ^(head_source_rest24_q_w >> 8);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_source_rest24 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{0{1'b0}}, head_source_rest_a_w[31:24]}),
+                    .data1_i({{0{1'b0}}, head_source_rest_b_w[31:24]}),
+                    .select_i(head_source_rest_select_w[5]),
+                    .data_o(head_source_rest24_q_w)
+                );
+                assign source_rest_w[31:24] = head_source_rest24_q_w[7:0];
+                wire [7:0] head_source_rest32_q_w;
+                wire unused_head_source_rest32_w = ^(head_source_rest32_q_w >> 6);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_source_rest32 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{2{1'b0}}, head_source_rest_a_w[37:32]}),
+                    .data1_i({{2{1'b0}}, head_source_rest_b_w[37:32]}),
+                    .select_i(head_source_rest_select_w[6]),
+                    .data_o(head_source_rest32_q_w)
+                );
+                assign source_rest_w[37:32] = head_source_rest32_q_w[5:0];
+                wire unused_head_source_rest_select_w = ^head_source_rest_select_w;
+                assign head_source_rest_select_w[0] = 1'b0;
+                wire [37:0] head_move_rest_a_w = source_rest_w;
+                wire [37:0] head_move_rest_b_w = {cached_w[1][104:73],cached_w[1][40],
+                    cached_w[1][6:2]};
+                wire [7:0] head_move_rest_select_w;
+                assign head_move_rest_select_w[1] = bank == 0 && !from_input_w &&
+                    ib_remove_count_i == 1;
+                wire [7:0] head_move_rest_copy1_q_w;
+                wire unused_head_move_rest_copy1_w = ^(head_move_rest_copy1_q_w >> 2);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_move_rest_copy1 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{6{1'b0}}, {2{head_move_rest_select_w[1]}}}),
+                    .data1_i({{6{1'b0}}, {2{head_move_rest_select_w[1]}}}),
+                    .select_i(1'b0),
+                    .data_o(head_move_rest_copy1_q_w)
+                );
+                assign head_move_rest_select_w[2 +: 2] = head_move_rest_copy1_q_w[1:0];
+                wire [7:0] head_move_rest_copy2_q_w;
+                wire unused_head_move_rest_copy2_w = ^(head_move_rest_copy2_q_w >> 2);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_move_rest_copy2 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{6{1'b0}}, {2{head_move_rest_select_w[2]}}}),
+                    .data1_i({{6{1'b0}}, {2{head_move_rest_select_w[2]}}}),
+                    .select_i(1'b0),
+                    .data_o(head_move_rest_copy2_q_w)
+                );
+                assign head_move_rest_select_w[4 +: 2] = head_move_rest_copy2_q_w[1:0];
+                wire [7:0] head_move_rest_copy3_q_w;
+                wire unused_head_move_rest_copy3_w = ^(head_move_rest_copy3_q_w >> 2);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_move_rest_copy3 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{6{1'b0}}, {2{head_move_rest_select_w[3]}}}),
+                    .data1_i({{6{1'b0}}, {2{head_move_rest_select_w[3]}}}),
+                    .select_i(1'b0),
+                    .data_o(head_move_rest_copy3_q_w)
+                );
+                assign head_move_rest_select_w[6 +: 2] = head_move_rest_copy3_q_w[1:0];
+                wire [7:0] head_move_rest0_q_w;
+                wire unused_head_move_rest0_w = ^(head_move_rest0_q_w >> 8);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_move_rest0 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{0{1'b0}}, head_move_rest_a_w[7:0]}),
+                    .data1_i({{0{1'b0}}, head_move_rest_b_w[7:0]}),
+                    .select_i(head_move_rest_select_w[4]),
+                    .data_o(head_move_rest0_q_w)
+                );
+                assign head_rest_w[7:0] = head_move_rest0_q_w[7:0];
+                wire [7:0] head_move_rest8_q_w;
+                wire unused_head_move_rest8_w = ^(head_move_rest8_q_w >> 8);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_move_rest8 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{0{1'b0}}, head_move_rest_a_w[15:8]}),
+                    .data1_i({{0{1'b0}}, head_move_rest_b_w[15:8]}),
+                    .select_i(head_move_rest_select_w[4]),
+                    .data_o(head_move_rest8_q_w)
+                );
+                assign head_rest_w[15:8] = head_move_rest8_q_w[7:0];
+                wire [7:0] head_move_rest16_q_w;
+                wire unused_head_move_rest16_w = ^(head_move_rest16_q_w >> 8);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_move_rest16 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{0{1'b0}}, head_move_rest_a_w[23:16]}),
+                    .data1_i({{0{1'b0}}, head_move_rest_b_w[23:16]}),
+                    .select_i(head_move_rest_select_w[5]),
+                    .data_o(head_move_rest16_q_w)
+                );
+                assign head_rest_w[23:16] = head_move_rest16_q_w[7:0];
+                wire [7:0] head_move_rest24_q_w;
+                wire unused_head_move_rest24_w = ^(head_move_rest24_q_w >> 8);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_move_rest24 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{0{1'b0}}, head_move_rest_a_w[31:24]}),
+                    .data1_i({{0{1'b0}}, head_move_rest_b_w[31:24]}),
+                    .select_i(head_move_rest_select_w[5]),
+                    .data_o(head_move_rest24_q_w)
+                );
+                assign head_rest_w[31:24] = head_move_rest24_q_w[7:0];
+                wire [7:0] head_move_rest32_q_w;
+                wire unused_head_move_rest32_w = ^(head_move_rest32_q_w >> 6);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_head_move_rest32 (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{2{1'b0}}, head_move_rest_a_w[37:32]}),
+                    .data1_i({{2{1'b0}}, head_move_rest_b_w[37:32]}),
+                    .select_i(head_move_rest_select_w[6]),
+                    .data_o(head_move_rest32_q_w)
+                );
+                assign head_rest_w[37:32] = head_move_rest32_q_w[5:0];
+                wire unused_head_move_rest_select_w = ^head_move_rest_select_w;
+                assign head_move_rest_select_w[0] = 1'b0;
                 wire [31:0] head_instr_w;
                 wire [31:0] bank_instr_w;
                 wire [31:0] input_instr_w;
@@ -1460,9 +1877,9 @@ module edrv32_cpu2_ib #(
                     // Capture vacant heads speculatively; count_r qualifies ID.
                     // The enable never depends on the current cache response.
                     if (from_input_w || ib_remove_count_i != 0)
-                    payload_r <= {head_control_w, next_payload_w[104:73],
-                    head_instr_w, next_payload_w[40], head_taken_w, head_target_w,
-                    next_payload_w[6:2], head_low_w};
+                    payload_r <= {head_control_w, head_rest_w[37:6],
+                    head_instr_w, head_rest_w[5], head_taken_w, head_target_w,
+                    head_rest_w[4:0], head_low_w};
                     candidates_r <= next_candidates_w;
                 end
                 wire [4:0] candidates01_w;
