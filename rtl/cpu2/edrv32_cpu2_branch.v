@@ -257,19 +257,19 @@ module edrv32_cpu2_branch #(
         if (!rst_n_i) redirect_valid_r <= 1'b0;
         else redirect_valid_r <= redirect_w;
     end
+    // Card122 B: redirect_valid_r qualifies the existing payload; late miss
+    // resolution selects its value without also driving every payload FF CE.
     always @(posedge clk_i) begin
-        if (redirect_w) begin
-            redirect_tag_r <= mem_miss_w ? mem_tag_w : ex_tag_w;
-            redirect_pc_r <= mem_miss_w ? (mem_taken_w ? mem_target_w : mem_link_w) : ex_actual_w;
-            redirect_sid_r <= mem_miss_w ? mem_sid_w : ex_sid_w;
-            pop_r <= !mem_miss_w && ex_pop_w;
-            push_r <= !mem_miss_w && ex_push_w;
-            link_r <= mem_miss_w ? mem_link_w : ex_link_w;
-            trace_pc_r <= mem_miss_w ? mem_pc_w : ex_pc_w;
-            trace_stage_r <= mem_miss_w ? 2'd3 : 2'd2;
-            trace_cause_r <= mem_miss_w ? (mem_direction_miss_w ? 2'd1 : 2'd2) :
-                !ex_control_w ? 2'd3 : ex_direction_miss_w ? 2'd1 : 2'd2;
-        end
+        redirect_tag_r <= mem_miss_w ? mem_tag_w : ex_tag_w;
+        redirect_pc_r <= mem_miss_w ? (mem_taken_w ? mem_target_w : mem_link_w) : ex_actual_w;
+        redirect_sid_r <= mem_miss_w ? mem_sid_w : ex_sid_w;
+        pop_r <= !mem_miss_w && ex_pop_w;
+        push_r <= !mem_miss_w && ex_push_w;
+        link_r <= mem_miss_w ? mem_link_w : ex_link_w;
+        trace_pc_r <= mem_miss_w ? mem_pc_w : ex_pc_w;
+        trace_stage_r <= mem_miss_w ? 2'd3 : 2'd2;
+        trace_cause_r <= mem_miss_w ? (mem_direction_miss_w ? 2'd1 : 2'd2) :
+            !ex_control_w ? 2'd3 : ex_direction_miss_w ? 2'd1 : 2'd2;
     end
     assign branch_redirect_valid_o = redirect_valid_r;
     assign branch_redirect_tag_o = redirect_tag_r;

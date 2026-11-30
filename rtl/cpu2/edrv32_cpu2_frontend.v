@@ -274,28 +274,28 @@ module edrv32_cpu2_frontend #(
         if (!rst_n_i) ex_predict_train_valid_r <= 1'b0;
         else ex_predict_train_valid_r <= ex_predict_train_valid_i;
     end
+    // Card122 B: the registered valid qualifies these existing payload FFs.
+    // Sampling invalid payloads removes late branch resolution from their CE.
     always @(posedge clk_i) begin
-        if (ex_predict_train_valid_i) begin
-            ex_predict_train_tag_r <= ex_predict_train_tag_i;
-            ex_predict_train_pc_r <= ex_predict_train_pc_i;
-            ex_predict_train_taken_r <= ex_predict_train_taken_i;
-            ex_predict_train_target_r <= ex_predict_train_target_i;
-            ex_predict_train_type_r <= ex_predict_train_type_i;
-            ex_predict_train_prediction_r <= ex_predict_train_prediction_i;
-            ex_predict_train_fast_index_r <= snapshot_ex_fast_index_w;
-            ex_predict_train_token_r <= snapshot_ex_token_w;
-            ex_predict_train_provider_r <= snapshot_ex_provider_w;
-            ex_predict_train_alternate_r <= snapshot_ex_alternate_w;
-            ex_predict_train_index0_r <= snapshot_ex_index0_w;
-            ex_predict_train_index1_r <= snapshot_ex_index1_w;
-            ex_predict_train_index2_r <= snapshot_ex_index2_w;
-            ex_predict_train_index3_r <= snapshot_ex_index3_w;
-            ex_predict_train_tag0_r <= snapshot_ex_tag0_w;
-            ex_predict_train_tag1_r <= snapshot_ex_tag1_w;
-            ex_predict_train_tag2_r <= snapshot_ex_tag2_w;
-            ex_predict_train_tag3_r <= snapshot_ex_tag3_w;
-            ex_predict_train_base_index_r <= snapshot_ex_base_index_w;
-        end
+        ex_predict_train_tag_r <= ex_predict_train_tag_i;
+        ex_predict_train_pc_r <= ex_predict_train_pc_i;
+        ex_predict_train_taken_r <= ex_predict_train_taken_i;
+        ex_predict_train_target_r <= ex_predict_train_target_i;
+        ex_predict_train_type_r <= ex_predict_train_type_i;
+        ex_predict_train_prediction_r <= ex_predict_train_prediction_i;
+        ex_predict_train_fast_index_r <= snapshot_ex_fast_index_w;
+        ex_predict_train_token_r <= snapshot_ex_token_w;
+        ex_predict_train_provider_r <= snapshot_ex_provider_w;
+        ex_predict_train_alternate_r <= snapshot_ex_alternate_w;
+        ex_predict_train_index0_r <= snapshot_ex_index0_w;
+        ex_predict_train_index1_r <= snapshot_ex_index1_w;
+        ex_predict_train_index2_r <= snapshot_ex_index2_w;
+        ex_predict_train_index3_r <= snapshot_ex_index3_w;
+        ex_predict_train_tag0_r <= snapshot_ex_tag0_w;
+        ex_predict_train_tag1_r <= snapshot_ex_tag1_w;
+        ex_predict_train_tag2_r <= snapshot_ex_tag2_w;
+        ex_predict_train_tag3_r <= snapshot_ex_tag3_w;
+        ex_predict_train_base_index_r <= snapshot_ex_base_index_w;
     end
     reg mem_predict_train_valid_r;
     reg [TAG_BITS-1:0] mem_predict_train_tag_r;
@@ -321,28 +321,28 @@ module edrv32_cpu2_frontend #(
         if (!rst_n_i) mem_predict_train_valid_r <= 1'b0;
         else mem_predict_train_valid_r <= mem_predict_train_valid_i;
     end
+    // Card122 B: the registered valid qualifies these existing payload FFs.
+    // Sampling invalid payloads removes late branch resolution from their CE.
     always @(posedge clk_i) begin
-        if (mem_predict_train_valid_i) begin
-            mem_predict_train_tag_r <= mem_predict_train_tag_i;
-            mem_predict_train_pc_r <= mem_predict_train_pc_i;
-            mem_predict_train_taken_r <= mem_predict_train_taken_i;
-            mem_predict_train_target_r <= mem_predict_train_target_i;
-            mem_predict_train_type_r <= mem_predict_train_type_i;
-            mem_predict_train_prediction_r <= mem_predict_train_prediction_i;
-            mem_predict_train_fast_index_r <= snapshot_mem_fast_index_w;
-            mem_predict_train_token_r <= snapshot_mem_token_w;
-            mem_predict_train_provider_r <= snapshot_mem_provider_w;
-            mem_predict_train_alternate_r <= snapshot_mem_alternate_w;
-            mem_predict_train_index0_r <= snapshot_mem_index0_w;
-            mem_predict_train_index1_r <= snapshot_mem_index1_w;
-            mem_predict_train_index2_r <= snapshot_mem_index2_w;
-            mem_predict_train_index3_r <= snapshot_mem_index3_w;
-            mem_predict_train_tag0_r <= snapshot_mem_tag0_w;
-            mem_predict_train_tag1_r <= snapshot_mem_tag1_w;
-            mem_predict_train_tag2_r <= snapshot_mem_tag2_w;
-            mem_predict_train_tag3_r <= snapshot_mem_tag3_w;
-            mem_predict_train_base_index_r <= snapshot_mem_base_index_w;
-        end
+        mem_predict_train_tag_r <= mem_predict_train_tag_i;
+        mem_predict_train_pc_r <= mem_predict_train_pc_i;
+        mem_predict_train_taken_r <= mem_predict_train_taken_i;
+        mem_predict_train_target_r <= mem_predict_train_target_i;
+        mem_predict_train_type_r <= mem_predict_train_type_i;
+        mem_predict_train_prediction_r <= mem_predict_train_prediction_i;
+        mem_predict_train_fast_index_r <= snapshot_mem_fast_index_w;
+        mem_predict_train_token_r <= snapshot_mem_token_w;
+        mem_predict_train_provider_r <= snapshot_mem_provider_w;
+        mem_predict_train_alternate_r <= snapshot_mem_alternate_w;
+        mem_predict_train_index0_r <= snapshot_mem_index0_w;
+        mem_predict_train_index1_r <= snapshot_mem_index1_w;
+        mem_predict_train_index2_r <= snapshot_mem_index2_w;
+        mem_predict_train_index3_r <= snapshot_mem_index3_w;
+        mem_predict_train_tag0_r <= snapshot_mem_tag0_w;
+        mem_predict_train_tag1_r <= snapshot_mem_tag1_w;
+        mem_predict_train_tag2_r <= snapshot_mem_tag2_w;
+        mem_predict_train_tag3_r <= snapshot_mem_tag3_w;
+        mem_predict_train_base_index_r <= snapshot_mem_base_index_w;
     end
 
     reg [31:0] pc_r;
