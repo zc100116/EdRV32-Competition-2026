@@ -107,7 +107,9 @@ module edrv32_gpu2_sfu_scale (
     always @(posedge clk_i) begin
         s1_partial_r <= low_shift_w;
         s1_high_shift_r <= {4{shift_w[4:3]}};
-        s1_sticky_r <= sticky_prefix({1'b1, data_i[22:0]}, shift_w[2:0]);
+        // Normal scaling has a zero guard, so its sticky bits are unused.
+        // Prefix selection can bypass the normal/subnormal classification.
+        s1_sticky_r <= sticky_prefix({1'b1, data_i[22:0]}, delta_w[2:0]);
         s1_biased_exponent_r <= biased_exponent_w;
         s1_zero_r <= data_i[30:0] == 0 || biased_exponent_w < -11'sd23;
         s1_sign_r <= data_i[31] ^ sign_i;
