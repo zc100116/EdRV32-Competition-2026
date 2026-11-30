@@ -166,6 +166,8 @@ module edrv32_gpu2_fp32_add (
     wire [26:0] cap_terms_w;
     wire far_below_w;
     wire far_carry_w;
+    wire far_fraction_greater_w;
+    wire far_fraction_equal_w;
     // Existing balanced tree; a zero count of 56 is ignored by zero packing.
     edrv32_gpu2_fp32_lz56 u_near_count (
         .data_i({near_sum_w, 28'b0}),
@@ -178,14 +180,20 @@ module edrv32_gpu2_fp32_add (
             // Capture the exponent threshold alongside the operands. E2 then
             // reduces only sum bits masked by one-sink registered controls.
             // LZ == exponent selects the identical shift, so >= is sufficient.
-            assign cap_mask_w[cap_bit] = big_exp_w > DISTANCE;
+            // DISTANCE is at least one, so the subnormal effective exponent
+            // of one never changes this predicate on the raw exponents.
+            assign cap_mask_w[cap_bit] = a_i[30:23] > DISTANCE
+                || b_i[30:23] > DISTANCE;
             assign cap_terms_w[cap_bit] = near_sum_w[cap_bit] && s1_cap_mask_r[cap_bit];
         end
     endgenerate
     // Two direct leading tests avoid waiting for carry through the jammed sum.
     // Far opposite-sign operands have the hidden bit; compare their fraction.
     // A positive sum cannot carry from the three low bits of the large operand.
-    assign far_below_w = aligned_w > {1'b0, s1_big_r[25:0]};
+    assign far_fraction_greater_w = aligned_w[26:3] > {1'b0, s1_big_r[25:3]};
+    assign far_fraction_equal_w = aligned_w[26:3] == {1'b0, s1_big_r[25:3]};
+    assign far_below_w = far_fraction_greater_w
+        || (far_fraction_equal_w && (|aligned_w[2:0]));
     assign far_carry_w = aligned_w[26:3] > ~s1_big_r[26:3];
     // E2 captures the exact sum and its normalization count in parallel.
     always @(posedge clk_i) begin
