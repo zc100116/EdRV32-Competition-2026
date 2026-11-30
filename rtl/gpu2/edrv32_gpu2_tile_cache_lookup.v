@@ -1,6 +1,6 @@
 // File: edrv32_gpu2_tile_cache_lookup.v
 // Spec: gpu-v2-spec 2.8, four-way texture tags and FIFO replacement.
-// Description: One line per pixel lane per clock; coalesce that lane's same-line taps.
+// Description: Two distinct lines across eight taps per clock; coalesce both lanes.
 //              A drained miss performs a fresh victim read on port0 before insertion.
 // Clock domain: clk_gpu.
 module edrv32_gpu2_tile_cache_lookup #(
@@ -52,6 +52,63 @@ module edrv32_gpu2_tile_cache_lookup #(
     wire [1:0] unused_query_valid_w;
     wire [3:0] hit_bits_w [0:1];
     wire [3:0] valid_bits_w [0:1];
+    wire [7:0] line0_select_w;
+    wire [7:0] line1_select_w;
+    wire [7:0] line0_group_w;
+    wire [7:0] line1_group_w;
+    wire [7:0] second_pending_w;
+    wire [31:0] line0_address_w;
+    wire [31:0] line1_address_w;
+    assign line0_select_w[0] = request_mask_i[0];
+    assign line0_select_w[1] = request_mask_i[1] && !(|request_mask_i[0:0]);
+    assign line0_select_w[2] = request_mask_i[2] && !(|request_mask_i[1:0]);
+    assign line0_select_w[3] = request_mask_i[3] && !(|request_mask_i[2:0]);
+    assign line0_select_w[4] = request_mask_i[4] && !(|request_mask_i[3:0]);
+    assign line0_select_w[5] = request_mask_i[5] && !(|request_mask_i[4:0]);
+    assign line0_select_w[6] = request_mask_i[6] && !(|request_mask_i[5:0]);
+    assign line0_select_w[7] = request_mask_i[7] && !(|request_mask_i[6:0]);
+    assign line0_address_w = ({32{line0_select_w[0]}} & addresses_w[0]) |
+        ({32{line0_select_w[1]}} & addresses_w[1]) |
+        ({32{line0_select_w[2]}} & addresses_w[2]) |
+        ({32{line0_select_w[3]}} & addresses_w[3]) |
+        ({32{line0_select_w[4]}} & addresses_w[4]) |
+        ({32{line0_select_w[5]}} & addresses_w[5]) |
+        ({32{line0_select_w[6]}} & addresses_w[6]) |
+        ({32{line0_select_w[7]}} & addresses_w[7]);
+    assign line0_group_w[0] = request_mask_i[0] && addresses_w[0][31:6] == line0_address_w[31:6];
+    assign line0_group_w[1] = request_mask_i[1] && addresses_w[1][31:6] == line0_address_w[31:6];
+    assign line0_group_w[2] = request_mask_i[2] && addresses_w[2][31:6] == line0_address_w[31:6];
+    assign line0_group_w[3] = request_mask_i[3] && addresses_w[3][31:6] == line0_address_w[31:6];
+    assign line0_group_w[4] = request_mask_i[4] && addresses_w[4][31:6] == line0_address_w[31:6];
+    assign line0_group_w[5] = request_mask_i[5] && addresses_w[5][31:6] == line0_address_w[31:6];
+    assign line0_group_w[6] = request_mask_i[6] && addresses_w[6][31:6] == line0_address_w[31:6];
+    assign line0_group_w[7] = request_mask_i[7] && addresses_w[7][31:6] == line0_address_w[31:6];
+    assign second_pending_w = request_mask_i & ~line0_group_w;
+    assign line1_select_w[0] = second_pending_w[0];
+    assign line1_select_w[1] = second_pending_w[1] && !(|second_pending_w[0:0]);
+    assign line1_select_w[2] = second_pending_w[2] && !(|second_pending_w[1:0]);
+    assign line1_select_w[3] = second_pending_w[3] && !(|second_pending_w[2:0]);
+    assign line1_select_w[4] = second_pending_w[4] && !(|second_pending_w[3:0]);
+    assign line1_select_w[5] = second_pending_w[5] && !(|second_pending_w[4:0]);
+    assign line1_select_w[6] = second_pending_w[6] && !(|second_pending_w[5:0]);
+    assign line1_select_w[7] = second_pending_w[7] && !(|second_pending_w[6:0]);
+    assign line1_address_w = ({32{line1_select_w[0]}} & addresses_w[0]) |
+        ({32{line1_select_w[1]}} & addresses_w[1]) |
+        ({32{line1_select_w[2]}} & addresses_w[2]) |
+        ({32{line1_select_w[3]}} & addresses_w[3]) |
+        ({32{line1_select_w[4]}} & addresses_w[4]) |
+        ({32{line1_select_w[5]}} & addresses_w[5]) |
+        ({32{line1_select_w[6]}} & addresses_w[6]) |
+        ({32{line1_select_w[7]}} & addresses_w[7]);
+    assign line1_group_w[0] = second_pending_w[0] && addresses_w[0][31:6] == line1_address_w[31:6];
+    assign line1_group_w[1] = second_pending_w[1] && addresses_w[1][31:6] == line1_address_w[31:6];
+    assign line1_group_w[2] = second_pending_w[2] && addresses_w[2][31:6] == line1_address_w[31:6];
+    assign line1_group_w[3] = second_pending_w[3] && addresses_w[3][31:6] == line1_address_w[31:6];
+    assign line1_group_w[4] = second_pending_w[4] && addresses_w[4][31:6] == line1_address_w[31:6];
+    assign line1_group_w[5] = second_pending_w[5] && addresses_w[5][31:6] == line1_address_w[31:6];
+    assign line1_group_w[6] = second_pending_w[6] && addresses_w[6][31:6] == line1_address_w[31:6];
+    assign line1_group_w[7] = second_pending_w[7] && addresses_w[7][31:6] == line1_address_w[31:6];
+    assign request_granted_o = request_valid_i ? (line0_group_w | line1_group_w) : 8'b0;
     genvar tap;
     genvar port;
     genvar way;
@@ -61,8 +118,7 @@ module edrv32_gpu2_tile_cache_lookup #(
         end
         for (port = 0; port < 2; port = port+1) begin : g_port
             localparam BASE = port*4;
-            wire [3:0] pending_w;
-            wire [3:0] selected_w;
+            wire [7:0] pending_w;
             wire [31:0] address_w;
             wire [7:0] group_w;
             wire valid_w;
@@ -80,24 +136,14 @@ module edrv32_gpu2_tile_cache_lookup #(
             wire [3:0] layouts_w;
             wire unused_index_valid_w;
             integer stage;
-            assign pending_w = request_mask_i[BASE +: 4];
-            assign selected_w[0] = pending_w[0];
-            assign selected_w[1] = pending_w[1] && !pending_w[0];
-            assign selected_w[2] = pending_w[2] && !(|pending_w[1:0]);
-            assign selected_w[3] = pending_w[3] && !(|pending_w[2:0]);
-            assign address_w = ({32{selected_w[0]}} & addresses_w[BASE]) |
-                ({32{selected_w[1]}} & addresses_w[BASE+1]) |
-                ({32{selected_w[2]}} & addresses_w[BASE+2]) |
-                ({32{selected_w[3]}} & addresses_w[BASE+3]);
-            for (tap = 0; tap < 8; tap = tap+1) begin : g_group
-                localparam TAP = tap;
-                if (TAP >= BASE && TAP < BASE+4) begin : g_lane
-                    assign group_w[TAP] = request_mask_i[TAP] &&
-                        addresses_w[TAP][31:6] == address_w[31:6];
-                    assign request_granted_o[TAP] = request_valid_i && group_w[TAP];
-                end else begin : g_other
-                    assign group_w[TAP] = 1'b0;
-                end
+            if (port == 0) begin : g_first_line
+                assign pending_w = request_mask_i;
+                assign address_w = line0_address_w;
+                assign group_w = line0_group_w;
+            end else begin : g_second_line
+                assign pending_w = second_pending_w;
+                assign address_w = line1_address_w;
+                assign group_w = line1_group_w;
             end
             if (BASE == 0) begin : g_victim
                 assign victim_w = victim_valid_i;
