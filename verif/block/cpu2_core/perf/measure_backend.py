@@ -115,7 +115,7 @@ def write_violations(paths_by_kind, directory):
 
     header = ['module', 'start_class', 'endpoint_class', 'pin', 'LUT',
               'carry', 'MUX', 'INV', 'microarchitecture', 'start']
-    limits = {'register': 7, 'ram_output': 2, 'icache_output': 2}
+    limits = {'register': 7, 'exception_register': 7, 'ram_output': 2, 'icache_output': 2}
     rows, classes = [], {}
     for kind, paths in paths_by_kind.items():
         for path in paths:
