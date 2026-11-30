@@ -1,3 +1,19 @@
+# 卡 123 第 5 轮：去掉 gshare、TAGE 改 2 表、HPM 改 4 个后复测（2026-11-30）
+
+第 4 轮结果（833c5ebc7）：WNS -0.066 ns，163.2 MHz，LUT 8114，FF 6421，DRM 27.5。本轮被测 RTL 改为 `5ee257b96`（规格 v0.10）：
+- 去掉 gshare，少 2 个 `ip_ram_cpu2_base` 实例；
+- TAGE 4 表改 2 表，`ip_ram_cpu2_tage` 8→4 个、`ip_ram_cpu2_tage_train` 4→2 个；
+- HPM 8→4 个计数器。
+
+IP 种类不变（仍是 10 种），只是实例数变少。预计 DRM 少约 4 块。
+
+本轮做法与第 4 轮完全相同，只改以下几处：
+1. 分支 `win/20261130-123-cpu2-w1-rewrite-probe-r5`，worktree `G:/orca/p123e/EdRV32-Competition-2026`，工程 `G:\orca\p123e\EdRV32-FPGA\cpu2_core1`；IP 从第 4 轮工程 `G:\orca\p123d\EdRV32-FPGA\cpu2_core1\ipcore` 复制。
+2. result.md 的"与上一轮对比"列出第 4、5 轮，并给出一级模块（backend、csr、div、mul、frontend、tage、dcache、icache、cache_ctrl）的 LUT/FF/DRM 两轮对比。提交信息 `win: 123 r5 results`，只推送本轮分支。
+3. Flow-0048/Flow-0163 两行已知，不用 ask。
+
+---
+
 # 卡 123 第 4 轮：ALU 前递专用副本和 RAS 延迟写后复测（2026-11-30）
 
 第 3 轮结果（33201c391）：WNS -0.117 ns，161.9 MHz，LUT 8112。最差路径：ALU 前递环 `em_res_r → em_res_r`（布线占 83%），以及 `f1_pc_r → ras_r[*]`。被测 RTL 改为 `69594b1c3`（E 级 ALU 前递读 `em_fwd_r` 副本，带 keep/syn_preserve；RAS 存储的写入推迟一拍，读栈顶时旁路待写的值）。
