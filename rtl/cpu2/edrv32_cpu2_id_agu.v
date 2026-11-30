@@ -317,8 +317,22 @@ module edrv32_cpu2_id_agu #(
     );
     assign source_w[31:24] = zero_source24_q_w[7:0];
 
-    assign id_eligible_o = id_load_i && !id_store_i &&
-        ((id_rs1_i == 5'd0) || !rs1_pending_i);
+    // Load/store and zero-source eligibility use only registered ID fields;
+    // late retirement selects the same two cofactors without extending them.
+    wire eligible_without_pending_w = id_load_i && !id_store_i;
+    wire eligible_with_pending_w = eligible_without_pending_w && id_rs1_i == 5'd0;
+    wire [7:0] eligible_q_w;
+    wire unused_eligible_w = ^(eligible_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_eligible (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, eligible_without_pending_w}),
+        .data1_i({{7{1'b0}}, eligible_with_pending_w}),
+        .select_i(rs1_pending_i),
+        .data_o(eligible_q_w)
+    );
+    assign id_eligible_o = eligible_q_w[0:0];
+
     assign id_addr_o = source_w + id_imm_i;
     assign early_req_valid_o = id_valid_i && id_eligible_o;
     assign early_req_addr_o = id_addr_o;
