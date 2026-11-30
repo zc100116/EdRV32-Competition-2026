@@ -28,6 +28,10 @@ blocks.append('''module ip_rom_gpu2_tile_p18 (
  output [17:0] a_rd_data,
  input b_clk,b_rst,b_clk_en,b_wr_en, input [9:0] b_addr, input [17:0] b_wr_data,
  output [17:0] b_rd_data); endmodule''')
+blocks.append('''module ip_ram_gpu2_sdp72 (
+ input wr_clk,wr_rst,wr_en,input [8:0] wr_addr,input [71:0] wr_data,
+ input rd_clk,rd_rst,rd_clk_en,input [8:0] rd_addr,
+ output [71:0] rd_data); endmodule''')
 (output/'ip.v').write_text('\n'.join(blocks)+'\n')
 apms=['rtl/tech/edrv32_apm_gpu2_head.v','rtl/tech/edrv32_apm_gpu2_setup_head.v',
       'rtl/tech/edrv32_apm_gpu2_setup_shift16.v']
@@ -48,7 +52,9 @@ counts={name:int(count) for count,name in re.findall(r'^\s+(\d+)\s+((?:ip_|edrv3
                                                    text,re.M)}
 report='\n'.join(f'{name} {count}' for name,count in sorted(counts.items()))+'\n'
 report+=f'APM {sum(v for k,v in counts.items() if k.startswith("edrv32_apm_"))}\n'
-report+=f'DRM {counts.get("ip_ram_gpu2_tile_data",0)+counts.get("ip_rom_gpu2_tile_p18",0)}\n'
+drm=sum(counts.get(name,0) for name in
+        ('ip_ram_gpu2_tile_data','ip_rom_gpu2_tile_p18','ip_ram_gpu2_sdp72'))
+report+=f'DRM {drm}\n'
 report+=f'LUTRAM_INSTANCES {sum(v for k,v in counts.items() if k.startswith("ip_lutram_"))}\n'
 (output/'counts.txt').write_text(report)
 print(report,end='')

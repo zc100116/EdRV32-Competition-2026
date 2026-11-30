@@ -129,6 +129,7 @@ module edrv32_gpu2_tile #(
     wire orientation_back_w;
     wire orientation_degenerate_w;
     wire header_valid_w;
+    wire header_ready_w;
     wire [3:0] header_context_w;
     wire [17:0] header_dx1_w;
     wire [17:0] header_dy1_w;
@@ -145,6 +146,7 @@ module edrv32_gpu2_tile #(
     wire [3:0] request_attribute_w;
     wire request_last_w;
     wire source_valid_w;
+    wire source_last_w;
     wire [5:0] source_slot_w;
     wire [3:0] source_attribute_w;
     wire [95:0] source_values_w;
@@ -197,7 +199,7 @@ module edrv32_gpu2_tile #(
     wire [25:0] emit_fog_w;
     wire [15:0] emit_coverage_w;
     assign triangle_reference_w = reference_kind_w == 2'd0;
-    // G2-09 width-one point/line coverage remains blocked on the model tables.
+    // G2-09 width-one point/line integration follows triangle resource convergence.
     assign reference_ready_w = setup_reference_ready_w && vertex_reference_ready_w &&
         triangle_reference_w;
     assign attribute_mask_w = 16'h3c04 | (state_flags_w[10] ? 16'h4000 : 16'b0) |
@@ -328,6 +330,7 @@ module edrv32_gpu2_tile #(
         .orientation_back_i(orientation_back_w),
         .orientation_degenerate_i(orientation_degenerate_w),
         .header_valid_o(header_valid_w),
+        .header_ready_i(header_ready_w),
         .header_context_o(header_context_w),
         .header_dx1_o(header_dx1_w),
         .header_dy1_o(header_dy1_w),
@@ -344,6 +347,7 @@ module edrv32_gpu2_tile #(
         .request_attribute_i(request_attribute_w),
         .request_last_i(request_last_w),
         .source_valid_o(source_valid_w),
+        .source_last_o(source_last_w),
         .source_slot_o(source_slot_w),
         .source_attribute_o(source_attribute_w),
         .source_values_o(source_values_w),
@@ -368,6 +372,7 @@ module edrv32_gpu2_tile #(
         .reference_attributes_i(attribute_mask_w),
         .reference_context_o(reference_context_w),
         .header_valid_i(header_valid_w),
+        .header_ready_o(header_ready_w),
         .header_context_i(header_context_w),
         .header_dx1_i(header_dx1_w),
         .header_dy1_i(header_dy1_w),
@@ -391,6 +396,7 @@ module edrv32_gpu2_tile #(
         .request_attribute_o(request_attribute_w),
         .request_last_o(request_last_w),
         .source_valid_i(source_valid_w),
+        .source_last_i(source_last_w),
         .source_slot_i(source_slot_w),
         .source_attribute_i(source_attribute_w),
         .source_values_i(source_values_w),

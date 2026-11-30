@@ -4,6 +4,7 @@
 ../tech/edrv32_apm_gpu2_setup_shift16.v
 ../tech/edrv32_apm_gpu2_tile_s49xs33.v
 ../tech/edrv32_ram_gpu2_setup_lut92.v
+../tech/edrv32_ram_gpu2_sdp72.v
 ../tech/edrv32_rom_gpu2_tile_p18.v
 ../tech/edrv32_ram_gpu2_tile_16x32.v
 ../tech/edrv32_ram_gpu2_tile_32x32.v
@@ -24,6 +25,9 @@
 ../gpu2/edrv32_gpu2_tile_fixed_plane.v
 ../gpu2/edrv32_gpu2_tile_setup_seed.v
 ../gpu2/edrv32_gpu2_tile_setup_area.v
+../gpu2/edrv32_gpu2_tile_fixed_front.v
+../gpu2/edrv32_gpu2_tile_fixed_sources.v
+../gpu2/edrv32_gpu2_tile_fixed_headers.v
 ../gpu2/edrv32_gpu2_tile_banks.v
 ../gpu2/edrv32_gpu2_tile_list.v
 ../gpu2/edrv32_gpu2_tile_raster.v

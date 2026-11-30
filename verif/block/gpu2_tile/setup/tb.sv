@@ -7,6 +7,7 @@ module tb;
     reg [15:0] reference_attributes_i = '0;
     wire [3:0] reference_context_o;
     reg header_valid_i = '0;
+    wire header_ready_o;
     reg [3:0] header_context_i = '0;
     reg [17:0] header_dx1_i = '0;
     reg [17:0] header_dy1_i = '0;
@@ -30,6 +31,7 @@ module tb;
     wire [3:0] request_attribute_o;
     wire request_last_o;
     reg source_valid_i = '0;
+    reg source_last_i = '0;
     reg [5:0] source_slot_i = '0;
     reg [3:0] source_attribute_i = '0;
     reg [95:0] source_values_i = '0;
@@ -72,6 +74,7 @@ module tb;
         .reference_attributes_i(reference_attributes_i),
         .reference_context_o(reference_context_o),
         .header_valid_i(header_valid_i),
+        .header_ready_o(header_ready_o),
         .header_context_i(header_context_i),
         .header_dx1_i(header_dx1_i),
         .header_dy1_i(header_dy1_i),
@@ -95,6 +98,7 @@ module tb;
         .request_attribute_o(request_attribute_o),
         .request_last_o(request_last_o),
         .source_valid_i(source_valid_i),
+        .source_last_i(source_last_i),
         .source_slot_i(source_slot_i),
         .source_attribute_i(source_attribute_i),
         .source_values_i(source_values_i),
@@ -148,6 +152,11 @@ module tb;
     reg [5:0] queued_slot [0:3];
     reg [3:0] queued_attribute [0:3];
     reg [95:0] queued_values [0:3];
+    reg queued_last [0:3];
+    reg [3:0] header_queue [0:9];
+    integer hqhead=0;
+    integer hqtail=0;
+    integer hqcount=0;
     reg [31:0] random_state = 32'h138f42a7;
     reg [31:0] unused_field;
     integer qhead=0;
@@ -168,147 +177,12 @@ module tb;
     integer cycles=0;
     integer first_cycle=0;
     integer maximum_gap=0;
-    // Passive observations of real scoreboards, write calendars and issue decisions.
-    wire [39:0] diagnostic_dependency_wait;
-    wire [39:0] diagnostic_calendar_wait;
-    wire [39:0] diagnostic_ready_wait;
-    wire [39:0] diagnostic_raw_mul;
-    wire [39:0] diagnostic_mul_eligible;
-    wire [39:0] diagnostic_calendar_any;
-    wire [39:0] diagnostic_inverse_wait;
-    integer activity_cycles=0,active_slots=0,dependency_wait=0,calendar_wait=0,ready_wait=0;
-    integer calendar_any=0,packed_wait=0,inverse_wait=0;
-    integer active_contexts=0,released_slots=0,lifetime_sum=0,lifetime_max=0;
-    integer port_issues [0:12];
-    integer geometry_issues [0:2];
-    integer pool_hidden [0:3];
-    integer activated_cycle [0:39];
-    genvar diagnostic_slot;
-    generate
-        for(diagnostic_slot=0;diagnostic_slot<40;diagnostic_slot++) begin : g_diagnostic
-            wire [28:0] dependency_ready;
-            assign dependency_ready[0] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[0] && dut.u_setup_math.u_issue.record_port_ready_i[0];
-            assign dependency_ready[1] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[1] && (dut.u_setup_math.u_issue.swapped_i[(diagnostic_slot/4)] ?
-                    dut.u_setup_math.u_issue.record_port_ready_i[2] : dut.u_setup_math.u_issue.record_port_ready_i[1]);
-            assign dependency_ready[2] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[2] && (dut.u_setup_math.u_issue.swapped_i[(diagnostic_slot/4)] ?
-                    dut.u_setup_math.u_issue.record_port_ready_i[1] : dut.u_setup_math.u_issue.record_port_ready_i[2]);
-            assign dependency_ready[3] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[3] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[0] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[1] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[2];
-            assign dependency_ready[4] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[4] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[3] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[1];
-            assign dependency_ready[5] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[5] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[3] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[2];
-            assign dependency_ready[6] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[6] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[4];
-            assign dependency_ready[7] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[7] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[5];
-            assign dependency_ready[8] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[8] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[4];
-            assign dependency_ready[9] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[9] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[5];
-            assign dependency_ready[10] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[10] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[6] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[7];
-            assign dependency_ready[11] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[11] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[8] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[9];
-            assign dependency_ready[12] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[12] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[10];
-            assign dependency_ready[13] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[13] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[11];
-            assign dependency_ready[14] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[14] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[12] && dut.u_setup_math.u_issue.inverse_ready_i[(diagnostic_slot/4)];
-            assign dependency_ready[15] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[15] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[13] && dut.u_setup_math.u_issue.inverse_ready_i[(diagnostic_slot/4)];
-            assign dependency_ready[16] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[16] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[14];
-            assign dependency_ready[17] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[17] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[15];
-            assign dependency_ready[18] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[18] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[16];
-            assign dependency_ready[19] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[19] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[17];
-            assign dependency_ready[20] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[20] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[18];
-            assign dependency_ready[21] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[21] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[19];
-            assign dependency_ready[22] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[22] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[20] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[21];
-            assign dependency_ready[23] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[23] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[22];
-            assign dependency_ready[24] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[24] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[23] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[3];
-            assign dependency_ready[25] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[25] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[24];
-            assign dependency_ready[26] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[26] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[25] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[16] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[17];
-            assign dependency_ready[27] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[27] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[25] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[16] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[17];
-            assign dependency_ready[28] = dut.u_setup_math.u_issue.g_slot[diagnostic_slot].active_r && dut.u_setup_math.u_issue.record_ready_i[(diagnostic_slot/4)] &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[28] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[25] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[16] && dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[17];
-            assign diagnostic_dependency_wait[diagnostic_slot] =
-                dut.active_w[diagnostic_slot] && !(|dependency_ready);
-            assign diagnostic_calendar_any[diagnostic_slot] =
-                |(dependency_ready & ~dut.u_setup_math.u_issue.g_slot[diagnostic_slot].ready_w);
-            assign diagnostic_inverse_wait[diagnostic_slot] = dut.active_w[diagnostic_slot] &&
-                !dut.u_setup_math.u_issue.inverse_ready_i[diagnostic_slot/4] &&
-                ((dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[12] &&
-                  !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[14]) ||
-                 (dut.u_setup_math.u_issue.g_slot[diagnostic_slot].done_r[13] &&
-                  !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].issued_r[15]));
-            assign diagnostic_calendar_wait[diagnostic_slot] = (|dependency_ready) &&
-                !(|dut.u_setup_math.u_issue.g_slot[diagnostic_slot].ready_w);
-            assign diagnostic_ready_wait[diagnostic_slot] =
-                (|dut.u_setup_math.u_issue.g_slot[diagnostic_slot].ready_w) &&
-                !dut.u_setup_math.u_issue.g_slot[diagnostic_slot].selected_w;
-            assign diagnostic_raw_mul[diagnostic_slot] =
-                |dut.u_setup_math.u_issue.g_slot[diagnostic_slot].mul_w;
-            assign diagnostic_mul_eligible[diagnostic_slot] =
-                dut.u_setup_math.u_issue.mul_eligible_w[diagnostic_slot];
-        end
-    endgenerate
     reg [81:0] expected_offset_product;
     always @(posedge clk_i) if(rst_n_i) begin
         cycles++;
-        if(dut.u_setup_math.row_valid_i)
-            activated_cycle[dut.u_setup_math.row_slot_i]=cycles;
-        if(retired>=128 && retired<384) begin
-            activity_cycles++;
-            active_slots+=$countones(dut.active_w);
-            active_contexts+=int'(dut.count_r);
-            dependency_wait+=$countones(diagnostic_dependency_wait);
-            calendar_wait+=$countones(diagnostic_calendar_wait);
-            calendar_any+=$countones(diagnostic_calendar_any);
-            packed_wait+=$countones(dut.packed_w);
-            inverse_wait+=$countones(diagnostic_inverse_wait);
-            ready_wait+=$countones(diagnostic_ready_wait);
-            for(integer port=0;port<13;port++)
-                port_issues[port]+=int'(dut.u_setup_math.u_issue.selected_valid_w[port]);
-            geometry_issues[0]+=int'(dut.geometry_area_valid_w);
-            geometry_issues[1]+=int'(dut.geometry_mul_valid_w);
-            geometry_issues[2]+=int'(dut.geometry_add_valid_w);
-            for(integer pool=0;pool<4;pool++) begin
-                if(!dut.u_setup_math.u_issue.selected_valid_w[pool+3]) begin
-                    for(integer slot=pool;slot<40;slot+=4)
-                        pool_hidden[pool]+=int'(diagnostic_raw_mul[slot] &&
-                                               !diagnostic_mul_eligible[slot]);
-                end
-            end
-            if(dut.finish_valid_r) begin
-                released_slots++;
-                lifetime_sum+=cycles-activated_cycle[dut.finish_slot_r];
-                if(cycles-activated_cycle[dut.finish_slot_r]>lifetime_max)
-                    lifetime_max=cycles-activated_cycle[dut.finish_slot_r];
-            end
-        end
-
         if(cycles>500000) $fatal(1,"setup timeout admitted=%0d retired=%0d",admitted,retired);
     end
     initial begin
-        for(integer port=0;port<13;port++) port_issues[port]=0;
-        for(integer pool=0;pool<4;pool++) pool_hidden[pool]=0;
-        for(integer family=0;family<3;family++) geometry_issues[family]=0;
         fd=$fopen("build/grt/setup/vectors.txt","r");
         if(fd==0) $fatal(1,"missing coefficient fixture");
         fields=$fscanf(fd,"%d",count);
@@ -358,6 +232,7 @@ module tb;
             reference_valid_i=0;
             header_valid_i=0;
             source_valid_i=0;
+            source_last_i=0;
             head_retire_i=0;
             plane_read_valid_i=0;
             if(plane_read_valid_o) begin
@@ -410,6 +285,7 @@ module tb;
                 source_slot_i=queued_slot[qhead];
                 source_attribute_i=queued_attribute[qhead];
                 source_values_i=queued_values[qhead];
+                source_last_i=queued_last[qhead];
                 qhead=(qhead+1)%4;
                 qcount--;
             end
@@ -426,35 +302,35 @@ module tb;
                 queued_slot[qtail]=request_slot_o;
                 queued_attribute[qtail]=request_attribute_o;
                 queued_values[qtail]=values[triangle*16+attribute];
+                queued_last[qtail]=request_last_o;
                 qtail=(qtail+1)%4;
                 qcount++;
+            end
+            if(hqcount>0 && header_ready_o) begin
+                ctx=int'(header_queue[hqhead]);
+                triangle=jobs[ctx];
+                header_valid_i=1;
+                header_context_i=4'(ctx);
+                if(triangle<count) begin
+                    header_dx1_i=factors[triangle][0]; header_dy1_i=factors[triangle][1];
+                    header_dx2_i=factors[triangle][2]; header_dy2_i=factors[triangle][3];
+                    header_offset_x_i=factors[triangle][4]; header_offset_y_i=factors[triangle][5];
+                    header_tile_x_i=relative[triangle][0]; header_tile_y_i=relative[triangle][1];
+                end else begin
+                    header_dx1_i=18'd8; header_dy1_i=18'd8;
+                    header_dx2_i=18'd16; header_dy2_i=18'd16;
+                    header_offset_x_i=0; header_offset_y_i=0;
+                    header_tile_x_i=0; header_tile_y_i=0;
+                end
+                hqhead=(hqhead+1)%10; hqcount--;
             end
             if(admitted<count+3 && reference_ready_o) begin
                 reference_valid_i=1;
                 ctx=int'(reference_context_o);
                 jobs[ctx]=admitted;
                 requested[ctx]=0;
-                header_valid_i=1;
-                header_context_i=4'(ctx);
-                if(admitted<count) begin
-                    header_dx1_i=factors[admitted][0];
-                    header_dy1_i=factors[admitted][1];
-                    header_dx2_i=factors[admitted][2];
-                    header_dy2_i=factors[admitted][3];
-                    header_offset_x_i=factors[admitted][4];
-                    header_offset_y_i=factors[admitted][5];
-                    header_tile_x_i=relative[admitted][0];
-                    header_tile_y_i=relative[admitted][1];
-                end else begin
-                    header_dx1_i=18'd8;
-                    header_dy1_i=18'd8;
-                    header_dx2_i=18'd16;
-                    header_dy2_i=18'd16;
-                    header_offset_x_i=0;
-                    header_offset_y_i=0;
-                    header_tile_x_i=0;
-                    header_tile_y_i=0;
-                end
+                header_queue[hqtail]=4'(ctx);
+                hqtail=(hqtail+1)%10; hqcount++;
                 admitted++;
             end
         end
@@ -487,22 +363,17 @@ module tb;
         $display("setup_no_DDR steady=%0d cycles/256 triangles max_gap=%0d p95=%0d p99=%0d excess_over_30=%0d gap_gt_30=%0d",
                  finish_cycle[383]-finish_cycle[127],maximum_gap,gaps[243],gaps[253],
                  excess_cycles,excessive_gaps);
-        $display("activity clocks=%0d active_slots=%0d contexts=%0d dependency_wait=%0d calendar_wait=%0d ready_wait=%0d released=%0d lifetime_sum=%0d lifetime_max=%0d",
-                 activity_cycles,active_slots,active_contexts,dependency_wait,calendar_wait,
-                 ready_wait,released_slots,lifetime_sum,lifetime_max);
-        $write("issue_ports");
-        for(integer port=0;port<13;port++) $write(" %0d",port_issues[port]);
-        $write(" geometry");
-        for(integer family=0;family<3;family++) $write(" %0d",geometry_issues[family]);
-        $write(" mul_priority_hidden_slotclocks");
-        for(integer pool=0;pool<4;pool++) $write(" %0d",pool_hidden[pool]);
-        $write("\n");
-        $display("waiting calendar_any=%0d packed=%0d inverse=%0d",
-                 calendar_any,packed_wait,inverse_wait);
+        if(finish_cycle[383]-finish_cycle[127] > 256*(ATTRIBUTES==16?32:30))
+            $fatal(1,"B1 service rate exceeds %0d clocks",ATTRIBUTES==16?32:30);
         reference_attributes_i=16'h0004;
         reference_valid_i=1;
+        header_valid_i=0;
+        ctx=int'(reference_context_o);
+        @(negedge clk_i);
+        reference_valid_i=0;
+        while(!header_ready_o) @(negedge clk_i);
         header_valid_i=1;
-        header_context_i=reference_context_o;
+        header_context_i=4'(ctx);
         header_dx1_i=factors[0][0];header_dy1_i=factors[0][1];
         header_dx2_i=factors[0][2];header_dy2_i=factors[0][3];
         header_offset_x_i=factors[0][4];header_offset_y_i=factors[0][5];
@@ -512,9 +383,9 @@ module tb;
         reference_valid_i=0;header_valid_i=0;
         while(!request_valid_o) @(negedge clk_i);
         source_slot_i=request_slot_o;source_attribute_i=request_attribute_o;
-        source_values_i=values[2];source_valid_i=1;
+        source_values_i=values[2];source_valid_i=1;source_last_i=1;
         @(negedge clk_i);
-        source_valid_i=0;
+        source_valid_i=0;source_last_i=0;
         while(!head_ready_o) @(negedge clk_i);
         offset_context_i=head_context_o;
         offset_a_i={1'b0,expected[2][95:48]};

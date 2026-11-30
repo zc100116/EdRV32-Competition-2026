@@ -9,13 +9,24 @@ module tb;
     reg row_valid_i = 1'b0;
     wire row_ready_o;
     reg [7:0] row_tag_i;
+    wire row_last_i;
+    assign row_last_i = row_tag_i[3:0] == 4'd15;
     reg [95:0] row_values_i;
+    wire geometry_valid_i;
+    wire [3:0] geometry_context_i;
+    wire inverse_valid_i;
+    wire [3:0] inverse_context_i;
+    assign geometry_valid_i = row_valid_i && row_ready_o;
+    assign geometry_context_i = row_tag_i[7:4];
+    assign inverse_valid_i = geometry_valid_i;
+    assign inverse_context_i = geometry_context_i;
     reg [17:0] dx1_i, dy1_i, dx2_i, dy2_i;
     reg [17:0] offset_x_i, offset_y_i;
     reg [31:0] inverse_i;
     reg [9:0] inverse_exponent_i;
     wire plane_valid_o;
     wire [7:0] plane_tag_o;
+    wire plane_last_o;
     wire [47:0] plane_start_o, plane_gx_o, plane_gy_o;
     wire [9:0] plane_exponent_o;
     wire busy_o;
@@ -60,6 +71,8 @@ module tb;
                             {plane_exponent_o,plane_gy_o,plane_gx_o,plane_start_o},
                             expected[retired_r],cycle_r-issue_cycle[retired_r]);
                     if (plane_tag_o !== tags[retired_r]) $fatal(1,"tag index=%0d",retired_r);
+                    if (plane_last_o !== (tags[retired_r][3:0] == 4'd15))
+                        $fatal(1,"last index=%0d",retired_r);
                     if (cycle_r-issue_cycle[retired_r] != 65)
                         $fatal(1,"plane latency index=%0d age=%0d",retired_r,
                             cycle_r-issue_cycle[retired_r]);

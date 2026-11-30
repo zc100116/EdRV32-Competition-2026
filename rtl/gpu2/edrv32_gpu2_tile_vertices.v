@@ -24,6 +24,7 @@ module edrv32_gpu2_tile_vertices (
     input wire orientation_back_i,
     input wire orientation_degenerate_i,
     output wire header_valid_o,
+    input wire header_ready_i,
     output wire [3:0] header_context_o,
     output wire [17:0] header_dx1_o,
     output wire [17:0] header_dy1_o,
@@ -40,6 +41,7 @@ module edrv32_gpu2_tile_vertices (
     input wire [3:0] request_attribute_i,
     input wire request_last_i,
     output wire source_valid_o,
+    output wire source_last_o,
     output wire [5:0] source_slot_o,
     output wire [3:0] source_attribute_o,
     output wire [95:0] source_values_o,
@@ -228,7 +230,7 @@ module edrv32_gpu2_tile_vertices (
                     else state_r <= S_TAG_READ;
                 S_POS: if (position_return_r && position_return_vertex_r == 2'd2)
                     state_r <= S_HEADER;
-                S_HEADER: state_r <= S_IDLE;
+                S_HEADER: if (header_ready_i) state_r <= S_IDLE;
                 S_STOP: if (!outstanding_r) state_r <= S_IDLE;
                 default: begin end
             endcase
@@ -299,6 +301,7 @@ module edrv32_gpu2_tile_vertices (
     assign header_dy1_o = position_y_w[1] - position_y_w[0];
     assign header_dy2_o = position_y_w[2] - position_y_w[0];
     assign header_valid_o = state_r == S_HEADER && !gpu_stop_i;
+    assign source_last_o = source_last_w;
     assign header_context_o = context_r;
     assign header_clockwise_o = clockwise_i;
     genvar way;

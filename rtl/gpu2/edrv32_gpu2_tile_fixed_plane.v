@@ -8,7 +8,12 @@ module edrv32_gpu2_tile_fixed_plane (
     input wire row_valid_i,
     output wire row_ready_o,
     input wire [7:0] row_tag_i,
+    input wire row_last_i,
     input wire [95:0] row_values_i,
+    input wire geometry_valid_i,
+    input wire [3:0] geometry_context_i,
+    input wire inverse_valid_i,
+    input wire [3:0] inverse_context_i,
     input wire [17:0] dx1_i,
     input wire [17:0] dy1_i,
     input wire [17:0] dx2_i,
@@ -19,6 +24,7 @@ module edrv32_gpu2_tile_fixed_plane (
     input wire [9:0] inverse_exponent_i,
     output wire plane_valid_o,
     output wire [7:0] plane_tag_o,
+    output wire plane_last_o,
     output wire [47:0] plane_start_o,
     output wire [47:0] plane_gx_o,
     output wire [47:0] plane_gy_o,
@@ -36,6 +42,7 @@ module edrv32_gpu2_tile_fixed_plane (
     endfunction
     reg [6:0] clock_r;
     reg [64:0] valid_r;
+    reg [63:0] contexts_r;
     wire accept_w;
     wire phase_w;
     assign phase_w = clock_r[0];
@@ -47,6 +54,10 @@ module edrv32_gpu2_tile_fixed_plane (
         if (!rst_n_i) begin clock_r <= 7'b0; valid_r <= 65'b0; end
         else if (gpu_stop_i) begin clock_r <= 7'b0; valid_r <= 65'b0; end
         else begin clock_r <= clock_r + 7'd1; valid_r <= {valid_r[63:0],accept_w}; end
+    end
+    // Context metadata reaches the three independently read geometry fields.
+    always @(posedge clk_i) begin
+        if (!phase_w) contexts_r <= {contexts_r[59:0],row_tag_i[7:4]};
     end
     wire [31:0] p0_fp_w;
     wire [7:0] p0_fp_exponent_w;
@@ -102,14 +113,8 @@ module edrv32_gpu2_tile_fixed_plane (
     reg [48:0] d2_r;
     reg [9:0] difference_exponent_r;
     wire [71:0] geometry_w;
-    wire [6:0] geometry_write_clock_w;
-    wire [6:0] geometry_read_clock_w;
     wire [41:0] inverse_w;
-    wire [6:0] inverse_write_clock_w;
-    wire [6:0] inverse_read_clock_w;
     wire [35:0] offset_w;
-    wire [6:0] offset_write_clock_w;
-    wire [6:0] offset_read_clock_w;
     wire [17:0] m0_b_w;
     wire [81:0] m0_product_w;
     wire [9:0] m0_exponent_w;
@@ -169,7 +174,7 @@ module edrv32_gpu2_tile_fixed_plane (
     reg [9:0] final01_r;
     reg [0:0] final_any01_r;
     reg [9:0] final_common_r;
-    wire [7:0] tag_w;
+    wire [8:0] tag_w;
     wire [6:0] tag_write_clock_w;
     wire [6:0] tag_read_clock_w;
     wire unused_w;
@@ -319,37 +324,31 @@ module edrv32_gpu2_tile_fixed_plane (
         if (valid_r[8]) begin d1_r <= first_difference_r; d2_r <= a0_sum_w[48:0];
             difference_exponent_r <= a0_exponent_w; end
     end
-    assign geometry_write_clock_w = clock_r - 7'd0;
-    assign geometry_read_clock_w = clock_r - 7'd9;
     edrv32_gpu2_tile_fixed_rf #(.WIDTH(72),
                 .ROWS(16)) u_geometry (
         .clk_i(clk_i),
-                .write_i(accept_w && !gpu_stop_i),
-                .write_row_i(geometry_write_clock_w[6:1]),
+                .write_i(geometry_valid_i && !gpu_stop_i),
+                .write_row_i({2'b0,geometry_context_i}),
                 .data_i({dy2_i,dx2_i,dy1_i,dx1_i}),
-                .read_row_i(geometry_read_clock_w[6:1]),
+                .read_row_i({2'b0,contexts_r[16 +:4]}),
                 .data_o(geometry_w)
     );
-    assign inverse_write_clock_w = clock_r - 7'd0;
-    assign inverse_read_clock_w = clock_r - 7'd21;
     edrv32_gpu2_tile_fixed_rf #(.WIDTH(42),
                 .ROWS(16)) u_inverse (
         .clk_i(clk_i),
-                .write_i(accept_w && !gpu_stop_i),
-                .write_row_i(inverse_write_clock_w[6:1]),
+                .write_i(inverse_valid_i && !gpu_stop_i),
+                .write_row_i({2'b0,inverse_context_i}),
                 .data_i({inverse_exponent_i,inverse_i}),
-                .read_row_i(inverse_read_clock_w[6:1]),
+                .read_row_i({2'b0,contexts_r[40 +:4]}),
                 .data_o(inverse_w)
     );
-    assign offset_write_clock_w = clock_r - 7'd0;
-    assign offset_read_clock_w = clock_r - 7'd31;
     edrv32_gpu2_tile_fixed_rf #(.WIDTH(36),
                 .ROWS(16)) u_offset (
         .clk_i(clk_i),
-                .write_i(accept_w && !gpu_stop_i),
-                .write_row_i(offset_write_clock_w[6:1]),
+                .write_i(geometry_valid_i && !gpu_stop_i),
+                .write_row_i({2'b0,geometry_context_i}),
                 .data_i({offset_y_i,offset_x_i}),
-                .read_row_i(offset_read_clock_w[6:1]),
+                .read_row_i({2'b0,contexts_r[60 +:4]}),
                 .data_o(offset_w)
     );
     assign m0_b_w = phase_w ? geometry_w[17:0] : geometry_w[71:54];
@@ -556,16 +555,17 @@ module edrv32_gpu2_tile_fixed_plane (
     end
     assign tag_write_clock_w = clock_r - 7'd0;
     assign tag_read_clock_w = clock_r - 7'd64;
-    edrv32_gpu2_tile_fixed_rf #(.WIDTH(8),
+    edrv32_gpu2_tile_fixed_rf #(.WIDTH(9),
                 .ROWS(64)) u_tag (
         .clk_i(clk_i),
                 .write_i(accept_w && !gpu_stop_i),
                 .write_row_i(tag_write_clock_w[6:1]),
-                .data_i(row_tag_i),
+                .data_i({row_last_i,row_tag_i}),
                 .read_row_i(tag_read_clock_w[6:1]),
                 .data_o(tag_w)
     );
-    assign plane_tag_o = tag_w;
+    assign plane_tag_o = tag_w[7:0];
+    assign plane_last_o = tag_w[8];
     assign plane_start_o = p0_mantissa_w;
     assign plane_gx_o = p1_mantissa_w;
     assign plane_gy_o = p2_mantissa_w;
@@ -574,11 +574,9 @@ module edrv32_gpu2_tile_fixed_plane (
             a0_sum_w[81:49],a0_passthrough_w,a1_passthrough_w,n0_key_w,n1_key_w,n2_key_w,
             m0_q31_w,m1_q31_w,m2_q31_w,m3_q31_w,input0_write_clock_w[0],input0_read_clock_w[0],
             input1_write_clock_w[0],input1_read_clock_w[0],input2_write_clock_w[0],
-            input2_read_clock_w[0],v0_write_clock_w[0],v0_read_clock_w[0],
-            geometry_write_clock_w[0],geometry_read_clock_w[0],inverse_write_clock_w[0],
-            inverse_read_clock_w[0],offset_write_clock_w[0],offset_read_clock_w[0],
-            gx_write_clock_w[0],gx_read_clock_w[0],gy_write_clock_w[0],gy_read_clock_w[0],
-            s_write_clock_w[0],s_read_clock_w[0],gx_key_write_clock_w[0],
-            gx_key_read_clock_w[0],gy_key_write_clock_w[0],gy_key_read_clock_w[0],
-            s_key_write_clock_w[0],s_key_read_clock_w[0],tag_write_clock_w[0],tag_read_clock_w[0]};
+            input2_read_clock_w[0],v0_write_clock_w[0],v0_read_clock_w[0],gx_write_clock_w[0],
+            gx_read_clock_w[0],gy_write_clock_w[0],gy_read_clock_w[0],s_write_clock_w[0],
+            s_read_clock_w[0],gx_key_write_clock_w[0],gx_key_read_clock_w[0],
+            gy_key_write_clock_w[0],gy_key_read_clock_w[0],s_key_write_clock_w[0],
+            s_key_read_clock_w[0],tag_write_clock_w[0],tag_read_clock_w[0]};
 endmodule

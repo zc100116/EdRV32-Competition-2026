@@ -19,6 +19,7 @@ module tb;
     reg orientation_back_i = '0;
     reg orientation_degenerate_i = '0;
     wire header_valid_o;
+    reg header_ready_i = 1'b1;
     wire [3:0] header_context_o;
     wire [17:0] header_dx1_o;
     wire [17:0] header_dy1_o;
@@ -35,6 +36,7 @@ module tb;
     reg [3:0] request_attribute_i = '0;
     reg request_last_i = '0;
     wire source_valid_o;
+    wire unused_source_last_o;
     wire [5:0] source_slot_o;
     wire [3:0] source_attribute_o;
     wire [95:0] source_values_o;
@@ -72,6 +74,7 @@ module tb;
         .orientation_back_i(orientation_back_i),
         .orientation_degenerate_i(orientation_degenerate_i),
         .header_valid_o(header_valid_o),
+        .header_ready_i(header_ready_i),
         .header_context_o(header_context_o),
         .header_dx1_o(header_dx1_o),
         .header_dy1_o(header_dy1_o),
@@ -88,6 +91,7 @@ module tb;
         .request_attribute_i(request_attribute_i),
         .request_last_i(request_last_i),
         .source_valid_o(source_valid_o),
+        .source_last_o(unused_source_last_o),
         .source_slot_o(source_slot_o),
         .source_attribute_o(source_attribute_o),
         .source_values_o(source_values_o),
