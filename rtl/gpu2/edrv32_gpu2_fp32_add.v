@@ -92,10 +92,8 @@ module edrv32_gpu2_fp32_add (
     end
     reg [27:0] s2_sum_r;
     reg [6:0] s2_lz_r;
-    reg [1:0] s2_far_count_r;
-    reg s2_near_r;
-    (* keep = "true" *) wire [6:0] s2_count_w;
-    assign s2_count_w = s2_near_r ? s2_lz_r : {5'b0, s2_far_count_r};
+    (* keep = "true", syn_preserve = 1 *) reg [3:0] s2_far_count_r;
+    (* keep = "true", syn_preserve = 1 *) reg [2:0] s2_near_r;
     reg [7:0] s2_exp_r;
     reg s2_sign_r;
     reg s2_opposite_r;
@@ -148,17 +146,15 @@ module edrv32_gpu2_fp32_add (
     endgenerate
     assign aligned_w = {plain_aligned_w[26:1], (|jam_terms_w)};
     wire [27:0] sum_w;
-    wire [26:0] near_aligned_w;
     (* keep = "true" *) wire [27:0] near_sum_w;
     wire [6:0] sum_lz_w;
     assign sum_w = {1'b0, s1_big_r}
         + ({1'b0, aligned_w} ^ {28{s1_opposite_r}}) + {27'b0, s1_opposite_r};
     // Cancellation beyond one bit is possible only for exponent gaps zero/one.
-    // Its parallel sum therefore needs one alignment mux, independent of the
-    // full barrel. Far sums have a leading one in one of their top three bits.
-    assign near_aligned_w = s1_small_r;
-    assign near_sum_w = {1'b0, s1_big_r}
-        + ({1'b0, near_aligned_w} ^ {28{s1_opposite_r}}) + {27'b0, s1_opposite_r};
+    // Only opposite-sign near operands need the cancellation count. A same-
+    // sign subnormal sum needs at most one left shift because its exponent is 1.
+    assign near_sum_w[27] = 1'b0;
+    assign near_sum_w[26:0] = s1_big_r - s1_small_r;
     wire [29:0] near_padded_w;
     (* keep = "true" *) wire [4:0] near_group_hit_w;
     (* keep = "true" *) wire [24:0] near_group_count_w;
@@ -207,8 +203,9 @@ module edrv32_gpu2_fp32_add (
     always @(posedge clk_i) begin
         s2_sum_r <= sum_w;
         s2_lz_r <= sum_lz_w;
-        s2_far_count_r <= {!sum_w[27] && !sum_w[26], !sum_w[27] && sum_w[26]};
-        s2_near_r <= s1_near_r;
+        s2_far_count_r <= {2{s1_opposite_r && !sum_w[27] && !sum_w[26],
+            !sum_w[27] && (!s1_opposite_r || sum_w[26])}};
+        s2_near_r <= {3{s1_near_r && s1_opposite_r}};
         s2_exp_r <= s1_exp_r;
         s2_sign_r <= s1_sign_r;
         s2_opposite_r <= s1_opposite_r;
@@ -216,6 +213,9 @@ module edrv32_gpu2_fp32_add (
         s2_special_data_r <= s1_special_data_r;
     end
     (* keep = "true" *) wire [4:0] s3_shift_w;
+    (* keep = "true" *) wire [4:0] s3_near_shift_w;
+    (* keep = "true" *) wire [27:0] s3_near_normalized_w;
+    (* keep = "true" *) wire [27:0] s3_far_normalized_w;
     wire [27:0] s3_shifted_w;
     (* keep = "true" *) wire [55:0] s3_low_candidates_w;
     (* keep = "true" *) wire [27:0] s3_low_selected_w;
@@ -235,8 +235,9 @@ module edrv32_gpu2_fp32_add (
     wire [8:0] normalized_exp_w;
     wire [7:0] s3_rounded_exp_w;
     assign normalized_exp_w = {1'b0, s2_exp_r} + 9'd1 - {4'b0, s3_shift_w};
-    assign s3_cap_w = {1'b0, s2_count_w} > s2_exp_r;
-    assign s3_shift_w = s3_cap_w ? s2_exp_r[4:0] : s2_count_w[4:0];
+    assign s3_cap_w = {1'b0, s2_lz_r} > s2_exp_r;
+    assign s3_near_shift_w = s3_cap_w ? s2_exp_r[4:0] : s2_lz_r[4:0];
+    assign s3_shift_w = s2_near_r[2] ? s3_near_shift_w : {3'b0, s2_far_count_r[1:0]};
     assign s3_low_selected_w = s3_cap_w
         ? s3_low_candidates_w[55:28] : s3_low_candidates_w[27:0];
     genvar low_mode;
@@ -246,7 +247,7 @@ module edrv32_gpu2_fp32_add (
         for (low_mode = 0; low_mode < 2; low_mode = low_mode+1) begin : g_normal_low
             localparam MODE = low_mode;
             wire [1:0] amount_w;
-            assign amount_w = MODE == 0 ? s2_count_w[1:0] : s2_exp_r[1:0];
+            assign amount_w = MODE == 0 ? s2_lz_r[1:0] : s2_exp_r[1:0];
             for (normal_bit = 0; normal_bit < 28; normal_bit = normal_bit+1) begin : g_bit
                 wire [3:0] choices_w;
                 reg selected_w;
@@ -286,7 +287,7 @@ module edrv32_gpu2_fp32_add (
             end
             always @(*) begin
                 selected_w = choices_w[0];
-                case (s3_shift_w[3:2])
+                case (s3_near_shift_w[3:2])
                     2'd0: selected_w = choices_w[0];
                     2'd1: selected_w = choices_w[1];
                     2'd2: selected_w = choices_w[2];
@@ -296,11 +297,27 @@ module edrv32_gpu2_fp32_add (
             end
             assign s3_pair_w[normal_bit] = selected_w;
             if (normal_bit < 16) begin : g_zero
-                assign s3_normalized_w[normal_bit] = !s3_shift_w[4] && s3_pair_w[normal_bit];
+                assign s3_near_normalized_w[normal_bit] = !s3_near_shift_w[4]
+                    && s3_pair_w[normal_bit];
             end else begin : g_select
-                assign s3_normalized_w[normal_bit] = s3_shift_w[4]
+                assign s3_near_normalized_w[normal_bit] = s3_near_shift_w[4]
                     ? s3_pair_w[normal_bit-16] : s3_pair_w[normal_bit];
             end
+        end
+    endgenerate
+    genvar normal_region;
+    generate
+        for (normal_region = 0; normal_region < 2; normal_region = normal_region+1)
+            begin : g_normal_region
+            wire [27:0] unused_far_w;
+            // Far opposite-sign operands have exponent >=3 and need <=2 shifts;
+            // same-sign operands need 0/1. Neither path needs the exponent cap.
+            assign unused_far_w = s2_sum_r << s2_far_count_r[normal_region*2 +: 2];
+            assign s3_far_normalized_w[normal_region*14 +: 14]
+                = unused_far_w[normal_region*14 +: 14];
+            assign s3_normalized_w[normal_region*14 +: 14] = s2_near_r[normal_region]
+                ? s3_near_normalized_w[normal_region*14 +: 14]
+                : s3_far_normalized_w[normal_region*14 +: 14];
         end
     endgenerate
     // E3 completes normalization and exponent classification; E4 only rounds/packs.

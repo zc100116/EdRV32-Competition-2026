@@ -14,6 +14,20 @@ out = ROOT / 'build/gpu2_fp32'
 out.mkdir(parents=True, exist_ok=True)
 rng = random.Random(20261128)
 count = 100000 if '--full' in sys.argv else 2048
+add_boundaries = [
+    [0x00000001, 0x00000002, 0, 0],
+    [0x007fffff, 0x00000001, 0, 0],
+    [0x007fffff, 0x007fffff, 0, 0],
+    [0x00800000, 0x80000001, 0, 0],
+    [0x00800001, 0x80800000, 0, 0],
+    [0x01000000, 0x80000001, 0, 0],
+    [0x01800000, 0x80000001, 0, 0],
+    [0x3f800000, 0xbe800000, 0, 0],
+    [0x3fffffff, 0x3fffffff, 0, 0],
+    [0x80000000, 0x80000000, 0x80000000, 0x80000000],
+    [0x80000001, 0x807fffff, 0, 0],
+    [0x00000001, 0x80000001, 0x80000000, 0x80000000],
+]
 
 def flat(words):
     return ''.join(f'{w:08x}' for w in reversed(words))
@@ -28,6 +42,11 @@ with (out / 'vec.txt').open('w') as stream:
         if idx == 2:
             a = [0x3f800001, 0x3f800000, 0, 0x7fc00000]
             b = [0x3f7ffffe, 0xbf800000, 0, 0x7f800000]
+        # Unit products expose exact adder inputs: gradual underflow, deep
+        # cancellation, opposite exponent gaps one/two, and signed-zero sums.
+        if 4 <= idx < 4 + len(add_boundaries):
+            a = add_boundaries[idx - 4]
+            b = [0x3f800000] * 4
         result = [f.fma(a[i], b[i], c[i]) if op == 1 else f.mul(a[i], b[i])
                   for i in range(4)]
         dot = f.dot(a, b, 3 if op == 2 else 4)
