@@ -1178,6 +1178,11 @@ module edrv32_cpu2_alu #(
             reg [T-1:0] mem_tag_r;
             reg [2:0] mem_class_r;
             reg [3:0] mem_result_select_r;
+            // Card122 E: the shared MEM type bit has PDS fanout 233 before
+            // EX forwarding and the barrel shifter. Two same-edge local copies
+            // qualify just the two halves of this existing forwarding bus.
+            (* keep = "true", syn_preserve = 1, syn_keep = 1 *)
+                reg [1:0] mem_forward_memory_r;
             wire mem_memory_r = mem_result_select_r[2];
             reg mem_load_r;
             reg mem_early_r;
@@ -1216,6 +1221,7 @@ module edrv32_cpu2_alu #(
                     mem_result_select_r <= ex_memory_w ? 4'b0100 :
                         ex_class_w == 7 && !ex_exception_w ? 4'b0010 :
                         ex_late_w && !ex_branch_w ? 4'b0001 : 4'b1000;
+                    mem_forward_memory_r <= {2{ex_memory_w}};
                     mem_load_r <= ex_load_w;
                     mem_early_r <= ex_early_w;
                     mem_late_r <= (ISSUE_WIDTH == 2) && ex_late_w;
@@ -1550,9 +1556,17 @@ module edrv32_cpu2_alu #(
                 (mem_class_r == 0 || branch_w ||
                 (mem_memory_r && mem_load_r && mem_early_r &&
                 early_resp_valid_i && early_resp_hit_i));
-            assign exmem_data_w[0] = mem_memory_r ?
-                {{(B-32){mem_class_r == 6}}, early_resp_data_i} :
-                {{(B-32){1'b0}}, mem_result_r};
+            wire [B-1:0] forward_memory_data_w =
+                {{(B-32){mem_class_r == 6}}, early_resp_data_i};
+            wire [B-1:0] forward_result_data_w = {{(B-32){1'b0}}, mem_result_r};
+            genvar forward_half;
+            for (forward_half = 0; forward_half < 2; forward_half = forward_half+1) begin :
+                g_forward_memory
+                assign exmem_data_w[0][B/2*forward_half +: B/2] =
+                    mem_forward_memory_r[forward_half] ?
+                    forward_memory_data_w[B/2*forward_half +: B/2] :
+                    forward_result_data_w[B/2*forward_half +: B/2];
+            end
             assign mem0_valid_o = mem_valid_r;
             assign mem0_tag_o = mem_tag_r;
             assign mem0_class_o = mem_class_r;
