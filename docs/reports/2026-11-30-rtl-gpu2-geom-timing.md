@@ -84,3 +84,21 @@ front-ready网表全部异步RAM地址位443个由FF直接驱动、260个常量�
 冻结网表重跑timing.py地址来源统计：443个FF/260个常量/0个非FF；与0/0、7/2级数结论一致。该工具只输出测量，无新增运行门禁。
 35020ca65仅给时序工具增加异步RAM地址FF/常量/非FF计数，不改综合和延迟。冻结RTL独立math19308LUT/10966等效FF、31009端点1/0、最差8/2（ROM地址）；独立draw33533LUT/19378FF/14APM/22DRM，60334端点1/0、最差8/2（DP far控制）；完整G仍0/0，不把父子表或独立映射混为整包。
 最终叶单元：fp32_add803LUT/305FD+6SRL=311FF、991端点0/0、最差7；scale195LUT/109FF、359端点0/0、最差5；prepare747LUT/400FD+39SRL=439FF、1403端点0/0、最差7。资源/级数日志resources-r2-order-units.log，完整G的最终JSON与全部测试日志已归档build/grg/remote/r2-current。
+
+## 卡118第三轮：只整改实测路径
+用户最新规则6f765ae65及后续更正：150MHz设计/165MHz约束（6.061ns），资源优先，Yosys级数/扇出只作参考；不采用固定3%/10%自动取舍，性能换资源由协调者综合判断。
+R2 PDS原文9817955b9：u_geom27687LUT/23926FF/14APM/27DRM，143.0MHz；探针整体28135/25163不是G本体预算口径，不能据此称G超163FF。
+卡121 df3a5d55d补充：N0_0=探针顶层!rst_n，N2=clear_bbox的!rst_n||stop，同函数复位映射时合并；N145为探针读应答CE，不能全算G控制。ADS一热交点state[11..14]同CE被抽SRL2；syn_srlstyle=registers有正式支持，syn_preserve未保证防等价合并。
+63a808bd9移除TB对R2前20bit内部shift布局的断言，最终数值/边沿scoreboard保留；7aa77311f把指数LZ扣除移到E2，原E1/E2边沿、APM与结果不变。
+a4fb82da7在selected/raw descriptor原捕获沿预译码phase分类，增加13结构FF；8c670bffa把87×7历史压为22×7，加11份2bit局部phase，结构净省433FF。
+9695652a3在交点原状态沿捕获四个32bit区域选择44FF与2个动态opcode FF，禁止相关状态/选择的SRL抽取；没有新增事务或算术拍。原八个16bit区域方案已减半，未按旧16负载门限保留过量复制。
+front/vertex/write纯扇出缓冲全部撤下，原样留build/grg/*-r3-fanout-only.v；这些模块生产RTL保持R2，未为了代理超限继续拆拍。fc25e2d9f新增fanout.py，报告含CE/reset与Pango RAM地址权重的XC7负载参考，不作门禁或PDS预测。
+最终逐位回归：FP32 10157/2048/2850/59508，SFU768请求/4411预约、首512密集II4、56/79/102/91边沿，生产datapath416/交点128/投影48/bbox512均过。
+最终包级124命令/11帧/8612写beat/3679AR逐字节通过；core7492/256、完整D1 8999/256、半裁剪48647/32，与R2一致；所有30个生产/探针文件style0、G与probe lint0警告。
+R3独立intersect678LUT/449FF、1721端点0/0、最差3；post3113/1995、6954端点0/0、7/1；scalar2257LUT/1061FD+107SRL=1168FF/2APM、3569端点0/0、最差5；SFU6573/3176FD+740SRL=3916FF/4APM/1DRM、11235端点0/0、7/2。
+原始日志*-r3-final.log/resources-r3-units.log，完整资源/时序/扇出参考归档build/grg/remote/r3-final；实际165MHz频率与区域副本保留情况待卡118第三轮。
+最终9695652a3整包34815LUT/19075FD+1472SRL=20547等效FF/14APM/27DRM/1448代理LR；相对R2 34680/20952为+135LUT/−405FF。65270端点1/0、最差8/2，余1为DP pair23 far-count，该组未列入本次PDS失败整改范围，按新规则不继续切拍。
+独立math19096LUT/9060FD+1471SRL=10531FF/12APM/1DRM，30978端点0/0、最差7/2。完整G异步读地址443个FF、260常量、0非FF，与R2一致。
+fanout.py参考66829个net、1091个>16、最大700（reset），含代理合并的clip地址副本，不能当PDS实际扇出；完整TSV保留所有负载，第三轮核对具体保留状态和失败路径即可。
+冻结源码及所有最终回归/资源小JSON、完整G mapped JSON已归档build/grg/remote/r3-final；165MHz实际slack及G本体资源待协调者卡118第三轮，未宣称物理通过。
+面积候选更新在build/grg/area-candidates-r2.md，逐项给LUT/FF/DRM/APM绝对值、R2子模块与器件容量比例，以及D1/core/目标负载代价；未按已撤回的固定比例自动采用方案。
