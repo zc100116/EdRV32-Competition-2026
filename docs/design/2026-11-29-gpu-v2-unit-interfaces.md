@@ -22,7 +22,7 @@
 | 包 | 内容（原计划项） | 资源分配初值（架构 3.10 v2 默认，LUT/FF/APM/DRM） |
 |---|---|---|
 | G 几何 | 几何命令执行（STATE 几何包、PROGRAM、CONSTANTS、FRAME_BEGIN 取目标描述符、CLEAR 追加、DRAW_* 取数/索引 cache/图元装配）、顶点引擎 4 lane/14 context、SFU、裁剪/投影/剔除、bin（尾块缓冲、列表块与顶点记录写出）；R01/R02/R03/R05 | geometry 8500/6200/8/3 + bin_cache 1800/1600/0/8 + 读写 DMA 份额 |
-| T tile 侧 | tile 列表遍历、顶点记录/像素状态包读取、setup（4 池/10 在途/80 bank）、光栅（双 lane、三角形、width1 点线和 smooth 覆盖）、透视/LOD、纹理（cache、寻址、过滤）；R04/R06/R07/R08 | setup 4300/5400/32/2 + raster 3300/4300/0/0 + perspective 5500/6000/12/1 + texture 7500/6200/76/1 + texture_ram 600/450/0/16 |
+| T tile 侧 | tile 列表遍历、顶点记录/像素状态包读取、setup（固定流水，两拍一属性，10 在途；2026-11-30 用户选 B①）、光栅（双 lane、三角形、width1 点线和 smooth 覆盖）、透视/LOD、纹理（cache、寻址、过滤）；R04/R06/R07/R08 | setup 13000/8000/30/7（B① 估算上界，PDS 实测后重定；原 4300/5400/32/2 未计全连接开关）+ raster 3300/4300/0/0 + perspective 5500/6000/12/1 + texture 7500/6200/76/1 + texture_ram 600/450/0/16 |
 | P 命令/像素 | APB 寄存器、命令列表 DMA/译码、双槽与像素侧队列、tile 调度、env/COMBINE/雾/coverage alpha/全部像素运算、tile 缓冲 load/store/clear、AXI 仲裁与错误/ABORT、IRQ；R09/R10/R11 | command 650/700 + regs 1000/1000 + pixel 4400/4600/27/0 + target 500/650/0/5 + read/write DMA 2800/2100 + unpack 500/900 |
 
 顶层 `edrv32_gpu2_top` 由 P 包 worker 连线（它拥有 AXI 和 APB 端口）。
@@ -127,7 +127,7 @@ P 按 FRAME_END 的 tile 范围、行优先顺序发出；tile 内容在 P 的 t
 |---|---|---|
 | G2-05 尾块缓冲 bank/端口、顶点 cache 组织 | G | 规格初值：8 个 32 位字 bank×480 行；2026-11-30 协调者批准 G 改为 4 个 64 位 bank×480 行（4 个 512×72 SDP），腾出的 DRM 用作输出 cache 和 bin metadata，G 合计 27 DRM；顶点 cache 组织由 G 定，报告真实命中率 |
 | G2-06 排程控制布局、常量隔离 | G | 规格初值 14×8 控制位；CONSTANTS 等在途顶点全部完成后再写 |
-| G2-08 setup 字段/地址/捕获时序 | T | 10 在途×4 活动属性×2 bank、每 bank 深 16，读 1+捕获 1 拍；报告 RTL 实测平均/尾部气泡和首包 |
+| G2-08 setup 结构与时序 | T | 2026-11-30 用户决定 B①（build/grt/setup-restructure.md）：公共前端加属性平面固定流水，每属性 2 拍，中间值放固定地址 RF（7 DRM），没有运算口与 bank 之间的任意交叉开关；10 在途；11 属性每三角形 30 拍，16 属性 32 拍；数值和舍入点与模型逐位一致；报告 RTL 实测 512 引用的服务率、首包延迟和资源 |
 | G2-10 纹理 cache | T | 64 KiB、4 bank、64 B line、4 路 FIFO 替换、同 line 在途 miss 合并 |
 | 像素侧队列深度（G2-08） | P | 4 项 |
 | setup 的 64 项 RCP 种子表 | T | T 内复制一份（与 SFU 同源常量），不跨包共享 SFU 读口（避免 G/T 端口耦合；面积为一张 64 项小表） |
