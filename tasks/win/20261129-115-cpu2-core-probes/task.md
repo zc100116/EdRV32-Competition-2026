@@ -1,3 +1,17 @@
+# 卡 115 第 2 轮：CPU 整核时序收敛冻结后实测（2026-11-30）
+
+本轮与第 1 轮（下文）相同，只有以下几点不同：
+
+1. **代码**：被测 CPU RTL 最后一次提交 `0856e2902`；冻结报告 `docs/reports/2026-11-29-timing-cpu2-core-closure.md`（93e1966ca）。在共享检出 `G:\orca\EdRV32-Competition-2026` 里 `git fetch origin`，用 `git log -1 --format=%H origin/zc100116/gpu-dev -- tasks/win/20261129-115-cpu2-core-probes` 找到本轮提交，执行 `git worktree add -B win/20261129-115-cpu2-core-probes-r2 G:/orca/p115/EdRV32-Competition-2026 <本轮提交>`，记录 HEAD。共享检出里只允许 fetch/show/log/worktree add。
+2. **工程目录**：新建 `G:\orca\p115\EdRV32-FPGA\cpu2_core1` 和 `...\cpu2_core2`；导入脚本按 `../../EdRV32-Competition-2026` 找仓库，正好指向上面的 worktree。驱动脚本里的 `edrv32_ip_dir` 设为 `<工程>/ipcore`。第 1 轮的工程目录不动，也不删任何东西（本机策略不允许递归删除）。
+3. **IP**：清单由 `fpga/scripts/flow_probe_cpu2_core.tcl` 决定。W1 有 12 种：公共 10 种加上 `ip_ram_cpu2_cache_data64` 和 `ip_ram_cpu2_icache_data108`；W2 也是 12 种：公共 10 种加上 `ip_ram_cpu2_icache_data54` 和 `ip_ram_cpu2_cache_word_bank`。各 IP 的选项以本轮提交里的 `fpga/ip/<名>.md` 为准。第 1 轮工程 ipcore 里已有的 `.idf` 可以复制过来，逐项对照说明核对；`ip_ram_cpu2_icache_data108`、`ip_ram_cpu2_icache_data54` 是新 IP，按说明和 PDS IP 库定义写 `.idf`（做法同 GPU 卡 116/118）。生成后逐个核对模块名、端口、位宽、深度、读延迟，不一致就停下来用 ask 报告。
+4. **并行**：W1 和 W2 两个工程可以同时后台跑（用户允许 Windows 同时跑最多 3 个 PDS 工程）。
+5. **监控**：每个工程每 1～2 分钟看一次日志，打印一行进度（工程、阶段、布线轮次、未布通数、已用时间、WNS）。布局后日志出现 `Worst slack is ... after placement` 时，用 ask 把这一行发给协调者。WNS 低于 -3 ns 或者日志超过 30 分钟没有新行，也用 ask 报告，附上进程两次相隔 2 分钟的 CPU 秒数和内存。worker 不自行停止。
+6. **派卡前的资源估算**（CLAUDE.md 10.3；Yosys，含子层，LUT 含 LUTRAM，W1/W2）：core 15218/23589 LUT、7522/9709 FF、DRM 实例 25/39（估计物理约 30.5/33.5 块）、APM 4/4。一级模块：alu 791/3489，branch 147/540，completion 743/1857，csr 1769/1813，dcache 4239/5544，div 767/758，frontend 3567/4752，icache 819/910，issue 890/1868，lsu 770/806，mul 106/111，rf 85/543（详表见 `build/tc1/frozen-results/w{1,2}/first-level.csv`）。result.md 里逐项和 PDS 的 resource_hier 对比。
+7. **result.md**：增加“与第 1 轮对比”一节（W1/W2 的 WNS、频率、LUT、FF、DRM、APM、CLM 并列）。只推送 `win/20261129-115-cpu2-core-probes-r2`。收尾时执行 `git worktree remove G:/orca/p115/EdRV32-Competition-2026`；共享检出不切分支，工程目录保留。
+
+---
+
 # 卡 115：CPU v2 整核时序探针（W1/W2 NONE，Windows worker 命令行后台运行）
 
 ## 1. 目标
