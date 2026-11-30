@@ -74,6 +74,7 @@ module edrv32_cpu2_csr #(
     wire write_intent_w;
     wire write_w;
     wire [31:0] operand_w;
+    wire [1:0] csr_op_w;
     wire hpm_addr_w;
     wire [2:0] hpm_idx_w;
     integer i;
@@ -138,6 +139,7 @@ module edrv32_cpu2_csr #(
     assign csr_illegal_o = !exists_w ||
         (write_intent_w && (addr_w[11:10] == 2'b11 || addr_w == 12'h344));
 
+    assign csr_op_w = csr_instr_i[13:12];
     assign operand_w = csr_instr_i[14] ? {27'b0, csr_instr_i[19:15]} : csr_src_i;
     always @(*) begin
         case (csr_instr_i[13:12])
@@ -147,6 +149,27 @@ module edrv32_cpu2_csr #(
         endcase
     end
     assign write_w = csr_commit_i && write_intent_w;
+
+    // Each register applies CSRRS/CSRRC to its own value, so the read multiplexer is not
+    // on the write path (PDS card 123 round 2 critical path).
+    function [31:0] next_value;
+        input [31:0] old_i;
+        input [1:0] op_i;
+        input [31:0] operand_i;
+        begin
+            case (op_i)
+                2'b10: next_value = old_i | operand_i;
+                2'b11: next_value = old_i & ~operand_i;
+                default: next_value = operand_i;
+            endcase
+        end
+    endfunction
+    wire [31:0] mstatus_next_w;
+    wire [31:0] mtvec_next_w;
+    wire [31:0] mepc_next_w;
+    assign mstatus_next_w = next_value(mstatus_w, csr_op_w, operand_w);
+    assign mtvec_next_w = next_value(mtvec_r, csr_op_w, operand_w);
+    assign mepc_next_w = next_value(mepc_r, csr_op_w, operand_w);
 
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
@@ -163,16 +186,17 @@ module edrv32_cpu2_csr #(
             if (write_w) begin
                 case (addr_w)
                     12'h300: begin
-                        mie_enable_r <= write_data_w[3];
-                        mpie_r <= write_data_w[7];
+                        mie_enable_r <= mstatus_next_w[3];
+                        mpie_r <= mstatus_next_w[7];
                     end
-                    12'h304: mie_r <= write_data_w & 32'h888;
-                    12'h305: mtvec_r <= {write_data_w[31:2], 1'b0, write_data_w[1:0] == 2'b01};
-                    12'h320: inhibit_r <= write_data_w & INHIBIT_MASK;
-                    12'h340: mscratch_r <= write_data_w;
-                    12'h341: mepc_r <= {write_data_w[31:2], 2'b0};
-                    12'h342: mcause_r <= write_data_w;
-                    12'h343: mtval_r <= write_data_w;
+                    12'h304: mie_r <= next_value(mie_r, csr_op_w, operand_w) & 32'h888;
+                    12'h305: mtvec_r <= {mtvec_next_w[31:2], 1'b0, mtvec_next_w[1:0] == 2'b01};
+                    12'h320: inhibit_r <= next_value(inhibit_r, csr_op_w, operand_w) &
+                        INHIBIT_MASK;
+                    12'h340: mscratch_r <= next_value(mscratch_r, csr_op_w, operand_w);
+                    12'h341: mepc_r <= {mepc_next_w[31:2], 2'b0};
+                    12'h342: mcause_r <= next_value(mcause_r, csr_op_w, operand_w);
+                    12'h343: mtval_r <= next_value(mtval_r, csr_op_w, operand_w);
                     default: begin end
                 endcase
             end
@@ -194,9 +218,9 @@ module edrv32_cpu2_csr #(
         if (!rst_n_i)
             cycle_r <= 64'b0;
         else if (write_w && addr_w == 12'hb00)
-            cycle_r <= {cycle_r[63:32], write_data_w};
+            cycle_r <= {cycle_r[63:32], next_value(cycle_r[31:0], csr_op_w, operand_w)};
         else if (write_w && addr_w == 12'hb80)
-            cycle_r <= {write_data_w, cycle_r[31:0]};
+            cycle_r <= {next_value(cycle_r[63:32], csr_op_w, operand_w), cycle_r[31:0]};
         else if (!inhibit_r[0])
             cycle_r <= cycle_r + 64'd1;
     end
@@ -204,9 +228,9 @@ module edrv32_cpu2_csr #(
         if (!rst_n_i)
             instret_r <= 64'b0;
         else if (write_w && addr_w == 12'hb02)
-            instret_r <= {instret_r[63:32], write_data_w};
+            instret_r <= {instret_r[63:32], next_value(instret_r[31:0], csr_op_w, operand_w)};
         else if (write_w && addr_w == 12'hb82)
-            instret_r <= {write_data_w, instret_r[31:0]};
+            instret_r <= {next_value(instret_r[63:32], csr_op_w, operand_w), instret_r[31:0]};
         else if (!inhibit_r[2])
             instret_r <= instret_r + {62'b0, retire_count_i};
     end
@@ -225,6 +249,15 @@ module edrv32_cpu2_csr #(
     generate
         for (h = 0; h < H; h = h + 1) begin : g_hpm
             reg [1:0] increment_w;
+            wire [31:0] sel_next_w;
+            wire [31:0] lo_next_w;
+            wire [31:0] hi_next_w;
+            assign sel_next_w = next_value({27'b0, event_select_r[h]}, csr_op_w, operand_w);
+            assign lo_next_w = next_value(hpm_count_r[h][31:0], csr_op_w, operand_w);
+            assign hi_next_w = next_value(hpm_count_r[h][63:32], csr_op_w, operand_w);
+            /* verilator lint_off UNUSEDSIGNAL */
+            wire unused_w = ^sel_next_w[31:5];
+            /* verilator lint_on UNUSEDSIGNAL */
             always @(*) begin
                 increment_w = 2'b0;
                 if (event_select_r[h] == 5'd4)
@@ -238,11 +271,11 @@ module edrv32_cpu2_csr #(
                     hpm_count_r[h] <= 64'b0;
                 end else begin
                     if (write_w && addr_w == 12'h323 + h)
-                        event_select_r[h] <= write_data_w[4:0];
+                        event_select_r[h] <= sel_next_w[4:0];
                     if (write_w && addr_w == 12'hb03 + h)
-                        hpm_count_r[h] <= {hpm_count_r[h][63:32], write_data_w};
+                        hpm_count_r[h] <= {hpm_count_r[h][63:32], lo_next_w};
                     else if (write_w && addr_w == 12'hb83 + h)
-                        hpm_count_r[h] <= {write_data_w, hpm_count_r[h][31:0]};
+                        hpm_count_r[h] <= {hi_next_w, hpm_count_r[h][31:0]};
                     else if (!inhibit_r[h+3])
                         hpm_count_r[h] <= hpm_count_r[h] + {62'b0, increment_w};
                 end
@@ -272,6 +305,7 @@ module edrv32_cpu2_csr #(
     assign trace_csr_data_o = trace_value_w;
 
     /* verilator lint_off UNUSEDSIGNAL */
-    wire unused_w = ^{csr_instr_i[11:0], trap_pc_i[1:0], event_r[3]};
+    wire unused_w = ^{csr_instr_i[11:0], trap_pc_i[1:0], event_r[3], mstatus_next_w[31:8],
+        mstatus_next_w[6:4], mstatus_next_w[2:0], mepc_next_w[1:0]};
     /* verilator lint_on UNUSEDSIGNAL */
 endmodule
