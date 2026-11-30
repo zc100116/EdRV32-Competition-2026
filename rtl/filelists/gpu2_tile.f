@@ -16,6 +16,12 @@
 ../gpu2/edrv32_gpu2_tile_normalize48.v
 ../gpu2/edrv32_gpu2_tile_multiply.v
 ../gpu2/edrv32_gpu2_tile_pack48.v
+../gpu2/edrv32_gpu2_tile_fixed_rf.v
+../gpu2/edrv32_gpu2_tile_fixed_multiply.v
+../gpu2/edrv32_gpu2_tile_fixed_add.v
+../gpu2/edrv32_gpu2_tile_fixed_normalize48.v
+../gpu2/edrv32_gpu2_tile_fixed_pack48.v
+../gpu2/edrv32_gpu2_tile_fixed_plane.v
 ../gpu2/edrv32_gpu2_tile_setup_seed.v
 ../gpu2/edrv32_gpu2_tile_setup_area.v
 ../gpu2/edrv32_gpu2_tile_banks.v

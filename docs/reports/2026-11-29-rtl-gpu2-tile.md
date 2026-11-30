@@ -1,7 +1,7 @@
 # GPU v2 tile RTL（开发中，尚未完成包级验收）
 
-依据gpu-v2-spec v0.34、包接口4.2–4.7；Verilator 5.051 devel、Yosys 0.67+94。
-目标PG2L200H-6；三角形T顶层首组包测通过，仍需扩大包覆盖/性能/资源收敛，不表示G-RT完成。
+依据gpu-v2-spec v0.36、包接口4.2–4.7；Verilator 5.051 devel、Yosys 0.67+94。
+目标PG2L200H-6，设计150MHz/PDS约束165MHz；B①替换开发中，G-RT未完成；下列旧setup实测保留作对照。
 提交：`1c065785e` 光栅；`b269989d2` 解码/过滤/mip；`aa88848cd` 初版P18。
 `da33008ec` N48/80bank；`25e0880a9` 乘积；`a4d836275` 缩位；`162152edf` BF对齐；`0771fce14` 舍入；`827aaddf0` v0.30。
 `db625cfb7` 整数量化；`6334e23a3` 列表；`98b01b9a1` P18倒数；`3307f62b0` U/V。
@@ -26,8 +26,8 @@
 | quantize / depth / offset | T/e→PRIMARY/雾；偏移包mode3/A112/B24→深度；O+1/2流式23×64位 | 3/6拍II1；偏移复用第4乘法池 |
 | texture_address / cache | P18→4tap地址；16批次、4bank×4way、FIFO替换、同线合并 | 寻址6拍；cache正常命中2pixel/拍 |
 | decode/filter/mip / sampler | 8格式/5base；16计划、16地址批、64输出token、双lane过滤/mip混合 | 双线性2、三线性1 pixel/拍 |
-G2-08 A已批准：80bank一级读7360 FF，算术首级承担捕获，末级寄存吸收入RAM写沿。
-原读+捕获14720 FF；FF硬额待7360加完整核/控制实测后重定，LUT按3680 LUTRAM加逻辑核对。
+G2-08已改B①：固定流水、10在途；setup硬额13000LUT/8000FF/30APM/7DRM，公共前端与顶层替换尚在开发。
+B①独立fixed_plane：8192行全部逐位PASS，另124行stop丢弃后重发，4次stop，65拍/II2；风格/lint零告警。
 RTL无DDR/无外部停顿512引用，中间256次：11/16属性9463/13735拍=4.058/2.796M/s@150；首系数335/490拍，仍未达5M；`setup-dense512.log`。
 退休间隔平均36.965/53.652拍，P95=64/114、P99=85/116、max=89/120；超过30拍的正气泡平均10.094/30.305拍（155/107个间隔），未作周期模型。
 | 数据通路/前端测试 | 结果（均逐位模型比对） |
@@ -64,7 +64,7 @@ RTL无DDR/无外部停顿512引用，中间256次：11/16属性9463/13735拍=4.0
 命令`synth -top <单元> -flatten -lut 6; stat; ltp -noff`；vertices另加`-noshare`；APM/ROM包装`read_verilog -lib`。
 APM/DRM为包装实例数，真实PDS待测；泛用ltp含进位链/黑盒路径，不能据此宣称≤7普通LUT通过。
 v0.30重定位增480 LUT/217 FF、4拍/ltp22不变；`v28_accumulator.py`证明helper在signed61使LOD -1280→2303。
-资源尚非完整分配额验收：setup4300/5400/32/2已按A待重定；raster3300/4300/0/0（含插值代理5561 LUT超额）、
+fixed_plane代理9154逻辑LUT+448估算LR/5427FF/24APM/0DRM，含进位15级/phase扇出654；均仅参考，时序以165MHz PDS为准；
 perspective5500/6000/12/1、texture7500/6200/76/1、texture_ram600/450/0/16仍为硬额。
 仍需吞吐/资源收敛；整T原生APM88/DRM19/分布RAM206；完整setup代理ABC超时900秒，未获LUT值；点线尚未接T，smooth尚未实现。
 完整T（含helper、停止后热cache）：tag miss203/1756124=0.01156%；PERF14 miss42/612顶点引用，hit93.1373%；每tile接收同拍清顶点valid。
