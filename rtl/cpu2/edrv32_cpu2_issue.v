@@ -4826,28 +4826,19 @@ module edrv32_cpu2_issue #(
     );
     assign older_pair_ready_w = older_pair_ready_q_w[0:0];
 
-    wire [7:0] pair_admission_fail_w = {1'b0,!(ISSUE_WIDTH == 2),!(ib_head1_valid_i),!(
-        allocate_credit_i >= 2),!(types_pair_w),!(older_pair_ready_w),!(sources_ready_w[1]),!(
-        units_ready_w[1])} + {1'b0,{7{1'b1}}};
-    wire unused_pair_admission_w = ^pair_admission_fail_w[6:0];
-    assign pair_w = !pair_admission_fail_w[7];
+    // Card122 C: keep admission as parallel Boolean conditions before IB pop.
+    assign pair_w = ISSUE_WIDTH == 2 && ib_head1_valid_i && allocate_credit_i >= 2 &&
+        types_pair_w && older_pair_ready_w && sources_ready_w[1] && units_ready_w[1];
 
     assign swap_w = pair_w && !head1_pipe1_w;
     wire common_fire_w;
-    wire [7:0] common_admission_fail_w = {1'b0,!(ib_head0_valid_i),!(allocate_credit_i != 0),!(
-        serial_ready_w),!(units_ready_w[0]),!(!pipeline_stall_i),!(!cancel_valid_i),!(
-        !redirect_valid_i)} + {1'b0,{7{1'b1}}};
-    wire unused_common_admission_w = ^common_admission_fail_w[6:0];
-    assign common_fire_w = !common_admission_fail_w[7];
+    assign common_fire_w = ib_head0_valid_i && allocate_credit_i != 0 &&
+        serial_ready_w && units_ready_w[0] && !pipeline_stall_i &&
+        !cancel_valid_i && !redirect_valid_i;
 
-    wire [2:0] old_admission_fail_w = {1'b0,!(common_fire_w),!(sources_ready_w[0])} + {1'b0,
-        {2{1'b1}}};
-    wire unused_old_admission_w = ^old_admission_fail_w[1:0];
-    assign fire_w = !old_admission_fail_w[2];
+    assign fire_w = common_fire_w && sources_ready_w[0];
 
-    wire [2:0] young_admission_fail_w = {1'b0,!(common_fire_w),!(pair_w)} + {1'b0,{2{1'b1}}};
-    wire unused_young_admission_w = ^young_admission_fail_w[1:0];
-    assign pair_fire_w = !young_admission_fail_w[2];
+    assign pair_fire_w = common_fire_w && pair_w;
 
     assign id0_valid_o = fire_w;
     assign id0_slot_o = swap_w;
