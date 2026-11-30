@@ -1,3 +1,15 @@
+# 卡 118 第 3 轮：165 MHz 约束，G RTL 9695652a3（2026-11-30）
+
+GPU 设计频率已改为 150 MHz（spec v0.36），所有 gpu2 探针约束改为 6.061 ns（165 MHz）。本轮除以下几点外，与第 2 轮（下文）相同：
+
+1. **代码**：被测 RTL `9695652a3`（G 冻结版，只改了第 2 轮实测失败的路径，SFU 历史压缩），约束 `fpga/constraints/edrv32_fpga_probe_gpu2_geom_top.fdc` 已是 `-period {6.061}`。在共享检出 fetch 后，用 `git log -1 --format=%H origin/zc100116/gpu-dev -- tasks/win/20261130-118-gpu2-geom-probe` 找到本轮提交，执行 `git worktree add -B win/20261130-118-gpu2-geom-probe-r3 G:/orca/p118/EdRV32-Competition-2026 <本轮提交>`，记录 HEAD。
+2. **工程**：沿用 `G:\orca\p118\EdRV32-FPGA\gpu2_geom`，ipcore 不重新生成。IP 种类与第 2 轮相同，6 种都已生成；先核对本轮提交中 `fpga/ip/` 的说明与第 2 轮一致，有变化就停下来问。综合前删除上一轮的 compile/synthesize/device_map/place_route 等输出目录，ipcore 和驱动脚本保留；然后从头跑完整流程。
+3. **新增核对**：区域副本有没有被保留下来。在 resource_hier 或网表里，按 `intersect` 的状态/选择副本、`post` 的预译码寄存器这两处，列出各副本寄存器在综合后是否还在（实例名和数量）。
+4. **result.md**：增加“与第 2 轮对比”一节，第 2 轮是 4.545 ns 约束，本轮是 6.061 ns，两个约束都写明。其余同第 2 轮：布局后 WNS 用 ask 报告，日志 30 分钟没有新行也用 ask 报告。
+5. **推送**：只推送新分支 `win/20261130-118-gpu2-geom-probe-r3`；收尾时执行 `git worktree remove G:/orca/p118/EdRV32-Competition-2026`。
+
+---
+
 # 卡 118 第 2 轮：G 包时序收敛后重测（2026-11-30）
 
 本轮流程、环境、步骤 3～7 与第 1 轮（下文）相同，第 1、8 步由下面第 1、5 点取代，只改以下几点：
