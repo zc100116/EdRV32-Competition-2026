@@ -61,6 +61,26 @@ module edrv32_ram_cpu2_fast (
             assign bank_write_copies_w[3*write_bank +: 3] = {second_w,first_w[0]};
         end
     endgenerate
+    // The existing low address drives separate write and update-read regions.
+    wire [9:0] write_low_addr_w;
+    wire [9:0] training_low_addr_w;
+    genvar address_bit;
+    generate
+        for (address_bit = 0; address_bit < 10; address_bit = address_bit+1) begin : g_address_roles
+            wire [7:0] roles_w;
+            wire unused_roles_w = ^roles_w[7:2];
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_roles (
+                .clk_i(clk_i),
+                .rst_n_i(1'b1),
+                .data0_i({6'd0,{2{wr_addr_i[address_bit]}}}),
+                .data1_i({6'd0,{2{wr_addr_i[address_bit]}}}),
+                .select_i(1'b0),
+                .data_o(roles_w)
+            );
+            assign write_low_addr_w[address_bit] = roles_w[0];
+            assign training_low_addr_w[address_bit] = roles_w[1];
+        end
+    endgenerate
     wire [5:0] copy_data_w;
     genvar copy;
     genvar bank;
@@ -71,7 +91,7 @@ module edrv32_ram_cpu2_fast (
             if (copy < 2) begin : g_query
                 assign addr_w = rd_addr_i[12*copy +: 12];
             end else begin : g_training
-                assign addr_w = {addr_high_regions_w[3:2],wr_addr_i[9:0]};
+                assign addr_w = {addr_high_regions_w[3:2],training_low_addr_w};
             end
             for (bank = 0; bank < 4; bank = bank + 1) begin : g_bank
                 ip_lutram_cpu2_fast u_ip (
@@ -79,7 +99,7 @@ module edrv32_ram_cpu2_fast (
                     .rd_clk(clk_i),
                     .rst(1'b0),
                     .wr_en(bank_write_copies_w[3*bank+copy]),
-                    .wr_addr(wr_addr_i[9:0]),
+                    .wr_addr(write_low_addr_w),
                     .wr_data(wr_data_i),
                     .rd_addr(addr_w[9:0]),
                     .rd_data(data_w[2*bank +: 2])
