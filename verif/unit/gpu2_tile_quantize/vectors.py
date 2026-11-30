@@ -17,9 +17,11 @@ def generate(path):
                  (1 << 61)-1, -(1 << 61))
     values = [(m, e, kind) for kind in range(4) for e in exponents for m in mantissas]
     values += [(rng.randrange(-(1 << 61), 1 << 61), rng.randrange(-512, 512),
-                rng.randrange(4)) for _ in range(4096)]
+                rng.randrange(4)) for _ in range(16384)]
     values += [(setup.evaluate(c['plane'], c['origin'], x, y).m, c['source'][3], kind)
                for c in large_viewport() for x, y in c['quad'] for kind in range(4)]
+    values += [((1 << (-e))+delta, e, kind)
+               for e in range(-1, -61, -1) for delta in range(-2, 3) for kind in range(4)]
     with path.open('w') as output:
         output.write(f'{len(values)}\n')
         for m, e, kind in values:

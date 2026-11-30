@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[4]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('name',nargs='?',default='fixed_plane')
 name = parser.parse_args().name
-top = 'edrv32_gpu2_tile_'+name
+top = 'edrv32_gpu2_tile' if name == 'whole' else 'edrv32_gpu2_tile_'+name
 output = ROOT/'build/grt'/f'{name}_resources'
 output.mkdir(parents=True,exist_ok=True)
 blocks = []

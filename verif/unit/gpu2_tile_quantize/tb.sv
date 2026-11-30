@@ -1,6 +1,6 @@
 // File: tb.sv
-// Spec: gpu-v2-testplan VT10, signed60 to P18 quantization.
-// Description: Directed ties, zeros, signs and random bitwise comparisons.
+// Spec: gpu-v2-testplan VT10, signed62 BF to UNORM/depth and Q12 fog.
+// Description: Directed ties, unit-interval boundaries and random bitwise comparisons.
 // Clock domain: simulated clk_gpu.
 module tb;
     reg clk_i = 1'b0;
@@ -13,7 +13,7 @@ module tb;
     wire valid_o;
     wire [23:0] code_o;
     edrv32_gpu2_tile_quantize u_dut (.*);
-    reg [23:0] expected_r [0:8191];
+    reg [23:0] expected_r [0:32767];
     reg [2:0] expected_valid_r = 3'b0;
     integer fd;
     integer fields;
