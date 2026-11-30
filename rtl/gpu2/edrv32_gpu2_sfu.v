@@ -36,8 +36,96 @@ module edrv32_gpu2_sfu (
     wire [5:0] outstanding_next_w;
     reg [4:0] allocate_r;
     reg [86:0] valid_r;
-    reg [4:0] id_r [0:86];
-    reg [1:0] op_r [0:86];
+    wire [153:0] unused_history_data_w;
+    // Requests are accepted only at phase0. Retain one 7-bit ID/op word per
+    // four clocks; a valid age tap always addresses the corresponding word.
+    // Eleven local phase copies each enable fourteen data FF, without an edge
+    // added to any reservation or response. Data remain unreset, valid owns them.
+    genvar history_group;
+    generate
+        for (history_group = 0; history_group < 11;
+            history_group = history_group + 1) begin : g_history
+            (* keep = "true", syn_preserve = 1, syn_srlstyle = "registers" *)
+                reg [1:0] history_phase_r;
+            reg [13:0] pair_r;
+            wire [6:0] input_w;
+            if (history_group == 0) begin : g_first
+                assign input_w = {req_op_i, allocate_r};
+            end else begin : g_later
+                assign input_w = unused_history_data_w[(history_group*2-1)*7 +: 7];
+            end
+            always @(posedge clk_i or negedge rst_n_i) begin
+                if (!rst_n_i) history_phase_r <= 2'b0;
+                else history_phase_r <= history_phase_r + 2'd1;
+            end
+            always @(posedge clk_i) begin
+                if (history_phase_r == 0) pair_r <= {pair_r[6:0], input_w};
+            end
+            assign unused_history_data_w[history_group*14 +: 14] = pair_r;
+        end
+    endgenerate
+    wire [4:0] id_age3_w;
+    assign id_age3_w = unused_history_data_w[0 +: 5];
+    wire [4:0] id_age4_w;
+    assign id_age4_w = unused_history_data_w[7 +: 5];
+    wire [4:0] id_age5_w;
+    assign id_age5_w = unused_history_data_w[7 +: 5];
+    wire [4:0] id_age17_w;
+    assign id_age17_w = unused_history_data_w[28 +: 5];
+    wire [4:0] id_age18_w;
+    assign id_age18_w = unused_history_data_w[28 +: 5];
+    wire [4:0] id_age28_w;
+    assign id_age28_w = unused_history_data_w[49 +: 5];
+    wire [4:0] id_age29_w;
+    assign id_age29_w = unused_history_data_w[49 +: 5];
+    wire [4:0] id_age39_w;
+    assign id_age39_w = unused_history_data_w[63 +: 5];
+    wire [4:0] id_age40_w;
+    assign id_age40_w = unused_history_data_w[70 +: 5];
+    wire [4:0] id_age51_w;
+    assign id_age51_w = unused_history_data_w[84 +: 5];
+    wire [4:0] id_age52_w;
+    assign id_age52_w = unused_history_data_w[91 +: 5];
+    wire [4:0] id_age62_w;
+    assign id_age62_w = unused_history_data_w[105 +: 5];
+    wire [4:0] id_age63_w;
+    assign id_age63_w = unused_history_data_w[105 +: 5];
+    wire [4:0] id_age74_w;
+    assign id_age74_w = unused_history_data_w[126 +: 5];
+    wire [4:0] id_age75_w;
+    assign id_age75_w = unused_history_data_w[126 +: 5];
+    wire [4:0] id_age85_w;
+    assign id_age85_w = unused_history_data_w[147 +: 5];
+    wire [4:0] id_age86_w;
+    assign id_age86_w = unused_history_data_w[147 +: 5];
+    wire [1:0] op_age2_w;
+    assign op_age2_w = unused_history_data_w[5 +: 2];
+    wire [1:0] op_age4_w;
+    assign op_age4_w = unused_history_data_w[12 +: 2];
+    wire [1:0] op_age5_w;
+    assign op_age5_w = unused_history_data_w[12 +: 2];
+    wire [1:0] op_age18_w;
+    assign op_age18_w = unused_history_data_w[33 +: 2];
+    wire [1:0] op_age29_w;
+    assign op_age29_w = unused_history_data_w[54 +: 2];
+    wire [1:0] op_age40_w;
+    assign op_age40_w = unused_history_data_w[75 +: 2];
+    wire [1:0] op_age51_w;
+    assign op_age51_w = unused_history_data_w[89 +: 2];
+    wire [1:0] op_age52_w;
+    assign op_age52_w = unused_history_data_w[96 +: 2];
+    wire [1:0] op_age62_w;
+    assign op_age62_w = unused_history_data_w[110 +: 2];
+    wire [1:0] op_age63_w;
+    assign op_age63_w = unused_history_data_w[110 +: 2];
+    wire op_age74_high_w;
+    assign op_age74_high_w = unused_history_data_w[132];
+    wire [1:0] op_age75_w;
+    assign op_age75_w = unused_history_data_w[131 +: 2];
+    wire [1:0] op_age85_w;
+    assign op_age85_w = unused_history_data_w[152 +: 2];
+    wire [1:0] op_age86_w;
+    assign op_age86_w = unused_history_data_w[152 +: 2];
     reg [14:0] caller_tag_r;
     (* keep = "true", syn_preserve = 1 *) reg [9:0] caller_write_address_r;
     (* keep = "true", syn_preserve = 1 *) reg [1:0] caller_write_r;
@@ -71,183 +159,9 @@ module edrv32_gpu2_sfu (
         end
     end
     always @(posedge clk_i) begin
-        id_r[0] <= allocate_r;
-        op_r[0] <= req_op_i;
         caller_tag_r <= req_tag_i;
         caller_write_address_r <= {2{allocate_r}};
-        id_r[1] <= id_r[0];
-        op_r[1] <= op_r[0];
-        id_r[2] <= id_r[1];
-        op_r[2] <= op_r[1];
-        id_r[3] <= id_r[2];
-        op_r[3] <= op_r[2];
-        id_r[4] <= id_r[3];
-        op_r[4] <= op_r[3];
-        id_r[5] <= id_r[4];
-        op_r[5] <= op_r[4];
-        id_r[6] <= id_r[5];
-        op_r[6] <= op_r[5];
-        id_r[7] <= id_r[6];
-        op_r[7] <= op_r[6];
-        id_r[8] <= id_r[7];
-        op_r[8] <= op_r[7];
-        id_r[9] <= id_r[8];
-        op_r[9] <= op_r[8];
-        id_r[10] <= id_r[9];
-        op_r[10] <= op_r[9];
-        id_r[11] <= id_r[10];
-        op_r[11] <= op_r[10];
-        id_r[12] <= id_r[11];
-        op_r[12] <= op_r[11];
-        id_r[13] <= id_r[12];
-        op_r[13] <= op_r[12];
-        id_r[14] <= id_r[13];
-        op_r[14] <= op_r[13];
-        id_r[15] <= id_r[14];
-        op_r[15] <= op_r[14];
-        id_r[16] <= id_r[15];
-        op_r[16] <= op_r[15];
-        id_r[17] <= id_r[16];
-        op_r[17] <= op_r[16];
-        id_r[18] <= id_r[17];
-        op_r[18] <= op_r[17];
-        id_r[19] <= id_r[18];
-        op_r[19] <= op_r[18];
-        id_r[20] <= id_r[19];
-        op_r[20] <= op_r[19];
-        id_r[21] <= id_r[20];
-        op_r[21] <= op_r[20];
-        id_r[22] <= id_r[21];
-        op_r[22] <= op_r[21];
-        id_r[23] <= id_r[22];
-        op_r[23] <= op_r[22];
-        id_r[24] <= id_r[23];
-        op_r[24] <= op_r[23];
-        id_r[25] <= id_r[24];
-        op_r[25] <= op_r[24];
-        id_r[26] <= id_r[25];
-        op_r[26] <= op_r[25];
-        id_r[27] <= id_r[26];
-        op_r[27] <= op_r[26];
-        id_r[28] <= id_r[27];
-        op_r[28] <= op_r[27];
-        id_r[29] <= id_r[28];
-        op_r[29] <= op_r[28];
-        id_r[30] <= id_r[29];
-        op_r[30] <= op_r[29];
-        id_r[31] <= id_r[30];
-        op_r[31] <= op_r[30];
-        id_r[32] <= id_r[31];
-        op_r[32] <= op_r[31];
-        id_r[33] <= id_r[32];
-        op_r[33] <= op_r[32];
-        id_r[34] <= id_r[33];
-        op_r[34] <= op_r[33];
-        id_r[35] <= id_r[34];
-        op_r[35] <= op_r[34];
-        id_r[36] <= id_r[35];
-        op_r[36] <= op_r[35];
-        id_r[37] <= id_r[36];
-        op_r[37] <= op_r[36];
-        id_r[38] <= id_r[37];
-        op_r[38] <= op_r[37];
-        id_r[39] <= id_r[38];
-        op_r[39] <= op_r[38];
-        id_r[40] <= id_r[39];
-        op_r[40] <= op_r[39];
-        id_r[41] <= id_r[40];
-        op_r[41] <= op_r[40];
-        id_r[42] <= id_r[41];
-        op_r[42] <= op_r[41];
-        id_r[43] <= id_r[42];
-        op_r[43] <= op_r[42];
-        id_r[44] <= id_r[43];
-        op_r[44] <= op_r[43];
-        id_r[45] <= id_r[44];
-        op_r[45] <= op_r[44];
-        id_r[46] <= id_r[45];
-        op_r[46] <= op_r[45];
-        id_r[47] <= id_r[46];
-        op_r[47] <= op_r[46];
-        id_r[48] <= id_r[47];
-        op_r[48] <= op_r[47];
-        id_r[49] <= id_r[48];
-        op_r[49] <= op_r[48];
-        id_r[50] <= id_r[49];
-        op_r[50] <= op_r[49];
-        id_r[51] <= id_r[50];
-        op_r[51] <= op_r[50];
-        id_r[52] <= id_r[51];
-        op_r[52] <= op_r[51];
-        id_r[53] <= id_r[52];
-        op_r[53] <= op_r[52];
-        id_r[54] <= id_r[53];
-        op_r[54] <= op_r[53];
-        id_r[55] <= id_r[54];
-        op_r[55] <= op_r[54];
-        id_r[56] <= id_r[55];
-        op_r[56] <= op_r[55];
-        id_r[57] <= id_r[56];
-        op_r[57] <= op_r[56];
-        id_r[58] <= id_r[57];
-        op_r[58] <= op_r[57];
-        id_r[59] <= id_r[58];
-        op_r[59] <= op_r[58];
-        id_r[60] <= id_r[59];
-        op_r[60] <= op_r[59];
-        id_r[61] <= id_r[60];
-        op_r[61] <= op_r[60];
-        id_r[62] <= id_r[61];
-        op_r[62] <= op_r[61];
-        id_r[63] <= id_r[62];
-        op_r[63] <= op_r[62];
-        id_r[64] <= id_r[63];
-        op_r[64] <= op_r[63];
-        id_r[65] <= id_r[64];
-        op_r[65] <= op_r[64];
-        id_r[66] <= id_r[65];
-        op_r[66] <= op_r[65];
-        id_r[67] <= id_r[66];
-        op_r[67] <= op_r[66];
-        id_r[68] <= id_r[67];
-        op_r[68] <= op_r[67];
-        id_r[69] <= id_r[68];
-        op_r[69] <= op_r[68];
-        id_r[70] <= id_r[69];
-        op_r[70] <= op_r[69];
-        id_r[71] <= id_r[70];
-        op_r[71] <= op_r[70];
-        id_r[72] <= id_r[71];
-        op_r[72] <= op_r[71];
-        id_r[73] <= id_r[72];
-        op_r[73] <= op_r[72];
-        id_r[74] <= id_r[73];
-        op_r[74] <= op_r[73];
-        id_r[75] <= id_r[74];
-        op_r[75] <= op_r[74];
-        id_r[76] <= id_r[75];
-        op_r[76] <= op_r[75];
-        id_r[77] <= id_r[76];
-        op_r[77] <= op_r[76];
-        id_r[78] <= id_r[77];
-        op_r[78] <= op_r[77];
-        id_r[79] <= id_r[78];
-        op_r[79] <= op_r[78];
-        id_r[80] <= id_r[79];
-        op_r[80] <= op_r[79];
-        id_r[81] <= id_r[80];
-        op_r[81] <= op_r[80];
-        id_r[82] <= id_r[81];
-        op_r[82] <= op_r[81];
-        id_r[83] <= id_r[82];
-        op_r[83] <= op_r[82];
-        id_r[84] <= id_r[83];
-        op_r[84] <= op_r[83];
-        id_r[85] <= id_r[84];
-        op_r[85] <= op_r[84];
-        id_r[86] <= id_r[85];
-        op_r[86] <= op_r[85];
-        front_id_r <= {3{id_r[3]}};
+        front_id_r <= {3{id_age3_w}};
     end
     wire [5:0] table_index_w;
     wire [31:0] front0_w;
@@ -281,7 +195,7 @@ module edrv32_gpu2_sfu (
     reg [31:0] first_seed_r;
     reg [31:0] second_seed_r;
     wire second_read_w;
-    assign second_read_w = valid_r[2] && op_r[2] == 2'd2;
+    assign second_read_w = valid_r[2] && op_age2_w == 2'd2;
     assign table_addr_w = second_read_w ? 10'd177 + {4'b0, table_index_r}
         : first_table_address_w;
     edrv32_rom_gpu2_sfu u_seed_rom (
@@ -313,7 +227,7 @@ module edrv32_gpu2_sfu (
     wire [31:0] front2_w;
     wire [2:0] front_class_w;
     wire [15:0] front_meta_w;
-    assign front1_w = op_r[4] == 2'd2 ? second_seed_r : first_seed_r;
+    assign front1_w = op_age4_w == 2'd2 ? second_seed_r : first_seed_r;
     assign front2_w = first_seed_r;
     assign front_class_w = unused_front_special_data_w[22] ? 3'd4
         : {1'b0, unused_front_special_data_w[30], unused_front_special_data_w[31]};
@@ -342,8 +256,8 @@ module edrv32_gpu2_sfu (
     wire [3:0] engine0_events_w;
     assign engine0_events_w[0] = valid_r[5];
     assign engine0_events_w[1] = valid_r[18];
-    assign engine0_events_w[2] = valid_r[52] && op_r[52] != 2'd0;
-    assign engine0_events_w[3] = valid_r[63] && op_r[63] != 2'd0;
+    assign engine0_events_w[2] = valid_r[52] && op_age52_w != 2'd0;
+    assign engine0_events_w[3] = valid_r[63] && op_age63_w != 2'd0;
     reg [4:0] prefetch0_id_w;
     reg [1:0] prefetch0_op_w;
     reg [2:0] prefetch0_slot_w;
@@ -353,23 +267,23 @@ module edrv32_gpu2_sfu (
         prefetch0_slot_w = 3'b0;
         case (engine0_events_w)
             4'b0001: begin
-                prefetch0_id_w = id_r[5];
-                prefetch0_op_w = op_r[5];
+                prefetch0_id_w = id_age5_w;
+                prefetch0_op_w = op_age5_w;
                 prefetch0_slot_w = 3'd0;
             end
             4'b0010: begin
-                prefetch0_id_w = id_r[18];
-                prefetch0_op_w = op_r[18];
+                prefetch0_id_w = id_age18_w;
+                prefetch0_op_w = op_age18_w;
                 prefetch0_slot_w = 3'd1;
             end
             4'b0100: begin
-                prefetch0_id_w = id_r[52];
-                prefetch0_op_w = op_r[52];
+                prefetch0_id_w = id_age52_w;
+                prefetch0_op_w = op_age52_w;
                 prefetch0_slot_w = 3'd4;
             end
             4'b1000: begin
-                prefetch0_id_w = id_r[63];
-                prefetch0_op_w = op_r[63];
+                prefetch0_id_w = id_age63_w;
+                prefetch0_op_w = op_age63_w;
                 prefetch0_slot_w = 3'd5;
             end
             default: begin
@@ -384,8 +298,8 @@ module edrv32_gpu2_sfu (
     wire [3:0] engine1_events_w;
     assign engine1_events_w[0] = valid_r[29];
     assign engine1_events_w[1] = valid_r[40];
-    assign engine1_events_w[2] = valid_r[75] && op_r[75][1];
-    assign engine1_events_w[3] = valid_r[86] && op_r[86] == 2'd2;
+    assign engine1_events_w[2] = valid_r[75] && op_age75_w[1];
+    assign engine1_events_w[3] = valid_r[86] && op_age86_w == 2'd2;
     reg [4:0] prefetch1_id_w;
     reg [1:0] prefetch1_op_w;
     reg [2:0] prefetch1_slot_w;
@@ -395,23 +309,23 @@ module edrv32_gpu2_sfu (
         prefetch1_slot_w = 3'b0;
         case (engine1_events_w)
             4'b0001: begin
-                prefetch1_id_w = id_r[29];
-                prefetch1_op_w = op_r[29];
+                prefetch1_id_w = id_age29_w;
+                prefetch1_op_w = op_age29_w;
                 prefetch1_slot_w = 3'd2;
             end
             4'b0010: begin
-                prefetch1_id_w = id_r[40];
-                prefetch1_op_w = op_r[40];
+                prefetch1_id_w = id_age40_w;
+                prefetch1_op_w = op_age40_w;
                 prefetch1_slot_w = 3'd3;
             end
             4'b0100: begin
-                prefetch1_id_w = id_r[75];
-                prefetch1_op_w = op_r[75];
+                prefetch1_id_w = id_age75_w;
+                prefetch1_op_w = op_age75_w;
                 prefetch1_slot_w = 3'd6;
             end
             4'b1000: begin
-                prefetch1_id_w = id_r[86];
-                prefetch1_op_w = op_r[86];
+                prefetch1_id_w = id_age86_w;
+                prefetch1_op_w = op_age86_w;
                 prefetch1_slot_w = 3'd7;
             end
             default: begin
@@ -495,23 +409,23 @@ module edrv32_gpu2_sfu (
     wire [3:0] metadata0_events_w;
     assign metadata0_events_w[0] = valid_r[4];
     assign metadata0_events_w[1] = valid_r[17];
-    assign metadata0_events_w[2] = valid_r[51] && op_r[51] != 2'd0;
-    assign metadata0_events_w[3] = valid_r[62] && op_r[62] != 2'd0;
+    assign metadata0_events_w[2] = valid_r[51] && op_age51_w != 2'd0;
+    assign metadata0_events_w[3] = valid_r[62] && op_age62_w != 2'd0;
     reg [4:0] metadata0_id_w;
     always @(*) begin
         metadata0_id_w = 5'b0;
         case (metadata0_events_w)
             4'b0001: begin
-                metadata0_id_w = id_r[4];
+                metadata0_id_w = id_age4_w;
             end
             4'b0010: begin
-                metadata0_id_w = id_r[17];
+                metadata0_id_w = id_age17_w;
             end
             4'b0100: begin
-                metadata0_id_w = id_r[51];
+                metadata0_id_w = id_age51_w;
             end
             4'b1000: begin
-                metadata0_id_w = id_r[62];
+                metadata0_id_w = id_age62_w;
             end
             default: begin
                 metadata0_id_w = 5'b0;
@@ -521,23 +435,23 @@ module edrv32_gpu2_sfu (
     wire [3:0] metadata1_events_w;
     assign metadata1_events_w[0] = valid_r[28];
     assign metadata1_events_w[1] = valid_r[39];
-    assign metadata1_events_w[2] = valid_r[74] && op_r[74][1];
-    assign metadata1_events_w[3] = valid_r[85] && op_r[85] == 2'd2;
+    assign metadata1_events_w[2] = valid_r[74] && op_age74_high_w;
+    assign metadata1_events_w[3] = valid_r[85] && op_age85_w == 2'd2;
     reg [4:0] metadata1_id_w;
     always @(*) begin
         metadata1_id_w = 5'b0;
         case (metadata1_events_w)
             4'b0001: begin
-                metadata1_id_w = id_r[28];
+                metadata1_id_w = id_age28_w;
             end
             4'b0010: begin
-                metadata1_id_w = id_r[39];
+                metadata1_id_w = id_age39_w;
             end
             4'b0100: begin
-                metadata1_id_w = id_r[74];
+                metadata1_id_w = id_age74_w;
             end
             4'b1000: begin
-                metadata1_id_w = id_r[85];
+                metadata1_id_w = id_age85_w;
             end
             default: begin
                 metadata1_id_w = 5'b0;
