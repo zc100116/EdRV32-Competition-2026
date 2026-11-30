@@ -589,7 +589,7 @@ module edrv32_gpu2_geom_post (
             reg waiting_r;
             reg packed_r;
             reg needed_r;
-            reg [5:0] outcode_r;
+            reg [3:0] outcode_r;
             reg positive_w_r;
             reg user_good_r;
             reg rcp_done_r;
@@ -602,7 +602,7 @@ module edrv32_gpu2_geom_post (
             assign inside_w = outcode_r[3:0] == 0 && z_inside_w && positive_w_r && user_good_r;
             assign reciprocal_return_w = rcp_valid_i && rcp_tag_i[3:0] == INDEX;
             assign contexts_w[context_idx*19 +: 19] = {
-                outcode_r, 6'b0, needed_r, packed_r, waiting_r, phase_r};
+                2'b0, outcode_r, 6'b0, needed_r, packed_r, waiting_r, phase_r};
             reg native_eligible_r;
             reg rcp_eligible_r;
             assign rcp_ready_w[context_idx] = active_r && rcp_eligible_r && !rcp_operand_valid_r
@@ -696,11 +696,11 @@ module edrv32_gpu2_geom_post (
             end
             always @(posedge clk_i) begin
                 if (start_i && ready_o && slow_i && INDEX == 0) begin
-                    outcode_r <= 6'b0;
+                    outcode_r <= 4'b0;
                     needed_r <= 1'b1;
                 end
                 if (start_i && ready_o) begin
-                    outcode_r <= 6'b0;
+                    outcode_r <= 4'b0;
                     user_good_r <= !user_plane_i;
                 end
                 if (user_classify_valid_r && user_context_r == INDEX)
@@ -715,8 +715,8 @@ module edrv32_gpu2_geom_post (
                         vec_data_i[63] && vec_data_i[62:32] != 0,
                         vec_data_i[31] && vec_data_i[30:0] != 0};
                     if (commit_phase_w == 1) begin
-                        outcode_r[5:4] <= {vec_data_i[63] && vec_data_i[62:32] != 0,
-                            vec_data_i[31] && vec_data_i[30:0] != 0};
+                        // Z is consumed directly here; its outcode was only
+                        // copied to unused metadata[102:101], never to DDR.
                         needed_r <= outcode_r[3:0] == 0 && z_inside_w
                             && positive_w_r && user_good_r;
                     end
