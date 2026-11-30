@@ -17,7 +17,8 @@
    APM 不变：GTP_APM_E2 原语 head×6 + shift16×6 + s18xs18×2 = 14。
 3. **工程**：综合前删除 `G:\orca\EdRV32-FPGA\gpu2_geom` 下上一轮的综合/布局布线输出目录（ipcore 和驱动脚本保留），保证从头跑。
 4. **新增产物 `fanout.txt`**：从综合或映射的原生报告中摘出扇出最大的前 50 个 net（net 名、扇出、驱动单元）；同时列出扇出超过 16 的 net 总数。PDS 报告里没有这一节就写"未取得"，并写明查过哪些报告文件。
-5. **result.md**：在第 1 轮模板基础上增加"与第 1 轮对比"一节（WNS、LUT、FF、DRM、APM、分布式 RAM、CLM 占用各一行，两轮数字并列）和"扇出"一节。资源按模块层次时，需能看出 math 每个 lane、SFU 两份和 bin。
+5. **布线监控**：日志一出现 `Worst slack is ... after placement` 就把这一行用 ask 发给协调者。若 WNS 低于 -3 ns，或布线阶段日志超过 30 分钟没有新行，也用 ask 报告（附 place_route 进程两次相隔 2 分钟的 CPU 秒数和内存），由协调者决定是否停止布线、改取布线前时序。worker 不自行停止。
+6. **result.md**：在第 1 轮模板基础上增加"与第 1 轮对比"一节（WNS、LUT、FF、DRM、APM、分布式 RAM、CLM 占用各一行，两轮数字并列）和"扇出"一节。资源按模块层次时，需能看出 math 每个 lane、SFU 两份和 bin。
 
 ---
 
