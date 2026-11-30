@@ -33,32 +33,31 @@ module edrv32_gpu2_sfu_scale (
     assign shift_w = normal_w ? 5'd0 : delta_w;
     // Plain shifts carry mantissa/guard; independent prefix FF preserve all
     // discarded bits before the final shift/RNE edge.
-    function [3:0] sticky_prefix;
-        input [23:0] mantissa_i;
-        input [2:0] low_i;
-        begin
-            sticky_prefix = 4'b0;
-            case (low_i)
-                3'd0: sticky_prefix = {(|mantissa_i[22:0]), (|mantissa_i[14:0]),
-                    (|mantissa_i[6:0]), 1'b0};
-                3'd1: sticky_prefix = {(|mantissa_i[23:0]), (|mantissa_i[15:0]),
-                    (|mantissa_i[7:0]), 1'b0};
-                3'd2: sticky_prefix = {(|mantissa_i[23:0]), (|mantissa_i[16:0]),
-                    (|mantissa_i[8:0]), (|mantissa_i[0:0])};
-                3'd3: sticky_prefix = {(|mantissa_i[23:0]), (|mantissa_i[17:0]),
-                    (|mantissa_i[9:0]), (|mantissa_i[1:0])};
-                3'd4: sticky_prefix = {(|mantissa_i[23:0]), (|mantissa_i[18:0]),
-                    (|mantissa_i[10:0]), (|mantissa_i[2:0])};
-                3'd5: sticky_prefix = {(|mantissa_i[23:0]), (|mantissa_i[19:0]),
-                    (|mantissa_i[11:0]), (|mantissa_i[3:0])};
-                3'd6: sticky_prefix = {(|mantissa_i[23:0]), (|mantissa_i[20:0]),
-                    (|mantissa_i[12:0]), (|mantissa_i[4:0])};
-                3'd7: sticky_prefix = {(|mantissa_i[23:0]), (|mantissa_i[21:0]),
-                    (|mantissa_i[13:0]), (|mantissa_i[5:0])};
-                default: sticky_prefix = 4'b0;
-            endcase
-        end
-    endfunction
+    wire [23:0] prefix_mantissa_w;
+    reg [3:0] sticky_prefix_w;
+    assign prefix_mantissa_w = {1'b1, data_i[22:0]};
+    always @(*) begin
+        sticky_prefix_w = 4'b0;
+        case (delta_w[2:0])
+            3'd0: sticky_prefix_w = {(|prefix_mantissa_w[22:0]), (|prefix_mantissa_w[14:0]),
+                (|prefix_mantissa_w[6:0]), 1'b0};
+            3'd1: sticky_prefix_w = {(|prefix_mantissa_w[23:0]), (|prefix_mantissa_w[15:0]),
+                (|prefix_mantissa_w[7:0]), 1'b0};
+            3'd2: sticky_prefix_w = {(|prefix_mantissa_w[23:0]), (|prefix_mantissa_w[16:0]),
+                (|prefix_mantissa_w[8:0]), (|prefix_mantissa_w[0:0])};
+            3'd3: sticky_prefix_w = {(|prefix_mantissa_w[23:0]), (|prefix_mantissa_w[17:0]),
+                (|prefix_mantissa_w[9:0]), (|prefix_mantissa_w[1:0])};
+            3'd4: sticky_prefix_w = {(|prefix_mantissa_w[23:0]), (|prefix_mantissa_w[18:0]),
+                (|prefix_mantissa_w[10:0]), (|prefix_mantissa_w[2:0])};
+            3'd5: sticky_prefix_w = {(|prefix_mantissa_w[23:0]), (|prefix_mantissa_w[19:0]),
+                (|prefix_mantissa_w[11:0]), (|prefix_mantissa_w[3:0])};
+            3'd6: sticky_prefix_w = {(|prefix_mantissa_w[23:0]), (|prefix_mantissa_w[20:0]),
+                (|prefix_mantissa_w[12:0]), (|prefix_mantissa_w[4:0])};
+            3'd7: sticky_prefix_w = {(|prefix_mantissa_w[23:0]), (|prefix_mantissa_w[21:0]),
+                (|prefix_mantissa_w[13:0]), (|prefix_mantissa_w[5:0])};
+            default: sticky_prefix_w = 4'b0;
+        endcase
+    end
     wire [25:1] initial_w;
     (* keep = "true" *) wire [25:1] low_pair_w;
     wire [25:1] low_shift_w;
@@ -109,7 +108,7 @@ module edrv32_gpu2_sfu_scale (
         s1_high_shift_r <= {4{shift_w[4:3]}};
         // Normal scaling has a zero guard, so its sticky bits are unused.
         // Prefix selection can bypass the normal/subnormal classification.
-        s1_sticky_r <= sticky_prefix({1'b1, data_i[22:0]}, delta_w[2:0]);
+        s1_sticky_r <= sticky_prefix_w;
         s1_biased_exponent_r <= biased_exponent_w;
         s1_zero_r <= data_i[30:0] == 0 || biased_exponent_w < -11'sd23;
         s1_sign_r <= data_i[31] ^ sign_i;

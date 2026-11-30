@@ -47,33 +47,30 @@ module edrv32_gpu2_sfu_prepare (
     reg [1:0] normalized_log_sticky_r;
     // Capture LOG guard-tail reductions beside normalization. A prefix mux uses
     // the existing input/LZ FF, avoiding a 17-bit reduction after normalized_r.
-    function [1:0] log_sticky;
-        input [16:0] mantissa_i;
-        input [4:0] shift_i;
-        begin
-            log_sticky = 2'b0;
-            case (shift_i)
-                5'd0: log_sticky = {(|mantissa_i[16:0]), (|mantissa_i[15:0])};
-                5'd1: log_sticky = {(|mantissa_i[15:0]), (|mantissa_i[14:0])};
-                5'd2: log_sticky = {(|mantissa_i[14:0]), (|mantissa_i[13:0])};
-                5'd3: log_sticky = {(|mantissa_i[13:0]), (|mantissa_i[12:0])};
-                5'd4: log_sticky = {(|mantissa_i[12:0]), (|mantissa_i[11:0])};
-                5'd5: log_sticky = {(|mantissa_i[11:0]), (|mantissa_i[10:0])};
-                5'd6: log_sticky = {(|mantissa_i[10:0]), (|mantissa_i[9:0])};
-                5'd7: log_sticky = {(|mantissa_i[9:0]), (|mantissa_i[8:0])};
-                5'd8: log_sticky = {(|mantissa_i[8:0]), (|mantissa_i[7:0])};
-                5'd9: log_sticky = {(|mantissa_i[7:0]), (|mantissa_i[6:0])};
-                5'd10: log_sticky = {(|mantissa_i[6:0]), (|mantissa_i[5:0])};
-                5'd11: log_sticky = {(|mantissa_i[5:0]), (|mantissa_i[4:0])};
-                5'd12: log_sticky = {(|mantissa_i[4:0]), (|mantissa_i[3:0])};
-                5'd13: log_sticky = {(|mantissa_i[3:0]), (|mantissa_i[2:0])};
-                5'd14: log_sticky = {(|mantissa_i[2:0]), (|mantissa_i[1:0])};
-                5'd15: log_sticky = {(|mantissa_i[1:0]), (|mantissa_i[0:0])};
-                5'd16: log_sticky = {(|mantissa_i[0:0]), 1'b0};
-                default: log_sticky = 2'b0;
-            endcase
-        end
-    endfunction
+    reg [1:0] log_sticky_w;
+    always @(*) begin
+        log_sticky_w = 2'b0;
+        case (input_lz_r[4:0])
+            5'd0: log_sticky_w = {(|input_mantissa_r[16:0]), (|input_mantissa_r[15:0])};
+            5'd1: log_sticky_w = {(|input_mantissa_r[15:0]), (|input_mantissa_r[14:0])};
+            5'd2: log_sticky_w = {(|input_mantissa_r[14:0]), (|input_mantissa_r[13:0])};
+            5'd3: log_sticky_w = {(|input_mantissa_r[13:0]), (|input_mantissa_r[12:0])};
+            5'd4: log_sticky_w = {(|input_mantissa_r[12:0]), (|input_mantissa_r[11:0])};
+            5'd5: log_sticky_w = {(|input_mantissa_r[11:0]), (|input_mantissa_r[10:0])};
+            5'd6: log_sticky_w = {(|input_mantissa_r[10:0]), (|input_mantissa_r[9:0])};
+            5'd7: log_sticky_w = {(|input_mantissa_r[9:0]), (|input_mantissa_r[8:0])};
+            5'd8: log_sticky_w = {(|input_mantissa_r[8:0]), (|input_mantissa_r[7:0])};
+            5'd9: log_sticky_w = {(|input_mantissa_r[7:0]), (|input_mantissa_r[6:0])};
+            5'd10: log_sticky_w = {(|input_mantissa_r[6:0]), (|input_mantissa_r[5:0])};
+            5'd11: log_sticky_w = {(|input_mantissa_r[5:0]), (|input_mantissa_r[4:0])};
+            5'd12: log_sticky_w = {(|input_mantissa_r[4:0]), (|input_mantissa_r[3:0])};
+            5'd13: log_sticky_w = {(|input_mantissa_r[3:0]), (|input_mantissa_r[2:0])};
+            5'd14: log_sticky_w = {(|input_mantissa_r[2:0]), (|input_mantissa_r[1:0])};
+            5'd15: log_sticky_w = {(|input_mantissa_r[1:0]), (|input_mantissa_r[0:0])};
+            5'd16: log_sticky_w = {(|input_mantissa_r[0:0]), 1'b0};
+            default: log_sticky_w = 2'b0;
+        endcase
+    end
     wire [23:0] input_exp_mask_w;
     wire [23:0] unused_input_exp_shifted_w;
     wire input_exp_small_w;
@@ -101,7 +98,7 @@ module edrv32_gpu2_sfu_prepare (
         normalized_exp_magnitude_r <= input_exp_small_w ? 16'b0 : unused_input_exp_shifted_w[15:0];
         normalized_exp_correction_r <= (|(input_mantissa_r & input_exp_mask_w))
             || (input_exp_small_w && (|input_x_r[30:0]));
-        normalized_log_sticky_r <= log_sticky(input_mantissa_r[16:0], input_lz_r[4:0]);
+        normalized_log_sticky_r <= log_sticky_w;
         normalized_x_r <= input_x_r;
         normalized_op_r <= input_op_r;
     end
