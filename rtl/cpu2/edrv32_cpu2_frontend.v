@@ -103,7 +103,7 @@ module edrv32_cpu2_frontend (
     reg [1:0] f2_call_r;
     reg [1:0] f2_ret_r;
     wire [58:0] btb_wd_w;
-    wire btb_we_w [0:1];
+    wire [1:0] btb_we_w;
     wire btb_alloc_w;
     wire btb_clear_w;
     wire [1:0] bpu_kind_w;
@@ -278,7 +278,7 @@ module edrv32_cpu2_frontend (
     // ------------------------------------------------------------------
     // F1 prediction: BTB (LUTRAM, async), gshare (sync RAM read in F0), RAS (FF).
     // ------------------------------------------------------------------
-    reg [63:0] btb_valid_r [0:1];
+    reg [127:0] btb_valid_r;
     wire [58:0] btb_rd_w [0:1];
     wire [1:0] btb_hit_w;
     wire [1:0] ctr_w [0:1];
@@ -329,9 +329,9 @@ module edrv32_cpu2_frontend (
             // Word g reads bank g ^ ghr[0]; bypass the write performed at the read edge.
             assign f1_idx_w = {f1_pc_r[13:3], g[0]} ^ f1_ghr_r;
             assign ctr_w[g] = gs_last_valid_r && gs_last_idx_r == f1_idx_w ?
-                gs_last_data_r : gs_rd_w[g[0] ^ f1_ghr_r[0]];
+                gs_last_data_r : (g[0] ^ f1_ghr_r[0]) ? gs_rd_w[1] : gs_rd_w[0];
             // BTB entry: {pad, tag[11:0], call, kind[1:0], target[31:2]}.
-            assign btb_hit_w[g] = btb_valid_r[g][f1_pc_r[8:3]] &&
+            assign btb_hit_w[g] = btb_valid_r[{g[0], f1_pc_r[8:3]}] &&
                 btb_rd_w[g][44:33] == f1_pc_r[20:9];
             assign taken_w[g] = btb_hit_w[g] &&
                 (btb_rd_w[g][31:30] != K_COND || ctr_w[g][1]);
@@ -479,13 +479,12 @@ module edrv32_cpu2_frontend (
     assign btb_wd_w = {14'b0, bpu_pc_i[20:9], bpu_call_i, bpu_kind_w, bpu_target_i[31:2]};
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
-            btb_valid_r[0] <= 64'b0;
-            btb_valid_r[1] <= 64'b0;
+            btb_valid_r <= 128'b0;
         end else begin
             if (btb_alloc_w)
-                btb_valid_r[bpu_pc_i[2]][bpu_pc_i[8:3]] <= 1'b1;
+                btb_valid_r[{bpu_pc_i[2], bpu_pc_i[8:3]}] <= 1'b1;
             if (btb_clear_w)
-                btb_valid_r[bpu_pc_i[2]][bpu_pc_i[8:3]] <= 1'b0;
+                btb_valid_r[{bpu_pc_i[2], bpu_pc_i[8:3]}] <= 1'b0;
         end
     end
 
@@ -524,8 +523,9 @@ module edrv32_cpu2_frontend (
     wire [31:0] rs_val_w;
     assign ras_fix_w = bpu_valid_i && bpu_mispredict_i;
     assign tw_w = t1_w;
-    assign f1_call_w = (t0_w || t1_w) && btb_rd_w[tw_w][32];
-    assign f1_ret_w = (t0_w || t1_w) && btb_rd_w[tw_w][31:30] == K_RET;
+    assign f1_call_w = (t0_w || t1_w) && (tw_w ? btb_rd_w[1][32] : btb_rd_w[0][32]);
+    assign f1_ret_w = (t0_w || t1_w) &&
+        (tw_w ? btb_rd_w[1][31:30] : btb_rd_w[0][31:30]) == K_RET;
     assign c_tw_w = c_t1_w;
     assign rs_any_w = ras_fix_w || f2_ovr_w || f1_go_w;
     assign rs_restore_w = ras_fix_w || f2_ovr_w;

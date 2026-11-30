@@ -137,11 +137,11 @@ module edrv32_cpu2_dcache (
     wire [63:0] data_rd_w [0:1];
     wire [19:0] tag_rd_w [0:1];
     wire lru_rd_w;
-    reg data_we_w [0:1];
+    reg [1:0] data_we_w;
     reg [10:0] data_wa_w;
     reg [63:0] data_wd_w;
     reg [7:0] data_wm_w;
-    reg tag_we_w [0:1];
+    reg [1:0] tag_we_w;
     reg [8:0] tag_wa_w;
     reg [19:0] tag_wd_w;
     reg lru_we_w;
@@ -377,6 +377,11 @@ module edrv32_cpu2_dcache (
 
     assign req_set_w = req_addr_r[13:5];
     assign victim_w = !tag_rd_w[0][19] ? 1'b0 : !tag_rd_w[1][19] ? 1'b1 : !lru_rd_w;
+    wire [19:0] victim_tag_w;
+    assign victim_tag_w = victim_w ? tag_rd_w[1] : tag_rd_w[0];
+    // Maintenance victim: way 1 unless way 0 is still pending.
+    wire [17:0] maint_vtag_w;
+    assign maint_vtag_w = maint_pend_r[0] ? maint_tag_r[0] : maint_tag_r[1];
     assign maint_full_w = maint_cmd_r == 3'd4;
     // Range covers line addresses [first, last]; scan visits min(count, 512) sets.
     assign maint_last_byte_w = maint_addr_i + maint_size_i - 32'd1;
@@ -473,11 +478,11 @@ module edrv32_cpu2_dcache (
                     end else begin
                         miss_event_r <= 1'b1;
                         victim_r <= victim_w;
-                        victim_tag_r <= tag_rd_w[victim_w][17:0];
+                        victim_tag_r <= victim_tag_w[17:0];
                         wb_maint_r <= 1'b0;
                         beat_r <= 3'd0;
-                        fsm_rd_addr_r <= {tag_rd_w[victim_w][17:0], req_set_w, 5'b0};
-                        state_r <= tag_rd_w[victim_w][19] && tag_rd_w[victim_w][18] ?
+                        fsm_rd_addr_r <= {victim_tag_w[17:0], req_set_w, 5'b0};
+                        state_r <= victim_tag_w[19] && victim_tag_w[18] ?
                             S_WBRD : S_FAR;
                     end
                 end
@@ -579,10 +584,10 @@ module edrv32_cpu2_dcache (
                             (maint_cmd_r == 3'd1 || maint_cmd_r == 3'd4))) begin
                             maint_pend_r[!maint_pend_r[0]] <= 1'b0;
                         end else if (maint_dirty_r[!maint_pend_r[0]] && maint_cmd_r != 3'd2) begin
-                            victim_tag_r <= maint_tag_r[!maint_pend_r[0]];
+                            victim_tag_r <= maint_vtag_w;
                             victim_r <= !maint_pend_r[0];
-                            req_addr_r <= {maint_tag_r[!maint_pend_r[0]], maint_set_r, 5'b0};
-                            fsm_rd_addr_r <= {maint_tag_r[!maint_pend_r[0]], maint_set_r, 5'b0};
+                            req_addr_r <= {maint_vtag_w, maint_set_r, 5'b0};
+                            fsm_rd_addr_r <= {maint_vtag_w, maint_set_r, 5'b0};
                             wb_maint_r <= 1'b1;
                             beat_r <= 3'd0;
                             state_r <= S_WBRD;
@@ -617,7 +622,7 @@ module edrv32_cpu2_dcache (
     always @(posedge clk_i) begin
         wb_cap_beat_r <= beat_r[1:0];
         if (wb_cap_r)
-            line_r[wb_cap_beat_r*64 +: 64] <= data_rd_w[victim_r];
+            line_r[wb_cap_beat_r*64 +: 64] <= victim_r ? data_rd_w[1] : data_rd_w[0];
     end
 
     // LRU: the most recently used way per set; victim is the other way.
@@ -672,7 +677,7 @@ module edrv32_cpu2_dcache (
             tag_wa_w = maint_set_r;
             // cmd 1 clean keeps the line; 2/3 invalidate; 4 full clean keeps it.
             tag_wd_w = maint_cmd_r == 3'd2 || maint_cmd_r == 3'd3 ? 20'b0 :
-                {2'b10, maint_tag_r[maint_way_r]};
+                {2'b10, maint_way_r ? maint_tag_r[1] : maint_tag_r[0]};
         end else if (sq_drain_w) begin
             data_we_w[sq_head_way_w] = 1'b1;
             tag_we_w[sq_head_way_w] = 1'b1;

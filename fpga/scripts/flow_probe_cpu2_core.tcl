@@ -40,16 +40,14 @@ edrv32_stage project {
     # PDS User Guide 9.7, set_arch; values identify the task's target device.
     set_arch -family Logos2 -device PG2L200H -speedgrade -6 -package FBB676
 
+    # W1 rewrite (design 2026-11-30-cpu2-rewrite-microarch); the W2 list is
+    # set when W2 is rewritten.
     set edrv32_ips {
-        ip_lutram_cpu2_rf ip_lutram_cpu2_btb ip_lutram_cpu2_fast
+        ip_lutram_cpu2_rf ip_lutram_cpu2_btb
         ip_ram_cpu2_base ip_ram_cpu2_base_train
         ip_ram_cpu2_tage ip_ram_cpu2_tage_train
         ip_ram_cpu2_cache_tag ip_ram_cpu2_cache_dtag ip_ram_cpu2_cache_lru
-    }
-    if {$edrv32_probe == 1} {
-        lappend edrv32_ips ip_ram_cpu2_cache_data64 ip_ram_cpu2_icache_data108
-    } else {
-        lappend edrv32_ips ip_ram_cpu2_icache_data54 ip_ram_cpu2_cache_word_bank
+        ip_ram_cpu2_cache_data64
     }
 }
 

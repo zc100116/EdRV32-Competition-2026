@@ -77,8 +77,8 @@ module edrv32_cpu2_icache (
     wire [18:0] tag_rd_w [0:1];
     wire lru_rd_w;
     wire [1:0] way_hit_w;
-    reg data_we_w [0:1];
-    reg tag_we_w [0:1];
+    reg [1:0] data_we_w;
+    reg [1:0] tag_we_w;
     reg [8:0] tag_wa_w;
     reg [18:0] tag_wd_w;
     reg lru_we_w;
