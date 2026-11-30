@@ -66,7 +66,7 @@ module edrv32_gpu2_geom_math (
     assign vector_a_w = native_op_i == 5'd2 ? {4{32'h3f800000}} : native_a_i;
     assign vector_b_w = native_op_i == 5'd2 ? native_a_i : native_b_i;
     assign vector_c_w = native_op_i == 5'd2 ? native_b_i : native_c_i;
-    edrv32_gpu2_fp32 u_vector (
+    edrv32_gpu2_geom_native u_vector (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
         .req_valid_i(native_valid_i),
@@ -76,10 +76,8 @@ module edrv32_gpu2_geom_math (
         .req_b_i(vector_b_w),
         .req_c_i(vector_c_w),
         .vec_valid_o(vec_valid_w),
-        .vec_ready_i(1'b1),
         .vec_data_o(vec_data_w),
         .dp_valid_o(dp_valid_w),
-        .dp_ready_i(1'b1),
         .dp_data_o(dp_data_w)
     );
     reg [14:0] tag_r [0:15];

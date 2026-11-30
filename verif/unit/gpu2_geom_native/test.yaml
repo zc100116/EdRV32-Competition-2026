@@ -1,0 +1,7 @@
+name: gpu2_geom_native
+top: tb
+files: files.f
+runner: python3 verif/unit/gpu2_geom_native/run.py
+timeout: 180
+pass: PASS
+tier: full

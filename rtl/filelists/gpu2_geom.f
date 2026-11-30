@@ -29,6 +29,7 @@
 ../gpu2/edrv32_gpu2_sfu_arithmetic.v
 ../gpu2/edrv32_gpu2_sfu_scale.v
 ../gpu2/edrv32_gpu2_sfu.v
+../gpu2/edrv32_gpu2_geom_native.v
 ../gpu2/edrv32_gpu2_geom_math.v
 ../gpu2/edrv32_gpu2_geom_q4.v
 ../gpu2/edrv32_gpu2_geom_assemble.v
