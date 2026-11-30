@@ -32,3 +32,27 @@
 
 ## 与预期对比
 setup 一项就用了 94.9k LUT；整 GPU 架构估算约 54k LUT（docs/design/2026-11-27-gpu-v2-architecture.md）。超出主要来自 u_setup_math 自身那 65.4k LUT，原因待 G-RT 定位。
+
+## 第 2 轮（165 MHz，RTL 868b010ef）
+| 项 | 内容 |
+|---|---|
+| 被测 | setup B① 固定流水、量化窄窗口、cache 全局两 line 查重；任务卡 96dfe5cb4；约束 6.061 ns |
+| 结果 | 分支 win/20261130-120-gpu2-tile-probe-r2 48150e200；工程 G:/orca/p120/EdRV32-FPGA/gpu2_tile |
+
+- 时序：已布通，WNS -2.547 ns，估算 116.17 MHz（布局后 -1.810 ns）。前 200 条起点全部是 `u_draw/u_sampler/u_cache/tag_mask_r[2]`，终点为 slot*/tap* 的 state 寄存器，16 级。
+- 资源（map）：LUT 40013，FF 33596，APM 94，DRM 24.5，分布式 RAM 3031，CLMA/CLMS 11154/3741，控制集 714；u_tile 39868/32124。
+- IP 实例：setup92 0、sdp72 7、p18 1、16x32 113、32x32 3、64x32 32、256x2 1、256x20 8、tile_data 18。
+
+| 层次 | LUT | FF | APM | DRM | 第 1 轮 LUT | Yosys 估算 LUT |
+|---|---:|---:|---:|---:|---:|---:|
+| setup | 7905 | 7666 | 30 | 5.5 | 94856 | 12529 |
+| └ plane | 6178 | 5631 | 24 | 0 | — | 9596 |
+| draw | 28777 | 21570 | 64 | 17 | 29171 | 42472 |
+| ├ sampler（cache 7060） | 10553 | 6445 | 56 | 16 | 10070 | 13462 |
+| ├ perspective | 5367 | 5399 | 8 | 1 | 5355 | 7570 |
+| ├ quantize | 4308 | 2137 | 0 | 0 | 5222 | 6748 |
+| ├ interpolate | 2708 | 3345 | 0 | 0 | 2645 | 5584 |
+| ├ offset / retirement / relocate / raster | 1855 / 1577 / 869 / 760 | 937 / 1097 / 806 / 502 | 0 | 0 | — | — |
+| vertices / frontend / fragments | 2450 / 286 / 160 | 1517 / 1067 / 296 | 0 | 2 / 0 / 0 | 2474 / 288 / 160 | 3506 / 568 / 186 |
+
+- 用时：IP 51 s、compile 29 s、synth 167 s、map 34 s、pnr 658 s、timing 50 s。
