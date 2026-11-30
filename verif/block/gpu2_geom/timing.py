@@ -10,6 +10,10 @@ top = sys.argv[1] if len(sys.argv) > 1 else 'edrv32_gpu2_geom'
 base = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / 'build/grg/resources' / top
 design = json.loads(base.with_suffix('.json').read_text())['modules'][top]
 cells = design['cells']
+ff_outputs = {bit for cell in cells.values() if cell['type'].startswith('FD')
+              for pin, bits in cell['connections'].items()
+              if cell['port_directions'][pin] == 'output' for bit in bits}
+address_counts = Counter()
 labels = {}
 for name, net in design['netnames'].items():
     if not name.startswith('$'):
@@ -36,6 +40,10 @@ for name, cell in cells.items():
     macro = kind.startswith('edrv32_')
     memory = macro and ('ram_' in kind or 'rom_' in kind)
     asynchronous = memory and ('queue' in kind or 'word16' in kind or 'word5' in kind)
+    if asynchronous:
+        for bit in cell['connections']['rd_addr_i']:
+            address_counts['constant' if isinstance(bit, str) else
+                           'ff' if bit in ff_outputs else 'non_ff'] += 1
     # synth_xilinx folds fixed-tap FF chains into SRL16E/SRLC32E cells. Their
     # D-to-Q path crosses clock edges; treating them as ordinary combinational
     # cells incorrectly joins several pipeline stages into one timing cone.
@@ -105,6 +113,9 @@ summary = dict(top=top, endpoints=len(endpoints), over7=sum(row[1] > 7 for row i
                ram_over2=sum(row[2] > 2 for row in rows),
                max_levels=max((depth.get(bit, 0) for _, bit in endpoints), default=0),
                max_ram_levels=max((ram_depth.get(bit, -1) for _, bit in endpoints), default=-1))
+summary.update(async_addr_ff=address_counts['ff'],
+               async_addr_constant=address_counts['constant'],
+               async_addr_non_ff=address_counts['non_ff'])
 base.with_suffix('.timing.json').write_text(json.dumps(summary, indent=2) + '\n')
 print(json.dumps(summary))
 print('Violations by endpoint owner:')
