@@ -1,0 +1,54 @@
+SOURCE: G:\orca\p118\EdRV32-FPGA\gpu2_geom_r3\device_map\edrv32_fpga_probe_gpu2_geom_top.dmr
+Top 50 deduplicated native Clock/Reset/CE/Other High Fanout rows.
+Net	Fanout	Driver
+ntclkbufg_0	26970	clkbufg_0
+N0_0	988	N0_0
+u_geom/u_clear_bbox/N2	949	u_geom/u_clear_bbox/N2
+u_geom/u_draw/u_vertex/source_advance_w	406	u_geom/u_draw/u_vertex/N75
+u_geom/u_draw/u_clip/intersection_active_r	296	u_geom/u_draw/u_clip/intersection_active_r
+u_geom/u_draw/u_write/N240	288	u_geom/u_draw/u_write/N240
+u_geom/u_draw/post_math_valid_w	282	u_geom/u_draw/u_post/operand_valid_r
+u_geom/u_draw/vertex_native_selected_w	279	u_geom/u_draw/N347
+u_geom/u_draw/N630	277	u_geom/u_draw/N630
+u_geom/u_bin/state_r_reg [10]	264	u_geom/u_bin/state_r_reg[10]
+u_geom/u_draw/state_r_reg [1]	263	u_geom/u_draw/state_r_reg[1]
+u_geom/u_draw/state_r_reg [3]	263	u_geom/u_draw/state_r_reg[3]
+u_geom/u_draw/u_write/read_r [0]	260	u_geom/u_draw/u_write/read_r[0]
+u_geom/u_draw/u_front/receive_w	259	u_geom/u_draw/u_front/N229
+u_geom/u_draw/u_write/read_r [1]	259	u_geom/u_draw/u_write/read_r[1]
+N145	258	N145
+u_geom/u_draw/u_post/N11319	258	u_geom/u_draw/u_post/N11322_3
+u_geom/u_bin/state_r_reg [6]	257	u_geom/u_bin/state_r_reg[6]
+u_geom/u_draw/u_write/N252	256	u_geom/u_draw/u_write/N252_5
+u_geom/u_draw/u_write/N248	256	u_geom/u_draw/u_write/N248
+u_geom/u_draw/_N39994	256	u_geom/u_draw/N292_121_4
+u_geom/u_draw/_N39974	256	u_geom/u_draw/N292_101_1
+u_geom/u_bin/state_r_reg [8]	255	u_geom/u_bin/state_r_reg[8]
+u_geom/u_draw/u_bbox/accept_w	250	u_geom/u_draw/u_vertex/N717_9
+u_geom/u_bin/need_state_w	229	u_geom/u_bin/N5
+u_geom/u_draw/primitive_saved_w	229	u_geom/u_draw/N141_3[0]
+u_geom/u_draw/u_math/N285	212	u_geom/u_draw/u_math/N285
+u_geom/u_draw/u_math/_N50413	199	u_geom/u_draw/u_math/N49_50
+u_geom/u_draw/N5286	198	u_geom/u_draw/N5286
+u_geom/u_draw/u_math/N339	198	u_geom/u_draw/u_math/N339_3
+u_geom/u_draw/post_metadata_data_w [96]	197	u_geom/u_draw/u_post/streaming_w_14[6]
+stop_r	196	stop_r
+u_geom/u_draw/N5223	195	u_geom/u_draw/N5223
+u_geom/u_draw/u_math/_N50396	192	u_geom/u_draw/u_math/N49_54
+u_geom/u_draw/u_post/operand_a_stage_w	191	u_geom/u_draw/u_post/N2
+u_geom/u_draw/u_vertex/N392	175	u_geom/u_draw/u_vertex/N392
+u_geom/u_bin/count_r [2]	169	u_geom/u_bin/count_r[2]
+u_geom/u_draw/u_front/offset_r [4]	164	u_geom/u_draw/u_front/offset_r[4]
+u_geom/u_draw/u_post/N1104	164	u_geom/u_draw/u_post/N1104_mux2
+u_geom/u_draw/u_front/offset_r [3]	163	u_geom/u_draw/u_front/offset_r[3]
+u_geom/u_draw/N1766	157	u_geom/u_draw/N740_1
+u_geom/N292	151	u_geom/N292
+u_geom/N296	146	u_geom/N296
+u_geom/u_draw/u_math/u_sfu/g_engine[0].count_r [0]	146	u_geom/u_draw/u_math/u_sfu/g_engine[0].count_r[0]
+u_geom/u_draw/u_math/vertex_vec_w	143	u_geom/u_draw/u_math/N234
+u_geom/u_draw/u_math/vertex_dp_w	143	u_geom/u_draw/u_math/N236
+u_geom/u_draw/u_math/short_valid_r [2]	143	u_geom/u_draw/u_math/short_valid_r[2]
+u_geom/command_accept_w	139	u_geom/N9
+N141	135	N141
+u_geom/u_draw/u_math/sfu0_tag_w [14]	135	u_geom/u_draw/u_math/u_sfu/g_engine[0].queue_head_r[46]
+Total nets with fanout >16: not obtained; native high-fanout table is truncated. Checked synthesize/*.snr and device_map/*.dmr; control-set histogram is not net count.
