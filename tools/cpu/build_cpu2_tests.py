@@ -111,7 +111,8 @@ def main():
         return
     sources = [(ENV / 'smoke.S', 'smoke'), (ENV / 'trap.S', 'trap'),
                (ENV / 'redirect.S', 'redirect'), (ENV / 'dispatch.S', 'dispatch'),
-               (ENV / 'load_stream.S', 'load_stream')]
+               (ENV / 'load_stream.S', 'load_stream'),
+               (ENV / 'stall_load.S', 'stall_load')]
     if args.suite == 'isa':
         for group in ['rv32ui', 'rv32um']:
             for source in sorted((ROOT / 'third_party/riscv-tests/isa' / group).glob('*.S')):

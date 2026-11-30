@@ -280,8 +280,10 @@ module edrv32_cpu2_dcache (
             m_fresh_r <= 1'b0;
             m_conflict_r <= 1'b0;
         end else begin
+            // spec 5.2: while W holds the arrays the D read does not happen; the early
+            // load then misses in E and completes in W.
             if (d_go_i)
-                e_fresh_r <= 1'b1;
+                e_fresh_r <= !hold_i;
             else if ((rd_en_w && !hold_i) || rd_fsm_w || tag_change_w)
                 e_fresh_r <= 1'b0;
             if (e_fire_i && e_port_i)
