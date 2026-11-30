@@ -1,5 +1,5 @@
-# GPU v2 full T package probe, 220 MHz.
-create_clock -name {clk_gpu2_tile} [get_ports {clk_i}] -period {4.545} -waveform {0.000 2.272}
+# GPU v2 full T package probe, 165 MHz (6.061 ns) probe for the 150 MHz design point.
+create_clock -name {clk_gpu2_tile} [get_ports {clk_i}] -period {6.061} -waveform {0.000 3.030}
 # Card 120: ADS packed inferred u_issue lookup ROMs into dual-port dpram with a floating
 # DIA (DRC-0006). All GPU RAM/ROM are IP wrappers, so inferred ones map to plain logic
 # (ADS Synthesis User Guide 5.16/5.18).
