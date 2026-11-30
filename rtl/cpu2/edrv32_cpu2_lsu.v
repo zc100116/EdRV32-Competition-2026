@@ -618,7 +618,32 @@ module edrv32_cpu2_lsu #(
     assign dc_cancel_valid_o = cancel_valid_i;
     assign dc_cancel_tag_o = cancel_tag_i;
     assign dc_age_head_o = age_head_i;
-    assign dc_early_valid_o = early_req_valid_i && !early_block_w;
+    wire [7:0] early_port_valid_q_w;
+    wire unused_early_port_valid_w = ^(early_port_valid_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_early_port_valid (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, early_req_valid_i}),
+        .data1_i({{7{1'b0}}, 1'b0}),
+        .select_i(early_block_w),
+        .data_o(early_port_valid_q_w)
+    );
+    assign dc_early_valid_o = early_port_valid_q_w[0:0];
+
+    wire early_blocked_next_w;
+    wire early_blocked_eligible_w = early_req_valid_i &&
+    !(cancel_valid_i && ((early_req_tag_i - age_head_i) >= cancel_age_w));
+    wire [7:0] early_blocked_next_q_w;
+    wire unused_early_blocked_next_w = ^(early_blocked_next_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_early_blocked_next (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, 1'b0}),
+        .data1_i({{7{1'b0}}, early_blocked_eligible_w}),
+        .select_i(early_block_w),
+        .data_o(early_blocked_next_q_w)
+    );
+    assign early_blocked_next_w = early_blocked_next_q_w[0:0];
     assign dc_early_addr_o = early_req_addr_i;
     assign dc_early_tag_o = early_req_tag_i;
     assign early_resp_valid_o = early_valid_r;
@@ -653,8 +678,25 @@ module edrv32_cpu2_lsu #(
         addr_r[31:2] == dc_req_addr_o[31:2] && dc_req_tag_o != tag_r)));
     // CPU 3.7: an early query belongs to the new in-order ID load. Every
     // resident store is older; tag selection must not precede word comparison.
-    assign early_conflict_w = |sq_early_conflict_w ||
-        (state_r != S_IDLE && store_r && addr_r[31:2] == early_req_addr_i[31:2]);
+    // The same thirty-bit word equality has ten independent LUT6 leaves.
+    // The carry reduction adds no LUT after a leaf; no new word is compared.
+    wire [9:0] early_active_equal_w;
+    genvar early_active_part;
+    generate
+        for (early_active_part = 0; early_active_part < 10;
+            early_active_part = early_active_part+1) begin : g_early_active_word
+            assign early_active_equal_w[early_active_part] =
+            addr_r[3*early_active_part+2 +: 3] ==
+            early_req_addr_i[3*early_active_part+2 +: 3];
+        end
+    endgenerate
+    wire [11:0] early_active_unequal_w =
+    {1'b0, !(state_r != S_IDLE && store_r), ~early_active_equal_w} + 12'h7ff;
+    wire unused_early_active_w = ^early_active_unequal_w[10:0];
+    wire [5:0] early_any_w =
+    {1'b0,sq_early_conflict_w,!early_active_unequal_w[11]} + 6'h1f;
+    wire unused_early_any_w = ^early_any_w[4:0];
+    assign early_conflict_w = early_any_w[5];
     generate
         for (sq = 0; sq < SQ_DEPTH; sq = sq + 1) begin : g_store_queue
             localparam [1:0] SQ_INDEX = sq;
@@ -687,8 +729,19 @@ module edrv32_cpu2_lsu #(
             assign sq_load_conflict_w[sq] = sq_valid_r[sq] &&
                 (sq_committed_r[sq] || sq_age_w[sq] < front_age_w) &&
                 sq_addr_w[sq][31:2] == dc_req_addr_o[31:2];
-            assign sq_early_conflict_w[sq] = sq_valid_r[sq] &&
-                sq_addr_w[sq][31:2] == early_req_addr_i[31:2];
+            wire [29:0] early_word_addr_w = sq_addr_w[sq][31:2];
+            wire [9:0] early_equal_w;
+            genvar early_word_part;
+            for (early_word_part = 0; early_word_part < 10;
+                early_word_part = early_word_part+1) begin : g_early_word
+                assign early_equal_w[early_word_part] =
+                early_word_addr_w[3*early_word_part +: 3] ==
+                early_req_addr_i[3*early_word_part+2 +: 3];
+            end
+            wire [11:0] early_unequal_w =
+            {1'b0, !sq_valid_r[sq], ~early_equal_w} + 12'h7ff;
+            wire unused_early_w = ^early_unequal_w[10:0];
+            assign sq_early_conflict_w[sq] = !early_unequal_w[11];
             assign sq_index_conflict_w[sq] = sq_valid_r[sq] &&
                 sq_tag_w[sq] == dc_req_tag_o && sq_beat_w[sq] == dc_req_beat_o;
             for (sq_other = 0; sq_other < SQ_DEPTH; sq_other = sq_other + 1) begin : g_older
@@ -771,8 +824,7 @@ module edrv32_cpu2_lsu #(
             end
             if (queue_promote_w) queue_valid_r <= 1'b0;
             early_valid_r <= dc_early_resp_valid_i || early_blocked_r;
-            early_blocked_r <= early_req_valid_i && early_block_w &&
-                !(cancel_valid_i && ((early_req_tag_i - age_head_i) >= cancel_age_w));
+            early_blocked_r <= early_blocked_next_w;
             if (cancel_valid_i &&
                 ((early_result_tag_w - age_head_i) >= cancel_age_w))
                 early_valid_r <= 1'b0;

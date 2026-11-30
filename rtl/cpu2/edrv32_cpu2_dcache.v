@@ -417,10 +417,220 @@ module edrv32_cpu2_dcache #(
     assign promote_w = accept_w && !refresh_start_w && dc_req_early_i &&
         early_tag_match_w && early_reuse_w;
     assign read_array_w = query_w && array_free_w && !promote_w;
-    assign early_read_w = dc_early_valid_i && array_free_w &&
-        (!read_array_w || (ISSUE_WIDTH == 2 &&
-        (query_store_w || dc_early_addr_i[3:2] != query_addr_w[3:2])));
-    assign port_addr_w = ISSUE_WIDTH == 1 && early_read_w ? dc_early_addr_i : query_addr_w;
+    wire [7:0] early_valid_regions_w;
+    assign early_valid_regions_w[0] = 1'b0;
+    assign early_valid_regions_w[1] = dc_early_valid_i;
+    wire [7:0] early_valid_regions1_q_w;
+    wire unused_early_valid_regions1_w = ^(early_valid_regions1_q_w >> 2);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_early_valid_regions1 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{6{1'b0}}, {2{early_valid_regions_w[1]}}}),
+        .data1_i({{6{1'b0}}, {2{early_valid_regions_w[1]}}}),
+        .select_i(1'b0),
+        .data_o(early_valid_regions1_q_w)
+    );
+    assign early_valid_regions_w[2 +: 2] = early_valid_regions1_q_w[1:0];
+    wire [7:0] early_valid_regions2_q_w;
+    wire unused_early_valid_regions2_w = ^(early_valid_regions2_q_w >> 2);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_early_valid_regions2 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{6{1'b0}}, {2{early_valid_regions_w[2]}}}),
+        .data1_i({{6{1'b0}}, {2{early_valid_regions_w[2]}}}),
+        .select_i(1'b0),
+        .data_o(early_valid_regions2_q_w)
+    );
+    assign early_valid_regions_w[4 +: 2] = early_valid_regions2_q_w[1:0];
+    wire [7:0] early_valid_regions3_q_w;
+    wire unused_early_valid_regions3_w = ^(early_valid_regions3_q_w >> 2);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_early_valid_regions3 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{6{1'b0}}, {2{early_valid_regions_w[3]}}}),
+        .data1_i({{6{1'b0}}, {2{early_valid_regions_w[3]}}}),
+        .select_i(1'b0),
+        .data_o(early_valid_regions3_q_w)
+    );
+    assign early_valid_regions_w[6 +: 2] = early_valid_regions3_q_w[1:0];
+    wire unused_early_valid_regions_w = ^early_valid_regions_w;
+    // ID address admission: all eligibility cofactors use existing state.
+    // The same two-bit collision comparison is the sole late selection.
+    wire early_allow0_w = array_free_w &&
+    (!read_array_w || (ISSUE_WIDTH == 2 && query_store_w));
+    wire early_allow1_w = array_free_w && (!read_array_w || ISSUE_WIDTH == 2);
+    wire early_bank_collision_w = ISSUE_WIDTH == 2 &&
+    dc_early_addr_i[3:2] != query_addr_w[3:2];
+    wire early_allowed_w;
+    wire [7:0] early_allowed_q_w;
+    wire unused_early_allowed_w = ^(early_allowed_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_early_allowed (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, early_allow0_w}),
+        .data1_i({{7{1'b0}}, early_allow1_w}),
+        .select_i(early_bank_collision_w),
+        .data_o(early_allowed_q_w)
+    );
+    assign early_allowed_w = early_allowed_q_w[0:0];
+    wire [7:0] early_read_q_w;
+    wire unused_early_read_w = ^(early_read_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_early_read (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, 1'b0}),
+        .data1_i({{7{1'b0}}, early_allowed_w}),
+        .select_i(early_valid_regions_w[7]),
+        .data_o(early_read_q_w)
+    );
+    assign early_read_w = early_read_q_w[0:0];
+    wire [15:0] early_read_regions_w;
+    assign early_read_regions_w[0] = 1'b0;
+    assign early_read_regions_w[1] = early_read_w;
+    wire [7:0] early_read_regions1_q_w;
+    wire unused_early_read_regions1_w = ^(early_read_regions1_q_w >> 2);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_early_read_regions1 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{6{1'b0}}, {2{early_read_regions_w[1]}}}),
+        .data1_i({{6{1'b0}}, {2{early_read_regions_w[1]}}}),
+        .select_i(1'b0),
+        .data_o(early_read_regions1_q_w)
+    );
+    assign early_read_regions_w[2 +: 2] = early_read_regions1_q_w[1:0];
+    wire [7:0] early_read_regions2_q_w;
+    wire unused_early_read_regions2_w = ^(early_read_regions2_q_w >> 2);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_early_read_regions2 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{6{1'b0}}, {2{early_read_regions_w[2]}}}),
+        .data1_i({{6{1'b0}}, {2{early_read_regions_w[2]}}}),
+        .select_i(1'b0),
+        .data_o(early_read_regions2_q_w)
+    );
+    assign early_read_regions_w[4 +: 2] = early_read_regions2_q_w[1:0];
+    wire [7:0] early_read_regions3_q_w;
+    wire unused_early_read_regions3_w = ^(early_read_regions3_q_w >> 2);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_early_read_regions3 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{6{1'b0}}, {2{early_read_regions_w[3]}}}),
+        .data1_i({{6{1'b0}}, {2{early_read_regions_w[3]}}}),
+        .select_i(1'b0),
+        .data_o(early_read_regions3_q_w)
+    );
+    assign early_read_regions_w[6 +: 2] = early_read_regions3_q_w[1:0];
+    wire [7:0] early_read_regions4_q_w;
+    wire unused_early_read_regions4_w = ^(early_read_regions4_q_w >> 2);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_early_read_regions4 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{6{1'b0}}, {2{early_read_regions_w[4]}}}),
+        .data1_i({{6{1'b0}}, {2{early_read_regions_w[4]}}}),
+        .select_i(1'b0),
+        .data_o(early_read_regions4_q_w)
+    );
+    assign early_read_regions_w[8 +: 2] = early_read_regions4_q_w[1:0];
+    wire [7:0] early_read_regions5_q_w;
+    wire unused_early_read_regions5_w = ^(early_read_regions5_q_w >> 2);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_early_read_regions5 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{6{1'b0}}, {2{early_read_regions_w[5]}}}),
+        .data1_i({{6{1'b0}}, {2{early_read_regions_w[5]}}}),
+        .select_i(1'b0),
+        .data_o(early_read_regions5_q_w)
+    );
+    assign early_read_regions_w[10 +: 2] = early_read_regions5_q_w[1:0];
+    wire [7:0] early_read_regions6_q_w;
+    wire unused_early_read_regions6_w = ^(early_read_regions6_q_w >> 2);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_early_read_regions6 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{6{1'b0}}, {2{early_read_regions_w[6]}}}),
+        .data1_i({{6{1'b0}}, {2{early_read_regions_w[6]}}}),
+        .select_i(1'b0),
+        .data_o(early_read_regions6_q_w)
+    );
+    assign early_read_regions_w[12 +: 2] = early_read_regions6_q_w[1:0];
+    wire [7:0] early_read_regions7_q_w;
+    wire unused_early_read_regions7_w = ^(early_read_regions7_q_w >> 2);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_early_read_regions7 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{6{1'b0}}, {2{early_read_regions_w[7]}}}),
+        .data1_i({{6{1'b0}}, {2{early_read_regions_w[7]}}}),
+        .select_i(1'b0),
+        .data_o(early_read_regions7_q_w)
+    );
+    assign early_read_regions_w[14 +: 2] = early_read_regions7_q_w[1:0];
+    wire unused_early_read_regions_w = ^early_read_regions_w;
+
+    generate
+        if (ISSUE_WIDTH == 1) begin : g_early_port
+            wire [31:0] port_addr_a_w = query_addr_w;
+            wire [31:0] port_addr_b_w = dc_early_addr_i;
+            wire [1:0] port_addr_regions_w;
+            wire [7:0] port_addr_regions_q_w;
+            wire unused_port_addr_regions_w = ^(port_addr_regions_q_w >> 2);
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_port_addr_regions (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i({{6{1'b0}}, {2{early_read_regions_w[8]}}}),
+                .data1_i({{6{1'b0}}, {2{early_read_regions_w[8]}}}),
+                .select_i(1'b0),
+                .data_o(port_addr_regions_q_w)
+            );
+            assign port_addr_regions_w = port_addr_regions_q_w[1:0];
+            wire [7:0] port_addr0_q_w;
+            wire unused_port_addr0_w = ^(port_addr0_q_w >> 8);
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_port_addr0 (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i({{0{1'b0}}, port_addr_a_w[7:0]}),
+                .data1_i({{0{1'b0}}, port_addr_b_w[7:0]}),
+                .select_i(port_addr_regions_w[0]),
+                .data_o(port_addr0_q_w)
+            );
+            assign port_addr_w[7:0] = port_addr0_q_w[7:0];
+            wire [7:0] port_addr8_q_w;
+            wire unused_port_addr8_w = ^(port_addr8_q_w >> 8);
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_port_addr8 (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i({{0{1'b0}}, port_addr_a_w[15:8]}),
+                .data1_i({{0{1'b0}}, port_addr_b_w[15:8]}),
+                .select_i(port_addr_regions_w[0]),
+                .data_o(port_addr8_q_w)
+            );
+            assign port_addr_w[15:8] = port_addr8_q_w[7:0];
+            wire [7:0] port_addr16_q_w;
+            wire unused_port_addr16_w = ^(port_addr16_q_w >> 8);
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_port_addr16 (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i({{0{1'b0}}, port_addr_a_w[23:16]}),
+                .data1_i({{0{1'b0}}, port_addr_b_w[23:16]}),
+                .select_i(port_addr_regions_w[1]),
+                .data_o(port_addr16_q_w)
+            );
+            assign port_addr_w[23:16] = port_addr16_q_w[7:0];
+            wire [7:0] port_addr24_q_w;
+            wire unused_port_addr24_w = ^(port_addr24_q_w >> 8);
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_port_addr24 (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i({{0{1'b0}}, port_addr_a_w[31:24]}),
+                .data1_i({{0{1'b0}}, port_addr_b_w[31:24]}),
+                .select_i(port_addr_regions_w[1]),
+                .data_o(port_addr24_q_w)
+            );
+            assign port_addr_w[31:24] = port_addr24_q_w[7:0];
+        end else begin : g_normal_port
+            assign port_addr_w = query_addr_w;
+        end
+    endgenerate
+
     assign pipe_use_w = pipe_valid_r && (pipe_refresh_r || !resolved_r[pipe_slot_r]);
     // Carry reduction keeps each RAM tag comparison to one ordinary LUT
     // before its final validity/response qualification.
@@ -606,12 +816,122 @@ module edrv32_cpu2_dcache #(
     assign wb_finish_w = state_r == S_WB_B && axi_bvalid_i;
     assign fill_last_w = state_r == S_FILL && axi_rvalid_i && axi_rlast_i;
     assign fill_word_w = miss_addr_r[2] ? axi_rdata_i[63:32] : axi_rdata_i[31:0];
-    assign read_enable_w = read_array_w || early_read_w || maint_read_w ||
-        state_r == S_WB_READ;
-    assign read_set_w = maint_read_w ? maint_idx_r :
-        state_r == S_WB_READ ? wb_addr_r[13:5] : port_addr_w[13:5];
-    assign read_data_addr_w = state_r == S_WB_READ ? {wb_addr_r[13:5], bus_beat_r} :
-        port_addr_w[13:3];
+    wire [4:0] read_flags_w = {1'b0,read_array_w,early_read_regions_w[9],
+    maint_read_w,(state_r == S_WB_READ)} + 5'h0f;
+    wire unused_read_flags_w = ^read_flags_w[3:0];
+    assign read_enable_w = read_flags_w[4];
+
+    wire [8:0] writeback_set_w;
+    wire [8:0] writeback_set_a_w = port_addr_w[13:5];
+    wire [8:0] writeback_set_b_w = wb_addr_r[13:5];
+    wire [0:0] writeback_set_regions_w;
+    wire [7:0] writeback_set_regions_q_w;
+    wire unused_writeback_set_regions_w = ^(writeback_set_regions_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_writeback_set_regions (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, {1{state_r == S_WB_READ}}}),
+        .data1_i({{7{1'b0}}, {1{state_r == S_WB_READ}}}),
+        .select_i(1'b0),
+        .data_o(writeback_set_regions_q_w)
+    );
+    assign writeback_set_regions_w = writeback_set_regions_q_w[0:0];
+    wire [7:0] writeback_set0_q_w;
+    wire unused_writeback_set0_w = ^(writeback_set0_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_writeback_set0 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, writeback_set_a_w[7:0]}),
+        .data1_i({{0{1'b0}}, writeback_set_b_w[7:0]}),
+        .select_i(writeback_set_regions_w[0]),
+        .data_o(writeback_set0_q_w)
+    );
+    assign writeback_set_w[7:0] = writeback_set0_q_w[7:0];
+    wire [7:0] writeback_set8_q_w;
+    wire unused_writeback_set8_w = ^(writeback_set8_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_writeback_set8 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, writeback_set_a_w[8:8]}),
+        .data1_i({{7{1'b0}}, writeback_set_b_w[8:8]}),
+        .select_i(writeback_set_regions_w[0]),
+        .data_o(writeback_set8_q_w)
+    );
+    assign writeback_set_w[8:8] = writeback_set8_q_w[0:0];
+    wire [8:0] read_set_a_w = writeback_set_w;
+    wire [8:0] read_set_b_w = maint_idx_r;
+    wire [0:0] read_set_regions_w;
+    wire [7:0] read_set_regions_q_w;
+    wire unused_read_set_regions_w = ^(read_set_regions_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_read_set_regions (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, {1{maint_read_w}}}),
+        .data1_i({{7{1'b0}}, {1{maint_read_w}}}),
+        .select_i(1'b0),
+        .data_o(read_set_regions_q_w)
+    );
+    assign read_set_regions_w = read_set_regions_q_w[0:0];
+    wire [7:0] read_set0_q_w;
+    wire unused_read_set0_w = ^(read_set0_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_read_set0 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, read_set_a_w[7:0]}),
+        .data1_i({{0{1'b0}}, read_set_b_w[7:0]}),
+        .select_i(read_set_regions_w[0]),
+        .data_o(read_set0_q_w)
+    );
+    assign read_set_w[7:0] = read_set0_q_w[7:0];
+    wire [7:0] read_set8_q_w;
+    wire unused_read_set8_w = ^(read_set8_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_read_set8 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, read_set_a_w[8:8]}),
+        .data1_i({{7{1'b0}}, read_set_b_w[8:8]}),
+        .select_i(read_set_regions_w[0]),
+        .data_o(read_set8_q_w)
+    );
+    assign read_set_w[8:8] = read_set8_q_w[0:0];
+
+    wire [10:0] read_data_addr_a_w = port_addr_w[13:3];
+    wire [10:0] read_data_addr_b_w = {wb_addr_r[13:5],bus_beat_r};
+    wire [0:0] read_data_addr_regions_w;
+    wire [7:0] read_data_addr_regions_q_w;
+    wire unused_read_data_addr_regions_w = ^(read_data_addr_regions_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_read_data_addr_regions (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, {1{state_r == S_WB_READ}}}),
+        .data1_i({{7{1'b0}}, {1{state_r == S_WB_READ}}}),
+        .select_i(1'b0),
+        .data_o(read_data_addr_regions_q_w)
+    );
+    assign read_data_addr_regions_w = read_data_addr_regions_q_w[0:0];
+    wire [7:0] read_data_addr0_q_w;
+    wire unused_read_data_addr0_w = ^(read_data_addr0_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_read_data_addr0 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, read_data_addr_a_w[7:0]}),
+        .data1_i({{0{1'b0}}, read_data_addr_b_w[7:0]}),
+        .select_i(read_data_addr_regions_w[0]),
+        .data_o(read_data_addr0_q_w)
+    );
+    assign read_data_addr_w[7:0] = read_data_addr0_q_w[7:0];
+    wire [7:0] read_data_addr8_q_w;
+    wire unused_read_data_addr8_w = ^(read_data_addr8_q_w >> 3);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_read_data_addr8 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{5{1'b0}}, read_data_addr_a_w[10:8]}),
+        .data1_i({{5{1'b0}}, read_data_addr_b_w[10:8]}),
+        .select_i(read_data_addr_regions_w[0]),
+        .data_o(read_data_addr8_q_w)
+    );
+    assign read_data_addr_w[10:8] = read_data_addr8_q_w[2:0];
+
     assign data_write_w = buffer_valid_r || (state_r == S_FILL && axi_rvalid_i);
     assign data_write_addr_w = buffer_valid_r ? buffer_addr_r[13:3] :
         {miss_addr_r[13:5], bus_beat_r};
@@ -665,6 +985,10 @@ module edrv32_cpu2_dcache #(
     assign drop_w = valid_r[head_r] && canceled_r[head_r] && state_r == S_IDLE;
     assign release_w = pop_w || drop_w;
     assign range_count_w = range_lines_w - {7'd0, maint_addr_i[31:5]};
+    wire [2:0] lru_read_flags_w = {1'b0,read_array_w,
+    (ISSUE_WIDTH == 1 && early_read_regions_w[9])} + 3'd3;
+    wire lru_read_w = lru_read_flags_w[2];
+    wire unused_lru_read_w = ^lru_read_flags_w[1:0];
     genvar way;
     genvar word_bank;
     genvar record;
@@ -745,7 +1069,7 @@ module edrv32_cpu2_dcache #(
                     .wr_en_i(tag_write_w),
                     .wr_addr_i(tag_addr_w),
                     .wr_data_i(tag_data_w),
-                    .rd_en_i(early_read_w),
+                    .rd_en_i(early_read_regions_w[14]),
                     .rd_addr_i(dc_early_addr_i[13:5]),
                     .rd_data_o(early_tag_way_w[way])
                 );
@@ -754,9 +1078,69 @@ module edrv32_cpu2_dcache #(
                     wire normal_read_w = (read_array_w && !query_store_w &&
                         query_addr_w[3:2] == BANK) ||
                         (state_r == S_WB_READ && read_data_addr_w[0] == BANK[1]);
-                    wire early_bank_read_w = early_read_w && dc_early_addr_i[3:2] == BANK;
+                    wire early_bank_read_w;
+                    wire [7:0] early_bank_read_q_w;
+                    wire unused_early_bank_read_w = ^(early_bank_read_q_w >> 1);
+                    (* keep = "true", keep_hierarchy =
+                        "yes" *) edrv32_cpu2_late_mux8 u_early_bank_read (
+                        .clk_i(clk_i),
+                        .rst_n_i(rst_n_i),
+                        .data0_i({{7{1'b0}}, 1'b0}),
+                        .data1_i({{7{1'b0}}, (dc_early_addr_i[3:2] == BANK)}),
+                        .select_i(early_read_regions_w[10+word_bank]),
+                        .data_o(early_bank_read_q_w)
+                    );
+                    assign early_bank_read_w = early_bank_read_q_w[0:0];
+
                     wire [9:0] normal_row_w = {read_data_addr_w[10:2],read_data_addr_w[1]};
                     wire [9:0] early_row_w = {dc_early_addr_i[13:5],dc_early_addr_i[4]};
+                    wire [2:0] bank_read_flags_w =
+                    {1'b0,normal_read_w,early_bank_read_w} + 3'd3;
+                    wire bank_read_w = bank_read_flags_w[2];
+                    wire unused_bank_read_w = ^bank_read_flags_w[1:0];
+                    wire [9:0] bank_read_row_w;
+                    wire [9:0] bank_read_row_a_w = early_row_w;
+                    wire [9:0] bank_read_row_b_w = normal_row_w;
+                    wire [3:0] bank_read_row_select_w;
+                    assign bank_read_row_select_w[1] = normal_read_w;
+                    wire [7:0] bank_read_row_copy1_q_w;
+                    wire unused_bank_read_row_copy1_w = ^(bank_read_row_copy1_q_w >> 2);
+                    (* keep = "true", keep_hierarchy =
+                        "yes" *) edrv32_cpu2_late_mux8 u_bank_read_row_copy1 (
+                        .clk_i(clk_i),
+                        .rst_n_i(rst_n_i),
+                        .data0_i({{6{1'b0}}, {2{bank_read_row_select_w[1]}}}),
+                        .data1_i({{6{1'b0}}, {2{bank_read_row_select_w[1]}}}),
+                        .select_i(1'b0),
+                        .data_o(bank_read_row_copy1_q_w)
+                    );
+                    assign bank_read_row_select_w[2 +: 2] = bank_read_row_copy1_q_w[1:0];
+                    wire [7:0] bank_read_row0_q_w;
+                    wire unused_bank_read_row0_w = ^(bank_read_row0_q_w >> 8);
+                    (* keep = "true", keep_hierarchy =
+                        "yes" *) edrv32_cpu2_late_mux8 u_bank_read_row0 (
+                        .clk_i(clk_i),
+                        .rst_n_i(rst_n_i),
+                        .data0_i({{0{1'b0}}, bank_read_row_a_w[7:0]}),
+                        .data1_i({{0{1'b0}}, bank_read_row_b_w[7:0]}),
+                        .select_i(bank_read_row_select_w[2]),
+                        .data_o(bank_read_row0_q_w)
+                    );
+                    assign bank_read_row_w[7:0] = bank_read_row0_q_w[7:0];
+                    wire [7:0] bank_read_row8_q_w;
+                    wire unused_bank_read_row8_w = ^(bank_read_row8_q_w >> 2);
+                    (* keep = "true", keep_hierarchy =
+                        "yes" *) edrv32_cpu2_late_mux8 u_bank_read_row8 (
+                        .clk_i(clk_i),
+                        .rst_n_i(rst_n_i),
+                        .data0_i({{6{1'b0}}, bank_read_row_a_w[9:8]}),
+                        .data1_i({{6{1'b0}}, bank_read_row_b_w[9:8]}),
+                        .select_i(bank_read_row_select_w[2]),
+                        .data_o(bank_read_row8_q_w)
+                    );
+                    assign bank_read_row_w[9:8] = bank_read_row8_q_w[1:0];
+                    wire unused_bank_read_row_select_w = ^bank_read_row_select_w;
+                    assign bank_read_row_select_w[0] = 1'b0;
                     edrv32_ram_cpu2_cache_word_bank u_data (
                         .clk_i(clk_i),
                         .wr_en_i(data_write_w &&
@@ -765,8 +1149,8 @@ module edrv32_cpu2_dcache #(
                         .wr_addr_i({data_write_addr_w[10:2],data_write_addr_w[1]}),
                         .wr_data_i(data_write_data_w[32*(word_bank%2) +: 32]),
                         .wr_mask_i(data_write_mask_w[4*(word_bank%2) +: 4]),
-                        .rd_en_i(normal_read_w || early_bank_read_w),
-                        .rd_addr_i(normal_read_w ? normal_row_w : early_row_w),
+                        .rd_en_i(bank_read_w),
+                        .rd_addr_i(bank_read_row_w),
                         .rd_data_o(bank_data_w[word_bank])
                     );
                 end
@@ -792,14 +1176,83 @@ module edrv32_cpu2_dcache #(
         .wr_en_i(scan_r || lru_valid_r),
         .wr_addr_i(scan_r ? scan_idx_r : lru_set_r),
         .wr_data_i(scan_r ? 1'b0 : lru_data_r),
-        .rd_en_i(read_array_w || (ISSUE_WIDTH == 1 && early_read_w)),
+        .rd_en_i(lru_read_w),
         .rd_addr_i(ISSUE_WIDTH == 1 ? port_addr_w[13:5] : query_addr_w[13:5]),
         .rd_data_o(lru_w)
     );
 
-    assign early_held_next_w = early_cancel_w || early_consume_w ||
-        early_array_write_w || maint_accept_w || fence_accept_w || dc_early_valid_i ?
-        1'b0 : early_valid_r ? 1'b1 : early_held_r;
+    // Preserve the old control/data FFs and CEs. Only the incoming ID query
+    // selects their replacement values; ordinary response control is unchanged.
+    wire early_clear_w = early_cancel_w || early_consume_w || early_array_write_w ||
+    maint_accept_w || fence_accept_w;
+    wire early_old_conflict_w = early_valid_r && ((|early_conflict_w) ||
+        (buffer_valid_r && buffer_addr_r[31:2] == early_addr_r[31:2]));
+    wire [2:0] early_base_w = {
+    early_valid_r && !early_clear_w,
+    early_grant_r && !early_clear_w && !early_old_conflict_w,
+    !early_clear_w && (early_valid_r || early_held_r)};
+    wire [29:0] new_buffer_word_w = buffer_addr_r[31:2];
+    wire [9:0] new_buffer_equal_w;
+    genvar early_buffer_part;
+    generate
+        for (early_buffer_part = 0; early_buffer_part < 10;
+            early_buffer_part = early_buffer_part+1) begin : g_early_buffer_word
+            assign new_buffer_equal_w[early_buffer_part] =
+            new_buffer_word_w[3*early_buffer_part +: 3] ==
+            dc_early_addr_i[3*early_buffer_part+2 +: 3];
+        end
+    endgenerate
+    wire [11:0] new_buffer_unequal_w =
+    {1'b0,!buffer_valid_r,~new_buffer_equal_w} + 12'h7ff;
+    wire unused_new_buffer_w = ^new_buffer_unequal_w[10:0];
+    wire early_new_grant_w;
+    wire early_new_query_w;
+    wire [2:0] early_next_w;
+    wire [7:0] early_new_grant_q_w;
+    wire unused_early_new_grant_w = ^(early_new_grant_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_early_new_grant (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, 1'b0}),
+        .data1_i({{7{1'b0}}, early_read_regions_w[15]}),
+        .select_i(new_buffer_unequal_w[11]),
+        .data_o(early_new_grant_q_w)
+    );
+    assign early_new_grant_w = early_new_grant_q_w[0:0];
+    wire [7:0] early_new_query_q_w;
+    wire unused_early_new_query_w = ^(early_new_query_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_early_new_query (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, 1'b0}),
+        .data1_i({{7{1'b0}}, (!maint_accept_w && !fence_accept_w)}),
+        .select_i(early_valid_regions_w[7]),
+        .data_o(early_new_query_q_w)
+    );
+    assign early_new_query_w = early_new_query_q_w[0:0];
+    wire [7:0] early_state_q_w;
+    wire unused_early_state_w = ^(early_state_q_w >> 3);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_early_state (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{5{1'b0}}, early_base_w}),
+        .data1_i({{5{1'b0}}, {1'b1,early_new_grant_w,1'b0}}),
+        .select_i(early_new_query_w),
+        .data_o(early_state_q_w)
+    );
+    assign early_next_w = early_state_q_w[2:0];
+    assign early_held_next_w = early_next_w[0];
+
+    wire [32-SRAM_BITS:0] early_sram_unequal_w =
+    {1'b0,(dc_early_addr_i[31:SRAM_BITS] ^ EDRV32_SRAM_BASE[31:SRAM_BITS])} +
+    {1'b0,{(32-SRAM_BITS){1'b1}}};
+    wire [32-DDR_BITS:0] early_ddr_unequal_w =
+    {1'b0,(dc_early_addr_i[31:DDR_BITS] ^ EDRV32_DDR_BASE[31:DDR_BITS])} +
+    {1'b0,{(32-DDR_BITS){1'b1}}};
+    wire [2:0] early_region_w = {1'b0,!early_sram_unequal_w[32-SRAM_BITS],
+    !early_ddr_unequal_w[32-DDR_BITS]} + 3'd3;
+    wire unused_early_region_w = ^{early_sram_unequal_w[31-SRAM_BITS:0],
+    early_ddr_unequal_w[31-DDR_BITS:0],early_region_w[1:0]};
     wire [31:0] early_capture_data_w;
     genvar capture_half;
     generate
@@ -822,15 +1275,16 @@ module edrv32_cpu2_dcache #(
         if (ISSUE_WIDTH == 1) begin : g_shared_early_lru
             assign early_lru_w = lru_w;
         end else begin : g_early_lru
-            // A second read image shares all writes, without a 512-bit FF copy.
-            (* ram_style = "distributed" *) reg memory_r [0:511];
-            reg data_r;
-            assign early_lru_w = data_r;
-            always @(posedge clk_i) begin
-                if (scan_r || lru_valid_r)
-                    memory_r[scan_r ? scan_idx_r : lru_set_r] <= scan_r ? 1'b0 : lru_data_r;
-                if (early_read_w) data_r <= memory_r[dc_early_addr_i[13:5]];
-            end
+            // The second image keeps the same writes and read capture edge.
+            edrv32_ram_cpu2_cache_lru u_lru (
+                .clk_i(clk_i),
+                .wr_en_i(scan_r || lru_valid_r),
+                .wr_addr_i(scan_r ? scan_idx_r : lru_set_r),
+                .wr_data_i(scan_r ? 1'b0 : lru_data_r),
+                .rd_en_i(early_read_regions_w[15]),
+                .rd_addr_i(dc_early_addr_i[13:5]),
+                .rd_data_o(early_lru_w)
+            );
         end
         for (meta_part = 0; meta_part < 3; meta_part = meta_part+1) begin : g_early_victim
             localparam BITS = meta_part == 2 ? 6 : 7;
@@ -855,6 +1309,12 @@ module edrv32_cpu2_dcache #(
         end
     endgenerate
 
+    // Retain the existing main held-state copy beside the three metadata
+    // copies; identical next values must not collapse their physical regions.
+    (* keep = "true" *) always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) early_held_r <= 1'b0;
+        else early_held_r <= early_next_w[0];
+    end
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             state_r <= S_IDLE;
@@ -878,7 +1338,6 @@ module edrv32_cpu2_dcache #(
             buffer_valid_r <= 1'b0;
             early_valid_r <= 1'b0;
             early_grant_r <= 1'b0;
-            early_held_r <= 1'b0;
             bus_beat_r <= 2'd0;
             fill_error_r <= 1'b0;
             segment_dirty_r <= 32'd0;
@@ -900,22 +1359,8 @@ module edrv32_cpu2_dcache #(
                 refresh_error_r <= 1'b0;
             end
             if (commit_fire_w && refresh_failed_w) refresh_error_r <= 1'b0;
-            if (early_valid_r && !early_held_r) early_held_r <= 1'b1;
-            if (early_valid_r && ((|early_conflict_w) ||
-                (buffer_valid_r && buffer_addr_r[31:2] == early_addr_r[31:2])))
-                early_grant_r <= 1'b0;
-            if (early_cancel_w || early_consume_w || early_array_write_w ||
-                maint_accept_w || fence_accept_w) begin
-                early_valid_r <= 1'b0;
-                early_grant_r <= 1'b0;
-                early_held_r <= 1'b0;
-            end
-            if (dc_early_valid_i && !maint_accept_w && !fence_accept_w) begin
-                early_valid_r <= 1'b1;
-                early_grant_r <= early_read_w &&
-                    !(buffer_valid_r && buffer_addr_r[31:2] == dc_early_addr_i[31:2]);
-                early_held_r <= 1'b0;
-            end
+            early_valid_r <= early_next_w[2];
+            early_grant_r <= early_next_w[1];
             if (scan_r) begin
                 scan_idx_r <= scan_idx_r + 9'd1;
                 if (scan_idx_r == 511) scan_r <= 1'b0;
@@ -1166,12 +1611,11 @@ module edrv32_cpu2_dcache #(
             pipe_early1_r <= dc_early_way1_data_o;
             pipe_early_hit_r <= dc_early_hit_o;
         end
-        if (dc_early_valid_i) begin
-            early_addr_r <= dc_early_addr_i;
+        if (early_valid_regions_w[4]) early_addr_r[15:0] <= dc_early_addr_i[15:0];
+        if (early_valid_regions_w[5]) early_addr_r[31:16] <= dc_early_addr_i[31:16];
+        if (early_valid_regions_w[6]) begin
             early_tag_r <= dc_early_tag_i;
-            early_cached_r <=
-                dc_early_addr_i[31:SRAM_BITS] == EDRV32_SRAM_BASE[31:SRAM_BITS] ||
-                dc_early_addr_i[31:DDR_BITS] == EDRV32_DDR_BASE[31:DDR_BITS];
+            early_cached_r <= early_region_w[2];
         end
         if (early_valid_r && !early_held_r) begin
             early_held_data_r <= early_capture_data_w;

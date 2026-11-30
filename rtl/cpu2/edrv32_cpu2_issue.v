@@ -1010,7 +1010,75 @@ module edrv32_cpu2_issue #(
     wire early_slot_w = ISSUE_WIDTH == 2 && d_load_w[1] &&
         !(d_load_w[0] || d_store_w[0]);
     assign early_req_tag_o = early_slot_w ? slot_tag_w[1] : slot_tag_w[0];
-    assign early_req_addr_o = early_slot_w ? early_addr_w[1] : early_addr_w[0];
+    generate
+        if (ISSUE_WIDTH == 2) begin : g_early_slot_addr
+            wire [31:0] early_slot_addr_a_w = early_addr_w[0];
+            wire [31:0] early_slot_addr_b_w = early_addr_w[1];
+            wire [3:0] early_slot_addr_select_w;
+            assign early_slot_addr_select_w[1] = early_slot_w;
+            wire [7:0] early_slot_addr_copy1_q_w;
+            wire unused_early_slot_addr_copy1_w = ^(early_slot_addr_copy1_q_w >> 2);
+            (* keep = "true", keep_hierarchy =
+                "yes" *) edrv32_cpu2_late_mux8 u_early_slot_addr_copy1 (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i({{6{1'b0}}, {2{early_slot_addr_select_w[1]}}}),
+                .data1_i({{6{1'b0}}, {2{early_slot_addr_select_w[1]}}}),
+                .select_i(1'b0),
+                .data_o(early_slot_addr_copy1_q_w)
+            );
+            assign early_slot_addr_select_w[2 +: 2] = early_slot_addr_copy1_q_w[1:0];
+            wire [7:0] early_slot_addr0_q_w;
+            wire unused_early_slot_addr0_w = ^(early_slot_addr0_q_w >> 8);
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_early_slot_addr0 (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i({{0{1'b0}}, early_slot_addr_a_w[7:0]}),
+                .data1_i({{0{1'b0}}, early_slot_addr_b_w[7:0]}),
+                .select_i(early_slot_addr_select_w[2]),
+                .data_o(early_slot_addr0_q_w)
+            );
+            assign early_req_addr_o[7:0] = early_slot_addr0_q_w[7:0];
+            wire [7:0] early_slot_addr8_q_w;
+            wire unused_early_slot_addr8_w = ^(early_slot_addr8_q_w >> 8);
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_early_slot_addr8 (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i({{0{1'b0}}, early_slot_addr_a_w[15:8]}),
+                .data1_i({{0{1'b0}}, early_slot_addr_b_w[15:8]}),
+                .select_i(early_slot_addr_select_w[2]),
+                .data_o(early_slot_addr8_q_w)
+            );
+            assign early_req_addr_o[15:8] = early_slot_addr8_q_w[7:0];
+            wire [7:0] early_slot_addr16_q_w;
+            wire unused_early_slot_addr16_w = ^(early_slot_addr16_q_w >> 8);
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_early_slot_addr16 (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i({{0{1'b0}}, early_slot_addr_a_w[23:16]}),
+                .data1_i({{0{1'b0}}, early_slot_addr_b_w[23:16]}),
+                .select_i(early_slot_addr_select_w[3]),
+                .data_o(early_slot_addr16_q_w)
+            );
+            assign early_req_addr_o[23:16] = early_slot_addr16_q_w[7:0];
+            wire [7:0] early_slot_addr24_q_w;
+            wire unused_early_slot_addr24_w = ^(early_slot_addr24_q_w >> 8);
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_early_slot_addr24 (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i({{0{1'b0}}, early_slot_addr_a_w[31:24]}),
+                .data1_i({{0{1'b0}}, early_slot_addr_b_w[31:24]}),
+                .select_i(early_slot_addr_select_w[3]),
+                .data_o(early_slot_addr24_q_w)
+            );
+            assign early_req_addr_o[31:24] = early_slot_addr24_q_w[7:0];
+            wire unused_early_slot_addr_select_w = ^early_slot_addr_select_w;
+            assign early_slot_addr_select_w[0] = 1'b0;
+        end else begin : g_single_early_slot_addr
+            assign early_req_addr_o = early_addr_w[0];
+        end
+    endgenerate
+
     assign allocate0_tag_o = slot_tag_w[0];
     assign allocate0_pc_o = ib_head0_pc_i;
     assign allocate0_instr_o = ib_head0_instr_i;
