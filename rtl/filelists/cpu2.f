@@ -17,6 +17,7 @@
 ../cpu2/edrv32_cpu2_icache.v
 ../cpu2/edrv32_cpu2_mul.v
 ../cpu2/edrv32_cpu2_div.v
+../cpu2/edrv32_cpu2_csr_check.v
 ../cpu2/edrv32_cpu2_csr.v
 ../cpu2/edrv32_cpu2_backend.v
 ../cpu2/edrv32_cpu2_alu.v

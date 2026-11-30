@@ -15,7 +15,6 @@ module edrv32_cpu2_csr #(
     input wire [31:0] csr_src_i,
     input wire csr_commit_i,
     output reg [31:0] csr_rdata_o,
-    output wire csr_illegal_o,
 
     // Trap entry and return.
     input wire trap_valid_i,
@@ -66,7 +65,6 @@ module edrv32_cpu2_csr #(
     reg [63:0] hpm_count_r [0:H-1];
     reg [15:0] event_r;
     reg [1:0] branch_count_r;
-    reg exists_w;
     reg [31:0] write_data_w;
     reg [31:0] trace_value_w;
     wire [31:0] mip_w;
@@ -97,7 +95,6 @@ module edrv32_cpu2_csr #(
     assign hpm_addr_w = addr_w[4:0] >= 5'd3 && addr_w[4:0] <= 5'd6;
     assign hpm_idx_w = addr_w[1:0] - 2'd3;
     always @(*) begin
-        exists_w = 1'b1;
         csr_rdata_o = 32'b0;
         case (addr_w)
             12'h300: csr_rdata_o = mstatus_w;
@@ -118,27 +115,15 @@ module edrv32_cpu2_csr #(
             12'hc81: csr_rdata_o = mtime_i[63:32];
             12'hf11, 12'hf12, 12'hf13, 12'hf14: csr_rdata_o = 32'b0;
             default: begin
-                exists_w = 1'b0;
-                if (hpm_addr_w) begin
-                    if (addr_w[11:5] == 7'b0011001) begin
-                        exists_w = 1'b1;
-                        csr_rdata_o = {27'b0, event_select_r[hpm_idx_w]};
-                    end
-                    if (addr_w[11:5] == 7'b1011000 || addr_w[11:5] == 7'b1100000) begin
-                        exists_w = 1'b1;
-                        csr_rdata_o = hpm_count_r[hpm_idx_w][31:0];
-                    end
-                    if (addr_w[11:5] == 7'b1011100 || addr_w[11:5] == 7'b1100100) begin
-                        exists_w = 1'b1;
-                        csr_rdata_o = hpm_count_r[hpm_idx_w][63:32];
-                    end
-                end
+                if (hpm_addr_w && addr_w[11:5] == 7'b0011001)
+                    csr_rdata_o = {27'b0, event_select_r[hpm_idx_w]};
+                if (hpm_addr_w && (addr_w[11:5] == 7'b1011000 || addr_w[11:5] == 7'b1100000))
+                    csr_rdata_o = hpm_count_r[hpm_idx_w][31:0];
+                if (hpm_addr_w && (addr_w[11:5] == 7'b1011100 || addr_w[11:5] == 7'b1100100))
+                    csr_rdata_o = hpm_count_r[hpm_idx_w][63:32];
             end
         endcase
     end
-    // spec 4.1: missing CSRs and writes to read-only CSRs (except misa) are illegal.
-    assign csr_illegal_o = !exists_w ||
-        (write_intent_w && (addr_w[11:10] == 2'b11 || addr_w == 12'h344));
 
     assign csr_op_w = csr_instr_i[13:12];
     assign operand_w = csr_instr_i[14] ? {27'b0, csr_instr_i[19:15]} : csr_src_i;

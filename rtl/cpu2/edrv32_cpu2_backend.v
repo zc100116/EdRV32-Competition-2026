@@ -731,6 +731,10 @@ module edrv32_cpu2_backend #(
         dc_sq_empty_i;
     assign ic_inv_req_o = fencei_st_r == 2'd2;
 
+    edrv32_cpu2_csr_check u_csr_check (
+        .instr_i(mw_instr_r),
+        .illegal_o(csr_illegal_w)
+    );
     edrv32_cpu2_csr #(
         .FPU_FORMAT(FPU_FORMAT)
     ) u_csr (
@@ -740,7 +744,6 @@ module edrv32_cpu2_backend #(
         .csr_src_i(mw_res_r),
         .csr_commit_i(w_fire_w && mw_csr_r),
         .csr_rdata_o(csr_rdata_w),
-        .csr_illegal_o(csr_illegal_w),
         .trap_valid_i(w_trap_w),
         .trap_cause_i(w_irq_w && !w_exc_w ? irq_cause_r : w_cause_w),
         .trap_pc_i(mw_pc_r),

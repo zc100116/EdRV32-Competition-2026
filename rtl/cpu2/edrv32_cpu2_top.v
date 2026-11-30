@@ -270,6 +270,8 @@ module edrv32_cpu2_top #(
             wire ib_pair_w;
             wire [1:0] ib_pop_w;
             wire ib_swap_w;
+            wire [31:0] ib_old_instr_w;
+            wire [31:0] ib_young_instr_w;
             wire [31:0] ib_p0_instr_w;
             wire [31:0] ib_p1_instr_w;
             wire [31:0] ib_p0_pc_w;
@@ -291,6 +293,8 @@ module edrv32_cpu2_top #(
                 .pair_o(ib_pair_w),
                 .pop_i(ib_pop_w),
                 .swap_o(ib_swap_w),
+                .old_instr_o(ib_old_instr_w),
+                .young_instr_o(ib_young_instr_w),
                 .p0_instr_o(ib_p0_instr_w),
                 .p1_instr_o(ib_p1_instr_w),
                 .p0_pc_o(ib_p0_pc_w),
@@ -310,6 +314,8 @@ module edrv32_cpu2_top #(
                 .ib_pair_i(ib_pair_w),
                 .ib_pop_o(ib_pop_w),
                 .ib_swap_i(ib_swap_w),
+                .ib_old_instr_i(ib_old_instr_w),
+                .ib_young_instr_i(ib_young_instr_w),
                 .ib_p0_instr_i(ib_p0_instr_w),
                 .ib_p1_instr_i(ib_p1_instr_w),
                 .ib_p0_pc_i(ib_p0_pc_w),

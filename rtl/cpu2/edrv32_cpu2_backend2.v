@@ -3,7 +3,7 @@
 // Description: Dual-issue in-order D/E/M/W/WB pipeline. Each stage holds one group of up
 // to two instructions that advances as a unit; registers are kept per pipe and one swap
 // bit says that pipe 1 holds the older one. Pipe 0 executes every class, pipe 1 the
-// ALU, branch, JALR and MUL classes. W is the only commit point: the younger one never
+// ALU, branch, JAL and MUL classes. W is the only commit point: the younger one never
 // retires before the older, and a younger exception traps one cycle after the older
 // retires. A group never holds two writers of one register (edrv32_cpu2_ib2).
 // Clock domain: clk_sys.
@@ -19,6 +19,8 @@ module edrv32_cpu2_backend2 #(
     input wire ib_pair_i,
     output wire [1:0] ib_pop_o,
     input wire ib_swap_i,
+    input wire [31:0] ib_old_instr_i,
+    input wire [31:0] ib_young_instr_i,
     input wire [31:0] ib_p0_instr_i,
     input wire [31:0] ib_p1_instr_i,
     input wire [31:0] ib_p0_pc_i,
@@ -373,8 +375,6 @@ module edrv32_cpu2_backend2 #(
     wire d0_mret_w;
     wire d0_wfi_w;
     wire d0_legal_w;
-    wire d0_use1_w;
-    wire d0_use2_w;
     wire d0_alu_w;
     wire d0_wen_w;
     wire [31:0] d0_imm_w;
@@ -412,10 +412,6 @@ module edrv32_cpu2_backend2 #(
         d0_load_w || d0_store_w || d0_opimm_w || d0_opreg_w || d0_mul_w || d0_div_w ||
         d0_zba_w || d0_fence_w || d0_fencei_w || d0_csr_w || d0_ecall_w || d0_ebreak_w ||
         d0_mret_w || d0_wfi_w;
-    assign d0_use1_w = d0_jalr_w || d0_br_w || d0_load_w || d0_store_w || d0_opimm_w ||
-        d0_opreg_w || d0_mul_w || d0_div_w || d0_zba_w || (d0_csr_w && !d0_f3_w[2]);
-    assign d0_use2_w = d0_br_w || d0_store_w || d0_opreg_w || d0_mul_w || d0_div_w ||
-        d0_zba_w;
     assign d0_alu_w = d0_lui_w || d0_auipc_w || d0_jal_w || d0_jalr_w || d0_opimm_w ||
         d0_opreg_w || d0_zba_w;
     assign d0_wen_w = (d0_alu_w || d0_load_w || d0_mul_w || d0_csr_w) && d0_rd_w != 5'd0;
@@ -434,13 +430,10 @@ module edrv32_cpu2_backend2 #(
     wire d1_lui_w;
     wire d1_auipc_w;
     wire d1_jal_w;
-    wire d1_jalr_w;
     wire d1_br_w;
     wire d1_opimm_w;
     wire d1_opreg_w;
     wire d1_mul_w;
-    wire d1_use1_w;
-    wire d1_use2_w;
     wire d1_wen_w;
     wire [31:0] d1_imm_w;
     assign d1_instr_w = ib_p1_instr_i;
@@ -450,13 +443,10 @@ module edrv32_cpu2_backend2 #(
     assign d1_lui_w = d1_instr_w[6:2] == 5'b01101;
     assign d1_auipc_w = d1_instr_w[6:2] == 5'b00101;
     assign d1_jal_w = d1_instr_w[6:2] == 5'b11011;
-    assign d1_jalr_w = d1_instr_w[6:2] == 5'b11001;
     assign d1_br_w = d1_instr_w[6:2] == 5'b11000;
     assign d1_opimm_w = d1_instr_w[6:2] == 5'b00100;
     assign d1_opreg_w = d1_instr_w[6:2] == 5'b01100 && !d1_instr_w[25];
     assign d1_mul_w = d1_instr_w[6:2] == 5'b01100 && d1_instr_w[25];
-    assign d1_use1_w = !d1_lui_w && !d1_auipc_w && !d1_jal_w;
-    assign d1_use2_w = d1_br_w || d1_instr_w[6:2] == 5'b01100;
     assign d1_wen_w = !d1_br_w && d1_rd_w != 5'd0;
     assign d1_imm_w = d1_lui_w || d1_auipc_w ? {d1_instr_w[31:12], 12'b0} :
         {{20{d1_instr_w[31]}}, d1_instr_w[31:20]};
@@ -489,7 +479,7 @@ module edrv32_cpu2_backend2 #(
         d0_opimm_w || d0_opreg_w, d0_lui_w || d0_auipc_w, d0_jal_w || d0_jalr_w);
     assign d1_alu_sel_w = alu_sel(d1_instr_w[14:12], d1_opreg_w && d1_instr_w[30],
         d1_opreg_w && d1_instr_w[29], d1_opimm_w || (d1_opreg_w && !d1_instr_w[29]),
-        d1_lui_w || d1_auipc_w, d1_jal_w || d1_jalr_w);
+        d1_lui_w || d1_auipc_w, d1_jal_w);
 
     // The group's control transfer.
     wire dx_br_w;
@@ -610,6 +600,32 @@ module edrv32_cpu2_backend2 #(
     assign em0_res_ok_w = em0_done_r && !em0_late_r;
     assign mw0_res_ok_w = mw0_done_r && !mw0_late_r;
 
+    // Register use of a legal instruction. An illegal one may stall on a stray field
+    // before it traps.
+    /* verilator lint_off UNUSEDSIGNAL */
+    function use_rs1;
+        input [31:0] instr_i;
+        use_rs1 = instr_i[4:2] != 3'b101 && instr_i[6:2] != 5'b11011 &&
+            instr_i[6:2] != 5'b00011 && !(instr_i[6:2] == 5'b11100 && instr_i[14]);
+    endfunction
+    function use_rs2;
+        input [31:0] instr_i;
+        use_rs2 = instr_i[5:2] == 4'b1000 || instr_i[6:2] == 5'b01100;
+    endfunction
+    function div_hazard;
+        input [31:0] instr_i;
+        reg is_div;
+        reg writes;
+        begin
+            is_div = instr_i[6:2] == 5'b01100 && instr_i[25] && instr_i[14];
+            writes = instr_i[11:7] != 5'd0 && instr_i[5:2] != 4'b1000;
+            div_hazard = (is_div && (div_owned_w || (de0_valid_r && de0_div_r))) ||
+                (writes && ((div_owned_w && div_rd_w == instr_i[11:7]) ||
+                (de0_valid_r && de0_div_r && de0_rd_r == instr_i[11:7])));
+        end
+    endfunction
+    /* verilator lint_on UNUSEDSIGNAL */
+
     function [3:0] src_state;
         // Returns {stall, from M1 next cycle, from M0 next cycle, pending load in M};
         // zero when the value is available in D.
@@ -673,10 +689,14 @@ module edrv32_cpu2_backend2 #(
             (wb1_valid_r && wb1_wen_r && wb1_mul_r && wb1_rd_r == rs_i));
     endfunction
 
-    wire [3:0] d0_src1_w;
-    wire [3:0] d0_src2_w;
-    wire [3:0] d1_src1_w;
-    wire [3:0] d1_src2_w;
+    wire [3:0] d_old_src1_w;
+    wire [3:0] d_old_src2_w;
+    wire [3:0] d_young_src1_w;
+    wire [3:0] d_young_src2_w;
+    wire [2:0] d0_src1_w;
+    wire [2:0] d0_src2_w;
+    wire [2:0] d1_src1_w;
+    wire [2:0] d1_src2_w;
     wire [31:0] d0_base1_w;
     wire [31:0] d0_base2_w;
     wire [31:0] d1_base1_w;
@@ -686,8 +706,6 @@ module edrv32_cpu2_backend2 #(
     wire [31:0] d0_op2_w;
     wire [31:0] d1_op1_w;
     wire [31:0] d1_op2_w;
-    wire d0_hazard_w;
-    wire d1_hazard_w;
     wire d_old_hazard_w;
     wire d_young_hazard_w;
     wire d_fire_w;
@@ -702,10 +720,16 @@ module edrv32_cpu2_backend2 #(
     wire w_advance_w;
     wire w0_fire_w;
     wire w1_fire_w;
-    assign d0_src1_w = src_state(d0_rs1_w, d0_use1_w);
-    assign d0_src2_w = src_state(d0_rs2_w, d0_use2_w);
-    assign d1_src1_w = src_state(d1_rs1_w, d1_use1_w);
-    assign d1_src2_w = src_state(d1_rs2_w, d1_use2_w);
+    // Hazards are found by age, straight from the IB heads; only the few select bits
+    // are steered to the pipes afterwards (PDS card 124).
+    assign d_old_src1_w = src_state(ib_old_instr_i[19:15], use_rs1(ib_old_instr_i));
+    assign d_old_src2_w = src_state(ib_old_instr_i[24:20], use_rs2(ib_old_instr_i));
+    assign d_young_src1_w = src_state(ib_young_instr_i[19:15], use_rs1(ib_young_instr_i));
+    assign d_young_src2_w = src_state(ib_young_instr_i[24:20], use_rs2(ib_young_instr_i));
+    assign d0_src1_w = ib_swap_i ? d_young_src1_w[2:0] : d_old_src1_w[2:0];
+    assign d0_src2_w = ib_swap_i ? d_young_src2_w[2:0] : d_old_src2_w[2:0];
+    assign d1_src1_w = ib_swap_i ? d_old_src1_w[2:0] : d_young_src1_w[2:0];
+    assign d1_src2_w = ib_swap_i ? d_old_src2_w[2:0] : d_young_src2_w[2:0];
     assign d0_base1_w = bypass(d0_rs1_w, rf0_a_w, rf1_a_w);
     assign d0_base2_w = bypass(d0_rs2_w, rf0_b_w, rf1_b_w);
     assign d1_base1_w = bypass(d1_rs1_w, rf0_c_w, rf1_c_w);
@@ -719,15 +743,9 @@ module edrv32_cpu2_backend2 #(
     assign d1_op2_w = mul_hit(d1_rs2_w) ? mul_result_w : d1_base2_w;
 
     // Source stalls, WAW against a pending DIV result, and the single divider.
-    assign d0_hazard_w = d0_src1_w[3] || d0_src2_w[3] ||
-        (d0_wen_w && ((div_owned_w && div_rd_w == d0_rd_w) ||
-        (de0_valid_r && de0_div_r && de0_rd_r == d0_rd_w))) ||
-        (d0_div_w && (div_owned_w || (de0_valid_r && de0_div_r)));
-    assign d1_hazard_w = d1_src1_w[3] || d1_src2_w[3] ||
-        (d1_wen_w && ((div_owned_w && div_rd_w == d1_rd_w) ||
-        (de0_valid_r && de0_div_r && de0_rd_r == d1_rd_w)));
-    assign d_old_hazard_w = ib_swap_i ? d1_hazard_w : d0_hazard_w;
-    assign d_young_hazard_w = ib_swap_i ? d0_hazard_w : d1_hazard_w;
+    assign d_old_hazard_w = d_old_src1_w[3] || d_old_src2_w[3] || div_hazard(ib_old_instr_i);
+    assign d_young_hazard_w = d_young_src1_w[3] || d_young_src2_w[3] ||
+        div_hazard(ib_young_instr_i);
     assign e_accept_w = !de_v_w || e_fire_w;
     // A finished DIV stops issue until pipe 0 leaves its RF write port free.
     assign d_fire_w = ib_valid_i[0] && !flush_any_w && !div_done_w && !d_old_hazard_w &&
@@ -738,8 +756,9 @@ module edrv32_cpu2_backend2 #(
     assign ib_pop_o = {d_pair_fire_w, d_fire_w};
 
     // spec 5.2: early address only from RF/completed values; stores never go early. The
-    // MUL final add never feeds the D$ address (PDS card 123 round 1).
-    assign d_early_ok_w = d0_load_w && d0_src1_w == 4'b0000 && !d0_mul1_w && !ib_err_i;
+    // MUL final add never feeds the D$ address (PDS card 123 round 1). A stalled source
+    // already blocks d0_fire_w.
+    assign d_early_ok_w = d0_load_w && d0_src1_w == 3'b000 && !d0_mul1_w && !ib_err_i;
     assign d_go_w = d0_fire_w && d_early_ok_w && dc_d_port_ok_i;
     assign dc_d_addr_o = d0_base1_w + {{20{d0_instr_w[31]}}, d0_instr_w[31:20]};
     assign dc_d_funct3_o = d0_f3_w;
@@ -811,7 +830,6 @@ module edrv32_cpu2_backend2 #(
     // ------------------------------------------------------------------
     // E stage: control transfer.
     // ------------------------------------------------------------------
-    wire [31:0] e_jsum_w;
     wire e_taken_w;
     wire [31:0] e_target_w;
     wire e_tmatch_w;
@@ -820,11 +838,10 @@ module edrv32_cpu2_backend2 #(
     wire e_mispredict_w;
     wire e_tmis_w;
     wire e_kill_w;
-    assign e_jsum_w = de_bx_pipe_r ? e1_sum_w : e0_sum_w;
     assign e_cf_w = de_br_r || de_jump_r;
     assign e_taken_w = de_br_r ? (de_bx_pipe_r ? e1_cond_w : e0_cond_w) : de_jump_r;
-    assign e_target_w = de_jalr_r ? {e_jsum_w[31:1], 1'b0} : de_target_r;
-    assign e_tmatch_w = de_jalr_r ? e_jsum_w[31:2] == de_bp_r[29:0] : de_tgt_ok_r;
+    assign e_target_w = de_jalr_r ? {e0_sum_w[31:1], 1'b0} : de_target_r;
+    assign e_tmatch_w = de_jalr_r ? e0_sum_w[31:2] == de_bp_r[29:0] : de_tgt_ok_r;
     assign e_pred_taken_w = de_bp_r[30];
     // A predicted-taken instruction that is not a control transfer has e_taken_w = 0.
     assign e_mispredict_w = de_bx_valid_r &&
@@ -842,6 +859,7 @@ module edrv32_cpu2_backend2 #(
     wire e_cacheable_w;
     wire e_device_w;
     wire e_pma_err_w;
+    wire e_csr_illegal_w;
     wire e0_fault_w;
     wire e_tmis_first_w;
     wire e_wait_w;
@@ -859,8 +877,15 @@ module edrv32_cpu2_backend2 #(
         .device_o(e_device_w),
         .err_o(e_pma_err_w)
     );
+    // spec 4.1: CSR legality depends only on the instruction, so it is checked here and
+    // never joins the W commit path (PDS card 124).
+    edrv32_cpu2_csr_check u_csr_check (
+        .instr_i(de0_instr_r),
+        .illegal_o(e_csr_illegal_w)
+    );
     assign e0_fault_w = de0_valid_r &&
-        (de0_exc_r || (e_mem_w && (e_misaligned_w || e_pma_err_w)));
+        (de0_exc_r || (de0_csr_r && e_csr_illegal_w) ||
+        (e_mem_w && (e_misaligned_w || e_pma_err_w)));
     // One cause/tval pair per group: the older exception wins; an older misaligned
     // target also kills the younger instruction.
     assign e_tmis_first_w = e_tmis_w && (de_bx_old_r || !e0_fault_w);
@@ -921,7 +946,6 @@ module edrv32_cpu2_backend2 #(
     // W stage: commit point.
     // ------------------------------------------------------------------
     wire [31:0] csr_rdata_w;
-    wire csr_illegal_w;
     wire [31:0] trap_target_w;
     wire [31:0] mepc_w;
     wire irq_pending_w;
@@ -953,13 +977,13 @@ module edrv32_cpu2_backend2 #(
     assign w_fencei_w = mw0_sys_r[1];
     assign w_mret_w = mw0_sys_r[2];
     assign w_wfi_w = mw0_sys_r[3];
-    assign w0_exc_w = mw0_v_w && (mw0_exc_r || (mw0_csr_r && csr_illegal_w));
+    assign w0_exc_w = mw0_v_w && mw0_exc_r;
     assign w1_exc_w = mw1_v_w && mw1_exc_r;
     // Trap only when the faulting instruction is the oldest one left in W.
     assign w_exc_w = (w0_exc_w && !(mw_swap_r && mw1_v_w)) ||
         (w1_exc_w && !(!mw_swap_r && mw0_v_w));
-    assign w_cause_w = {28'b0, mw0_exc_r || w1_exc_w ? mw_cause_r : 4'd2};
-    assign w_tval_w = mw0_exc_r || w1_exc_w ? mw_tval_r : mw0_instr_r;
+    assign w_cause_w = {28'b0, mw_cause_r};
+    assign w_tval_w = mw_tval_r;
     assign w_trap_pc_w = mw0_v_w && !(mw_swap_r && mw1_v_w) ? mw0_pc_r : mw1_pc_r;
     // spec 6.2: no interrupt once this group started a bus or FENCE.I action, or while
     // an exception waits for the older instruction to retire.
@@ -1012,7 +1036,6 @@ module edrv32_cpu2_backend2 #(
         .csr_src_i(mw0_res_r),
         .csr_commit_i(w0_fire_w && mw0_csr_r),
         .csr_rdata_o(csr_rdata_w),
-        .csr_illegal_o(csr_illegal_w),
         .trap_valid_i(w_trap_w),
         .trap_cause_i(w_exc_w ? w_cause_w : irq_cause_r),
         .trap_pc_i(w_trap_pc_w),
@@ -1167,10 +1190,10 @@ module edrv32_cpu2_backend2 #(
         end else if (d_fire_w) begin
             de0_valid_r <= d0_fire_w;
             de1_valid_r <= d1_fire_w;
-            de0_sel1_r <= first_sel(d0_src1_w[2:0], m_fire_w);
-            de0_sel2_r <= first_sel(d0_src2_w[2:0], m_fire_w);
-            de1_sel1_r <= first_sel(d1_src1_w[2:0], m_fire_w);
-            de1_sel2_r <= first_sel(d1_src2_w[2:0], m_fire_w);
+            de0_sel1_r <= first_sel(d0_src1_w, m_fire_w);
+            de0_sel2_r <= first_sel(d0_src2_w, m_fire_w);
+            de1_sel1_r <= first_sel(d1_src1_w, m_fire_w);
+            de1_sel2_r <= first_sel(d1_src2_w, m_fire_w);
         end else if (e_fire_w || flush_any_w) begin
             de0_valid_r <= 1'b0;
             de1_valid_r <= 1'b0;
@@ -1215,7 +1238,7 @@ module edrv32_cpu2_backend2 #(
             de1_mul_r <= d1_mul_w;
             de0_use_imm_r <= d0_opimm_w || d0_load_w || d0_store_w || d0_jalr_w ||
                 d0_lui_w || d0_auipc_w;
-            de1_use_imm_r <= d1_opimm_w || d1_jalr_w || d1_lui_w || d1_auipc_w;
+            de1_use_imm_r <= d1_opimm_w || d1_lui_w || d1_auipc_w;
             de0_imm_r <= d0_imm_w;
             de1_imm_r <= d1_imm_w;
             de0_alu_sel_r <= d0_alu_sel_w;
@@ -1302,6 +1325,9 @@ module edrv32_cpu2_backend2 #(
             end else if (de0_exc_r) begin
                 em_cause_r <= de0_cause_r;
                 em_tval_r <= de0_tval_r;
+            end else if (de0_csr_r) begin
+                em_cause_r <= 4'd2;
+                em_tval_r <= de0_instr_r;
             end else begin
                 em_cause_r <= {2'b01, de0_store_r, !e_misaligned_w};
                 em_tval_r <= e_addr_w;
@@ -1568,6 +1594,6 @@ module edrv32_cpu2_backend2 #(
     assign trace_tval_o = w_exc_w ? w_tval_w : 32'b0;
 
     /* verilator lint_off UNUSEDSIGNAL */
-    wire unused_w = ^{e_device_w, e_jsum_w[0], de_bp_r[113:31], d0_f7_w, ib_bx_instr_i, ib_bx_bp_i};
+    wire unused_w = ^{e_device_w, e1_sum_w, de_bp_r[113:31], d0_f7_w, ib_bx_instr_i, ib_bx_bp_i};
     /* verilator lint_on UNUSEDSIGNAL */
 endmodule

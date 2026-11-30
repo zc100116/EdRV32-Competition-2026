@@ -22,8 +22,10 @@ module edrv32_cpu2_ib2 (
     output wire pair_o,
     input wire [1:0] pop_i,
 
-    // Heads by pipe: swap_o means the older head uses pipe 1.
+    // Heads by age and by pipe: swap_o means the older head uses pipe 1.
     output wire swap_o,
+    output wire [31:0] old_instr_o,
+    output wire [31:0] young_instr_o,
     output wire [31:0] p0_instr_o,
     output wire [31:0] p1_instr_o,
     output wire [31:0] p0_pc_o,
@@ -37,8 +39,9 @@ module edrv32_cpu2_ib2 (
     output wire [113:0] bx_bp_o
 );
     // Group format: see edrv32_cpu2_frontend grp_o. FIFO entries add {pd1, pd0} on top,
-    // pd = {cf, p1ok, md}: control transfer, pipe 1 capable, LOAD/STORE/DIV.
-    // Neither p1ok nor md means class S (also illegal words and fetch errors).
+    // pd = {cf, p1ok, p0only}: control transfer, pipe 1 capable, or pairs only from
+    // pipe 0 (LOAD/STORE/DIV/JALR).
+    // Neither means class S (also illegal words and fetch errors).
     localparam GW = 223;
     // Shared fields kept per group: pc, err, taken and below.
     localparam MW = 151;
@@ -73,6 +76,7 @@ module edrv32_cpu2_ib2 (
         reg [2:0] f3;
         reg [6:0] f7;
         reg cf;
+        reg jalr;
         reg alu;
         reg mul;
         reg div;
@@ -81,8 +85,8 @@ module edrv32_cpu2_ib2 (
             op = instr_i[6:0];
             f3 = instr_i[14:12];
             f7 = instr_i[31:25];
-            cf = op == 7'b1101111 || (op == 7'b1100111 && f3 == 3'd0) ||
-                (op == 7'b1100011 && f3[2:1] != 2'b01);
+            jalr = op == 7'b1100111 && f3 == 3'd0;
+            cf = op == 7'b1101111 || (op == 7'b1100011 && f3[2:1] != 2'b01);
             alu = op == 7'b0110111 || op == 7'b0010111 ||
                 (op == 7'b0010011 && (f3 == 3'd1 ? f7 == 7'd0 :
                 f3 == 3'd5 ? (f7 == 7'd0 || f7 == 7'h20) : 1'b1)) ||
@@ -93,11 +97,11 @@ module edrv32_cpu2_ib2 (
             div = op == 7'b0110011 && f7 == 7'd1 && f3[2];
             mem = (op == 7'b0000011 && f3 != 3'd3 && f3[2:1] != 2'b11) ||
                 (op == 7'b0100011 && !f3[2] && f3 != 3'd3);
-            predecode = err_i ? 3'b000 : {cf, cf || alu || mul, mem || div};
+            predecode = err_i ? 3'b000 : {cf || jalr, cf || alu || mul, mem || div || jalr};
         end
     endfunction
 
-    // Register fields used by the static pairing rules (both words are p1ok or md).
+    // Register fields used by the static pairing rules (both words are p1ok or p0only).
     function writes_rd;
         input [31:0] instr_i;
         writes_rd = instr_i[11:7] != 5'd0 && instr_i[5:2] != 4'b1000;
@@ -243,6 +247,8 @@ module edrv32_cpu2_ib2 (
     assign i0_w = h0_r[31:0];
     assign i1_w = h1_r[31:0];
     assign swap_o = h1_valid_r && h0_r[33] && h1_r[32];
+    assign old_instr_o = i0_w;
+    assign young_instr_o = i1_w;
     assign p0_instr_o = swap_o ? i1_w : i0_w;
     assign p1_instr_o = swap_o ? i0_w : i1_w;
     assign p0_m_w = swap_o ? h1_m_r : h0_m_r;
