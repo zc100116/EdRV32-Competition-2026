@@ -1,9 +1,9 @@
 // File: edrv32_cpu2_frontend.v
 // Spec: cpu-v2-spec 5.4, 5.5; design 2026-11-30-cpu2-rewrite-microarch.
-// Description: F0 selects the next 8-byte fetch group and addresses the I$ and gshare
-// arrays; F1 compares the I$ tags and predicts with the BTB, gshare and RAS; F2 handles
-// misses and writes the group into the IB. The IB is an 8-group FIFO in front of a
-// one-instruction head register read by D. Redirects arrive registered from the backend.
+// Description: F0 selects the next 8-byte fetch group and addresses the I$ and TAGE
+// arrays; F1 compares the I$ tags and predicts with the BTB and RAS; F2 handles misses,
+// corrects the direction with TAGE and pushes the group into the IB (edrv32_cpu2_ib or
+// edrv32_cpu2_ib2). Redirects arrive registered from the backend.
 // Clock domain: clk_sys.
 module edrv32_cpu2_frontend (
     // Clock and reset.
@@ -29,13 +29,11 @@ module edrv32_cpu2_frontend (
     input wire [31:0] bpu_target_i,
     input wire bpu_mispredict_i,
 
-    // IB head register.
-    output wire ib_valid_o,
-    output wire [31:0] ib_instr_o,
-    output wire [31:0] ib_pc_o,
-    output wire ib_err_o,
-    output wire [113:0] ib_bp_o,
-    input wire ib_pop_i,
+    // Fetched group to the IB; FIFO occupancy in groups and total instruction count.
+    output wire grp_valid_o,
+    output wire [216:0] grp_o,
+    input wire [3:0] ib_cnt_i,
+    input wire [4:0] ib_level_i,
 
     // I$.
     input wire ic_ready_i,
@@ -109,31 +107,7 @@ module edrv32_cpu2_frontend (
     wire f1_pma_err_w;
     wire unused_device_w;
 
-    // ------------------------------------------------------------------
-    // IB: 8-group FIFO plus head instruction register and pending second word.
-    // ------------------------------------------------------------------
-    localparam GW = 217;
-    reg [GW-1:0] fifo_r [0:7];
-    reg [2:0] fifo_rd_r;
-    reg [2:0] fifo_wr_r;
-    reg [3:0] fifo_cnt_r;
-    reg head_valid_r;
-    reg [31:0] head_instr_r;
-    reg [31:0] head_pc_r;
-    reg head_err_r;
-    reg [113:0] head_bp_r;
-    reg next_valid_r;
-    reg [GW-1:0] next_grp_r;
-    wire [GW-1:0] f2_grp_w;
-    wire [GW-1:0] fifo_out_w;
-    wire [178:0] head_next_w;
     wire f2_push_w;
-    wire head_free_w;
-    wire load_next_w;
-    wire load_fifo_w;
-    wire load_f2_w;
-    wire fifo_wr_w;
-    wire fifo_rd_w;
 
     // ------------------------------------------------------------------
     // F2: push or miss.
@@ -165,107 +139,13 @@ module edrv32_cpu2_frontend (
     // Group format: {pc[31:3], mask, instr1, instr0, err, taken[1:0], target[31:2],
     //  btb_hit[1:0], ras[38:0], tage_info[37:0], tok[1:0], prov[3:0],
     //  tdir[1:0], talt[1:0]}.
-    assign f2_grp_w = {f2_pc_r[31:3], {!c_t0_w, f2_w0_r}, f2_data_r, f2_err_r,
+    assign grp_valid_o = f2_push_w;
+    assign grp_o = {f2_pc_r[31:3], {!c_t0_w, f2_w0_r}, f2_data_r, f2_err_r,
         {c_t1_w, c_t0_w}, c_next_w[31:2], f2_btb_hit_r, f2_ras_r,
         f2_tinfo_r, f2_tok_r, f2_tprov_r, f2_tdir_r, f2_talt_r};
 
-    /* verilator lint_off UNUSEDSIGNAL */
-    function [178:0] word_of;
-        // Returns {instr, pc, err, bp} of word w_i in group g.
-        input [GW-1:0] grp_i;
-        input w_i;
-        reg [28:0] g_pc;
-        reg [31:0] instr;
-        reg [1:0] taken;
-        reg [29:0] target;
-        reg [1:0] btb;
-        reg [38:0] ras;
-        reg [37:0] tinfo;
-        reg [1:0] tok;
-        reg [3:0] tprov;
-        reg [1:0] tdir;
-        reg [1:0] talt;
-        begin
-            g_pc = grp_i[216:188];
-            instr = w_i ? grp_i[185:154] : grp_i[153:122];
-            taken = grp_i[120:119];
-            target = grp_i[118:89];
-            btb = grp_i[88:87];
-            ras = grp_i[86:48];
-            tinfo = grp_i[47:10];
-            tok = grp_i[9:8];
-            tprov = grp_i[7:4];
-            tdir = grp_i[3:2];
-            talt = grp_i[1:0];
-            word_of = {instr, g_pc, w_i, 2'b00, grp_i[121], tok[w_i],
-                (w_i ? tprov[3:2] : tprov[1:0]), tdir[w_i], talt[w_i], tinfo, ras,
-                btb[w_i], taken[w_i], target};
-        end
-    endfunction
-    /* verilator lint_on UNUSEDSIGNAL */
-
-    assign fifo_out_w = fifo_r[fifo_rd_r];
-    assign head_next_w = load_next_w ? word_of(next_grp_r, 1'b1) :
-        load_fifo_w ? word_of(fifo_out_w, !fifo_out_w[186]) : word_of(f2_grp_w, !f2_w0_r);
-    // Head refills from the pending second word, else the FIFO, else F2 directly.
-    assign head_free_w = !head_valid_r || ib_pop_i;
-    assign load_next_w = head_free_w && next_valid_r;
-    assign load_fifo_w = head_free_w && !next_valid_r && fifo_cnt_r != 4'd0;
-    assign load_f2_w = head_free_w && !next_valid_r && fifo_cnt_r == 4'd0 && f2_push_w;
-    assign fifo_wr_w = f2_push_w && !load_f2_w;
-    assign fifo_rd_w = load_fifo_w;
-
-    always @(posedge clk_i or negedge rst_n_i) begin
-        if (!rst_n_i) begin
-            fifo_rd_r <= 3'd0;
-            fifo_wr_r <= 3'd0;
-            fifo_cnt_r <= 4'd0;
-            head_valid_r <= 1'b0;
-            next_valid_r <= 1'b0;
-        end else if (redir_valid_i) begin
-            fifo_rd_r <= 3'd0;
-            fifo_wr_r <= 3'd0;
-            fifo_cnt_r <= 4'd0;
-            head_valid_r <= 1'b0;
-            next_valid_r <= 1'b0;
-        end else begin
-            if (fifo_wr_w)
-                fifo_wr_r <= fifo_wr_r + 3'd1;
-            if (fifo_rd_w)
-                fifo_rd_r <= fifo_rd_r + 3'd1;
-            fifo_cnt_r <= fifo_cnt_r + {3'b0, fifo_wr_w} - {3'b0, fifo_rd_w};
-            if (load_next_w) begin
-                head_valid_r <= 1'b1;
-                next_valid_r <= 1'b0;
-            end else if (load_fifo_w) begin
-                head_valid_r <= 1'b1;
-                next_valid_r <= fifo_out_w[187:186] == 2'b11;
-            end else if (load_f2_w) begin
-                head_valid_r <= 1'b1;
-                next_valid_r <= f2_w0_r && !c_t0_w;
-            end else if (ib_pop_i) begin
-                head_valid_r <= 1'b0;
-            end
-        end
-    end
-    always @(posedge clk_i) begin
-        if (fifo_wr_w)
-            fifo_r[fifo_wr_r] <= f2_grp_w;
-        if (load_next_w || load_fifo_w || load_f2_w)
-            {head_instr_r, head_pc_r, head_err_r, head_bp_r} <= head_next_w;
-        if (load_fifo_w)
-            next_grp_r <= fifo_out_w;
-        else if (load_f2_w)
-            next_grp_r <= f2_grp_w;
-    end
-    assign ib_valid_o = head_valid_r;
-    assign ib_instr_o = head_instr_r;
-    assign ib_pc_o = head_pc_r;
-    assign ib_err_o = head_err_r;
-    assign ib_bp_o = head_bp_r;
-
     // ------------------------------------------------------------------
-    // F1 prediction: BTB (LUTRAM, async), gshare (sync RAM read in F0), RAS (FF).
+    // F1 prediction: BTB (LUTRAM, async) and RAS (FF).
     // ------------------------------------------------------------------
     reg [127:0] btb_valid_r;
     wire [58:0] btb_rd_w [0:1];
@@ -324,7 +204,7 @@ module edrv32_cpu2_frontend (
     // ------------------------------------------------------------------
     // Credit from registered counts: FIFO groups plus groups in F1/F2 stay within 8.
     assign launch_ok_w = ic_ready_i && !sleep_r && !f2_miss_w && !f2_miss_r &&
-        fifo_cnt_r <= 4'd5;
+        ib_cnt_i <= 4'd5;
     assign f1_kill_w = redir_valid_i || f2_miss_w || f2_ovr_w;
     assign f1_go_w = f1_valid_r && !f1_kill_w;
     assign next_pc_w = redir_valid_i ? redir_pc_i : f2_ovr_w ? c_next_w :
@@ -535,10 +415,8 @@ module edrv32_cpu2_frontend (
     // ------------------------------------------------------------------
     // Debug.
     // ------------------------------------------------------------------
-    wire [4:0] ib_count_w;
-    assign ib_count_w = {fifo_cnt_r, 1'b0} + {4'b0, head_valid_r} + {4'b0, next_valid_r};
     assign debug_o = {sleep_r, f2_ovr_w, f2_miss_w,
-        ib_count_w > 5'd7 ? 3'd7 : ib_count_w[2:0], f2_valid_r, f1_valid_r};
+        ib_level_i > 5'd7 ? 3'd7 : ib_level_i[2:0], f2_valid_r, f1_valid_r};
 
     /* verilator lint_off UNUSEDSIGNAL */
     wire unused_w = ^{unused_device_w, f2_hit_r, btb_rd_w[0][58:45], btb_rd_w[1][58:45],

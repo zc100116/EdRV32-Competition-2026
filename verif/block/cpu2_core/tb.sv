@@ -97,6 +97,12 @@ module tb;
     longint unsigned perf_retired;
     integer trace_fd;
     string trace_path;
+    bit [31:0] t_pc;
+    bit [31:0] t_instr;
+    bit [4:0] t_rd;
+    bit [31:0] t_addr;
+    bit [31:0] t_data;
+    bit t_store;
     // Trace records wait behind an older DIV until its late RF write arrives.
     string pending_text [$];
     bit pending_div [$];
@@ -143,45 +149,52 @@ module tb;
             if (dut.trace_trap_w && $test$plusargs("TRAP_LOG"))
                 $display("TRAP pc=%08x cause=%08x tval=%08x cycle=%0d",
                     dut.trace_trap_pc_w, dut.trace_cause_w, dut.trace_tval_w, cycles);
-            if (dut.trace_valid_w[0]) begin
-                retired++;
-                last_retire = cycles;
-                if (dut.trace_rd_late_w[0]) begin
-                    pending_text.push_back($sformatf("%0d %08x %08x %0d", cycles,
-                        dut.trace_pc_w[31:0], dut.trace_instr_w[31:0], dut.trace_rd_w[4:0]));
-                    pending_div.push_back(1);
-                end else begin
-                    pending_text.push_back($sformatf("%0d %08x %08x %0d %08x", cycles,
-                        dut.trace_pc_w[31:0], dut.trace_instr_w[31:0], dut.trace_rd_w[4:0],
-                        dut.trace_rd_data_w[31:0]));
-                    pending_div.push_back(0);
+            // Trace fields are ordered by age, older instruction first.
+            for (int j = 0; j < ISSUE_WIDTH; j++)
+                if (dut.trace_valid_w[j]) begin
+                    t_pc = dut.trace_pc_w[32*j +: 32];
+                    t_instr = dut.trace_instr_w[32*j +: 32];
+                    t_rd = dut.trace_rd_w[5*j +: 5];
+                    t_addr = dut.trace_mem_addr_w[32*j +: 32];
+                    t_data = dut.trace_mem_data_w[64*j +: 32];
+                    t_store = dut.trace_mem_valid_w[j] && dut.trace_mem_store_w[j];
+                    retired++;
+                    last_retire = cycles;
+                    if (dut.trace_rd_late_w[j]) begin
+                        pending_text.push_back($sformatf("%0d %08x %08x %0d", cycles,
+                            t_pc, t_instr, t_rd));
+                        pending_div.push_back(1);
+                    end else begin
+                        pending_text.push_back($sformatf("%0d %08x %08x %0d %08x", cycles,
+                            t_pc, t_instr, t_rd,
+                            dut.trace_rd_data_w[64*j +: 32]));
+                        pending_div.push_back(0);
+                    end
+                    flush_pending();
+                    if (perf_enabled && !perf_started && t_pc == perf_begin) begin
+                        perf_started = 1;
+                        perf_start = cycles;
+                        perf_retired = retired;
+                    end
+                    if (perf_enabled && perf_started && t_pc == perf_end) begin
+                        $display("PERF width=%0d cycles=%0d instructions=%0d", ISSUE_WIDTH,
+                            cycles - perf_start, retired - perf_retired);
+                        perf_enabled = 0;
+                    end
+                    if (t_store &&
+                        t_addr == 32'h40007000)
+                        $write("%c", t_data[7:0]);
+                    if (!$test$plusargs("PERF_ONLY") && t_store && t_addr == tohost_addr &&
+                        t_data != 0) begin
+                        if (t_data != 1)
+                            $fatal(1, "FAIL tohost=%08x pc=%08x cycle=%0d",
+                                t_data, t_pc, cycles);
+                        $display("PASS width=%0d cycles=%0d retired=%0d", ISSUE_WIDTH, cycles,
+                            retired);
+                        if (trace_fd != 0) $fclose(trace_fd);
+                        $finish;
+                    end
                 end
-                flush_pending();
-                if (perf_enabled && !perf_started && dut.trace_pc_w[31:0] == perf_begin) begin
-                    perf_started = 1;
-                    perf_start = cycles;
-                    perf_retired = retired;
-                end
-                if (perf_enabled && perf_started && dut.trace_pc_w[31:0] == perf_end) begin
-                    $display("PERF width=%0d cycles=%0d instructions=%0d", ISSUE_WIDTH,
-                        cycles - perf_start, retired - perf_retired);
-                    perf_enabled = 0;
-                end
-                if (dut.trace_mem_valid_w[0] && dut.trace_mem_store_w[0] &&
-                    dut.trace_mem_addr_w[31:0] == 32'h40007000)
-                    $write("%c", dut.trace_mem_data_w[7:0]);
-                if (!$test$plusargs("PERF_ONLY") && dut.trace_mem_valid_w[0] &&
-                    dut.trace_mem_store_w[0] && dut.trace_mem_addr_w[31:0] == tohost_addr &&
-                    dut.trace_mem_data_w[31:0] != 0) begin
-                    if (dut.trace_mem_data_w[31:0] != 1)
-                        $fatal(1, "FAIL tohost=%08x pc=%08x cycle=%0d",
-                            dut.trace_mem_data_w[31:0], dut.trace_pc_w[31:0], cycles);
-                    $display("PASS width=%0d cycles=%0d retired=%0d", ISSUE_WIDTH, cycles,
-                        retired);
-                    if (trace_fd != 0) $fclose(trace_fd);
-                    $finish;
-                end
-            end
             if (dut.trace_late_valid_w) begin
                 if (pending_div.size() == 0 || !pending_div[0])
                     $fatal(1, "FAIL late write without pending DIV cycle=%0d", cycles);

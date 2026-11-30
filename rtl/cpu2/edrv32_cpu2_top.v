@@ -1,6 +1,7 @@
 // File: edrv32_cpu2_top.v
 // Spec: cpu-v2-spec 1, 3.9, 3.11; design 2026-11-30-cpu2-rewrite-microarch.
-// Description: CPU v2 IP top: frontend with I$, in-order backend, D$ and cache control.
+// Description: CPU v2 IP top: frontend with I$, IB and in-order backend selected by
+// ISSUE_WIDTH, D$ and cache control.
 // Clock domain: clk_sys.
 module edrv32_cpu2_top #(
     parameter ISSUE_WIDTH = 1,
@@ -68,14 +69,12 @@ module edrv32_cpu2_top #(
 );
 
     // ------------------------------------------------------------------
-    // Frontend <-> backend.
+    // Frontend <-> IB and backend.
     // ------------------------------------------------------------------
-    wire ib_valid_w;
-    wire [31:0] ib_instr_w;
-    wire [31:0] ib_pc_w;
-    wire ib_err_w;
-    wire [113:0] ib_bp_w;
-    wire ib_pop_w;
+    wire grp_valid_w;
+    wire [216:0] grp_w;
+    wire [3:0] ib_cnt_w;
+    wire [4:0] ib_level_w;
     wire redir_valid_w;
     wire [31:0] redir_pc_w;
     wire redir_sleep_w;
@@ -166,7 +165,7 @@ module edrv32_cpu2_top #(
     wire wb_err_w;
     wire [31:0] wb_err_addr_w;
 
-    // Retirement trace (spec 3.11; internal wires, single-issue slot 0).
+    // Retirement trace (spec 3.11; internal wires, older instruction in the low fields).
     wire [ISSUE_WIDTH-1:0] trace_valid_w;
     wire [32*ISSUE_WIDTH-1:0] trace_pc_w;
     wire [32*ISSUE_WIDTH-1:0] trace_instr_w;
@@ -188,12 +187,6 @@ module edrv32_cpu2_top #(
     wire [31:0] trace_cause_w;
     wire [31:0] trace_trap_pc_w;
     wire [31:0] trace_tval_w;
-    wire [31:0] trace_rd_data32_w;
-    wire [31:0] trace_mem_data32_w;
-    wire [3:0] trace_mem_mask4_w;
-    assign trace_rd_data_w = {{(64*ISSUE_WIDTH-32){1'b0}}, trace_rd_data32_w};
-    assign trace_mem_data_w = {{(64*ISSUE_WIDTH-32){1'b0}}, trace_mem_data32_w};
-    assign trace_mem_mask_w = {{(8*ISSUE_WIDTH-4){1'b0}}, trace_mem_mask4_w};
 
     edrv32_cpu2_frontend u_frontend (
         .clk_i(clk_i),
@@ -213,12 +206,10 @@ module edrv32_cpu2_top #(
         .bpu_taken_i(bpu_taken_w),
         .bpu_target_i(bpu_target_w),
         .bpu_mispredict_i(bpu_mispredict_w),
-        .ib_valid_o(ib_valid_w),
-        .ib_instr_o(ib_instr_w),
-        .ib_pc_o(ib_pc_w),
-        .ib_err_o(ib_err_w),
-        .ib_bp_o(ib_bp_w),
-        .ib_pop_i(ib_pop_w),
+        .grp_valid_o(grp_valid_w),
+        .grp_o(grp_w),
+        .ib_cnt_i(ib_cnt_w),
+        .ib_level_i(ib_level_w),
         .ic_ready_i(ic_ready_w),
         .ic_rd_en_o(ic_rd_en_w),
         .ic_rd_addr_o(ic_rd_addr_w),
@@ -271,105 +262,275 @@ module edrv32_cpu2_top #(
         .axi_rready_o(ic_axi_rready_o)
     );
 
-    edrv32_cpu2_backend #(
-        .FPU_FORMAT(FPU_FORMAT)
-    ) u_backend (
-        .clk_i(clk_i),
-        .rst_n_i(rst_n_i),
-        .ib_valid_i(ib_valid_w),
-        .ib_instr_i(ib_instr_w),
-        .ib_pc_i(ib_pc_w),
-        .ib_err_i(ib_err_w),
-        .ib_bp_i(ib_bp_w),
-        .ib_pop_o(ib_pop_w),
-        .redir_valid_o(redir_valid_w),
-        .redir_pc_o(redir_pc_w),
-        .redir_sleep_o(redir_sleep_w),
-        .irq_wake_o(irq_wake_w),
-        .bpu_valid_o(bpu_valid_w),
-        .bpu_pc_o(bpu_pc_w),
-        .bpu_bp_o(bpu_bp_w),
-        .bpu_cond_o(bpu_cond_w),
-        .bpu_jump_o(bpu_jump_w),
-        .bpu_jalr_o(bpu_jalr_w),
-        .bpu_call_o(bpu_call_w),
-        .bpu_ret_o(bpu_ret_w),
-        .bpu_taken_o(bpu_taken_w),
-        .bpu_target_o(bpu_target_w),
-        .bpu_mispredict_o(bpu_mispredict_w),
-        .dc_d_addr_o(dc_d_addr_w),
-        .dc_d_funct3_o(dc_d_funct3_w),
-        .dc_d_go_o(dc_d_go_w),
-        .dc_d_port_ok_i(dc_d_port_ok_w),
-        .dc_e_port_o(dc_e_port_w),
-        .dc_e_valid_o(dc_e_valid_w),
-        .dc_e_addr_o(dc_e_addr_w),
-        .dc_e_funct3_o(dc_e_funct3_w),
-        .dc_e_store_o(dc_e_store_w),
-        .dc_e_fire_o(dc_e_fire_w),
-        .dc_e_hit_i(dc_e_hit_w),
-        .dc_e_data_i(dc_e_data_w),
-        .dc_m_store_o(dc_m_store_w),
-        .dc_m_addr_o(dc_m_addr_w),
-        .dc_w_store_o(dc_w_store_w),
-        .dc_w_addr_o(dc_w_addr_w),
-        .dc_m_hit_i(dc_m_hit_w),
-        .dc_m_way_i(dc_m_way_w),
-        .dc_m_data_i(dc_m_data_w),
-        .dc_hold_o(dc_hold_w),
-        .dc_w_req_o(dc_w_req_w),
-        .dc_w_cacheable_o(dc_w_cacheable_w),
-        .dc_w_req_addr_o(dc_w_req_addr_w),
-        .dc_w_funct3_o(dc_w_funct3_w),
-        .dc_w_req_store_o(dc_w_req_store_w),
-        .dc_w_wdata_o(dc_w_wdata_w),
-        .dc_w_busy_i(dc_w_busy_w),
-        .dc_w_done_i(dc_w_done_w),
-        .dc_w_err_i(dc_w_err_w),
-        .dc_w_way_i(dc_w_way_w),
-        .dc_w_rdata_i(dc_w_rdata_w),
-        .dc_sq_push_o(dc_sq_push_w),
-        .dc_sq_addr_o(dc_sq_addr_w),
-        .dc_sq_data_o(dc_sq_data_w),
-        .dc_sq_mask_o(dc_sq_mask_w),
-        .dc_sq_way_o(dc_sq_way_w),
-        .dc_sq_full_i(dc_sq_full_w),
-        .dc_sq_empty_i(dc_sq_empty_w),
-        .dc_relookup_i(dc_relookup_w),
-        .dc_fencei_req_o(dc_fencei_req_w),
-        .dc_fencei_done_i(dc_fencei_done_w),
-        .ic_inv_req_o(ic_inv_req_w),
-        .ic_inv_done_i(ic_inv_done_w),
-        .irq_meip_i(irq_meip_i),
-        .irq_msip_i(irq_msip_i),
-        .irq_mtip_i(irq_mtip_i),
-        .mtime_i(mtime_i),
-        .ic_miss_event_i(ic_miss_event_w),
-        .dc_miss_event_i(dc_miss_event_w),
-        .fe_debug_i(fe_debug_w),
-        .debug_o(debug_o),
-        .trace_valid_o(trace_valid_w[0]),
-        .trace_pc_o(trace_pc_w[31:0]),
-        .trace_instr_o(trace_instr_w[31:0]),
-        .trace_rd_o(trace_rd_w[4:0]),
-        .trace_rd_data_o(trace_rd_data32_w),
-        .trace_rd_late_o(trace_rd_late_w[0]),
-        .trace_mem_valid_o(trace_mem_valid_w[0]),
-        .trace_mem_store_o(trace_mem_store_w[0]),
-        .trace_mem_addr_o(trace_mem_addr_w[31:0]),
-        .trace_mem_data_o(trace_mem_data32_w),
-        .trace_mem_mask_o(trace_mem_mask4_w),
-        .trace_csr_valid_o(trace_csr_valid_w[0]),
-        .trace_csr_addr_o(trace_csr_addr_w[11:0]),
-        .trace_csr_data_o(trace_csr_data_w[31:0]),
-        .trace_late_valid_o(trace_late_valid_w),
-        .trace_late_rd_o(trace_late_rd_w),
-        .trace_late_data_o(trace_late_data_w),
-        .trace_trap_o(trace_trap_w),
-        .trace_cause_o(trace_cause_w),
-        .trace_trap_pc_o(trace_trap_pc_w),
-        .trace_tval_o(trace_tval_w)
-    );
+    generate
+        if (ISSUE_WIDTH == 2) begin : g_dual
+            wire [1:0] ib_valid_w;
+            wire ib_pair_w;
+            wire [1:0] ib_pop_w;
+            wire ib_swap_w;
+            wire [31:0] ib_p0_instr_w;
+            wire [31:0] ib_p1_instr_w;
+            wire [31:0] ib_p0_pc_w;
+            wire [31:0] ib_p1_pc_w;
+            wire ib_err_w;
+            wire [1:0] ib_bx_w;
+            wire [31:0] ib_bx_instr_w;
+            wire [31:0] ib_bx_pc_w;
+            wire [113:0] ib_bx_bp_w;
+            edrv32_cpu2_ib2 u_ib (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .flush_i(redir_valid_w),
+                .grp_valid_i(grp_valid_w),
+                .grp_i(grp_w),
+                .cnt_o(ib_cnt_w),
+                .level_o(ib_level_w),
+                .valid_o(ib_valid_w),
+                .pair_o(ib_pair_w),
+                .pop_i(ib_pop_w),
+                .swap_o(ib_swap_w),
+                .p0_instr_o(ib_p0_instr_w),
+                .p1_instr_o(ib_p1_instr_w),
+                .p0_pc_o(ib_p0_pc_w),
+                .p1_pc_o(ib_p1_pc_w),
+                .err_o(ib_err_w),
+                .bx_o(ib_bx_w),
+                .bx_instr_o(ib_bx_instr_w),
+                .bx_pc_o(ib_bx_pc_w),
+                .bx_bp_o(ib_bx_bp_w)
+            );
+            edrv32_cpu2_backend2 #(
+                .FPU_FORMAT(FPU_FORMAT)
+            ) u_backend (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .ib_valid_i(ib_valid_w),
+                .ib_pair_i(ib_pair_w),
+                .ib_pop_o(ib_pop_w),
+                .ib_swap_i(ib_swap_w),
+                .ib_p0_instr_i(ib_p0_instr_w),
+                .ib_p1_instr_i(ib_p1_instr_w),
+                .ib_p0_pc_i(ib_p0_pc_w),
+                .ib_p1_pc_i(ib_p1_pc_w),
+                .ib_err_i(ib_err_w),
+                .ib_bx_i(ib_bx_w),
+                .ib_bx_instr_i(ib_bx_instr_w),
+                .ib_bx_pc_i(ib_bx_pc_w),
+                .ib_bx_bp_i(ib_bx_bp_w),
+                .redir_valid_o(redir_valid_w),
+                .redir_pc_o(redir_pc_w),
+                .redir_sleep_o(redir_sleep_w),
+                .irq_wake_o(irq_wake_w),
+                .bpu_valid_o(bpu_valid_w),
+                .bpu_pc_o(bpu_pc_w),
+                .bpu_bp_o(bpu_bp_w),
+                .bpu_cond_o(bpu_cond_w),
+                .bpu_jump_o(bpu_jump_w),
+                .bpu_jalr_o(bpu_jalr_w),
+                .bpu_call_o(bpu_call_w),
+                .bpu_ret_o(bpu_ret_w),
+                .bpu_taken_o(bpu_taken_w),
+                .bpu_target_o(bpu_target_w),
+                .bpu_mispredict_o(bpu_mispredict_w),
+                .dc_d_addr_o(dc_d_addr_w),
+                .dc_d_funct3_o(dc_d_funct3_w),
+                .dc_d_go_o(dc_d_go_w),
+                .dc_d_port_ok_i(dc_d_port_ok_w),
+                .dc_e_port_o(dc_e_port_w),
+                .dc_e_valid_o(dc_e_valid_w),
+                .dc_e_addr_o(dc_e_addr_w),
+                .dc_e_funct3_o(dc_e_funct3_w),
+                .dc_e_store_o(dc_e_store_w),
+                .dc_e_fire_o(dc_e_fire_w),
+                .dc_e_hit_i(dc_e_hit_w),
+                .dc_e_data_i(dc_e_data_w),
+                .dc_m_store_o(dc_m_store_w),
+                .dc_m_addr_o(dc_m_addr_w),
+                .dc_w_store_o(dc_w_store_w),
+                .dc_w_addr_o(dc_w_addr_w),
+                .dc_m_hit_i(dc_m_hit_w),
+                .dc_m_way_i(dc_m_way_w),
+                .dc_m_data_i(dc_m_data_w),
+                .dc_hold_o(dc_hold_w),
+                .dc_w_req_o(dc_w_req_w),
+                .dc_w_cacheable_o(dc_w_cacheable_w),
+                .dc_w_req_addr_o(dc_w_req_addr_w),
+                .dc_w_funct3_o(dc_w_funct3_w),
+                .dc_w_req_store_o(dc_w_req_store_w),
+                .dc_w_wdata_o(dc_w_wdata_w),
+                .dc_w_busy_i(dc_w_busy_w),
+                .dc_w_done_i(dc_w_done_w),
+                .dc_w_err_i(dc_w_err_w),
+                .dc_w_way_i(dc_w_way_w),
+                .dc_w_rdata_i(dc_w_rdata_w),
+                .dc_sq_push_o(dc_sq_push_w),
+                .dc_sq_addr_o(dc_sq_addr_w),
+                .dc_sq_data_o(dc_sq_data_w),
+                .dc_sq_mask_o(dc_sq_mask_w),
+                .dc_sq_way_o(dc_sq_way_w),
+                .dc_sq_full_i(dc_sq_full_w),
+                .dc_sq_empty_i(dc_sq_empty_w),
+                .dc_relookup_i(dc_relookup_w),
+                .dc_fencei_req_o(dc_fencei_req_w),
+                .dc_fencei_done_i(dc_fencei_done_w),
+                .ic_inv_req_o(ic_inv_req_w),
+                .ic_inv_done_i(ic_inv_done_w),
+                .irq_meip_i(irq_meip_i),
+                .irq_msip_i(irq_msip_i),
+                .irq_mtip_i(irq_mtip_i),
+                .mtime_i(mtime_i),
+                .ic_miss_event_i(ic_miss_event_w),
+                .dc_miss_event_i(dc_miss_event_w),
+                .fe_debug_i(fe_debug_w),
+                .debug_o(debug_o),
+                .trace_valid_o(trace_valid_w),
+                .trace_pc_o(trace_pc_w),
+                .trace_instr_o(trace_instr_w),
+                .trace_rd_o(trace_rd_w),
+                .trace_rd_data_o(trace_rd_data_w),
+                .trace_rd_late_o(trace_rd_late_w),
+                .trace_mem_valid_o(trace_mem_valid_w),
+                .trace_mem_store_o(trace_mem_store_w),
+                .trace_mem_addr_o(trace_mem_addr_w),
+                .trace_mem_data_o(trace_mem_data_w),
+                .trace_mem_mask_o(trace_mem_mask_w),
+                .trace_csr_valid_o(trace_csr_valid_w),
+                .trace_csr_addr_o(trace_csr_addr_w),
+                .trace_csr_data_o(trace_csr_data_w),
+                .trace_late_valid_o(trace_late_valid_w),
+                .trace_late_rd_o(trace_late_rd_w),
+                .trace_late_data_o(trace_late_data_w),
+                .trace_trap_o(trace_trap_w),
+                .trace_cause_o(trace_cause_w),
+                .trace_trap_pc_o(trace_trap_pc_w),
+                .trace_tval_o(trace_tval_w)
+            );
+        end else begin : g_single
+            wire ib_valid_w;
+            wire [31:0] ib_instr_w;
+            wire [31:0] ib_pc_w;
+            wire ib_err_w;
+            wire [113:0] ib_bp_w;
+            wire ib_pop_w;
+            edrv32_cpu2_ib u_ib (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .flush_i(redir_valid_w),
+                .grp_valid_i(grp_valid_w),
+                .grp_i(grp_w),
+                .cnt_o(ib_cnt_w),
+                .level_o(ib_level_w),
+                .ib_valid_o(ib_valid_w),
+                .ib_instr_o(ib_instr_w),
+                .ib_pc_o(ib_pc_w),
+                .ib_err_o(ib_err_w),
+                .ib_bp_o(ib_bp_w),
+                .ib_pop_i(ib_pop_w)
+            );
+            edrv32_cpu2_backend #(
+                .FPU_FORMAT(FPU_FORMAT)
+            ) u_backend (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .ib_valid_i(ib_valid_w),
+                .ib_instr_i(ib_instr_w),
+                .ib_pc_i(ib_pc_w),
+                .ib_err_i(ib_err_w),
+                .ib_bp_i(ib_bp_w),
+                .ib_pop_o(ib_pop_w),
+                .redir_valid_o(redir_valid_w),
+                .redir_pc_o(redir_pc_w),
+                .redir_sleep_o(redir_sleep_w),
+                .irq_wake_o(irq_wake_w),
+                .bpu_valid_o(bpu_valid_w),
+                .bpu_pc_o(bpu_pc_w),
+                .bpu_bp_o(bpu_bp_w),
+                .bpu_cond_o(bpu_cond_w),
+                .bpu_jump_o(bpu_jump_w),
+                .bpu_jalr_o(bpu_jalr_w),
+                .bpu_call_o(bpu_call_w),
+                .bpu_ret_o(bpu_ret_w),
+                .bpu_taken_o(bpu_taken_w),
+                .bpu_target_o(bpu_target_w),
+                .bpu_mispredict_o(bpu_mispredict_w),
+                .dc_d_addr_o(dc_d_addr_w),
+                .dc_d_funct3_o(dc_d_funct3_w),
+                .dc_d_go_o(dc_d_go_w),
+                .dc_d_port_ok_i(dc_d_port_ok_w),
+                .dc_e_port_o(dc_e_port_w),
+                .dc_e_valid_o(dc_e_valid_w),
+                .dc_e_addr_o(dc_e_addr_w),
+                .dc_e_funct3_o(dc_e_funct3_w),
+                .dc_e_store_o(dc_e_store_w),
+                .dc_e_fire_o(dc_e_fire_w),
+                .dc_e_hit_i(dc_e_hit_w),
+                .dc_e_data_i(dc_e_data_w),
+                .dc_m_store_o(dc_m_store_w),
+                .dc_m_addr_o(dc_m_addr_w),
+                .dc_w_store_o(dc_w_store_w),
+                .dc_w_addr_o(dc_w_addr_w),
+                .dc_m_hit_i(dc_m_hit_w),
+                .dc_m_way_i(dc_m_way_w),
+                .dc_m_data_i(dc_m_data_w),
+                .dc_hold_o(dc_hold_w),
+                .dc_w_req_o(dc_w_req_w),
+                .dc_w_cacheable_o(dc_w_cacheable_w),
+                .dc_w_req_addr_o(dc_w_req_addr_w),
+                .dc_w_funct3_o(dc_w_funct3_w),
+                .dc_w_req_store_o(dc_w_req_store_w),
+                .dc_w_wdata_o(dc_w_wdata_w),
+                .dc_w_busy_i(dc_w_busy_w),
+                .dc_w_done_i(dc_w_done_w),
+                .dc_w_err_i(dc_w_err_w),
+                .dc_w_way_i(dc_w_way_w),
+                .dc_w_rdata_i(dc_w_rdata_w),
+                .dc_sq_push_o(dc_sq_push_w),
+                .dc_sq_addr_o(dc_sq_addr_w),
+                .dc_sq_data_o(dc_sq_data_w),
+                .dc_sq_mask_o(dc_sq_mask_w),
+                .dc_sq_way_o(dc_sq_way_w),
+                .dc_sq_full_i(dc_sq_full_w),
+                .dc_sq_empty_i(dc_sq_empty_w),
+                .dc_relookup_i(dc_relookup_w),
+                .dc_fencei_req_o(dc_fencei_req_w),
+                .dc_fencei_done_i(dc_fencei_done_w),
+                .ic_inv_req_o(ic_inv_req_w),
+                .ic_inv_done_i(ic_inv_done_w),
+                .irq_meip_i(irq_meip_i),
+                .irq_msip_i(irq_msip_i),
+                .irq_mtip_i(irq_mtip_i),
+                .mtime_i(mtime_i),
+                .ic_miss_event_i(ic_miss_event_w),
+                .dc_miss_event_i(dc_miss_event_w),
+                .fe_debug_i(fe_debug_w),
+                .debug_o(debug_o),
+                .trace_valid_o(trace_valid_w[0]),
+                .trace_pc_o(trace_pc_w[31:0]),
+                .trace_instr_o(trace_instr_w[31:0]),
+                .trace_rd_o(trace_rd_w[4:0]),
+                .trace_rd_data_o(trace_rd_data_w[31:0]),
+                .trace_rd_late_o(trace_rd_late_w[0]),
+                .trace_mem_valid_o(trace_mem_valid_w[0]),
+                .trace_mem_store_o(trace_mem_store_w[0]),
+                .trace_mem_addr_o(trace_mem_addr_w[31:0]),
+                .trace_mem_data_o(trace_mem_data_w[31:0]),
+                .trace_mem_mask_o(trace_mem_mask_w[3:0]),
+                .trace_csr_valid_o(trace_csr_valid_w[0]),
+                .trace_csr_addr_o(trace_csr_addr_w[11:0]),
+                .trace_csr_data_o(trace_csr_data_w[31:0]),
+                .trace_late_valid_o(trace_late_valid_w),
+                .trace_late_rd_o(trace_late_rd_w),
+                .trace_late_data_o(trace_late_data_w),
+                .trace_trap_o(trace_trap_w),
+                .trace_cause_o(trace_cause_w),
+                .trace_trap_pc_o(trace_trap_pc_w),
+                .trace_tval_o(trace_tval_w)
+            );
+            assign trace_rd_data_w[63:32] = 32'b0;
+            assign trace_mem_data_w[63:32] = 32'b0;
+            assign trace_mem_mask_w[7:4] = 4'b0;
+        end
+    endgenerate
 
     edrv32_cpu2_dcache u_dcache (
         .clk_i(clk_i),

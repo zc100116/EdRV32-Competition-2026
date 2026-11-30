@@ -12,11 +12,15 @@
 ../tech/edrv32_ram_cpu2_base_train.v
 ../cpu2/edrv32_cpu2_tage.v
 ../cpu2/edrv32_cpu2_frontend.v
+../cpu2/edrv32_cpu2_ib.v
+../cpu2/edrv32_cpu2_ib2.v
 ../cpu2/edrv32_cpu2_icache.v
 ../cpu2/edrv32_cpu2_mul.v
 ../cpu2/edrv32_cpu2_div.v
 ../cpu2/edrv32_cpu2_csr.v
 ../cpu2/edrv32_cpu2_backend.v
+../cpu2/edrv32_cpu2_alu.v
+../cpu2/edrv32_cpu2_backend2.v
 ../cpu2/edrv32_cpu2_dcache.v
 ../cpu2/edrv32_cpu2_cache_ctrl.v
 ../cpu2/edrv32_cpu2_top.v
