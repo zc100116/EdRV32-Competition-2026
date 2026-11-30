@@ -16,7 +16,7 @@ module edrv32_cpu2_backend #(
     input wire [31:0] ib_instr_i,
     input wire [31:0] ib_pc_i,
     input wire ib_err_i,
-    input wire [166:0] ib_bp_i,
+    input wire [113:0] ib_bp_i,
     output wire ib_pop_o,
 
     // Registered redirect to the frontend.
@@ -28,7 +28,7 @@ module edrv32_cpu2_backend #(
     // Registered predictor training event from E.
     output wire bpu_valid_o,
     output wire [31:0] bpu_pc_o,
-    output wire [166:0] bpu_bp_o,
+    output wire [113:0] bpu_bp_o,
     output wire bpu_cond_o,
     output wire bpu_jump_o,
     output wire bpu_jalr_o,
@@ -102,7 +102,6 @@ module edrv32_cpu2_backend #(
     // Event inputs from the caches and frontend.
     input wire ic_miss_event_i,
     input wire dc_miss_event_i,
-    input wire dc_wb_event_i,
     input wire [7:0] fe_debug_i,
 
     // Debug and retirement trace (spec 3.11).
@@ -172,7 +171,7 @@ module edrv32_cpu2_backend #(
     reg de_exc_r;
     reg [3:0] de_cause_r;
     reg [31:0] de_tval_r;
-    reg [166:0] de_bp_r;
+    reg [113:0] de_bp_r;
     reg [3:0] de_sys_r;
 
     // E/M register.
@@ -814,7 +813,7 @@ module edrv32_cpu2_backend #(
     // Predictor training event, registered at the E->M edge.
     reg bpu_valid_r;
     reg [31:0] bpu_pc_r;
-    reg [166:0] bpu_bp_r;
+    reg [113:0] bpu_bp_r;
     reg bpu_cond_r;
     reg bpu_jump_r;
     reg bpu_jalr_r;
@@ -1116,31 +1115,28 @@ module edrv32_cpu2_backend #(
     end
 
     // ------------------------------------------------------------------
-    // HPM events (old cpu-spec 7.1 encoding) and debug_o (old 7.2 with spec 4.1 changes).
+    // HPM events (spec 4.1): codes 4, 9, 11, 12, 13, 14, 16; other codes count nothing.
     // ------------------------------------------------------------------
-    wire load_use_w;
-    wire div_wait_w;
+    wire data_wait_w;
     wire dev_wait_w;
     wire ib_empty_w;
-    assign load_use_w = ib_valid_i && !flush_any_w && d_hazard_w && de_v_w && de_load_r;
-    assign div_wait_w = ib_valid_i && !flush_any_w && (d_hazard_w || d_block_w) &&
-        (div_busy_w || div_uncommitted_r);
+    // Event 9: D waits for a load, MUL or CSR result (DIV waits are not counted).
+    assign data_wait_w = ib_valid_i && !flush_any_w && d_hazard_w &&
+        !(div_busy_w || div_uncommitted_r);
     assign dev_wait_w = mw_v_w && w_slow_w && !mw_cacheable_r;
     assign ib_empty_w = !ib_valid_i && !flush_any_w && e_accept_w;
     assign hpm_event_w = {
         redir_valid_r && !redir_all_r,
-        dc_wb_event_i,
+        1'b0,
         dc_miss_event_i,
         ic_miss_event_i,
         ib_empty_w,
         dev_wait_w,
-        div_wait_w,
-        load_use_w,
+        1'b0,
+        data_wait_w,
         4'b0,
         w_fire_w && mw_cf_r,
-        !w_fire_w,
-        w_fire_w,
-        1'b0
+        3'b0
     };
     assign debug_o[1:0] = fe_debug_i[1:0];
     assign debug_o[4:2] = fe_debug_i[4:2];
@@ -1160,7 +1156,7 @@ module edrv32_cpu2_backend #(
     assign debug_o[18] = w_trap_w;
     assign debug_o[20:19] = {1'b0, wb_valid_r};
     assign debug_o[23:21] = 3'b0;
-    assign debug_o[24] = load_use_w;
+    assign debug_o[24] = data_wait_w;
     assign debug_o[25] = div_busy_w;
     assign debug_o[26] = dev_wait_w;
     assign debug_o[27] = ic_miss_event_i;
@@ -1196,7 +1192,7 @@ module edrv32_cpu2_backend #(
     assign trace_tval_o = w_irq_w && !w_exc_w ? 32'b0 : w_tval_w;
 
     /* verilator lint_off UNUSEDSIGNAL */
-    wire unused_w = ^{unused_device_w, em_div_r, mw_load_r, de_bp_r[166:31],
+    wire unused_w = ^{unused_device_w, em_div_r, mw_load_r, de_bp_r[113:31],
         d_src2_w[0]};
     /* verilator lint_on UNUSEDSIGNAL */
 endmodule

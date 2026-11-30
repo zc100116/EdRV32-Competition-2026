@@ -71,7 +71,6 @@ module edrv32_cpu2_dcache (
 
     // Events.
     output wire miss_event_o,
-    output wire wb_event_o,
 
     // AXI64 master.
     output wire [3:0] axi_arid_o,
@@ -343,7 +342,6 @@ module edrv32_cpu2_dcache (
     reg wb_err_r;
     reg [31:0] wb_err_addr_r;
     reg miss_event_r;
-    reg wb_event_r;
     reg relookup_r;
     reg fencei_done_r;
     reg maint_fencei_r;
@@ -401,7 +399,6 @@ module edrv32_cpu2_dcache (
     assign wb_err_o = wb_err_r;
     assign wb_err_addr_o = wb_err_addr_r;
     assign miss_event_o = miss_event_r;
-    assign wb_event_o = wb_event_r;
     assign wreq_busy_o = req_active_r || dev_state_r != 2'd0;
     assign wreq_done_o = done_r || dev_done_r;
     assign wreq_err_o = done_r ? err_r : dev_err_r;
@@ -416,7 +413,6 @@ module edrv32_cpu2_dcache (
             done_r <= 1'b0;
             maint_active_r <= 1'b0;
             miss_event_r <= 1'b0;
-            wb_event_r <= 1'b0;
             wb_err_r <= 1'b0;
             relookup_r <= 1'b0;
             fencei_done_r <= 1'b0;
@@ -424,7 +420,6 @@ module edrv32_cpu2_dcache (
         end else begin
             done_r <= 1'b0;
             miss_event_r <= 1'b0;
-            wb_event_r <= 1'b0;
             wb_err_r <= 1'b0;
             relookup_r <= 1'b0;
             fencei_done_r <= 1'b0;
@@ -495,7 +490,6 @@ module edrv32_cpu2_dcache (
                 end
                 S_WBAW: if (axi_awready_i && dev_state_r == 2'd0) begin
                     beat_r <= 3'd0;
-                    wb_event_r <= 1'b1;
                     state_r <= S_WBW;
                 end
                 S_WBW: if (axi_wready_i) begin

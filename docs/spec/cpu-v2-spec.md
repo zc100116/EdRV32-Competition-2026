@@ -2,9 +2,9 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | v0.9 |
+| 版本 | v0.10 |
 | 日期 | 2026-11-30 |
-| 状态 | 已确认（用户 2026-11-28 决定接口冻结与配置收敛；v0.4 后端结构由用户授权协调者定稿；v0.5 TAGE训练结构、v0.6 RAS栈顶恢复、v0.7 单发射改为满配结构、v0.8 取消IB直通与管线独立前进由用户 2026-11-29 确认）；C10、F03、F06 仍待实测 |
+| 状态 | 已确认（用户 2026-11-28 决定接口冻结与配置收敛；v0.4 后端结构由用户授权协调者定稿；v0.5 TAGE训练结构、v0.6 RAS栈顶恢复、v0.7 单发射改为满配结构、v0.8 取消IB直通与管线独立前进由用户 2026-11-29 确认；v0.10 取消gshare、HPM改为4个由用户 2026-11-30 确认）；C10、F03、F06 仍待实测 |
 | 范围 | 独立可移植 CPU v2 IP：整数核、L1 I$/D$ 及控制器、可选 FPU 集成 |
 | 关联文档 | docs/spec/fpu-spec.md、docs/testplan/cpu-v2-testplan.md、docs/testplan/fpu-testplan.md、docs/plan/cpu-v2-plan.md；docs/design/2026-11-27-cpu-v2-architecture.md 第四轮；docs/design/2026-11-27-cpu-v2-fpu.md 第二版；docs/spec/edrv32-soc-spec.md |
 
@@ -35,7 +35,7 @@ CPU 必须只提供以下两个构建参数；其他结构必须按固定表实�
 
 | 固定结构 | 单发射 | 双发射 |
 |---|---|---|
-| 快速预测 / TAGE | gshare4096；4×512，历史4/12/32/96 | 同左 |
+| 快速预测 / TAGE | BTB命中即预测跳转（无gshare）；TAGE 2×512，历史12/96 | 同左 |
 | BTB / RAS | 128项（字索引奇偶bank） / 8深 | 同左 |
 | IB | 8项，另有4项物理在途预留 | 同左 |
 | 取指 | 64位、8B对齐 | 双32位bank，任意4B对齐PC/PC+4 |
@@ -43,7 +43,7 @@ CPU 必须只提供以下两个构建参数；其他结构必须按固定表实�
 | 晚执行 | 无 | 每管线早ALU+晚简单ALU、晚条件分支 |
 | MUL / JALR | 单管线共享入口 | 两管线择老共享入口，单元各一套 |
 | DIV | radix-4位长提前结束，独立符号修正拍 | 同左 |
-| HPM | 8个（3–10） | 同左 |
+| HPM | 4个（3–6），事件4/9/11/12/13/14/16 | 同左 |
 | Zba | SH1ADD/SH2ADD/SH3ADD，固定实现 | SH1ADD/SH2ADD/SH3ADD，固定实现 |
 | LSU / 缓存 | 单LSU，I$/D$各32KiB/2路/32B行，不合并双load | 同左 |
 
@@ -91,8 +91,8 @@ L为整数LSU，D为DIV，P为FP算术/转换/FP访存，S为CSR/系统/FENCE；
 |---|---|
 | edrv32_cpu2_top | 外部AXI/APB/IRQ、模块连线；CPU1/3/4.3 |
 | edrv32_cpu2_frontend | F1/F2 PC、重定向、双bank/RAS恢复；CPU5.1/5.5 |
-| edrv32_cpu2_predictor | fast gshare/BTB/RAS；CPU5.4/5.5 |
-| edrv32_cpu2_tage / edrv32_cpu2_tage_update | TAGE查询/训练（两种配置），待处理项仅双发射；CPU5.4/C08；既有探针必须扩展到固定4×512几何 |
+| edrv32_cpu2_predictor | BTB/RAS；CPU5.4/5.5 |
+| edrv32_cpu2_tage / edrv32_cpu2_tage_update | TAGE查询/训练（两种配置），待处理项仅双发射；CPU5.4/C08；固定2×512几何 |
 | edrv32_cpu2_fetch | I$物理bank拼合/owner候选；CPU5.2/5.5；既有探针拆出IB职责 |
 | edrv32_cpu2_ib | 按发射宽度固定头、在途信用和候选维护；CPU5.2/5.5 |
 | edrv32_cpu2_decode / edrv32_cpu2_issue | 译码、配对/整数及FP记分牌、源捕获；CPU2/5.1–5.3/5.6 |
@@ -134,7 +134,6 @@ L为整数LSU，D为DIV，P为FP算术/转换/FP访存，S为CSR/系统/FENCE；
 | fetch_push{j}_predict_taken / predict_target / predict_token | fetch→IB | 1/32/1 | 方向/目标；token表示有F1查询 |
 | fetch_push{j}_predict_provider / predict_alternate | fetch→IB | 3/1 | 0为base，1..4最长表 |
 | fetch_push{j}_predict_index{p} / predict_tag{p} | fetch→IB | 9/10 | p=0..3，查询时快照 |
-| fetch_push{j}_predict_base_index / predict_fast_index | fetch→IB | 12/12 | 两种配置；fast_index用于gshare训练 |
 | fetch_push{j}_ras_top / ras_ptr / ras_count | fetch→快照表 | 32/3/4 | 发射后只由控制指令携带快照 |
 | ib_head{j}_valid | IB→decode/issue | 1 | 单发射一头/双发射双头，无ready组合回IF |
 | ib_head{j}_各字段 | IB→decode/issue | 同上逐字段 | 词干由fetch_push替换ib_head，读头不弹出 |
@@ -146,7 +145,6 @@ L为整数LSU，D为DIV，P为FP算术/转换/FP访存，S为CSR/系统/FENCE；
 | predict_req_valid / predict_req_pc | frontend→predictor/TAGE | 1/32 | F1双字查询，预留F2容量，无ready |
 | predict_resp_valid / predict_resp{j}_各predict字段 | predictor/TAGE→fetch | 1/同上 | 固定F2，按原请求对应，不受本拍ID推进影响 |
 | predict_train_valid / tag / pc / taken / target / type | branch→predictor | 1/T/32/1/32/3 | 类型0条件、1JAL、2JALR、3call、4return、5先pop再push；由指令链接寄存器关系译码 |
-| predict_train_fast_index | branch→predictor | 12 | 查询时gshare索引；单发射EX一组，双发射EX/MEM各一组，取消项不训练 |
 | predict_train_token / provider / alternate / index{p} / tag{p} / base_index | branch→TAGE | 同上述token字段 | 另有predict_train_prediction 1位；单发射EX一组，双发射EX/MEM各一组，MEM老；取消项不训练 |
 
 上表快照字段（除predict_taken/predict_target）在F2写入快照表edrv32_cpu2_snapshot，按程序序分配的sid索引（按取指组存，组数不小于IB物理项+完成记录数N的2的幂，两种配置均为32组5位，退休释放、取消回滚）；IB、issue、branch与completion只携带sid及predict_taken/predict_target，branch在解析拍按sid读训练字段、重定向后按寄存sid读RAS恢复字段（microarch第5节）。BTB valid、位置、目标由predictor持有。IB候选更新直接侦听下表的提交WB，WB1覆盖WB0；新入项和移动前存活项同沿修正。单发射无LVT，候选/owner接口不实例化；单发射不实例化MEM晚执行及source_wait端口，源依赖必须在发射前等待。
@@ -206,7 +204,7 @@ CSR指令的源和操作编码随allocate登记，commit使用该份已捕获记
 | irq_meip / irq_msip / irq_mtip / mtime | top→CSR | 1/1/1/64 | 已同步、沿旧外部词干 |
 | irq_pending / irq_cause / trap_target | CSR→commit | 1/32/32 | 含MIE/mie判定，优先外部/软件/定时 |
 | trap_valid / trap_pc / trap_cause / trap_tval | commit→CSR | 1/32/32/32 | 已决定陷阱，cause含interrupt最高位 |
-| counter_retire_count / hpm_event | commit/各模块→CSR | 2/16 | 事件1..16脉冲/计数布尔，控制退休分支数另送hpm_branch_count[1:0] |
+| counter_retire_count / hpm_event | commit/各模块→CSR | 2/16 | 按事件编码1..16排列，只驱动4/9/11/12/13/14/16，其余为0；控制退休分支数另送hpm_branch_count[1:0] |
 
 普通load完成即done。可缓存store（含FSD两beat）准备完成即done：地址、数据、掩码、PMA与对齐异常在准备时确定，项留在LSU store队列；提交沿按普通项退休并经commit_store_count标记该项已提交，没有授权/done往返。设备/非缓存store准备完成只表示已备妥，commit须授权并等done再退休。FP→整数通过dest控制，单FP完成写口按结果目的域判定，整数结果仍使用槽0整数提交写口。
 
@@ -247,7 +245,7 @@ FPU内部 top→fma32/fma64/divsqrt/convert/short 使用 `unit_req_valid/ready/i
 | dc_fence_valid / dc_fence_ready / dc_fence_clean_all | commit→D$ / 反向 / commit→D$ | 各1 | clean_all0排空写缓冲，1全clean |
 | lsu_store_drained | A→D$ | 1 | 寄存：LSU已提交未排空store项为空；与写缓冲空共同门控fence/维护，已准备未提交项不计 |
 | dc_fence_done | D$→commit | 1 | 已接受fence完成脉冲，无错误旁路 |
-| dc_wb_event / dc_miss_event | D$→CSR | 各1 | 写回AW/新miss事件，非请求等待拍数 |
+| dc_miss_event | D$→CSR | 1 | 新miss分配事件 |
 
 D$寄存准入需预留同步RAM返回及发现miss后一拍的已接受请求槽；不沿旧核静默丢第二请求。单发射D$数据为单读口；双发射数据阵列必须按addr[3:2]分4个bank、tag阵列每读口一份，只有同bank才冲突（M03，docs/reports/2026-11-28-perf-cpu2-dcache-port.md）。冲突时按年龄仲裁：已登记的较老普通请求优先，同拍冲突的年轻early查询返回hit0；early占用读口时不再接受另一普通读，选择来自已登记的端口预约；其后实际请求 `dc_req_early=1` 时重用捕获结果，失败则普通访问本地顺延。缓存响应device只是准备阶段，LSU不把它当完成数据；提交头授权后才发设备AXI，最终dc_done后才退休。可缓存store直到提交不改架构内存。LSU store队列必须保存已准备未提交及已提交未排空的可缓存store beat，4项（M02模型扫描：两宽三负载相对无限队列损失≤0.07%，2项最高11%，docs/reports/2026-11-28-perf-cpu2-store-queue.md）；已提交项按序每拍至多一项经dc_commit排入写缓冲，取消只清未提交项。年轻load（含early查询）与队列中任一项同字时，不得复用early结果，必须在LSU本地等待这些项排入写缓冲后再走普通访问，由写缓冲按字节合并；load返回路径不增加队列合并。队列满时只有store不能接收（ready来自寄存计数）。FENCE/维护必须等已提交队列项和写缓冲都空（lsu_store_drained）。
 
@@ -353,18 +351,18 @@ RF包装端口为 `clk_i`1、`wr_en_i`1、`wr_addr_i`5、`wr_data_i`32、`rd_add
 | 301 | misa | WARL只读实际配置，写忽略；MXL=RV32，I/M及启用F/D |
 | 304 / 344 | mie / mip | RW / RO，0；MEIE/MTIE/MSIE及MEIP/MTIP/MSIP |
 | 305 | mtvec | RW，0；BASE/MODE，MODE=2/3写为0 |
-| 320 | mcountinhibit | RW，0；CY、IR、实际HPM使能，其余0 |
-| 323–32A | mhpmevent3–10 | RW，0，低5位事件编码 |
+| 320 | mcountinhibit | RW，0；CY、IR、HPM3–6，其余0 |
+| 323–326 | mhpmevent3–6 | RW，0，低5位事件编码 |
 | 340 / 341 / 342 / 343 | mscratch/mepc/mcause/mtval | RW，0；mepc低2位0，mtval规则见6.1 |
 | B00/B80、B02/B82 | mcycle/h、minstret/h | RW，0，64位低/高32；minstret每拍加0..ISSUE_WIDTH |
-| B03–B0A/B83–B8A | mhpmcounter3–10/h | RW，0，8个64位计数器 |
+| B03–B06/B83–B86 | mhpmcounter3–6/h | RW，0，4个64位计数器 |
 | C00/C80、C01/C81、C02/C82 | cycle/h、time/h、instret/h | RO别名；time来自mtime_i |
-| C03–C0A/C83–C8A | hpmcounter3–10/h | HPM的RO别名 |
+| C03–C06/C83–C86 | hpmcounter3–6/h | HPM的RO别名 |
 | F11–F14 | mvendorid/marchid/mimpid/mhartid | RO，0 |
 
-两种配置都必须实现HPM3–10。不存在CSR或写RO CSR必须非法指令，misa写忽略例外。计数器软件写与自动增加同拍必须软件写优先。HPM事件1–16必须沿旧 cpu-spec 7.1编码，事件延迟一拍，配对失败优先级5>6>7>8；局部等待事件定义见下文。
+两种配置都必须实现HPM3–6，每个计数器由各自的mhpmevent选择事件。不存在CSR或写RO CSR必须非法指令，misa写忽略例外。计数器软件写与自动增加同拍必须软件写优先。事件延迟一拍计数。
 
-事件0–16编码/一拍延迟及5>6>7>8优先级沿旧核7.1；事件1/2/3是双/单/零退休周期，4是退休控制条数；5–8只在老槽发射、年轻未发射时计；9最老ID因load源未就绪，10最老ID因DIV源/入口或提交头DIV事务未完成而等待（每拍布尔OR一次），11不可撤销设备事务等待，12可发射但IB空，13/14每次I/D miss分配，15写回AW握手，16寄存分支/跳转误预测恢复。不把“DIV在后台运行但未阻塞”计入10。
+事件编码沿旧 cpu-spec 7.1，只实现以下7种，其余编码（1–3、5–8、10、15及17–31）写入后保存但不计数：4退休的控制转移条数；9 D级因源数据未就绪而等待（load、MUL或CSR结果；DIV造成的等待不计）；11不可撤销设备事务等待；12可发射但IB空；13/14每次I/D miss分配；16寄存的分支/跳转误预测恢复。
 
 `debug_o` 必须沿旧核7.2位图；[4:2]改为 `min(IB驻留数,7)`，[12:11]改为两条退休valid，[13]ID局部等待，[14]提交头访存等待，[16]EX/MEM解析的寄存重定向，[17]F2纠正，其余同义字段保持，保留[31:30]=0。该截断只用于观察，不影响信用。
 
@@ -376,7 +374,7 @@ RF包装端口为 `clk_i`1、`wr_en_i`1、`wr_addr_i`5、`wr_data_i`32、`rd_add
 | Zba | 固定支持三个RV32 shift-add |
 | F/D | 按配置增加misa位、FP寄存器和001/002/003 CSR，见fpu-spec |
 | mstatus | 含FP时增加FS[14:13]及SD[31]；复位FS=Off，Dirty/SD必须沿fpu-spec 4 |
-| HPM | 固定8个（3–10），带cycle/instret/time |
+| HPM | 固定4个（3–6），带cycle/instret/time |
 | 精确异常/中断实现位置 | 从旧M级改为完成队列提交边界；异常码、优先年龄、mepc/mtval和M态入/返陷阱语义必须一致 |
 
 ### 4.3 cache APB 寄存器
@@ -453,11 +451,11 @@ ID提前地址必须仅使用RF或已完成WB值。若同组较老项、EX、MEM
 
 MUL/MULH/MULHSU/MULHU必须用33×33有符号乘法覆盖，APM输出必须直接进入本地结果寄存器，延迟4。DIV/DIVU/REM/REMU必须实现符号修正和ISA的除零/最小负数除-1语义。必须使用radix-4位长提前结束；k=max(0,bitlen(|a|)-bitlen(|b|)+1)，n=ceil(k/2)。接受沿E0；E1幅值/位数差，E2对齐/初始化；E3起每拍一轮，E(3+n)必须独立符号修正并捕获完成。正常L=3+n、无完成反压时II=L；k=0仍经过E3。除零/有符号溢出必须E1分类、E2交付，L=2。完成反压必须只延后交付、不重复计算。k=32时L=19。第7节旧第四轮周期仅是原模型基线，I03必须回放独立修正拍。
 
-快速预测必须使用固定4096项gshare两位计数表，GHR宽度12位，索引必须为(PC>>2)低GHR宽度位与GHR异或，计数器初值弱不跳；BTB必须保存目标、类型、有效和位置，RAS必须支持call/return、满覆盖最老、快照恢复；恢复时必须先写回快照的指针和计数，计数不为0时把快照栈顶写到指针−1，再按本条指令先pop后push；其他项不恢复，只影响预测。分支重定向到组内第二条时，不得重放第一条的RAS动作；F2纠正仍必须重新应用保留的前缀动作。gshare查询必须只旁路已寄存的待写项，不得旁路当拍训练的结果；第t拍解析、t末寄存的事件在没有待写项冲突时于t+1末写表，从t+2的查询起可见。BTB128/RAS8；基本更新/复位沿旧核。以下TAGE条款两种配置相同；单发射每拍至多一个训练事件，不实例化待处理项Q。
+快速预测必须只用BTB：F1中BTB命中的字一律预测跳转（条件分支由F2的TAGE纠正方向），不设gshare和GHR；BTB必须保存目标、类型、有效和位置，RAS必须支持call/return、满覆盖最老、快照恢复；恢复时必须先写回快照的指针和计数，计数不为0时把快照栈顶写到指针−1，再按本条指令先pop后push；其他项不恢复，只影响预测。分支重定向到组内第二条时，不得重放第一条的RAS动作；F2纠正仍必须重新应用保留的前缀动作。BTB128/RAS8；基本更新/复位沿旧核。以下TAGE条款两种配置相同；单发射每拍至多一个训练事件，不实例化待处理项Q。
 
-TAGE必须在F1快速gshare外增加同步RAM基表4096×2和4张512×16标签表；F2选择最长匹配provider、次长alternate，无匹配用基表，方向不同必须纠正一拍。四表历史长度固定为(4,12,32,96)；每项tag10、计数3、usefulness2、valid1，共16bit。索引/标签必须采用分段XOR折叠，长历史必须注册折叠。
+TAGE必须在F1的BTB快速预测外增加同步RAM基表4096×2和2张512×16标签表；F2选择最长匹配provider、次长alternate，无匹配用基表，方向不同必须纠正一拍。两表历史长度固定为(12,96)；每项tag10、计数3、usefulness2、valid1，共16bit。索引/标签必须采用分段XOR折叠，长历史必须注册折叠。
 
-只有有F1查询token的存活条件分支必须训练TAGE和推进其过滤历史，BTB冷miss不得训练该状态；fast gshare必须按全部解析条件分支更新。每表及基表必须有独立1R1W训练副本，不得在D级预读。TAGE训练必须每拍最多处理一条，只设一个更新单元和一个待处理项Q（保存尚未计算的事件）：第t拍解析的EX/MEM事件在t末寄存；t+1用已寄存事件的索引读训练副本；t+2捕获各表当前行；t+3计算，在t+3末写训练副本并镜像写预测副本，从t+3的F1查询起可见；Q中的事件从被选中读表的那一拍起，按相同间隔推进。Q有效时必须先处理Q，同拍到达的一条进入Q；MEM、EX都到达时MEM进入Q，EX的表写入必须丢弃。Q为空时先处理MEM，同拍的EX进入Q。选择和读地址必须只依据Q有效位和已寄存事件是否存在，取消只影响事件是否有效。不得停顿或增加待处理项；过滤历史照常推进，与表写入是否丢弃无关。行捕获必须旁路同址的当拍更新结果和上一拍已寄存的写入。F1查询必须与当拍更新事件的index/tag并行比较并注册，F2末级合并：分配或provider命中时覆盖方向，只减usefulness的写入不覆盖；base表按同址覆盖。fast gshare与BTB仍为单写+单待写：待写项已占用且同拍MEM与EX都训练时，按待写项>MEM>EX优先，EX的表写入必须丢弃，GHR仍按全部解析条件分支推进，查询必须旁路待写项；F1计算的index/tag命中必须注册。误预测最多向更长表分配一项，分配压力下降低候选usefulness；具体编码/折叠和分配顺序必须如下。
+只有有F1查询token的存活条件分支必须训练TAGE和推进其过滤历史，BTB冷miss不得训练该状态。每表及基表必须有独立1R1W训练副本，不得在D级预读。TAGE训练必须每拍最多处理一条，只设一个更新单元和一个待处理项Q（保存尚未计算的事件）：第t拍解析的EX/MEM事件在t末寄存；t+1用已寄存事件的索引读训练副本；t+2捕获各表当前行；t+3计算，在t+3末写训练副本并镜像写预测副本，从t+3的F1查询起可见；Q中的事件从被选中读表的那一拍起，按相同间隔推进。Q有效时必须先处理Q，同拍到达的一条进入Q；MEM、EX都到达时MEM进入Q，EX的表写入必须丢弃。Q为空时先处理MEM，同拍的EX进入Q。选择和读地址必须只依据Q有效位和已寄存事件是否存在，取消只影响事件是否有效。不得停顿或增加待处理项；过滤历史照常推进，与表写入是否丢弃无关。行捕获必须旁路同址的当拍更新结果和上一拍已寄存的写入。F1查询必须与当拍更新事件的index/tag并行比较并注册，F2末级合并：分配或provider命中时覆盖方向，只减usefulness的写入不覆盖；base表按同址覆盖。BTB仍为单写+单待写：待写项已占用且同拍MEM与EX都训练时，按待写项>MEM>EX优先，EX的表写入必须丢弃，查询必须旁路待写项；F1计算的index/tag命中必须注册。误预测最多向更长表分配一项，分配压力下降低候选usefulness；具体编码/折叠和分配顺序必须如下。
 
 令w=9、E=512，fold_w为所有w位分段XOR，h为该表截取历史；index=((pc>>2)^fold_w(h))&(E-1)，tag=((pc>>(w+2))^fold_10(h)^fold_9(h>>1))&1023，base=(pc>>2)&4095。
 
@@ -560,3 +558,4 @@ FPU延迟/II和资源实测未决项必须见fpu-spec F03/F06；验证性能阈�
 | 2026-11-29 | v0.7 | 用户确认：单发射改为满配结构（取代v0.2精简结构）：TAGE4×512+gshare4096、BTB128字索引奇偶bank、RAS8、IB8+4、radix-4 DIV、HPM3–10，与双发射相同；单发射仍为64位8B对齐取指、2R1W RF、无晚执行、单LSU/D$单读口，TAGE只有EX一组训练、不设待处理项Q；快照表两种配置均32组。依据SP-C2模型点3.83 CM/MHz/9.0k LUT（精简3.71/6.4k），性能优先（用户2026-11-29） |
 | 2026-11-29 | v0.8 | 用户确认：取消IB直通，ID只读头寄存器（卡115整核PDS：W1 −5.115 ns、W2 −8.223 ns，关键路径全部起于I$ RAM输出，no-early不足；周期代价见M04）；双发射等load时另一条管线无源依赖的指令独立前进（R2-P，视觉−0.79%，级数不变）。参考模型同步改为不直通、ID发射条件按微架构6.1/6.3只用寄存状态、DIV按规格时序（docs/design/2026-11-28-cpu2-backend-microarch.md 第6.1、9节） |
 | 2026-11-30 | v0.9 | 用户确认设计原则：先保性能、资源最少，小的性能损失换显著的资源节省优先；取消根扇出 ≤8/叶 ≤16、使能 ≤16 位分区等固定实现预算，时序只按 PDS 165 MHz 实测整改（级数与器件、工艺、综合算法相关） |
+| 2026-11-30 | v0.10 | 用户确认：取消gshare，F1按BTB命中预测跳转，TAGE在F2纠正（CoreMark W1 −0.20%周期，F2纠正空泡被IB吸收）；HPM改为4个可选计数器（3–6），只实现事件4/9/11/12/13/14/16，事件9扩大为load/MUL/CSR数据等待，删除dc_wb_event。TAGE由4表改为2表（历史12/96）：CoreMark +0.07%、NES 12帧 +0.03%周期（docs/design/2026-11-30-cpu2-rewrite-microarch.md 精简评估） |

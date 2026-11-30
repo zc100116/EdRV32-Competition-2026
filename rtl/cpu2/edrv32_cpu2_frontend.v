@@ -19,7 +19,7 @@ module edrv32_cpu2_frontend (
     // Registered predictor training event.
     input wire bpu_valid_i,
     input wire [31:0] bpu_pc_i,
-    input wire [166:0] bpu_bp_i,
+    input wire [113:0] bpu_bp_i,
     input wire bpu_cond_i,
     input wire bpu_jump_i,
     input wire bpu_jalr_i,
@@ -34,7 +34,7 @@ module edrv32_cpu2_frontend (
     output wire [31:0] ib_instr_o,
     output wire [31:0] ib_pc_o,
     output wire ib_err_o,
-    output wire [166:0] ib_bp_o,
+    output wire [113:0] ib_bp_o,
     input wire ib_pop_i,
 
     // I$.
@@ -60,9 +60,8 @@ module edrv32_cpu2_frontend (
     `include "edrv32_soc_map.vh"
     /* verilator lint_on UNUSEDPARAM */
     // BP bundle per instruction (backend unpacks [30] taken, [29:0] target):
-    // {tage_tok, tage_prov[2:0], tage_pred, tage_alt, tage_info[75:0],
-    //  ras_cnt[3:0], ras_ptr[2:0], ras_top[31:0], gidx[11:0], ctr[1:0], btb_hit,
-    //  pred_taken, pred_target[31:2]}.
+    // {tage_tok, tage_prov[1:0], tage_pred, tage_alt, tage_info[37:0],
+    //  ras_cnt[3:0], ras_ptr[2:0], ras_top[31:0], btb_hit, pred_taken, pred_target[31:2]}.
     localparam K_COND = 2'd0;
     localparam K_JUMP = 2'd1;
     localparam K_IND = 2'd2;
@@ -75,7 +74,6 @@ module edrv32_cpu2_frontend (
     reg sleep_r;
     reg f1_valid_r;
     reg [31:0] f1_pc_r;
-    reg [11:0] f1_ghr_r;
     reg f2_valid_r;
     reg [31:0] f2_pc_r;
     reg f2_w0_r;
@@ -85,19 +83,16 @@ module edrv32_cpu2_frontend (
     reg [63:0] f2_data_r;
     reg [1:0] f2_taken_r;
     reg [29:0] f2_target_r;
-    reg [3:0] f2_ctr_r;
     reg [1:0] f2_btb_hit_r;
-    reg [11:0] f2_ghr_r;
     reg [38:0] f2_ras_r;
     reg [31:0] f2_next_r;
     reg f2_miss_r;
-    reg [11:0] ghr_r;
     reg [1:0] f2_ftaken_r;
     reg [1:0] f2_tok_r;
     reg [1:0] f2_tdir_r;
-    reg [5:0] f2_tprov_r;
+    reg [3:0] f2_tprov_r;
     reg [1:0] f2_talt_r;
-    reg [75:0] f2_tinfo_r;
+    reg [37:0] f2_tinfo_r;
     reg [29:0] f2_tgt0_r;
     reg [29:0] f2_tgt1_r;
     reg [1:0] f2_call_r;
@@ -117,7 +112,7 @@ module edrv32_cpu2_frontend (
     // ------------------------------------------------------------------
     // IB: 8-group FIFO plus head instruction register and pending second word.
     // ------------------------------------------------------------------
-    localparam GW = 273;
+    localparam GW = 217;
     reg [GW-1:0] fifo_r [0:7];
     reg [2:0] fifo_rd_r;
     reg [2:0] fifo_wr_r;
@@ -126,12 +121,12 @@ module edrv32_cpu2_frontend (
     reg [31:0] head_instr_r;
     reg [31:0] head_pc_r;
     reg head_err_r;
-    reg [166:0] head_bp_r;
+    reg [113:0] head_bp_r;
     reg next_valid_r;
     reg [GW-1:0] next_grp_r;
     wire [GW-1:0] f2_grp_w;
     wire [GW-1:0] fifo_out_w;
-    wire [231:0] head_next_w;
+    wire [178:0] head_next_w;
     wire f2_push_w;
     wire head_free_w;
     wire load_next_w;
@@ -168,14 +163,14 @@ module edrv32_cpu2_frontend (
     assign f2_ovr_w = f2_push_w && {c_t1_w, c_t0_w} != f2_taken_r;
 
     // Group format: {pc[31:3], mask, instr1, instr0, err, taken[1:0], target[31:2],
-    //  ctr1, ctr0, btb_hit[1:0], ghr, ras[38:0], tage_info[75:0], tok[1:0], prov[5:0],
+    //  btb_hit[1:0], ras[38:0], tage_info[37:0], tok[1:0], prov[3:0],
     //  tdir[1:0], talt[1:0]}.
     assign f2_grp_w = {f2_pc_r[31:3], {!c_t0_w, f2_w0_r}, f2_data_r, f2_err_r,
-        {c_t1_w, c_t0_w}, c_next_w[31:2], f2_ctr_r, f2_btb_hit_r, f2_ghr_r, f2_ras_r,
+        {c_t1_w, c_t0_w}, c_next_w[31:2], f2_btb_hit_r, f2_ras_r,
         f2_tinfo_r, f2_tok_r, f2_tprov_r, f2_tdir_r, f2_talt_r};
 
     /* verilator lint_off UNUSEDSIGNAL */
-    function [231:0] word_of;
+    function [178:0] word_of;
         // Returns {instr, pc, err, bp} of word w_i in group g.
         input [GW-1:0] grp_i;
         input w_i;
@@ -183,41 +178,35 @@ module edrv32_cpu2_frontend (
         reg [31:0] instr;
         reg [1:0] taken;
         reg [29:0] target;
-        reg [3:0] ctr;
         reg [1:0] btb;
-        reg [11:0] ghr;
         reg [38:0] ras;
-        reg [11:0] gidx;
-        reg [75:0] tinfo;
+        reg [37:0] tinfo;
         reg [1:0] tok;
-        reg [5:0] tprov;
+        reg [3:0] tprov;
         reg [1:0] tdir;
         reg [1:0] talt;
         begin
-            g_pc = grp_i[272:244];
-            instr = w_i ? grp_i[241:210] : grp_i[209:178];
-            taken = grp_i[176:175];
-            target = grp_i[174:145];
-            ctr = grp_i[144:141];
-            btb = grp_i[140:139];
-            ghr = grp_i[138:127];
-            ras = grp_i[126:88];
-            tinfo = grp_i[87:12];
-            tok = grp_i[11:10];
-            tprov = grp_i[9:4];
+            g_pc = grp_i[216:188];
+            instr = w_i ? grp_i[185:154] : grp_i[153:122];
+            taken = grp_i[120:119];
+            target = grp_i[118:89];
+            btb = grp_i[88:87];
+            ras = grp_i[86:48];
+            tinfo = grp_i[47:10];
+            tok = grp_i[9:8];
+            tprov = grp_i[7:4];
             tdir = grp_i[3:2];
             talt = grp_i[1:0];
-            gidx = {g_pc[10:0], w_i} ^ ghr;
-            word_of = {instr, g_pc, w_i, 2'b00, grp_i[177], tok[w_i],
-                (w_i ? tprov[5:3] : tprov[2:0]), tdir[w_i], talt[w_i], tinfo, ras, gidx,
-                (w_i ? ctr[3:2] : ctr[1:0]), btb[w_i], taken[w_i], target};
+            word_of = {instr, g_pc, w_i, 2'b00, grp_i[121], tok[w_i],
+                (w_i ? tprov[3:2] : tprov[1:0]), tdir[w_i], talt[w_i], tinfo, ras,
+                btb[w_i], taken[w_i], target};
         end
     endfunction
     /* verilator lint_on UNUSEDSIGNAL */
 
     assign fifo_out_w = fifo_r[fifo_rd_r];
     assign head_next_w = load_next_w ? word_of(next_grp_r, 1'b1) :
-        load_fifo_w ? word_of(fifo_out_w, !fifo_out_w[242]) : word_of(f2_grp_w, !f2_w0_r);
+        load_fifo_w ? word_of(fifo_out_w, !fifo_out_w[186]) : word_of(f2_grp_w, !f2_w0_r);
     // Head refills from the pending second word, else the FIFO, else F2 directly.
     assign head_free_w = !head_valid_r || ib_pop_i;
     assign load_next_w = head_free_w && next_valid_r;
@@ -250,7 +239,7 @@ module edrv32_cpu2_frontend (
                 next_valid_r <= 1'b0;
             end else if (load_fifo_w) begin
                 head_valid_r <= 1'b1;
-                next_valid_r <= fifo_out_w[243:242] == 2'b11;
+                next_valid_r <= fifo_out_w[187:186] == 2'b11;
             end else if (load_f2_w) begin
                 head_valid_r <= 1'b1;
                 next_valid_r <= f2_w0_r && !c_t0_w;
@@ -281,8 +270,6 @@ module edrv32_cpu2_frontend (
     reg [127:0] btb_valid_r;
     wire [58:0] btb_rd_w [0:1];
     wire [1:0] btb_hit_w;
-    wire [1:0] ctr_w [0:1];
-    wire [1:0] gs_rd_w [0:1];
     wire [1:0] taken_w;
     wire [31:0] tgt_w [0:1];
     wire t0_w;
@@ -293,14 +280,6 @@ module edrv32_cpu2_frontend (
     reg [2:0] ras_ptr_r;
     reg [3:0] ras_cnt_r;
     wire [31:0] ras_top_w;
-    reg gs_last_valid_r;
-    reg [11:0] gs_last_idx_r;
-    reg [1:0] gs_last_data_r;
-    wire gs_wr_w;
-    wire [11:0] gs_wr_idx_w;
-    wire [1:0] gs_wr_data_w;
-    wire [1:0] bpu_ctr_w;
-    wire [11:0] bpu_gidx_w;
     wire f1_kill_w;
     wire f1_go_w;
     // The array write lands one cycle after the F1/F2/backend update (card 123 r3
@@ -318,7 +297,6 @@ module edrv32_cpu2_frontend (
     genvar g;
     generate
         for (g = 0; g < 2; g = g + 1) begin : g_bank
-            wire [11:0] f1_idx_w;
             edrv32_ram_cpu2_btb u_btb (
                 .clk_i(clk_i),
                 .wr_en_i(btb_we_w[g]),
@@ -327,25 +305,11 @@ module edrv32_cpu2_frontend (
                 .rd_addr_i(f1_pc_r[8:3]),
                 .rd_data_o(btb_rd_w[g])
             );
-            // gshare bank g holds index bit 0 == g; the RAM address is index[11:1].
-            edrv32_ram_cpu2_base u_gshare (
-                .clk_i(clk_i),
-                .wr_en_i(gs_wr_w && gs_wr_idx_w[0] == g),
-                .wr_addr_i(gs_wr_idx_w[11:1]),
-                .wr_data_i(gs_wr_data_w),
-                .rd_en_i(launch_w),
-                .rd_addr_i(next_pc_w[13:3] ^ ghr_r[11:1]),
-                .rd_data_o(gs_rd_w[g])
-            );
-            // Word g reads bank g ^ ghr[0]; bypass the write performed at the read edge.
-            assign f1_idx_w = {f1_pc_r[13:3], g[0]} ^ f1_ghr_r;
-            assign ctr_w[g] = gs_last_valid_r && gs_last_idx_r == f1_idx_w ?
-                gs_last_data_r : (g[0] ^ f1_ghr_r[0]) ? gs_rd_w[1] : gs_rd_w[0];
             // BTB entry: {pad, tag[11:0], call, kind[1:0], target[31:2]}.
             assign btb_hit_w[g] = btb_valid_r[{g[0], f1_pc_r[8:3]}] &&
                 btb_rd_w[g][44:33] == f1_pc_r[20:9];
-            assign taken_w[g] = btb_hit_w[g] &&
-                (btb_rd_w[g][31:30] != K_COND || ctr_w[g][1]);
+            // spec 5.4: a BTB hit predicts taken; TAGE corrects conditional words in F2.
+            assign taken_w[g] = btb_hit_w[g];
             assign tgt_w[g] = btb_rd_w[g][31:30] == K_RET ? ras_top_w :
                 {btb_rd_w[g][29:0], 2'b00};
         end
@@ -378,7 +342,6 @@ module edrv32_cpu2_frontend (
             f1_valid_r <= 1'b0;
             f2_valid_r <= 1'b0;
             f2_miss_r <= 1'b0;
-            ghr_r <= 12'b0;
         end else begin
             if (redir_valid_i && redir_sleep_i)
                 sleep_r <= 1'b1;
@@ -400,14 +363,11 @@ module edrv32_cpu2_frontend (
             end else begin
                 f2_valid_r <= f1_go_w;
             end
-            if (bpu_valid_i && bpu_cond_i)
-                ghr_r <= {ghr_r[10:0], bpu_taken_i};
         end
     end
     always @(posedge clk_i) begin
         if (launch_w) begin
             f1_pc_r <= next_pc_w;
-            f1_ghr_r <= ghr_r;
         end
         if (f2_miss_w) begin
             if (ic_miss_done_i && f2_miss_r) begin
@@ -424,9 +384,7 @@ module edrv32_cpu2_frontend (
             f2_data_r <= ic_data_i;
             f2_taken_r <= {t1_w, t0_w};
             f2_target_r <= pred_next_w[31:2];
-            f2_ctr_r <= {ctr_w[1], ctr_w[0]};
             f2_btb_hit_r <= btb_hit_w;
-            f2_ghr_r <= f1_ghr_r;
             f2_ras_r <= {ras_cnt_r, ras_ptr_r, ras_top_w};
             f2_next_r <= pred_next_w;
             f2_ftaken_r <= taken_w;
@@ -445,9 +403,9 @@ module edrv32_cpu2_frontend (
 
     // TAGE: F0 read, F1 directions, training on token conditional branches.
     wire [1:0] tage_dir_w;
-    wire [5:0] tage_prov_w;
+    wire [3:0] tage_prov_w;
     wire [1:0] tage_alt_w;
-    wire [75:0] tage_info_w;
+    wire [37:0] tage_info_w;
     edrv32_cpu2_tage u_tage (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
@@ -458,13 +416,13 @@ module edrv32_cpu2_frontend (
         .prov_o(tage_prov_w),
         .alt_o(tage_alt_w),
         .info_o(tage_info_w),
-        .ev_valid_i(bpu_valid_i && bpu_cond_i && bpu_bp_i[166]),
+        .ev_valid_i(bpu_valid_i && bpu_cond_i && bpu_bp_i[113]),
         .ev_pc_i(bpu_pc_i),
         .ev_taken_i(bpu_taken_i),
-        .ev_info_i(bpu_bp_i[160:85]),
-        .ev_prov_i(bpu_bp_i[165:163]),
-        .ev_pred_i(bpu_bp_i[162]),
-        .ev_alt_i(bpu_bp_i[161])
+        .ev_info_i(bpu_bp_i[108:71]),
+        .ev_prov_i(bpu_bp_i[112:111]),
+        .ev_pred_i(bpu_bp_i[110]),
+        .ev_alt_i(bpu_bp_i[109])
     );
 
     // Fetch PMA: execute permission and cacheability of the group.
@@ -499,24 +457,6 @@ module edrv32_cpu2_frontend (
         end
     end
 
-    // gshare: saturating update of the counter read at fetch, written at the event edge.
-    assign bpu_ctr_w = bpu_bp_i[33:32];
-    assign bpu_gidx_w = bpu_bp_i[45:34];
-    assign gs_wr_w = bpu_valid_i && bpu_cond_i;
-    assign gs_wr_idx_w = bpu_gidx_w;
-    assign gs_wr_data_w = bpu_taken_i ? (bpu_ctr_w == 2'b11 ? 2'b11 : bpu_ctr_w + 2'd1) :
-        (bpu_ctr_w == 2'b00 ? 2'b00 : bpu_ctr_w - 2'd1);
-    always @(posedge clk_i or negedge rst_n_i) begin
-        if (!rst_n_i)
-            gs_last_valid_r <= 1'b0;
-        else
-            gs_last_valid_r <= gs_wr_w && launch_w;
-    end
-    always @(posedge clk_i) begin
-        gs_last_idx_r <= gs_wr_idx_w;
-        gs_last_data_r <= gs_wr_data_w;
-    end
-
     // RAS (spec 5.4): F1 speculative update; F2 correction and backend recovery restore
     // a group snapshot {cnt, ptr, top}, write the top back, then pop and/or push.
     wire ras_fix_w;
@@ -540,7 +480,7 @@ module edrv32_cpu2_frontend (
     assign c_tw_w = c_t1_w;
     assign rs_any_w = ras_fix_w || f2_ovr_w || f1_go_w;
     assign rs_restore_w = ras_fix_w || f2_ovr_w;
-    assign {rs_cnt_w, rs_ptr_w, rs_top_w} = ras_fix_w ? bpu_bp_i[84:46] :
+    assign {rs_cnt_w, rs_ptr_w, rs_top_w} = ras_fix_w ? bpu_bp_i[70:32] :
         f2_ovr_w ? f2_ras_r : {ras_cnt_r, ras_ptr_r, 32'b0};
     assign rs_pop_w = ras_fix_w ? bpu_ret_i :
         f2_ovr_w ? (c_t0_w || c_t1_w) && f2_ret_r[c_tw_w] : f1_ret_w;
@@ -602,7 +542,7 @@ module edrv32_cpu2_frontend (
 
     /* verilator lint_off UNUSEDSIGNAL */
     wire unused_w = ^{unused_device_w, f2_hit_r, btb_rd_w[0][58:45], btb_rd_w[1][58:45],
-        bpu_pc_i[1:0], bpu_target_i[1:0], f1_ghr_r, bpu_bp_i[30:0], f2_target_r,
+        bpu_pc_i[1:0], bpu_target_i[1:0], bpu_bp_i[30:0], f2_target_r,
         f2_taken_r[1]};
     /* verilator lint_on UNUSEDSIGNAL */
 endmodule

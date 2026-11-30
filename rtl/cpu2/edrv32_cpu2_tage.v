@@ -1,7 +1,7 @@
 // File: edrv32_cpu2_tage.v
 // Spec: cpu-v2-spec 5.4; design 2026-11-30-cpu2-rewrite-microarch.
-// Description: TAGE direction predictor: 4096x2 base and four 512x16 tagged tables with
-// resolved filtered histories 4/12/32/96. Prediction copies are split into word banks and
+// Description: TAGE direction predictor: 4096x2 base and two 512x16 tagged tables with
+// resolved filtered histories 12/96. Prediction copies are split into word banks and
 // read with the F0 fetch address; F1 compares tags and returns per-word directions for the
 // F2 correction. Each table has a 1R1W training copy; an update reads in stage A, captures
 // with bypass in B and writes both copies in C. Clock domain: clk_sys.
@@ -18,21 +18,21 @@ module edrv32_cpu2_tage (
     // {tag[9:0], index[8:1], fold bit} shared by both words of the group.
     input wire [31:0] f1_pc_i,
     output wire [1:0] dir_o,
-    output wire [5:0] prov_o,
+    output wire [3:0] prov_o,
     output wire [1:0] alt_o,
-    output wire [75:0] info_o,
+    output wire [37:0] info_o,
 
     // Training event of a resolved conditional branch that carried an F1 token.
     input wire ev_valid_i,
     input wire [31:0] ev_pc_i,
     input wire ev_taken_i,
-    input wire [75:0] ev_info_i,
-    input wire [2:0] ev_prov_i,
+    input wire [37:0] ev_info_i,
+    input wire [1:0] ev_prov_i,
     input wire ev_pred_i,
     input wire ev_alt_i
 );
     // Row: {valid, tag[9:0], ctr[2:0], u[1:0]}.
-    localparam NT = 4;
+    localparam NT = 2;
 
     // ------------------------------------------------------------------
     // Resolved filtered history and registered folds (flat, per table).
@@ -63,7 +63,7 @@ module edrv32_cpu2_tage (
     genvar t;
     generate
         for (t = 0; t < NT; t = t + 1) begin : g_fold
-            localparam integer LEN = t == 0 ? 4 : t == 1 ? 12 : t == 2 ? 32 : 96;
+            localparam integer LEN = t == 0 ? 12 : 96;
             wire [9:0] fi_w;
             wire [9:0] fs_w;
             assign fi_w = fold(hist_next_w, LEN, 9);
@@ -99,7 +99,7 @@ module edrv32_cpu2_tage (
     reg b_taken_r;
     reg [9*NT-1:0] b_idx_r;
     reg [10*NT-1:0] b_tag_r;
-    reg [2:0] b_prov_r;
+    reg [1:0] b_prov_r;
     reg b_pred_r;
     reg b_alt_r;
     reg c_valid_r;
@@ -108,7 +108,7 @@ module edrv32_cpu2_tage (
     reg c_taken_r;
     reg [9*NT-1:0] c_idx_r;
     reg [10*NT-1:0] c_tag_r;
-    reg [2:0] c_prov_r;
+    reg [1:0] c_prov_r;
     reg c_pred_r;
     reg c_alt_r;
     reg [16*NT-1:0] c_row_r;
@@ -185,10 +185,13 @@ module edrv32_cpu2_tage (
             assign info_o[t*19 +: 19] = {f1_tag_r[t*10 +: 10], f1_hi_r[t*8 +: 8], f1_b0_r[t]};
         end
     endgenerate
+    integer n;
     always @(posedge clk_i) begin
         if (rd_en_i) begin
-            f1_hi_r <= {f0_idx_w[35:28], f0_idx_w[26:19], f0_idx_w[17:10], f0_idx_w[8:1]};
-            f1_b0_r <= {f0_idx_w[27], f0_idx_w[18], f0_idx_w[9], f0_idx_w[0]};
+            for (n = 0; n < NT; n = n + 1) begin
+                f1_hi_r[n*8 +: 8] <= f0_idx_w[n*9+1 +: 8];
+                f1_b0_r[n] <= f0_idx_w[n*9];
+            end
             f1_tag_r <= f0_tag_w;
         end
     end
@@ -215,36 +218,36 @@ module edrv32_cpu2_tage (
     assign pbase1_w = lwb_valid_r && lwb_idx_r == {f1_pc_i[13:3], 1'b1} ? lwb_val_r : pbram1_w;
 
     // Longest match provides; the next shorter match (or base) is the alternate.
-    function [4:0] choose;
-        // Returns {prov[2:0], pred, alt}.
+    function [3:0] choose;
+        // Returns {prov[1:0], pred, alt}.
         input [NT-1:0] hit_i;
         input [16*NT-1:0] rows_i;
         input base_dir_i;
         integer k;
         reg pred;
         reg alt;
-        reg [2:0] prov;
+        reg [1:0] prov;
         begin
             pred = base_dir_i;
             alt = base_dir_i;
-            prov = 3'd0;
+            prov = 2'd0;
             for (k = 0; k < NT; k = k + 1) begin
                 if (hit_i[k]) begin
                     alt = pred;
                     pred = rows_i[k*16+4];
-                    prov = k[2:0] + 3'd1;
+                    prov = k[1:0] + 2'd1;
                 end
             end
             choose = {prov, pred, alt};
         end
     endfunction
-    wire [4:0] ch0_w;
-    wire [4:0] ch1_w;
+    wire [3:0] ch0_w;
+    wire [3:0] ch1_w;
     assign ch0_w = choose(hit0_w, prow0_w, pbase0_w[1]);
     assign ch1_w = choose(hit1_w, prow1_w, pbase1_w[1]);
     assign dir_o = {ch1_w[1], ch0_w[1]};
     assign alt_o = {ch1_w[0], ch0_w[0]};
-    assign prov_o = {ch1_w[4:2], ch0_w[4:2]};
+    assign prov_o = {ch1_w[3:2], ch0_w[3:2]};
 
     // ------------------------------------------------------------------
     // Training copies and the A/B/C update pipeline.
@@ -309,7 +312,7 @@ module edrv32_cpu2_tage (
         alloc_done_w = 1'b0;
         for (i = 0; i < NT; i = i + 1) begin
             row_w = c_row_r[i*16 +: 16];
-            if (c_valid_r && c_prov_r == i[2:0] + 3'd1 && row_w[15] &&
+            if (c_valid_r && c_prov_r == i[1:0] + 2'd1 && row_w[15] &&
                 row_w[14:5] == c_tag_r[i*10 +: 10]) begin
                 row_we_w[i] = 1'b1;
                 if (c_taken_r)
@@ -323,7 +326,7 @@ module edrv32_cpu2_tage (
                         row_w[1:0] = row_w[1:0] == 2'd0 ? 2'd0 : row_w[1:0] - 2'd1;
                 end
             end
-            if (c_valid_r && c_pred_r != c_taken_r && i[2:0] >= c_prov_r && !alloc_done_w) begin
+            if (c_valid_r && c_pred_r != c_taken_r && i[1:0] >= c_prov_r && !alloc_done_w) begin
                 row_we_w[i] = 1'b1;
                 if (!row_w[15] || row_w[1:0] == 2'd0) begin
                     row_w = {1'b1, c_tag_r[i*10 +: 10], c_taken_r ? 3'd4 : 3'd3, 2'd0};
@@ -353,8 +356,8 @@ module edrv32_cpu2_tage (
         b_bidx_r <= ev_pc_i[13:2];
         b_taken_r <= ev_taken_i;
         b_idx_r <= a_idx_w;
-        b_tag_r <= {ev_info_i[66 +: 10], ev_info_i[47 +: 10], ev_info_i[28 +: 10],
-            ev_info_i[9 +: 10]};
+        for (n = 0; n < NT; n = n + 1)
+            b_tag_r[n*10 +: 10] <= ev_info_i[n*19+9 +: 10];
         b_prov_r <= ev_prov_i;
         b_pred_r <= ev_pred_i;
         b_alt_r <= ev_alt_i;

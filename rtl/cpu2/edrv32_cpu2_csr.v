@@ -45,11 +45,12 @@ module edrv32_cpu2_csr #(
     output wire [11:0] trace_csr_addr_o,
     output wire [31:0] trace_csr_data_o
 );
-    localparam H = 8;
+    // spec 4.1: four selectable HPM counters (mhpmcounter3-6).
+    localparam H = 4;
     localparam [31:0] MISA = 32'h40001100 |
         (FPU_FORMAT == "NONE" ? 32'b0 : 32'h20) |
         (FPU_FORMAT == "FD" ? 32'h8 : 32'b0);
-    localparam [31:0] INHIBIT_MASK = 32'h7fd;
+    localparam [31:0] INHIBIT_MASK = 32'h7d;
     reg mie_enable_r;
     reg mpie_r;
     reg [31:0] mie_r;
@@ -76,7 +77,7 @@ module edrv32_cpu2_csr #(
     wire [31:0] operand_w;
     wire [1:0] csr_op_w;
     wire hpm_addr_w;
-    wire [2:0] hpm_idx_w;
+    wire [1:0] hpm_idx_w;
     integer i;
 
     assign mip_w = {20'b0, irq_meip_i, 3'b0, irq_mtip_i, 3'b0, irq_msip_i, 3'b0};
@@ -93,8 +94,8 @@ module edrv32_cpu2_csr #(
     assign addr_w = csr_instr_i[31:20];
     // CSRRW/CSRRWI always write; set/clear write only with a nonzero rs1/uimm field.
     assign write_intent_w = csr_instr_i[13:12] == 2'b01 || csr_instr_i[19:15] != 5'b0;
-    assign hpm_addr_w = addr_w[4:0] >= 5'd3 && addr_w[4:0] <= 5'd10;
-    assign hpm_idx_w = addr_w[2:0] - 3'd3;
+    assign hpm_addr_w = addr_w[4:0] >= 5'd3 && addr_w[4:0] <= 5'd6;
+    assign hpm_idx_w = addr_w[1:0] - 2'd3;
     always @(*) begin
         exists_w = 1'b1;
         csr_rdata_o = 32'b0;

@@ -74,7 +74,7 @@ module edrv32_cpu2_top #(
     wire [31:0] ib_instr_w;
     wire [31:0] ib_pc_w;
     wire ib_err_w;
-    wire [166:0] ib_bp_w;
+    wire [113:0] ib_bp_w;
     wire ib_pop_w;
     wire redir_valid_w;
     wire [31:0] redir_pc_w;
@@ -82,7 +82,7 @@ module edrv32_cpu2_top #(
     wire irq_wake_w;
     wire bpu_valid_w;
     wire [31:0] bpu_pc_w;
-    wire [166:0] bpu_bp_w;
+    wire [113:0] bpu_bp_w;
     wire bpu_cond_w;
     wire bpu_jump_w;
     wire bpu_jalr_w;
@@ -155,7 +155,6 @@ module edrv32_cpu2_top #(
     wire dc_fencei_req_w;
     wire dc_fencei_done_w;
     wire dc_miss_event_w;
-    wire dc_wb_event_w;
 
     // D$ <-> cache_ctrl.
     wire maint_req_valid_w;
@@ -347,7 +346,6 @@ module edrv32_cpu2_top #(
         .mtime_i(mtime_i),
         .ic_miss_event_i(ic_miss_event_w),
         .dc_miss_event_i(dc_miss_event_w),
-        .dc_wb_event_i(dc_wb_event_w),
         .fe_debug_i(fe_debug_w),
         .debug_o(debug_o),
         .trace_valid_o(trace_valid_w[0]),
@@ -426,7 +424,6 @@ module edrv32_cpu2_top #(
         .wb_err_o(wb_err_w),
         .wb_err_addr_o(wb_err_addr_w),
         .miss_event_o(dc_miss_event_w),
-        .wb_event_o(dc_wb_event_w),
         .axi_arid_o(dc_axi_arid_o),
         .axi_araddr_o(dc_axi_araddr_o),
         .axi_arlen_o(dc_axi_arlen_o),
