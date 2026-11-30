@@ -1020,13 +1020,10 @@ module edrv32_cpu2_lsu #(
                     ordinary_word_addr_w[3*ordinary_part +: 3] ==
                 dc_req_addr_o[3*ordinary_part+2 +: 3];
             end
-            wire [12:0] ordinary_conflict_flags_w = {1'b0,!(sq_valid_r[sq]),!(sq_committed_r[sq] ||
-                sq_age_w[sq] < front_age_w),!(ordinary_equal_w[0]),!(ordinary_equal_w[1]),!(
-                ordinary_equal_w[2]),!(ordinary_equal_w[3]),!(ordinary_equal_w[4]),!(
-                ordinary_equal_w[5]),!(ordinary_equal_w[6]),!(ordinary_equal_w[7]),!(
-                ordinary_equal_w[8]),!(ordinary_equal_w[9])} + {1'b0,{12{1'b1}}};
-            wire unused_ordinary_conflict_w = ^ordinary_conflict_flags_w[11:0];
-            assign sq_load_conflict_w[sq] = !ordinary_conflict_flags_w[12];
+            // EX address reaches D$ in this cycle; do not follow the parallel
+            // word compares with another carry chain just to reduce their bits.
+            assign sq_load_conflict_w[sq] = sq_valid_r[sq] &&
+                (sq_committed_r[sq] || sq_age_w[sq] < front_age_w) && (&ordinary_equal_w);
 
             wire [29:0] early_word_addr_w = sq_addr_w[sq][31:2];
             wire [9:0] early_equal_w;
