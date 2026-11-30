@@ -413,16 +413,32 @@ module tb #(parameter ISSUE_WIDTH=2, parameter FORMAT=2);
     endtask
     initial begin
         rst_n_i=0; reset();
-        // Fixed-hit stream: ID, EX, cache response and MEM overlap every edge.
+        // Mixed early/non-early stream: old EX and replacement ID overlap every
+        // edge, with different addresses and the same fixed-hit data oracle.
         fixed_mode=1;
         for(int n=0;n<32;n++) begin
             step(); if(!lsu_id_credit_o) $fatal(1,"hot ID bubble n=%0d",n);
             lsu_id_valid_i=1; lsu_id_tag_i=T'(n); lsu_id_instr_i=32'h2003;
-            id_addr=32'h10000000+4*32'(n); id_store_data=0; tick();
+            lsu_id_early_i=1'(n);
+            id_addr=32'h10000000+4*32'(n); id_store_data=0;
+            early_req_valid_i=lsu_id_early_i;
+            early_req_tag_i=T'(n); early_req_addr_i=id_addr; tick();
         end
-        step(); lsu_id_valid_i=0; repeat(6) tick();
+        step(); lsu_id_valid_i=0; early_req_valid_i=0; repeat(6) tick();
         if(fixed_seen!=32 || async_seen!=0 || fixed_last-fixed_first!=31 || requests!=32)
             $fatal(1,"fixed stream count/II fixed=%0d async=%0d span=%0d",fixed_seen,async_seen,fixed_last-fixed_first);
+        reset();
+        // An early ID reservation is canceled on its immediately following EX
+        // edge; a later non-early load must use its own EX address.
+        begin int before_count; before_count=requests;
+            issue(32'h2003,32'h10000004,0,2,1);
+            cancel_valid_i=1; cancel_tag_i=2; tick(); step(); cancel_valid_i=0;
+            repeat(3) tick();
+            if(requests!=before_count || !lsu_id_credit_o || lsu_async_complete_valid_o)
+                $fatal(1,"early reservation survived following-edge cancellation");
+            issue(32'h2003,32'h10000008,0,3);
+            prep(0,32'h10000008,32'h7b); complete(64'h7b);
+        end
         reset();
         // An accepted async packet is replaced by an already returned lookahead
         // on the same edge, while the old payload stays stable under backpressure.

@@ -292,14 +292,110 @@ module edrv32_cpu2_lsu #(
     integer sq_i;
     assign entry_cancel_w = cancel_valid_i && entry_valid_r &&
         (entry_tag_r-age_head_i) >= (cancel_tag_i-age_head_i);
-    assign entry_ex_w = lsu_ex_valid_i && entry_tag_r == lsu_ex_tag_i;
+    wire [7:0] entry_ex_q_w;
+    wire unused_entry_ex_w = ^(entry_ex_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_entry_ex (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, 1'b0}),
+        .data1_i({{7{1'b0}}, entry_tag_r == lsu_ex_tag_i}),
+        .select_i(lsu_ex_valid_i),
+        .data_o(entry_ex_q_w)
+    );
+    assign entry_ex_w = entry_ex_q_w[0:0];
+
     assign entry_double_w = FPU_FORMAT == "FD" && entry_fp_r && entry_funct3_r == 3;
-    assign lsu_req_valid_i = entry_valid_r && !entry_cancel_w &&
-        (entry_data_valid_r || entry_ex_w);
+    wire entry_available_w;
+    wire [2:0] entry_available_flags_w = {1'b0,(entry_data_valid_r),(entry_ex_w)} + {1'b0,
+        {2{1'b1}}};
+    wire unused_entry_available_w = ^entry_available_flags_w[1:0];
+    assign entry_available_w = entry_available_flags_w[2];
+    wire [3:0] entry_request_flags_w = {1'b0,!(entry_valid_r),!(!entry_cancel_w),!(
+        entry_available_w)} + {1'b0,{3{1'b1}}};
+    wire unused_entry_request_w = ^entry_request_flags_w[2:0];
+    assign lsu_req_valid_i = !entry_request_flags_w[3];
+
     assign lsu_req_tag_i = entry_tag_r;
     assign lsu_req_instr_i = {17'd0, entry_funct3_r, 5'd0,
         1'b0, entry_store_r, 2'b00, entry_fp_r, 2'b11};
-    assign lsu_req_addr_i = entry_data_valid_r ? entry_addr_r : lsu_ex_addr_i;
+    // An eligible ID load already has its final address from the existing AGU.
+    // Admission still waits for the original EX tag/valid handshake.
+    wire entry_address_ready_w = entry_early_r || entry_data_valid_r;
+    wire entry_id_address_w = lsu_id_valid_i && lsu_id_early_i;
+    wire [1:0] entry_id_address_regions_w;
+    wire [7:0] entry_id_address_regions_q_w;
+    wire unused_entry_id_address_regions_w = ^(entry_id_address_regions_q_w >> 2);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_entry_id_address_regions (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{6{1'b0}}, {2{entry_id_address_w}}}),
+        .data1_i({{6{1'b0}}, {2{entry_id_address_w}}}),
+        .select_i(1'b0),
+        .data_o(entry_id_address_regions_q_w)
+    );
+    assign entry_id_address_regions_w = entry_id_address_regions_q_w[1:0];
+    wire [31:0] entry_address_a_w = lsu_ex_addr_i;
+    wire [31:0] entry_address_b_w = entry_addr_r;
+    wire [3:0] entry_address_select_w;
+    assign entry_address_select_w[1] = entry_address_ready_w;
+    wire [7:0] entry_address_copy1_q_w;
+    wire unused_entry_address_copy1_w = ^(entry_address_copy1_q_w >> 2);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_entry_address_copy1 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{6{1'b0}}, {2{entry_address_select_w[1]}}}),
+        .data1_i({{6{1'b0}}, {2{entry_address_select_w[1]}}}),
+        .select_i(1'b0),
+        .data_o(entry_address_copy1_q_w)
+    );
+    assign entry_address_select_w[2 +: 2] = entry_address_copy1_q_w[1:0];
+    wire [7:0] entry_address0_q_w;
+    wire unused_entry_address0_w = ^(entry_address0_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_entry_address0 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, entry_address_a_w[7:0]}),
+        .data1_i({{0{1'b0}}, entry_address_b_w[7:0]}),
+        .select_i(entry_address_select_w[2]),
+        .data_o(entry_address0_q_w)
+    );
+    assign lsu_req_addr_i[7:0] = entry_address0_q_w[7:0];
+    wire [7:0] entry_address8_q_w;
+    wire unused_entry_address8_w = ^(entry_address8_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_entry_address8 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, entry_address_a_w[15:8]}),
+        .data1_i({{0{1'b0}}, entry_address_b_w[15:8]}),
+        .select_i(entry_address_select_w[2]),
+        .data_o(entry_address8_q_w)
+    );
+    assign lsu_req_addr_i[15:8] = entry_address8_q_w[7:0];
+    wire [7:0] entry_address16_q_w;
+    wire unused_entry_address16_w = ^(entry_address16_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_entry_address16 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, entry_address_a_w[23:16]}),
+        .data1_i({{0{1'b0}}, entry_address_b_w[23:16]}),
+        .select_i(entry_address_select_w[3]),
+        .data_o(entry_address16_q_w)
+    );
+    assign lsu_req_addr_i[23:16] = entry_address16_q_w[7:0];
+    wire [7:0] entry_address24_q_w;
+    wire unused_entry_address24_w = ^(entry_address24_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_entry_address24 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, entry_address_a_w[31:24]}),
+        .data1_i({{0{1'b0}}, entry_address_b_w[31:24]}),
+        .select_i(entry_address_select_w[3]),
+        .data_o(entry_address24_q_w)
+    );
+    assign lsu_req_addr_i[31:24] = entry_address24_q_w[7:0];
+    wire unused_entry_address_select_w = ^entry_address_select_w;
+    assign entry_address_select_w[0] = 1'b0;
+
     assign lsu_req_store_data_i = entry_data_valid_r ? entry_data_r : lsu_ex_store_data_i;
     assign lsu_req_early_i = entry_early_r;
     assign entry_transfer_w = lsu_req_valid_i && lsu_req_ready_o;
@@ -334,6 +430,11 @@ module edrv32_cpu2_lsu #(
             entry_addr_r <= lsu_ex_addr_i;
             entry_data_r <= lsu_ex_store_data_i;
         end
+        // A replacement ID reservation owns the same-edge address after old EX.
+        if (entry_id_address_regions_w[0])
+        entry_addr_r[15:0] <= early_req_addr_i[15:0];
+        if (entry_id_address_regions_w[1])
+        entry_addr_r[31:16] <= early_req_addr_i[31:16];
     end
     // One registered lookahead entry absorbs a response/miss or completion stall.
     // Ready depends only on these local capacity/state registers.
@@ -462,7 +563,12 @@ module edrv32_cpu2_lsu #(
             );
         end
     endgenerate
-    wire early_delivery_w = !early_blocked_r && early_associate_w;
+    wire early_delivery_w;
+    wire [2:0] early_delivery_flags_w = {1'b0,!(!early_blocked_r),!(early_associate_w)} + {1'b0,
+        {2{1'b1}}};
+    wire unused_early_delivery_w = ^early_delivery_flags_w[1:0];
+    assign early_delivery_w = !early_delivery_flags_w[2];
+
     wire [31:0] early_words_w [0:1];
     wire [31:0] early_formatted_w [0:1];
     wire [31:0] early_capture_w;
@@ -538,7 +644,10 @@ module edrv32_cpu2_lsu #(
     wire store_space_w = !entry_store_r || sq_reserved_r <= (entry_double_w ? 3'd2 : 3'd3);
     assign lsu_req_ready_o = store_space_w &&
         (state_r == S_IDLE || (overlap_w && !queue_valid_r));
-    assign input_fire_w = lsu_req_valid_i && lsu_req_ready_o;
+    wire [2:0] input_fire_flags_w = {1'b0,!(lsu_req_valid_i),!(lsu_req_ready_o)} + {1'b0,{2{1'b1}}};
+    wire unused_input_fire_w = ^input_fire_flags_w[1:0];
+    assign input_fire_w = !input_fire_flags_w[2];
+
     assign queue_cancel_w = cancel_valid_i &&
         ((queue_tag_r - age_head_i) >= cancel_age_w);
     assign active_end_w =
@@ -555,7 +664,10 @@ module edrv32_cpu2_lsu #(
         !active_end_w && !cancel_w;
     assign queue_request_w = queue_valid_r && !queue_sent_r &&
         (overlap_w || queue_started_r);
-    assign front_request_w = queue_request_w || input_fire_w;
+    wire [2:0] front_request_flags_w = {1'b0,(queue_request_w),(input_fire_w)} + {1'b0,{2{1'b1}}};
+    wire unused_front_request_w = ^front_request_flags_w[1:0];
+    assign front_request_w = front_request_flags_w[2];
+
     assign front_misaligned_w = queue_request_w ? queue_misaligned_r : misaligned_w;
     assign front_double_w = queue_request_w ? queue_double_r : req_double_w;
     assign front_fp_w = queue_request_w ? queue_fp_r : req_fp_w;
@@ -563,14 +675,25 @@ module edrv32_cpu2_lsu #(
     assign front_accept_w = state_r != S_REQUEST && dc_req_valid_o && dc_req_ready_i;
     // A successful registered early result uses no new RAM read (freeze I05b).
     assign early_block_w = early_conflict_w;
-    assign ordinary_valid_w = state_r == S_REQUEST ||
-        (front_request_w && !front_misaligned_w);
+    wire ordinary_front_w;
+    wire [2:0] ordinary_front_flags_w = {1'b0,!(front_request_w),!(!front_misaligned_w)} + {1'b0,
+        {2{1'b1}}};
+    wire unused_ordinary_front_w = ^ordinary_front_flags_w[1:0];
+    assign ordinary_front_w = !ordinary_front_flags_w[2];
+    wire [2:0] ordinary_valid_flags_w = {1'b0,(state_r == S_REQUEST),(ordinary_front_w)} + {1'b0,
+        {2{1'b1}}};
+    wire unused_ordinary_valid_w = ^ordinary_valid_flags_w[1:0];
+    assign ordinary_valid_w = ordinary_valid_flags_w[2];
+
     // Only the current EX delivery may drive its following MEM forwarding pulse.
     // A held query consumed later by the active/lookahead path still serves Dcache,
     // but its data cannot stand in for an unrelated instruction now entering MEM.
-    assign early_associate_w = input_fire_w && entry_ex_w && !queue_request_w &&
-        dc_req_valid_o && dc_req_ready_i && dc_req_early_o && dc_early_resp_valid_i &&
-        dc_req_tag_o == dc_early_resp_tag_i;
+    wire [8:0] early_associate_flags_w = {1'b0,!(input_fire_w),!(entry_ex_w),!(!queue_request_w),!(
+        dc_req_valid_o),!(dc_req_ready_i),!(dc_req_early_o),!(dc_early_resp_valid_i),!(
+        dc_req_tag_o == dc_early_resp_tag_i)} + {1'b0,{8{1'b1}}};
+    wire unused_early_associate_w = ^early_associate_flags_w[7:0];
+    assign early_associate_w = !early_associate_flags_w[8];
+
     assign early_result_tag_w = early_blocked_r ? early_blocked_tag_r : dc_early_resp_tag_i;
     assign early_funct3_w = entry_valid_r && entry_tag_r == dc_early_resp_tag_i ?
         lsu_req_instr_i[14:12] :
@@ -583,12 +706,138 @@ module edrv32_cpu2_lsu #(
     assign commit_lsu_ready_o = state_r == S_AUTHORIZE && lsu_store_drained_o;
     assign commit_lsu_done_valid_o = state_r == S_NOTIFY;
     assign commit_lsu_done_tag_o = tag_r;
-    assign dc_req_valid_o = ordinary_valid_w && !front_conflict_w;
+    wire [2:0] request_valid_flags_w = {1'b0,!(ordinary_valid_w),!(!front_conflict_w)} + {1'b0,
+        {2{1'b1}}};
+    wire unused_request_valid_w = ^request_valid_flags_w[1:0];
+    assign dc_req_valid_o = !request_valid_flags_w[2];
+
     assign dc_req_tag_o = state_r == S_REQUEST ? tag_r :
         queue_request_w ? queue_tag_r : lsu_req_tag_i;
     assign dc_req_beat_o = state_r == S_REQUEST ? beat_r : 1'b0;
-    assign dc_req_addr_o = state_r == S_REQUEST ? beat_addr_w :
-        queue_request_w ? queue_addr_r : lsu_req_addr_i;
+    wire [31:0] queue_or_entry_addr_w;
+    wire [31:0] queue_or_entry_addr_a_w = lsu_req_addr_i;
+    wire [31:0] queue_or_entry_addr_b_w = queue_addr_r;
+    wire [3:0] queue_or_entry_addr_select_w;
+    assign queue_or_entry_addr_select_w[1] = queue_request_w;
+    wire [7:0] queue_or_entry_addr_copy1_q_w;
+    wire unused_queue_or_entry_addr_copy1_w = ^(queue_or_entry_addr_copy1_q_w >> 2);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_queue_or_entry_addr_copy1 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{6{1'b0}}, {2{queue_or_entry_addr_select_w[1]}}}),
+        .data1_i({{6{1'b0}}, {2{queue_or_entry_addr_select_w[1]}}}),
+        .select_i(1'b0),
+        .data_o(queue_or_entry_addr_copy1_q_w)
+    );
+    assign queue_or_entry_addr_select_w[2 +: 2] = queue_or_entry_addr_copy1_q_w[1:0];
+    wire [7:0] queue_or_entry_addr0_q_w;
+    wire unused_queue_or_entry_addr0_w = ^(queue_or_entry_addr0_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_queue_or_entry_addr0 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, queue_or_entry_addr_a_w[7:0]}),
+        .data1_i({{0{1'b0}}, queue_or_entry_addr_b_w[7:0]}),
+        .select_i(queue_or_entry_addr_select_w[2]),
+        .data_o(queue_or_entry_addr0_q_w)
+    );
+    assign queue_or_entry_addr_w[7:0] = queue_or_entry_addr0_q_w[7:0];
+    wire [7:0] queue_or_entry_addr8_q_w;
+    wire unused_queue_or_entry_addr8_w = ^(queue_or_entry_addr8_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_queue_or_entry_addr8 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, queue_or_entry_addr_a_w[15:8]}),
+        .data1_i({{0{1'b0}}, queue_or_entry_addr_b_w[15:8]}),
+        .select_i(queue_or_entry_addr_select_w[2]),
+        .data_o(queue_or_entry_addr8_q_w)
+    );
+    assign queue_or_entry_addr_w[15:8] = queue_or_entry_addr8_q_w[7:0];
+    wire [7:0] queue_or_entry_addr16_q_w;
+    wire unused_queue_or_entry_addr16_w = ^(queue_or_entry_addr16_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_queue_or_entry_addr16 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, queue_or_entry_addr_a_w[23:16]}),
+        .data1_i({{0{1'b0}}, queue_or_entry_addr_b_w[23:16]}),
+        .select_i(queue_or_entry_addr_select_w[3]),
+        .data_o(queue_or_entry_addr16_q_w)
+    );
+    assign queue_or_entry_addr_w[23:16] = queue_or_entry_addr16_q_w[7:0];
+    wire [7:0] queue_or_entry_addr24_q_w;
+    wire unused_queue_or_entry_addr24_w = ^(queue_or_entry_addr24_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_queue_or_entry_addr24 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, queue_or_entry_addr_a_w[31:24]}),
+        .data1_i({{0{1'b0}}, queue_or_entry_addr_b_w[31:24]}),
+        .select_i(queue_or_entry_addr_select_w[3]),
+        .data_o(queue_or_entry_addr24_q_w)
+    );
+    assign queue_or_entry_addr_w[31:24] = queue_or_entry_addr24_q_w[7:0];
+    wire unused_queue_or_entry_addr_select_w = ^queue_or_entry_addr_select_w;
+    assign queue_or_entry_addr_select_w[0] = 1'b0;
+    wire [31:0] request_addr_a_w = queue_or_entry_addr_w;
+    wire [31:0] request_addr_b_w = beat_addr_w;
+    wire [3:0] request_addr_select_w;
+    assign request_addr_select_w[1] = state_r == S_REQUEST;
+    wire [7:0] request_addr_copy1_q_w;
+    wire unused_request_addr_copy1_w = ^(request_addr_copy1_q_w >> 2);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_request_addr_copy1 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{6{1'b0}}, {2{request_addr_select_w[1]}}}),
+        .data1_i({{6{1'b0}}, {2{request_addr_select_w[1]}}}),
+        .select_i(1'b0),
+        .data_o(request_addr_copy1_q_w)
+    );
+    assign request_addr_select_w[2 +: 2] = request_addr_copy1_q_w[1:0];
+    wire [7:0] request_addr0_q_w;
+    wire unused_request_addr0_w = ^(request_addr0_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_request_addr0 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, request_addr_a_w[7:0]}),
+        .data1_i({{0{1'b0}}, request_addr_b_w[7:0]}),
+        .select_i(request_addr_select_w[2]),
+        .data_o(request_addr0_q_w)
+    );
+    assign dc_req_addr_o[7:0] = request_addr0_q_w[7:0];
+    wire [7:0] request_addr8_q_w;
+    wire unused_request_addr8_w = ^(request_addr8_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_request_addr8 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, request_addr_a_w[15:8]}),
+        .data1_i({{0{1'b0}}, request_addr_b_w[15:8]}),
+        .select_i(request_addr_select_w[2]),
+        .data_o(request_addr8_q_w)
+    );
+    assign dc_req_addr_o[15:8] = request_addr8_q_w[7:0];
+    wire [7:0] request_addr16_q_w;
+    wire unused_request_addr16_w = ^(request_addr16_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_request_addr16 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, request_addr_a_w[23:16]}),
+        .data1_i({{0{1'b0}}, request_addr_b_w[23:16]}),
+        .select_i(request_addr_select_w[3]),
+        .data_o(request_addr16_q_w)
+    );
+    assign dc_req_addr_o[23:16] = request_addr16_q_w[7:0];
+    wire [7:0] request_addr24_q_w;
+    wire unused_request_addr24_w = ^(request_addr24_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_request_addr24 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, request_addr_a_w[31:24]}),
+        .data1_i({{0{1'b0}}, request_addr_b_w[31:24]}),
+        .select_i(request_addr_select_w[3]),
+        .data_o(request_addr24_q_w)
+    );
+    assign dc_req_addr_o[31:24] = request_addr24_q_w[7:0];
+    wire unused_request_addr_select_w = ^request_addr_select_w;
+    assign request_addr_select_w[0] = 1'b0;
+
     assign dc_req_store_o = state_r == S_REQUEST ? store_r :
         queue_request_w ? queue_store_r : req_store_w;
     assign dc_req_size_o = state_r == S_REQUEST ?
@@ -673,9 +922,45 @@ module edrv32_cpu2_lsu #(
     assign sq_mark_count_w = {2'd0,sq_mark_w[0]} + {2'd0,sq_mark_w[1]} +
         {2'd0,sq_mark_w[2]} + {2'd0,sq_mark_w[3]};
     assign sq_keep_count_w = sq_count_r - sq_cancel_count_w;
-    assign front_conflict_w = |sq_index_conflict_w || (!dc_req_store_o &&
-        ((|sq_load_conflict_w) || (state_r != S_IDLE && store_r &&
-        addr_r[31:2] == dc_req_addr_o[31:2] && dc_req_tag_o != tag_r)));
+    wire [9:0] active_word_equal_w;
+    genvar active_part;
+    generate
+        for (active_part=0;active_part<10;active_part=active_part+1) begin : g_active_word
+            assign active_word_equal_w[active_part] = addr_r[3*active_part+2 +: 3] ==
+            dc_req_addr_o[3*active_part+2 +: 3];
+        end
+    endgenerate
+    wire active_word_conflict_w;
+    wire load_word_conflict_w;
+    wire load_front_conflict_w;
+    wire [13:0] active_word_conflict_flags_w = {1'b0,!(state_r != S_IDLE),!(store_r),!(
+        dc_req_tag_o != tag_r),!(active_word_equal_w[0]),!(active_word_equal_w[1]),!(
+        active_word_equal_w[2]),!(active_word_equal_w[3]),!(active_word_equal_w[4]),!(
+        active_word_equal_w[5]),!(active_word_equal_w[6]),!(active_word_equal_w[7]),!(
+        active_word_equal_w[8]),!(active_word_equal_w[9])} + {1'b0,{13{1'b1}}};
+    wire unused_active_word_conflict_w = ^active_word_conflict_flags_w[12:0];
+    assign active_word_conflict_w = !active_word_conflict_flags_w[13];
+    wire [5:0] load_word_conflict_flags_w = {1'b0,(active_word_conflict_w),(sq_load_conflict_w[0]),(
+        sq_load_conflict_w[1]),(sq_load_conflict_w[2]),(sq_load_conflict_w[3])} + {1'b0,{5{1'b1}}};
+    wire unused_load_word_conflict_w = ^load_word_conflict_flags_w[4:0];
+    assign load_word_conflict_w = load_word_conflict_flags_w[5];
+    wire [7:0] load_front_conflict_q_w;
+    wire unused_load_front_conflict_w = ^(load_front_conflict_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_load_front_conflict (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, load_word_conflict_w}),
+        .data1_i({{7{1'b0}}, 1'b0}),
+        .select_i(dc_req_store_o),
+        .data_o(load_front_conflict_q_w)
+    );
+    assign load_front_conflict_w = load_front_conflict_q_w[0:0];
+    wire [5:0] front_conflict_flags_w = {1'b0,(load_front_conflict_w),(sq_index_conflict_w[0]),(
+        sq_index_conflict_w[1]),(sq_index_conflict_w[2]),(sq_index_conflict_w[3])} + {1'b0,
+        {5{1'b1}}};
+    wire unused_front_conflict_w = ^front_conflict_flags_w[4:0];
+    assign front_conflict_w = front_conflict_flags_w[5];
+
     // CPU 3.7: an early query belongs to the new in-order ID load. Every
     // resident store is older; tag selection must not precede word comparison.
     // The same thirty-bit word equality has ten independent LUT6 leaves.
@@ -726,9 +1011,23 @@ module edrv32_cpu2_lsu #(
             assign sq_age_w[sq] = sq_tag_w[sq] - age_head_i;
             assign sq_cancel_w[sq] = sq_valid_r[sq] && !sq_committed_r[sq] &&
                 cancel_valid_i && sq_age_w[sq] >= cancel_age_w;
-            assign sq_load_conflict_w[sq] = sq_valid_r[sq] &&
-                (sq_committed_r[sq] || sq_age_w[sq] < front_age_w) &&
-                sq_addr_w[sq][31:2] == dc_req_addr_o[31:2];
+            wire [29:0] ordinary_word_addr_w = sq_addr_w[sq][31:2];
+            wire [9:0] ordinary_equal_w;
+            genvar ordinary_part;
+            for (ordinary_part=0;ordinary_part<10;
+                ordinary_part=ordinary_part+1) begin : g_ordinary_word
+                assign ordinary_equal_w[ordinary_part] =
+                    ordinary_word_addr_w[3*ordinary_part +: 3] ==
+                dc_req_addr_o[3*ordinary_part+2 +: 3];
+            end
+            wire [12:0] ordinary_conflict_flags_w = {1'b0,!(sq_valid_r[sq]),!(sq_committed_r[sq] ||
+                sq_age_w[sq] < front_age_w),!(ordinary_equal_w[0]),!(ordinary_equal_w[1]),!(
+                ordinary_equal_w[2]),!(ordinary_equal_w[3]),!(ordinary_equal_w[4]),!(
+                ordinary_equal_w[5]),!(ordinary_equal_w[6]),!(ordinary_equal_w[7]),!(
+                ordinary_equal_w[8]),!(ordinary_equal_w[9])} + {1'b0,{12{1'b1}}};
+            wire unused_ordinary_conflict_w = ^ordinary_conflict_flags_w[11:0];
+            assign sq_load_conflict_w[sq] = !ordinary_conflict_flags_w[12];
+
             wire [29:0] early_word_addr_w = sq_addr_w[sq][31:2];
             wire [9:0] early_equal_w;
             genvar early_word_part;
