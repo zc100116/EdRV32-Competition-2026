@@ -385,7 +385,10 @@ module edrv32_cpu2_dcache #(
     assign dc_req_ready_o = !scan_r && !refresh_busy_r &&
         count_r < 2 && state_r == S_IDLE &&
         (!valid_r[head_r] || pipe_valid_r || resolved_r[head_r]);
-    assign accept_w = dc_req_valid_i && dc_req_ready_o;
+    wire [2:0] accept_flags_w = {1'b0,!(dc_req_valid_i),!(dc_req_ready_o)} + {1'b0,{2{1'b1}}};
+    wire unused_accept_w = ^accept_flags_w[1:0];
+    assign accept_w = !accept_flags_w[2];
+
     assign pop_w = dc_resp_valid_o && dc_resp_ready_i;
     assign replay_w = !refresh_busy_r && !pipe_valid_r && array_free_w &&
         valid_r[head_r] && !resolved_r[head_r];
@@ -393,9 +396,15 @@ module edrv32_cpu2_dcache #(
     assign refresh_needed_w = pending_stale_r[commit_index_w] &&
         pending_store_r[commit_index_w] && !pending_device_r[commit_index_w];
     assign refresh_failed_w = refresh_error_r && refresh_index_r == commit_index_w;
-    assign refresh_start_w = dc_commit_valid_i && refresh_needed_w && !refresh_busy_r &&
-        array_free_w && !maint_accept_w && !fence_accept_w;
-    assign query_w = refresh_start_w || accept_w || replay_w;
+    wire [6:0] refresh_start_flags_w = {1'b0,!(dc_commit_valid_i),!(refresh_needed_w),!(
+        !refresh_busy_r),!(array_free_w),!(!maint_accept_w),!(!fence_accept_w)} + {1'b0,{6{1'b1}}};
+    wire unused_refresh_start_w = ^refresh_start_flags_w[5:0];
+    assign refresh_start_w = !refresh_start_flags_w[6];
+
+    wire [3:0] query_flags_w = {1'b0,(refresh_start_w),(accept_w),(replay_w)} + {1'b0,{3{1'b1}}};
+    wire unused_query_w = ^query_flags_w[2:0];
+    assign query_w = query_flags_w[3];
+
     assign query_addr_w = refresh_start_w ? pending_addr_r[commit_index_w] :
         replay_w ? addr_r[head_r] : dc_req_addr_i;
     assign query_store_w = refresh_start_w || (replay_w ?
@@ -414,9 +423,16 @@ module edrv32_cpu2_dcache #(
         query_addr_w[31:ALIAS_BITS] == EDRV32_DDR_UNCACHED_BASE[31:ALIAS_BITS];
     assign query_device_w = query_device_region_w || (query_rom_w && !query_store_w);
     assign query_error_w = !(query_cached_w || query_device_w);
-    assign promote_w = accept_w && !refresh_start_w && dc_req_early_i &&
-        early_tag_match_w && early_reuse_w;
-    assign read_array_w = query_w && array_free_w && !promote_w;
+    wire [5:0] promote_flags_w = {1'b0,!(accept_w),!(!refresh_start_w),!(dc_req_early_i),!(
+        early_tag_match_w),!(early_reuse_w)} + {1'b0,{5{1'b1}}};
+    wire unused_promote_w = ^promote_flags_w[4:0];
+    assign promote_w = !promote_flags_w[5];
+
+    wire [3:0] read_array_flags_w = {1'b0,!(query_w),!(array_free_w),!(!promote_w)} + {1'b0,
+        {3{1'b1}}};
+    wire unused_read_array_w = ^read_array_flags_w[2:0];
+    assign read_array_w = !read_array_flags_w[3];
+
     wire [7:0] early_valid_regions_w;
     assign early_valid_regions_w[0] = 1'b0;
     assign early_valid_regions_w[1] = dc_early_valid_i;
@@ -456,9 +472,25 @@ module edrv32_cpu2_dcache #(
     wire unused_early_valid_regions_w = ^early_valid_regions_w;
     // ID address admission: all eligibility cofactors use existing state.
     // The same two-bit collision comparison is the sole late selection.
-    wire early_allow0_w = array_free_w &&
-    (!read_array_w || (ISSUE_WIDTH == 2 && query_store_w));
-    wire early_allow1_w = array_free_w && (!read_array_w || ISSUE_WIDTH == 2);
+    wire early_allow0_w;
+    wire early_space0_w;
+    wire [2:0] early_space0_flags_w = {1'b0,(!read_array_w),(ISSUE_WIDTH == 2 && query_store_w)} +
+        {1'b0,{2{1'b1}}};
+    wire unused_early_space0_w = ^early_space0_flags_w[1:0];
+    assign early_space0_w = early_space0_flags_w[2];
+    wire [2:0] early_allow0_flags_w = {1'b0,!(array_free_w),!(early_space0_w)} + {1'b0,{2{1'b1}}};
+    wire unused_early_allow0_w = ^early_allow0_flags_w[1:0];
+    assign early_allow0_w = !early_allow0_flags_w[2];
+
+    wire early_allow1_w;
+    wire early_space1_w;
+    wire [2:0] early_space1_flags_w = {1'b0,(!read_array_w),(ISSUE_WIDTH == 2)} + {1'b0,{2{1'b1}}};
+    wire unused_early_space1_w = ^early_space1_flags_w[1:0];
+    assign early_space1_w = early_space1_flags_w[2];
+    wire [2:0] early_allow1_flags_w = {1'b0,!(array_free_w),!(early_space1_w)} + {1'b0,{2{1'b1}}};
+    wire unused_early_allow1_w = ^early_allow1_flags_w[1:0];
+    assign early_allow1_w = !early_allow1_flags_w[2];
+
     wire early_bank_collision_w = ISSUE_WIDTH == 2 &&
     dc_early_addr_i[3:2] != query_addr_w[3:2];
     wire early_allowed_w;

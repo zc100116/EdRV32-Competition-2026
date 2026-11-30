@@ -686,8 +686,16 @@ module edrv32_cpu2_top #(
     assign csr_req_tag_w = execute0_tag_w;
     assign csr_req_instr_w = execute0_instr_w;
     assign csr_req_src_w = ex0_src1_w[31:0];
-    assign lsu_ex_valid_w = ex0_fire_w && (execute0_load_w || execute0_store_w) &&
-        !execute0_exception_w;
+    wire lsu_ex_memory_w;
+    wire [2:0] lsu_ex_memory_flags_w = {1'b0,(execute0_load_w),(execute0_store_w)} + {1'b0,
+        {2{1'b1}}};
+    wire unused_lsu_ex_memory_w = ^lsu_ex_memory_flags_w[1:0];
+    assign lsu_ex_memory_w = lsu_ex_memory_flags_w[2];
+    wire [3:0] lsu_ex_valid_flags_w = {1'b0,!(ex0_fire_w),!(lsu_ex_memory_w),!(
+        !execute0_exception_w)} + {1'b0,{3{1'b1}}};
+    wire unused_lsu_ex_valid_w = ^lsu_ex_valid_flags_w[2:0];
+    assign lsu_ex_valid_w = !lsu_ex_valid_flags_w[3];
+
     assign fp_req_valid_w = ex0_fire_w && execute0_class_w == 6 && !execute0_load_w &&
         !execute0_store_w && !execute0_exception_w;
     assign fp_req_tag_w = execute0_tag_w;
