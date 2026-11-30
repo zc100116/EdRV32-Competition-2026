@@ -372,7 +372,76 @@ module edrv32_cpu2_frontend #(
     wire [31:0] correction_link_r;
     wire flush_w;
     wire request_w;
+    localparam REQUEST_LEAVES = 16;
+    wire [31:0] request_roles_w;
+    assign request_roles_w[0] = 1'b0;
+    assign request_roles_w[1] = request_w;
+    wire unused_request_roles_w = ^request_roles_w;
+    genvar request_node;
+    generate
+        for (request_node=1;request_node<16;request_node=request_node+1) begin : g_request_roles
+            wire [7:0] role_copy_q_w;
+            wire unused_role_copy_w = ^(role_copy_q_w >> 2);
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_role_copy (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i({{6{1'b0}}, {2{request_roles_w[request_node]}}}),
+                .data1_i({{6{1'b0}}, {2{request_roles_w[request_node]}}}),
+                .select_i(1'b0),
+                .data_o(role_copy_q_w)
+            );
+            assign request_roles_w[2*request_node +: 2] = role_copy_q_w[1:0];
+        end
+    endgenerate
+
+    wire pc_capture_event_w;
+    localparam PC_CAPTURE_LEAVES = 4;
+    wire [7:0] pc_capture_roles_w;
+    assign pc_capture_roles_w[0] = 1'b0;
+    assign pc_capture_roles_w[1] = pc_capture_event_w;
+    wire unused_pc_capture_roles_w = ^pc_capture_roles_w;
+    genvar pc_capture_node;
+    generate
+        for (pc_capture_node=1;pc_capture_node<4;pc_capture_node=pc_capture_node+1) begin :
+            g_pc_capture_roles
+            wire [7:0] role_copy_q_w;
+            wire unused_role_copy_w = ^(role_copy_q_w >> 2);
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_role_copy (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i({{6{1'b0}}, {2{pc_capture_roles_w[pc_capture_node]}}}),
+                .data1_i({{6{1'b0}}, {2{pc_capture_roles_w[pc_capture_node]}}}),
+                .select_i(1'b0),
+                .data_o(role_copy_q_w)
+            );
+            assign pc_capture_roles_w[2*pc_capture_node +: 2] = role_copy_q_w[1:0];
+        end
+    endgenerate
+
     wire response_w;
+    localparam RESPONSE_LEAVES = 32;
+    wire [63:0] response_roles_w;
+    assign response_roles_w[0] = 1'b0;
+    assign response_roles_w[1] = response_w;
+    wire unused_response_roles_w = ^response_roles_w;
+    genvar response_node;
+    generate
+        for (response_node=1;response_node<32;response_node=response_node+1) begin :
+            g_response_roles
+            wire [7:0] role_copy_q_w;
+            wire unused_role_copy_w = ^(role_copy_q_w >> 2);
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_role_copy (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i({{6{1'b0}}, {2{response_roles_w[response_node]}}}),
+                .data1_i({{6{1'b0}}, {2{response_roles_w[response_node]}}}),
+                .select_i(1'b0),
+                .data_o(role_copy_q_w)
+            );
+            assign response_roles_w[2*response_node +: 2] = role_copy_q_w[1:0];
+        end
+    endgenerate
+
     wire [31:0] query_pc_w;
     wire [31:0] sequential_pc_w;
     wire [31:0] fast_next_pc_w;
@@ -589,10 +658,317 @@ module edrv32_cpu2_frontend #(
     wire recovery_valid_w = commit_redirect_valid_i || redirect_valid_i ||
         branch_redirect_valid_i || (!frontend_flush_i && correction_r);
     wire recovery_w = flush_w || correction_r;
-    wire [31:0] recovery_pc_w = commit_redirect_valid_i ? commit_redirect_pc_i :
-        redirect_valid_i ? redirect_pc_i : branch_redirect_valid_i ?
-        branch_redirect_pc_i : correction_r ? correction_pc_r : pc_r;
-    wire [31:0] request_pc_w = recovery_valid_w ? recovery_pc_w : pc_r;
+    wire [31:0] recovery_pc_w;
+    wire [31:0] request_pc_w;
+    wire [31:0] correction_choice_w;
+    wire [31:0] branch_choice_w;
+    wire [31:0] redirect_choice_w;
+    wire [31:0] correction_choice_a_w = pc_r;
+    wire [31:0] correction_choice_b_w = correction_pc_r;
+    wire [3:0] correction_choice_select_w;
+    assign correction_choice_select_w[1] = correction_r;
+    wire [7:0] correction_choice_copy1_q_w;
+    wire unused_correction_choice_copy1_w = ^(correction_choice_copy1_q_w >> 2);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_correction_choice_copy1 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{6{1'b0}}, {2{correction_choice_select_w[1]}}}),
+        .data1_i({{6{1'b0}}, {2{correction_choice_select_w[1]}}}),
+        .select_i(1'b0),
+        .data_o(correction_choice_copy1_q_w)
+    );
+    assign correction_choice_select_w[2 +: 2] = correction_choice_copy1_q_w[1:0];
+    wire [7:0] correction_choice0_q_w;
+    wire unused_correction_choice0_w = ^(correction_choice0_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_correction_choice0 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, correction_choice_a_w[7:0]}),
+        .data1_i({{0{1'b0}}, correction_choice_b_w[7:0]}),
+        .select_i(correction_choice_select_w[2]),
+        .data_o(correction_choice0_q_w)
+    );
+    assign correction_choice_w[7:0] = correction_choice0_q_w[7:0];
+    wire [7:0] correction_choice8_q_w;
+    wire unused_correction_choice8_w = ^(correction_choice8_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_correction_choice8 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, correction_choice_a_w[15:8]}),
+        .data1_i({{0{1'b0}}, correction_choice_b_w[15:8]}),
+        .select_i(correction_choice_select_w[2]),
+        .data_o(correction_choice8_q_w)
+    );
+    assign correction_choice_w[15:8] = correction_choice8_q_w[7:0];
+    wire [7:0] correction_choice16_q_w;
+    wire unused_correction_choice16_w = ^(correction_choice16_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_correction_choice16 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, correction_choice_a_w[23:16]}),
+        .data1_i({{0{1'b0}}, correction_choice_b_w[23:16]}),
+        .select_i(correction_choice_select_w[3]),
+        .data_o(correction_choice16_q_w)
+    );
+    assign correction_choice_w[23:16] = correction_choice16_q_w[7:0];
+    wire [7:0] correction_choice24_q_w;
+    wire unused_correction_choice24_w = ^(correction_choice24_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_correction_choice24 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, correction_choice_a_w[31:24]}),
+        .data1_i({{0{1'b0}}, correction_choice_b_w[31:24]}),
+        .select_i(correction_choice_select_w[3]),
+        .data_o(correction_choice24_q_w)
+    );
+    assign correction_choice_w[31:24] = correction_choice24_q_w[7:0];
+    wire unused_correction_choice_select_w = ^correction_choice_select_w;
+    assign correction_choice_select_w[0] = 1'b0;
+    wire [31:0] branch_choice_a_w = correction_choice_w;
+    wire [31:0] branch_choice_b_w = branch_redirect_pc_i;
+    wire [3:0] branch_choice_select_w;
+    assign branch_choice_select_w[1] = branch_redirect_valid_i;
+    wire [7:0] branch_choice_copy1_q_w;
+    wire unused_branch_choice_copy1_w = ^(branch_choice_copy1_q_w >> 2);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_branch_choice_copy1 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{6{1'b0}}, {2{branch_choice_select_w[1]}}}),
+        .data1_i({{6{1'b0}}, {2{branch_choice_select_w[1]}}}),
+        .select_i(1'b0),
+        .data_o(branch_choice_copy1_q_w)
+    );
+    assign branch_choice_select_w[2 +: 2] = branch_choice_copy1_q_w[1:0];
+    wire [7:0] branch_choice0_q_w;
+    wire unused_branch_choice0_w = ^(branch_choice0_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_branch_choice0 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, branch_choice_a_w[7:0]}),
+        .data1_i({{0{1'b0}}, branch_choice_b_w[7:0]}),
+        .select_i(branch_choice_select_w[2]),
+        .data_o(branch_choice0_q_w)
+    );
+    assign branch_choice_w[7:0] = branch_choice0_q_w[7:0];
+    wire [7:0] branch_choice8_q_w;
+    wire unused_branch_choice8_w = ^(branch_choice8_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_branch_choice8 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, branch_choice_a_w[15:8]}),
+        .data1_i({{0{1'b0}}, branch_choice_b_w[15:8]}),
+        .select_i(branch_choice_select_w[2]),
+        .data_o(branch_choice8_q_w)
+    );
+    assign branch_choice_w[15:8] = branch_choice8_q_w[7:0];
+    wire [7:0] branch_choice16_q_w;
+    wire unused_branch_choice16_w = ^(branch_choice16_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_branch_choice16 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, branch_choice_a_w[23:16]}),
+        .data1_i({{0{1'b0}}, branch_choice_b_w[23:16]}),
+        .select_i(branch_choice_select_w[3]),
+        .data_o(branch_choice16_q_w)
+    );
+    assign branch_choice_w[23:16] = branch_choice16_q_w[7:0];
+    wire [7:0] branch_choice24_q_w;
+    wire unused_branch_choice24_w = ^(branch_choice24_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_branch_choice24 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, branch_choice_a_w[31:24]}),
+        .data1_i({{0{1'b0}}, branch_choice_b_w[31:24]}),
+        .select_i(branch_choice_select_w[3]),
+        .data_o(branch_choice24_q_w)
+    );
+    assign branch_choice_w[31:24] = branch_choice24_q_w[7:0];
+    wire unused_branch_choice_select_w = ^branch_choice_select_w;
+    assign branch_choice_select_w[0] = 1'b0;
+    wire [31:0] redirect_choice_a_w = branch_choice_w;
+    wire [31:0] redirect_choice_b_w = redirect_pc_i;
+    wire [3:0] redirect_choice_select_w;
+    assign redirect_choice_select_w[1] = redirect_valid_i;
+    wire [7:0] redirect_choice_copy1_q_w;
+    wire unused_redirect_choice_copy1_w = ^(redirect_choice_copy1_q_w >> 2);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_redirect_choice_copy1 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{6{1'b0}}, {2{redirect_choice_select_w[1]}}}),
+        .data1_i({{6{1'b0}}, {2{redirect_choice_select_w[1]}}}),
+        .select_i(1'b0),
+        .data_o(redirect_choice_copy1_q_w)
+    );
+    assign redirect_choice_select_w[2 +: 2] = redirect_choice_copy1_q_w[1:0];
+    wire [7:0] redirect_choice0_q_w;
+    wire unused_redirect_choice0_w = ^(redirect_choice0_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_redirect_choice0 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, redirect_choice_a_w[7:0]}),
+        .data1_i({{0{1'b0}}, redirect_choice_b_w[7:0]}),
+        .select_i(redirect_choice_select_w[2]),
+        .data_o(redirect_choice0_q_w)
+    );
+    assign redirect_choice_w[7:0] = redirect_choice0_q_w[7:0];
+    wire [7:0] redirect_choice8_q_w;
+    wire unused_redirect_choice8_w = ^(redirect_choice8_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_redirect_choice8 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, redirect_choice_a_w[15:8]}),
+        .data1_i({{0{1'b0}}, redirect_choice_b_w[15:8]}),
+        .select_i(redirect_choice_select_w[2]),
+        .data_o(redirect_choice8_q_w)
+    );
+    assign redirect_choice_w[15:8] = redirect_choice8_q_w[7:0];
+    wire [7:0] redirect_choice16_q_w;
+    wire unused_redirect_choice16_w = ^(redirect_choice16_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_redirect_choice16 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, redirect_choice_a_w[23:16]}),
+        .data1_i({{0{1'b0}}, redirect_choice_b_w[23:16]}),
+        .select_i(redirect_choice_select_w[3]),
+        .data_o(redirect_choice16_q_w)
+    );
+    assign redirect_choice_w[23:16] = redirect_choice16_q_w[7:0];
+    wire [7:0] redirect_choice24_q_w;
+    wire unused_redirect_choice24_w = ^(redirect_choice24_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_redirect_choice24 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, redirect_choice_a_w[31:24]}),
+        .data1_i({{0{1'b0}}, redirect_choice_b_w[31:24]}),
+        .select_i(redirect_choice_select_w[3]),
+        .data_o(redirect_choice24_q_w)
+    );
+    assign redirect_choice_w[31:24] = redirect_choice24_q_w[7:0];
+    wire unused_redirect_choice_select_w = ^redirect_choice_select_w;
+    assign redirect_choice_select_w[0] = 1'b0;
+    wire [31:0] commit_choice_a_w = redirect_choice_w;
+    wire [31:0] commit_choice_b_w = commit_redirect_pc_i;
+    wire [3:0] commit_choice_select_w;
+    assign commit_choice_select_w[1] = commit_redirect_valid_i;
+    wire [7:0] commit_choice_copy1_q_w;
+    wire unused_commit_choice_copy1_w = ^(commit_choice_copy1_q_w >> 2);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_commit_choice_copy1 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{6{1'b0}}, {2{commit_choice_select_w[1]}}}),
+        .data1_i({{6{1'b0}}, {2{commit_choice_select_w[1]}}}),
+        .select_i(1'b0),
+        .data_o(commit_choice_copy1_q_w)
+    );
+    assign commit_choice_select_w[2 +: 2] = commit_choice_copy1_q_w[1:0];
+    wire [7:0] commit_choice0_q_w;
+    wire unused_commit_choice0_w = ^(commit_choice0_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_commit_choice0 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, commit_choice_a_w[7:0]}),
+        .data1_i({{0{1'b0}}, commit_choice_b_w[7:0]}),
+        .select_i(commit_choice_select_w[2]),
+        .data_o(commit_choice0_q_w)
+    );
+    assign recovery_pc_w[7:0] = commit_choice0_q_w[7:0];
+    wire [7:0] commit_choice8_q_w;
+    wire unused_commit_choice8_w = ^(commit_choice8_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_commit_choice8 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, commit_choice_a_w[15:8]}),
+        .data1_i({{0{1'b0}}, commit_choice_b_w[15:8]}),
+        .select_i(commit_choice_select_w[2]),
+        .data_o(commit_choice8_q_w)
+    );
+    assign recovery_pc_w[15:8] = commit_choice8_q_w[7:0];
+    wire [7:0] commit_choice16_q_w;
+    wire unused_commit_choice16_w = ^(commit_choice16_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_commit_choice16 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, commit_choice_a_w[23:16]}),
+        .data1_i({{0{1'b0}}, commit_choice_b_w[23:16]}),
+        .select_i(commit_choice_select_w[3]),
+        .data_o(commit_choice16_q_w)
+    );
+    assign recovery_pc_w[23:16] = commit_choice16_q_w[7:0];
+    wire [7:0] commit_choice24_q_w;
+    wire unused_commit_choice24_w = ^(commit_choice24_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_commit_choice24 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, commit_choice_a_w[31:24]}),
+        .data1_i({{0{1'b0}}, commit_choice_b_w[31:24]}),
+        .select_i(commit_choice_select_w[3]),
+        .data_o(commit_choice24_q_w)
+    );
+    assign recovery_pc_w[31:24] = commit_choice24_q_w[7:0];
+    wire unused_commit_choice_select_w = ^commit_choice_select_w;
+    assign commit_choice_select_w[0] = 1'b0;
+    wire [31:0] request_choice_a_w = pc_r;
+    wire [31:0] request_choice_b_w = recovery_pc_w;
+    wire [3:0] request_choice_select_w;
+    assign request_choice_select_w[1] = recovery_valid_w;
+    wire [7:0] request_choice_copy1_q_w;
+    wire unused_request_choice_copy1_w = ^(request_choice_copy1_q_w >> 2);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_request_choice_copy1 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{6{1'b0}}, {2{request_choice_select_w[1]}}}),
+        .data1_i({{6{1'b0}}, {2{request_choice_select_w[1]}}}),
+        .select_i(1'b0),
+        .data_o(request_choice_copy1_q_w)
+    );
+    assign request_choice_select_w[2 +: 2] = request_choice_copy1_q_w[1:0];
+    wire [7:0] request_choice0_q_w;
+    wire unused_request_choice0_w = ^(request_choice0_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_request_choice0 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, request_choice_a_w[7:0]}),
+        .data1_i({{0{1'b0}}, request_choice_b_w[7:0]}),
+        .select_i(request_choice_select_w[2]),
+        .data_o(request_choice0_q_w)
+    );
+    assign request_pc_w[7:0] = request_choice0_q_w[7:0];
+    wire [7:0] request_choice8_q_w;
+    wire unused_request_choice8_w = ^(request_choice8_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_request_choice8 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, request_choice_a_w[15:8]}),
+        .data1_i({{0{1'b0}}, request_choice_b_w[15:8]}),
+        .select_i(request_choice_select_w[2]),
+        .data_o(request_choice8_q_w)
+    );
+    assign request_pc_w[15:8] = request_choice8_q_w[7:0];
+    wire [7:0] request_choice16_q_w;
+    wire unused_request_choice16_w = ^(request_choice16_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_request_choice16 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, request_choice_a_w[23:16]}),
+        .data1_i({{0{1'b0}}, request_choice_b_w[23:16]}),
+        .select_i(request_choice_select_w[3]),
+        .data_o(request_choice16_q_w)
+    );
+    assign request_pc_w[23:16] = request_choice16_q_w[7:0];
+    wire [7:0] request_choice24_q_w;
+    wire unused_request_choice24_w = ^(request_choice24_q_w >> 8);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_request_choice24 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{0{1'b0}}, request_choice_a_w[31:24]}),
+        .data1_i({{0{1'b0}}, request_choice_b_w[31:24]}),
+        .select_i(request_choice_select_w[3]),
+        .data_o(request_choice24_q_w)
+    );
+    assign request_pc_w[31:24] = request_choice24_q_w[7:0];
+    wire unused_request_choice_select_w = ^request_choice_select_w;
+    assign request_choice_select_w[0] = 1'b0;
+
     wire request_slot_w = recovery_w ? 1'b0 : tail_r;
     wire redirect_request_w = commit_redirect_valid_i || redirect_valid_i ||
         branch_redirect_valid_i;
@@ -605,22 +981,107 @@ module edrv32_cpu2_frontend #(
         (!recovery_w && contexts_r < 2'd2 && credit_w >= 4'd2));
     assign ic_req_addr_o = query_pc_w;
     assign request_w = ic_req_valid_o && ic_req_ready_i;
+    assign pc_capture_event_w = recovery_w || request_roles_w[REQUEST_LEAVES+0];
     assign ic_cancel_o = flush_w || correction_r;
     assign f2_redirect_valid_o = correction_r && !flush_w;
     assign f2_redirect_pc_o = correction_source_pc_r;
     assign f2_redirect_target_o = correction_pc_r;
     assign f2_redirect_cause_o = correction_cause_r;
     // Prefix changes need a correction even when the selected target addresses are equal.
-    assign correction_needed_w = (!context_skip_w &&
-        context0_predict_taken_w != context_0_taken_w) ||
-        (youngest_taken_w != (context_1_taken_w && !context_0_taken_w)) ||
-        final_next_pc_w != context_fast_next_w;
+    wire [31:0] f2_target_equal_w;
+    genvar target_bit;
+    generate
+        for (target_bit=0; target_bit<32; target_bit=target_bit+1) begin : g_target_equal
+            wire [7:0] target_equal_q_w;
+            wire unused_target_equal_w = ^(target_equal_q_w >> 1);
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_target_equal (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i({{7{1'b0}}, !final_next_pc_w[target_bit]}),
+                .data1_i({{7{1'b0}}, final_next_pc_w[target_bit]}),
+                .select_i(context_fast_next_w[target_bit]),
+                .data_o(target_equal_q_w)
+            );
+            assign f2_target_equal_w[target_bit] = target_equal_q_w[0:0];
+        end
+    endgenerate
+    wire f2_old_prefix_error_w;
+    wire f2_young_prefix_error_w;
+    wire f2_young_prefix_expected_w = context_1_taken_w && !context_0_taken_w;
+    wire [7:0] old_prefix_error_q_w;
+    wire unused_old_prefix_error_w = ^(old_prefix_error_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_old_prefix_error (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, !context_skip_w && context_0_taken_w}),
+        .data1_i({{7{1'b0}}, !context_skip_w && !context_0_taken_w}),
+        .select_i(context0_predict_taken_w),
+        .data_o(old_prefix_error_q_w)
+    );
+    assign f2_old_prefix_error_w = old_prefix_error_q_w[0:0];
+    wire [7:0] young_prefix_error_q_w;
+    wire unused_young_prefix_error_w = ^(young_prefix_error_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_young_prefix_error (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, f2_young_prefix_expected_w}),
+        .data1_i({{7{1'b0}}, !f2_young_prefix_expected_w}),
+        .select_i(youngest_taken_w),
+        .data_o(young_prefix_error_q_w)
+    );
+    assign f2_young_prefix_error_w = young_prefix_error_q_w[0:0];
+    wire [34:0] f2_correction_any_w =
+    {1'b0,f2_old_prefix_error_w,f2_young_prefix_error_w,~f2_target_equal_w} +
+    {1'b0,{34{1'b1}}};
+    wire unused_f2_correction_w = ^f2_correction_any_w[33:0];
+    assign correction_needed_w = f2_correction_any_w[34];
+
     assign ib_credit_o = credit_w;
-    assign response_w = ic_resp_valid_i && ic_resp_ready_o;
+    wire [7:0] response_accept_q_w;
+    wire unused_response_accept_w = ^(response_accept_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_response_accept (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, 1'b0}),
+        .data1_i({{7{1'b0}}, ic_resp_ready_o}),
+        .select_i(ic_resp_valid_i),
+        .data_o(response_accept_q_w)
+    );
+    assign response_w = response_accept_q_w[0:0];
+
     assign fetch_response_w = ic_resp_lookup_valid_i && !flush_w && !correction_r;
     assign ic_resp_ready_o = fetch_ready_w && !flush_w && !correction_r;
     // Program-order PC used only when completion and IB contain no instruction.
     // Select next state here so consuming a response cannot expose its stale PC.
+    wire clear0_cause_w;
+    wire clear1_cause_w;
+    wire [3:0] clear0_cause_fail_w = {1'b0,!(context0_raw_taken_w),!(!word0_control_w),!(
+        !context_skip_w)} + {1'b0,{3{1'b1}}};
+    wire unused_clear0_cause_w = ^clear0_cause_fail_w[2:0];
+    assign clear0_cause_w = !clear0_cause_fail_w[3];
+    wire [3:0] clear1_cause_fail_w = {1'b0,!(context1_raw_taken_w),!(!word1_control_w),!(
+        !oldest_taken_w)} + {1'b0,{3{1'b1}}};
+    wire unused_clear1_cause_w = ^clear1_cause_fail_w[2:0];
+    assign clear1_cause_w = !clear1_cause_fail_w[3];
+    wire [2:0] correction_cause_any_w = {1'b0,clear0_cause_w,clear1_cause_w} + 3'd3;
+    wire unused_correction_cause_w = ^correction_cause_any_w[1:0];
+    wire correction_next_w;
+    wire clear0_next_w;
+    wire clear1_next_w;
+    wire [3:0] correction_next_fail_w = {1'b0,!(response_roles_w[RESPONSE_LEAVES+13]),!(
+        correction_needed_w),!(!recovery_w)} + {1'b0,{3{1'b1}}};
+    wire unused_correction_next_w = ^correction_next_fail_w[2:0];
+    assign correction_next_w = !correction_next_fail_w[3];
+    wire [5:0] clear0_next_fail_w = {1'b0,!(response_roles_w[RESPONSE_LEAVES+14]),!(
+        !context_skip_w),!(context_0_hit_w),!(!word0_control_w),!(context0_raw_taken_w)} + {1'b0,
+        {5{1'b1}}};
+    wire unused_clear0_next_w = ^clear0_next_fail_w[4:0];
+    assign clear0_next_w = !clear0_next_fail_w[5];
+    wire [5:0] clear1_next_fail_w = {1'b0,!(response_roles_w[RESPONSE_LEAVES+15]),!(
+        !oldest_taken_w),!(context_1_hit_w),!(!word1_control_w),!(context1_raw_taken_w)} + {1'b0,
+        {5{1'b1}}};
+    wire unused_clear1_next_w = ^clear1_next_fail_w[4:0];
+    assign clear1_next_w = !clear1_next_fail_w[5];
     reg [31:0] oldest_pc_r;
     wire [31:0] next_context_base_w = head_r ? saved_base_pc_w[31:0] :
         saved_base_pc_w[63:32];
@@ -628,19 +1089,200 @@ module edrv32_cpu2_frontend #(
     wire [31:0] next_context_pc_w = next_context_base_w |
         {29'd0, next_context_skip_w, 2'd0};
     assign oldest_pc_o = oldest_pc_r;
+    wire [31:0] oldest_without_response_w = contexts_r != 0 ?
+    context_base_pc_w | {29'd0,context_skip_w,2'd0} : request_pc_w;
+    wire [31:0] oldest_with_response_w = contexts_r == 2 ? next_context_pc_w : request_pc_w;
+    wire [31:0] oldest_corrected_w;
+    wire [31:0] oldest_response_w;
+    wire [31:0] oldest_next_w;
+    generate
+        wire [31:0] oldest_corrected_a_w = oldest_with_response_w;
+        wire [31:0] oldest_corrected_b_w = final_next_pc_w;
+        wire [3:0] oldest_corrected_select_w;
+        assign oldest_corrected_select_w[1] = correction_needed_w;
+        wire [7:0] oldest_corrected_copy1_q_w;
+        wire unused_oldest_corrected_copy1_w = ^(oldest_corrected_copy1_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_oldest_corrected_copy1 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{oldest_corrected_select_w[1]}}}),
+            .data1_i({{6{1'b0}}, {2{oldest_corrected_select_w[1]}}}),
+            .select_i(1'b0),
+            .data_o(oldest_corrected_copy1_q_w)
+        );
+        assign oldest_corrected_select_w[2 +: 2] = oldest_corrected_copy1_q_w[1:0];
+        wire [7:0] oldest_corrected0_q_w;
+        wire unused_oldest_corrected0_w = ^(oldest_corrected0_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_oldest_corrected0 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, oldest_corrected_a_w[7:0]}),
+            .data1_i({{0{1'b0}}, oldest_corrected_b_w[7:0]}),
+            .select_i(oldest_corrected_select_w[2]),
+            .data_o(oldest_corrected0_q_w)
+        );
+        assign oldest_corrected_w[7:0] = oldest_corrected0_q_w[7:0];
+        wire [7:0] oldest_corrected8_q_w;
+        wire unused_oldest_corrected8_w = ^(oldest_corrected8_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_oldest_corrected8 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, oldest_corrected_a_w[15:8]}),
+            .data1_i({{0{1'b0}}, oldest_corrected_b_w[15:8]}),
+            .select_i(oldest_corrected_select_w[2]),
+            .data_o(oldest_corrected8_q_w)
+        );
+        assign oldest_corrected_w[15:8] = oldest_corrected8_q_w[7:0];
+        wire [7:0] oldest_corrected16_q_w;
+        wire unused_oldest_corrected16_w = ^(oldest_corrected16_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_oldest_corrected16 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, oldest_corrected_a_w[23:16]}),
+            .data1_i({{0{1'b0}}, oldest_corrected_b_w[23:16]}),
+            .select_i(oldest_corrected_select_w[3]),
+            .data_o(oldest_corrected16_q_w)
+        );
+        assign oldest_corrected_w[23:16] = oldest_corrected16_q_w[7:0];
+        wire [7:0] oldest_corrected24_q_w;
+        wire unused_oldest_corrected24_w = ^(oldest_corrected24_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_oldest_corrected24 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, oldest_corrected_a_w[31:24]}),
+            .data1_i({{0{1'b0}}, oldest_corrected_b_w[31:24]}),
+            .select_i(oldest_corrected_select_w[3]),
+            .data_o(oldest_corrected24_q_w)
+        );
+        assign oldest_corrected_w[31:24] = oldest_corrected24_q_w[7:0];
+        wire unused_oldest_corrected_select_w = ^oldest_corrected_select_w;
+        assign oldest_corrected_select_w[0] = 1'b0;
+        wire [31:0] oldest_response_a_w = oldest_without_response_w;
+        wire [31:0] oldest_response_b_w = oldest_corrected_w;
+        wire [3:0] oldest_response_select_w;
+        assign oldest_response_select_w[1] = response_roles_w[RESPONSE_LEAVES+16];
+        wire [7:0] oldest_response_copy1_q_w;
+        wire unused_oldest_response_copy1_w = ^(oldest_response_copy1_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_oldest_response_copy1 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{oldest_response_select_w[1]}}}),
+            .data1_i({{6{1'b0}}, {2{oldest_response_select_w[1]}}}),
+            .select_i(1'b0),
+            .data_o(oldest_response_copy1_q_w)
+        );
+        assign oldest_response_select_w[2 +: 2] = oldest_response_copy1_q_w[1:0];
+        wire [7:0] oldest_response0_q_w;
+        wire unused_oldest_response0_w = ^(oldest_response0_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_oldest_response0 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, oldest_response_a_w[7:0]}),
+            .data1_i({{0{1'b0}}, oldest_response_b_w[7:0]}),
+            .select_i(oldest_response_select_w[2]),
+            .data_o(oldest_response0_q_w)
+        );
+        assign oldest_response_w[7:0] = oldest_response0_q_w[7:0];
+        wire [7:0] oldest_response8_q_w;
+        wire unused_oldest_response8_w = ^(oldest_response8_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_oldest_response8 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, oldest_response_a_w[15:8]}),
+            .data1_i({{0{1'b0}}, oldest_response_b_w[15:8]}),
+            .select_i(oldest_response_select_w[2]),
+            .data_o(oldest_response8_q_w)
+        );
+        assign oldest_response_w[15:8] = oldest_response8_q_w[7:0];
+        wire [7:0] oldest_response16_q_w;
+        wire unused_oldest_response16_w = ^(oldest_response16_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_oldest_response16 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, oldest_response_a_w[23:16]}),
+            .data1_i({{0{1'b0}}, oldest_response_b_w[23:16]}),
+            .select_i(oldest_response_select_w[3]),
+            .data_o(oldest_response16_q_w)
+        );
+        assign oldest_response_w[23:16] = oldest_response16_q_w[7:0];
+        wire [7:0] oldest_response24_q_w;
+        wire unused_oldest_response24_w = ^(oldest_response24_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_oldest_response24 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, oldest_response_a_w[31:24]}),
+            .data1_i({{0{1'b0}}, oldest_response_b_w[31:24]}),
+            .select_i(oldest_response_select_w[3]),
+            .data_o(oldest_response24_q_w)
+        );
+        assign oldest_response_w[31:24] = oldest_response24_q_w[7:0];
+        wire unused_oldest_response_select_w = ^oldest_response_select_w;
+        assign oldest_response_select_w[0] = 1'b0;
+        wire [31:0] oldest_recovery_a_w = oldest_response_w;
+        wire [31:0] oldest_recovery_b_w = recovery_pc_w;
+        wire [3:0] oldest_recovery_select_w;
+        assign oldest_recovery_select_w[1] = recovery_w;
+        wire [7:0] oldest_recovery_copy1_q_w;
+        wire unused_oldest_recovery_copy1_w = ^(oldest_recovery_copy1_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_oldest_recovery_copy1 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{oldest_recovery_select_w[1]}}}),
+            .data1_i({{6{1'b0}}, {2{oldest_recovery_select_w[1]}}}),
+            .select_i(1'b0),
+            .data_o(oldest_recovery_copy1_q_w)
+        );
+        assign oldest_recovery_select_w[2 +: 2] = oldest_recovery_copy1_q_w[1:0];
+        wire [7:0] oldest_recovery0_q_w;
+        wire unused_oldest_recovery0_w = ^(oldest_recovery0_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_oldest_recovery0 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, oldest_recovery_a_w[7:0]}),
+            .data1_i({{0{1'b0}}, oldest_recovery_b_w[7:0]}),
+            .select_i(oldest_recovery_select_w[2]),
+            .data_o(oldest_recovery0_q_w)
+        );
+        assign oldest_next_w[7:0] = oldest_recovery0_q_w[7:0];
+        wire [7:0] oldest_recovery8_q_w;
+        wire unused_oldest_recovery8_w = ^(oldest_recovery8_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_oldest_recovery8 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, oldest_recovery_a_w[15:8]}),
+            .data1_i({{0{1'b0}}, oldest_recovery_b_w[15:8]}),
+            .select_i(oldest_recovery_select_w[2]),
+            .data_o(oldest_recovery8_q_w)
+        );
+        assign oldest_next_w[15:8] = oldest_recovery8_q_w[7:0];
+        wire [7:0] oldest_recovery16_q_w;
+        wire unused_oldest_recovery16_w = ^(oldest_recovery16_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_oldest_recovery16 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, oldest_recovery_a_w[23:16]}),
+            .data1_i({{0{1'b0}}, oldest_recovery_b_w[23:16]}),
+            .select_i(oldest_recovery_select_w[3]),
+            .data_o(oldest_recovery16_q_w)
+        );
+        assign oldest_next_w[23:16] = oldest_recovery16_q_w[7:0];
+        wire [7:0] oldest_recovery24_q_w;
+        wire unused_oldest_recovery24_w = ^(oldest_recovery24_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_oldest_recovery24 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, oldest_recovery_a_w[31:24]}),
+            .data1_i({{0{1'b0}}, oldest_recovery_b_w[31:24]}),
+            .select_i(oldest_recovery_select_w[3]),
+            .data_o(oldest_recovery24_q_w)
+        );
+        assign oldest_next_w[31:24] = oldest_recovery24_q_w[7:0];
+        wire unused_oldest_recovery_select_w = ^oldest_recovery_select_w;
+        assign oldest_recovery_select_w[0] = 1'b0;
+    endgenerate
     always @(posedge clk_i or negedge rst_n_i) begin
-        if (!rst_n_i)
-            oldest_pc_r <= 32'd0;
-        else if (recovery_w)
-            oldest_pc_r <= recovery_pc_w;
-        else if (response_w && correction_needed_w)
-            oldest_pc_r <= final_next_pc_w;
-        else if (response_w && contexts_r == 2)
-            oldest_pc_r <= next_context_pc_w;
-        else if (contexts_r != 0 && !response_w)
-            oldest_pc_r <= context_base_pc_w | {29'd0, context_skip_w, 2'd0};
-        else
-            oldest_pc_r <= request_pc_w;
+        if (!rst_n_i) oldest_pc_r <= 32'd0;
+        else oldest_pc_r <= oldest_next_w;
     end
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
@@ -653,26 +1295,26 @@ module edrv32_cpu2_frontend #(
             clear0_valid_r <= 1'b0;
             clear1_valid_r <= 1'b0;
         end else begin
-            correction_r <= response_w && correction_needed_w;
-            clear0_valid_r <= response_w && !context_skip_w && context_0_hit_w &&
-                !word0_control_w && context0_raw_taken_w;
-            clear1_valid_r <= response_w && !oldest_taken_w && context_1_hit_w &&
-                !word1_control_w && context1_raw_taken_w;
-            predict_slot_valid_r <= request_w;
+            correction_r <= correction_next_w;
+            clear0_valid_r <= clear0_next_w;
+            clear1_valid_r <= clear1_next_w;
+            predict_slot_valid_r <= request_roles_w[REQUEST_LEAVES+1];
+            if (pc_capture_roles_w[PC_CAPTURE_LEAVES+0]) pc_r[0 +: 8] <= f1_pc_capture_w[0 +: 8];
+            if (pc_capture_roles_w[PC_CAPTURE_LEAVES+1]) pc_r[8 +: 8] <= f1_pc_capture_w[8 +: 8];
+            if (pc_capture_roles_w[PC_CAPTURE_LEAVES+2]) pc_r[16 +: 8] <= f1_pc_capture_w[16 +: 8];
+            if (pc_capture_roles_w[PC_CAPTURE_LEAVES+3]) pc_r[24 +: 8] <= f1_pc_capture_w[24 +: 8];
             // Direct next-pointer equations avoid a recovery-dependent FF enable chain.
-            head_r <= !recovery_w && (head_r ^ response_w);
-            tail_r <= request_w ^ (tail_r && !recovery_w);
+            head_r <= !recovery_w && (head_r ^ response_roles_w[RESPONSE_LEAVES+17]);
+            tail_r <= request_roles_w[REQUEST_LEAVES+2] ^ (tail_r && !recovery_w);
             if (recovery_w) begin
-                contexts_r <= {1'b0, request_w};
-                predict_slot_valid_r <= request_w;
-                correction_r <= 1'b0;
-                pc_r <= request_w ? fast_next_pc_w : recovery_pc_w;
+                contexts_r <= {1'b0, request_roles_w[REQUEST_LEAVES+3]};
+                predict_slot_valid_r <= request_roles_w[REQUEST_LEAVES+4];
+
+
             end else begin
-                if (request_w) begin
-                    pc_r <= fast_next_pc_w;
-                end
+
                 // Precompute count +/- 1 from registered state, keeping recovery off the carry.
-                case({request_w, response_w})
+                case({request_roles_w[REQUEST_LEAVES+5], response_roles_w[RESPONSE_LEAVES+18]})
                     2'b10: contexts_r <= contexts_r + 2'd1;
                     2'b01: contexts_r <= contexts_r - 2'd1;
                     default: contexts_r <= contexts_r;
@@ -682,9 +1324,8 @@ module edrv32_cpu2_frontend #(
     end
     always @(posedge clk_i) begin
         predict_slot_r <= request_slot_w;
-        if (response_w) begin
-            correction_cause_r <= (context0_raw_taken_w && !word0_control_w && !context_skip_w) ||
-                (context1_raw_taken_w && !word1_control_w && !oldest_taken_w) ? 2'd3 : 2'd1;
+        if (response_roles_w[RESPONSE_LEAVES]) begin
+            correction_cause_r <= {correction_cause_any_w[2],1'b1};
             correction_ras_ptr_r <= context0_ras_ptr_w;
             correction_ras_count_r <= context0_ras_count_w;
             correction_pop_r <= final_pop_w;
@@ -692,8 +1333,71 @@ module edrv32_cpu2_frontend #(
         end
     end
     // Each retained correction payload slice has at most sixteen data-enable leaves.
-    assign correction_source_pc_capture_w = !context_skip_w &&
-                context0_predict_taken_w != context_0_taken_w ? context0_pc_w : context1_pc_w;
+    generate
+        wire [31:0] correction_source_a_w = context1_pc_w;
+        wire [31:0] correction_source_b_w = context0_pc_w;
+        wire [3:0] correction_source_select_w;
+        assign correction_source_select_w[1] = f2_old_prefix_error_w;
+        wire [7:0] correction_source_copy1_q_w;
+        wire unused_correction_source_copy1_w = ^(correction_source_copy1_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *)
+            edrv32_cpu2_late_mux8 u_correction_source_copy1 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{correction_source_select_w[1]}}}),
+            .data1_i({{6{1'b0}}, {2{correction_source_select_w[1]}}}),
+            .select_i(1'b0),
+            .data_o(correction_source_copy1_q_w)
+        );
+        assign correction_source_select_w[2 +: 2] = correction_source_copy1_q_w[1:0];
+        wire [7:0] correction_source0_q_w;
+        wire unused_correction_source0_w = ^(correction_source0_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_correction_source0 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, correction_source_a_w[7:0]}),
+            .data1_i({{0{1'b0}}, correction_source_b_w[7:0]}),
+            .select_i(correction_source_select_w[2]),
+            .data_o(correction_source0_q_w)
+        );
+        assign correction_source_pc_capture_w[7:0] = correction_source0_q_w[7:0];
+        wire [7:0] correction_source8_q_w;
+        wire unused_correction_source8_w = ^(correction_source8_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_correction_source8 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, correction_source_a_w[15:8]}),
+            .data1_i({{0{1'b0}}, correction_source_b_w[15:8]}),
+            .select_i(correction_source_select_w[2]),
+            .data_o(correction_source8_q_w)
+        );
+        assign correction_source_pc_capture_w[15:8] = correction_source8_q_w[7:0];
+        wire [7:0] correction_source16_q_w;
+        wire unused_correction_source16_w = ^(correction_source16_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_correction_source16 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, correction_source_a_w[23:16]}),
+            .data1_i({{0{1'b0}}, correction_source_b_w[23:16]}),
+            .select_i(correction_source_select_w[3]),
+            .data_o(correction_source16_q_w)
+        );
+        assign correction_source_pc_capture_w[23:16] = correction_source16_q_w[7:0];
+        wire [7:0] correction_source24_q_w;
+        wire unused_correction_source24_w = ^(correction_source24_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_correction_source24 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, correction_source_a_w[31:24]}),
+            .data1_i({{0{1'b0}}, correction_source_b_w[31:24]}),
+            .select_i(correction_source_select_w[3]),
+            .data_o(correction_source24_q_w)
+        );
+        assign correction_source_pc_capture_w[31:24] = correction_source24_q_w[7:0];
+        wire unused_correction_source_select_w = ^correction_source_select_w;
+        assign correction_source_select_w[0] = 1'b0;
+    endgenerate
+
     generate
         for (correction_source_pc_part = 0; correction_source_pc_part < (32+15)/16;
             correction_source_pc_part = correction_source_pc_part + 1) begin :
@@ -702,7 +1406,7 @@ module edrv32_cpu2_frontend #(
                 32-16*correction_source_pc_part : 16;
             reg [WIDTH-1:0] data_r;
             always @(posedge clk_i) begin
-                if (response_w)
+                if (response_roles_w[RESPONSE_LEAVES+1+correction_source_pc_part])
                     data_r <= correction_source_pc_capture_w[16*correction_source_pc_part +: WIDTH];
             end
             assign correction_source_pc_r[16*correction_source_pc_part +: WIDTH] = data_r;
@@ -710,30 +1414,30 @@ module edrv32_cpu2_frontend #(
     endgenerate
     assign clear0_pc_capture_w = context0_pc_w;
     generate
-        for (clear0_pc_part = 0; clear0_pc_part < (32+15)/16;
+        for (clear0_pc_part = 0; clear0_pc_part < (32+7)/8;
             clear0_pc_part = clear0_pc_part + 1) begin : g_clear0_pc_slice
-            localparam WIDTH = (32-16*clear0_pc_part < 16) ?
-                32-16*clear0_pc_part : 16;
+            localparam WIDTH = (32-8*clear0_pc_part < 8) ?
+            32-8*clear0_pc_part : 8;
             reg [WIDTH-1:0] data_r;
             always @(posedge clk_i) begin
-                if (response_w)
-                    data_r <= clear0_pc_capture_w[16*clear0_pc_part +: WIDTH];
+                if (response_roles_w[RESPONSE_LEAVES+3+clear0_pc_part])
+                data_r <= clear0_pc_capture_w[8*clear0_pc_part +: WIDTH];
             end
-            assign clear0_pc_r[16*clear0_pc_part +: WIDTH] = data_r;
+            assign clear0_pc_r[8*clear0_pc_part +: WIDTH] = data_r;
         end
     endgenerate
     assign clear1_pc_capture_w = context1_pc_w;
     generate
-        for (clear1_pc_part = 0; clear1_pc_part < (32+15)/16;
+        for (clear1_pc_part = 0; clear1_pc_part < (32+7)/8;
             clear1_pc_part = clear1_pc_part + 1) begin : g_clear1_pc_slice
-            localparam WIDTH = (32-16*clear1_pc_part < 16) ?
-                32-16*clear1_pc_part : 16;
+            localparam WIDTH = (32-8*clear1_pc_part < 8) ?
+            32-8*clear1_pc_part : 8;
             reg [WIDTH-1:0] data_r;
             always @(posedge clk_i) begin
-                if (response_w)
-                    data_r <= clear1_pc_capture_w[16*clear1_pc_part +: WIDTH];
+                if (response_roles_w[RESPONSE_LEAVES+3+clear1_pc_part])
+                data_r <= clear1_pc_capture_w[8*clear1_pc_part +: WIDTH];
             end
-            assign clear1_pc_r[16*clear1_pc_part +: WIDTH] = data_r;
+            assign clear1_pc_r[8*clear1_pc_part +: WIDTH] = data_r;
         end
     endgenerate
     assign correction_pc_capture_w = final_next_pc_w;
@@ -744,7 +1448,7 @@ module edrv32_cpu2_frontend #(
                 32-16*correction_pc_part : 16;
             reg [WIDTH-1:0] data_r;
             always @(posedge clk_i) begin
-                if (response_w)
+                if (response_roles_w[RESPONSE_LEAVES+7+correction_pc_part])
                     data_r <= correction_pc_capture_w[16*correction_pc_part +: WIDTH];
             end
             assign correction_pc_r[16*correction_pc_part +: WIDTH] = data_r;
@@ -759,7 +1463,7 @@ module edrv32_cpu2_frontend #(
                 32-16*correction_ras_top_part : 16;
             reg [WIDTH-1:0] data_r;
             always @(posedge clk_i) begin
-                if (response_w)
+                if (response_roles_w[RESPONSE_LEAVES+9+correction_ras_top_part])
                     data_r <= correction_ras_top_capture_w[16*correction_ras_top_part +: WIDTH];
             end
             assign correction_ras_top_r[16*correction_ras_top_part +: WIDTH] = data_r;
@@ -773,33 +1477,209 @@ module edrv32_cpu2_frontend #(
                 32-16*correction_link_part : 16;
             reg [WIDTH-1:0] data_r;
             always @(posedge clk_i) begin
-                if (response_w)
+                if (response_roles_w[RESPONSE_LEAVES+11+correction_link_part])
                     data_r <= correction_link_capture_w[16*correction_link_part +: WIDTH];
             end
             assign correction_link_r[16*correction_link_part +: WIDTH] = data_r;
         end
     endgenerate
+    wire [2:0] restore_source_regions_w;
+    wire [7:0] restore_source_regions_q_w;
+    wire unused_restore_source_regions_w = ^(restore_source_regions_q_w >> 3);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_restore_source_regions (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{5{1'b0}}, {3{branch_redirect_valid_i}}}),
+        .data1_i({{5{1'b0}}, {3{branch_redirect_valid_i}}}),
+        .select_i(1'b0),
+        .data_o(restore_source_regions_q_w)
+    );
+    assign restore_source_regions_w = restore_source_regions_q_w[2:0];
+    generate
+        wire [31:0] restore_source_top_a_w = correction_ras_top_r;
+        wire [31:0] restore_source_top_b_w = snapshot_ras_top_w;
+        wire [3:0] restore_source_top_select_w;
+        assign restore_source_top_select_w[1] = restore_source_regions_w[0];
+        wire [7:0] restore_source_top_copy1_q_w;
+        wire unused_restore_source_top_copy1_w = ^(restore_source_top_copy1_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *)
+            edrv32_cpu2_late_mux8 u_restore_source_top_copy1 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{restore_source_top_select_w[1]}}}),
+            .data1_i({{6{1'b0}}, {2{restore_source_top_select_w[1]}}}),
+            .select_i(1'b0),
+            .data_o(restore_source_top_copy1_q_w)
+        );
+        assign restore_source_top_select_w[2 +: 2] = restore_source_top_copy1_q_w[1:0];
+        wire [7:0] restore_source_top0_q_w;
+        wire unused_restore_source_top0_w = ^(restore_source_top0_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_restore_source_top0 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, restore_source_top_a_w[7:0]}),
+            .data1_i({{0{1'b0}}, restore_source_top_b_w[7:0]}),
+            .select_i(restore_source_top_select_w[2]),
+            .data_o(restore_source_top0_q_w)
+        );
+        assign ras_restore_top_w[7:0] = restore_source_top0_q_w[7:0];
+        wire [7:0] restore_source_top8_q_w;
+        wire unused_restore_source_top8_w = ^(restore_source_top8_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_restore_source_top8 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, restore_source_top_a_w[15:8]}),
+            .data1_i({{0{1'b0}}, restore_source_top_b_w[15:8]}),
+            .select_i(restore_source_top_select_w[2]),
+            .data_o(restore_source_top8_q_w)
+        );
+        assign ras_restore_top_w[15:8] = restore_source_top8_q_w[7:0];
+        wire [7:0] restore_source_top16_q_w;
+        wire unused_restore_source_top16_w = ^(restore_source_top16_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_restore_source_top16 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, restore_source_top_a_w[23:16]}),
+            .data1_i({{0{1'b0}}, restore_source_top_b_w[23:16]}),
+            .select_i(restore_source_top_select_w[3]),
+            .data_o(restore_source_top16_q_w)
+        );
+        assign ras_restore_top_w[23:16] = restore_source_top16_q_w[7:0];
+        wire [7:0] restore_source_top24_q_w;
+        wire unused_restore_source_top24_w = ^(restore_source_top24_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_restore_source_top24 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, restore_source_top_a_w[31:24]}),
+            .data1_i({{0{1'b0}}, restore_source_top_b_w[31:24]}),
+            .select_i(restore_source_top_select_w[3]),
+            .data_o(restore_source_top24_q_w)
+        );
+        assign ras_restore_top_w[31:24] = restore_source_top24_q_w[7:0];
+        wire unused_restore_source_top_select_w = ^restore_source_top_select_w;
+        assign restore_source_top_select_w[0] = 1'b0;
+        wire [7:0] restore_source_ptr_q_w;
+        wire unused_restore_source_ptr_w = ^(restore_source_ptr_q_w >> 3);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_restore_source_ptr (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{5{1'b0}}, correction_ras_ptr_r}),
+            .data1_i({{5{1'b0}}, snapshot_ras_ptr_w}),
+            .select_i(restore_source_regions_w[0]),
+            .data_o(restore_source_ptr_q_w)
+        );
+        assign ras_restore_ptr_w = restore_source_ptr_q_w[2:0];
+        wire [7:0] restore_source_count_q_w;
+        wire unused_restore_source_count_w = ^(restore_source_count_q_w >> 4);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_restore_source_count (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{4{1'b0}}, correction_ras_count_r}),
+            .data1_i({{4{1'b0}}, snapshot_ras_count_w}),
+            .select_i(restore_source_regions_w[1]),
+            .data_o(restore_source_count_q_w)
+        );
+        assign ras_restore_count_w = restore_source_count_q_w[3:0];
+        wire [7:0] restore_source_pop_q_w;
+        wire unused_restore_source_pop_w = ^(restore_source_pop_q_w >> 1);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_restore_source_pop (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{7{1'b0}}, correction_pop_r}),
+            .data1_i({{7{1'b0}}, branch_redirect_ras_pop_i}),
+            .select_i(restore_source_regions_w[1]),
+            .data_o(restore_source_pop_q_w)
+        );
+        assign ras_restore_pop_w = restore_source_pop_q_w[0:0];
+        wire [7:0] restore_source_push_q_w;
+        wire unused_restore_source_push_w = ^(restore_source_push_q_w >> 1);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_restore_source_push (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{7{1'b0}}, correction_push_r}),
+            .data1_i({{7{1'b0}}, branch_redirect_ras_push_i}),
+            .select_i(restore_source_regions_w[1]),
+            .data_o(restore_source_push_q_w)
+        );
+        assign ras_restore_push_w = restore_source_push_q_w[0:0];
+        wire [31:0] restore_source_link_a_w = correction_link_r;
+        wire [31:0] restore_source_link_b_w = branch_redirect_link_i;
+        wire [3:0] restore_source_link_select_w;
+        assign restore_source_link_select_w[1] = restore_source_regions_w[2];
+        wire [7:0] restore_source_link_copy1_q_w;
+        wire unused_restore_source_link_copy1_w = ^(restore_source_link_copy1_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *)
+            edrv32_cpu2_late_mux8 u_restore_source_link_copy1 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{restore_source_link_select_w[1]}}}),
+            .data1_i({{6{1'b0}}, {2{restore_source_link_select_w[1]}}}),
+            .select_i(1'b0),
+            .data_o(restore_source_link_copy1_q_w)
+        );
+        assign restore_source_link_select_w[2 +: 2] = restore_source_link_copy1_q_w[1:0];
+        wire [7:0] restore_source_link0_q_w;
+        wire unused_restore_source_link0_w = ^(restore_source_link0_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_restore_source_link0 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, restore_source_link_a_w[7:0]}),
+            .data1_i({{0{1'b0}}, restore_source_link_b_w[7:0]}),
+            .select_i(restore_source_link_select_w[2]),
+            .data_o(restore_source_link0_q_w)
+        );
+        assign ras_restore_link_w[7:0] = restore_source_link0_q_w[7:0];
+        wire [7:0] restore_source_link8_q_w;
+        wire unused_restore_source_link8_w = ^(restore_source_link8_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_restore_source_link8 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, restore_source_link_a_w[15:8]}),
+            .data1_i({{0{1'b0}}, restore_source_link_b_w[15:8]}),
+            .select_i(restore_source_link_select_w[2]),
+            .data_o(restore_source_link8_q_w)
+        );
+        assign ras_restore_link_w[15:8] = restore_source_link8_q_w[7:0];
+        wire [7:0] restore_source_link16_q_w;
+        wire unused_restore_source_link16_w = ^(restore_source_link16_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_restore_source_link16 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, restore_source_link_a_w[23:16]}),
+            .data1_i({{0{1'b0}}, restore_source_link_b_w[23:16]}),
+            .select_i(restore_source_link_select_w[3]),
+            .data_o(restore_source_link16_q_w)
+        );
+        assign ras_restore_link_w[23:16] = restore_source_link16_q_w[7:0];
+        wire [7:0] restore_source_link24_q_w;
+        wire unused_restore_source_link24_w = ^(restore_source_link24_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_restore_source_link24 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, restore_source_link_a_w[31:24]}),
+            .data1_i({{0{1'b0}}, restore_source_link_b_w[31:24]}),
+            .select_i(restore_source_link_select_w[3]),
+            .data_o(restore_source_link24_q_w)
+        );
+        assign ras_restore_link_w[31:24] = restore_source_link24_q_w[7:0];
+        wire unused_restore_source_link_select_w = ^restore_source_link_select_w;
+        assign restore_source_link_select_w[0] = 1'b0;
+    endgenerate
     assign ras_restore_valid_w = branch_redirect_valid_i && !commit_redirect_valid_i ||
         correction_r && !flush_w;
-    assign ras_restore_top_w = branch_redirect_valid_i ?
-        snapshot_ras_top_w : correction_ras_top_r;
-    assign ras_restore_ptr_w = branch_redirect_valid_i ?
-        snapshot_ras_ptr_w : correction_ras_ptr_r;
-    assign ras_restore_count_w = branch_redirect_valid_i ?
-        snapshot_ras_count_w : correction_ras_count_r;
-    assign ras_restore_pop_w = branch_redirect_valid_i ?
-        branch_redirect_ras_pop_i : correction_pop_r;
-    assign ras_restore_push_w = branch_redirect_valid_i ?
-        branch_redirect_ras_push_i : correction_push_r;
-    assign ras_restore_link_w = branch_redirect_valid_i ? branch_redirect_link_i :
-        correction_link_r;
+
+
+
+
+
+
     edrv32_cpu2_predictor #(
         .ISSUE_WIDTH(ISSUE_WIDTH),
         .FPU_FORMAT(FPU_FORMAT)
     ) u_predictor (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
-        .predict_req_valid_i(request_w),
+        .predict_req_valid_i(request_roles_w[REQUEST_LEAVES+6]),
         .predict_req_pc_i(query_pc_w),
         .query_skip0_i(query_skip_w),
         .clear0_valid_i(clear0_valid_r),
@@ -844,8 +1724,194 @@ module edrv32_cpu2_frontend #(
         .cancel_valid_i(cancel_valid_i),
         .cancel_tag_i(cancel_tag_i)
     );
-    assign fast_next_pc_w = fast0_taken_w ? fast0_target_w :
-        fast1_taken_w ? fast1_target_w : sequential_pc_w;
+    wire [31:0] f1_young_pc_w;
+    wire [31:0] f1_pc_capture_w;
+    generate
+        wire [31:0] f1_young_pc_a_w = sequential_pc_w;
+        wire [31:0] f1_young_pc_b_w = fast1_target_w;
+        wire [3:0] f1_young_pc_select_w;
+        assign f1_young_pc_select_w[1] = fast1_taken_w;
+        wire [7:0] f1_young_pc_copy1_q_w;
+        wire unused_f1_young_pc_copy1_w = ^(f1_young_pc_copy1_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f1_young_pc_copy1 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{f1_young_pc_select_w[1]}}}),
+            .data1_i({{6{1'b0}}, {2{f1_young_pc_select_w[1]}}}),
+            .select_i(1'b0),
+            .data_o(f1_young_pc_copy1_q_w)
+        );
+        assign f1_young_pc_select_w[2 +: 2] = f1_young_pc_copy1_q_w[1:0];
+        wire [7:0] f1_young_pc0_q_w;
+        wire unused_f1_young_pc0_w = ^(f1_young_pc0_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f1_young_pc0 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, f1_young_pc_a_w[7:0]}),
+            .data1_i({{0{1'b0}}, f1_young_pc_b_w[7:0]}),
+            .select_i(f1_young_pc_select_w[2]),
+            .data_o(f1_young_pc0_q_w)
+        );
+        assign f1_young_pc_w[7:0] = f1_young_pc0_q_w[7:0];
+        wire [7:0] f1_young_pc8_q_w;
+        wire unused_f1_young_pc8_w = ^(f1_young_pc8_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f1_young_pc8 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, f1_young_pc_a_w[15:8]}),
+            .data1_i({{0{1'b0}}, f1_young_pc_b_w[15:8]}),
+            .select_i(f1_young_pc_select_w[2]),
+            .data_o(f1_young_pc8_q_w)
+        );
+        assign f1_young_pc_w[15:8] = f1_young_pc8_q_w[7:0];
+        wire [7:0] f1_young_pc16_q_w;
+        wire unused_f1_young_pc16_w = ^(f1_young_pc16_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f1_young_pc16 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, f1_young_pc_a_w[23:16]}),
+            .data1_i({{0{1'b0}}, f1_young_pc_b_w[23:16]}),
+            .select_i(f1_young_pc_select_w[3]),
+            .data_o(f1_young_pc16_q_w)
+        );
+        assign f1_young_pc_w[23:16] = f1_young_pc16_q_w[7:0];
+        wire [7:0] f1_young_pc24_q_w;
+        wire unused_f1_young_pc24_w = ^(f1_young_pc24_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f1_young_pc24 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, f1_young_pc_a_w[31:24]}),
+            .data1_i({{0{1'b0}}, f1_young_pc_b_w[31:24]}),
+            .select_i(f1_young_pc_select_w[3]),
+            .data_o(f1_young_pc24_q_w)
+        );
+        assign f1_young_pc_w[31:24] = f1_young_pc24_q_w[7:0];
+        wire unused_f1_young_pc_select_w = ^f1_young_pc_select_w;
+        assign f1_young_pc_select_w[0] = 1'b0;
+        wire [31:0] f1_old_pc_a_w = f1_young_pc_w;
+        wire [31:0] f1_old_pc_b_w = fast0_target_w;
+        wire [3:0] f1_old_pc_select_w;
+        assign f1_old_pc_select_w[1] = fast0_taken_w;
+        wire [7:0] f1_old_pc_copy1_q_w;
+        wire unused_f1_old_pc_copy1_w = ^(f1_old_pc_copy1_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f1_old_pc_copy1 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{f1_old_pc_select_w[1]}}}),
+            .data1_i({{6{1'b0}}, {2{f1_old_pc_select_w[1]}}}),
+            .select_i(1'b0),
+            .data_o(f1_old_pc_copy1_q_w)
+        );
+        assign f1_old_pc_select_w[2 +: 2] = f1_old_pc_copy1_q_w[1:0];
+        wire [7:0] f1_old_pc0_q_w;
+        wire unused_f1_old_pc0_w = ^(f1_old_pc0_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f1_old_pc0 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, f1_old_pc_a_w[7:0]}),
+            .data1_i({{0{1'b0}}, f1_old_pc_b_w[7:0]}),
+            .select_i(f1_old_pc_select_w[2]),
+            .data_o(f1_old_pc0_q_w)
+        );
+        assign fast_next_pc_w[7:0] = f1_old_pc0_q_w[7:0];
+        wire [7:0] f1_old_pc8_q_w;
+        wire unused_f1_old_pc8_w = ^(f1_old_pc8_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f1_old_pc8 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, f1_old_pc_a_w[15:8]}),
+            .data1_i({{0{1'b0}}, f1_old_pc_b_w[15:8]}),
+            .select_i(f1_old_pc_select_w[2]),
+            .data_o(f1_old_pc8_q_w)
+        );
+        assign fast_next_pc_w[15:8] = f1_old_pc8_q_w[7:0];
+        wire [7:0] f1_old_pc16_q_w;
+        wire unused_f1_old_pc16_w = ^(f1_old_pc16_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f1_old_pc16 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, f1_old_pc_a_w[23:16]}),
+            .data1_i({{0{1'b0}}, f1_old_pc_b_w[23:16]}),
+            .select_i(f1_old_pc_select_w[3]),
+            .data_o(f1_old_pc16_q_w)
+        );
+        assign fast_next_pc_w[23:16] = f1_old_pc16_q_w[7:0];
+        wire [7:0] f1_old_pc24_q_w;
+        wire unused_f1_old_pc24_w = ^(f1_old_pc24_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f1_old_pc24 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, f1_old_pc_a_w[31:24]}),
+            .data1_i({{0{1'b0}}, f1_old_pc_b_w[31:24]}),
+            .select_i(f1_old_pc_select_w[3]),
+            .data_o(f1_old_pc24_q_w)
+        );
+        assign fast_next_pc_w[31:24] = f1_old_pc24_q_w[7:0];
+        wire unused_f1_old_pc_select_w = ^f1_old_pc_select_w;
+        assign f1_old_pc_select_w[0] = 1'b0;
+        wire [31:0] f1_pc_capture_a_w = recovery_pc_w;
+        wire [31:0] f1_pc_capture_b_w = fast_next_pc_w;
+        wire [3:0] f1_pc_capture_select_w;
+        assign f1_pc_capture_select_w[1] = request_roles_w[REQUEST_LEAVES+7];
+        wire [7:0] f1_pc_capture_copy1_q_w;
+        wire unused_f1_pc_capture_copy1_w = ^(f1_pc_capture_copy1_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f1_pc_capture_copy1 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{f1_pc_capture_select_w[1]}}}),
+            .data1_i({{6{1'b0}}, {2{f1_pc_capture_select_w[1]}}}),
+            .select_i(1'b0),
+            .data_o(f1_pc_capture_copy1_q_w)
+        );
+        assign f1_pc_capture_select_w[2 +: 2] = f1_pc_capture_copy1_q_w[1:0];
+        wire [7:0] f1_pc_capture0_q_w;
+        wire unused_f1_pc_capture0_w = ^(f1_pc_capture0_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f1_pc_capture0 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, f1_pc_capture_a_w[7:0]}),
+            .data1_i({{0{1'b0}}, f1_pc_capture_b_w[7:0]}),
+            .select_i(f1_pc_capture_select_w[2]),
+            .data_o(f1_pc_capture0_q_w)
+        );
+        assign f1_pc_capture_w[7:0] = f1_pc_capture0_q_w[7:0];
+        wire [7:0] f1_pc_capture8_q_w;
+        wire unused_f1_pc_capture8_w = ^(f1_pc_capture8_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f1_pc_capture8 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, f1_pc_capture_a_w[15:8]}),
+            .data1_i({{0{1'b0}}, f1_pc_capture_b_w[15:8]}),
+            .select_i(f1_pc_capture_select_w[2]),
+            .data_o(f1_pc_capture8_q_w)
+        );
+        assign f1_pc_capture_w[15:8] = f1_pc_capture8_q_w[7:0];
+        wire [7:0] f1_pc_capture16_q_w;
+        wire unused_f1_pc_capture16_w = ^(f1_pc_capture16_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f1_pc_capture16 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, f1_pc_capture_a_w[23:16]}),
+            .data1_i({{0{1'b0}}, f1_pc_capture_b_w[23:16]}),
+            .select_i(f1_pc_capture_select_w[3]),
+            .data_o(f1_pc_capture16_q_w)
+        );
+        assign f1_pc_capture_w[23:16] = f1_pc_capture16_q_w[7:0];
+        wire [7:0] f1_pc_capture24_q_w;
+        wire unused_f1_pc_capture24_w = ^(f1_pc_capture24_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f1_pc_capture24 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, f1_pc_capture_a_w[31:24]}),
+            .data1_i({{0{1'b0}}, f1_pc_capture_b_w[31:24]}),
+            .select_i(f1_pc_capture_select_w[3]),
+            .data_o(f1_pc_capture24_q_w)
+        );
+        assign f1_pc_capture_w[31:24] = f1_pc_capture24_q_w[7:0];
+        wire unused_f1_pc_capture_select_w = ^f1_pc_capture_select_w;
+        assign f1_pc_capture_select_w[0] = 1'b0;
+    endgenerate
+
     generate
         begin : g_tage
             edrv32_cpu2_tage #(
@@ -854,7 +1920,7 @@ module edrv32_cpu2_frontend #(
             ) u_tage (
                 .clk_i(clk_i),
                 .rst_n_i(rst_n_i),
-                .f1_valid_i(request_w),
+                .f1_valid_i(request_roles_w[REQUEST_LEAVES+8]),
                 .f1_pc_i(query_pc_w),
                 .f2_valid_o(tage_valid_w),
                 .f2_prediction_o(tage_prediction_w),
@@ -903,57 +1969,1476 @@ module edrv32_cpu2_frontend #(
             );
         end
     endgenerate
-    assign context_base_pc_w = head_r ? saved_base_pc_w[32 +: 32] : saved_base_pc_w[0 +: 32];
-    assign context_skip_w = head_r ? saved_skip_w[1 +: 1] : saved_skip_w[0 +: 1];
-    assign context_fast_next_w = head_r ? saved_fast_next_w[32 +: 32] : saved_fast_next_w[0 +: 32];
-    assign context_0_hit_w = head_r ? saved_0_hit_w[1 +: 1] : saved_0_hit_w[0 +: 1];
-    assign context_0_taken_w = head_r ? saved_0_taken_w[1 +: 1] : saved_0_taken_w[0 +: 1];
-    assign context_0_target_w = head_r ? saved_0_target_w[32 +: 32] : saved_0_target_w[0 +: 32];
-    assign context_0_type_w = head_r ? saved_0_type_w[3 +: 3] : saved_0_type_w[0 +: 3];
-    assign context_0_fast_index_w = head_r ? saved_0_fast_index_w[12 +: 12] :
-        saved_0_fast_index_w[0 +: 12];
-    assign context_0_ras_ptr_w = head_r ? saved_0_ras_ptr_w[RAS_PTR_BITS +: RAS_PTR_BITS] :
-        saved_0_ras_ptr_w[0 +: RAS_PTR_BITS];
-    assign context_0_ras_count_w = head_r ? saved_0_ras_count_w[RAS_COUNT_BITS +:
-        RAS_COUNT_BITS] : saved_0_ras_count_w[0 +: RAS_COUNT_BITS];
-    assign context_0_tage_prediction_w = head_r ? saved_0_tage_prediction_w[1 +: 1] :
-        saved_0_tage_prediction_w[0 +: 1];
-    assign context_0_tage_alternate_w = head_r ? saved_0_tage_alternate_w[1 +: 1] :
-        saved_0_tage_alternate_w[0 +: 1];
-    assign context_0_tage_provider_w = head_r ? saved_0_tage_provider_w[3 +: 3] :
-        saved_0_tage_provider_w[0 +: 3];
-    assign context_0_tage_indices_w = head_r ? saved_0_tage_indices_w[36 +: 36] :
-        saved_0_tage_indices_w[0 +: 36];
-    assign context_0_tage_tags_w = head_r ? saved_0_tage_tags_w[40 +: 40] :
-        saved_0_tage_tags_w[0 +: 40];
-    assign context_0_tage_base_w = head_r ? saved_0_tage_base_w[12 +: 12] :
-        saved_0_tage_base_w[0 +: 12];
-    assign context_1_hit_w = head_r ? saved_1_hit_w[1 +: 1] : saved_1_hit_w[0 +: 1];
-    assign context_1_taken_w = head_r ? saved_1_taken_w[1 +: 1] : saved_1_taken_w[0 +: 1];
-    assign context_1_target_w = head_r ? saved_1_target_w[32 +: 32] : saved_1_target_w[0 +: 32];
-    assign context_1_type_w = head_r ? saved_1_type_w[3 +: 3] : saved_1_type_w[0 +: 3];
-    assign context_1_fast_index_w = head_r ? saved_1_fast_index_w[12 +: 12] :
-        saved_1_fast_index_w[0 +: 12];
-    assign context_1_tage_prediction_w = head_r ? saved_1_tage_prediction_w[1 +: 1] :
-        saved_1_tage_prediction_w[0 +: 1];
-    assign context_1_tage_alternate_w = head_r ? saved_1_tage_alternate_w[1 +: 1] :
-        saved_1_tage_alternate_w[0 +: 1];
-    assign context_1_tage_provider_w = head_r ? saved_1_tage_provider_w[3 +: 3] :
-        saved_1_tage_provider_w[0 +: 3];
-    assign context_1_tage_indices_w = head_r ? saved_1_tage_indices_w[36 +: 36] :
-        saved_1_tage_indices_w[0 +: 36];
-    assign context_1_tage_tags_w = head_r ? saved_1_tage_tags_w[40 +: 40] :
-        saved_1_tage_tags_w[0 +: 40];
-    assign context_1_tage_base_w = head_r ? saved_1_tage_base_w[12 +: 12] :
-        saved_1_tage_base_w[0 +: 12];
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    wire [31:0] context_head_base_pc_w;
+
+    generate
+
+
+        wire [63:0] context_head_select_w;
+        assign context_head_select_w[1] = head_r;
+        wire [7:0] context_head_copy1_q_w;
+        wire unused_context_head_copy1_w = ^(context_head_copy1_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy1 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[1]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[1]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy1_q_w)
+        );
+        assign context_head_select_w[2 +: 2] = context_head_copy1_q_w[1:0];
+        wire [7:0] context_head_copy2_q_w;
+        wire unused_context_head_copy2_w = ^(context_head_copy2_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy2 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[2]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[2]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy2_q_w)
+        );
+        assign context_head_select_w[4 +: 2] = context_head_copy2_q_w[1:0];
+        wire [7:0] context_head_copy3_q_w;
+        wire unused_context_head_copy3_w = ^(context_head_copy3_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy3 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[3]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[3]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy3_q_w)
+        );
+        assign context_head_select_w[6 +: 2] = context_head_copy3_q_w[1:0];
+        wire [7:0] context_head_copy4_q_w;
+        wire unused_context_head_copy4_w = ^(context_head_copy4_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy4 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[4]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[4]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy4_q_w)
+        );
+        assign context_head_select_w[8 +: 2] = context_head_copy4_q_w[1:0];
+        wire [7:0] context_head_copy5_q_w;
+        wire unused_context_head_copy5_w = ^(context_head_copy5_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy5 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[5]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[5]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy5_q_w)
+        );
+        assign context_head_select_w[10 +: 2] = context_head_copy5_q_w[1:0];
+        wire [7:0] context_head_copy6_q_w;
+        wire unused_context_head_copy6_w = ^(context_head_copy6_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy6 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[6]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[6]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy6_q_w)
+        );
+        assign context_head_select_w[12 +: 2] = context_head_copy6_q_w[1:0];
+        wire [7:0] context_head_copy7_q_w;
+        wire unused_context_head_copy7_w = ^(context_head_copy7_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy7 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[7]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[7]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy7_q_w)
+        );
+        assign context_head_select_w[14 +: 2] = context_head_copy7_q_w[1:0];
+        wire [7:0] context_head_copy8_q_w;
+        wire unused_context_head_copy8_w = ^(context_head_copy8_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy8 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[8]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[8]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy8_q_w)
+        );
+        assign context_head_select_w[16 +: 2] = context_head_copy8_q_w[1:0];
+        wire [7:0] context_head_copy9_q_w;
+        wire unused_context_head_copy9_w = ^(context_head_copy9_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy9 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[9]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[9]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy9_q_w)
+        );
+        assign context_head_select_w[18 +: 2] = context_head_copy9_q_w[1:0];
+        wire [7:0] context_head_copy10_q_w;
+        wire unused_context_head_copy10_w = ^(context_head_copy10_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy10 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[10]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[10]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy10_q_w)
+        );
+        assign context_head_select_w[20 +: 2] = context_head_copy10_q_w[1:0];
+        wire [7:0] context_head_copy11_q_w;
+        wire unused_context_head_copy11_w = ^(context_head_copy11_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy11 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[11]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[11]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy11_q_w)
+        );
+        assign context_head_select_w[22 +: 2] = context_head_copy11_q_w[1:0];
+        wire [7:0] context_head_copy12_q_w;
+        wire unused_context_head_copy12_w = ^(context_head_copy12_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy12 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[12]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[12]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy12_q_w)
+        );
+        assign context_head_select_w[24 +: 2] = context_head_copy12_q_w[1:0];
+        wire [7:0] context_head_copy13_q_w;
+        wire unused_context_head_copy13_w = ^(context_head_copy13_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy13 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[13]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[13]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy13_q_w)
+        );
+        assign context_head_select_w[26 +: 2] = context_head_copy13_q_w[1:0];
+        wire [7:0] context_head_copy14_q_w;
+        wire unused_context_head_copy14_w = ^(context_head_copy14_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy14 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[14]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[14]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy14_q_w)
+        );
+        assign context_head_select_w[28 +: 2] = context_head_copy14_q_w[1:0];
+        wire [7:0] context_head_copy15_q_w;
+        wire unused_context_head_copy15_w = ^(context_head_copy15_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy15 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[15]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[15]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy15_q_w)
+        );
+        assign context_head_select_w[30 +: 2] = context_head_copy15_q_w[1:0];
+        wire [7:0] context_head_copy16_q_w;
+        wire unused_context_head_copy16_w = ^(context_head_copy16_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy16 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[16]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[16]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy16_q_w)
+        );
+        assign context_head_select_w[32 +: 2] = context_head_copy16_q_w[1:0];
+        wire [7:0] context_head_copy17_q_w;
+        wire unused_context_head_copy17_w = ^(context_head_copy17_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy17 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[17]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[17]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy17_q_w)
+        );
+        assign context_head_select_w[34 +: 2] = context_head_copy17_q_w[1:0];
+        wire [7:0] context_head_copy18_q_w;
+        wire unused_context_head_copy18_w = ^(context_head_copy18_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy18 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[18]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[18]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy18_q_w)
+        );
+        assign context_head_select_w[36 +: 2] = context_head_copy18_q_w[1:0];
+        wire [7:0] context_head_copy19_q_w;
+        wire unused_context_head_copy19_w = ^(context_head_copy19_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy19 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[19]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[19]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy19_q_w)
+        );
+        assign context_head_select_w[38 +: 2] = context_head_copy19_q_w[1:0];
+        wire [7:0] context_head_copy20_q_w;
+        wire unused_context_head_copy20_w = ^(context_head_copy20_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy20 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[20]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[20]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy20_q_w)
+        );
+        assign context_head_select_w[40 +: 2] = context_head_copy20_q_w[1:0];
+        wire [7:0] context_head_copy21_q_w;
+        wire unused_context_head_copy21_w = ^(context_head_copy21_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy21 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[21]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[21]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy21_q_w)
+        );
+        assign context_head_select_w[42 +: 2] = context_head_copy21_q_w[1:0];
+        wire [7:0] context_head_copy22_q_w;
+        wire unused_context_head_copy22_w = ^(context_head_copy22_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy22 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[22]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[22]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy22_q_w)
+        );
+        assign context_head_select_w[44 +: 2] = context_head_copy22_q_w[1:0];
+        wire [7:0] context_head_copy23_q_w;
+        wire unused_context_head_copy23_w = ^(context_head_copy23_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy23 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[23]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[23]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy23_q_w)
+        );
+        assign context_head_select_w[46 +: 2] = context_head_copy23_q_w[1:0];
+        wire [7:0] context_head_copy24_q_w;
+        wire unused_context_head_copy24_w = ^(context_head_copy24_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy24 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[24]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[24]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy24_q_w)
+        );
+        assign context_head_select_w[48 +: 2] = context_head_copy24_q_w[1:0];
+        wire [7:0] context_head_copy25_q_w;
+        wire unused_context_head_copy25_w = ^(context_head_copy25_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy25 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[25]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[25]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy25_q_w)
+        );
+        assign context_head_select_w[50 +: 2] = context_head_copy25_q_w[1:0];
+        wire [7:0] context_head_copy26_q_w;
+        wire unused_context_head_copy26_w = ^(context_head_copy26_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy26 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[26]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[26]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy26_q_w)
+        );
+        assign context_head_select_w[52 +: 2] = context_head_copy26_q_w[1:0];
+        wire [7:0] context_head_copy27_q_w;
+        wire unused_context_head_copy27_w = ^(context_head_copy27_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy27 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[27]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[27]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy27_q_w)
+        );
+        assign context_head_select_w[54 +: 2] = context_head_copy27_q_w[1:0];
+        wire [7:0] context_head_copy28_q_w;
+        wire unused_context_head_copy28_w = ^(context_head_copy28_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy28 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[28]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[28]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy28_q_w)
+        );
+        assign context_head_select_w[56 +: 2] = context_head_copy28_q_w[1:0];
+        wire [7:0] context_head_copy29_q_w;
+        wire unused_context_head_copy29_w = ^(context_head_copy29_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy29 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[29]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[29]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy29_q_w)
+        );
+        assign context_head_select_w[58 +: 2] = context_head_copy29_q_w[1:0];
+        wire [7:0] context_head_copy30_q_w;
+        wire unused_context_head_copy30_w = ^(context_head_copy30_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy30 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[30]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[30]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy30_q_w)
+        );
+        assign context_head_select_w[60 +: 2] = context_head_copy30_q_w[1:0];
+        wire [7:0] context_head_copy31_q_w;
+        wire unused_context_head_copy31_w = ^(context_head_copy31_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head_copy31 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{context_head_select_w[31]}}}),
+            .data1_i({{6{1'b0}}, {2{context_head_select_w[31]}}}),
+            .select_i(1'b0),
+            .data_o(context_head_copy31_q_w)
+        );
+        assign context_head_select_w[62 +: 2] = context_head_copy31_q_w[1:0];
+        wire [7:0] context_head0_q_w;
+        wire unused_context_head0_w = ^(context_head0_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head0 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_ras_top_w[7:0]}),
+            .data1_i({{0{1'b0}}, saved_ras_top_w[39:32]}),
+            .select_i(context_head_select_w[32]),
+            .data_o(context_head0_q_w)
+        );
+        assign context_ras_top_w[7:0] = context_head0_q_w[7:0];
+        wire [7:0] context_head8_q_w;
+        wire unused_context_head8_w = ^(context_head8_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head8 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_ras_top_w[15:8]}),
+            .data1_i({{0{1'b0}}, saved_ras_top_w[47:40]}),
+            .select_i(context_head_select_w[32]),
+            .data_o(context_head8_q_w)
+        );
+        assign context_ras_top_w[15:8] = context_head8_q_w[7:0];
+        wire [7:0] context_head16_q_w;
+        wire unused_context_head16_w = ^(context_head16_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head16 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_ras_top_w[23:16]}),
+            .data1_i({{0{1'b0}}, saved_ras_top_w[55:48]}),
+            .select_i(context_head_select_w[33]),
+            .data_o(context_head16_q_w)
+        );
+        assign context_ras_top_w[23:16] = context_head16_q_w[7:0];
+        wire [7:0] context_head24_q_w;
+        wire unused_context_head24_w = ^(context_head24_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head24 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_ras_top_w[31:24]}),
+            .data1_i({{0{1'b0}}, saved_ras_top_w[63:56]}),
+            .select_i(context_head_select_w[33]),
+            .data_o(context_head24_q_w)
+        );
+        assign context_ras_top_w[31:24] = context_head24_q_w[7:0];
+        wire [7:0] context_head32_q_w;
+        wire unused_context_head32_w = ^(context_head32_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head32 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_1_tage_base_w[7:0]}),
+            .data1_i({{0{1'b0}}, saved_1_tage_base_w[19:12]}),
+            .select_i(context_head_select_w[34]),
+            .data_o(context_head32_q_w)
+        );
+        assign context_1_tage_base_w[7:0] = context_head32_q_w[7:0];
+        wire [7:0] context_head40_q_w;
+        wire unused_context_head40_w = ^(context_head40_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head40 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, {saved_1_tage_tags_w[3:0],saved_1_tage_base_w[11:8]}}),
+            .data1_i({{0{1'b0}}, {saved_1_tage_tags_w[43:40],saved_1_tage_base_w[23:20]}}),
+            .select_i(context_head_select_w[34]),
+            .data_o(context_head40_q_w)
+        );
+        assign {context_1_tage_tags_w[3:0],context_1_tage_base_w[11:8]} = context_head40_q_w[7:0];
+        wire [7:0] context_head48_q_w;
+        wire unused_context_head48_w = ^(context_head48_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head48 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_1_tage_tags_w[11:4]}),
+            .data1_i({{0{1'b0}}, saved_1_tage_tags_w[51:44]}),
+            .select_i(context_head_select_w[35]),
+            .data_o(context_head48_q_w)
+        );
+        assign context_1_tage_tags_w[11:4] = context_head48_q_w[7:0];
+        wire [7:0] context_head56_q_w;
+        wire unused_context_head56_w = ^(context_head56_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head56 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_1_tage_tags_w[19:12]}),
+            .data1_i({{0{1'b0}}, saved_1_tage_tags_w[59:52]}),
+            .select_i(context_head_select_w[35]),
+            .data_o(context_head56_q_w)
+        );
+        assign context_1_tage_tags_w[19:12] = context_head56_q_w[7:0];
+        wire [7:0] context_head64_q_w;
+        wire unused_context_head64_w = ^(context_head64_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head64 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_1_tage_tags_w[27:20]}),
+            .data1_i({{0{1'b0}}, saved_1_tage_tags_w[67:60]}),
+            .select_i(context_head_select_w[36]),
+            .data_o(context_head64_q_w)
+        );
+        assign context_1_tage_tags_w[27:20] = context_head64_q_w[7:0];
+        wire [7:0] context_head72_q_w;
+        wire unused_context_head72_w = ^(context_head72_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head72 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_1_tage_tags_w[35:28]}),
+            .data1_i({{0{1'b0}}, saved_1_tage_tags_w[75:68]}),
+            .select_i(context_head_select_w[36]),
+            .data_o(context_head72_q_w)
+        );
+        assign context_1_tage_tags_w[35:28] = context_head72_q_w[7:0];
+        wire [7:0] context_head80_q_w;
+        wire unused_context_head80_w = ^(context_head80_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head80 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, {saved_1_tage_indices_w[3:0],saved_1_tage_tags_w[39:36]}}),
+            .data1_i({{0{1'b0}}, {saved_1_tage_indices_w[39:36],saved_1_tage_tags_w[79:76]}}),
+            .select_i(context_head_select_w[37]),
+            .data_o(context_head80_q_w)
+        );
+        assign {context_1_tage_indices_w[3:0],context_1_tage_tags_w[39:36]} =
+            context_head80_q_w[7:0];
+        wire [7:0] context_head88_q_w;
+        wire unused_context_head88_w = ^(context_head88_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head88 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_1_tage_indices_w[11:4]}),
+            .data1_i({{0{1'b0}}, saved_1_tage_indices_w[47:40]}),
+            .select_i(context_head_select_w[37]),
+            .data_o(context_head88_q_w)
+        );
+        assign context_1_tage_indices_w[11:4] = context_head88_q_w[7:0];
+        wire [7:0] context_head96_q_w;
+        wire unused_context_head96_w = ^(context_head96_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head96 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_1_tage_indices_w[19:12]}),
+            .data1_i({{0{1'b0}}, saved_1_tage_indices_w[55:48]}),
+            .select_i(context_head_select_w[38]),
+            .data_o(context_head96_q_w)
+        );
+        assign context_1_tage_indices_w[19:12] = context_head96_q_w[7:0];
+        wire [7:0] context_head104_q_w;
+        wire unused_context_head104_w = ^(context_head104_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head104 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_1_tage_indices_w[27:20]}),
+            .data1_i({{0{1'b0}}, saved_1_tage_indices_w[63:56]}),
+            .select_i(context_head_select_w[38]),
+            .data_o(context_head104_q_w)
+        );
+        assign context_1_tage_indices_w[27:20] = context_head104_q_w[7:0];
+        wire [7:0] context_head112_q_w;
+        wire unused_context_head112_w = ^(context_head112_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head112 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_1_tage_indices_w[35:28]}),
+            .data1_i({{0{1'b0}}, saved_1_tage_indices_w[71:64]}),
+            .select_i(context_head_select_w[39]),
+            .data_o(context_head112_q_w)
+        );
+        assign context_1_tage_indices_w[35:28] = context_head112_q_w[7:0];
+        wire [7:0] context_head120_q_w;
+        wire unused_context_head120_w = ^(context_head120_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head120 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, {saved_1_fast_index_w[2:0],saved_1_tage_prediction_w[0],
+                saved_1_tage_alternate_w[0],saved_1_tage_provider_w[2:0]}}),
+            .data1_i({{0{1'b0}}, {saved_1_fast_index_w[14:12],saved_1_tage_prediction_w[1],
+                saved_1_tage_alternate_w[1],saved_1_tage_provider_w[5:3]}}),
+            .select_i(context_head_select_w[39]),
+            .data_o(context_head120_q_w)
+        );
+        assign {context_1_fast_index_w[2:0],context_1_tage_prediction_w,context_1_tage_alternate_w,
+            context_1_tage_provider_w[2:0]} = context_head120_q_w[7:0];
+        wire [7:0] context_head128_q_w;
+        wire unused_context_head128_w = ^(context_head128_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head128 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_1_fast_index_w[10:3]}),
+            .data1_i({{0{1'b0}}, saved_1_fast_index_w[22:15]}),
+            .select_i(context_head_select_w[40]),
+            .data_o(context_head128_q_w)
+        );
+        assign context_1_fast_index_w[10:3] = context_head128_q_w[7:0];
+        wire [7:0] context_head136_q_w;
+        wire unused_context_head136_w = ^(context_head136_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head136 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, {saved_1_target_w[3:0],saved_1_type_w[2:0],
+                saved_1_fast_index_w[11]}}),
+            .data1_i({{0{1'b0}}, {saved_1_target_w[35:32],saved_1_type_w[5:3],
+                saved_1_fast_index_w[23]}}),
+            .select_i(context_head_select_w[40]),
+            .data_o(context_head136_q_w)
+        );
+        assign {context_1_target_w[3:0],context_1_type_w[2:0],context_1_fast_index_w[11]} =
+            context_head136_q_w[7:0];
+        wire [7:0] context_head144_q_w;
+        wire unused_context_head144_w = ^(context_head144_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head144 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_1_target_w[11:4]}),
+            .data1_i({{0{1'b0}}, saved_1_target_w[43:36]}),
+            .select_i(context_head_select_w[41]),
+            .data_o(context_head144_q_w)
+        );
+        assign context_1_target_w[11:4] = context_head144_q_w[7:0];
+        wire [7:0] context_head152_q_w;
+        wire unused_context_head152_w = ^(context_head152_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head152 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_1_target_w[19:12]}),
+            .data1_i({{0{1'b0}}, saved_1_target_w[51:44]}),
+            .select_i(context_head_select_w[41]),
+            .data_o(context_head152_q_w)
+        );
+        assign context_1_target_w[19:12] = context_head152_q_w[7:0];
+        wire [7:0] context_head160_q_w;
+        wire unused_context_head160_w = ^(context_head160_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head160 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_1_target_w[27:20]}),
+            .data1_i({{0{1'b0}}, saved_1_target_w[59:52]}),
+            .select_i(context_head_select_w[42]),
+            .data_o(context_head160_q_w)
+        );
+        assign context_1_target_w[27:20] = context_head160_q_w[7:0];
+        wire [7:0] context_head168_q_w;
+        wire unused_context_head168_w = ^(context_head168_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head168 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, {saved_0_tage_base_w[1:0],saved_1_hit_w[0],saved_1_taken_w[0],
+                saved_1_target_w[31:28]}}),
+            .data1_i({{0{1'b0}}, {saved_0_tage_base_w[13:12],saved_1_hit_w[1],saved_1_taken_w[1],
+                saved_1_target_w[63:60]}}),
+            .select_i(context_head_select_w[42]),
+            .data_o(context_head168_q_w)
+        );
+        assign {context_0_tage_base_w[1:0],context_1_hit_w,context_1_taken_w,
+            context_1_target_w[31:28]} = context_head168_q_w[7:0];
+        wire [7:0] context_head176_q_w;
+        wire unused_context_head176_w = ^(context_head176_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head176 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_0_tage_base_w[9:2]}),
+            .data1_i({{0{1'b0}}, saved_0_tage_base_w[21:14]}),
+            .select_i(context_head_select_w[43]),
+            .data_o(context_head176_q_w)
+        );
+        assign context_0_tage_base_w[9:2] = context_head176_q_w[7:0];
+        wire [7:0] context_head184_q_w;
+        wire unused_context_head184_w = ^(context_head184_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head184 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, {saved_0_tage_tags_w[5:0],saved_0_tage_base_w[11:10]}}),
+            .data1_i({{0{1'b0}}, {saved_0_tage_tags_w[45:40],saved_0_tage_base_w[23:22]}}),
+            .select_i(context_head_select_w[43]),
+            .data_o(context_head184_q_w)
+        );
+        assign {context_0_tage_tags_w[5:0],context_0_tage_base_w[11:10]} = context_head184_q_w[7:0];
+        wire [7:0] context_head192_q_w;
+        wire unused_context_head192_w = ^(context_head192_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head192 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_0_tage_tags_w[13:6]}),
+            .data1_i({{0{1'b0}}, saved_0_tage_tags_w[53:46]}),
+            .select_i(context_head_select_w[44]),
+            .data_o(context_head192_q_w)
+        );
+        assign context_0_tage_tags_w[13:6] = context_head192_q_w[7:0];
+        wire [7:0] context_head200_q_w;
+        wire unused_context_head200_w = ^(context_head200_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head200 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_0_tage_tags_w[21:14]}),
+            .data1_i({{0{1'b0}}, saved_0_tage_tags_w[61:54]}),
+            .select_i(context_head_select_w[44]),
+            .data_o(context_head200_q_w)
+        );
+        assign context_0_tage_tags_w[21:14] = context_head200_q_w[7:0];
+        wire [7:0] context_head208_q_w;
+        wire unused_context_head208_w = ^(context_head208_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head208 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_0_tage_tags_w[29:22]}),
+            .data1_i({{0{1'b0}}, saved_0_tage_tags_w[69:62]}),
+            .select_i(context_head_select_w[45]),
+            .data_o(context_head208_q_w)
+        );
+        assign context_0_tage_tags_w[29:22] = context_head208_q_w[7:0];
+        wire [7:0] context_head216_q_w;
+        wire unused_context_head216_w = ^(context_head216_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head216 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_0_tage_tags_w[37:30]}),
+            .data1_i({{0{1'b0}}, saved_0_tage_tags_w[77:70]}),
+            .select_i(context_head_select_w[45]),
+            .data_o(context_head216_q_w)
+        );
+        assign context_0_tage_tags_w[37:30] = context_head216_q_w[7:0];
+        wire [7:0] context_head224_q_w;
+        wire unused_context_head224_w = ^(context_head224_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head224 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, {saved_0_tage_indices_w[5:0],saved_0_tage_tags_w[39:38]}}),
+            .data1_i({{0{1'b0}}, {saved_0_tage_indices_w[41:36],saved_0_tage_tags_w[79:78]}}),
+            .select_i(context_head_select_w[46]),
+            .data_o(context_head224_q_w)
+        );
+        assign {context_0_tage_indices_w[5:0],context_0_tage_tags_w[39:38]} =
+            context_head224_q_w[7:0];
+        wire [7:0] context_head232_q_w;
+        wire unused_context_head232_w = ^(context_head232_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head232 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_0_tage_indices_w[13:6]}),
+            .data1_i({{0{1'b0}}, saved_0_tage_indices_w[49:42]}),
+            .select_i(context_head_select_w[46]),
+            .data_o(context_head232_q_w)
+        );
+        assign context_0_tage_indices_w[13:6] = context_head232_q_w[7:0];
+        wire [7:0] context_head240_q_w;
+        wire unused_context_head240_w = ^(context_head240_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head240 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_0_tage_indices_w[21:14]}),
+            .data1_i({{0{1'b0}}, saved_0_tage_indices_w[57:50]}),
+            .select_i(context_head_select_w[47]),
+            .data_o(context_head240_q_w)
+        );
+        assign context_0_tage_indices_w[21:14] = context_head240_q_w[7:0];
+        wire [7:0] context_head248_q_w;
+        wire unused_context_head248_w = ^(context_head248_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head248 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_0_tage_indices_w[29:22]}),
+            .data1_i({{0{1'b0}}, saved_0_tage_indices_w[65:58]}),
+            .select_i(context_head_select_w[47]),
+            .data_o(context_head248_q_w)
+        );
+        assign context_0_tage_indices_w[29:22] = context_head248_q_w[7:0];
+        wire [7:0] context_head256_q_w;
+        wire unused_context_head256_w = ^(context_head256_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head256 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, {saved_0_tage_provider_w[1:0],saved_0_tage_indices_w[35:30]}}),
+            .data1_i({{0{1'b0}}, {saved_0_tage_provider_w[4:3],saved_0_tage_indices_w[71:66]}}),
+            .select_i(context_head_select_w[48]),
+            .data_o(context_head256_q_w)
+        );
+        assign {context_0_tage_provider_w[1:0],context_0_tage_indices_w[35:30]} =
+            context_head256_q_w[7:0];
+        wire [7:0] context_head264_q_w;
+        wire unused_context_head264_w = ^(context_head264_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head264 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, {saved_0_ras_ptr_w[0],saved_0_ras_count_w[3:0],
+                saved_0_tage_prediction_w[0],saved_0_tage_alternate_w[0],
+                saved_0_tage_provider_w[2]}}),
+            .data1_i({{0{1'b0}}, {saved_0_ras_ptr_w[3],saved_0_ras_count_w[7:4],
+                saved_0_tage_prediction_w[1],saved_0_tage_alternate_w[1],
+                saved_0_tage_provider_w[5]}}),
+            .select_i(context_head_select_w[48]),
+            .data_o(context_head264_q_w)
+        );
+        assign {context_0_ras_ptr_w[0],context_0_ras_count_w[3:0],context_0_tage_prediction_w,
+            context_0_tage_alternate_w,context_0_tage_provider_w[2]} = context_head264_q_w[7:0];
+        wire [7:0] context_head272_q_w;
+        wire unused_context_head272_w = ^(context_head272_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head272 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, {saved_0_fast_index_w[5:0],saved_0_ras_ptr_w[2:1]}}),
+            .data1_i({{0{1'b0}}, {saved_0_fast_index_w[17:12],saved_0_ras_ptr_w[5:4]}}),
+            .select_i(context_head_select_w[49]),
+            .data_o(context_head272_q_w)
+        );
+        assign {context_0_fast_index_w[5:0],context_0_ras_ptr_w[2:1]} = context_head272_q_w[7:0];
+        wire [7:0] context_head280_q_w;
+        wire unused_context_head280_w = ^(context_head280_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head280 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, {saved_0_type_w[1:0],saved_0_fast_index_w[11:6]}}),
+            .data1_i({{0{1'b0}}, {saved_0_type_w[4:3],saved_0_fast_index_w[23:18]}}),
+            .select_i(context_head_select_w[49]),
+            .data_o(context_head280_q_w)
+        );
+        assign {context_0_type_w[1:0],context_0_fast_index_w[11:6]} = context_head280_q_w[7:0];
+        wire [7:0] context_head288_q_w;
+        wire unused_context_head288_w = ^(context_head288_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head288 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, {saved_0_target_w[6:0],saved_0_type_w[2]}}),
+            .data1_i({{0{1'b0}}, {saved_0_target_w[38:32],saved_0_type_w[5]}}),
+            .select_i(context_head_select_w[50]),
+            .data_o(context_head288_q_w)
+        );
+        assign {context_0_target_w[6:0],context_0_type_w[2]} = context_head288_q_w[7:0];
+        wire [7:0] context_head296_q_w;
+        wire unused_context_head296_w = ^(context_head296_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head296 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_0_target_w[14:7]}),
+            .data1_i({{0{1'b0}}, saved_0_target_w[46:39]}),
+            .select_i(context_head_select_w[50]),
+            .data_o(context_head296_q_w)
+        );
+        assign context_0_target_w[14:7] = context_head296_q_w[7:0];
+        wire [7:0] context_head304_q_w;
+        wire unused_context_head304_w = ^(context_head304_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head304 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_0_target_w[22:15]}),
+            .data1_i({{0{1'b0}}, saved_0_target_w[54:47]}),
+            .select_i(context_head_select_w[51]),
+            .data_o(context_head304_q_w)
+        );
+        assign context_0_target_w[22:15] = context_head304_q_w[7:0];
+        wire [7:0] context_head312_q_w;
+        wire unused_context_head312_w = ^(context_head312_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head312 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_0_target_w[30:23]}),
+            .data1_i({{0{1'b0}}, saved_0_target_w[62:55]}),
+            .select_i(context_head_select_w[51]),
+            .data_o(context_head312_q_w)
+        );
+        assign context_0_target_w[30:23] = context_head312_q_w[7:0];
+        wire [7:0] context_head320_q_w;
+        wire unused_context_head320_w = ^(context_head320_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head320 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, {saved_fast_next_w[4:0],saved_0_hit_w[0],saved_0_taken_w[0],
+                saved_0_target_w[31]}}),
+            .data1_i({{0{1'b0}}, {saved_fast_next_w[36:32],saved_0_hit_w[1],saved_0_taken_w[1],
+                saved_0_target_w[63]}}),
+            .select_i(context_head_select_w[52]),
+            .data_o(context_head320_q_w)
+        );
+        assign {context_fast_next_w[4:0],context_0_hit_w,context_0_taken_w,
+            context_0_target_w[31]} = context_head320_q_w[7:0];
+        wire [7:0] context_head328_q_w;
+        wire unused_context_head328_w = ^(context_head328_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head328 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_fast_next_w[12:5]}),
+            .data1_i({{0{1'b0}}, saved_fast_next_w[44:37]}),
+            .select_i(context_head_select_w[52]),
+            .data_o(context_head328_q_w)
+        );
+        assign context_fast_next_w[12:5] = context_head328_q_w[7:0];
+        wire [7:0] context_head336_q_w;
+        wire unused_context_head336_w = ^(context_head336_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head336 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_fast_next_w[20:13]}),
+            .data1_i({{0{1'b0}}, saved_fast_next_w[52:45]}),
+            .select_i(context_head_select_w[53]),
+            .data_o(context_head336_q_w)
+        );
+        assign context_fast_next_w[20:13] = context_head336_q_w[7:0];
+        wire [7:0] context_head344_q_w;
+        wire unused_context_head344_w = ^(context_head344_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head344 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_fast_next_w[28:21]}),
+            .data1_i({{0{1'b0}}, saved_fast_next_w[60:53]}),
+            .select_i(context_head_select_w[53]),
+            .data_o(context_head344_q_w)
+        );
+        assign context_fast_next_w[28:21] = context_head344_q_w[7:0];
+        wire [7:0] context_head352_q_w;
+        wire unused_context_head352_w = ^(context_head352_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head352 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, {saved_base_pc_w[3:0],saved_skip_w[0],saved_fast_next_w[31:29]}}),
+            .data1_i({{0{1'b0}}, {saved_base_pc_w[35:32],saved_skip_w[1],
+                saved_fast_next_w[63:61]}}),
+            .select_i(context_head_select_w[54]),
+            .data_o(context_head352_q_w)
+        );
+        assign {context_head_base_pc_w[3:0],context_skip_w,context_fast_next_w[31:29]} =
+            context_head352_q_w[7:0];
+        wire [7:0] context_head360_q_w;
+        wire unused_context_head360_w = ^(context_head360_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head360 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_base_pc_w[11:4]}),
+            .data1_i({{0{1'b0}}, saved_base_pc_w[43:36]}),
+            .select_i(context_head_select_w[54]),
+            .data_o(context_head360_q_w)
+        );
+        assign context_head_base_pc_w[11:4] = context_head360_q_w[7:0];
+        wire [7:0] context_head368_q_w;
+        wire unused_context_head368_w = ^(context_head368_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head368 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_base_pc_w[19:12]}),
+            .data1_i({{0{1'b0}}, saved_base_pc_w[51:44]}),
+            .select_i(context_head_select_w[55]),
+            .data_o(context_head368_q_w)
+        );
+        assign context_head_base_pc_w[19:12] = context_head368_q_w[7:0];
+        wire [7:0] context_head376_q_w;
+        wire unused_context_head376_w = ^(context_head376_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head376 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, saved_base_pc_w[27:20]}),
+            .data1_i({{0{1'b0}}, saved_base_pc_w[59:52]}),
+            .select_i(context_head_select_w[55]),
+            .data_o(context_head376_q_w)
+        );
+        assign context_head_base_pc_w[27:20] = context_head376_q_w[7:0];
+        wire [7:0] context_head384_q_w;
+        wire unused_context_head384_w = ^(context_head384_q_w >> 4);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_context_head384 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{4{1'b0}}, saved_base_pc_w[31:28]}),
+            .data1_i({{4{1'b0}}, saved_base_pc_w[63:60]}),
+            .select_i(context_head_select_w[56]),
+            .data_o(context_head384_q_w)
+        );
+        assign context_head_base_pc_w[31:28] = context_head384_q_w[3:0];
+        wire unused_context_head_select_w = ^context_head_select_w;
+        assign context_head_select_w[0] = 1'b0;
+    endgenerate
+    // W1 already captures an eight-byte aligned F1 query base.
+    assign context_base_pc_w = ISSUE_WIDTH == 1 ?
+    {context_head_base_pc_w[31:3],3'd0} : context_head_base_pc_w;
+    wire unused_context_head_base_pc_w = ^context_head_base_pc_w[2:0];
+
+    wire predict_current_w = predict_slot_valid_r && predict_slot_r == head_r;
+    wire [185:0] current_prediction_data_w;
+    generate
+        wire [185:0] current_prediction_a_w = {context_0_tage_prediction_w,
+            context_0_tage_alternate_w,context_0_tage_provider_w,context_0_tage_indices_w,
+            context_0_tage_tags_w,context_0_tage_base_w,context_1_tage_prediction_w,
+            context_1_tage_alternate_w,context_1_tage_provider_w,context_1_tage_indices_w,
+            context_1_tage_tags_w,context_1_tage_base_w};
+        wire [185:0] current_prediction_b_w = {tage_prediction_w[1*0 +: 1],
+            tage_alternate_w[1*0 +: 1],tage_provider_w[3*0 +: 3],tage_indices_w[36*0 +: 36],
+            tage_tags_w[40*0 +: 40],
+            tage_base_w[12*0 +: 12],tage_prediction_w[1*1 +: 1],tage_alternate_w[1*1 +: 1],
+            tage_provider_w[3*1 +: 3],tage_indices_w[36*1 +: 36],tage_tags_w[40*1 +: 40],
+            tage_base_w[12*1 +: 12]};
+        wire [31:0] current_prediction_select_w;
+        assign current_prediction_select_w[1] = predict_current_w;
+        wire [7:0] current_prediction_copy1_q_w;
+        wire unused_current_prediction_copy1_w = ^(current_prediction_copy1_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *)
+            edrv32_cpu2_late_mux8 u_current_prediction_copy1 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{current_prediction_select_w[1]}}}),
+            .data1_i({{6{1'b0}}, {2{current_prediction_select_w[1]}}}),
+            .select_i(1'b0),
+            .data_o(current_prediction_copy1_q_w)
+        );
+        assign current_prediction_select_w[2 +: 2] = current_prediction_copy1_q_w[1:0];
+        wire [7:0] current_prediction_copy2_q_w;
+        wire unused_current_prediction_copy2_w = ^(current_prediction_copy2_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *)
+            edrv32_cpu2_late_mux8 u_current_prediction_copy2 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{current_prediction_select_w[2]}}}),
+            .data1_i({{6{1'b0}}, {2{current_prediction_select_w[2]}}}),
+            .select_i(1'b0),
+            .data_o(current_prediction_copy2_q_w)
+        );
+        assign current_prediction_select_w[4 +: 2] = current_prediction_copy2_q_w[1:0];
+        wire [7:0] current_prediction_copy3_q_w;
+        wire unused_current_prediction_copy3_w = ^(current_prediction_copy3_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *)
+            edrv32_cpu2_late_mux8 u_current_prediction_copy3 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{current_prediction_select_w[3]}}}),
+            .data1_i({{6{1'b0}}, {2{current_prediction_select_w[3]}}}),
+            .select_i(1'b0),
+            .data_o(current_prediction_copy3_q_w)
+        );
+        assign current_prediction_select_w[6 +: 2] = current_prediction_copy3_q_w[1:0];
+        wire [7:0] current_prediction_copy4_q_w;
+        wire unused_current_prediction_copy4_w = ^(current_prediction_copy4_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *)
+            edrv32_cpu2_late_mux8 u_current_prediction_copy4 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{current_prediction_select_w[4]}}}),
+            .data1_i({{6{1'b0}}, {2{current_prediction_select_w[4]}}}),
+            .select_i(1'b0),
+            .data_o(current_prediction_copy4_q_w)
+        );
+        assign current_prediction_select_w[8 +: 2] = current_prediction_copy4_q_w[1:0];
+        wire [7:0] current_prediction_copy5_q_w;
+        wire unused_current_prediction_copy5_w = ^(current_prediction_copy5_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *)
+            edrv32_cpu2_late_mux8 u_current_prediction_copy5 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{current_prediction_select_w[5]}}}),
+            .data1_i({{6{1'b0}}, {2{current_prediction_select_w[5]}}}),
+            .select_i(1'b0),
+            .data_o(current_prediction_copy5_q_w)
+        );
+        assign current_prediction_select_w[10 +: 2] = current_prediction_copy5_q_w[1:0];
+        wire [7:0] current_prediction_copy6_q_w;
+        wire unused_current_prediction_copy6_w = ^(current_prediction_copy6_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *)
+            edrv32_cpu2_late_mux8 u_current_prediction_copy6 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{current_prediction_select_w[6]}}}),
+            .data1_i({{6{1'b0}}, {2{current_prediction_select_w[6]}}}),
+            .select_i(1'b0),
+            .data_o(current_prediction_copy6_q_w)
+        );
+        assign current_prediction_select_w[12 +: 2] = current_prediction_copy6_q_w[1:0];
+        wire [7:0] current_prediction_copy7_q_w;
+        wire unused_current_prediction_copy7_w = ^(current_prediction_copy7_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *)
+            edrv32_cpu2_late_mux8 u_current_prediction_copy7 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{current_prediction_select_w[7]}}}),
+            .data1_i({{6{1'b0}}, {2{current_prediction_select_w[7]}}}),
+            .select_i(1'b0),
+            .data_o(current_prediction_copy7_q_w)
+        );
+        assign current_prediction_select_w[14 +: 2] = current_prediction_copy7_q_w[1:0];
+        wire [7:0] current_prediction_copy8_q_w;
+        wire unused_current_prediction_copy8_w = ^(current_prediction_copy8_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *)
+            edrv32_cpu2_late_mux8 u_current_prediction_copy8 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{current_prediction_select_w[8]}}}),
+            .data1_i({{6{1'b0}}, {2{current_prediction_select_w[8]}}}),
+            .select_i(1'b0),
+            .data_o(current_prediction_copy8_q_w)
+        );
+        assign current_prediction_select_w[16 +: 2] = current_prediction_copy8_q_w[1:0];
+        wire [7:0] current_prediction_copy9_q_w;
+        wire unused_current_prediction_copy9_w = ^(current_prediction_copy9_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *)
+            edrv32_cpu2_late_mux8 u_current_prediction_copy9 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{current_prediction_select_w[9]}}}),
+            .data1_i({{6{1'b0}}, {2{current_prediction_select_w[9]}}}),
+            .select_i(1'b0),
+            .data_o(current_prediction_copy9_q_w)
+        );
+        assign current_prediction_select_w[18 +: 2] = current_prediction_copy9_q_w[1:0];
+        wire [7:0] current_prediction_copy10_q_w;
+        wire unused_current_prediction_copy10_w = ^(current_prediction_copy10_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *)
+            edrv32_cpu2_late_mux8 u_current_prediction_copy10 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{current_prediction_select_w[10]}}}),
+            .data1_i({{6{1'b0}}, {2{current_prediction_select_w[10]}}}),
+            .select_i(1'b0),
+            .data_o(current_prediction_copy10_q_w)
+        );
+        assign current_prediction_select_w[20 +: 2] = current_prediction_copy10_q_w[1:0];
+        wire [7:0] current_prediction_copy11_q_w;
+        wire unused_current_prediction_copy11_w = ^(current_prediction_copy11_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *)
+            edrv32_cpu2_late_mux8 u_current_prediction_copy11 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{current_prediction_select_w[11]}}}),
+            .data1_i({{6{1'b0}}, {2{current_prediction_select_w[11]}}}),
+            .select_i(1'b0),
+            .data_o(current_prediction_copy11_q_w)
+        );
+        assign current_prediction_select_w[22 +: 2] = current_prediction_copy11_q_w[1:0];
+        wire [7:0] current_prediction_copy12_q_w;
+        wire unused_current_prediction_copy12_w = ^(current_prediction_copy12_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *)
+            edrv32_cpu2_late_mux8 u_current_prediction_copy12 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{current_prediction_select_w[12]}}}),
+            .data1_i({{6{1'b0}}, {2{current_prediction_select_w[12]}}}),
+            .select_i(1'b0),
+            .data_o(current_prediction_copy12_q_w)
+        );
+        assign current_prediction_select_w[24 +: 2] = current_prediction_copy12_q_w[1:0];
+        wire [7:0] current_prediction_copy13_q_w;
+        wire unused_current_prediction_copy13_w = ^(current_prediction_copy13_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *)
+            edrv32_cpu2_late_mux8 u_current_prediction_copy13 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{current_prediction_select_w[13]}}}),
+            .data1_i({{6{1'b0}}, {2{current_prediction_select_w[13]}}}),
+            .select_i(1'b0),
+            .data_o(current_prediction_copy13_q_w)
+        );
+        assign current_prediction_select_w[26 +: 2] = current_prediction_copy13_q_w[1:0];
+        wire [7:0] current_prediction_copy14_q_w;
+        wire unused_current_prediction_copy14_w = ^(current_prediction_copy14_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *)
+            edrv32_cpu2_late_mux8 u_current_prediction_copy14 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{current_prediction_select_w[14]}}}),
+            .data1_i({{6{1'b0}}, {2{current_prediction_select_w[14]}}}),
+            .select_i(1'b0),
+            .data_o(current_prediction_copy14_q_w)
+        );
+        assign current_prediction_select_w[28 +: 2] = current_prediction_copy14_q_w[1:0];
+        wire [7:0] current_prediction_copy15_q_w;
+        wire unused_current_prediction_copy15_w = ^(current_prediction_copy15_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *)
+            edrv32_cpu2_late_mux8 u_current_prediction_copy15 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{current_prediction_select_w[15]}}}),
+            .data1_i({{6{1'b0}}, {2{current_prediction_select_w[15]}}}),
+            .select_i(1'b0),
+            .data_o(current_prediction_copy15_q_w)
+        );
+        assign current_prediction_select_w[30 +: 2] = current_prediction_copy15_q_w[1:0];
+        wire [7:0] current_prediction0_q_w;
+        wire unused_current_prediction0_w = ^(current_prediction0_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_current_prediction0 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, current_prediction_a_w[7:0]}),
+            .data1_i({{0{1'b0}}, current_prediction_b_w[7:0]}),
+            .select_i(current_prediction_select_w[16]),
+            .data_o(current_prediction0_q_w)
+        );
+        assign current_prediction_data_w[7:0] = current_prediction0_q_w[7:0];
+        wire [7:0] current_prediction8_q_w;
+        wire unused_current_prediction8_w = ^(current_prediction8_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_current_prediction8 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, current_prediction_a_w[15:8]}),
+            .data1_i({{0{1'b0}}, current_prediction_b_w[15:8]}),
+            .select_i(current_prediction_select_w[16]),
+            .data_o(current_prediction8_q_w)
+        );
+        assign current_prediction_data_w[15:8] = current_prediction8_q_w[7:0];
+        wire [7:0] current_prediction16_q_w;
+        wire unused_current_prediction16_w = ^(current_prediction16_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_current_prediction16 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, current_prediction_a_w[23:16]}),
+            .data1_i({{0{1'b0}}, current_prediction_b_w[23:16]}),
+            .select_i(current_prediction_select_w[17]),
+            .data_o(current_prediction16_q_w)
+        );
+        assign current_prediction_data_w[23:16] = current_prediction16_q_w[7:0];
+        wire [7:0] current_prediction24_q_w;
+        wire unused_current_prediction24_w = ^(current_prediction24_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_current_prediction24 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, current_prediction_a_w[31:24]}),
+            .data1_i({{0{1'b0}}, current_prediction_b_w[31:24]}),
+            .select_i(current_prediction_select_w[17]),
+            .data_o(current_prediction24_q_w)
+        );
+        assign current_prediction_data_w[31:24] = current_prediction24_q_w[7:0];
+        wire [7:0] current_prediction32_q_w;
+        wire unused_current_prediction32_w = ^(current_prediction32_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_current_prediction32 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, current_prediction_a_w[39:32]}),
+            .data1_i({{0{1'b0}}, current_prediction_b_w[39:32]}),
+            .select_i(current_prediction_select_w[18]),
+            .data_o(current_prediction32_q_w)
+        );
+        assign current_prediction_data_w[39:32] = current_prediction32_q_w[7:0];
+        wire [7:0] current_prediction40_q_w;
+        wire unused_current_prediction40_w = ^(current_prediction40_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_current_prediction40 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, current_prediction_a_w[47:40]}),
+            .data1_i({{0{1'b0}}, current_prediction_b_w[47:40]}),
+            .select_i(current_prediction_select_w[18]),
+            .data_o(current_prediction40_q_w)
+        );
+        assign current_prediction_data_w[47:40] = current_prediction40_q_w[7:0];
+        wire [7:0] current_prediction48_q_w;
+        wire unused_current_prediction48_w = ^(current_prediction48_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_current_prediction48 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, current_prediction_a_w[55:48]}),
+            .data1_i({{0{1'b0}}, current_prediction_b_w[55:48]}),
+            .select_i(current_prediction_select_w[19]),
+            .data_o(current_prediction48_q_w)
+        );
+        assign current_prediction_data_w[55:48] = current_prediction48_q_w[7:0];
+        wire [7:0] current_prediction56_q_w;
+        wire unused_current_prediction56_w = ^(current_prediction56_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_current_prediction56 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, current_prediction_a_w[63:56]}),
+            .data1_i({{0{1'b0}}, current_prediction_b_w[63:56]}),
+            .select_i(current_prediction_select_w[19]),
+            .data_o(current_prediction56_q_w)
+        );
+        assign current_prediction_data_w[63:56] = current_prediction56_q_w[7:0];
+        wire [7:0] current_prediction64_q_w;
+        wire unused_current_prediction64_w = ^(current_prediction64_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_current_prediction64 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, current_prediction_a_w[71:64]}),
+            .data1_i({{0{1'b0}}, current_prediction_b_w[71:64]}),
+            .select_i(current_prediction_select_w[20]),
+            .data_o(current_prediction64_q_w)
+        );
+        assign current_prediction_data_w[71:64] = current_prediction64_q_w[7:0];
+        wire [7:0] current_prediction72_q_w;
+        wire unused_current_prediction72_w = ^(current_prediction72_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_current_prediction72 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, current_prediction_a_w[79:72]}),
+            .data1_i({{0{1'b0}}, current_prediction_b_w[79:72]}),
+            .select_i(current_prediction_select_w[20]),
+            .data_o(current_prediction72_q_w)
+        );
+        assign current_prediction_data_w[79:72] = current_prediction72_q_w[7:0];
+        wire [7:0] current_prediction80_q_w;
+        wire unused_current_prediction80_w = ^(current_prediction80_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_current_prediction80 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, current_prediction_a_w[87:80]}),
+            .data1_i({{0{1'b0}}, current_prediction_b_w[87:80]}),
+            .select_i(current_prediction_select_w[21]),
+            .data_o(current_prediction80_q_w)
+        );
+        assign current_prediction_data_w[87:80] = current_prediction80_q_w[7:0];
+        wire [7:0] current_prediction88_q_w;
+        wire unused_current_prediction88_w = ^(current_prediction88_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_current_prediction88 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, current_prediction_a_w[95:88]}),
+            .data1_i({{0{1'b0}}, current_prediction_b_w[95:88]}),
+            .select_i(current_prediction_select_w[21]),
+            .data_o(current_prediction88_q_w)
+        );
+        assign current_prediction_data_w[95:88] = current_prediction88_q_w[7:0];
+        wire [7:0] current_prediction96_q_w;
+        wire unused_current_prediction96_w = ^(current_prediction96_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_current_prediction96 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, current_prediction_a_w[103:96]}),
+            .data1_i({{0{1'b0}}, current_prediction_b_w[103:96]}),
+            .select_i(current_prediction_select_w[22]),
+            .data_o(current_prediction96_q_w)
+        );
+        assign current_prediction_data_w[103:96] = current_prediction96_q_w[7:0];
+        wire [7:0] current_prediction104_q_w;
+        wire unused_current_prediction104_w = ^(current_prediction104_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_current_prediction104 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, current_prediction_a_w[111:104]}),
+            .data1_i({{0{1'b0}}, current_prediction_b_w[111:104]}),
+            .select_i(current_prediction_select_w[22]),
+            .data_o(current_prediction104_q_w)
+        );
+        assign current_prediction_data_w[111:104] = current_prediction104_q_w[7:0];
+        wire [7:0] current_prediction112_q_w;
+        wire unused_current_prediction112_w = ^(current_prediction112_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_current_prediction112 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, current_prediction_a_w[119:112]}),
+            .data1_i({{0{1'b0}}, current_prediction_b_w[119:112]}),
+            .select_i(current_prediction_select_w[23]),
+            .data_o(current_prediction112_q_w)
+        );
+        assign current_prediction_data_w[119:112] = current_prediction112_q_w[7:0];
+        wire [7:0] current_prediction120_q_w;
+        wire unused_current_prediction120_w = ^(current_prediction120_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_current_prediction120 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, current_prediction_a_w[127:120]}),
+            .data1_i({{0{1'b0}}, current_prediction_b_w[127:120]}),
+            .select_i(current_prediction_select_w[23]),
+            .data_o(current_prediction120_q_w)
+        );
+        assign current_prediction_data_w[127:120] = current_prediction120_q_w[7:0];
+        wire [7:0] current_prediction128_q_w;
+        wire unused_current_prediction128_w = ^(current_prediction128_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_current_prediction128 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, current_prediction_a_w[135:128]}),
+            .data1_i({{0{1'b0}}, current_prediction_b_w[135:128]}),
+            .select_i(current_prediction_select_w[24]),
+            .data_o(current_prediction128_q_w)
+        );
+        assign current_prediction_data_w[135:128] = current_prediction128_q_w[7:0];
+        wire [7:0] current_prediction136_q_w;
+        wire unused_current_prediction136_w = ^(current_prediction136_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_current_prediction136 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, current_prediction_a_w[143:136]}),
+            .data1_i({{0{1'b0}}, current_prediction_b_w[143:136]}),
+            .select_i(current_prediction_select_w[24]),
+            .data_o(current_prediction136_q_w)
+        );
+        assign current_prediction_data_w[143:136] = current_prediction136_q_w[7:0];
+        wire [7:0] current_prediction144_q_w;
+        wire unused_current_prediction144_w = ^(current_prediction144_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_current_prediction144 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, current_prediction_a_w[151:144]}),
+            .data1_i({{0{1'b0}}, current_prediction_b_w[151:144]}),
+            .select_i(current_prediction_select_w[25]),
+            .data_o(current_prediction144_q_w)
+        );
+        assign current_prediction_data_w[151:144] = current_prediction144_q_w[7:0];
+        wire [7:0] current_prediction152_q_w;
+        wire unused_current_prediction152_w = ^(current_prediction152_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_current_prediction152 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, current_prediction_a_w[159:152]}),
+            .data1_i({{0{1'b0}}, current_prediction_b_w[159:152]}),
+            .select_i(current_prediction_select_w[25]),
+            .data_o(current_prediction152_q_w)
+        );
+        assign current_prediction_data_w[159:152] = current_prediction152_q_w[7:0];
+        wire [7:0] current_prediction160_q_w;
+        wire unused_current_prediction160_w = ^(current_prediction160_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_current_prediction160 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, current_prediction_a_w[167:160]}),
+            .data1_i({{0{1'b0}}, current_prediction_b_w[167:160]}),
+            .select_i(current_prediction_select_w[26]),
+            .data_o(current_prediction160_q_w)
+        );
+        assign current_prediction_data_w[167:160] = current_prediction160_q_w[7:0];
+        wire [7:0] current_prediction168_q_w;
+        wire unused_current_prediction168_w = ^(current_prediction168_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_current_prediction168 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, current_prediction_a_w[175:168]}),
+            .data1_i({{0{1'b0}}, current_prediction_b_w[175:168]}),
+            .select_i(current_prediction_select_w[26]),
+            .data_o(current_prediction168_q_w)
+        );
+        assign current_prediction_data_w[175:168] = current_prediction168_q_w[7:0];
+        wire [7:0] current_prediction176_q_w;
+        wire unused_current_prediction176_w = ^(current_prediction176_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_current_prediction176 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, current_prediction_a_w[183:176]}),
+            .data1_i({{0{1'b0}}, current_prediction_b_w[183:176]}),
+            .select_i(current_prediction_select_w[27]),
+            .data_o(current_prediction176_q_w)
+        );
+        assign current_prediction_data_w[183:176] = current_prediction176_q_w[7:0];
+        wire [7:0] current_prediction184_q_w;
+        wire unused_current_prediction184_w = ^(current_prediction184_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_current_prediction184 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, current_prediction_a_w[185:184]}),
+            .data1_i({{6{1'b0}}, current_prediction_b_w[185:184]}),
+            .select_i(current_prediction_select_w[27]),
+            .data_o(current_prediction184_q_w)
+        );
+        assign current_prediction_data_w[185:184] = current_prediction184_q_w[1:0];
+        wire unused_current_prediction_select_w = ^current_prediction_select_w;
+        assign current_prediction_select_w[0] = 1'b0;
+    endgenerate
+    assign {current0_prediction_w,current0_alternate_w,current0_provider_w,current0_indices_w,
+        current0_tags_w,current0_base_w,current1_prediction_w,current1_alternate_w,
+        current1_provider_w,current1_indices_w,current1_tags_w,current1_base_w} =
+        current_prediction_data_w;
     generate
         for (slot = 0; slot < 2; slot = slot + 1) begin : g_context
             localparam SLOT = (slot != 0);
+            wire prediction_capture_w = predict_slot_valid_r && predict_slot_r == SLOT;
+            localparam PREDICTION_CAPTURE_LEAVES = 32;
+            wire [63:0] prediction_capture_regions_w;
+            assign prediction_capture_regions_w[0] = 1'b0;
+            assign prediction_capture_regions_w[1] = prediction_capture_w;
+            wire unused_prediction_capture_regions_w = ^prediction_capture_regions_w;
+            genvar prediction_capture_node;
+            for (prediction_capture_node=1; prediction_capture_node<32;
+                prediction_capture_node=prediction_capture_node+1) begin :
+                g_prediction_capture_regions
+                wire [7:0] prediction_capture_copy_q_w;
+                wire unused_prediction_capture_copy_w = ^(prediction_capture_copy_q_w >> 2);
+                (* keep = "true", keep_hierarchy = "yes" *)
+                    edrv32_cpu2_late_mux8 u_prediction_capture_copy (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{6{1'b0}},
+                        {2{prediction_capture_regions_w[prediction_capture_node]}}}),
+                    .data1_i({{6{1'b0}},
+                        {2{prediction_capture_regions_w[prediction_capture_node]}}}),
+                    .select_i(1'b0),
+                    .data_o(prediction_capture_copy_q_w)
+                );
+                assign prediction_capture_regions_w[2*prediction_capture_node +: 2] =
+                    prediction_capture_copy_q_w[1:0];
+            end
+
+            wire request_capture_w = request_roles_w[REQUEST_LEAVES+9] && request_slot_w == SLOT;
+            localparam REQUEST_CAPTURE_LEAVES = 32;
+            wire [63:0] request_capture_regions_w;
+            assign request_capture_regions_w[0] = 1'b0;
+            assign request_capture_regions_w[1] = request_capture_w;
+            wire unused_request_capture_regions_w = ^request_capture_regions_w;
+            genvar request_capture_node;
+            for (request_capture_node=1; request_capture_node<32;
+                request_capture_node=request_capture_node+1) begin : g_request_capture_regions
+                wire [7:0] request_capture_copy_q_w;
+                wire unused_request_capture_copy_w = ^(request_capture_copy_q_w >> 2);
+                (* keep = "true", keep_hierarchy = "yes" *)
+                    edrv32_cpu2_late_mux8 u_request_capture_copy (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{6{1'b0}}, {2{request_capture_regions_w[request_capture_node]}}}),
+                    .data1_i({{6{1'b0}}, {2{request_capture_regions_w[request_capture_node]}}}),
+                    .select_i(1'b0),
+                    .data_o(request_capture_copy_q_w)
+                );
+                assign request_capture_regions_w[2*request_capture_node +: 2] =
+                    request_capture_copy_q_w[1:0];
+            end
+
             genvar top_half;
             for (top_half = 0; top_half < 2; top_half = top_half + 1) begin : g_ras_top
                 reg [15:0] data_r;
                 always @(posedge clk_i) begin
-                    if (request_w && request_slot_w == SLOT)
+                    if (request_capture_regions_w[REQUEST_CAPTURE_LEAVES+0+top_half])
                         data_r <= fast0_ras_top_w[16*top_half +: 16];
                 end
                 assign saved_ras_top_w[32*slot+16*top_half +: 16] = data_r;
@@ -969,7 +3454,7 @@ module edrv32_cpu2_frontend #(
                     32-16*base_pc_part : 16;
                 reg [WIDTH-1:0] data_r;
                 always @(posedge clk_i) begin
-                    if (request_w && request_slot_w == SLOT)
+                    if (request_capture_regions_w[REQUEST_CAPTURE_LEAVES+2+base_pc_part])
                         data_r <= base_pc_capture_w[16*base_pc_part +: WIDTH];
                 end
                 assign base_pc_r[16*base_pc_part +: WIDTH] = data_r;
@@ -977,7 +3462,7 @@ module edrv32_cpu2_frontend #(
             assign saved_base_pc_w[32*slot +: 32] = base_pc_r;
             reg [1-1:0] skip_r;
             always @(posedge clk_i) begin
-                if (request_w && request_slot_w == SLOT)
+                if (request_capture_regions_w[REQUEST_CAPTURE_LEAVES+4])
                     skip_r <= query_skip_w;
             end
             assign saved_skip_w[1*slot +: 1] = skip_r;
@@ -991,7 +3476,7 @@ module edrv32_cpu2_frontend #(
                     32-16*fast_next_part : 16;
                 reg [WIDTH-1:0] data_r;
                 always @(posedge clk_i) begin
-                    if (request_w && request_slot_w == SLOT)
+                    if (request_capture_regions_w[REQUEST_CAPTURE_LEAVES+5+fast_next_part])
                         data_r <= fast_next_capture_w[16*fast_next_part +: WIDTH];
                 end
                 assign fast_next_r[16*fast_next_part +: WIDTH] = data_r;
@@ -999,13 +3484,13 @@ module edrv32_cpu2_frontend #(
             assign saved_fast_next_w[32*slot +: 32] = fast_next_r;
             reg [1-1:0] word0_hit_r;
             always @(posedge clk_i) begin
-                if (request_w && request_slot_w == SLOT)
+                if (request_capture_regions_w[REQUEST_CAPTURE_LEAVES+7])
                     word0_hit_r <= fast0_hit_w;
             end
             assign saved_0_hit_w[1*slot +: 1] = word0_hit_r;
             reg [1-1:0] word0_taken_r;
             always @(posedge clk_i) begin
-                if (request_w && request_slot_w == SLOT)
+                if (request_capture_regions_w[REQUEST_CAPTURE_LEAVES+8])
                     word0_taken_r <= fast0_taken_w;
             end
             assign saved_0_taken_w[1*slot +: 1] = word0_taken_r;
@@ -1019,7 +3504,7 @@ module edrv32_cpu2_frontend #(
                     32-16*word0_target_part : 16;
                 reg [WIDTH-1:0] data_r;
                 always @(posedge clk_i) begin
-                    if (request_w && request_slot_w == SLOT)
+                    if (request_capture_regions_w[REQUEST_CAPTURE_LEAVES+9+word0_target_part])
                         data_r <= word0_target_capture_w[16*word0_target_part +: WIDTH];
                 end
                 assign word0_target_r[16*word0_target_part +: WIDTH] = data_r;
@@ -1027,13 +3512,13 @@ module edrv32_cpu2_frontend #(
             assign saved_0_target_w[32*slot +: 32] = word0_target_r;
             reg [3-1:0] word0_type_r;
             always @(posedge clk_i) begin
-                if (request_w && request_slot_w == SLOT)
+                if (request_capture_regions_w[REQUEST_CAPTURE_LEAVES+11])
                     word0_type_r <= fast0_type_w;
             end
             assign saved_0_type_w[3*slot +: 3] = word0_type_r;
             reg [12-1:0] word0_fast_index_r;
             always @(posedge clk_i) begin
-                if (request_w && request_slot_w == SLOT)
+                if (request_capture_regions_w[REQUEST_CAPTURE_LEAVES+12])
                     word0_fast_index_r <= fast0_fast_index_w;
             end
             assign saved_0_fast_index_w[12*slot +: 12] = word0_fast_index_r;
@@ -1047,7 +3532,7 @@ module edrv32_cpu2_frontend #(
                     RAS_PTR_BITS-16*word0_ras_ptr_part : 16;
                 reg [WIDTH-1:0] data_r;
                 always @(posedge clk_i) begin
-                    if (request_w && request_slot_w == SLOT)
+                    if (request_capture_regions_w[REQUEST_CAPTURE_LEAVES+13+word0_ras_ptr_part])
                         data_r <= word0_ras_ptr_capture_w[16*word0_ras_ptr_part +: WIDTH];
                 end
                 assign word0_ras_ptr_r[16*word0_ras_ptr_part +: WIDTH] = data_r;
@@ -1063,7 +3548,7 @@ module edrv32_cpu2_frontend #(
                     RAS_COUNT_BITS-16*word0_ras_count_part : 16;
                 reg [WIDTH-1:0] data_r;
                 always @(posedge clk_i) begin
-                    if (request_w && request_slot_w == SLOT)
+                    if (request_capture_regions_w[REQUEST_CAPTURE_LEAVES+14+word0_ras_count_part])
                         data_r <= word0_ras_count_capture_w[16*word0_ras_count_part +: WIDTH];
                 end
                 assign word0_ras_count_r[16*word0_ras_count_part +: WIDTH] = data_r;
@@ -1071,19 +3556,19 @@ module edrv32_cpu2_frontend #(
             assign saved_0_ras_count_w[RAS_COUNT_BITS*slot +: RAS_COUNT_BITS] = word0_ras_count_r;
             reg [1-1:0] word0_tage_prediction_r;
             always @(posedge clk_i) begin
-                if (predict_slot_valid_r && predict_slot_r == SLOT)
+                if (prediction_capture_regions_w[PREDICTION_CAPTURE_LEAVES+0])
                     word0_tage_prediction_r <= tage_prediction_w[1*0 +: 1];
             end
             assign saved_0_tage_prediction_w[1*slot +: 1] = word0_tage_prediction_r;
             reg [1-1:0] word0_tage_alternate_r;
             always @(posedge clk_i) begin
-                if (predict_slot_valid_r && predict_slot_r == SLOT)
+                if (prediction_capture_regions_w[PREDICTION_CAPTURE_LEAVES+1])
                     word0_tage_alternate_r <= tage_alternate_w[1*0 +: 1];
             end
             assign saved_0_tage_alternate_w[1*slot +: 1] = word0_tage_alternate_r;
             reg [3-1:0] word0_tage_provider_r;
             always @(posedge clk_i) begin
-                if (predict_slot_valid_r && predict_slot_r == SLOT)
+                if (prediction_capture_regions_w[PREDICTION_CAPTURE_LEAVES+2])
                     word0_tage_provider_r <= tage_provider_w[3*0 +: 3];
             end
             assign saved_0_tage_provider_w[3*slot +: 3] = word0_tage_provider_r;
@@ -1098,7 +3583,8 @@ module edrv32_cpu2_frontend #(
                     36-16*word0_tage_indices_part : 16;
                 reg [WIDTH-1:0] data_r;
                 always @(posedge clk_i) begin
-                    if (predict_slot_valid_r && predict_slot_r == SLOT)
+                    if (prediction_capture_regions_w[PREDICTION_CAPTURE_LEAVES+3+
+                        word0_tage_indices_part])
                         data_r <= word0_tage_indices_capture_w[16*word0_tage_indices_part +: WIDTH];
                 end
                 assign word0_tage_indices_r[16*word0_tage_indices_part +: WIDTH] = data_r;
@@ -1114,7 +3600,8 @@ module edrv32_cpu2_frontend #(
                     40-16*word0_tage_tags_part : 16;
                 reg [WIDTH-1:0] data_r;
                 always @(posedge clk_i) begin
-                    if (predict_slot_valid_r && predict_slot_r == SLOT)
+                    if (prediction_capture_regions_w[PREDICTION_CAPTURE_LEAVES+6+
+                        word0_tage_tags_part])
                         data_r <= word0_tage_tags_capture_w[16*word0_tage_tags_part +: WIDTH];
                 end
                 assign word0_tage_tags_r[16*word0_tage_tags_part +: WIDTH] = data_r;
@@ -1122,19 +3609,19 @@ module edrv32_cpu2_frontend #(
             assign saved_0_tage_tags_w[40*slot +: 40] = word0_tage_tags_r;
             reg [12-1:0] word0_tage_base_r;
             always @(posedge clk_i) begin
-                if (predict_slot_valid_r && predict_slot_r == SLOT)
+                if (prediction_capture_regions_w[PREDICTION_CAPTURE_LEAVES+9])
                     word0_tage_base_r <= tage_base_w[12*0 +: 12];
             end
             assign saved_0_tage_base_w[12*slot +: 12] = word0_tage_base_r;
             reg [1-1:0] word1_hit_r;
             always @(posedge clk_i) begin
-                if (request_w && request_slot_w == SLOT)
+                if (request_capture_regions_w[REQUEST_CAPTURE_LEAVES+15])
                     word1_hit_r <= fast1_hit_w;
             end
             assign saved_1_hit_w[1*slot +: 1] = word1_hit_r;
             reg [1-1:0] word1_taken_r;
             always @(posedge clk_i) begin
-                if (request_w && request_slot_w == SLOT)
+                if (request_capture_regions_w[REQUEST_CAPTURE_LEAVES+16])
                     word1_taken_r <= fast1_taken_w;
             end
             assign saved_1_taken_w[1*slot +: 1] = word1_taken_r;
@@ -1148,7 +3635,7 @@ module edrv32_cpu2_frontend #(
                     32-16*word1_target_part : 16;
                 reg [WIDTH-1:0] data_r;
                 always @(posedge clk_i) begin
-                    if (request_w && request_slot_w == SLOT)
+                    if (request_capture_regions_w[REQUEST_CAPTURE_LEAVES+17+word1_target_part])
                         data_r <= word1_target_capture_w[16*word1_target_part +: WIDTH];
                 end
                 assign word1_target_r[16*word1_target_part +: WIDTH] = data_r;
@@ -1156,31 +3643,31 @@ module edrv32_cpu2_frontend #(
             assign saved_1_target_w[32*slot +: 32] = word1_target_r;
             reg [3-1:0] word1_type_r;
             always @(posedge clk_i) begin
-                if (request_w && request_slot_w == SLOT)
+                if (request_capture_regions_w[REQUEST_CAPTURE_LEAVES+19])
                     word1_type_r <= fast1_type_w;
             end
             assign saved_1_type_w[3*slot +: 3] = word1_type_r;
             reg [12-1:0] word1_fast_index_r;
             always @(posedge clk_i) begin
-                if (request_w && request_slot_w == SLOT)
+                if (request_capture_regions_w[REQUEST_CAPTURE_LEAVES+20])
                     word1_fast_index_r <= fast1_fast_index_w;
             end
             assign saved_1_fast_index_w[12*slot +: 12] = word1_fast_index_r;
             reg [1-1:0] word1_tage_prediction_r;
             always @(posedge clk_i) begin
-                if (predict_slot_valid_r && predict_slot_r == SLOT)
+                if (prediction_capture_regions_w[PREDICTION_CAPTURE_LEAVES+10])
                     word1_tage_prediction_r <= tage_prediction_w[1*1 +: 1];
             end
             assign saved_1_tage_prediction_w[1*slot +: 1] = word1_tage_prediction_r;
             reg [1-1:0] word1_tage_alternate_r;
             always @(posedge clk_i) begin
-                if (predict_slot_valid_r && predict_slot_r == SLOT)
+                if (prediction_capture_regions_w[PREDICTION_CAPTURE_LEAVES+11])
                     word1_tage_alternate_r <= tage_alternate_w[1*1 +: 1];
             end
             assign saved_1_tage_alternate_w[1*slot +: 1] = word1_tage_alternate_r;
             reg [3-1:0] word1_tage_provider_r;
             always @(posedge clk_i) begin
-                if (predict_slot_valid_r && predict_slot_r == SLOT)
+                if (prediction_capture_regions_w[PREDICTION_CAPTURE_LEAVES+12])
                     word1_tage_provider_r <= tage_provider_w[3*1 +: 3];
             end
             assign saved_1_tage_provider_w[3*slot +: 3] = word1_tage_provider_r;
@@ -1195,7 +3682,8 @@ module edrv32_cpu2_frontend #(
                     36-16*word1_tage_indices_part : 16;
                 reg [WIDTH-1:0] data_r;
                 always @(posedge clk_i) begin
-                    if (predict_slot_valid_r && predict_slot_r == SLOT)
+                    if (prediction_capture_regions_w[PREDICTION_CAPTURE_LEAVES+13+
+                        word1_tage_indices_part])
                         data_r <= word1_tage_indices_capture_w[16*word1_tage_indices_part +: WIDTH];
                 end
                 assign word1_tage_indices_r[16*word1_tage_indices_part +: WIDTH] = data_r;
@@ -1211,7 +3699,8 @@ module edrv32_cpu2_frontend #(
                     40-16*word1_tage_tags_part : 16;
                 reg [WIDTH-1:0] data_r;
                 always @(posedge clk_i) begin
-                    if (predict_slot_valid_r && predict_slot_r == SLOT)
+                    if (prediction_capture_regions_w[PREDICTION_CAPTURE_LEAVES+16+
+                        word1_tage_tags_part])
                         data_r <= word1_tage_tags_capture_w[16*word1_tage_tags_part +: WIDTH];
                 end
                 assign word1_tage_tags_r[16*word1_tage_tags_part +: WIDTH] = data_r;
@@ -1219,7 +3708,7 @@ module edrv32_cpu2_frontend #(
             assign saved_1_tage_tags_w[40*slot +: 40] = word1_tage_tags_r;
             reg [12-1:0] word1_tage_base_r;
             always @(posedge clk_i) begin
-                if (predict_slot_valid_r && predict_slot_r == SLOT)
+                if (prediction_capture_regions_w[PREDICTION_CAPTURE_LEAVES+19])
                     word1_tage_base_r <= tage_base_w[12*1 +: 12];
             end
             assign saved_1_tage_base_w[12*slot +: 12] = word1_tage_base_r;
@@ -1521,18 +4010,12 @@ module edrv32_cpu2_frontend #(
     assign context0_predict_fast_index_w = context_0_fast_index_w;
     assign context0_ras_ptr_w = context_0_ras_ptr_w;
     assign context0_ras_count_w = context_0_ras_count_w;
-    assign current0_prediction_w = predict_slot_valid_r && predict_slot_r == head_r ?
-        tage_prediction_w[1*0 +: 1] : context_0_tage_prediction_w;
-    assign current0_alternate_w = predict_slot_valid_r && predict_slot_r == head_r ?
-        tage_alternate_w[1*0 +: 1] : context_0_tage_alternate_w;
-    assign current0_provider_w = predict_slot_valid_r && predict_slot_r == head_r ?
-        tage_provider_w[3*0 +: 3] : context_0_tage_provider_w;
-    assign current0_indices_w = predict_slot_valid_r && predict_slot_r == head_r ?
-        tage_indices_w[36*0 +: 36] : context_0_tage_indices_w;
-    assign current0_tags_w = predict_slot_valid_r && predict_slot_r == head_r ?
-        tage_tags_w[40*0 +: 40] : context_0_tage_tags_w;
-    assign current0_base_w = predict_slot_valid_r && predict_slot_r == head_r ?
-        tage_base_w[12*0 +: 12] : context_0_tage_base_w;
+
+
+
+
+
+
     assign context1_pc_w = context_base_pc_w + 32'd4;
     generate
         wire [7:0] pred_taken1_q_w;
@@ -1645,22 +4128,38 @@ module edrv32_cpu2_frontend #(
     assign context1_predict_tag3_w = current1_tags_w[30 +: 10];
     assign context1_predict_base_index_w = current1_base_w;
     assign context1_predict_fast_index_w = context_1_fast_index_w;
-    assign current1_prediction_w = predict_slot_valid_r && predict_slot_r == head_r ?
-        tage_prediction_w[1*1 +: 1] : context_1_tage_prediction_w;
-    assign current1_alternate_w = predict_slot_valid_r && predict_slot_r == head_r ?
-        tage_alternate_w[1*1 +: 1] : context_1_tage_alternate_w;
-    assign current1_provider_w = predict_slot_valid_r && predict_slot_r == head_r ?
-        tage_provider_w[3*1 +: 3] : context_1_tage_provider_w;
-    assign current1_indices_w = predict_slot_valid_r && predict_slot_r == head_r ?
-        tage_indices_w[36*1 +: 36] : context_1_tage_indices_w;
-    assign current1_tags_w = predict_slot_valid_r && predict_slot_r == head_r ?
-        tage_tags_w[40*1 +: 40] : context_1_tage_tags_w;
-    assign current1_base_w = predict_slot_valid_r && predict_slot_r == head_r ?
-        tage_base_w[12*1 +: 12] : context_1_tage_base_w;
+
+
+
+
+
+
     // Reuse the F1 RAS read at F2; no late pointer-to-eight-word mux is added.
-    assign context_ras_top_w = head_r ? saved_ras_top_w[63:32] : saved_ras_top_w[31:0];
-    assign oldest_taken_w = !context_skip_w && context0_predict_taken_w;
-    assign youngest_taken_w = !oldest_taken_w && context1_predict_taken_w;
+
+    wire [7:0] oldest_taken_q_w;
+    wire unused_oldest_taken_w = ^(oldest_taken_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_oldest_taken (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, 1'b0}),
+        .data1_i({{7{1'b0}}, !context_skip_w}),
+        .select_i(context0_predict_taken_w),
+        .data_o(oldest_taken_q_w)
+    );
+    assign oldest_taken_w = oldest_taken_q_w[0:0];
+
+    wire [7:0] youngest_taken_q_w;
+    wire unused_youngest_taken_w = ^(youngest_taken_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_youngest_taken (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, context1_predict_taken_w}),
+        .data1_i({{7{1'b0}}, 1'b0}),
+        .select_i(oldest_taken_w),
+        .data_o(youngest_taken_q_w)
+    );
+    assign youngest_taken_w = youngest_taken_q_w[0:0];
+
     wire context_single_w;
     wire [1:0] context_single_regions_w;
     assign context_single_w = context_single_regions_w[0];
@@ -1678,15 +4177,285 @@ module edrv32_cpu2_frontend #(
         assign context_single_regions_w = context_single_regions_q_w[1:0];
     endgenerate
     assign context_count_w = { !context_single_w, context_single_w };
-    assign final_next_pc_w = oldest_taken_w ? context0_predict_target_w :
-        youngest_taken_w ? context1_predict_target_w : context_base_pc_w + 32'd8;
-    assign final_taken_w = oldest_taken_w || youngest_taken_w;
-    assign final_type_w = oldest_taken_w ?
-        (direct_jal_w[0] ? decoded_type_w[0 +: 3] : context_0_type_w) :
-        (direct_jal_w[1] ? decoded_type_w[3 +: 3] : context_1_type_w);
-    assign final_pc_w = oldest_taken_w ? context0_pc_w : context1_pc_w;
-    assign final_pop_w = final_taken_w && (final_type_w == 3'd4 || final_type_w == 3'd5);
-    assign final_push_w = final_taken_w && (final_type_w == 3'd3 || final_type_w == 3'd5);
+    wire [31:0] f2_sequential_pc_w = context_base_pc_w + 32'd8;
+    wire [31:0] f2_young_pc_w;
+    generate
+        wire [31:0] f2_young_pc_a_w = f2_sequential_pc_w;
+        wire [31:0] f2_young_pc_b_w = context1_predict_target_w;
+        wire [3:0] f2_young_pc_select_w;
+        assign f2_young_pc_select_w[1] = youngest_taken_w;
+        wire [7:0] f2_young_pc_copy1_q_w;
+        wire unused_f2_young_pc_copy1_w = ^(f2_young_pc_copy1_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f2_young_pc_copy1 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{f2_young_pc_select_w[1]}}}),
+            .data1_i({{6{1'b0}}, {2{f2_young_pc_select_w[1]}}}),
+            .select_i(1'b0),
+            .data_o(f2_young_pc_copy1_q_w)
+        );
+        assign f2_young_pc_select_w[2 +: 2] = f2_young_pc_copy1_q_w[1:0];
+        wire [7:0] f2_young_pc0_q_w;
+        wire unused_f2_young_pc0_w = ^(f2_young_pc0_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f2_young_pc0 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, f2_young_pc_a_w[7:0]}),
+            .data1_i({{0{1'b0}}, f2_young_pc_b_w[7:0]}),
+            .select_i(f2_young_pc_select_w[2]),
+            .data_o(f2_young_pc0_q_w)
+        );
+        assign f2_young_pc_w[7:0] = f2_young_pc0_q_w[7:0];
+        wire [7:0] f2_young_pc8_q_w;
+        wire unused_f2_young_pc8_w = ^(f2_young_pc8_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f2_young_pc8 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, f2_young_pc_a_w[15:8]}),
+            .data1_i({{0{1'b0}}, f2_young_pc_b_w[15:8]}),
+            .select_i(f2_young_pc_select_w[2]),
+            .data_o(f2_young_pc8_q_w)
+        );
+        assign f2_young_pc_w[15:8] = f2_young_pc8_q_w[7:0];
+        wire [7:0] f2_young_pc16_q_w;
+        wire unused_f2_young_pc16_w = ^(f2_young_pc16_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f2_young_pc16 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, f2_young_pc_a_w[23:16]}),
+            .data1_i({{0{1'b0}}, f2_young_pc_b_w[23:16]}),
+            .select_i(f2_young_pc_select_w[3]),
+            .data_o(f2_young_pc16_q_w)
+        );
+        assign f2_young_pc_w[23:16] = f2_young_pc16_q_w[7:0];
+        wire [7:0] f2_young_pc24_q_w;
+        wire unused_f2_young_pc24_w = ^(f2_young_pc24_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f2_young_pc24 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, f2_young_pc_a_w[31:24]}),
+            .data1_i({{0{1'b0}}, f2_young_pc_b_w[31:24]}),
+            .select_i(f2_young_pc_select_w[3]),
+            .data_o(f2_young_pc24_q_w)
+        );
+        assign f2_young_pc_w[31:24] = f2_young_pc24_q_w[7:0];
+        wire unused_f2_young_pc_select_w = ^f2_young_pc_select_w;
+        assign f2_young_pc_select_w[0] = 1'b0;
+        wire [31:0] f2_old_pc_a_w = f2_young_pc_w;
+        wire [31:0] f2_old_pc_b_w = context0_predict_target_w;
+        wire [3:0] f2_old_pc_select_w;
+        assign f2_old_pc_select_w[1] = oldest_taken_w;
+        wire [7:0] f2_old_pc_copy1_q_w;
+        wire unused_f2_old_pc_copy1_w = ^(f2_old_pc_copy1_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f2_old_pc_copy1 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{f2_old_pc_select_w[1]}}}),
+            .data1_i({{6{1'b0}}, {2{f2_old_pc_select_w[1]}}}),
+            .select_i(1'b0),
+            .data_o(f2_old_pc_copy1_q_w)
+        );
+        assign f2_old_pc_select_w[2 +: 2] = f2_old_pc_copy1_q_w[1:0];
+        wire [7:0] f2_old_pc0_q_w;
+        wire unused_f2_old_pc0_w = ^(f2_old_pc0_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f2_old_pc0 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, f2_old_pc_a_w[7:0]}),
+            .data1_i({{0{1'b0}}, f2_old_pc_b_w[7:0]}),
+            .select_i(f2_old_pc_select_w[2]),
+            .data_o(f2_old_pc0_q_w)
+        );
+        assign final_next_pc_w[7:0] = f2_old_pc0_q_w[7:0];
+        wire [7:0] f2_old_pc8_q_w;
+        wire unused_f2_old_pc8_w = ^(f2_old_pc8_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f2_old_pc8 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, f2_old_pc_a_w[15:8]}),
+            .data1_i({{0{1'b0}}, f2_old_pc_b_w[15:8]}),
+            .select_i(f2_old_pc_select_w[2]),
+            .data_o(f2_old_pc8_q_w)
+        );
+        assign final_next_pc_w[15:8] = f2_old_pc8_q_w[7:0];
+        wire [7:0] f2_old_pc16_q_w;
+        wire unused_f2_old_pc16_w = ^(f2_old_pc16_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f2_old_pc16 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, f2_old_pc_a_w[23:16]}),
+            .data1_i({{0{1'b0}}, f2_old_pc_b_w[23:16]}),
+            .select_i(f2_old_pc_select_w[3]),
+            .data_o(f2_old_pc16_q_w)
+        );
+        assign final_next_pc_w[23:16] = f2_old_pc16_q_w[7:0];
+        wire [7:0] f2_old_pc24_q_w;
+        wire unused_f2_old_pc24_w = ^(f2_old_pc24_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f2_old_pc24 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, f2_old_pc_a_w[31:24]}),
+            .data1_i({{0{1'b0}}, f2_old_pc_b_w[31:24]}),
+            .select_i(f2_old_pc_select_w[3]),
+            .data_o(f2_old_pc24_q_w)
+        );
+        assign final_next_pc_w[31:24] = f2_old_pc24_q_w[7:0];
+        wire unused_f2_old_pc_select_w = ^f2_old_pc_select_w;
+        assign f2_old_pc_select_w[0] = 1'b0;
+    endgenerate
+
+    wire [2:0] f2_taken_any_w = {1'b0,oldest_taken_w,youngest_taken_w} + 3'd3;
+    wire unused_f2_taken_w = ^f2_taken_any_w[1:0];
+    assign final_taken_w = f2_taken_any_w[2];
+
+    wire [2:0] f2_old_type_w;
+    wire [2:0] f2_young_type_w;
+    wire [7:0] f2_old_type_q_w;
+    wire unused_f2_old_type_w = ^(f2_old_type_q_w >> 3);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f2_old_type (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{5{1'b0}}, context_0_type_w}),
+        .data1_i({{5{1'b0}}, decoded_type_w[0 +: 3]}),
+        .select_i(direct_jal_w[0]),
+        .data_o(f2_old_type_q_w)
+    );
+    assign f2_old_type_w = f2_old_type_q_w[2:0];
+    wire [7:0] f2_young_type_q_w;
+    wire unused_f2_young_type_w = ^(f2_young_type_q_w >> 3);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f2_young_type (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{5{1'b0}}, context_1_type_w}),
+        .data1_i({{5{1'b0}}, decoded_type_w[3 +: 3]}),
+        .select_i(direct_jal_w[1]),
+        .data_o(f2_young_type_q_w)
+    );
+    assign f2_young_type_w = f2_young_type_q_w[2:0];
+    wire [7:0] f2_type_q_w;
+    wire unused_f2_type_w = ^(f2_type_q_w >> 3);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f2_type (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{5{1'b0}}, f2_young_type_w}),
+        .data1_i({{5{1'b0}}, f2_old_type_w}),
+        .select_i(oldest_taken_w),
+        .data_o(f2_type_q_w)
+    );
+    assign final_type_w = f2_type_q_w[2:0];
+
+    generate
+        wire [31:0] f2_link_pc_a_w = context1_pc_w;
+        wire [31:0] f2_link_pc_b_w = context0_pc_w;
+        wire [3:0] f2_link_pc_select_w;
+        assign f2_link_pc_select_w[1] = oldest_taken_w;
+        wire [7:0] f2_link_pc_copy1_q_w;
+        wire unused_f2_link_pc_copy1_w = ^(f2_link_pc_copy1_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f2_link_pc_copy1 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{f2_link_pc_select_w[1]}}}),
+            .data1_i({{6{1'b0}}, {2{f2_link_pc_select_w[1]}}}),
+            .select_i(1'b0),
+            .data_o(f2_link_pc_copy1_q_w)
+        );
+        assign f2_link_pc_select_w[2 +: 2] = f2_link_pc_copy1_q_w[1:0];
+        wire [7:0] f2_link_pc0_q_w;
+        wire unused_f2_link_pc0_w = ^(f2_link_pc0_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f2_link_pc0 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, f2_link_pc_a_w[7:0]}),
+            .data1_i({{0{1'b0}}, f2_link_pc_b_w[7:0]}),
+            .select_i(f2_link_pc_select_w[2]),
+            .data_o(f2_link_pc0_q_w)
+        );
+        assign final_pc_w[7:0] = f2_link_pc0_q_w[7:0];
+        wire [7:0] f2_link_pc8_q_w;
+        wire unused_f2_link_pc8_w = ^(f2_link_pc8_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f2_link_pc8 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, f2_link_pc_a_w[15:8]}),
+            .data1_i({{0{1'b0}}, f2_link_pc_b_w[15:8]}),
+            .select_i(f2_link_pc_select_w[2]),
+            .data_o(f2_link_pc8_q_w)
+        );
+        assign final_pc_w[15:8] = f2_link_pc8_q_w[7:0];
+        wire [7:0] f2_link_pc16_q_w;
+        wire unused_f2_link_pc16_w = ^(f2_link_pc16_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f2_link_pc16 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, f2_link_pc_a_w[23:16]}),
+            .data1_i({{0{1'b0}}, f2_link_pc_b_w[23:16]}),
+            .select_i(f2_link_pc_select_w[3]),
+            .data_o(f2_link_pc16_q_w)
+        );
+        assign final_pc_w[23:16] = f2_link_pc16_q_w[7:0];
+        wire [7:0] f2_link_pc24_q_w;
+        wire unused_f2_link_pc24_w = ^(f2_link_pc24_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f2_link_pc24 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, f2_link_pc_a_w[31:24]}),
+            .data1_i({{0{1'b0}}, f2_link_pc_b_w[31:24]}),
+            .select_i(f2_link_pc_select_w[3]),
+            .data_o(f2_link_pc24_q_w)
+        );
+        assign final_pc_w[31:24] = f2_link_pc24_q_w[7:0];
+        wire unused_f2_link_pc_select_w = ^f2_link_pc_select_w;
+        assign f2_link_pc_select_w[0] = 1'b0;
+    endgenerate
+
+    wire f2_pop_type_w;
+    wire [2:0] f2_pop_type_flags_w = {1'b0,!(final_type_w[2]),!(!final_type_w[1])} + {1'b0,
+        {2{1'b1}}};
+    wire unused_f2_pop_type_w = ^f2_pop_type_flags_w[1:0];
+    assign f2_pop_type_w = !f2_pop_type_flags_w[2];
+
+    wire [7:0] f2_pop_q_w;
+    wire unused_f2_pop_w = ^(f2_pop_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f2_pop (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, 1'b0}),
+        .data1_i({{7{1'b0}}, f2_pop_type_w}),
+        .select_i(final_taken_w),
+        .data_o(f2_pop_q_w)
+    );
+    assign final_pop_w = f2_pop_q_w[0:0];
+
+    wire f2_push_type_w;
+    wire f2_push_class_w;
+    wire [7:0] f2_push_class_q_w;
+    wire unused_f2_push_class_w = ^(f2_push_class_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f2_push_class (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, final_type_w[1]}),
+        .data1_i({{7{1'b0}}, !final_type_w[1]}),
+        .select_i(final_type_w[2]),
+        .data_o(f2_push_class_q_w)
+    );
+    assign f2_push_class_w = f2_push_class_q_w[0:0];
+    wire [2:0] f2_push_type_flags_w = {1'b0,!(final_type_w[0]),!(f2_push_class_w)} + {1'b0,
+        {2{1'b1}}};
+    wire unused_f2_push_type_w = ^f2_push_type_flags_w[1:0];
+    assign f2_push_type_w = !f2_push_type_flags_w[2];
+
+    wire [7:0] f2_push_q_w;
+    wire unused_f2_push_w = ^(f2_push_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_f2_push (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, 1'b0}),
+        .data1_i({{7{1'b0}}, f2_push_type_w}),
+        .select_i(final_taken_w),
+        .data_o(f2_push_q_w)
+    );
+    assign final_push_w = f2_push_q_w[0:0];
+
     assign final_link_w = final_pc_w + 32'd4;
     edrv32_cpu2_fetch #(
         .ISSUE_WIDTH(ISSUE_WIDTH)
@@ -1804,7 +4573,7 @@ module edrv32_cpu2_frontend #(
     ) u_snapshot (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
-        .write_valid_i(response_w),
+        .write_valid_i(response_roles_w[RESPONSE_LEAVES+19]),
         .retire_group_count_i(snapshot_retire_group_count_i),
         .cancel_valid_i(snapshot_cancel_valid_i),
         .cancel_all_i(snapshot_cancel_all_i),
@@ -1917,7 +4686,7 @@ module edrv32_cpu2_frontend #(
         .ib_remove_count_i(ib_remove_count_i),
         .ib_credit_o(credit_w),
         .frontend_flush_i(flush_w),
-        .reserve_valid_i(request_w),
+        .reserve_valid_i(request_roles_w[REQUEST_LEAVES+10]),
         .reserve_cancel_count_i(correction_r ? contexts_r : 2'd0),
         .wb0_valid_i(wb0_valid_i),
         .wb0_rd_i(wb0_rd_i),
