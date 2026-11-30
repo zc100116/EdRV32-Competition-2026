@@ -1,3 +1,15 @@
+# 卡 123 第 2 轮：修正乘法到提前访存地址路径后复测（2026-11-30）
+
+第 1 轮结果（665adc103）：WNS -0.283 ns，157.6 MHz，LUT 7905。违例的 12 条路径里 11 条从 MUL 的 APM 经 WB 末级加法、D 级旁路、提前地址加法到 D$ RAM；另一条从 D$ 状态到除法器操作数使能。被测 RTL 改为 `65473c199`（早地址操作数不再取 WB 级乘法结果；除法器在 E 级等待期间采样操作数）。
+
+本轮与第 1 轮相同，只有以下几点不同：
+1. **代码**：用 `git log -1 --format=%H origin/zc100116/gpu-dev -- tasks/win/20261130-123-cpu2-w1-rewrite-probe/task.md` 找到本轮提交，执行 `git worktree add -B win/20261130-123-cpu2-w1-rewrite-probe-r2 G:/orca/p123b/EdRV32-Competition-2026 <本轮提交>`，记录 HEAD。第 1 轮的 `G:/orca/p123` 不动（其 worktree 删除失败，照旧保留）。
+2. **工程目录**：`G:\orca\p123b\EdRV32-FPGA\cpu2_core1`。IP：把第 1 轮工程 `G:\orca\p123\EdRV32-FPGA\cpu2_core1\ipcore` 下 10 种 IP 的 `.idf` 和初始化文件（含已改为 9 位地址的 TAGE）复制过来，由流程脚本重新生成并照常核对。
+3. **result.md**：增加"与第 1 轮对比"一节（WNS/TNS、频率、LUT、FF、DRM、APM、CLMA/CLMS、控制集并列）；最差 10 条 setup 照列。提交信息 `win: 123 r2 results`，只推送 `win/20261130-123-cpu2-w1-rewrite-probe-r2`。收尾 `git worktree remove G:/orca/p123b/EdRV32-Competition-2026`，失败就照录。
+4. 第 7 节资源估算不变（本轮改动只涉及几个多路选择器和使能）。
+
+---
+
 # 卡 123：CPU v2 W1 重写版整核时序探针（165 MHz，Windows worker 命令行后台运行）
 
 ## 1. 目标
