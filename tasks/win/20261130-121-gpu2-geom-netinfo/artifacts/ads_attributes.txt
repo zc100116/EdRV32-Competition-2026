@@ -1,0 +1,175 @@
+SOURCE G:/Program/pango/PDS_2022.2-SP6.1/doc/ADS_Synthesis_User_Guide.pdf
+PDF page 84
+                                                                       第 5 章 Attribute Reference
+
+
+5.11 syn_keep
+
+    用于指定需要保留的 net，对带有 syn_keep 属性的 net，通过插入特定的
+keepbuf 的方法，综合工具保证 net 不会被优化掉，并保持原名称出现在综合结
+果文件中。
+
+   syn_keep Values
+
+                                 Global     Object
+
+                                 No         Verilog net, port
+
+
+
+
+      属性值              作用
+
+      1                保持该 net 不被优化
+
+      0                允许该 net 被优化
+
+   Syntax Specification
+
+      Verilog           object /* synthesis syn_keep= 1 */
+
+   Verilog Example
+
+          module test(out1, out2, out3, clk, a,b,c);
+
+                output out1, out2, out3;
+
+                input clk;
+
+                input a,b,c;
+
+                wire w1 /* synthesis syn_keep=1 */;
+
+                wire w2 /* synthesis syn_keep=1 */;
+
+                wire w3 ;
+
+                reg out1, out2, out3;
+
+                assign w1=a&b;
+
+                assign w2=a&c;
+
+                assign w3=w1&w2;
+
+
+
+                always @(posedge clk)
+
+
+
+                                                 83 / 129       ADS Synthesis User Guide
+
+PDF page 92
+                                                                             第 5 章 Attribute Reference
+
+
+5.15 syn_preserve
+
+       该属性用于控制是否保留在综合过程中被优化的 sequential (registers).
+
+    syn_preserve Values
+
+                       Global          Object
+                       No              module, port, register
+
+
+
+       属性值             作用
+       0               不保留在综合过程中被优化的 registers
+       1               保留在综合过程中被优化的 registers
+
+    Syntax Specification
+
+       verilog         object /* synthesis syn_preserve = value */;
+
+    Verilog Example
+
+       module syn_preserve_1_reg (out1,out2, data, rst, clk);
+
+            output [7:0] out1,out2;
+
+            input [7:0] data;
+
+            input rst,clk;
+
+
+
+            reg [7:0] out1;
+
+            reg [7:0] out2 /* synthesis syn_preserve=1 */;
+
+
+
+            // create the 8-bit register
+
+            always @(posedge clk or negedge rst )
+
+            begin
+
+                 if (!rst ) begin
+
+                       out1 <= 8'b0;
+
+                       out2 <= 8'b0;
+
+                 end
+
+                 else begin
+
+
+
+                                              91 / 129                ADS Synthesis User Guide
+
+PDF page 104
+                                                                                第 5 章 Attribute Reference
+
+
+
+
+                              图 5-34 应用 syn_romstyle 属性
+
+
+5.19 syn_srlstyle
+
+
+    该属性用于指定 inferred shift register 的实现方式。
+
+    syn_srlstyle Values
+
+                       Global             Object
+                       Yes                module, instance, register
+
+
+
+
+       属性值              作用
+       block_ram        指定 infered shift register 可以 map 到 DRM 资源
+
+       lut_ram          指定 infered shift register 可以 map 到 Distributed RAM 资源
+
+       registers        指定 infered shift register 可以 map 到 Registers
+
+    注：属性值 select_ram 与 lut_ram 等效
+
+    Syntax Specification
+
+                             define_global_attribute { syn_srlstyle } {value}
+            fdc file
+                             define_attribute {object} { syn_srlstyle } { value }
+
+            verilog          object /* synthesis syn_srlstyle ="value" */;
+
+    Verilog Example
+
+    module test(
+
+
+
+                                             103 / 129                  ADS Synthesis User Guide
+
+检索词 syn_preserve syn_keep syn_srlstyle SRL shift equivalent merge
+SOURCE G:/Program/pango/PDS_2022.2-SP6.1/syn/doc/fpga_command_reference.pdf
+检索词 syn_preserve syn_keep syn_srlstyle SRL shift equivalent merge
+命令参考未找到 ADS 的 SRL 抽取关闭/等价寄存器合并专用开关；不可把其他综合器选项当作 ADS 支持。syn_srlstyle=registers 指定寄存器实现，不等同于手册明言禁用推断。syn_preserve 保留优化寄存器，但手册未明确逐项声明禁止等价寄存器合并。
+另查综合命令帮助 G:\Program\pango\PDS_2022.2-SP6.1\syn\lib\syntclhelp.xml；匹配如下（最多60行）

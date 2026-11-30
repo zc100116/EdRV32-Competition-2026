@@ -1,0 +1,1617 @@
+Source: G:\orca\p118\EdRV32-FPGA\gpu2_geom\synthesize\edrv32_fpga_probe_gpu2_geom_top_syn.vm
+仅综合网表本层直接引脚计数；非映射 fanout。层次模块端口作为负载端点，未展开跨层端口。
+
+NET N0_0 (mapped fanout 988, mapped driver N0_0)
+DRIVER /N0_0_vname : GTP_INV/Z
+PARAMS 
+INPUTS I=nt_rst_n_i
+综合本层负载数 526
+LOAD command_valid_r_vname/C : GTP_DFF_C
+LOAD g_stimulus[0].word_r[0]/P : GTP_DFF_P
+LOAD g_stimulus[0].word_r[1]/C : GTP_DFF_C
+LOAD g_stimulus[0].word_r[2]/P : GTP_DFF_P
+LOAD g_stimulus[0].word_r[3]/P : GTP_DFF_P
+LOAD g_stimulus[0].word_r[4]/C : GTP_DFF_C
+LOAD g_stimulus[0].word_r[5]/C : GTP_DFF_C
+LOAD g_stimulus[0].word_r[6]/P : GTP_DFF_P
+LOAD g_stimulus[0].word_r[7]/P : GTP_DFF_P
+LOAD g_stimulus[0].word_r[8]/P : GTP_DFF_P
+LOAD g_stimulus[0].word_r[9]/P : GTP_DFF_P
+LOAD g_stimulus[0].word_r[10]/C : GTP_DFF_C
+LOAD g_stimulus[0].word_r[11]/P : GTP_DFF_P
+LOAD g_stimulus[0].word_r[12]/C : GTP_DFF_C
+LOAD g_stimulus[0].word_r[13]/P : GTP_DFF_P
+LOAD g_stimulus[0].word_r[14]/C : GTP_DFF_C
+LOAD g_stimulus[0].word_r[15]/P : GTP_DFF_P
+LOAD g_stimulus[0].word_r[16]/C : GTP_DFF_C
+LOAD g_stimulus[0].word_r[17]/C : GTP_DFF_C
+LOAD g_stimulus[0].word_r[18]/P : GTP_DFF_P
+LOAD g_stimulus[0].word_r[19]/C : GTP_DFF_C
+LOAD g_stimulus[0].word_r[20]/P : GTP_DFF_P
+LOAD g_stimulus[0].word_r[21]/P : GTP_DFF_P
+LOAD g_stimulus[0].word_r[22]/C : GTP_DFF_C
+LOAD g_stimulus[0].word_r[23]/C : GTP_DFF_C
+LOAD g_stimulus[0].word_r[24]/C : GTP_DFF_C
+LOAD g_stimulus[0].word_r[25]/P : GTP_DFF_P
+LOAD g_stimulus[0].word_r[26]/C : GTP_DFF_C
+LOAD g_stimulus[0].word_r[27]/C : GTP_DFF_C
+LOAD g_stimulus[0].word_r[28]/P : GTP_DFF_P
+LOAD g_stimulus[0].word_r[29]/C : GTP_DFF_C
+LOAD g_stimulus[0].word_r[30]/C : GTP_DFF_C
+LOAD g_stimulus[0].word_r[31]/C : GTP_DFF_C
+LOAD g_stimulus[1].word_r[0]/C : GTP_DFF_C
+LOAD g_stimulus[1].word_r[1]/C : GTP_DFF_C
+LOAD g_stimulus[1].word_r[2]/P : GTP_DFF_P
+LOAD g_stimulus[1].word_r[3]/C : GTP_DFF_C
+LOAD g_stimulus[1].word_r[4]/P : GTP_DFF_P
+LOAD g_stimulus[1].word_r[5]/P : GTP_DFF_P
+LOAD g_stimulus[1].word_r[6]/P : GTP_DFF_P
+按层次前缀汇总 {'': 526}
+
+NET u_geom/u_clear_bbox/N2 (mapped fanout 938, mapped driver u_geom/u_clear_bbox/N2)
+DRIVER u_geom/u_clear_bbox/N2_vname : GTP_LUT2/Z
+PARAMS 
+            .INIT(4'b1101)
+INPUTS I0=nt_rst_n_i, I1=stop_r
+综合本层负载数 6
+LOAD u_geom/u_clear_bbox/busy_r_vname/C : GTP_DFF_C
+LOAD u_geom/u_clear_bbox/resp_valid_o_vname/C : GTP_DFF_C
+LOAD u_geom/u_clear_bbox/valid_r[0]/C : GTP_DFF_C
+LOAD u_geom/u_clear_bbox/valid_r[1]/C : GTP_DFF_C
+LOAD u_geom/u_clear_bbox/valid_r[2]/C : GTP_DFF_C
+LOAD u_geom/u_clear_bbox/valid_r[3]/C : GTP_DFF_C
+
+NET u_geom/u_draw/N630 (mapped fanout 296, mapped driver u_geom/u_draw/N630)
+DRIVER u_geom/u_draw/N630_vname : GTP_LUT3/Z
+PARAMS 
+            .INIT(8'b01010100)
+INPUTS I0=post_active_w, I1=post_original_start_w, I2=backend_state_r_reg[5]
+综合本层负载数 17
+LOAD u_geom/u_draw/post_source_clip_mask_r[0]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/post_source_clip_mask_r[1]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/post_source_clip_mask_r[2]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/post_source_clip_mask_r[3]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/post_source_clip_mask_r[4]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/post_source_clip_mask_r[5]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/post_source_clip_mask_r[6]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/post_source_clip_mask_r[7]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/post_source_clip_mask_r[8]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/post_source_clip_mask_r[9]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/post_source_clip_mask_r[10]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/post_source_clip_mask_r[11]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/post_source_clip_mask_r[12]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/post_source_clip_mask_r[13]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/post_source_clip_mask_r[14]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/post_source_clip_mask_r[15]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/N913 : edrv32_gpu2_geom_post
+
+NET u_geom/u_draw/u_write/N240 (mapped fanout 288, mapped driver u_geom/u_draw/u_write/N240)
+DRIVER u_geom/u_draw/u_write/N240_vname : GTP_LUT4/Z
+PARAMS 
+            .INIT(16'b0000000000001000)
+INPUTS I0=u_geom/u_draw/post_active_w, I1=u_geom/u_draw/u_post/N12146, I2=write_r[0], I3=write_r[1]
+综合本层负载数 288
+LOAD u_geom/u_draw/u_write/address_r[0]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[1]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[2]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[3]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[4]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[5]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[6]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[7]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[8]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[9]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[10]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[11]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[12]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[13]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[14]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[15]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[16]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[17]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[18]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[19]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[20]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[21]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[22]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[23]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[24]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[25]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[26]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[27]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[28]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[29]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[30]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/address_r[31]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[0][0]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[0][1]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[0][2]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[0][3]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[0][4]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[0][5]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[0][6]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[0][7]/CE : GTP_DFF_E
+按层次前缀汇总 {'u_geom/u_draw/u_write': 288}
+
+NET u_geom/u_draw/u_post/N12264 (mapped fanout 258, mapped driver u_geom/u_draw/u_post/g_context[0].phase_r_fsm[3:0]_720)
+DRIVER u_geom/u_draw/u_post/g_context[0].phase_r_fsm[3:0]_720 : GTP_LUT4/Z
+PARAMS 
+            .INIT(16'b1000000000000000)
+INPUTS I0=read_pending_r, I1=read_field_r[0], I2=read_kind_r[0], I3=read_kind_r[1]
+综合本层负载数 258
+LOAD u_geom/u_draw/u_post/N1303/I1 : GTP_LUT6D
+LOAD u_geom/u_draw/u_post/N12157_or[2]_6/I1 : GTP_LUT6
+LOAD u_geom/u_draw/u_post/beat_r[0]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[1]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[2]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[3]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[4]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[5]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[6]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[7]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[8]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[9]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[10]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[11]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[12]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[13]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[14]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[15]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[16]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[17]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[18]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[19]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[20]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[21]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[22]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[23]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[24]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[25]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[26]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[27]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[28]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[29]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[30]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[31]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[32]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[33]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[34]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[35]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[36]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_post/beat_r[37]/CE : GTP_DFF_E
+按层次前缀汇总 {'u_geom/u_draw/u_post': 258}
+
+NET N145 (mapped fanout 258, mapped driver N145)
+DRIVER /N145_vname : GTP_LUT2/Z
+PARAMS 
+            .INIT(4'b0010)
+INPUTS I0=read_pending_r, I1=read_valid_r
+综合本层负载数 258
+LOAD read_data_r[0]/CE : GTP_DFF_E
+LOAD read_data_r[1]/CE : GTP_DFF_E
+LOAD read_data_r[2]/CE : GTP_DFF_E
+LOAD read_data_r[3]/CE : GTP_DFF_E
+LOAD read_data_r[4]/CE : GTP_DFF_E
+LOAD read_data_r[5]/CE : GTP_DFF_E
+LOAD read_data_r[6]/CE : GTP_DFF_E
+LOAD read_data_r[7]/CE : GTP_DFF_E
+LOAD read_data_r[8]/CE : GTP_DFF_E
+LOAD read_data_r[9]/CE : GTP_DFF_E
+LOAD read_data_r[10]/CE : GTP_DFF_E
+LOAD read_data_r[11]/CE : GTP_DFF_E
+LOAD read_data_r[12]/CE : GTP_DFF_E
+LOAD read_data_r[13]/CE : GTP_DFF_E
+LOAD read_data_r[14]/CE : GTP_DFF_E
+LOAD read_data_r[15]/CE : GTP_DFF_E
+LOAD read_data_r[16]/CE : GTP_DFF_E
+LOAD read_data_r[17]/CE : GTP_DFF_E
+LOAD read_data_r[18]/CE : GTP_DFF_E
+LOAD read_data_r[19]/CE : GTP_DFF_E
+LOAD read_data_r[20]/CE : GTP_DFF_E
+LOAD read_data_r[21]/CE : GTP_DFF_E
+LOAD read_data_r[22]/CE : GTP_DFF_E
+LOAD read_data_r[23]/CE : GTP_DFF_E
+LOAD read_data_r[24]/CE : GTP_DFF_E
+LOAD read_data_r[25]/CE : GTP_DFF_E
+LOAD read_data_r[26]/CE : GTP_DFF_E
+LOAD read_data_r[27]/CE : GTP_DFF_E
+LOAD read_data_r[28]/CE : GTP_DFF_E
+LOAD read_data_r[29]/CE : GTP_DFF_E
+LOAD read_data_r[30]/CE : GTP_DFF_E
+LOAD read_data_r[31]/CE : GTP_DFF_E
+LOAD read_data_r[32]/CE : GTP_DFF_E
+LOAD read_data_r[33]/CE : GTP_DFF_E
+LOAD read_data_r[34]/CE : GTP_DFF_E
+LOAD read_data_r[35]/CE : GTP_DFF_E
+LOAD read_data_r[36]/CE : GTP_DFF_E
+LOAD read_data_r[37]/CE : GTP_DFF_E
+LOAD read_data_r[38]/CE : GTP_DFF_E
+LOAD read_data_r[39]/CE : GTP_DFF_E
+按层次前缀汇总 {'': 258}
+
+NET u_geom/u_draw/_N39722 (mapped fanout 256, mapped driver u_geom/u_draw/N292_101_1)
+DRIVER u_geom/u_draw/N292_101_1 : GTP_LUT3/Z
+PARAMS 
+            .INIT(8'b10100010)
+INPUTS I0=u_post/pack_write_w, I1=u_post/pack_row_r [1], I2=u_post/pack_row_r [2]
+综合本层负载数 256
+LOAD u_geom/u_draw/N292_124[0]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[1]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[2]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[3]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[4]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[5]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[6]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[7]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[8]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[9]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[10]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[11]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[12]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[13]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[14]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[15]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[16]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[17]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[18]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[19]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[20]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[21]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[22]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[23]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[24]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[25]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[26]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[27]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[28]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[29]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[30]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[31]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[32]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[33]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[34]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[35]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[36]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[37]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[38]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[39]/I3 : GTP_LUT5
+按层次前缀汇总 {'u_geom/u_draw': 256}
+
+NET u_geom/u_draw/_N39742 (mapped fanout 256, mapped driver u_geom/u_draw/N292_121_4)
+DRIVER u_geom/u_draw/N292_121_4 : GTP_LUT3/Z
+PARAMS 
+            .INIT(8'b10101000)
+INPUTS I0=u_post/pack_write_w, I1=u_post/pack_row_r [1], I2=u_post/pack_row_r [2]
+综合本层负载数 256
+LOAD u_geom/u_draw/N292_124[0]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[1]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[2]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[3]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[4]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[5]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[6]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[7]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[8]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[9]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[10]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[11]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[12]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[13]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[14]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[15]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[16]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[17]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[18]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[19]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[20]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[21]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[22]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[23]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[24]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[25]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[26]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[27]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[28]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[29]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[30]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[31]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[32]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[33]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[34]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[35]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[36]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[37]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[38]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/N292_124[39]/I4 : GTP_LUT5
+按层次前缀汇总 {'u_geom/u_draw': 256}
+
+NET u_geom/u_draw/u_write/N252 (mapped fanout 256, mapped driver u_geom/u_draw/u_write/N252_5)
+DRIVER u_geom/u_draw/u_write/N252_5 : GTP_LUT4/Z
+PARAMS 
+            .INIT(16'b0000000010000000)
+INPUTS I0=u_geom/u_draw/post_active_w, I1=u_geom/u_draw/u_post/N12146, I2=write_r[0], I3=write_r[1]
+综合本层负载数 256
+LOAD u_geom/u_draw/u_write/beat_r[1][0]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][1]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][2]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][3]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][4]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][5]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][6]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][7]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][8]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][9]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][10]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][11]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][12]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][13]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][14]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][15]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][16]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][17]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][18]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][19]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][20]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][21]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][22]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][23]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][24]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][25]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][26]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][27]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][28]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][29]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][30]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][31]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][32]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][33]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][34]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][35]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][36]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][37]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][38]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[1][39]/CE : GTP_DFF_E
+按层次前缀汇总 {'u_geom/u_draw/u_write': 256}
+
+NET u_geom/u_draw/u_write/N248 (mapped fanout 256, mapped driver u_geom/u_draw/u_write/N248)
+DRIVER u_geom/u_draw/u_write/N248_vname : GTP_LUT4/Z
+PARAMS 
+            .INIT(16'b0000100000000000)
+INPUTS I0=u_geom/u_draw/post_active_w, I1=u_geom/u_draw/u_post/N12146, I2=write_r[0], I3=write_r[1]
+综合本层负载数 256
+LOAD u_geom/u_draw/u_write/beat_r[2][0]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][1]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][2]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][3]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][4]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][5]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][6]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][7]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][8]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][9]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][10]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][11]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][12]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][13]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][14]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][15]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][16]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][17]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][18]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][19]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][20]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][21]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][22]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][23]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][24]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][25]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][26]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][27]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][28]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][29]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][30]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][31]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][32]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][33]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][34]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][35]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][36]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][37]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][38]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_write/beat_r[2][39]/CE : GTP_DFF_E
+按层次前缀汇总 {'u_geom/u_draw/u_write': 256}
+
+NET u_geom/u_draw/u_math/N285 (mapped fanout 245, mapped driver u_geom/u_draw/u_math/N285)
+DRIVER u_geom/u_draw/u_math/N285_vname : GTP_LUT4/Z
+PARAMS 
+            .INIT(16'b0000000100000000)
+INPUTS I0=native_op_i[3], I1=_N175996, I2=_N175997, I3=_N176001
+综合本层负载数 79
+LOAD u_geom/u_draw/u_math/N42[0]/I3 : GTP_LUT4
+LOAD u_geom/u_draw/u_math/N42[1]/I3 : GTP_LUT4
+LOAD u_geom/u_draw/u_math/N42[2]/I4 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N42[4]/I4 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N42[6]/I4 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N42[7]/I4 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N42[8]/I4 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N42[9]/I3 : GTP_LUT4
+LOAD u_geom/u_draw/u_math/N42[12]/I4 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N42[13]/I3 : GTP_LUT4
+LOAD u_geom/u_draw/u_math/N42[14]/I4 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N42[16]/I4 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N42[17]/I3 : GTP_LUT6CARRY
+LOAD u_geom/u_draw/u_math/N42[17]_1/I4 : GTP_LUT6CARRY
+LOAD u_geom/u_draw/u_math/N42[18]/I4 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N42[19]/I3 : GTP_LUT4
+LOAD u_geom/u_draw/u_math/N42[20]/I3 : GTP_LUT4
+LOAD u_geom/u_draw/u_math/N42[22]/I4 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N42[35]/I4 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N42[37]/I2 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N42[38]/I4 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N42[40]/I4 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N42[41]/I4 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N42[45]/I3 : GTP_LUT4
+LOAD u_geom/u_draw/u_math/N42[46]/I4 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N42[48]/I3 : GTP_LUT6CARRY
+LOAD u_geom/u_draw/u_math/N42[48]_1/I4 : GTP_LUT6CARRY
+LOAD u_geom/u_draw/u_math/N42[49]/I3 : GTP_LUT6CARRY
+LOAD u_geom/u_draw/u_math/N42[49]_1/I4 : GTP_LUT6CARRY
+LOAD u_geom/u_draw/u_math/N42[51]/I4 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N42[52]/I4 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N42[53]/I2 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N42[64]/I2 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N42[66]/I3 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N42[68]/I2 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N42[70]/I3 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N42[72]/I4 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N42[74]/I3 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N42[76]/I3 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N42[80]/I4 : GTP_LUT6D
+按层次前缀汇总 {'u_geom/u_draw/u_math': 79}
+
+NET u_geom/u_draw/u_math/N339 (mapped fanout 223, mapped driver u_geom/u_draw/u_math/N339_3)
+DRIVER u_geom/u_draw/u_math/N339_3 : GTP_LUT5/Z
+PARAMS 
+            .INIT(32'b00100010001000110011001100110011)
+INPUTS I0=native_op_i[3], I1=vector_op_w[1], I2=_N175996, I3=_N175997, I4=_N176001
+综合本层负载数 5
+LOAD u_geom/u_draw/u_math/N49_53[32]_3/I2 : GTP_LUT6CARRY
+LOAD u_geom/u_draw/u_math/N49_53[35]/I2 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N49_53[73]_1/I0 : GTP_LUT6CARRY
+LOAD u_geom/u_draw/u_math/N49_53[124]_3/I2 : GTP_LUT6CARRY
+LOAD u_geom/u_draw/u_math/u_vector/N301 : edrv32_gpu2_fp32
+
+NET u_geom/u_draw/u_math/_N52738 (mapped fanout 204, mapped driver u_geom/u_draw/u_math/N49_50)
+DRIVER u_geom/u_draw/u_math/N49_50 : GTP_LUT4/Z
+PARAMS 
+            .INIT(16'b0101010001010101)
+INPUTS I0=u_geom/u_draw/vertex_native_selected_w, I1=native_op_i[0], I2=native_op_i[3], I3=_N176001
+综合本层负载数 72
+LOAD u_geom/u_draw/u_math/N49_52[19]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_52[63]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[0]_1/I5 : GTP_LUT6
+LOAD u_geom/u_draw/u_math/N49_53[3]/I3 : GTP_LUT4
+LOAD u_geom/u_draw/u_math/N49_53[7]/I2 : GTP_LUT4
+LOAD u_geom/u_draw/u_math/N49_53[8]/I4 : GTP_LUT6CARRY
+LOAD u_geom/u_draw/u_math/N49_53[8]_1/I3 : GTP_LUT6CARRY
+LOAD u_geom/u_draw/u_math/N49_53[9]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[10]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[11]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[15]/I2 : GTP_LUT4
+LOAD u_geom/u_draw/u_math/N49_53[16]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[17]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[19]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[20]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[21]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[23]/I2 : GTP_LUT4
+LOAD u_geom/u_draw/u_math/N49_53[24]/I2 : GTP_LUT4
+LOAD u_geom/u_draw/u_math/N49_53[25]/I2 : GTP_LUT4
+LOAD u_geom/u_draw/u_math/N49_53[26]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[28]/I3 : GTP_LUT4
+LOAD u_geom/u_draw/u_math/N49_53[29]/I5 : GTP_LUT6
+LOAD u_geom/u_draw/u_math/N49_53[30]/I2 : GTP_LUT4
+LOAD u_geom/u_draw/u_math/N49_53[31]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[32]_3/I3 : GTP_LUT6CARRY
+LOAD u_geom/u_draw/u_math/N49_53[35]/I4 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N49_53[36]/I5 : GTP_LUT6
+LOAD u_geom/u_draw/u_math/N49_53[37]/I5 : GTP_LUT6
+LOAD u_geom/u_draw/u_math/N49_53[39]/I2 : GTP_LUT4
+LOAD u_geom/u_draw/u_math/N49_53[41]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[45]/I2 : GTP_LUT4
+LOAD u_geom/u_draw/u_math/N49_53[46]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[47]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[48]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[48]_cpy/I4 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[49]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[50]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[51]/I4 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[55]/I2 : GTP_LUT4
+LOAD u_geom/u_draw/u_math/N49_53[58]/I4 : GTP_LUT5
+按层次前缀汇总 {'u_geom/u_draw/u_math': 72}
+
+NET u_geom/u_draw/u_math/_N52721 (mapped fanout 201, mapped driver u_geom/u_draw/u_math/N49_54)
+DRIVER u_geom/u_draw/u_math/N49_54 : GTP_LUT6/Z
+PARAMS 
+            .INIT(64'b1101111111011111110111110000000011011111110111111101111111011111)
+INPUTS I0=u_geom/u_draw/post_math_valid_w, I1=u_geom/u_draw/vertex_native_selected_w, I2=u_geom/u_draw/u_post/N8069, I3=native_op_i[0], I4=native_op_i[3], I5=_N176001
+综合本层负载数 76
+LOAD u_geom/u_draw/u_math/N46[126]/I4 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N49_53[0]_1/I4 : GTP_LUT6
+LOAD u_geom/u_draw/u_math/N49_53[1]_2/I4 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N49_53[3]/I2 : GTP_LUT4
+LOAD u_geom/u_draw/u_math/N49_53[7]/I1 : GTP_LUT4
+LOAD u_geom/u_draw/u_math/N49_53[8]/I3 : GTP_LUT6CARRY
+LOAD u_geom/u_draw/u_math/N49_53[8]_1/I4 : GTP_LUT6CARRY
+LOAD u_geom/u_draw/u_math/N49_53[9]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[10]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[11]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[15]/I1 : GTP_LUT4
+LOAD u_geom/u_draw/u_math/N49_53[16]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[17]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[18]/I4 : GTP_LUT6
+LOAD u_geom/u_draw/u_math/N49_53[19]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[20]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[21]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[23]/I1 : GTP_LUT4
+LOAD u_geom/u_draw/u_math/N49_53[24]/I1 : GTP_LUT4
+LOAD u_geom/u_draw/u_math/N49_53[25]/I1 : GTP_LUT4
+LOAD u_geom/u_draw/u_math/N49_53[26]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[28]/I2 : GTP_LUT4
+LOAD u_geom/u_draw/u_math/N49_53[29]/I4 : GTP_LUT6
+LOAD u_geom/u_draw/u_math/N49_53[30]/I1 : GTP_LUT4
+LOAD u_geom/u_draw/u_math/N49_53[31]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[32]_2/I4 : GTP_LUT6CARRY
+LOAD u_geom/u_draw/u_math/N49_53[32]_3/I4 : GTP_LUT6CARRY
+LOAD u_geom/u_draw/u_math/N49_53[35]/I3 : GTP_LUT6D
+LOAD u_geom/u_draw/u_math/N49_53[36]/I4 : GTP_LUT6
+LOAD u_geom/u_draw/u_math/N49_53[37]/I4 : GTP_LUT6
+LOAD u_geom/u_draw/u_math/N49_53[39]/I1 : GTP_LUT4
+LOAD u_geom/u_draw/u_math/N49_53[41]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[45]/I1 : GTP_LUT4
+LOAD u_geom/u_draw/u_math/N49_53[46]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[47]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[48]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[48]_cpy/I3 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[49]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[50]/I3 : GTP_LUT5
+LOAD u_geom/u_draw/u_math/N49_53[51]/I3 : GTP_LUT5
+按层次前缀汇总 {'u_geom/u_draw/u_math': 76}
+
+NET u_geom/u_draw/N5286 (mapped fanout 198, mapped driver u_geom/u_draw/N5286)
+DRIVER u_geom/u_draw/N5286_vname : GTP_LUT4/Z
+PARAMS 
+            .INIT(16'b0000000010000000)
+INPUTS I0=u_geom/payload_write_w, I1=u_geom/N1602 [26], I2=cfg_beat_i[0], I3=cfg_beat_i[1]
+综合本层负载数 198
+LOAD u_geom/u_draw/geometry_r[8][0]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][1]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][2]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][3]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][4]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][5]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][6]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][7]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][8]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][9]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][10]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][11]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][12]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][13]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][14]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][15]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][16]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][17]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][18]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][19]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][20]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][21]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][22]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][23]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][24]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][25]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][26]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][27]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][28]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][29]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][30]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[8][31]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[9][0]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[9][1]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[9][2]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[9][3]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[9][4]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[9][5]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[9][6]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[9][7]/CE : GTP_DFF_E
+按层次前缀汇总 {'u_geom/u_draw': 198}
+
+NET u_geom/u_draw/N5223 (mapped fanout 195, mapped driver u_geom/u_draw/N5223)
+DRIVER u_geom/u_draw/N5223_vname : GTP_LUT4/Z
+PARAMS 
+            .INIT(16'b0000000000001000)
+INPUTS I0=u_geom/payload_write_w, I1=u_geom/N1602 [26], I2=cfg_beat_i[0], I3=cfg_beat_i[1]
+综合本层负载数 195
+LOAD u_geom/u_draw/geometry_r[0][0]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][1]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][2]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][3]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][4]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][5]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][6]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][7]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][8]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][9]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][10]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][11]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][12]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][13]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][14]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][15]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][16]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][17]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][18]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][19]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][20]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][21]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][22]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][23]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][24]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][25]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][26]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][27]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][28]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][29]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][30]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[0][31]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[1][0]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[1][1]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[1][2]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[1][3]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[1][4]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[1][5]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[1][6]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/geometry_r[1][7]/CE : GTP_DFF_E
+按层次前缀汇总 {'u_geom/u_draw': 195}
+
+NET u_geom/u_draw/u_vertex/N392 (mapped fanout 175, mapped driver u_geom/u_draw/u_vertex/N392)
+DRIVER u_geom/u_draw/u_vertex/N392_vname : GTP_LUT6/Z
+PARAMS 
+            .INIT(64'b1111111111111111111111111111111100100000000000000000000000000000)
+INPUTS I0=attr_context_o[0], I1=attr_context_o[1], I2=attr_context_o[2], I3=attr_context_o[3], I4=enqueue_w, I5=state_r_reg[2]
+综合本层负载数 175
+LOAD u_geom/u_draw/u_vertex/controls_r[0]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[1]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[2]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[3]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[4]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[5]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[6]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[7]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[8]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[9]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[10]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[11]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[12]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[13]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[14]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[15]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[16]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[17]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[18]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[19]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[20]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[21]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[22]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[23]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[24]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[25]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[26]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[27]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[28]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[29]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[30]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[31]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[32]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[33]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[34]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[35]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[36]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[37]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[38]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/u_vertex/controls_r[39]/CE : GTP_DFF_E
+按层次前缀汇总 {'u_geom/u_draw/u_vertex': 175}
+
+NET u_geom/u_draw/N1766 (mapped fanout 157, mapped driver u_geom/u_draw/N5392_1)
+DRIVER u_geom/u_draw/N5392_1 : GTP_LUT6/Z
+PARAMS 
+            .INIT(64'b1110000011100000101000001110000011100000101000001010000010100000)
+INPUTS I0=N317, I1=background_rcp_valid_w, I2=state_r_reg[4], I3=u_math/N260, I4=u_math/sfu0_tag_w [13], I5=u_math/sfu1_tag_w [13]
+综合本层负载数 157
+LOAD u_geom/u_draw/N423_vname/I1 : GTP_LUT6D
+LOAD u_geom/u_draw/N5218_vname/I1 : GTP_LUT6D
+LOAD u_geom/u_draw/offset_r[4]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[6]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[7]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[8]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[9]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[10]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[11]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[12]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[13]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[14]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[15]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[16]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[17]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[18]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[19]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[20]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[21]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[22]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[23]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[24]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[25]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[26]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[27]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[30]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[31]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[38]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[39]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[40]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[41]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[42]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[43]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[44]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[45]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[46]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[47]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[48]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[49]/CE : GTP_DFF_E
+LOAD u_geom/u_draw/offset_r[50]/CE : GTP_DFF_E
+按层次前缀汇总 {'u_geom/u_draw': 157}
+
+NET u_geom/N292 (mapped fanout 151, mapped driver u_geom/N292)
+DRIVER u_geom/N292_vname : GTP_LUT6/Z
+PARAMS 
+            .INIT(64'b0000000000000000000000000000000000000000000000000000000010000000)
+INPUTS I0=payload_write_w, I1=command_r[0], I2=command_r[1], I3=command_r[4], I4=command_r[5], I5=command_r[6]
+综合本层负载数 1
+LOAD u_geom/u_draw/constant_write_i : edrv32_gpu2_geom_draw
+
+SRL 对应综合状态寄存器链
+GTP_DFF_PE state_r_reg[0] #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b1)) [('Q', 'edge_ready_o'), ('CE', 'N440'), ('CLK', 'clk_i'), ('D', '_N1'), ('P', 'N57')]
+GTP_DFF_CE state_r_reg[1] #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0)) [('Q', 'state_r_reg[1]'), ('C', 'N57'), ('CE', 'N440'), ('CLK', 'clk_i'), ('D', '_N2')]
+GTP_DFF_CE state_r_reg[2] #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0)) [('Q', 'state_r_reg[2]'), ('C', 'N57'), ('CE', 'N440'), ('CLK', 'clk_i'), ('D', 'state_r_reg[1]')]
+GTP_DFF_CE state_r_reg[3] #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0)) [('Q', 'state_r_reg[3]'), ('C', 'N57'), ('CE', 'N440'), ('CLK', 'clk_i'), ('D', 'state_r_reg[2]')]
+GTP_DFF_CE state_r_reg[4] #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0)) [('Q', 'state_r_reg[4]'), ('C', 'N57'), ('CE', 'N440'), ('CLK', 'clk_i'), ('D', 'state_r_reg[3]')]
+GTP_DFF_CE state_r_reg[5] #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0)) [('Q', 'field_ready_o'), ('C', 'N57'), ('CE', 'N440'), ('CLK', 'clk_i'), ('D', '_N9')]
+GTP_DFF_CE state_r_reg[6] #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0)) [('Q', 'state_r_reg[6]'), ('C', 'N57'), ('CE', 'N440'), ('CLK', 'clk_i'), ('D', 'N154')]
+GTP_DFF_CE state_r_reg[7] #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0)) [('Q', 'state_r_reg[7]'), ('C', 'N57'), ('CE', 'N440'), ('CLK', 'clk_i'), ('D', 'state_r_reg[6]')]
+GTP_DFF_CE state_r_reg[8] #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0)) [('Q', 'state_r_reg[8]'), ('C', 'N57'), ('CE', 'N440'), ('CLK', 'clk_i'), ('D', 'N454')]
+GTP_DFF_CE state_r_reg[9] #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0)) [('Q', 'state_r_reg[9]'), ('C', 'N57'), ('CE', 'N440'), ('CLK', 'clk_i'), ('D', 'state_r_reg[8]')]
+GTP_DFF_CE state_r_reg[10] #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0)) [('Q', 'state_r_reg[10]'), ('C', 'N57'), ('CE', 'N440'), ('CLK', 'clk_i'), ('D', 'state_r_reg[9]')]
+GTP_DFF_CE state_r_reg[11] #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0)) [('Q', 'state_r_reg[11]'), ('C', 'N57'), ('CE', 'N440'), ('CLK', 'clk_i'), ('D', 'state_r_reg[10]')]
+GTP_DFF_CE state_r_reg[12] #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0)) [('Q', 'state_r_reg[12]'), ('C', 'N57'), ('CE', 'N440'), ('CLK', 'clk_i'), ('D', 'state_r_reg[11]')]
+GTP_DFF_CE state_r_reg[13] #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0)) [('Q', 'state_r_reg[13]'), ('C', 'N57'), ('CE', 'N440'), ('CLK', 'clk_i'), ('D', 'state_r_reg[12]')]
+GTP_DFF_CE state_r_reg[14] #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0)) [('Q', 'result_valid_o'), ('C', 'N57'), ('CE', 'N440'), ('CLK', 'clk_i'), ('D', 'state_r_reg[13]')]
+
+跨层标量端口展开后的综合叶引脚（总数不代表映射 fanout；向上端口及总线切片未追踪）
+
+N0_0: 1084
+command_valid_r_vname/C GTP_DFF_C
+g_stimulus[0].word_r[0]/P GTP_DFF_P
+g_stimulus[0].word_r[1]/C GTP_DFF_C
+g_stimulus[0].word_r[2]/P GTP_DFF_P
+g_stimulus[0].word_r[3]/P GTP_DFF_P
+g_stimulus[0].word_r[4]/C GTP_DFF_C
+g_stimulus[0].word_r[5]/C GTP_DFF_C
+g_stimulus[0].word_r[6]/P GTP_DFF_P
+g_stimulus[0].word_r[7]/P GTP_DFF_P
+g_stimulus[0].word_r[8]/P GTP_DFF_P
+g_stimulus[0].word_r[9]/P GTP_DFF_P
+g_stimulus[0].word_r[10]/C GTP_DFF_C
+g_stimulus[0].word_r[11]/P GTP_DFF_P
+g_stimulus[0].word_r[12]/C GTP_DFF_C
+g_stimulus[0].word_r[13]/P GTP_DFF_P
+g_stimulus[0].word_r[14]/C GTP_DFF_C
+g_stimulus[0].word_r[15]/P GTP_DFF_P
+g_stimulus[0].word_r[16]/C GTP_DFF_C
+g_stimulus[0].word_r[17]/C GTP_DFF_C
+g_stimulus[0].word_r[18]/P GTP_DFF_P
+g_stimulus[0].word_r[19]/C GTP_DFF_C
+g_stimulus[0].word_r[20]/P GTP_DFF_P
+g_stimulus[0].word_r[21]/P GTP_DFF_P
+g_stimulus[0].word_r[22]/C GTP_DFF_C
+g_stimulus[0].word_r[23]/C GTP_DFF_C
+g_stimulus[0].word_r[24]/C GTP_DFF_C
+g_stimulus[0].word_r[25]/P GTP_DFF_P
+g_stimulus[0].word_r[26]/C GTP_DFF_C
+g_stimulus[0].word_r[27]/C GTP_DFF_C
+g_stimulus[0].word_r[28]/P GTP_DFF_P
+g_stimulus[0].word_r[29]/C GTP_DFF_C
+g_stimulus[0].word_r[30]/C GTP_DFF_C
+g_stimulus[0].word_r[31]/C GTP_DFF_C
+g_stimulus[1].word_r[0]/C GTP_DFF_C
+g_stimulus[1].word_r[1]/C GTP_DFF_C
+g_stimulus[1].word_r[2]/P GTP_DFF_P
+g_stimulus[1].word_r[3]/C GTP_DFF_C
+g_stimulus[1].word_r[4]/P GTP_DFF_P
+g_stimulus[1].word_r[5]/P GTP_DFF_P
+g_stimulus[1].word_r[6]/P GTP_DFF_P
+{'顶层': 525, 'u_geom': 124, 'u_geom/u_bin': 29, 'u_geom/u_draw': 145, 'u_geom/u_draw/u_front': 10, 'u_geom/u_draw/u_front/u_references': 240, 'u_geom/u_draw/u_write': 11}
+
+u_geom/u_clear_bbox/N2: 6
+u_geom/u_clear_bbox/busy_r_vname/C GTP_DFF_C
+u_geom/u_clear_bbox/resp_valid_o_vname/C GTP_DFF_C
+u_geom/u_clear_bbox/valid_r[0]/C GTP_DFF_C
+u_geom/u_clear_bbox/valid_r[1]/C GTP_DFF_C
+u_geom/u_clear_bbox/valid_r[2]/C GTP_DFF_C
+u_geom/u_clear_bbox/valid_r[3]/C GTP_DFF_C
+
+u_geom/u_draw/N630: 296
+u_geom/u_draw/post_source_clip_mask_r[0]/CE GTP_DFF_E
+u_geom/u_draw/post_source_clip_mask_r[1]/CE GTP_DFF_E
+u_geom/u_draw/post_source_clip_mask_r[2]/CE GTP_DFF_E
+u_geom/u_draw/post_source_clip_mask_r[3]/CE GTP_DFF_E
+u_geom/u_draw/post_source_clip_mask_r[4]/CE GTP_DFF_E
+u_geom/u_draw/post_source_clip_mask_r[5]/CE GTP_DFF_E
+u_geom/u_draw/post_source_clip_mask_r[6]/CE GTP_DFF_E
+u_geom/u_draw/post_source_clip_mask_r[7]/CE GTP_DFF_E
+u_geom/u_draw/post_source_clip_mask_r[8]/CE GTP_DFF_E
+u_geom/u_draw/post_source_clip_mask_r[9]/CE GTP_DFF_E
+u_geom/u_draw/post_source_clip_mask_r[10]/CE GTP_DFF_E
+u_geom/u_draw/post_source_clip_mask_r[11]/CE GTP_DFF_E
+u_geom/u_draw/post_source_clip_mask_r[12]/CE GTP_DFF_E
+u_geom/u_draw/post_source_clip_mask_r[13]/CE GTP_DFF_E
+u_geom/u_draw/post_source_clip_mask_r[14]/CE GTP_DFF_E
+u_geom/u_draw/post_source_clip_mask_r[15]/CE GTP_DFF_E
+u_geom/u_draw/u_post/N1338/I0 GTP_LUT6D
+u_geom/u_draw/u_post/N1400/I0 GTP_LUT6D
+u_geom/u_draw/u_post/N1792/I0 GTP_LUT6D
+u_geom/u_draw/u_post/N1853/I0 GTP_LUT6D
+u_geom/u_draw/u_post/N2238/I0 GTP_LUT6D
+u_geom/u_draw/u_post/N2299/I0 GTP_LUT6D
+u_geom/u_draw/u_post/N2684/I0 GTP_LUT6D
+u_geom/u_draw/u_post/N2745/I0 GTP_LUT6D
+u_geom/u_draw/u_post/N3130/I0 GTP_LUT6D
+u_geom/u_draw/u_post/N3576/I0 GTP_LUT6D
+u_geom/u_draw/u_post/N3637/I0 GTP_LUT6D
+u_geom/u_draw/u_post/N4022/I0 GTP_LUT6D
+u_geom/u_draw/u_post/N4166_1/I0 GTP_LUT6CARRY
+u_geom/u_draw/u_post/N4468/I0 GTP_LUT6D
+u_geom/u_draw/u_post/N4529/I0 GTP_LUT6D
+u_geom/u_draw/u_post/N4914/I0 GTP_LUT6D
+u_geom/u_draw/u_post/N5421/I0 GTP_LUT6D
+u_geom/u_draw/u_post/N5806/I0 GTP_LUT6D
+u_geom/u_draw/u_post/N5867/I0 GTP_LUT6D
+u_geom/u_draw/u_post/N6313/I0 GTP_LUT6D
+u_geom/u_draw/u_post/N6698/I0 GTP_LUT6D
+u_geom/u_draw/u_post/N6759/I0 GTP_LUT6D
+u_geom/u_draw/u_post/N7144/I0 GTP_LUT6D
+u_geom/u_draw/u_post/N7205/I0 GTP_LUT6D
+{'u_geom/u_draw': 16, 'u_geom/u_draw/u_post': 280}
+
+u_geom/u_draw/u_write/N240: 288
+u_geom/u_draw/u_write/address_r[0]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[1]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[2]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[3]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[4]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[5]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[6]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[7]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[8]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[9]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[10]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[11]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[12]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[13]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[14]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[15]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[16]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[17]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[18]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[19]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[20]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[21]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[22]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[23]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[24]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[25]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[26]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[27]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[28]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[29]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[30]/CE GTP_DFF_E
+u_geom/u_draw/u_write/address_r[31]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[0][0]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[0][1]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[0][2]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[0][3]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[0][4]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[0][5]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[0][6]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[0][7]/CE GTP_DFF_E
+{'u_geom/u_draw/u_write': 288}
+
+u_geom/u_draw/u_post/N12264: 258
+u_geom/u_draw/u_post/N1303/I1 GTP_LUT6D
+u_geom/u_draw/u_post/N12157_or[2]_6/I1 GTP_LUT6
+u_geom/u_draw/u_post/beat_r[0]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[1]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[2]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[3]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[4]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[5]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[6]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[7]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[8]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[9]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[10]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[11]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[12]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[13]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[14]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[15]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[16]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[17]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[18]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[19]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[20]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[21]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[22]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[23]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[24]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[25]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[26]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[27]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[28]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[29]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[30]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[31]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[32]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[33]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[34]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[35]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[36]/CE GTP_DFF_E
+u_geom/u_draw/u_post/beat_r[37]/CE GTP_DFF_E
+{'u_geom/u_draw/u_post': 258}
+
+N145: 258
+read_data_r[0]/CE GTP_DFF_E
+read_data_r[1]/CE GTP_DFF_E
+read_data_r[2]/CE GTP_DFF_E
+read_data_r[3]/CE GTP_DFF_E
+read_data_r[4]/CE GTP_DFF_E
+read_data_r[5]/CE GTP_DFF_E
+read_data_r[6]/CE GTP_DFF_E
+read_data_r[7]/CE GTP_DFF_E
+read_data_r[8]/CE GTP_DFF_E
+read_data_r[9]/CE GTP_DFF_E
+read_data_r[10]/CE GTP_DFF_E
+read_data_r[11]/CE GTP_DFF_E
+read_data_r[12]/CE GTP_DFF_E
+read_data_r[13]/CE GTP_DFF_E
+read_data_r[14]/CE GTP_DFF_E
+read_data_r[15]/CE GTP_DFF_E
+read_data_r[16]/CE GTP_DFF_E
+read_data_r[17]/CE GTP_DFF_E
+read_data_r[18]/CE GTP_DFF_E
+read_data_r[19]/CE GTP_DFF_E
+read_data_r[20]/CE GTP_DFF_E
+read_data_r[21]/CE GTP_DFF_E
+read_data_r[22]/CE GTP_DFF_E
+read_data_r[23]/CE GTP_DFF_E
+read_data_r[24]/CE GTP_DFF_E
+read_data_r[25]/CE GTP_DFF_E
+read_data_r[26]/CE GTP_DFF_E
+read_data_r[27]/CE GTP_DFF_E
+read_data_r[28]/CE GTP_DFF_E
+read_data_r[29]/CE GTP_DFF_E
+read_data_r[30]/CE GTP_DFF_E
+read_data_r[31]/CE GTP_DFF_E
+read_data_r[32]/CE GTP_DFF_E
+read_data_r[33]/CE GTP_DFF_E
+read_data_r[34]/CE GTP_DFF_E
+read_data_r[35]/CE GTP_DFF_E
+read_data_r[36]/CE GTP_DFF_E
+read_data_r[37]/CE GTP_DFF_E
+read_data_r[38]/CE GTP_DFF_E
+read_data_r[39]/CE GTP_DFF_E
+{'顶层': 258}
+
+u_geom/u_draw/_N39722: 256
+u_geom/u_draw/N292_124[0]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[1]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[2]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[3]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[4]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[5]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[6]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[7]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[8]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[9]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[10]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[11]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[12]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[13]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[14]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[15]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[16]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[17]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[18]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[19]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[20]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[21]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[22]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[23]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[24]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[25]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[26]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[27]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[28]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[29]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[30]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[31]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[32]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[33]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[34]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[35]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[36]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[37]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[38]/I3 GTP_LUT5
+u_geom/u_draw/N292_124[39]/I3 GTP_LUT5
+{'u_geom/u_draw': 256}
+
+u_geom/u_draw/_N39742: 256
+u_geom/u_draw/N292_124[0]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[1]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[2]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[3]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[4]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[5]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[6]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[7]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[8]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[9]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[10]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[11]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[12]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[13]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[14]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[15]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[16]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[17]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[18]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[19]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[20]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[21]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[22]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[23]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[24]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[25]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[26]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[27]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[28]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[29]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[30]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[31]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[32]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[33]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[34]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[35]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[36]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[37]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[38]/I4 GTP_LUT5
+u_geom/u_draw/N292_124[39]/I4 GTP_LUT5
+{'u_geom/u_draw': 256}
+
+u_geom/u_draw/u_write/N252: 256
+u_geom/u_draw/u_write/beat_r[1][0]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][1]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][2]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][3]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][4]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][5]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][6]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][7]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][8]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][9]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][10]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][11]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][12]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][13]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][14]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][15]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][16]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][17]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][18]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][19]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][20]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][21]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][22]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][23]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][24]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][25]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][26]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][27]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][28]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][29]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][30]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][31]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][32]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][33]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][34]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][35]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][36]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][37]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][38]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[1][39]/CE GTP_DFF_E
+{'u_geom/u_draw/u_write': 256}
+
+u_geom/u_draw/u_write/N248: 256
+u_geom/u_draw/u_write/beat_r[2][0]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][1]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][2]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][3]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][4]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][5]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][6]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][7]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][8]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][9]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][10]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][11]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][12]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][13]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][14]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][15]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][16]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][17]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][18]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][19]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][20]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][21]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][22]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][23]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][24]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][25]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][26]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][27]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][28]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][29]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][30]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][31]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][32]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][33]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][34]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][35]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][36]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][37]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][38]/CE GTP_DFF_E
+u_geom/u_draw/u_write/beat_r[2][39]/CE GTP_DFF_E
+{'u_geom/u_draw/u_write': 256}
+
+u_geom/u_draw/u_math/N285: 244
+u_geom/u_draw/u_math/N42[0]/I3 GTP_LUT4
+u_geom/u_draw/u_math/N42[1]/I3 GTP_LUT4
+u_geom/u_draw/u_math/N42[2]/I4 GTP_LUT6D
+u_geom/u_draw/u_math/N42[4]/I4 GTP_LUT6D
+u_geom/u_draw/u_math/N42[6]/I4 GTP_LUT6D
+u_geom/u_draw/u_math/N42[7]/I4 GTP_LUT6D
+u_geom/u_draw/u_math/N42[8]/I4 GTP_LUT6D
+u_geom/u_draw/u_math/N42[9]/I3 GTP_LUT4
+u_geom/u_draw/u_math/N42[12]/I4 GTP_LUT6D
+u_geom/u_draw/u_math/N42[13]/I3 GTP_LUT4
+u_geom/u_draw/u_math/N42[14]/I4 GTP_LUT6D
+u_geom/u_draw/u_math/N42[16]/I4 GTP_LUT6D
+u_geom/u_draw/u_math/N42[17]/I3 GTP_LUT6CARRY
+u_geom/u_draw/u_math/N42[17]_1/I4 GTP_LUT6CARRY
+u_geom/u_draw/u_math/N42[18]/I4 GTP_LUT6D
+u_geom/u_draw/u_math/N42[19]/I3 GTP_LUT4
+u_geom/u_draw/u_math/N42[20]/I3 GTP_LUT4
+u_geom/u_draw/u_math/N42[22]/I4 GTP_LUT6D
+u_geom/u_draw/u_math/N42[35]/I4 GTP_LUT6D
+u_geom/u_draw/u_math/N42[37]/I2 GTP_LUT6D
+u_geom/u_draw/u_math/N42[38]/I4 GTP_LUT6D
+u_geom/u_draw/u_math/N42[40]/I4 GTP_LUT6D
+u_geom/u_draw/u_math/N42[41]/I4 GTP_LUT6D
+u_geom/u_draw/u_math/N42[45]/I3 GTP_LUT4
+u_geom/u_draw/u_math/N42[46]/I4 GTP_LUT6D
+u_geom/u_draw/u_math/N42[48]/I3 GTP_LUT6CARRY
+u_geom/u_draw/u_math/N42[48]_1/I4 GTP_LUT6CARRY
+u_geom/u_draw/u_math/N42[49]/I3 GTP_LUT6CARRY
+u_geom/u_draw/u_math/N42[49]_1/I4 GTP_LUT6CARRY
+u_geom/u_draw/u_math/N42[51]/I4 GTP_LUT6D
+u_geom/u_draw/u_math/N42[52]/I4 GTP_LUT6D
+u_geom/u_draw/u_math/N42[53]/I2 GTP_LUT6D
+u_geom/u_draw/u_math/N42[64]/I2 GTP_LUT6D
+u_geom/u_draw/u_math/N42[66]/I3 GTP_LUT6D
+u_geom/u_draw/u_math/N42[68]/I2 GTP_LUT6D
+u_geom/u_draw/u_math/N42[70]/I3 GTP_LUT6D
+u_geom/u_draw/u_math/N42[72]/I4 GTP_LUT6D
+u_geom/u_draw/u_math/N42[74]/I3 GTP_LUT6D
+u_geom/u_draw/u_math/N42[76]/I3 GTP_LUT6D
+u_geom/u_draw/u_math/N42[80]/I4 GTP_LUT6D
+{'u_geom/u_draw/u_math': 78, 'u_geom/u_draw/u_math/u_vector': 21, 'u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar': 18, 'u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/u_lz_a': 12, 'u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/u_lz_b': 8, 'u_geom/u_draw/u_math/u_vector/g_lane[1].u_scalar': 20, 'u_geom/u_draw/u_math/u_vector/g_lane[1].u_scalar/u_lz_a': 13, 'u_geom/u_draw/u_math/u_vector/g_lane[1].u_scalar/u_lz_b': 9, 'u_geom/u_draw/u_math/u_vector/g_lane[2].u_scalar': 19, 'u_geom/u_draw/u_math/u_vector/g_lane[2].u_scalar/u_lz_a': 16, 'u_geom/u_draw/u_math/u_vector/g_lane[2].u_scalar/u_lz_b': 8, 'u_geom/u_draw/u_math/u_vector/g_lane[3].u_scalar': 9, 'u_geom/u_draw/u_math/u_vector/g_lane[3].u_scalar/u_lz_a': 1, 'u_geom/u_draw/u_math/u_vector/g_lane[3].u_scalar/u_lz_b': 12}
+
+u_geom/u_draw/u_math/N339: 223
+u_geom/u_draw/u_math/N49_53[32]_3/I2 GTP_LUT6CARRY
+u_geom/u_draw/u_math/N49_53[35]/I2 GTP_LUT6D
+u_geom/u_draw/u_math/N49_53[73]_1/I0 GTP_LUT6CARRY
+u_geom/u_draw/u_math/N49_53[124]_3/I2 GTP_LUT6CARRY
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N3[0]/I0 GTP_LUT6D
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N3[1]/I2 GTP_LUT5
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N3[3]/I0 GTP_LUT6D
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N3[4]/I3 GTP_LUT6
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N3[5]/I2 GTP_LUT5
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N3[6]/I1 GTP_LUT5
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N3[8]/I3 GTP_LUT6
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N3[9]/I3 GTP_LUT6
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N3[10]/I3 GTP_LUT6
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N3[11]/I0 GTP_LUT6D
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N3[12]/I1 GTP_LUT5
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N3[13]/I1 GTP_LUT5
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N3[14]/I1 GTP_LUT5
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N3[16]/I3 GTP_LUT6
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N3[18]/I0 GTP_LUT6D
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N3[19]/I1 GTP_LUT5
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N3[20]/I3 GTP_LUT6
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N3[21]/I3 GTP_LUT6
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N3[22]/I1 GTP_LUT5
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N84_ac3_1/I0 GTP_LUT6D
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N84_ac7_1/I2 GTP_LUT5
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N84_ac7_inv/I0 GTP_LUT6
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N84_maj7_inv/I0 GTP_LUT6
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N84_sum2/I0 GTP_LUT4
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N84_sum5_2/I0 GTP_LUT4
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N84_sum6_2/I0 GTP_LUT5
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N84_sum7_1/I0 GTP_LUT6
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N85[0]/I0 GTP_LUT3
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N85[1]/I0 GTP_LUT4
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N89.fsub_5/I1 GTP_LUT6CARRY
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N155_19/I2 GTP_LUT6
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N155_26/I0 GTP_LUT6D
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N155_27/I0 GTP_LUT6
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N155_29/I0 GTP_LUT6
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/N155_31/I0 GTP_LUT6
+u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/u_lz_c/N26_2/I0 GTP_LUT5
+{'u_geom/u_draw/u_math': 4, 'u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar': 35, 'u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/u_lz_c': 18, 'u_geom/u_draw/u_math/u_vector/g_lane[1].u_scalar': 32, 'u_geom/u_draw/u_math/u_vector/g_lane[1].u_scalar/u_lz_c': 23, 'u_geom/u_draw/u_math/u_vector/g_lane[2].u_scalar': 33, 'u_geom/u_draw/u_math/u_vector/g_lane[2].u_scalar/u_lz_c': 24, 'u_geom/u_draw/u_math/u_vector/g_lane[3].u_scalar': 35, 'u_geom/u_draw/u_math/u_vector/g_lane[3].u_scalar/u_lz_c': 19}
+
+u_geom/u_draw/u_math/_N52738: 204
+u_geom/u_draw/u_math/N49_52[19]/I4 GTP_LUT5
+u_geom/u_draw/u_math/N49_52[63]/I4 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[0]_1/I5 GTP_LUT6
+u_geom/u_draw/u_math/N49_53[3]/I3 GTP_LUT4
+u_geom/u_draw/u_math/N49_53[7]/I2 GTP_LUT4
+u_geom/u_draw/u_math/N49_53[8]/I4 GTP_LUT6CARRY
+u_geom/u_draw/u_math/N49_53[8]_1/I3 GTP_LUT6CARRY
+u_geom/u_draw/u_math/N49_53[9]/I4 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[10]/I4 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[11]/I4 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[15]/I2 GTP_LUT4
+u_geom/u_draw/u_math/N49_53[16]/I4 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[17]/I4 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[19]/I4 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[20]/I4 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[21]/I4 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[23]/I2 GTP_LUT4
+u_geom/u_draw/u_math/N49_53[24]/I2 GTP_LUT4
+u_geom/u_draw/u_math/N49_53[25]/I2 GTP_LUT4
+u_geom/u_draw/u_math/N49_53[26]/I4 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[28]/I3 GTP_LUT4
+u_geom/u_draw/u_math/N49_53[29]/I5 GTP_LUT6
+u_geom/u_draw/u_math/N49_53[30]/I2 GTP_LUT4
+u_geom/u_draw/u_math/N49_53[31]/I4 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[32]_3/I3 GTP_LUT6CARRY
+u_geom/u_draw/u_math/N49_53[35]/I4 GTP_LUT6D
+u_geom/u_draw/u_math/N49_53[36]/I5 GTP_LUT6
+u_geom/u_draw/u_math/N49_53[37]/I5 GTP_LUT6
+u_geom/u_draw/u_math/N49_53[39]/I2 GTP_LUT4
+u_geom/u_draw/u_math/N49_53[41]/I4 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[45]/I2 GTP_LUT4
+u_geom/u_draw/u_math/N49_53[46]/I4 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[47]/I4 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[48]/I4 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[48]_cpy/I4 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[49]/I4 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[50]/I4 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[51]/I4 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[55]/I2 GTP_LUT4
+u_geom/u_draw/u_math/N49_53[58]/I4 GTP_LUT5
+{'u_geom/u_draw/u_math': 71, 'u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar': 25, 'u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/u_lz_c': 3, 'u_geom/u_draw/u_math/u_vector/g_lane[1].u_scalar': 22, 'u_geom/u_draw/u_math/u_vector/g_lane[1].u_scalar/u_lz_c': 2, 'u_geom/u_draw/u_math/u_vector/g_lane[2].u_scalar': 18, 'u_geom/u_draw/u_math/u_vector/g_lane[2].u_scalar/u_lz_c': 5, 'u_geom/u_draw/u_math/u_vector/g_lane[3].u_scalar': 49, 'u_geom/u_draw/u_math/u_vector/g_lane[3].u_scalar/u_lz_c': 9}
+
+u_geom/u_draw/u_math/_N52721: 195
+u_geom/u_draw/u_math/N46[126]/I4 GTP_LUT6D
+u_geom/u_draw/u_math/N49_53[0]_1/I4 GTP_LUT6
+u_geom/u_draw/u_math/N49_53[1]_2/I4 GTP_LUT6D
+u_geom/u_draw/u_math/N49_53[3]/I2 GTP_LUT4
+u_geom/u_draw/u_math/N49_53[7]/I1 GTP_LUT4
+u_geom/u_draw/u_math/N49_53[8]/I3 GTP_LUT6CARRY
+u_geom/u_draw/u_math/N49_53[8]_1/I4 GTP_LUT6CARRY
+u_geom/u_draw/u_math/N49_53[9]/I3 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[10]/I3 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[11]/I3 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[15]/I1 GTP_LUT4
+u_geom/u_draw/u_math/N49_53[16]/I3 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[17]/I3 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[18]/I4 GTP_LUT6
+u_geom/u_draw/u_math/N49_53[19]/I3 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[20]/I3 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[21]/I3 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[23]/I1 GTP_LUT4
+u_geom/u_draw/u_math/N49_53[24]/I1 GTP_LUT4
+u_geom/u_draw/u_math/N49_53[25]/I1 GTP_LUT4
+u_geom/u_draw/u_math/N49_53[26]/I3 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[28]/I2 GTP_LUT4
+u_geom/u_draw/u_math/N49_53[29]/I4 GTP_LUT6
+u_geom/u_draw/u_math/N49_53[30]/I1 GTP_LUT4
+u_geom/u_draw/u_math/N49_53[31]/I3 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[32]_2/I4 GTP_LUT6CARRY
+u_geom/u_draw/u_math/N49_53[32]_3/I4 GTP_LUT6CARRY
+u_geom/u_draw/u_math/N49_53[35]/I3 GTP_LUT6D
+u_geom/u_draw/u_math/N49_53[36]/I4 GTP_LUT6
+u_geom/u_draw/u_math/N49_53[37]/I4 GTP_LUT6
+u_geom/u_draw/u_math/N49_53[39]/I1 GTP_LUT4
+u_geom/u_draw/u_math/N49_53[41]/I3 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[45]/I1 GTP_LUT4
+u_geom/u_draw/u_math/N49_53[46]/I3 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[47]/I3 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[48]/I3 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[48]_cpy/I3 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[49]/I3 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[50]/I3 GTP_LUT5
+u_geom/u_draw/u_math/N49_53[51]/I3 GTP_LUT5
+{'u_geom/u_draw/u_math': 75, 'u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar': 25, 'u_geom/u_draw/u_math/u_vector/g_lane[0].u_scalar/u_lz_c': 5, 'u_geom/u_draw/u_math/u_vector/g_lane[1].u_scalar': 21, 'u_geom/u_draw/u_math/u_vector/g_lane[1].u_scalar/u_lz_c': 6, 'u_geom/u_draw/u_math/u_vector/g_lane[2].u_scalar': 14, 'u_geom/u_draw/u_math/u_vector/g_lane[2].u_scalar/u_lz_c': 1, 'u_geom/u_draw/u_math/u_vector/g_lane[3].u_scalar': 44, 'u_geom/u_draw/u_math/u_vector/g_lane[3].u_scalar/u_lz_c': 4}
+
+u_geom/u_draw/N5286: 198
+u_geom/u_draw/geometry_r[8][0]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][1]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][2]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][3]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][4]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][5]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][6]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][7]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][8]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][9]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][10]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][11]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][12]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][13]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][14]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][15]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][16]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][17]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][18]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][19]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][20]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][21]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][22]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][23]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][24]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][25]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][26]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][27]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][28]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][29]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][30]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[8][31]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[9][0]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[9][1]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[9][2]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[9][3]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[9][4]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[9][5]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[9][6]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[9][7]/CE GTP_DFF_E
+{'u_geom/u_draw': 198}
+
+u_geom/u_draw/N5223: 195
+u_geom/u_draw/geometry_r[0][0]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][1]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][2]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][3]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][4]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][5]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][6]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][7]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][8]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][9]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][10]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][11]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][12]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][13]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][14]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][15]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][16]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][17]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][18]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][19]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][20]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][21]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][22]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][23]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][24]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][25]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][26]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][27]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][28]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][29]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][30]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[0][31]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[1][0]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[1][1]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[1][2]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[1][3]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[1][4]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[1][5]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[1][6]/CE GTP_DFF_E
+u_geom/u_draw/geometry_r[1][7]/CE GTP_DFF_E
+{'u_geom/u_draw': 195}
+
+u_geom/u_draw/u_vertex/N392: 175
+u_geom/u_draw/u_vertex/controls_r[0]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[1]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[2]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[3]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[4]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[5]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[6]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[7]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[8]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[9]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[10]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[11]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[12]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[13]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[14]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[15]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[16]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[17]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[18]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[19]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[20]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[21]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[22]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[23]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[24]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[25]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[26]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[27]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[28]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[29]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[30]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[31]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[32]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[33]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[34]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[35]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[36]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[37]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[38]/CE GTP_DFF_E
+u_geom/u_draw/u_vertex/controls_r[39]/CE GTP_DFF_E
+{'u_geom/u_draw/u_vertex': 175}
+
+u_geom/u_draw/N1766: 157
+u_geom/u_draw/N423_vname/I1 GTP_LUT6D
+u_geom/u_draw/N5218_vname/I1 GTP_LUT6D
+u_geom/u_draw/offset_r[4]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[6]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[7]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[8]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[9]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[10]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[11]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[12]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[13]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[14]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[15]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[16]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[17]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[18]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[19]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[20]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[21]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[22]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[23]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[24]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[25]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[26]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[27]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[30]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[31]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[38]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[39]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[40]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[41]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[42]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[43]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[44]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[45]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[46]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[47]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[48]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[49]/CE GTP_DFF_E
+u_geom/u_draw/offset_r[50]/CE GTP_DFF_E
+{'u_geom/u_draw': 157}
+
+u_geom/N292: 135
+u_geom/u_draw/u_vertex/N163[0]/I0 GTP_LUT6D
+u_geom/u_draw/u_vertex/N163[2]/I0 GTP_LUT6D
+u_geom/u_draw/u_vertex/N163[4]/I0 GTP_LUT6D
+u_geom/u_draw/u_vertex/N163[6]/I0 GTP_LUT6D
+u_geom/u_draw/u_vertex/N163[7]/I0 GTP_LUT6D
+u_geom/u_draw/u_vertex/N164[0]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[1]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[2]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[3]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[4]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[5]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[6]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[7]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[8]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[9]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[10]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[11]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[12]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[13]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[14]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[15]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[16]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[17]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[18]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[19]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[20]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[21]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[22]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[23]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[24]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[25]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[26]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[27]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[28]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[29]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[30]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N164[31]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N184[0]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N184[1]/I2 GTP_LUT5
+u_geom/u_draw/u_vertex/N184[2]/I2 GTP_LUT5
+{'u_geom/u_draw/u_vertex': 135}
+
+TARGET u_geom/u_draw/u_clip/u_intersection/state_r_reg[12]
+综合驱动 GTP_DFF_CE u_geom/u_draw/u_clip/u_intersection/state_r_reg[12]; INIT=0, GRS_EN=TRUE; D=state_r_reg[11], C=N57, CE=N440, CLK=clk_i
+u_geom/u_draw/u_clip/u_intersection/N52_0_4/I5 GTP_LUT6
+u_geom/u_draw/u_clip/u_intersection/N488_vname/I5 GTP_LUT6
+u_geom/u_draw/u_clip/u_intersection/N488_cpy_vname/I5 GTP_LUT6
+u_geom/u_draw/u_clip/u_intersection/state_r_reg[13]/D GTP_DFF_CE
+布局布线网表只列实例/引脚方向和 net 名，没有引脚连接表。对应实例 u_geom/u_draw/u_clip/u_intersection/state_r_reg[12]/opit_0_srl;gopSRL2，输入 CE CLK D RS；输出 CECO CR0 Q0 RSCO。
