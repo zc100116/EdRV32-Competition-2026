@@ -1030,11 +1030,9 @@ module edrv32_cpu2_frontend #(
         .data_o(young_prefix_error_q_w)
     );
     assign f2_young_prefix_error_w = young_prefix_error_q_w[0:0];
-    wire [34:0] f2_correction_any_w =
-    {1'b0,f2_old_prefix_error_w,f2_young_prefix_error_w,~f2_target_equal_w} +
-    {1'b0,{34{1'b1}}};
-    wire unused_f2_correction_w = ^f2_correction_any_w[33:0];
-    assign correction_needed_w = f2_correction_any_w[34];
+    // F2 correction is a Boolean reduction, not an address-width carry chain.
+    assign correction_needed_w = f2_old_prefix_error_w || f2_young_prefix_error_w ||
+        !(&f2_target_equal_w);
 
     assign ib_credit_o = credit_w;
     wire [7:0] response_accept_q_w;
