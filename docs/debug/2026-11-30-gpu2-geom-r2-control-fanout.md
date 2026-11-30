@@ -27,3 +27,8 @@ a4fb82da7：在已有selected/raw descriptor捕获沿保存phase分类，context
 fanout.py补充所有mapped输入负载，包含CE/复位、RAM地址物理宽度权重；这是XC7参考，不预测ADS保留副本结果，也不作为运行门禁。
 按用户新原则6f765ae65，165MHz PDS slack为准；front/vertex/write只为降低扇出数字的未提交缓冲已撤回并留在build/grg/*-r3-fanout-only.v，未改变其生产RTL。
 N0/N2等非实测失败setup路径不继续插复制；若第三轮仍失败，再依据实际路径处理，不按代理超过7或16预防性扩展。
+
+## 第三轮结果与余量处置
+646bb59d2证实四份32bit选择与post预译码都保留，u_geom27662LUT/23530FF，162.31MHz；150MHz设计点满足，165MHz余9条−0.100..−0.011ns。
+RS终点并非RTL同步清零分支；scalar与SFU prepare中的LZ数据FF无复位，ADS从正常数/乘法零加数分类抽出RS控制。把等价条件改写成D侧选择并不能保证不被重新推断；没有可靠零资源小修，按协调者要求保留，留整GPU复核。
+R3 operation_r实际保留5个GTP_DFF含三常量，9c8f70926只保留两个动态位并在端口拼常量，同沿同编码省3结构FF；不是新增时序保护。

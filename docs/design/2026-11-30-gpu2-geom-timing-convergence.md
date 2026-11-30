@@ -1,4 +1,5 @@
 # GPU v2 G 时序收敛结构选择
+本文前半保留R2选型历史；最新规则为资源优先、150MHz设计/165MHz实测、代理只参考，最终状态见文末及面积候选R3分母表。
 ## 背景和问题
 卡118（DUT250d7952a+a9ca1e228）PDS前200条均跨batch描述字、post选择与cache异步读，最差17级/69.6MHz；要求整包全部端点收敛，不能仅修前200条。
 本轮必须保持完整D1中间256顶点≤37.9拍/顶点、14APM、≤27DRM、G本体≤28600LUT/25000FF；可选减面积项只列，未实施。
@@ -50,4 +51,9 @@ SFU metadata去掉原5bit caller-tag，21→16bit；issue_meta20→15、complete
 ## 影响
 选择B会偏离G2-05尾块bank初值，修改bin/fields、内部读应答与文件列表/IP实例清单；不改变4.1/4.4/4.5端口或记录/列表分配顺序。
 ## 状态
-B已实施并逐字节通过，冻结7c5aba6fb整包代理0超限、最差7/2；实际PDS时序与资源待测，测量见同日geometry时序RTL报告。投影系数的operand/pack异步读口改为两个副本，各读地址由16个分区FF直接驱动；增加两个32×16叶（16代理LR），消除return-ready/context选择到物理RAM读地址的组合路径。
+B已实施并逐字节通过，冻结7c5aba6fb整包代理0超限、最差7/2；卡118 R3实测162.31MHz，G本体27662LUT/23530FF/14APM/27DRM，满足150MHz设计点，165MHz余9条已知负余量；最终零周期面积版留整GPU测量，见同日geometry时序RTL报告。投影系数的operand/pack异步读口改为两个副本，各读地址由16个分区FF直接驱动；增加两个32×16叶（16代理LR），消除return-ready/context选择到物理RAM读地址的组合路径。
+
+### 最终零周期面积（已批准并实施）
+81c4e2e93仅给G使用固定消费的native模块，保留4scalar/3DP与12/16边沿，通用FP32及背压契约保持；native十个queue删去，G的queue仅64个index标签。
+a0f9783c8核对完整消费者后清零metadata[102:101]，删除14context各两位Z outcode；Z inside判定仍直接消费phase1结果，DDR布局不变。9c8f70926将被PDS保留的opcode五FF缩为两动态位，同沿拼常量。
+最终Yosys相对R3 −259LUT/−77等效FF/−80代理LR，core7492/256、完整8999/256、半裁剪48647/32实测不变；实际净PDS资源和165MHz余量留整GPU。未实施标签FF、属性串行、单SFU，取舍按R3实际分母列于build/grg/area-candidates-r2.md交协调者判断。

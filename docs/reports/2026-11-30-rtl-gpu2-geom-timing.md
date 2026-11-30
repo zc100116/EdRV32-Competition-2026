@@ -102,3 +102,18 @@ R3独立intersect678LUT/449FF、1721端点0/0、最差3；post3113/1995、6954�
 fanout.py参考66829个net、1091个>16、最大700（reset），含代理合并的clip地址副本，不能当PDS实际扇出；完整TSV保留所有负载，第三轮核对具体保留状态和失败路径即可。
 冻结源码及所有最终回归/资源小JSON、完整G mapped JSON已归档build/grg/remote/r3-final；165MHz实际slack及G本体资源待协调者卡118第三轮，未宣称物理通过。
 面积候选更新在build/grg/area-candidates-r2.md，逐项给LUT/FF/DRM/APM绝对值、R2子模块与器件容量比例，以及D1/core/目标负载代价；未按已撤回的固定比例自动采用方案。
+
+## 第三轮后零周期面积
+卡118 R3原文646bb59d2：G本体27662LUT/23530FF/14APM/27DRM，162.31MHz；WNS−0.100ns@165，满足150MHz设计点。状态4/opcode5/区域44及post7+6全部保留，不能再把syn_preserve视作已裁常量。
+剩9条：8条交点选择/active→LZ（多处RS），1条vec_data[89]→post outcode。检查scalar/prepare的LZ寄存器均是无复位数据捕获，RS为ADS映射推断；没有可靠的零资源、零拍RTL改法，按协调者指示保留已知余量，整GPU再测，不另派PDS卡。
+81c4e2e93新增G专用geom_native，四个scalar和三DP加法器不变，原head捕获沿直接收结果，vec/DP有效为12/16沿；删除十个queue及信用/读写指针/区域地址/forwarding选择。通用edrv32_gpu2_fp32原文件和任意合法背压契约保持。
+a0f9783c8删除post14context各两个Z outcode FF：inside/needed在phase1直接使用Z符号与零分类；metadata[102:101]置零。draw只消费地址/XY/inside，快照字段7只复制，clip数值运算止于field6、交点元数据置零，DDR不含这些高位；生产逐字节回归验证不变。
+9c8f70926将交点operation_r从5缩至2，只捕获动态bit0/bit3，其余3位直接常量；R3原文有五个GTP_DFF，结构省3个保留常量FF；Yosys此前已裁，不重复计代理收益。
+新单测python3 verif/unit/gpu2_geom_native/run.py：Python v2独立数值期望2048请求，前1024连续II1，严格12/16拍，155次vec/DP同拍返回，全过；python3 verif/unit/gpu2_fp32/run_vec.py原通用2048背压用例全过。
+最终生产datapath416/交点128/投影48/bbox512及三请求/三同拍返回通过；ISA98 STORE/14148拍、core1792 STORE/13184拍，D1窗口7492/256未变；包级124命令/11帧/8612写beat/3679AR逐字节通过，完整D1 8999/256、半裁剪48647/32与R3逐周期一致。
+最终9c8f70926整包34556LUT/18974FD+1496SRL=20470等效FF/14APM/27DRM/1368代理LR；对R3 34815/20547/14/27为−259LUT/−77等效FF/−80代理LR，均不增加周期。64694端点0/0、最差7/2，403个FF直驱异步读地址/260常量/0组合地址。
+独立native11320LUT/5419FD+470SRL=5889FF/8APM，无RAM；math18692LUT/8987FD+1495SRL=10482FF/12APM/1DRM/LR304；post3050/1967（比R3−63LUT/−28FF）；intersect673/449（−5LUT、代理FF不变），皆0超限；级数只作参考。
+仅queue宏74→64（index保留64），SDP36/SDP72/ROM/word16/clip64实例数17/9/1/43/32不变，APM14/DRM27不变，无新IP。删宏物理容量160LR不等于整包PDS净LUT；最终面积版尚未PDS，实际资源/165MHz margin留整GPU探针。
+31个生产/探针文件style0，G及probe lint -Wall均0；全部最终日志/完整G mapped JSON及单位小JSON在build/grg/remote/area-final，工具版本仍Verilator5.051 devel/Yosys0.67+94。
+后续三个取舍族（标签FF两种、串行属性、单SFU）未实施；build/grg/area-candidates-r2.md已按R3实际index2401/765、front4232/2238、SFU4877/4448及器件159800/319600/415/740给绝对值/模块与器件比例及core/D1/密集负载影响，交协调者汇总判断，不套固定比例。
+更新含交点子模块的clip父级：1916LUT/851FF/512代理LR，3626端点0/0、最差4/2；没有把R3前的旧交点子块资源沿用为最终clip值。
