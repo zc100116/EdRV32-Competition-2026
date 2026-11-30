@@ -62,7 +62,9 @@ module edrv32_gpu2_geom_intersect (
     // 256-bit operand mux. Prevent ADS from extracting this state chain as SRL.
     (* keep = "true", syn_keep = 1 *) wire [4:0] a_next_w;
     (* keep = "true", syn_keep = 1 *) wire [5:0] b_not_next_w;
-    (* keep = "true", syn_preserve = 1, syn_srlstyle = "registers" *) reg [4:0] operation_r;
+    // R3 preserved all five opcode FF, including three constant bits.
+    // Retain only the dynamic MUL bit0 and reciprocal bit3 at the same edge.
+    (* keep = "true", syn_preserve = 1, syn_srlstyle = "registers" *) reg [1:0] operation_r;
     assign a_next_w = {state_next_w == S_SCALE, state_next_w == S_SUB,
         state_next_w == S_MULB, state_next_w == S_MULA, state_next_w == S_DIFF};
     assign b_not_next_w = ~{state_next_w == S_SCALE, state_next_w == S_SUB,
@@ -96,10 +98,10 @@ module edrv32_gpu2_geom_intersect (
         else state_r <= state_next_w;
     end
     always @(posedge clk_i) begin
-        operation_r <= state_next_w == S_DIFF || state_next_w == S_SUB ? 5'd2
-            : state_next_w == S_RCP ? 5'd10 : 5'd3;
+        operation_r <= {state_next_w == S_RCP,
+            !(state_next_w == S_DIFF || state_next_w == S_SUB || state_next_w == S_RCP)};
     end
-    assign math_op_o = operation_r;
+    assign math_op_o = {1'b0, operation_r[1], 1'b0, 1'b1, operation_r[0]};
     genvar region;
     generate
         for (region = 0; region < 4; region = region + 1) begin : g_operands
