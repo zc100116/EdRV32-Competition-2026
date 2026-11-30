@@ -1,0 +1,1319 @@
+Startpoint  : u_core/u_div/divisor_r[15]/opit_0_L6Q_perm/CLK
+Endpoint    : u_core/u_div/divisor_r[13]/opit_0_L6Q_perm/I3
+Path Group  : clk_cpu2_core1
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.152  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.620
+  Launch Clock Delay      :  2.226
+  Clock Pessimism Removal :  -0.242
+
+ Location                          Delay Type             Incr        Path         Logical Resource 
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.445       0.491 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.491         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.073       0.564 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.690       1.254         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.097       1.351 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     0.875       2.226         ntclkbufg_0      
+ CLMA_255_612/CLK                                                          r       u_core/u_div/divisor_r[15]/opit_0_L6Q_perm/CLK
+
+ CLMA_255_612/Q2                   tco                   0.103       2.329 r       u_core/u_div/divisor_r[15]/opit_0_L6Q_perm/L6Q
+                                   net (fanout=3)        0.122       2.451         u_core/u_div/divisor_r [15]
+ CLMA_261_606/A3                                                           r       u_core/u_div/divisor_r[13]/opit_0_L6Q_perm/I3
+
+ Data arrival time                                                   2.451         Logic Levels: 0  
+                                                                                   Logic: 0.103ns(45.778%), Route: 0.122ns(54.222%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.521       0.567 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.567         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.087       0.654 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.824       1.478         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.115       1.593 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     1.027       2.620         ntclkbufg_0      
+ CLMA_261_606/CLK                                                          r       u_core/u_div/divisor_r[13]/opit_0_L6Q_perm/CLK
+ clock pessimism                                        -0.242       2.378                          
+ clock uncertainty                                       0.000       2.378                          
+
+ Hold time                                              -0.028       2.350                          
+
+ Data required time                                                  2.350                          
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.350                          
+ Data arrival time                                                   2.451                          
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.101                          
+====================================================================================================
+
+====================================================================================================
+
+
+Startpoint  : u_core/u_commit/g_wb[0].g_present.data_r[7]/opit_0_L6Q_perm/CLK
+Endpoint    : u_core/u_rf/g_read[1].g_active.u_bank0/u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_rf/mem_3/ram32x2d/DIH
+Path Group  : clk_cpu2_core1
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.019  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.650
+  Launch Clock Delay      :  2.253
+  Clock Pessimism Removal :  -0.378
+
+ Location                          Delay Type             Incr        Path         Logical Resource 
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.445       0.491 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.491         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.073       0.564 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.690       1.254         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.097       1.351 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     0.902       2.253         ntclkbufg_0      
+ CLMA_117_468/CLK                                                          r       u_core/u_commit/g_wb[0].g_present.data_r[7]/opit_0_L6Q_perm/CLK
+
+ CLMA_117_468/Q3                   tco                   0.109       2.362 f       u_core/u_commit/g_wb[0].g_present.data_r[7]/opit_0_L6Q_perm/L6Q
+                                   net (fanout=5)        0.173       2.535         u_core/wb0_data_w [7]
+ CLMS_111_475/AD                                                           f       u_core/u_rf/g_read[1].g_active.u_bank0/u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_rf/mem_3/ram32x2d/DIH
+
+ Data arrival time                                                   2.535         Logic Levels: 0  
+                                                                                   Logic: 0.109ns(38.652%), Route: 0.173ns(61.348%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.521       0.567 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.567         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.087       0.654 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.824       1.478         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.115       1.593 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     1.057       2.650         ntclkbufg_0      
+ CLMS_111_475/CLK                                                          r       u_core/u_rf/g_read[1].g_active.u_bank0/u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_rf/mem_3/ram32x2d/CLK
+ clock pessimism                                        -0.378       2.272                          
+ clock uncertainty                                       0.000       2.272                          
+
+ Hold time                                               0.161       2.433                          
+
+ Data required time                                                  2.433                          
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.433                          
+ Data arrival time                                                   2.535                          
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.102                          
+====================================================================================================
+
+====================================================================================================
+
+
+Startpoint  : u_core/u_frontend/g_tage.u_tage/event_r[65]/opit_0_srl/CLK
+Endpoint    : u_core/u_frontend/g_tage.u_tage/g_table[1].u_train/u_ip/U_ipm2l_sdpram_ip_ram_cpu2_tage_train/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/ADA[9]
+Path Group  : clk_cpu2_core1
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.145  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.612
+  Launch Clock Delay      :  2.225
+  Clock Pessimism Removal :  -0.242
+
+ Location                          Delay Type             Incr        Path         Logical Resource 
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.445       0.491 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.491         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.073       0.564 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.690       1.254         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.097       1.351 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     0.874       2.225         ntclkbufg_0      
+ CLMS_255_301/CLK                                                          r       u_core/u_frontend/g_tage.u_tage/event_r[65]/opit_0_srl/CLK
+
+ CLMS_255_301/CR0                  tco                   0.123       2.348 f       u_core/u_frontend/g_tage.u_tage/event_r[65]/opit_0_srl/CR0
+                                   net (fanout=7)        0.190       2.538         u_core/u_frontend/g_tage.u_tage/capture_event_r [65]
+ DRM_280_306/ADA0[9]                                                       f       u_core/u_frontend/g_tage.u_tage/g_table[1].u_train/u_ip/U_ipm2l_sdpram_ip_ram_cpu2_tage_train/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/ADA[9]
+
+ Data arrival time                                                   2.538         Logic Levels: 0  
+                                                                                   Logic: 0.123ns(39.297%), Route: 0.190ns(60.703%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.521       0.567 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.567         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.087       0.654 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.824       1.478         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.115       1.593 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     1.019       2.612         ntclkbufg_0      
+ DRM_280_306/CLKA[0]                                                       r       u_core/u_frontend/g_tage.u_tage/g_table[1].u_train/u_ip/U_ipm2l_sdpram_ip_ram_cpu2_tage_train/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/CLKA
+ clock pessimism                                        -0.242       2.370                          
+ clock uncertainty                                       0.000       2.370                          
+
+ Hold time                                               0.064       2.434                          
+
+ Data required time                                                  2.434                          
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.434                          
+ Data arrival time                                                   2.538                          
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.104                          
+====================================================================================================
+
+====================================================================================================
+
+
+Startpoint  : u_core/u_frontend/ex_predict_train_fast_index_r[0]/opit_0_L6QL5Q1_perm/CLK
+Endpoint    : u_core/u_frontend/u_predictor/u_fast/g_copy[1].g_bank[0].u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_fast/mem_1/ram128x1d/WADDR[0]
+Path Group  : clk_cpu2_core1
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.013  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.613
+  Launch Clock Delay      :  2.222
+  Clock Pessimism Removal :  -0.378
+
+ Location                          Delay Type             Incr        Path         Logical Resource 
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.445       0.491 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.491         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.073       0.564 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.690       1.254         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.097       1.351 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     0.871       2.222         ntclkbufg_0      
+ CLMA_249_343/CLK                                                          r       u_core/u_frontend/ex_predict_train_fast_index_r[0]/opit_0_L6QL5Q1_perm/CLK
+
+ CLMA_249_343/Q0                   tco                   0.109       2.331 f       u_core/u_frontend/ex_predict_train_fast_index_r[0]/opit_0_L6QL5Q1_perm/L6Q
+                                   net (fanout=192)      0.169       2.500         u_core/u_frontend/ex_predict_train_fast_index_r [0]
+ CLMS_255_349/D0                                                           f       u_core/u_frontend/u_predictor/u_fast/g_copy[1].g_bank[0].u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_fast/mem_1/ram128x1d/WADDR[0]
+
+ Data arrival time                                                   2.500         Logic Levels: 0  
+                                                                                   Logic: 0.109ns(39.209%), Route: 0.169ns(60.791%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.521       0.567 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.567         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.087       0.654 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.824       1.478         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.115       1.593 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     1.020       2.613         ntclkbufg_0      
+ CLMS_255_349/CLK                                                          r       u_core/u_frontend/u_predictor/u_fast/g_copy[1].g_bank[0].u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_fast/mem_1/ram128x1d/CLK
+ clock pessimism                                        -0.378       2.235                          
+ clock uncertainty                                       0.000       2.235                          
+
+ Hold time                                               0.161       2.396                          
+
+ Data required time                                                  2.396                          
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.396                          
+ Data arrival time                                                   2.500                          
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.104                          
+====================================================================================================
+
+====================================================================================================
+
+
+Startpoint  : u_core/u_frontend/g_tage.u_tage/event_r[30]/opit_0_srl/CLK
+Endpoint    : u_core/u_frontend/g_tage.u_tage/previous_rows_r[29]/opit_0_L6Q_perm/I4
+Path Group  : clk_cpu2_core1
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.153  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.614
+  Launch Clock Delay      :  2.219
+  Clock Pessimism Removal :  -0.242
+
+ Location                          Delay Type             Incr        Path         Logical Resource 
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.445       0.491 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.491         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.073       0.564 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.690       1.254         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.097       1.351 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     0.868       2.219         ntclkbufg_0      
+ CLMA_273_300/CLK                                                          r       u_core/u_frontend/g_tage.u_tage/event_r[30]/opit_0_srl/CLK
+
+ CLMA_273_300/CR2                  tco                   0.122       2.341 r       u_core/u_frontend/g_tage.u_tage/event_r[30]/opit_0_srl/CR0
+                                   net (fanout=3)        0.116       2.457         u_core/u_frontend/g_tage.u_tage/capture_event_r [30]
+ CLMA_273_306/D4                                                           r       u_core/u_frontend/g_tage.u_tage/previous_rows_r[29]/opit_0_L6Q_perm/I4
+
+ Data arrival time                                                   2.457         Logic Levels: 0  
+                                                                                   Logic: 0.122ns(51.261%), Route: 0.116ns(48.739%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.521       0.567 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.567         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.087       0.654 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.824       1.478         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.115       1.593 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     1.021       2.614         ntclkbufg_0      
+ CLMA_273_306/CLK                                                          r       u_core/u_frontend/g_tage.u_tage/previous_rows_r[29]/opit_0_L6Q_perm/CLK
+ clock pessimism                                        -0.242       2.372                          
+ clock uncertainty                                       0.000       2.372                          
+
+ Hold time                                              -0.021       2.351                          
+
+ Data required time                                                  2.351                          
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.351                          
+ Data arrival time                                                   2.457                          
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.106                          
+====================================================================================================
+
+====================================================================================================
+
+
+Startpoint  : u_core/u_frontend/g_tage.u_tage/event_r[31]/opit_0_srl/CLK
+Endpoint    : u_core/u_frontend/g_tage.u_tage/previous_rows_r[30]/opit_0_L6Q_perm/I4
+Path Group  : clk_cpu2_core1
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.153  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.614
+  Launch Clock Delay      :  2.219
+  Clock Pessimism Removal :  -0.242
+
+ Location                          Delay Type             Incr        Path         Logical Resource 
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.445       0.491 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.491         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.073       0.564 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.690       1.254         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.097       1.351 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     0.868       2.219         ntclkbufg_0      
+ CLMA_273_300/CLK                                                          r       u_core/u_frontend/g_tage.u_tage/event_r[31]/opit_0_srl/CLK
+
+ CLMA_273_300/CR3                  tco                   0.120       2.339 r       u_core/u_frontend/g_tage.u_tage/event_r[31]/opit_0_srl/CR0
+                                   net (fanout=3)        0.118       2.457         u_core/u_frontend/g_tage.u_tage/capture_event_r [31]
+ CLMA_273_306/C4                                                           r       u_core/u_frontend/g_tage.u_tage/previous_rows_r[30]/opit_0_L6Q_perm/I4
+
+ Data arrival time                                                   2.457         Logic Levels: 0  
+                                                                                   Logic: 0.120ns(50.420%), Route: 0.118ns(49.580%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.521       0.567 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.567         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.087       0.654 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.824       1.478         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.115       1.593 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     1.021       2.614         ntclkbufg_0      
+ CLMA_273_306/CLK                                                          r       u_core/u_frontend/g_tage.u_tage/previous_rows_r[30]/opit_0_L6Q_perm/CLK
+ clock pessimism                                        -0.242       2.372                          
+ clock uncertainty                                       0.000       2.372                          
+
+ Hold time                                              -0.024       2.348                          
+
+ Data required time                                                  2.348                          
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.348                          
+ Data arrival time                                                   2.457                          
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.109                          
+====================================================================================================
+
+====================================================================================================
+
+
+Startpoint  : u_core/u_frontend/ex_predict_train_pc_r[23]/opit_0/CLK
+Endpoint    : u_core/u_frontend/u_predictor/g_word[1].u_btb/u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_btb/mem_49/ram64x1d/DI
+Path Group  : clk_cpu2_core1
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.061  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.596
+  Launch Clock Delay      :  2.190
+  Clock Pessimism Removal :  -0.345
+
+ Location                          Delay Type             Incr        Path         Logical Resource 
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.445       0.491 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.491         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.073       0.564 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.690       1.254         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.097       1.351 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     0.839       2.190         ntclkbufg_0      
+ CLMA_291_438/CLK                                                          r       u_core/u_frontend/ex_predict_train_pc_r[23]/opit_0/CLK
+
+ CLMA_291_438/Q3                   tco                   0.103       2.293 r       u_core/u_frontend/ex_predict_train_pc_r[23]/opit_0/Q
+                                   net (fanout=2)        0.226       2.519         u_core/u_frontend/ex_predict_train_pc_r [23]
+ CLMS_267_421/AD                                                           r       u_core/u_frontend/u_predictor/g_word[1].u_btb/u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_btb/mem_49/ram64x1d/DI
+
+ Data arrival time                                                   2.519         Logic Levels: 0  
+                                                                                   Logic: 0.103ns(31.307%), Route: 0.226ns(68.693%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.521       0.567 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.567         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.087       0.654 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.824       1.478         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.115       1.593 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     1.003       2.596         ntclkbufg_0      
+ CLMS_267_421/CLK                                                          r       u_core/u_frontend/u_predictor/g_word[1].u_btb/u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_btb/mem_49/ram64x1d/CLK
+ clock pessimism                                        -0.345       2.251                          
+ clock uncertainty                                       0.000       2.251                          
+
+ Hold time                                               0.159       2.410                          
+
+ Data required time                                                  2.410                          
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.410                          
+ Data arrival time                                                   2.519                          
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.109                          
+====================================================================================================
+
+====================================================================================================
+
+
+Startpoint  : u_core/u_frontend/ex_predict_train_pc_r[8]/opit_0/CLK
+Endpoint    : u_core/u_frontend/u_predictor/g_word[1].u_btb/u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_btb/mem_50/ram64x1d/WADDR[5]
+Path Group  : clk_cpu2_core1
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.021  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.599
+  Launch Clock Delay      :  2.200
+  Clock Pessimism Removal :  -0.378
+
+ Location                          Delay Type             Incr        Path         Logical Resource 
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.445       0.491 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.491         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.073       0.564 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.690       1.254         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.097       1.351 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     0.849       2.200         ntclkbufg_0      
+ CLMA_267_432/CLK                                                          r       u_core/u_frontend/ex_predict_train_pc_r[8]/opit_0/CLK
+
+ CLMA_267_432/Q2                   tco                   0.109       2.309 f       u_core/u_frontend/ex_predict_train_pc_r[8]/opit_0/Q
+                                   net (fanout=180)      0.183       2.492         u_core/u_frontend/ex_predict_train_pc_r [8]
+ CLMS_261_415/D5                                                           f       u_core/u_frontend/u_predictor/g_word[1].u_btb/u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_btb/mem_50/ram64x1d/WADDR[5]
+
+ Data arrival time                                                   2.492         Logic Levels: 0  
+                                                                                   Logic: 0.109ns(37.329%), Route: 0.183ns(62.671%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.521       0.567 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.567         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.087       0.654 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.824       1.478         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.115       1.593 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     1.006       2.599         ntclkbufg_0      
+ CLMS_261_415/CLK                                                          r       u_core/u_frontend/u_predictor/g_word[1].u_btb/u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_btb/mem_50/ram64x1d/CLK
+ clock pessimism                                        -0.378       2.221                          
+ clock uncertainty                                       0.000       2.221                          
+
+ Hold time                                               0.161       2.382                          
+
+ Data required time                                                  2.382                          
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.382                          
+ Data arrival time                                                   2.492                          
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.110                          
+====================================================================================================
+
+====================================================================================================
+
+
+Startpoint  : u_core/u_issue/tail_r[1]/opit_0_inv_L6Q_perm/CLK
+Endpoint    : u_core/u_completion/g_metadata_bank[0].g_head_read[0].u_pc/u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_rf/mem_11/ram32x2d/WADDR[0]
+Path Group  : clk_cpu2_core1
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.014  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.635
+  Launch Clock Delay      :  2.243
+  Clock Pessimism Removal :  -0.378
+
+ Location                          Delay Type             Incr        Path         Logical Resource 
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.445       0.491 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.491         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.073       0.564 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.690       1.254         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.097       1.351 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     0.892       2.243         ntclkbufg_0      
+ CLMS_177_373/CLK                                                          r       u_core/u_issue/tail_r[1]/opit_0_inv_L6Q_perm/CLK
+
+ CLMS_177_373/Q2                   tco                   0.109       2.352 f       u_core/u_issue/tail_r[1]/opit_0_inv_L6Q_perm/L6Q
+                                   net (fanout=76)       0.178       2.530         u_core/lsu_id_tag_w [1]
+ CLMS_177_379/D0                                                           f       u_core/u_completion/g_metadata_bank[0].g_head_read[0].u_pc/u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_rf/mem_11/ram32x2d/WADDR[0]
+
+ Data arrival time                                                   2.530         Logic Levels: 0  
+                                                                                   Logic: 0.109ns(37.979%), Route: 0.178ns(62.021%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.521       0.567 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.567         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.087       0.654 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.824       1.478         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.115       1.593 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     1.042       2.635         ntclkbufg_0      
+ CLMS_177_379/CLK                                                          r       u_core/u_completion/g_metadata_bank[0].g_head_read[0].u_pc/u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_rf/mem_11/ram32x2d/CLK
+ clock pessimism                                        -0.378       2.257                          
+ clock uncertainty                                       0.000       2.257                          
+
+ Hold time                                               0.161       2.418                          
+
+ Data required time                                                  2.418                          
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.418                          
+ Data arrival time                                                   2.530                          
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.112                          
+====================================================================================================
+
+====================================================================================================
+
+
+Startpoint  : u_core/u_frontend/ex_predict_train_pc_r[27]/opit_0/CLK
+Endpoint    : u_core/u_frontend/u_predictor/g_word[0].u_btb/u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_btb/mem_53/ram64x1d/DI
+Path Group  : clk_cpu2_core1
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.038  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.573
+  Launch Clock Delay      :  2.190
+  Clock Pessimism Removal :  -0.345
+
+ Location                          Delay Type             Incr        Path         Logical Resource 
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.445       0.491 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.491         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.073       0.564 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.690       1.254         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.097       1.351 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     0.839       2.190         ntclkbufg_0      
+ CLMA_291_438/CLK                                                          r       u_core/u_frontend/ex_predict_train_pc_r[27]/opit_0/CLK
+
+ CLMA_291_438/Q2                   tco                   0.103       2.293 r       u_core/u_frontend/ex_predict_train_pc_r[27]/opit_0/Q
+                                   net (fanout=2)        0.206       2.499         u_core/u_frontend/ex_predict_train_pc_r [27]
+ CLMS_321_439/AD                                                           r       u_core/u_frontend/u_predictor/g_word[0].u_btb/u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_btb/mem_53/ram64x1d/DI
+
+ Data arrival time                                                   2.499         Logic Levels: 0  
+                                                                                   Logic: 0.103ns(33.333%), Route: 0.206ns(66.667%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.521       0.567 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.567         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.087       0.654 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.824       1.478         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.115       1.593 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     0.980       2.573         ntclkbufg_0      
+ CLMS_321_439/CLK                                                          r       u_core/u_frontend/u_predictor/g_word[0].u_btb/u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_btb/mem_53/ram64x1d/CLK
+ clock pessimism                                        -0.345       2.228                          
+ clock uncertainty                                       0.000       2.228                          
+
+ Hold time                                               0.159       2.387                          
+
+ Data required time                                                  2.387                          
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.387                          
+ Data arrival time                                                   2.499                          
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.112                          
+====================================================================================================
+
+====================================================================================================
+
+
+Startpoint  : u_core/u_cache_ctrl/op_size_r[1]/opit_0_inv_L6QL5Q_perm/CLK
+Endpoint    : u_core/u_cache_ctrl/maint_size_o[0]/opit_0/D
+Path Group  : clk_cpu2_core1
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.151  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.652
+  Launch Clock Delay      :  2.259
+  Clock Pessimism Removal :  -0.242
+
+ Location                          Delay Type             Incr        Path         Logical Resource 
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.445       0.491 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.491         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.073       0.564 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.690       1.254         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.097       1.351 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     0.908       2.259         ntclkbufg_0      
+ CLMA_165_613/CLK                                                          r       u_core/u_cache_ctrl/op_size_r[1]/opit_0_inv_L6QL5Q_perm/CLK
+
+ CLMA_165_613/Q0                   tco                   0.103       2.362 r       u_core/u_cache_ctrl/op_size_r[1]/opit_0_inv_L6QL5Q_perm/L6Q
+                                   net (fanout=3)        0.187       2.549         u_core/u_cache_ctrl/op_size_r [0]
+ CLMA_165_594/M3                                                           r       u_core/u_cache_ctrl/maint_size_o[0]/opit_0/D
+
+ Data arrival time                                                   2.549         Logic Levels: 0  
+                                                                                   Logic: 0.103ns(35.517%), Route: 0.187ns(64.483%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.521       0.567 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.567         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.087       0.654 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.824       1.478         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.115       1.593 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     1.059       2.652         ntclkbufg_0      
+ CLMA_165_594/CLK                                                          r       u_core/u_cache_ctrl/maint_size_o[0]/opit_0/CLK
+ clock pessimism                                        -0.242       2.410                          
+ clock uncertainty                                       0.000       2.410                          
+
+ Hold time                                               0.026       2.436                          
+
+ Data required time                                                  2.436                          
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.436                          
+ Data arrival time                                                   2.549                          
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.113                          
+====================================================================================================
+
+====================================================================================================
+
+
+Startpoint  : u_core/u_dcache/g_early_victim[1].held_victim_r[3]/opit_0_inv_L5Q_perm/CLK
+Endpoint    : u_core/u_dcache/g_early_victim[1].pipe_victim_r[3]/opit_0_L6Q_perm/I3
+Path Group  : clk_cpu2_core1
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.150  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.691
+  Launch Clock Delay      :  2.299
+  Clock Pessimism Removal :  -0.242
+
+ Location                          Delay Type             Incr        Path         Logical Resource 
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.445       0.491 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.491         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.073       0.564 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.690       1.254         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.097       1.351 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     0.948       2.299         ntclkbufg_0      
+ CLMA_57_606/CLK                                                           r       u_core/u_dcache/g_early_victim[1].held_victim_r[3]/opit_0_inv_L5Q_perm/CLK
+
+ CLMA_57_606/CR0                   tco                   0.122       2.421 r       u_core/u_dcache/g_early_victim[1].held_victim_r[3]/opit_0_inv_L5Q_perm/L5Q
+                                   net (fanout=1)        0.117       2.538         u_core/u_dcache/g_early_victim[1].held_victim_r [3]
+ CLMA_57_612/A3                                                            r       u_core/u_dcache/g_early_victim[1].pipe_victim_r[3]/opit_0_L6Q_perm/I3
+
+ Data arrival time                                                   2.538         Logic Levels: 0  
+                                                                                   Logic: 0.122ns(51.046%), Route: 0.117ns(48.954%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.521       0.567 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.567         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.087       0.654 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.824       1.478         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.115       1.593 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     1.098       2.691         ntclkbufg_0      
+ CLMA_57_612/CLK                                                           r       u_core/u_dcache/g_early_victim[1].pipe_victim_r[3]/opit_0_L6Q_perm/CLK
+ clock pessimism                                        -0.242       2.449                          
+ clock uncertainty                                       0.000       2.449                          
+
+ Hold time                                              -0.028       2.421                          
+
+ Data required time                                                  2.421                          
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.421                          
+ Data arrival time                                                   2.538                          
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.117                          
+====================================================================================================
+
+====================================================================================================
+
+
+Startpoint  : stimulus_r[74]/opit_0_inv_srl/CLK
+Endpoint    : dc_axi_rdata_r[23]/opit_0/D
+Path Group  : clk_cpu2_core1
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.015  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.654
+  Launch Clock Delay      :  2.261
+  Clock Pessimism Removal :  -0.378
+
+ Location                          Delay Type             Incr        Path         Logical Resource 
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.445       0.491 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.491         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.073       0.564 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.690       1.254         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.097       1.351 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     0.910       2.261         ntclkbufg_0      
+ CLMA_93_438/CLK                                                           r       stimulus_r[74]/opit_0_inv_srl/CLK
+
+ CLMA_93_438/Q0                    tco                   0.103       2.364 r       stimulus_r[74]/opit_0_inv_srl/Q0
+                                   net (fanout=1)        0.056       2.420         stimulus_r[74]   
+ CLMS_93_439/M3                                                            r       dc_axi_rdata_r[23]/opit_0/D
+
+ Data arrival time                                                   2.420         Logic Levels: 0  
+                                                                                   Logic: 0.103ns(64.780%), Route: 0.056ns(35.220%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.521       0.567 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.567         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.087       0.654 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.824       1.478         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.115       1.593 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     1.061       2.654         ntclkbufg_0      
+ CLMS_93_439/CLK                                                           r       dc_axi_rdata_r[23]/opit_0/CLK
+ clock pessimism                                        -0.378       2.276                          
+ clock uncertainty                                       0.000       2.276                          
+
+ Hold time                                               0.026       2.302                          
+
+ Data required time                                                  2.302                          
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.302                          
+ Data arrival time                                                   2.420                          
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.118                          
+====================================================================================================
+
+====================================================================================================
+
+
+Startpoint  : u_core/u_commit/g_wb[0].g_present.data_r[16]/opit_0_L6Q_perm/CLK
+Endpoint    : u_core/u_rf/g_read[1].g_active.u_bank0/u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_rf/mem_8/ram32x2d/DIL
+Path Group  : clk_cpu2_core1
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.012  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.651
+  Launch Clock Delay      :  2.261
+  Clock Pessimism Removal :  -0.378
+
+ Location                          Delay Type             Incr        Path         Logical Resource 
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.445       0.491 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.491         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.073       0.564 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.690       1.254         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.097       1.351 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     0.910       2.261         ntclkbufg_0      
+ CLMA_147_570/CLK                                                          r       u_core/u_commit/g_wb[0].g_present.data_r[16]/opit_0_L6Q_perm/CLK
+
+ CLMA_147_570/Q2                   tco                   0.109       2.370 f       u_core/u_commit/g_wb[0].g_present.data_r[16]/opit_0_L6Q_perm/L6Q
+                                   net (fanout=5)        0.182       2.552         u_core/wb0_data_w [16]
+ CLMS_147_553/M0                                                           f       u_core/u_rf/g_read[1].g_active.u_bank0/u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_rf/mem_8/ram32x2d/DIL
+
+ Data arrival time                                                   2.552         Logic Levels: 0  
+                                                                                   Logic: 0.109ns(37.457%), Route: 0.182ns(62.543%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.521       0.567 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.567         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.087       0.654 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.824       1.478         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.115       1.593 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     1.058       2.651         ntclkbufg_0      
+ CLMS_147_553/CLK                                                          r       u_core/u_rf/g_read[1].g_active.u_bank0/u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_rf/mem_8/ram32x2d/CLK
+ clock pessimism                                        -0.378       2.273                          
+ clock uncertainty                                       0.000       2.273                          
+
+ Hold time                                               0.161       2.434                          
+
+ Data required time                                                  2.434                          
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.434                          
+ Data arrival time                                                   2.552                          
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.118                          
+====================================================================================================
+
+====================================================================================================
+
+
+Startpoint  : u_core/u_icache/miss_addr_r[10]/opit_0/CLK
+Endpoint    : u_core/u_icache/g_way[0].g_single.u_data/u_ip/U_ipm2l_sdpram_ip_ram_cpu2_icache_data108/ADDR_LOOP[0].DATA_LOOP[2].U_GTP_DRM18K_E1/gopdrm_18k/ADA[10]
+Path Group  : clk_cpu2_core1
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.051  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.591
+  Launch Clock Delay      :  2.195
+  Clock Pessimism Removal :  -0.345
+
+ Location                          Delay Type             Incr        Path         Logical Resource 
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.445       0.491 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.491         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.073       0.564 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.690       1.254         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.097       1.351 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     0.844       2.195         ntclkbufg_0      
+ CLMA_285_421/CLK                                                          r       u_core/u_icache/miss_addr_r[10]/opit_0/CLK
+
+ CLMA_285_421/Q3                   tco                   0.109       2.304 f       u_core/u_icache/miss_addr_r[10]/opit_0/Q
+                                   net (fanout=30)       0.130       2.434         ic_axi_araddr_w[10]
+ DRM_280_396/ADA1[10]                                                      f       u_core/u_icache/g_way[0].g_single.u_data/u_ip/U_ipm2l_sdpram_ip_ram_cpu2_icache_data108/ADDR_LOOP[0].DATA_LOOP[2].U_GTP_DRM18K_E1/gopdrm_18k/ADA[10]
+
+ Data arrival time                                                   2.434         Logic Levels: 0  
+                                                                                   Logic: 0.109ns(45.607%), Route: 0.130ns(54.393%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.521       0.567 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.567         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.087       0.654 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.824       1.478         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.115       1.593 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     0.998       2.591         ntclkbufg_0      
+ DRM_280_396/CLKA[1]                                                       r       u_core/u_icache/g_way[0].g_single.u_data/u_ip/U_ipm2l_sdpram_ip_ram_cpu2_icache_data108/ADDR_LOOP[0].DATA_LOOP[2].U_GTP_DRM18K_E1/gopdrm_18k/CLKA
+ clock pessimism                                        -0.345       2.246                          
+ clock uncertainty                                       0.000       2.246                          
+
+ Hold time                                               0.069       2.315                          
+
+ Data required time                                                  2.315                          
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.315                          
+ Data arrival time                                                   2.434                          
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.119                          
+====================================================================================================
+
+====================================================================================================
+
+
+Startpoint  : u_core/u_frontend/ex_predict_train_pc_r[12]/opit_0/CLK
+Endpoint    : u_core/u_frontend/u_predictor/g_word[0].u_btb/u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_btb/mem_38/ram64x1d/DI
+Path Group  : clk_cpu2_core1
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.042  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.590
+  Launch Clock Delay      :  2.203
+  Clock Pessimism Removal :  -0.345
+
+ Location                          Delay Type             Incr        Path         Logical Resource 
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.445       0.491 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.491         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.073       0.564 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.690       1.254         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.097       1.351 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     0.852       2.203         ntclkbufg_0      
+ CLMA_273_402/CLK                                                          r       u_core/u_frontend/ex_predict_train_pc_r[12]/opit_0/CLK
+
+ CLMA_273_402/Q0                   tco                   0.103       2.306 r       u_core/u_frontend/ex_predict_train_pc_r[12]/opit_0/Q
+                                   net (fanout=2)        0.222       2.528         u_core/u_frontend/ex_predict_train_pc_r [12]
+ CLMS_291_403/AD                                                           r       u_core/u_frontend/u_predictor/g_word[0].u_btb/u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_btb/mem_38/ram64x1d/DI
+
+ Data arrival time                                                   2.528         Logic Levels: 0  
+                                                                                   Logic: 0.103ns(31.692%), Route: 0.222ns(68.308%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.521       0.567 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.567         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.087       0.654 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.824       1.478         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.115       1.593 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     0.997       2.590         ntclkbufg_0      
+ CLMS_291_403/CLK                                                          r       u_core/u_frontend/u_predictor/g_word[0].u_btb/u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_btb/mem_38/ram64x1d/CLK
+ clock pessimism                                        -0.345       2.245                          
+ clock uncertainty                                       0.000       2.245                          
+
+ Hold time                                               0.159       2.404                          
+
+ Data required time                                                  2.404                          
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.404                          
+ Data arrival time                                                   2.528                          
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.124                          
+====================================================================================================
+
+====================================================================================================
+
+
+Startpoint  : u_core/u_frontend/ex_predict_train_pc_r[18]/opit_0/CLK
+Endpoint    : u_core/u_frontend/u_predictor/g_word[1].u_btb/u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_btb/mem_44/ram64x1d/DI
+Path Group  : clk_cpu2_core1
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.018  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.589
+  Launch Clock Delay      :  2.193
+  Clock Pessimism Removal :  -0.378
+
+ Location                          Delay Type             Incr        Path         Logical Resource 
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.445       0.491 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.491         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.073       0.564 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.690       1.254         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.097       1.351 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     0.842       2.193         ntclkbufg_0      
+ CLMA_285_433/CLK                                                          r       u_core/u_frontend/ex_predict_train_pc_r[18]/opit_0/CLK
+
+ CLMA_285_433/Q0                   tco                   0.103       2.296 r       u_core/u_frontend/ex_predict_train_pc_r[18]/opit_0/Q
+                                   net (fanout=2)        0.198       2.494         u_core/u_frontend/ex_predict_train_pc_r [18]
+ CLMS_291_409/BD                                                           r       u_core/u_frontend/u_predictor/g_word[1].u_btb/u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_btb/mem_44/ram64x1d/DI
+
+ Data arrival time                                                   2.494         Logic Levels: 0  
+                                                                                   Logic: 0.103ns(34.219%), Route: 0.198ns(65.781%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.521       0.567 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.567         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.087       0.654 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.824       1.478         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.115       1.593 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     0.996       2.589         ntclkbufg_0      
+ CLMS_291_409/CLK                                                          r       u_core/u_frontend/u_predictor/g_word[1].u_btb/u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_btb/mem_44/ram64x1d/CLK
+ clock pessimism                                        -0.378       2.211                          
+ clock uncertainty                                       0.000       2.211                          
+
+ Hold time                                               0.159       2.370                          
+
+ Data required time                                                  2.370                          
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.370                          
+ Data arrival time                                                   2.494                          
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.124                          
+====================================================================================================
+
+====================================================================================================
+
+
+Startpoint  : u_core/u_frontend/ex_predict_train_fast_index_r[3]/opit_0_L6QL5Q_perm/CLK
+Endpoint    : u_core/u_frontend/u_predictor/u_fast/g_copy[1].g_bank[0].u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_fast/mem_1/ram128x1d/WADDR[1]
+Path Group  : clk_cpu2_core1
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.055  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.613
+  Launch Clock Delay      :  2.213
+  Clock Pessimism Removal :  -0.345
+
+ Location                          Delay Type             Incr        Path         Logical Resource 
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.445       0.491 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.491         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.073       0.564 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.690       1.254         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.097       1.351 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     0.862       2.213         ntclkbufg_0      
+ CLMA_273_348/CLK                                                          r       u_core/u_frontend/ex_predict_train_fast_index_r[3]/opit_0_L6QL5Q_perm/CLK
+
+ CLMA_273_348/Q3                   tco                   0.109       2.322 f       u_core/u_frontend/ex_predict_train_fast_index_r[3]/opit_0_L6QL5Q_perm/L6Q
+                                   net (fanout=192)      0.233       2.555         u_core/u_frontend/ex_predict_train_fast_index_r [1]
+ CLMS_255_349/D1                                                           f       u_core/u_frontend/u_predictor/u_fast/g_copy[1].g_bank[0].u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_fast/mem_1/ram128x1d/WADDR[1]
+
+ Data arrival time                                                   2.555         Logic Levels: 0  
+                                                                                   Logic: 0.109ns(31.871%), Route: 0.233ns(68.129%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.521       0.567 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.567         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.087       0.654 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.824       1.478         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.115       1.593 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     1.020       2.613         ntclkbufg_0      
+ CLMS_255_349/CLK                                                          r       u_core/u_frontend/u_predictor/u_fast/g_copy[1].g_bank[0].u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_fast/mem_1/ram128x1d/CLK
+ clock pessimism                                        -0.345       2.268                          
+ clock uncertainty                                       0.000       2.268                          
+
+ Hold time                                               0.161       2.429                          
+
+ Data required time                                                  2.429                          
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.429                          
+ Data arrival time                                                   2.555                          
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.126                          
+====================================================================================================
+
+====================================================================================================
+
+
+Startpoint  : u_core/u_div/divisor_three_r[2]/opit_0_L6Q_perm/CLK
+Endpoint    : u_core/u_div/divisor_three_r[0]/opit_0_L6Q_perm/I2
+Path Group  : clk_cpu2_core1
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.153  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.611
+  Launch Clock Delay      :  2.216
+  Clock Pessimism Removal :  -0.242
+
+ Location                          Delay Type             Incr        Path         Logical Resource 
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.445       0.491 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.491         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.073       0.564 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.690       1.254         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.097       1.351 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     0.865       2.216         ntclkbufg_0      
+ CLMA_285_613/CLK                                                          r       u_core/u_div/divisor_three_r[2]/opit_0_L6Q_perm/CLK
+
+ CLMA_285_613/Q2                   tco                   0.109       2.325 f       u_core/u_div/divisor_three_r[2]/opit_0_L6Q_perm/L6Q
+                                   net (fanout=2)        0.116       2.441         u_core/u_div/divisor_three_r [2]
+ CLMA_285_601/A2                                                           f       u_core/u_div/divisor_three_r[0]/opit_0_L6Q_perm/I2
+
+ Data arrival time                                                   2.441         Logic Levels: 0  
+                                                                                   Logic: 0.109ns(48.444%), Route: 0.116ns(51.556%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.521       0.567 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.567         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.087       0.654 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.824       1.478         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.115       1.593 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     1.018       2.611         ntclkbufg_0      
+ CLMA_285_601/CLK                                                          r       u_core/u_div/divisor_three_r[0]/opit_0_L6Q_perm/CLK
+ clock pessimism                                        -0.242       2.369                          
+ clock uncertainty                                       0.000       2.369                          
+
+ Hold time                                              -0.056       2.313                          
+
+ Data required time                                                  2.313                          
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.313                          
+ Data arrival time                                                   2.441                          
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.128                          
+====================================================================================================
+
+====================================================================================================
+
+
+Startpoint  : u_core/u_frontend/u_snapshot/tail_r[0]/opit_0_inv_L6Q_perm/CLK
+Endpoint    : u_core/u_frontend/u_ib/g_bank[1].g_word[0].u_payload/u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_rf/mem_1/ram32x2d/DIL
+Path Group  : clk_cpu2_core1
+Path Type   : min (fast corner)
+Path Class  : sequential timing path
+Clock Skew  :    0.046  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  2.642
+  Launch Clock Delay      :  2.251
+  Clock Pessimism Removal :  -0.345
+
+ Location                          Delay Type             Incr        Path         Logical Resource 
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.445       0.491 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.491         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.073       0.564 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.690       1.254         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.097       1.351 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     0.900       2.251         ntclkbufg_0      
+ CLMA_165_349/CLK                                                          r       u_core/u_frontend/u_snapshot/tail_r[0]/opit_0_inv_L6Q_perm/CLK
+
+ CLMA_165_349/Q0                   tco                   0.109       2.360 f       u_core/u_frontend/u_snapshot/tail_r[0]/opit_0_inv_L6Q_perm/L6Q
+                                   net (fanout=131)      0.230       2.590         u_core/u_frontend/snapshot_write0_sid_w [1]
+ CLMS_177_343/M0                                                           f       u_core/u_frontend/u_ib/g_bank[1].g_word[0].u_payload/u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_rf/mem_1/ram32x2d/DIL
+
+ Data arrival time                                                   2.590         Logic Levels: 0  
+                                                                                   Logic: 0.109ns(32.153%), Route: 0.230ns(67.847%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core1 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.521       0.567 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.567         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.087       0.654 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        0.824       1.478         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.115       1.593 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=7997)     1.049       2.642         ntclkbufg_0      
+ CLMS_177_343/CLK                                                          r       u_core/u_frontend/u_ib/g_bank[1].g_word[0].u_payload/u_ip/u_ipm_distributed_sdpram_ip_lutram_cpu2_rf/mem_1/ram32x2d/CLK
+ clock pessimism                                        -0.345       2.297                          
+ clock uncertainty                                       0.000       2.297                          
+
+ Hold time                                               0.161       2.458                          
+
+ Data required time                                                  2.458                          
+----------------------------------------------------------------------------------------------------
+ Data required time                                                  2.458                          
+ Data arrival time                                                   2.590                          
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.132                          
+====================================================================================================
+
+====================================================================================================
+
