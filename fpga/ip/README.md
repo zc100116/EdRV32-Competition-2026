@@ -24,7 +24,7 @@ completion包装复用RF IP，RAS用寄存器，整数乘法由综合推断，�
 | `ip_ram_cpu2_icache_data54` | DRM，同步读，指令与静态预译码合存 | 2048×54 | `edrv32_ram_cpu2_icache_data54` | W2 I$×4；W1/D$不用 | [ip_ram_cpu2_icache_data54.md](ip_ram_cpu2_icache_data54.md) | 整核待生成 |
 | `ip_ram_cpu2_icache_data108` | DRM，同步读，指令与静态预译码合存 | 2048×108 | `edrv32_ram_cpu2_icache_data108` | W1 I$×2；W2/D$不用 | [ip_ram_cpu2_icache_data108.md](ip_ram_cpu2_icache_data108.md) | 整核待生成 |
 | `ip_ram_cpu2_cache_tag` | DRM，同步读 | 512×19 | `edrv32_ram_cpu2_cache_tag` | W1 I$×2、W2 I$×4；D$用dtag | [ip_ram_cpu2_cache_tag.md](ip_ram_cpu2_cache_tag.md) | 整核待生成 |
-| `ip_ram_cpu2_tage` | DRM，同步读 | 256×16 | `edrv32_ram_cpu2_tage` | 四表奇偶预测bank，共8 | [ip_ram_cpu2_tage.md](ip_ram_cpu2_tage.md) | 整数探针待生成 |
+| `ip_ram_cpu2_tage` | DRM，同步读 | 512×16（只用低 256） | `edrv32_ram_cpu2_tage` | 四表奇偶预测bank，共8 | [ip_ram_cpu2_tage.md](ip_ram_cpu2_tage.md) | 整数探针待生成 |
 | `ip_ram_cpu2_tage_train` | DRM，同步读 | 512×16 | `edrv32_ram_cpu2_tage_train` | 四表训练副本，共4 | [ip_ram_cpu2_tage_train.md](ip_ram_cpu2_tage_train.md) | 整数探针待生成 |
 | `ip_ram_cpu2_base` | DRM，同步读 | 2048×2 | `edrv32_ram_cpu2_base` | 基表奇偶预测bank，共2 | [ip_ram_cpu2_base.md](ip_ram_cpu2_base.md) | 整数探针待生成 |
 | `ip_ram_cpu2_base_train` | DRM，同步读 | 4096×2 | `edrv32_ram_cpu2_base_train` | 基表训练副本×1 | [ip_ram_cpu2_base_train.md](ip_ram_cpu2_base_train.md) | 整数探针待生成 |

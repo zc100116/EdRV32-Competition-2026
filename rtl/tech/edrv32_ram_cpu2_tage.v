@@ -15,16 +15,18 @@ module edrv32_ram_cpu2_tage (
     output wire [15:0] rd_data_o
 );
 `ifdef EDRV32_FPGA_MEMORY_MODE
+    // An 18K DRM SDP needs a 9-bit address; the IP is 512 deep and the
+    // upper half is never addressed (fpga/ip/ip_ram_cpu2_tage.md).
     ip_ram_cpu2_tage u_ip (
         .wr_clk(clk_i),
         .wr_en(wr_en_i),
-        .wr_addr(wr_addr_i),
+        .wr_addr({1'b0, wr_addr_i}),
         .wr_data(wr_data_i),
         .rd_clk(clk_i),
         .wr_rst(1'b0),
         .rd_rst(1'b0),
         .rd_clk_en(rd_en_i),
-        .rd_addr(rd_addr_i),
+        .rd_addr({1'b0, rd_addr_i}),
         .rd_data(rd_data_o)
     );
 `else
