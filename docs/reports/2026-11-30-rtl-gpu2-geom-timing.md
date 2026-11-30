@@ -1,19 +1,19 @@
 # GPU v2 G 时序收敛测量（2026-11-30）
-基线RTL250d7952a+a9ca1e228；PDS卡118 ea7751963，汇总2aa11a481；当前轮尚在开发，不宣称完成/通过。
+基线RTL250d7952a+a9ca1e228；PDS卡118 ea7751963，汇总2aa11a481；R2冻结RTL7c5aba6fb；全G代理0超限，实际PDS未测。
 PDS PG2L200H-6、4.545ns，G整包u_geom为28803LUT/23752FF/14APM/28DRM；含探针29251/24988；WNS−9.825ns、69.6MHz。
 Yosys 0.67+94，原34371LUT/19223FF/14APM/28DRM；新工具verif/block/gpu2_geom/timing.py读取该次mapped JSON，不生成或比较周期模型。
 端点枚举包含FD的D/CE、同步RAM/APM输入、包输出；异步RAM将rd_addr依赖传到rd_data，同时另追RAM数据出口；CARRY4按逐输出位的真实低位依赖传播，不把高位输入错误连到低位输出。CLK/异步reset不计组合setup级数。
 工具更正：synth_xilinx把固定抽头流水链压成SRL16E；旧工具把D→Q当组合边，误串多拍逻辑。现把SRL视作时序边界；各存档网表的SRL抽头地址全部为常量。旧8113/4019及6515/3732、7663/3520、5225/1337计数作废，不计作RTL收益。
 正确基线：65744端点，普通LUT>7为6024、RAM出口>2为3895，最差21/10级；用保存的同一JSON重算，不改RTL或周期。
 复现：python3 verif/block/gpu2_geom/timing.py edrv32_gpu2_geom build/grg/before-r2/edrv32_gpu2_geom；省略第二参数则读取build/grg/resources当前网表。原始timing-r2-srl-{before,native,tag}.log及各JSON/TSV在独立仿真目录中，交付时归档build/grg/remote。
-修改后全端点数：待实现完、重新Yosys测量；目标两类超限均为0。当前仍未通过，不能只用PDS前200条或新post单元代替整包。
+最终全G65215端点：普通>7=0、RAM>2=0、最差7/2；这是完整网表检查，不能用单元结果代替。实际频率、物理扇出与资源须由第二轮PDS核实。
 必要切分：post请求先注册已选context/phase/slot，单独寄存native/RCP可就绪状态；消除raw_grant和下游ready到context优先选择的组合串联；RCP请求仍独立队列。
 利用每批FIFO miss槽连续的既有规则，post起始捕获first_slot，slot=first_slot+context（mod64），删除14份重复slot寄存和descriptor重读；不改变FIFO替换/引用寿命。
 不执行未启用的tex向量MUL，字段打包仍写规定零；未增加算术/缓存，数值数据源和外部接口不变。
 SFU RSQ种子索引的8bit除3改成base16分解：高nibble除3及余数，再将余数拼低nibble做6bit除3；只取原来使用的商低6位。三张≤6输入的小逻辑表，两层LUT，无新增FF/延迟。
 每个新增控制FF及抵消：selector payload16FF、native eligible14FF；RCP eligible取代原issued位。post slot84FF替换为first/pack/stream三个6bit游标，另删init5与batch2，共净减约43FF（RTL结构计数，综合后核对）。
 首轮仅寄存选择、原SRAM组织：完整D1中间256=9686拍/37.835938，107命令/9帧/8278写beat逐字节通过；RCP及独立纹理后续重排版本9678拍/37.804688，仍通过。
-first_slot去重及native/SFU独立操作数选择：107命令/9帧/8278写beat/3585读beat通过；完整D1中间256=9678拍，37.804688拍/顶点。
+first_slot去重及native/SFU独立操作数选择：107命令/9帧/8278写beat/3585个AR事务通过；完整D1中间256=9678拍，37.804688拍/顶点。
 生产post逐位单测416算术/128交点/48投影/512bbox通过；SFU768请求/4411预约通过，II4和56/79/102/91拍不变。
 SFU scratch捕获由32位数据+32位前推移到5位读地址，14bank结构省854FF；field/result整组捕获移到三操作数选择之后，metadata地址提前，结构再省约278FF；均不增加边沿。
 已提交：0de9f7ea9（RSQ除3）、6200ddeaf（SFU切分）、b504da60b（post控制与独立math数据选择）。
@@ -40,13 +40,47 @@ A修复后的完整D1中间256=12283拍，47.980469拍/顶点；整DRAW75616/153
 B经msg_02e9ee110934批准：尾块四个64×480行复用4个SDP72，元数据55bit复用1个SDP72，cache复用2个SDP72，总27DRM；接口记录G2-05已由协调者修改。
 1279ff08d实现tail半字RMW、元数据预读；bin_perf用320请求/160个模型DDR beat，对比9700d63e8与新实现，12类latency分布逐项完全相等，未增加bin周期；日志bin-perf-B.log。
 bfe293ab2实现cache同步单拍返回及请求/返回重叠，post保存10bit在途描述；native、SFU、短通路独立仲裁，同拍可分别服务V/B，仍只用既有14APM。短通路独立tag增加45FF，防止不同端口同拍请求相互覆盖tag。
-完整107命令/9帧/8278写beat/3585读beat逐字节通过；D1中间256=8934拍/34.898438，满足37.9上限；core仍7492/256=29.265625、5.125467M/s@150。
+完整107命令/9帧/8278写beat/3585个AR事务逐字节通过；D1中间256=8934拍/34.898438，满足37.9上限；core仍7492/256=29.265625、5.125467M/s@150。
 datapath416/交点128/生产投影48/bbox512及全部顶点ISA回归通过；新增三通路同拍请求与12/56拍重合返回逐位/tag检查通过；lint0告警。日志{block,datapath,vertex,perf,lint}-r2-B-ports.log。
 B ports代理33604LUT/18708FD+2039SRL等效=20747FF/14APM/27DRM/1432代理LR；63907端点，2074/1504超限，最差13/7。相对A减少1345LUT/108等效FF/1DRM，但RAM超限增加442，不宣称时序通过；网表存档build/grg/r2-B-ports。
 d756379ab把PROGRAM RAM先捕获opcode/index八位再译码/启动；post reciprocal复制为operand/pack两个32×32读口，16个区域读地址FF直接驱动物理端口；增加16代理LR，消除return-ready到读地址组合路径。用户面距离32bit+context4+valid捕获后分类，不再延伸RAM出口。
 aa1b52041把DP加法器低三位对齐移至E1、LZ移至E2、全归一化/指数分类置E3、E4仅RNE，保持4拍；10157标量/2048向量/2850对齐/59508归一化及生产datapath均通过。
 这批完整107命令逐字节通过，D1=8938/256=34.914062；代理33749LUT/18806FD+2039=20845等效FF/14APM/27DRM；64242端点1038/875，最差12/6。相对上一批普通超限减1036，RAM超限减629；仍失败。网表build/grg/r2-add-user，日志*-r2-add-user.log。
-裁剪重场景：32独立三角形中16个顶点跨近平面，原1128.6875拍/图元（36118拍）；32叶+host握手首版1519.125拍/图元（48612拍），增加34.592%。112命令/10帧/8570写beat/3643读beat逐字节通过，D1仍8938拍。
+裁剪重场景：32独立三角形中16个顶点跨近平面，原1128.6875拍/图元（36118拍）；32叶+host握手首版1519.125拍/图元（48612拍），增加34.592%。112命令/10帧/8570写beat/3643个AR事务逐字节通过，D1仍8938拍。
 clip首版独立代理1896LUT/834FD/512代理LR，3579端点0/64、最差4/3；64条超限是user da/db的RAM/数学返回合并，已改为从捕获后a_r/b_r取数复验中。结构新增604FF，综合会合并同值区域复制，不能将代理834FD当作PDS真实开销。
 3e94b879c最终112命令仍全部通过，D1/裁剪重场景数字不变；全G33826LUT/18841FD+2039=20880等效FF/14APM/27DRM，64889端点564/574、最差11/6，相对前批减474/301。网表build/grg/r2-clip-final；日志*-r2-clip-final.log。
 用户面da/db改从a_r/b_r之后，剩64条超限移到a_r/b_r低32位，原因是ABC跨越page/component mux重组为三层；保留page输出组合边界后，独立clip3579端点0/0、最差4/2。该属性不改变仿真值/周期，日志timing-r2-clip-keep.log；全G最终仍需复验。
+44b20da47把SFU三操作数选择分成保留的三项乘积组和最终OR，最多两级RAM出口；LOG归一化沿并行捕获两个sticky前缀位，基址在各opcode索引选择前相加，残差正/负差并行。前端512和整机768请求/4411预约全部逐位通过，II4/返回边沿不变；独立SFU11254端点1/0、最差8/2，剩一条FMA末级。
+ddb6e2133的DP加法器对指数差0/1并行计算精确抵消LZ；较远指数无需深抵消，LZ只由sum顶三位决定。主sum仍完整jam对齐，四拍/逐位结果不变；新增一条28bit整数加减路径，不增APM，近远flag额外1FF。
+90d07ab84的FMA在E9完成六位归一化，E10只RNE/pack，删除4个sticky FF、16个低shift FF及8个direction FF，固定十拍内部返回不变。标量10157/向量2048/对齐2850/归一化59508及SFU768全过。
+最终独立scalar3644端点0/0、最差7；2230LUT/1086FD+115=1201FF/2APM。独立add898端点0/0、最差7；510LUT/274FD+6=280FF；日志*-r2-normal*及timing-r2-near-raw.log。独立结果不能替代全G输入选择路径检查。
+metadata判定在已有all_inside FF后推进，单图元多一个决策状态；reciprocal pack读口自由捕获32FF，program next END/LOOP在context12预译码两FF；消除RAM出口分类/跨stage选择，不改微码发射/依赖排程。112命令全过，D1=8999/256=35.152344，裁剪重场景48648/32=1520.25。
+该批（尚未包含90d末级重排）全G33874LUT/18850FD+2039=20889等效FF/14APM/27DRM；64915端点522/402、最差10/3，相对前批减少42/172；仍未通过。日志*-r2-meta-math.log，网表build/grg/r2-meta-math。
+4f53b3220按v0.35使用几何w12[17]的POINT_SMOOTH副本，不读像素包、不改STATE；bbox原S3用smooth点/全部线的−9/+8偏移，原五拍不变，新增两个模式FF。512 bbox逐位通过，跨64像素边界四种点线列表场景通过；CLEAR使用三点矩形范围，保持原不扩展语义。
+7c7a20e81将FMA E9归一化改为三组二位选择，E9只保存24bit尾数/舍入位，E10执行24bit RNE/pack；在E1捕获六个特殊值分类，E2完成分类结果。ce8488cea以字节组界定近消去编码，并保留单个受控加减器；延迟及APM数不变。
+5bae888af用原first-position FF捕获已解析属性/索引地址；57cb26b76在SFU原scale首沿捕获四个sticky前缀，第二沿只高位移位/RNE。均不添加算术流水拍；10157/2048/2850/59508与SFU768/4411预约均通过。
+整包bbox35网表317/402超限、最差11/3，34993LUT/21038等效FF；paired为120/128、9/3，34529LUT/20859FF；source-select为77/125、9/3，34434LUT/20844FF；prefix为76/128、10/3，34919LUT/20854FF。四批均14APM/27DRM，均尚未通过。
+encoded批把stage/cache/clip在原operand_a捕获沿用二位编码直接选择，保留选择系数和输出边界；未新增128bit数据队列。metadata直接读取必写field7，viewport在已有深度ADD返回沿捕获符号/绝对值46FF并删未使用temporary高64位，结构净减18FF。
+encoded整包64936端点，普通>7为72、RAM>2为0，最差9/2；34786LUT/18857FD+1997SRL=20854等效FF/14APM/27DRM/1448代理LR。完整124命令/11帧/8612个32B写beat/3679个AR事务逐字节通过，新增负viewport偏移亦过；D1=8999/256=35.152344，半裁剪48647/32=1520.21875。
+短通路控制直连V后，整包64912端点96/0超限，最差9/2；34315LUT/18839FD+2012SRL=20851等效FF/14APM/27DRM，短通路超限已消除，余量仍在native/SFU。完整124命令再次通过，D1及半裁剪周期不变；日志*-r2-short.log，网表build/grg/r2-short。
+onehot批仍失败：64912端点133/1超限、最差10/3；34521LUT/18839FD+2012SRL=20851等效FF/14APM/27DRM。独立add898端点0/0、最差7与scale359端点0/0、最差4不能替代整包；完整124命令/生产datapath逐位均过，D1及半裁剪不变。网表build/grg/r2-onehot，日志*-r2-onehot.log。
+0d32b588c的add改六位计数组/成对移位/并行jam位归并；b2f6ed2ae的SFU用biased exponent直接缩放，必舍零分类离开移位控制；两者不加算术边沿，vec2048及SFU scale2048/prepare512/整机768均过。integer的+150提前进原8bit指数FF；PROGRAM wait在原context12提前沿捕获8FF。两个raw选择mask各添8个副本FF，将16个数据叶与新增选择系数分开；该批全G结果随后列于sixbit行。
+466f9695c实现next-wait预取；f733a1e22实现encoded raw来源、16个选择系数副本、viewport捕获与SFU integer预bias。sixbit整包64936端点87/0超限、最差10/2；34741LUT/18847FD+2012SRL=20859等效FF/14APM/27DRM。SFU与全部RAM端点已无超限，剩87均为三个DP加法器；完整124命令/生产datapath均过，core7492/256、完整D1 8999/256、半裁剪48647/32未变。
+c136545ae把低两位对齐提前至E1的两个候选后选择，E2只做4/8/16位jam对齐，近/远计数分存；E3先做两种低位左移，再选择指数cap，只剩三个高位移位。四拍不变；高移位控制−8FF、预对齐使原常量低位变数据+3FF、近远分类/计数+3FF，物理结构每adder净−2FF，三份净−6；Yosys合并区域副本后反而每份+4等效FF，不能混为物理收益。
+该adder独立661LUT/278FD+6SRL=284等效FF，910端点0/0、最差7；vec2048/生产datapath全部通过，完整124命令及D1/半裁剪再次逐字节/逐周期测量一致；该批整包结果随后列于c136545ae行。最终G及探针lint均0告警，30个生产/探针RTL风格0告警；日志*-r2-prealign.log。
+c136545ae整包最终64972端点119/0超限、最差9/2；34400LUT/18859FD+2012SRL=20871等效FF/14APM/27DRM，96 DP与23 SFU仍失败。独立math19151LUT/8874FD+2011SRL=10885FF、最差7仍不能代替整包。下一批near只计算异号27bit差、far按0/1/2位独立归一化，scale用8位严格carry分类；尚在测量。
+6db16363c实现纯减near及独立far归一化，近/远选择三份FF分别驱动两组14bit数据叶和metadata，far两份2bit控制各驱动14bit；ccbc04a99实现scale严格carry分类。新增12个点积边界（次正规、深消去、指数差1/2、有符号零），合计vec2048通过；SFU2048 scale/768预约及124命令均过，core7492/256、完整8999/256、半裁剪48647/32不变。
+该批整包64972端点89/0超限、最差8/2，34667LUT/18859FD+2012SRL=20871等效FF/14APM/27DRM；88 DP与1 scale sticky仍失败。独立adder704LUT/284等效FF、最差7；scale196LUT/109FF、最差5。原始*-r2-pure-near.log及网表build/grg/r2-pure-near。
+下一批E1捕获27bit指数阈值mask，E2并行捕获cap、复用现有lz56平衡树，只保存非零计数低5位；cap FF替换旧LZ零值位，物理控制FF每adder净+27、三份+81，每mask位仅一负载。far直接27bit/24bit比较，不等待jammed sum的carry；scale正常数guard恒零，sticky改从未分类delta低3位选前缀，不增FF/边沿。该批结果见随后cap-mask行。
+1707acb8b/56627c3ff整包65215端点40/0超限、最差9/2；34853LUT/18940FD+2012SRL=20952FF/14APM/27DRM。余40全部在三个adder E1的31bit幅值排序→hidden/指数mask；独立adder761LUT/311FF、最差7。124命令及全部逐位/预约、core/完整D1/半裁剪均过；网表build/grg/r2-cap-mask。
+2d0800d5e用独立8bit原始指数排序及两指数OR生成hidden；整包34782LUT/20952FF/14APM/27DRM，65215端点19/0、最差8/2。剩指数mask及far低位carry；完整124命令、vec2048通过，D1仍8999拍；网表build/grg/r2-exp-route。
+e8dbecc4c把指数阈值改为两个原始指数各自比较后OR，far拆为高24bit大于/等于及低3bit非零；整包34958LUT/20952FF/14APM/27DRM，65215端点50/0、最差8/2。math/SFU全部无超限，50条均为front burst→vector_bytes→next_offset→stage_fire→RREADY控制锥；124命令/逐位通过。网表build/grg/r2-leading-test。
+
+a73b6abb3将24bit sticky_prefix与17bit log_sticky函数等价展开为组合case，遵守CLAUDE5.5的小函数限制，不添FF/边沿；prepare512、scale2048、SFU768/4411预约逐位通过。
+cae64093a删除burst属性长度重复mux，并使RREADY只依赖STREAM/buffer/port状态与next_offset，RVALID有效时接受条件与原式等价；不添FF/周期。全G34907LUT/20952FF/14APM/27DRM，65215端点32/0、最差9/2；原50条front控制全消，重映射为29条short与3条DP shift。完整124命令与core/完整D1/半裁剪周期不变。
+7c5aba6fb将MIN/MAX改为符号/31bit幅值并行排序，DP对齐高距离改由8bit指数排序选择（同指数两个距离均零）；没有新增比较旁路/FF/边沿。vec2048、生产datapath、124命令逐字节通过，core7492/256、完整8999/256、半裁剪48647/32未变。
+front-ready网表全部异步RAM地址位443个由FF直接驱动、260个常量，无组合地址；verif/block/gpu2_geom/timing.py读取mapped JSON，复制被代理合并不作为PDS物理扇出证据。
+最终7c5aba6fb整包34680LUT/18940FD+2012SRL=20952等效FF/14APM/27DRM/1448代理LR；65215端点0/0、最差7/2。相对初始34371LUT/21459等效FF/14APM/28DRM，代理+309LUT/−507FF/−1DRM；不能据此推算PDS净变化。网表build/grg/r2-order，日志*-r2-order.log。
+冻结网表重跑timing.py地址来源统计：443个FF/260个常量/0个非FF；与0/0、7/2级数结论一致。该工具只输出测量，无新增运行门禁。
+35020ca65仅给时序工具增加异步RAM地址FF/常量/非FF计数，不改综合和延迟。冻结RTL独立math19308LUT/10966等效FF、31009端点1/0、最差8/2（ROM地址）；独立draw33533LUT/19378FF/14APM/22DRM，60334端点1/0、最差8/2（DP far控制）；完整G仍0/0，不把父子表或独立映射混为整包。
+最终叶单元：fp32_add803LUT/305FD+6SRL=311FF、991端点0/0、最差7；scale195LUT/109FF、359端点0/0、最差5；prepare747LUT/400FD+39SRL=439FF、1403端点0/0、最差7。资源/级数日志resources-r2-order-units.log，完整G的最终JSON与全部测试日志已归档build/grg/remote/r2-current。
