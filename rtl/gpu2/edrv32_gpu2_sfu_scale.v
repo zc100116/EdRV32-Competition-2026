@@ -22,58 +22,99 @@ module edrv32_gpu2_sfu_scale (
     assign delta_w = -11'sd126 - exponent_w;
     assign shift_w = exponent_w >= -11'sd126 ? 5'd0
         : delta_w > 11'sd24 ? 5'd25 : delta_w[4:0];
-    // Keep guard and jam separate; split the five shift muxes across the existing two edges.
-    wire [25:0] low_shift_w [0:2] /* verilator split_var */;
-    assign low_shift_w[0] = {1'b1, data_i[22:0], 2'b0};
-    genvar low_stage;
+    // Plain shifts carry mantissa/guard; independent prefix FF preserve all
+    // discarded bits before the final shift/RNE edge.
+    function [3:0] sticky_prefix;
+        input [23:0] mantissa_i;
+        input [2:0] low_i;
+        begin
+            sticky_prefix = 4'b0;
+            case (low_i)
+                3'd0: sticky_prefix = {(|mantissa_i[22:0]), (|mantissa_i[14:0]),
+                    (|mantissa_i[6:0]), 1'b0};
+                3'd1: sticky_prefix = {(|mantissa_i[23:0]), (|mantissa_i[15:0]),
+                    (|mantissa_i[7:0]), 1'b0};
+                3'd2: sticky_prefix = {(|mantissa_i[23:0]), (|mantissa_i[16:0]),
+                    (|mantissa_i[8:0]), (|mantissa_i[0:0])};
+                3'd3: sticky_prefix = {(|mantissa_i[23:0]), (|mantissa_i[17:0]),
+                    (|mantissa_i[9:0]), (|mantissa_i[1:0])};
+                3'd4: sticky_prefix = {(|mantissa_i[23:0]), (|mantissa_i[18:0]),
+                    (|mantissa_i[10:0]), (|mantissa_i[2:0])};
+                3'd5: sticky_prefix = {(|mantissa_i[23:0]), (|mantissa_i[19:0]),
+                    (|mantissa_i[11:0]), (|mantissa_i[3:0])};
+                3'd6: sticky_prefix = {(|mantissa_i[23:0]), (|mantissa_i[20:0]),
+                    (|mantissa_i[12:0]), (|mantissa_i[4:0])};
+                3'd7: sticky_prefix = {(|mantissa_i[23:0]), (|mantissa_i[21:0]),
+                    (|mantissa_i[13:0]), (|mantissa_i[5:0])};
+                default: sticky_prefix = 4'b0;
+            endcase
+        end
+    endfunction
+    wire [25:1] initial_w;
+    (* keep = "true" *) wire [25:1] low_pair_w;
+    wire [25:1] low_shift_w;
+    assign initial_w = {1'b1, data_i[22:0], 1'b0};
     genvar low_bit;
+    genvar low_choice;
     generate
-        for (low_stage = 0; low_stage < 2; low_stage = low_stage+1) begin : g_low
-            localparam STEP = 1 << low_stage;
-            for (low_bit = 0; low_bit < 26; low_bit = low_bit+1) begin : g_bit
-                localparam BIT = low_bit;
-                if (BIT == 0) begin : g_jam
-                    assign low_shift_w[low_stage+1][BIT] = shift_w[low_stage]
-                        ? (|low_shift_w[low_stage][STEP:0]) : low_shift_w[low_stage][0];
-                end else if (BIT+STEP < 26) begin : g_data
-                    assign low_shift_w[low_stage+1][BIT] = shift_w[low_stage]
-                        ? low_shift_w[low_stage][BIT+STEP] : low_shift_w[low_stage][BIT];
+        for (low_bit = 1; low_bit < 26; low_bit = low_bit+1) begin : g_low
+            localparam BIT = low_bit;
+            wire [3:0] choices_w;
+            reg selected_w;
+            for (low_choice = 0; low_choice < 4; low_choice = low_choice+1) begin : g_choice
+                localparam STEP = low_choice;
+                if (BIT+STEP < 26) begin : g_data
+                    assign choices_w[low_choice] = initial_w[BIT+STEP];
                 end else begin : g_zero
-                    assign low_shift_w[low_stage+1][BIT] = !shift_w[low_stage]
-                        && low_shift_w[low_stage][BIT];
+                    assign choices_w[low_choice] = 1'b0;
                 end
+            end
+            always @(*) begin
+                selected_w = choices_w[0];
+                case (shift_w[1:0])
+                    2'd0: selected_w = choices_w[0];
+                    2'd1: selected_w = choices_w[1];
+                    2'd2: selected_w = choices_w[2];
+                    2'd3: selected_w = choices_w[3];
+                    default: selected_w = choices_w[0];
+                endcase
+            end
+            assign low_pair_w[BIT] = selected_w;
+            if (BIT+4 < 26) begin : g_high
+                assign low_shift_w[BIT] = shift_w[2] ? low_pair_w[BIT+4] : low_pair_w[BIT];
+            end else begin : g_high_zero
+                assign low_shift_w[BIT] = !shift_w[2] && low_pair_w[BIT];
             end
         end
     endgenerate
-    reg [25:0] s1_partial_r;
-    (* keep = "true", syn_preserve = 1 *) reg [11:0] s1_high_shift_r;
+    reg [25:1] s1_partial_r;
+    (* keep = "true", syn_preserve = 1 *) reg [7:0] s1_high_shift_r;
+    reg [3:0] s1_sticky_r;
     reg signed [10:0] s1_exponent_r;
     reg s1_zero_r;
     reg s1_sign_r;
     reg s1_special_r;
     reg [31:0] s1_special_data_r;
     always @(posedge clk_i) begin
-        s1_partial_r <= low_shift_w[2];
-        s1_high_shift_r <= {4{shift_w[4:2]}};
+        s1_partial_r <= low_shift_w;
+        s1_high_shift_r <= {4{shift_w[4:3]}};
+        s1_sticky_r <= sticky_prefix({1'b1, data_i[22:0]}, shift_w[2:0]);
         s1_exponent_r <= exponent_w;
         s1_zero_r <= data_i[30:0] == 0;
         s1_sign_r <= data_i[31] ^ sign_i;
         s1_special_r <= special_i;
         s1_special_data_r <= special_data_i;
     end
-    wire [25:0] high_shift_w [0:3] /* verilator split_var */;
+    wire [25:1] high_shift_w [0:2] /* verilator split_var */;
     assign high_shift_w[0] = s1_partial_r;
     genvar high_stage;
     genvar high_bit;
     generate
-        for (high_stage = 0; high_stage < 3; high_stage = high_stage+1) begin : g_high
-            localparam STEP = 4 << high_stage;
-            for (high_bit = 0; high_bit < 26; high_bit = high_bit+1) begin : g_bit
-                localparam CONTROL = (high_bit/7)*3 + high_stage;
-                if (high_bit == 0) begin : g_jam
-                    assign high_shift_w[high_stage+1][high_bit] = s1_high_shift_r[CONTROL]
-                        ? (|high_shift_w[high_stage][STEP:0]) : high_shift_w[high_stage][0];
-                end else if (high_bit+STEP < 26) begin : g_data
+        for (high_stage = 0; high_stage < 2; high_stage = high_stage+1) begin : g_high
+            localparam STEP = 8 << high_stage;
+            for (high_bit = 1; high_bit < 26; high_bit = high_bit+1) begin : g_bit
+                localparam CONTROL = (high_bit/7)*2 + high_stage;
+                if (high_bit+STEP < 26) begin : g_data
                     assign high_shift_w[high_stage+1][high_bit] = s1_high_shift_r[CONTROL]
                         ? high_shift_w[high_stage][high_bit+STEP]
                         : high_shift_w[high_stage][high_bit];
@@ -85,10 +126,21 @@ module edrv32_gpu2_sfu_scale (
         end
     endgenerate
     wire increment_w;
-    assign increment_w = high_shift_w[3][1] && (high_shift_w[3][2] || high_shift_w[3][0]);
+    reg sticky_w;
+    always @(*) begin
+        sticky_w = s1_sticky_r[0];
+        case (s1_high_shift_r[1:0])
+            2'd0: sticky_w = s1_sticky_r[0];
+            2'd1: sticky_w = s1_sticky_r[1];
+            2'd2: sticky_w = s1_sticky_r[2];
+            2'd3: sticky_w = s1_sticky_r[3];
+            default: sticky_w = s1_sticky_r[0];
+        endcase
+    end
+    assign increment_w = high_shift_w[2][1] && (high_shift_w[2][2] || sticky_w);
     wire [23:0] s2_rounded_w;
     wire [7:0] s2_biased_w;
-    assign s2_rounded_w = high_shift_w[3][25:2] + {23'b0, increment_w};
+    assign s2_rounded_w = high_shift_w[2][25:2] + {23'b0, increment_w};
     assign s2_biased_w = s1_exponent_r[7:0] + 8'd127;
     always @(posedge clk_i) begin
         data_o <= s1_special_r ? s1_special_data_r
