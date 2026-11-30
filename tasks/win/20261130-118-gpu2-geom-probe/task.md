@@ -1,3 +1,26 @@
+# 卡 118 第 2 轮：G 包时序收敛后重测（2026-11-30）
+
+本轮流程、环境、步骤 3～8 与第 1 轮（下文）相同，只改以下几点：
+
+1. **代码**：被测 RTL `7c5aba6fb`（G 包时序收敛冻结版）。在 `win/20261130-118-gpu2-geom-probe` 分支上 `git fetch` 后，用 `git log -1 --format=%H origin/zc100116/gpu-dev -- tasks/win/20261130-118-gpu2-geom-probe` 找到本轮提交并 `git reset --hard` 到它（第 1 轮 result.md 和 artifacts 已在 `origin/win/20261130-118-gpu2-geom-probe`，本轮覆盖写入，旧内容可从该分支历史找回）。记录 HEAD。
+2. **IP**：清单改为下表，选项以本轮提交里的 `fpga/ip/<名>.md` 为准；工程目录 ipcore 里第 1 轮的 `.idf` 逐个对照说明更新，不在下表的删掉，然后从头生成。`run_geom.tcl` 的 `edrv32_ips` 同步改成这 6 个。
+
+   | IP | 实例数 |
+   |---|---:|
+   | `ip_ram_gpu2_sdp36` | 17 |
+   | `ip_ram_gpu2_sdp72` | 9 |
+   | `ip_rom_gpu2_sfu`（初始化同第 1 轮） | 1 |
+   | `ip_ram_gpu2_queue` | 74 |
+   | `ip_lutram_gpu2_sfu_word16` | 43 |
+   | `ip_lutram_gpu2_geom_word16_64` | 32 |
+
+   APM 不变：GTP_APM_E2 原语 head×6 + shift16×6 + s18xs18×2 = 14。
+3. **工程**：综合前删除 `G:\orca\EdRV32-FPGA\gpu2_geom` 下上一轮的综合/布局布线输出目录（ipcore 和驱动脚本保留），保证从头跑。
+4. **新增产物 `fanout.txt`**：从综合或映射的原生报告中摘出扇出最大的前 50 个 net（net 名、扇出、驱动单元）；同时列出扇出超过 16 的 net 总数。PDS 报告里没有这一节就写"未取得"，并写明查过哪些报告文件。
+5. **result.md**：在第 1 轮模板基础上增加"与第 1 轮对比"一节（WNS、LUT、FF、DRM、APM、分布式 RAM、CLM 占用各一行，两轮数字并列）和"扇出"一节。资源按模块层次时，需能看出 math 每个 lane、SFU 两份和 bin。
+
+---
+
 # 卡 118：GPU v2 几何包（G）整包时序/资源探针（Windows worker 命令行后台运行）
 
 ## 1. 目标
