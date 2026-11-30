@@ -92,6 +92,53 @@ def write_paths(paths, destination):
                              path['end']['signal'],';'.join(modules),chain])
 
 
+def write_violations(paths_by_kind, directory):
+    """Export every over-budget endpoint, and its worst endpoint-class row."""
+    clauses = {
+        'ib': '4;6.5;9', 'fetch': '4;6.5;9', 'snapshot': '5',
+        'issue': '6.1;6.5', 'alu': '6.2;6.3;6.4;6.5', 'branch': '8',
+        'completion': '7.1;7.2;7.3', 'commit': '7.3', 'lsu': '6.1;6.3;7.1;9',
+        'icache': '4;9', 'dcache': '6.1;6.3;9', 'id_agu': '6.1;6.5;9',
+        'frontend': '5;8;9', 'predictor': '5;9', 'tage': '5;9',
+        'tage_update': '5;9', 'rf': '6.1;6.2', 'csr': '7.3',
+        'mul': '6.2;7.1', 'div': '6.3;7.1', 'cache_ctrl': '9',
+        'top': '3', 'probe': 'probe wrapper',
+    }
+
+    def owner(point):
+        location = '.'.join(point.get(key, '') for key in ('scope', 'signal', 'pin'))
+        location = location.replace('\\', '')
+        units = re.findall(r'\.u_(\w+)(?=\.|\[)', location)
+        units = ['id_agu' if unit in ('agu0', 'agu1') else unit for unit in units]
+        owners = [unit for unit in units if unit in clauses]
+        return owners[-1] if owners else 'top' if 'u_core.' in location else 'probe'
+
+    header = ['module', 'start_class', 'endpoint_class', 'pin', 'LUT',
+              'carry', 'MUX', 'INV', 'microarchitecture', 'start']
+    limits = {'register': 7, 'ram_output': 2, 'icache_output': 2}
+    rows, classes = [], {}
+    for kind, paths in paths_by_kind.items():
+        for path in paths:
+            if path['lut_levels'] <= limits[kind]:
+                continue
+            unit = owner(path['end'])
+            endpoint = re.sub(r'\[\d+\]', '[]', path['end']['signal'])
+            pin = path['end']['pin'].rsplit('.', 1)[-1].split('[')[0]
+            row = [unit, kind+':'+owner(path['start']), endpoint, pin,
+                   path['lut_levels'], path['carry_levels'], path['mux_levels'],
+                   path['inv_levels'], clauses[unit], path['start']['signal']]
+            rows.append(row)
+            key = tuple(row[:4])
+            if key not in classes or row[4] > classes[key][4]:
+                classes[key] = row
+    for name, records in [('violations.csv', rows),
+                          ('violations-by-endpoint.csv', classes.values())]:
+        with (directory/name).open('w', newline='') as stream:
+            writer = csv.writer(stream)
+            writer.writerow(header)
+            writer.writerows(sorted(records, key=lambda row: (-row[4], row[:4])))
+
+
 def capture_paths(graph, logic, roots, endpoints, order, starts, markers):
     """Longest path through the registered async tag match into an operand capture."""
     prefix, prefix_previous = {}, {}
@@ -394,6 +441,7 @@ def main():
         (out/'paths-by-lut.json').write_text(json.dumps(by_lut, indent=2)+'\n')
         for label, paths in by_lut.items():
             write_paths(paths, out/(label+'-worst20.csv'))
+    write_violations(by_lut, out)
     print(json.dumps(result['totals']),flush=True)
 
 
