@@ -19,6 +19,7 @@ for name, net in design['netnames'].items():
                 labels[bit] = label
 
 depth, ram_depth, origin, ram_origin, predecessor = {}, {}, {}, {}, {}
+ram_predecessor = {}
 endpoints, pending = [], []
 for name, port in design['ports'].items():
     if port['direction'] == 'input':
@@ -82,6 +83,8 @@ while pending:
                                  ram_depth.get(ram_source, -100000) + weight)
             ram_origin[bit] = (name if asynchronous and ram_depth[bit] == 0
                                else ram_origin.get(ram_source, ''))
+            if not asynchronous or ram_depth[bit] != 0:
+                ram_predecessor[bit] = (ram_source, name, kind)
     if len(next_pending) == len(pending):
         raise RuntimeError('Unresolved combinational graph')
     pending = next_pending
