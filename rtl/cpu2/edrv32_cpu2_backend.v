@@ -193,6 +193,9 @@ module edrv32_cpu2_backend #(
     reg em_csr_r;
     reg em_cf_r;
     reg [31:0] em_res_r;
+    // Copy of em_res_r for the E-stage ALU forward only (card 123 r3: the shared
+    // register's fanout spread the ALU loop; 83% of that path was routing).
+    (* keep = "true", syn_preserve = 1 *) reg [31:0] em_fwd_r;
     reg [31:0] em_addr_r;
     reg [31:0] em_sdata_r;
     reg em_exc_r;
@@ -544,8 +547,14 @@ module edrv32_cpu2_backend #(
     wire w_advance_w;
     wire w_fire_w;
     wire e_mem_w;
-    assign e_op1_w = de_sel_m1_r ? em_res_r : de_sel_w1_r ? mw_res_r : de_op1_r;
-    assign e_op2_w = de_sel_m2_r ? em_res_r : de_sel_w2_r ? mw_res_r : de_op2_r;
+    wire [31:0] e_src1_w;
+    wire [31:0] e_src2_w;
+    // ALU/branch/address operands use em_fwd_r; MUL, DIV, store data and CSR use the
+    // same values from em_res_r.
+    assign e_op1_w = de_sel_m1_r ? em_fwd_r : de_sel_w1_r ? mw_res_r : de_op1_r;
+    assign e_op2_w = de_sel_m2_r ? em_fwd_r : de_sel_w2_r ? mw_res_r : de_op2_r;
+    assign e_src1_w = de_sel_m1_r ? em_res_r : de_sel_w1_r ? mw_res_r : de_op1_r;
+    assign e_src2_w = de_sel_m2_r ? em_res_r : de_sel_w2_r ? mw_res_r : de_op2_r;
     assign e_b_w = de_use_imm_r ? de_imm_r : e_op2_w;
     assign e_sum_w = e_op1_w + e_b_w;
     assign e_diff_w = {1'b0, e_op1_w} - {1'b0, e_b_w};
@@ -627,8 +636,8 @@ module edrv32_cpu2_backend #(
         .clk_i(clk_i),
         .e_en_i(e_fire_w && de_mul_r),
         .funct3_i(de_instr_r[13:12]),
-        .src1_i(e_op1_w),
-        .src2_i(e_op2_w),
+        .src1_i(e_src1_w),
+        .src2_i(e_src2_w),
         .m_en_i(m_fire_w && em_mul_r),
         .w_en_i(w_fire_w && mw_mul_r),
         .result_o(mul_result_w)
@@ -639,8 +648,8 @@ module edrv32_cpu2_backend #(
         .capture_i(de_v_w && de_div_r),
         .start_i(e_fire_w && de_div_r),
         .funct3_i(de_instr_r[14:12]),
-        .src1_i(e_op1_w),
-        .src2_i(e_op2_w),
+        .src1_i(e_src1_w),
+        .src2_i(e_src2_w),
         .rd_i(de_rd_r),
         .kill_i(flush_all_w && div_uncommitted_r),
         .busy_o(div_busy_w),
@@ -947,10 +956,11 @@ module edrv32_cpu2_backend #(
             em_div_r <= de_div_r;
             em_csr_r <= de_csr_r;
             em_cf_r <= e_cf_w;
-            em_res_r <= de_early_r ? dc_e_data_i : de_csr_r ? e_op1_w : e_res_w;
+            em_res_r <= de_early_r ? dc_e_data_i : de_csr_r ? e_src1_w : e_res_w;
+            em_fwd_r <= de_early_r ? dc_e_data_i : de_csr_r ? e_src1_w : e_res_w;
             em_done_r <= !e_mem_w || (de_early_r && dc_e_hit_i);
             em_addr_r <= e_addr_w;
-            em_sdata_r <= e_op2_w;
+            em_sdata_r <= e_src2_w;
             em_sys_r <= de_sys_r;
             if (de_exc_r) begin
                 em_exc_r <= 1'b1;

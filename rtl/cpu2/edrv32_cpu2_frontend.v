@@ -303,7 +303,18 @@ module edrv32_cpu2_frontend (
     wire [11:0] bpu_gidx_w;
     wire f1_kill_w;
     wire f1_go_w;
-    assign ras_top_w = ras_r[ras_ptr_r - 3'd1];
+    // The array write lands one cycle after the F1/F2/backend update (card 123 r3
+    // path f1_pc -> RAS); the top read bypasses the two pending writes.
+    reg ras_wa_v_r;
+    reg [2:0] ras_wa_idx_r;
+    reg [31:0] ras_wa_data_r;
+    reg ras_wb_v_r;
+    reg [2:0] ras_wb_idx_r;
+    reg [31:0] ras_wb_data_r;
+    wire [2:0] ras_top_idx_w;
+    assign ras_top_idx_w = ras_ptr_r - 3'd1;
+    assign ras_top_w = ras_wb_v_r && ras_wb_idx_r == ras_top_idx_w ? ras_wb_data_r :
+        ras_wa_v_r && ras_wa_idx_r == ras_top_idx_w ? ras_wa_data_r : ras_r[ras_top_idx_w];
     genvar g;
     generate
         for (g = 0; g < 2; g = g + 1) begin : g_bank
@@ -558,17 +569,27 @@ module edrv32_cpu2_frontend (
             end
         end
     end
-    always @(posedge clk_i) begin
-        if (rs_any_w) begin
-            if (rs_pop_w && rs_push_w && rs_cnt_w != 4'd0)
-                ras_r[rs_ptr_w - 3'd1] <= rs_val_w;
-            else begin
-                if (rs_restore_w && rs_cnt_w != 4'd0)
-                    ras_r[rs_ptr_w - 3'd1] <= rs_top_w;
-                if (rs_push_w)
-                    ras_r[rs_ptr_w] <= rs_val_w;
-            end
+    // Write A: replace the top (pop+push) or restore the snapshot top; write B: push.
+    wire rs_swap_w;
+    assign rs_swap_w = rs_pop_w && rs_push_w && rs_cnt_w != 4'd0;
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin
+            ras_wa_v_r <= 1'b0;
+            ras_wb_v_r <= 1'b0;
+        end else begin
+            ras_wa_v_r <= rs_any_w && (rs_swap_w || (rs_restore_w && rs_cnt_w != 4'd0));
+            ras_wb_v_r <= rs_any_w && !rs_swap_w && rs_push_w;
         end
+    end
+    always @(posedge clk_i) begin
+        ras_wa_idx_r <= rs_ptr_w - 3'd1;
+        ras_wa_data_r <= rs_swap_w ? rs_val_w : rs_top_w;
+        ras_wb_idx_r <= rs_ptr_w;
+        ras_wb_data_r <= rs_val_w;
+        if (ras_wa_v_r)
+            ras_r[ras_wa_idx_r] <= ras_wa_data_r;
+        if (ras_wb_v_r)
+            ras_r[ras_wb_idx_r] <= ras_wb_data_r;
     end
 
     // ------------------------------------------------------------------
