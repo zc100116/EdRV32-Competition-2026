@@ -188,7 +188,9 @@ module edrv32_cpu2_top #(
     wire [31:0] trace_trap_pc_w;
     wire [31:0] trace_tval_w;
 
-    edrv32_cpu2_frontend u_frontend (
+    edrv32_cpu2_frontend #(
+        .ISSUE_WIDTH(ISSUE_WIDTH)
+    ) u_frontend (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
         .redir_valid_i(redir_valid_w),

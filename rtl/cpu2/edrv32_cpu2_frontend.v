@@ -5,7 +5,9 @@
 // corrects the direction with TAGE and pushes the group into the IB (edrv32_cpu2_ib or
 // edrv32_cpu2_ib2). Redirects arrive registered from the backend.
 // Clock domain: clk_sys.
-module edrv32_cpu2_frontend (
+module edrv32_cpu2_frontend #(
+    parameter ISSUE_WIDTH = 1
+) (
     // Clock and reset.
     input wire clk_i,
     input wire rst_n_i,
@@ -150,6 +152,7 @@ module edrv32_cpu2_frontend (
     reg [127:0] btb_valid_r;
     wire [58:0] btb_rd_w [0:1];
     wire [1:0] btb_hit_w;
+    wire [1:0] tage_base_w;
     wire [1:0] taken_w;
     wire [31:0] tgt_w [0:1];
     wire t0_w;
@@ -188,8 +191,10 @@ module edrv32_cpu2_frontend (
             // BTB entry: {pad, tag[11:0], call, kind[1:0], target[31:2]}.
             assign btb_hit_w[g] = btb_valid_r[{g[0], f1_pc_r[8:3]}] &&
                 btb_rd_w[g][44:33] == f1_pc_r[20:9];
-            // spec 5.4: a BTB hit predicts taken; TAGE corrects conditional words in F2.
-            assign taken_w[g] = btb_hit_w[g];
+            // spec 5.4: a BTB hit predicts taken; dual issue follows the TAGE base table
+            // for conditional words. TAGE corrects conditional words in F2.
+            assign taken_w[g] = btb_hit_w[g] && (ISSUE_WIDTH == 1 ||
+                btb_rd_w[g][31:30] != K_COND || tage_base_w[g]);
             assign tgt_w[g] = btb_rd_w[g][31:30] == K_RET ? ras_top_w :
                 {btb_rd_w[g][29:0], 2'b00};
         end
@@ -293,6 +298,7 @@ module edrv32_cpu2_frontend (
         .rd_pc_i(next_pc_w),
         .f1_pc_i(f1_pc_r),
         .dir_o(tage_dir_w),
+        .base_o(tage_base_w),
         .prov_o(tage_prov_w),
         .alt_o(tage_alt_w),
         .info_o(tage_info_w),

@@ -18,6 +18,7 @@ module edrv32_cpu2_tage (
     // {tag[9:0], index[8:1], fold bit} shared by both words of the group.
     input wire [31:0] f1_pc_i,
     output wire [1:0] dir_o,
+    output wire [1:0] base_o,
     output wire [3:0] prov_o,
     output wire [1:0] alt_o,
     output wire [37:0] info_o,
@@ -246,6 +247,7 @@ module edrv32_cpu2_tage (
     assign ch0_w = choose(hit0_w, prow0_w, pbase0_w[1]);
     assign ch1_w = choose(hit1_w, prow1_w, pbase1_w[1]);
     assign dir_o = {ch1_w[1], ch0_w[1]};
+    assign base_o = {pbase1_w[1], pbase0_w[1]};
     assign alt_o = {ch1_w[0], ch0_w[0]};
     assign prov_o = {ch1_w[3:2], ch0_w[3:2]};
 
