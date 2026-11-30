@@ -15,6 +15,52 @@ module edrv32_ram_cpu2_fast (
     output wire [1:0] update_data_o
 );
 `ifdef EDRV32_FPGA_MEMORY_MODE
+    // Separate write decode and the update-read bank selection regions.
+    wire [3:0] addr_high_regions_w;
+    wire [7:0] addr_high_regions_q_w;
+    wire unused_addr_high_regions_w = ^(addr_high_regions_q_w >> 4);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_addr_high_regions (
+        .clk_i(clk_i),
+        .rst_n_i(1'b1),
+        .data0_i({{4{1'b0}}, {wr_addr_i[11:10],wr_addr_i[11:10]}}),
+        .data1_i({{4{1'b0}}, {wr_addr_i[11:10],wr_addr_i[11:10]}}),
+        .select_i(1'b0),
+        .data_o(addr_high_regions_q_w)
+    );
+    assign addr_high_regions_w = addr_high_regions_q_w[3:0];
+    wire [11:0] bank_write_copies_w;
+    genvar write_bank;
+    generate
+        for (write_bank = 0; write_bank < 4; write_bank = write_bank+1) begin : g_write_copy
+            localparam [1:0] WRITE_BANK = write_bank;
+            wire bank_enable_w = wr_en_i && addr_high_regions_w[1:0] == WRITE_BANK;
+            wire [1:0] first_w;
+            wire [1:0] second_w;
+            wire [7:0] write_first_q_w;
+            wire unused_write_first_w = ^(write_first_q_w >> 2);
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_write_first (
+                .clk_i(clk_i),
+                .rst_n_i(1'b1),
+                .data0_i({{6{1'b0}}, {2{bank_enable_w}}}),
+                .data1_i({{6{1'b0}}, {2{bank_enable_w}}}),
+                .select_i(1'b0),
+                .data_o(write_first_q_w)
+            );
+            assign first_w = write_first_q_w[1:0];
+            wire [7:0] write_second_q_w;
+            wire unused_write_second_w = ^(write_second_q_w >> 2);
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_write_second (
+                .clk_i(clk_i),
+                .rst_n_i(1'b1),
+                .data0_i({{6{1'b0}}, {2{first_w[1]}}}),
+                .data1_i({{6{1'b0}}, {2{first_w[1]}}}),
+                .select_i(1'b0),
+                .data_o(write_second_q_w)
+            );
+            assign second_w = write_second_q_w[1:0];
+            assign bank_write_copies_w[3*write_bank +: 3] = {second_w,first_w[0]};
+        end
+    endgenerate
     wire [5:0] copy_data_w;
     genvar copy;
     genvar bank;
@@ -25,24 +71,44 @@ module edrv32_ram_cpu2_fast (
             if (copy < 2) begin : g_query
                 assign addr_w = rd_addr_i[12*copy +: 12];
             end else begin : g_training
-                assign addr_w = wr_addr_i;
+                assign addr_w = {addr_high_regions_w[3:2],wr_addr_i[9:0]};
             end
             for (bank = 0; bank < 4; bank = bank + 1) begin : g_bank
-                localparam [1:0] BANK = bank;
                 ip_lutram_cpu2_fast u_ip (
                     .wr_clk(clk_i),
                     .rd_clk(clk_i),
                     .rst(1'b0),
-                    .wr_en(wr_en_i && (wr_addr_i[11:10] == BANK)),
+                    .wr_en(bank_write_copies_w[3*bank+copy]),
                     .wr_addr(wr_addr_i[9:0]),
                     .wr_data(wr_data_i),
                     .rd_addr(addr_w[9:0]),
                     .rd_data(data_w[2*bank +: 2])
                 );
             end
-            assign copy_data_w[2*copy +: 2] = (addr_w[11:10] == 2'd0) ? data_w[1:0] :
-                (addr_w[11:10] == 2'd1) ? data_w[3:2] :
-                (addr_w[11:10] == 2'd2) ? data_w[5:4] : data_w[7:6];
+            wire [3:0] selected_pair_w;
+            wire [7:0] bank_pair_q_w;
+            wire unused_bank_pair_w = ^(bank_pair_q_w >> 4);
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_bank_pair (
+                .clk_i(clk_i),
+                .rst_n_i(1'b1),
+                .data0_i({{4{1'b0}}, {data_w[5:4],data_w[1:0]}}),
+                .data1_i({{4{1'b0}}, {data_w[7:6],data_w[3:2]}}),
+                .select_i(addr_w[10]),
+                .data_o(bank_pair_q_w)
+            );
+            assign selected_pair_w = bank_pair_q_w[3:0];
+            wire [7:0] bank_final_q_w;
+            wire unused_bank_final_w = ^(bank_final_q_w >> 2);
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_bank_final (
+                .clk_i(clk_i),
+                .rst_n_i(1'b1),
+                .data0_i({{6{1'b0}}, selected_pair_w[1:0]}),
+                .data1_i({{6{1'b0}}, selected_pair_w[3:2]}),
+                .select_i(addr_w[11]),
+                .data_o(bank_final_q_w)
+            );
+            assign copy_data_w[2*copy +: 2] = bank_final_q_w[1:0];
+
         end
     endgenerate
     assign rd_data_o = copy_data_w[3:0];
