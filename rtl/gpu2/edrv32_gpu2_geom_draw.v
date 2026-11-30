@@ -114,7 +114,9 @@ module edrv32_gpu2_geom_draw (
     reg [31:0] clip_address_r;
     reg [95:0] scale_r;
     reg [95:0] offset_r;
-    reg [127:0] depth_temporary_r;
+    reg [63:0] depth_temporary_r;
+    reg [22:0] viewport_x_r;
+    reg [22:0] viewport_y_r;
     reg [9:0] scan_pc_r;
     // Terminate PROGRAM RAM at eight data FF before mask decode and front start.
     reg [4:0] scan_opcode_r;
@@ -243,7 +245,6 @@ module edrv32_gpu2_geom_draw (
     wire vertex_math_native_w;
     wire vertex_native_selected_w;
     wire vertex_sfu_selected_w;
-    wire vertex_math_grant_w;
     wire [4:0] vertex_math_op_w;
     wire vertex_math_sfu_w;
     wire [127:0] vertex_math_a_w;
@@ -253,8 +254,6 @@ module edrv32_gpu2_geom_draw (
     wire vertex_response_valid_w;
     wire [127:0] vertex_response_data_w;
     wire [13:0] vertex_response_tag_w;
-    reg math_request_valid_w;
-    reg [4:0] math_request_op_w;
     reg [4:0] math_native_op_w;
     wire math_native_valid_w;
     reg [13:0] math_native_tag_w;
@@ -267,9 +266,6 @@ module edrv32_gpu2_geom_draw (
     reg [127:0] math_request_a_w;
     reg [127:0] math_request_b_w;
     reg [127:0] math_request_c_w;
-    reg [13:0] math_request_tag_w;
-    reg math_owner_w;
-    wire math_ready_w;
     wire math_phase_ready_w;
     wire math_vector_ready_w;
     wire background_vec_valid_w;
@@ -299,7 +295,7 @@ module edrv32_gpu2_geom_draw (
     wire [2:0] post_raw_field_w;
     wire [127:0] post_raw_data_w;
     (* keep = "true" *) reg [127:0] clip_post_data_w;
-    (* keep = "true", syn_preserve = 1 *) reg [7:0] post_source_clip_mask_r;
+    (* keep = "true", syn_preserve = 1 *) reg [15:0] post_source_clip_mask_r;
     wire post_math_valid_w;
     wire post_math_ready_w;
     wire [4:0] post_math_op_w;
@@ -311,8 +307,6 @@ module edrv32_gpu2_geom_draw (
     wire post_rcp_request_ready_w;
     wire [31:0] post_rcp_request_data_w;
     wire [13:0] post_rcp_request_tag_w;
-    wire post_rcp_request_grant_w;
-    wire post_vector_grant_w;
     wire clip_math_capacity_w;
     wire post_record_valid_w;
     wire post_record_ready_w;
@@ -359,7 +353,7 @@ module edrv32_gpu2_geom_draw (
     wire cache_front_request_w;
     wire cache_read_accept_w;
     wire cache_read_consumed_w;
-    (* keep = "true", syn_preserve = 1 *) reg [7:0] cache_read_mask_r;
+    (* keep = "true", syn_preserve = 1 *) reg [15:0] cache_read_mask_r;
     wire [127:0] primitive_metadata_w;
     wire [127:0] copy_source_w;
     wire clip_host_available_w;
@@ -410,8 +404,8 @@ module edrv32_gpu2_geom_draw (
     wire [15:0] viewport_height_w;
     wire signed [21:0] viewport_offset_x_w;
     wire signed [21:0] viewport_offset_y_w;
-    wire [23:0] viewport_magnitude_x_w;
-    wire [23:0] viewport_magnitude_y_w;
+    wire [21:0] viewport_magnitude_x_w;
+    wire [21:0] viewport_magnitude_y_w;
     wire [31:0] viewport_scale_x_fp_w;
     wire [31:0] viewport_scale_y_fp_w;
     wire [31:0] viewport_offset_x_fp_w;
@@ -487,7 +481,8 @@ module edrv32_gpu2_geom_draw (
             && (primitive_saved_w ? clip_backend_read_valid_w : backend_cache_grant_w)
         : backend_state_r == S_COPY_READ
             && (primitive_saved_w ? clip_backend_read_valid_w : backend_cache_grant_w);
-    assign primitive_metadata_w = primitive_saved_w ? clip_host_data_w : cache_effective_w;
+    // Field7 metadata is always written and never subject to the output-field mask.
+    assign primitive_metadata_w = primitive_saved_w ? clip_host_data_w : cache_data_w;
     assign copy_source_w = primitive_saved_w ? clip_host_data_w : cache_effective_w;
     assign clip_host_available_w = !clip_running_r;
     assign clip_backend_read_request_w = (backend_state_r == B_META
@@ -565,15 +560,10 @@ module edrv32_gpu2_geom_draw (
         || vertex_math_op_w == 4 || vertex_math_op_w == 8 || vertex_math_op_w == 9;
     assign vertex_native_selected_w = vertex_math_valid_w && vertex_math_native_w;
     assign vertex_sfu_selected_w = vertex_math_valid_w && vertex_math_sfu_w;
-    assign vertex_math_capacity_w = vertex_math_sfu_w ? math_phase_ready_w
-        : vertex_math_native_w ? math_vector_ready_w : 1'b1;
     assign vertex_math_ready_w = vertex_math_capacity_w;
-    assign vertex_math_grant_w = vertex_math_valid_w && vertex_math_capacity_w;
     assign post_rcp_request_ready_w = math_phase_ready_w && !vertex_sfu_selected_w
         && state_r == G_RUN;
-    assign post_rcp_request_grant_w = post_rcp_request_valid_w && post_rcp_request_ready_w;
     assign post_math_ready_w = math_vector_ready_w && !vertex_native_selected_w && state_r == G_RUN;
-    assign post_vector_grant_w = post_math_valid_w && post_math_ready_w;
     assign clip_math_capacity_w = clip_math_op_w >= 10 && clip_math_op_w <= 13
         ? math_phase_ready_w : math_vector_ready_w;
     assign clip_math_ready_w = clip_math_capacity_w && state_r == G_RUN
@@ -643,34 +633,6 @@ module edrv32_gpu2_geom_draw (
             if (clip_read_field_r == 1) clip_post_data_w = provoking_color_r;
             if (clip_read_field_r == 2) clip_post_data_w = provoking_back_r;
         end
-        math_request_valid_w = clip_math_valid_w && clip_math_ready_w;
-        math_request_op_w = clip_math_op_w;
-        math_request_tag_w = 14'h2000;
-        math_owner_w = 1'b1;
-        if (post_vector_grant_w) begin
-            math_request_valid_w = 1'b1;
-            math_request_op_w = post_math_op_w;
-            math_request_tag_w = post_math_tag_w;
-        end
-        if (post_rcp_request_grant_w) begin
-            math_request_valid_w = 1'b1;
-            math_request_op_w = 5'd10;
-            math_request_tag_w = post_rcp_request_tag_w;
-        end
-        if (vertex_math_grant_w) begin
-            math_request_valid_w = 1'b1;
-            math_request_op_w = vertex_math_op_w;
-            math_request_tag_w = vertex_math_tag_w;
-            math_owner_w = 1'b0;
-        end
-        if (state_r == G_CFG_ADD) begin
-            math_request_valid_w = 1'b1;
-            math_request_op_w = 5'd2;
-        end
-        if (state_r == G_CFG_MUL) begin
-            math_request_valid_w = 1'b1;
-            math_request_op_w = 5'd3;
-        end
         math_native_op_w = clip_math_op_w;
         math_native_tag_w = 14'h2000;
         math_native_owner_w = 1'b1;
@@ -714,7 +676,7 @@ module edrv32_gpu2_geom_draw (
         end
         if (state_r == G_CFG_MUL) begin
             math_native_op_w = 5'd3;
-            math_request_a_w = depth_temporary_r;
+            math_request_a_w = {64'b0, depth_temporary_r};
             math_request_b_w = {4{32'h3f000000}};
         end
     end
@@ -732,7 +694,9 @@ module edrv32_gpu2_geom_draw (
     endgenerate
     always @(posedge clk_i) begin
         if (post_start_w && post_ready_w)
-            post_source_clip_mask_r <= {8{backend_state_r == B_SLOW_START}};
+            // Low copies drive sixteen raw-data bits; high copies only drive
+            // the encoded operand selector, keeping the data leaves at sixteen.
+            post_source_clip_mask_r <= {16{backend_state_r == B_SLOW_START}};
     end
     generate
         for (batch = 0; batch < 3; batch = batch + 1) begin : g_batch
@@ -897,7 +861,8 @@ module edrv32_gpu2_geom_draw (
     always @(posedge clk_i) begin
         if (cache_read_accept_w) begin
             cache_read_owner_r <= cache_read_client_w;
-            cache_read_mask_r <= {8{cache_read_addr_w[2:0] == 7
+            // Separate the sixteen data sinks from the new selector sinks.
+            cache_read_mask_r <= {16{cache_read_addr_w[2:0] == 7
                 || output_mask_r[cache_read_addr_w[2:0]]}};
         end
     end
@@ -954,9 +919,9 @@ module edrv32_gpu2_geom_draw (
     edrv32_gpu2_geom_math u_math (
         .clk_i(clk_i),
         .rst_n_i(unit_rst_n_w),
-        .req_valid_i(math_request_valid_w && !gpu_stop_i),
-        .req_ready_o(math_ready_w),
-        .req_op_i(math_request_op_w),
+        .req_valid_i(vertex_math_valid_w && state_r == G_RUN && !gpu_stop_i),
+        .req_ready_o(vertex_math_capacity_w),
+        .req_op_i(vertex_math_op_w),
         .native_op_i(math_native_op_w),
         .native_valid_i(math_native_valid_w && !gpu_stop_i),
         .native_a_i(math_request_a_w),
@@ -972,8 +937,8 @@ module edrv32_gpu2_geom_draw (
         .req_a_i(vertex_math_a_w),
         .req_b_i(vertex_math_b_w),
         .req_c_i(vertex_math_c_w),
-        .req_tag_i(math_request_tag_w),
-        .req_owner_i(math_owner_w),
+        .req_tag_i(vertex_math_tag_w),
+        .req_owner_i(1'b0),
         .resp_valid_o(vertex_response_valid_w),
         .resp_data_o(vertex_response_data_w),
         .resp_tag_o(vertex_response_tag_w),
@@ -1017,6 +982,10 @@ module edrv32_gpu2_geom_draw (
         .raw_slot_o(post_raw_slot_w),
         .raw_field_o(post_raw_field_w),
         .raw_data_i(post_raw_data_w),
+        .raw_cache_data_i(cache_data_w),
+        .raw_clip_data_i(clip_post_data_w),
+        .raw_cache_mask_i(cache_read_mask_r[15:8]),
+        .raw_source_clip_i(post_source_clip_mask_r[15:8]),
         .math_valid_o(post_math_valid_w),
         .math_ready_i(post_math_ready_w),
         .math_op_o(post_math_op_w),
@@ -1110,32 +1079,32 @@ module edrv32_gpu2_geom_draw (
         4'b0}) + $signed({3'b0, viewport_width_w, 3'b0});
     assign viewport_offset_y_w = $signed({{2{geometry_r[13][31]}}, geometry_r[13][31:16],
         4'b0}) + $signed({3'b0, viewport_height_w, 3'b0});
-    assign viewport_magnitude_x_w = {2'b0, viewport_offset_x_w[21]
-        ? -viewport_offset_x_w : viewport_offset_x_w};
-    assign viewport_magnitude_y_w = {2'b0, viewport_offset_y_w[21]
-        ? -viewport_offset_y_w : viewport_offset_y_w};
+    assign viewport_magnitude_x_w = viewport_offset_x_w[21]
+        ? -viewport_offset_x_w : viewport_offset_x_w;
+    assign viewport_magnitude_y_w = viewport_offset_y_w[21]
+        ? -viewport_offset_y_w : viewport_offset_y_w;
     edrv32_gpu2_sfu_integer u_scale_x (
         .sign_i(1'b0),
         .magnitude_i({5'b0, viewport_width_w, 3'b0}),
-        .exponent_i(8'sd0),
+        .biased_i(8'd150),
         .data_o(viewport_scale_x_fp_w)
     );
     edrv32_gpu2_sfu_integer u_scale_y (
         .sign_i(1'b1),
         .magnitude_i({5'b0, viewport_height_w, 3'b0}),
-        .exponent_i(8'sd0),
+        .biased_i(8'd150),
         .data_o(viewport_scale_y_fp_w)
     );
     edrv32_gpu2_sfu_integer u_offset_x (
-        .sign_i(viewport_offset_x_w[21]),
-        .magnitude_i(viewport_magnitude_x_w),
-        .exponent_i(8'sd0),
+        .sign_i(viewport_x_r[22]),
+        .magnitude_i({2'b0, viewport_x_r[21:0]}),
+        .biased_i(8'd150),
         .data_o(viewport_offset_x_fp_w)
     );
     edrv32_gpu2_sfu_integer u_offset_y (
-        .sign_i(viewport_offset_y_w[21]),
-        .magnitude_i(viewport_magnitude_y_w),
-        .exponent_i(8'sd0),
+        .sign_i(viewport_y_r[22]),
+        .magnitude_i({2'b0, viewport_y_r[21:0]}),
+        .biased_i(8'd150),
         .data_o(viewport_offset_y_fp_w)
     );
     edrv32_gpu2_geom_area u_area (
@@ -1271,9 +1240,9 @@ module edrv32_gpu2_geom_draw (
                             state_r <= G_SCAN_ADDR;
                         end
                     end
-                    G_CFG_ADD: if (math_ready_w) state_r <= G_CFG_ADD_WAIT;
+                    G_CFG_ADD: if (math_vector_ready_w) state_r <= G_CFG_ADD_WAIT;
                     G_CFG_ADD_WAIT: if (slow_math_valid_w) state_r <= G_CFG_MUL;
-                    G_CFG_MUL: if (math_ready_w) state_r <= G_CFG_MUL_WAIT;
+                    G_CFG_MUL: if (math_vector_ready_w) state_r <= G_CFG_MUL_WAIT;
                     G_CFG_MUL_WAIT: if (slow_math_valid_w) begin
                         cfg_done_o <= 1'b1;
                         state_r <= G_IDLE;
@@ -1443,8 +1412,13 @@ module edrv32_gpu2_geom_draw (
             count_r <= draw_count_i;
             index_base_r <= draw_index_base_i;
         end
-        if (state_r == G_CFG_ADD_WAIT && slow_math_valid_w)
-            depth_temporary_r <= slow_math_data_w;
+        if (state_r == G_CFG_ADD_WAIT && slow_math_valid_w) begin
+            depth_temporary_r <= slow_math_data_w[63:0];
+            // Resolve signed viewport magnitudes while the depth ADD returns;
+            // integer conversion then has the existing MUL interval to finish.
+            viewport_x_r <= {viewport_offset_x_w[21], viewport_magnitude_x_w[21:0]};
+            viewport_y_r <= {viewport_offset_y_w[21], viewport_magnitude_y_w[21:0]};
+        end
         if (state_r == G_CFG_MUL_WAIT && slow_math_valid_w) begin
             scale_r <= {slow_math_data_w[31:0], viewport_scale_y_fp_w, viewport_scale_x_fp_w};
             offset_r <= {slow_math_data_w[63:32], viewport_offset_y_fp_w, viewport_offset_x_fp_w};

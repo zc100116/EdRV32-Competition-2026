@@ -113,7 +113,7 @@ def begin(slot, width=128, height=128):
 
 
 def state(points=None, flags=0, viewport=128, scissor=None, pixel=0x1b000, current=False,
-          components=(4, 4, 4, 4, 4, 4)):
+          components=(4, 4, 4, 4, 4, 4), origin=(-17, 23)):
     global next_state, next_data
     packet = [0] * 32
     if points is None:
@@ -130,7 +130,7 @@ def state(points=None, flags=0, viewport=128, scissor=None, pixel=0x1b000, curre
             ddr.write(next_data + index * 16, struct.pack('<4I', *(f.bits(x) for x in value)))
         next_data += ((max(0x1000, len(points) * 16) + 4095) // 4096) * 4096
     packet[12] = flags
-    packet[13:17] = [(-17 & 65535) | (23 << 16), viewport | viewport << 16,
+    packet[13:17] = [(origin[0] & 65535) | ((origin[1] & 65535) << 16), viewport | viewport << 16,
                      f.bits(.1), f.bits(.9)]
     if scissor is not None:
         x, y, width, height = scissor
@@ -351,6 +351,8 @@ for mode, (kind, smooth) in enumerate(((0, False), (0, True), (1, False), (1, Tr
                                         + (0,) * 31)))
     state(boundary, flags=(1 << 17) if kind == 0 and smooth else 0, pixel=pixel)
     draw(kind, len(boundary))
+state(viewport=16, origin=(-17, -23))
+draw(4, 3)
 end(0)
 
 # Input pages include only command payloads; model writes are overwritten by the scoreboard.

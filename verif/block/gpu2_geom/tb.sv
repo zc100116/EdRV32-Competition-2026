@@ -244,8 +244,10 @@ module tb;
                 if (u_dut.u_draw.u_front.state_r == 8
                     && (u_dut.u_draw.u_front.victim_batches_w != 0
                         || u_dut.u_draw.u_front.partial_victim_w)) victim_wait_cycles++;
-                backend_math_issues += int'(u_dut.u_draw.post_vector_grant_w)
-                    + int'(u_dut.u_draw.post_rcp_request_grant_w)
+                backend_math_issues += int'(u_dut.u_draw.post_math_valid_w
+                        && u_dut.u_draw.post_math_ready_w)
+                    + int'(u_dut.u_draw.post_rcp_request_valid_w
+                        && u_dut.u_draw.post_rcp_request_ready_w)
                     + int'(u_dut.u_draw.clip_math_valid_w && u_dut.u_draw.clip_math_ready_w);
                 if (u_dut.u_draw.vertex_math_valid_w && !u_dut.u_draw.vertex_math_ready_w)
                     vertex_math_stalls++;

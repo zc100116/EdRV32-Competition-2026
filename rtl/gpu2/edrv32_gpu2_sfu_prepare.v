@@ -174,10 +174,10 @@ module edrv32_gpu2_sfu_prepare (
     assign rsq_remainder_w = remainder_high(rsq_numerator_w[7:4]);
     assign rsq_index_w = {quotient_high(rsq_numerator_w[7:4]),
         quotient_low({rsq_remainder_w, rsq_numerator_w[3:0]})};
-    wire log_high_w;
-    wire [24:0] log_fixed_w;
-    wire [5:0] log_distance_w;
-    wire [5:0] log_index_w;
+    (* keep = "true" *) wire log_high_w;
+    (* keep = "true" *) wire [24:0] log_fixed_w;
+    (* keep = "true" *) wire [5:0] log_distance_w;
+    (* keep = "true" *) wire [5:0] log_index_w;
     wire [24:0] log_center_w;
     wire signed [24:0] log_delta_w;
     (* keep = "true" *) wire [23:0] log_negative_delta_w;
@@ -219,7 +219,7 @@ module edrv32_gpu2_sfu_prepare (
     reg s1_small_r;
     reg [23:0] s1_delta_r;
     reg s1_delta_sign_r;
-    reg signed [7:0] s1_delta_exp_r;
+    reg [7:0] s1_delta_biased_r;
     reg signed [9:0] s1_log_exp_r;
     reg signed [9:0] scale_r [0:1];
     reg sign_r [0:1];
@@ -261,7 +261,7 @@ module edrv32_gpu2_sfu_prepare (
         s1_delta_r <= normalized_op_r == 2'd2 ? (log_delta_w[24]
             ? log_negative_delta_w : log_delta_w[23:0]) : exp_residual_w;
         s1_delta_sign_r <= normalized_op_r == 2'd2 && log_delta_w[24];
-        s1_delta_exp_r <= normalized_op_r == 2'd2 ? -8'sd24 : exponent_w[7:0] - 8'd23;
+        s1_delta_biased_r <= normalized_op_r == 2'd2 ? 8'd126 : exponent_w[7:0] + 8'd127;
         s1_log_exp_r <= log_exponent_w;
         scale_r[0] <= normalized_op_r == 2'd0 ? -exponent_w
             : normalized_op_r == 2'd1 ? -($signed({exponent_w[9:1], 1'b0}) >>> 1)
@@ -286,13 +286,13 @@ module edrv32_gpu2_sfu_prepare (
     edrv32_gpu2_sfu_integer u_delta (
         .sign_i(s1_delta_sign_r),
         .magnitude_i(s1_delta_r),
-        .exponent_i(s1_delta_exp_r),
+        .biased_i(s1_delta_biased_r),
         .data_o(delta_fp_w)
     );
     edrv32_gpu2_sfu_integer u_exponent (
         .sign_i(s1_log_exp_r[9]),
         .magnitude_i({14'b0, s1_log_exp_r[9] ? -s1_log_exp_r : s1_log_exp_r}),
-        .exponent_i(8'sd0),
+        .biased_i(8'd150),
         .data_o(exponent_fp_w)
     );
     reg [31:0] s2_field0_r;

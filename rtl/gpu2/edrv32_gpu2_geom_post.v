@@ -32,6 +32,10 @@ module edrv32_gpu2_geom_post (
     output wire [5:0] raw_slot_o,
     output wire [2:0] raw_field_o,
     input wire [127:0] raw_data_i,
+    input wire [127:0] raw_cache_data_i,
+    input wire [127:0] raw_clip_data_i,
+    input wire [7:0] raw_cache_mask_i,
+    input wire [7:0] raw_source_clip_i,
     output wire math_valid_o,
     input wire math_ready_i,
     output wire [4:0] math_op_o,
@@ -141,6 +145,9 @@ module edrv32_gpu2_geom_post (
     wire prepare_rcp_w;
     wire [3:0] prepare_context_w;
     wire [3:0] prepare_phase_w;
+    (* keep = "true" *) wire operand_a_stage_w;
+    wire operand_a_raw_w;
+    (* keep = "true" *) wire [127:0] operand_a_input_w;
     reg memory_operand_r;
     wire [31:0] reciprocal_w;
     wire [31:0] pack_reciprocal_w;
@@ -191,6 +198,33 @@ module edrv32_gpu2_geom_post (
     wire meta_fire_w;
     wire [13:0] ready_prefix_w;
     wire [13:0] selected_onehot_w;
+    genvar operand_region;
+    assign operand_a_stage_w = read_pending_r && read_kind_r == R_MATH;
+    assign operand_a_raw_w = prepare_w && !(read_fire_w && read_kind_w == R_MATH)
+        && !operand_a_stage_w;
+    generate
+        for (operand_region = 0; operand_region < 8;
+            operand_region = operand_region + 1) begin : g_operand_input
+            (* keep = "true" *) wire [1:0] select_w;
+            reg [15:0] data_w;
+            assign select_w[1] = operand_a_stage_w || raw_source_clip_i[operand_region];
+            assign select_w[0] = operand_a_stage_w
+                || (!raw_source_clip_i[operand_region] && raw_cache_mask_i[operand_region]);
+            // Select all three sources at the existing operand capture edge;
+            // do not put a stage-read mux after the already-selected raw input.
+            always @(*) begin
+                data_w = 16'b0;
+                case (select_w)
+                    2'd0: data_w = 16'b0;
+                    2'd1: data_w = raw_cache_data_i[operand_region*16 +: 16];
+                    2'd2: data_w = raw_clip_data_i[operand_region*16 +: 16];
+                    2'd3: data_w = stage_read_data_i[operand_region*16 +: 16];
+                    default: data_w = 16'b0;
+                endcase
+            end
+            assign operand_a_input_w[operand_region*16 +: 16] = data_w;
+        end
+    endgenerate
     assign ready_prefix_w = {ready_contexts_w[12:0], 1'b0};
     genvar context_select;
     genvar cursor_bit;
@@ -771,6 +805,7 @@ module edrv32_gpu2_geom_post (
         end
     end
     always @(posedge clk_i) begin
+        if (operand_a_stage_w || operand_a_raw_w) operand_a_r <= operand_a_input_w;
         if (read_fire_w) begin
             read_kind_r <= read_kind_w;
             read_context_r <= read_context_w;
@@ -783,13 +818,11 @@ module edrv32_gpu2_geom_post (
         if (prepare_w && !(read_fire_w && read_kind_w == R_MATH)) begin
             operand_context_r <= raw_context_w;
             operand_phase_r <= raw_phase_w[2:0];
-            operand_a_r <= raw_data_i;
             if (raw_phase_w >= 3) operand_b_r <= {4{reciprocal_w}};
         end
         if (read_pending_r && read_kind_r == R_MATH) begin
             operand_context_r <= read_context_r;
             operand_phase_r <= 3'd4;
-            operand_a_r <= stage_read_data_i;
             operand_b_r <= {32'b0, scale_i};
         end
         if (read_pending_r && read_kind_r == R_PACK) begin
