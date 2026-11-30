@@ -13,6 +13,7 @@ module edrv32_gpu2_fp32_add (
     output reg [31:0] result_o
 );
     wire a_big_w;
+    wire exponent_a_big_w;
     wire [31:0] big_w;
     wire [7:0] big_exp_w;
     wire [7:0] a_exp_w;
@@ -33,6 +34,9 @@ module edrv32_gpu2_fp32_add (
     (* keep = "true" *) wire [8:0] raw_exponent_delta_w;
     wire [26:0] small_mantissa_w;
     assign a_big_w = a_i[30:0] >= b_i[30:0];
+    // Equal exponents select the same exponent irrespective of the fractions.
+    // Keep exponent routing off the longer full-magnitude ordering path.
+    assign exponent_a_big_w = a_i[30:23] >= b_i[30:23];
     assign big_w = a_big_w ? a_i : b_i;
     // Normalize and subtract both ways before the magnitude comparison selects.
     assign a_exp_w = a_i[30:23] == 0 ? 8'd1 : a_i[30:23];
@@ -61,7 +65,7 @@ module edrv32_gpu2_fp32_add (
     assign b_pre_aligned_w = {|a_i[30:23], a_i[22:0], 3'b0} >> b_low_shift_w;
     assign shift_w = a_big_w ? a_shift_w : b_shift_w;
     assign raw_exponent_delta_w = {1'b0, a_i[30:23]} - {1'b0, b_i[30:23]};
-    assign big_exp_w = a_big_w ? a_exp_w : b_exp_w;
+    assign big_exp_w = exponent_a_big_w ? a_exp_w : b_exp_w;
     assign small_mantissa_w = a_big_w ? a_pre_aligned_w : b_pre_aligned_w;
     reg [26:0] s1_big_r;
     reg [26:0] s1_small_r;
@@ -79,7 +83,7 @@ module edrv32_gpu2_fp32_add (
         || (a_i[30:0] == 31'h7f800000 && b_i[30:0] == 31'h7f800000
             && a_i[31] != b_i[31]);
     always @(posedge clk_i) begin
-        s1_big_r <= {|big_w[30:23], big_w[22:0], 3'b0};
+        s1_big_r <= {(|{a_i[30:23], b_i[30:23]}), big_w[22:0], 3'b0};
         s1_small_r <= small_mantissa_w;
         s1_shift_r <= {4{shift_w}};
         s1_near_r <= raw_exponent_delta_w == 9'd0 || raw_exponent_delta_w == 9'd1
