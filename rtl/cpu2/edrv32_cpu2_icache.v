@@ -102,6 +102,191 @@ module edrv32_cpu2_icache #(
     reg lru_data0_r;
     reg lru_data1_r;
     wire accept_w;
+    wire [2:0] hit_any0_carry_w = {1'b0,hit0_w} + 3'd3;
+    wire hit_any0_w = hit_any0_carry_w[2];
+    wire unused_hit_any0_w = ^hit_any0_carry_w[1:0];
+    wire [2:0] hit_any1_carry_w = {1'b0,hit1_w} + 3'd3;
+    wire hit_any1_w = hit_any1_carry_w[2];
+    wire unused_hit_any1_w = ^hit_any1_carry_w[1:0];
+    wire [1:0] valid_next_w;
+    genvar valid_slot;
+    generate
+        for (valid_slot=0; valid_slot<2; valid_slot=valid_slot+1) begin : g_valid_next
+            localparam SLOT = valid_slot != 0;
+            wire not_popped_w = ic_cancel_i ? (!SLOT && accept_w) :
+            (accept_w && tail_r == SLOT) || valid_r[valid_slot];
+            wire popped_w = ic_cancel_i ? (!SLOT && accept_w) :
+            (accept_w && tail_r == SLOT) || (head_r != SLOT && valid_r[valid_slot]);
+            wire [7:0] valid_next_q_w;
+            wire unused_valid_next_w = ^(valid_next_q_w >> 1);
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_valid_next (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i({{7{1'b0}}, not_popped_w}),
+                .data1_i({{7{1'b0}}, popped_w}),
+                .select_i(pop_w),
+                .data_o(valid_next_q_w)
+            );
+            assign valid_next_w[valid_slot] = valid_next_q_w[0:0];
+        end
+    endgenerate
+    wire finish_fill_w = state_r == S_FILL && axi_rvalid_i && axi_rlast_i;
+    wire fill_matches0_w = (miss_cacheable_r && slot_bank0_addr_w[31:5] ==
+        miss_addr_r[31:5]) || (!miss_cacheable_r &&
+        slot_bank0_addr_w[31:3] == miss_addr_r[31:3]);
+    wire fill_matches1_w = (miss_cacheable_r && slot_bank1_addr_w[31:5] ==
+        miss_addr_r[31:5]) || (!miss_cacheable_r &&
+        slot_bank1_addr_w[31:3] == miss_addr_r[31:3]);
+    wire lru_next0_w;
+    wire lru_next1_w;
+    wire [7:0] lru_next0_q_w;
+    wire unused_lru_next0_w = ^(lru_next0_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_lru_next0 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, finish_fill_w && tag_install_w}),
+        .data1_i({{7{1'b0}}, (finish_fill_w ? tag_install_w : pipe_use_w && cacheable0_w)}),
+        .select_i(hit_any0_w),
+        .data_o(lru_next0_q_w)
+    );
+    assign lru_next0_w = lru_next0_q_w[0:0];
+    wire [7:0] lru_next1_q_w;
+    wire unused_lru_next1_w = ^(lru_next1_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_lru_next1 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, 1'b0}),
+        .data1_i({{7{1'b0}}, pipe_use_w && ISSUE_WIDTH == 2 && cacheable1_w &&
+            pipe_bank0_addr_r[13:5] != pipe_bank1_addr_r[13:5]}),
+        .select_i(hit_any1_w),
+        .data_o(lru_next1_q_w)
+    );
+    assign lru_next1_w = lru_next1_q_w[0:0];
+    wire [1:0] done0_next_w;
+    wire done_b0s0_fill_w = finish_fill_w && fill_matches0_w && miss_slot_r == 1'd0;
+    wire done_b0s0_clear_w = ic_cancel_i || (accept_w && tail_r == 1'd0);
+    wire done_b0s0_pipe_w = pipe_use_w && pipe_slot_r == 1'd0;
+    wire done_b0s0_no_w = done_b0s0_fill_w || (!done_b0s0_clear_w && !done_b0s0_pipe_w &&
+        done0_r[0]);
+    wire done_b0s0_yes_w = done_b0s0_fill_w || (!done_b0s0_clear_w && (done_b0s0_pipe_w ||
+        done0_r[0]));
+    wire [7:0] done_b0s0_q_w;
+    wire unused_done_b0s0_w = ^(done_b0s0_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_done_b0s0 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, done_b0s0_no_w}),
+        .data1_i({{7{1'b0}}, done_b0s0_yes_w}),
+        .select_i(complete0_w),
+        .data_o(done_b0s0_q_w)
+    );
+    assign done0_next_w[0] = done_b0s0_q_w[0:0];
+    wire done_b0s1_fill_w = finish_fill_w && fill_matches0_w && miss_slot_r == 1'd1;
+    wire done_b0s1_clear_w = ic_cancel_i || (accept_w && tail_r == 1'd1);
+    wire done_b0s1_pipe_w = pipe_use_w && pipe_slot_r == 1'd1;
+    wire done_b0s1_no_w = done_b0s1_fill_w || (!done_b0s1_clear_w && !done_b0s1_pipe_w &&
+        done0_r[1]);
+    wire done_b0s1_yes_w = done_b0s1_fill_w || (!done_b0s1_clear_w && (done_b0s1_pipe_w ||
+        done0_r[1]));
+    wire [7:0] done_b0s1_q_w;
+    wire unused_done_b0s1_w = ^(done_b0s1_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_done_b0s1 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, done_b0s1_no_w}),
+        .data1_i({{7{1'b0}}, done_b0s1_yes_w}),
+        .select_i(complete0_w),
+        .data_o(done_b0s1_q_w)
+    );
+    assign done0_next_w[1] = done_b0s1_q_w[0:0];
+    wire [1:0] done1_next_w;
+    wire done_b1s0_fill_w = finish_fill_w && fill_matches1_w && miss_slot_r == 1'd0;
+    wire done_b1s0_clear_w = ic_cancel_i || (accept_w && tail_r == 1'd0);
+    wire done_b1s0_pipe_w = pipe_use_w && pipe_slot_r == 1'd0;
+    wire done_b1s0_no_w = done_b1s0_fill_w || (!done_b1s0_clear_w && !done_b1s0_pipe_w &&
+        done1_r[0]);
+    wire done_b1s0_yes_w = done_b1s0_fill_w || (!done_b1s0_clear_w && (done_b1s0_pipe_w ||
+        done1_r[0]));
+    wire [7:0] done_b1s0_q_w;
+    wire unused_done_b1s0_w = ^(done_b1s0_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_done_b1s0 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, done_b1s0_no_w}),
+        .data1_i({{7{1'b0}}, done_b1s0_yes_w}),
+        .select_i(complete1_w),
+        .data_o(done_b1s0_q_w)
+    );
+    assign done1_next_w[0] = done_b1s0_q_w[0:0];
+    wire done_b1s1_fill_w = finish_fill_w && fill_matches1_w && miss_slot_r == 1'd1;
+    wire done_b1s1_clear_w = ic_cancel_i || (accept_w && tail_r == 1'd1);
+    wire done_b1s1_pipe_w = pipe_use_w && pipe_slot_r == 1'd1;
+    wire done_b1s1_no_w = done_b1s1_fill_w || (!done_b1s1_clear_w && !done_b1s1_pipe_w &&
+        done1_r[1]);
+    wire done_b1s1_yes_w = done_b1s1_fill_w || (!done_b1s1_clear_w && (done_b1s1_pipe_w ||
+        done1_r[1]));
+    wire [7:0] done_b1s1_q_w;
+    wire unused_done_b1s1_w = ^(done_b1s1_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_done_b1s1 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, done_b1s1_no_w}),
+        .data1_i({{7{1'b0}}, done_b1s1_yes_w}),
+        .select_i(complete1_w),
+        .data_o(done_b1s1_q_w)
+    );
+    assign done1_next_w[1] = done_b1s1_q_w[0:0];
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin
+            lru_valid0_r <= 1'b0;
+            lru_valid1_r <= 1'b0;
+            done0_r <= 2'd0;
+            done1_r <= 2'd0;
+        end else begin
+            lru_valid0_r <= lru_next0_w;
+            lru_valid1_r <= lru_next1_w;
+            done0_r <= done0_next_w;
+            done1_r <= done1_next_w;
+        end
+    end
+
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) valid_r <= 2'd0;
+        else valid_r <= valid_next_w;
+    end
+    wire [1:0] count_if_no_pop_w = accept_w ? count_r+2'd1 : count_r;
+    wire [1:0] count_if_pop_w = accept_w ? count_r : count_r-2'd1;
+    wire [1:0] count_normal_w;
+    wire [7:0] count_normal_q_w;
+    wire unused_count_normal_w = ^(count_normal_q_w >> 2);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_count_normal (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{6{1'b0}}, count_if_no_pop_w}),
+        .data1_i({{6{1'b0}}, count_if_pop_w}),
+        .select_i(pop_w),
+        .data_o(count_normal_q_w)
+    );
+    assign count_normal_w = count_normal_q_w[1:0];
+    wire [1:0] state_base_w = state_r == S_AR && axi_arready_i ? S_FILL :
+    state_r == S_FILL && axi_rvalid_i && axi_rlast_i ? S_IDLE : state_r;
+    wire [1:0] state_if_miss_w = pipe_use_w && !ic_cancel_i ? S_AR : state_base_w;
+    wire [1:0] state_next_w;
+    wire [7:0] state_next_q_w;
+    wire unused_state_next_w = ^(state_next_q_w >> 2);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_state_next (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{6{1'b0}}, state_if_miss_w}),
+        .data1_i({{6{1'b0}}, state_base_w}),
+        .select_i(pipe_complete_w),
+        .data_o(state_next_q_w)
+    );
+    assign state_next_w = state_next_q_w[1:0];
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) state_r <= S_IDLE;
+        else state_r <= state_next_w;
+    end
     wire pop_w;
     wire replay_w;
     wire read_w;
@@ -157,7 +342,30 @@ module edrv32_cpu2_icache #(
         read_addr1_w : read_addr0_w;
     assign read_bank1_addr_w = ISSUE_WIDTH == 2 && read_addr0_w[2] ?
         read_addr0_w : read_addr1_w;
-    assign miss_bank_w = ISSUE_WIDTH == 2 && pipe_odd_r ? !complete1_w : complete0_w;
+    wire [7:0] miss_bank_q_w;
+    wire unused_miss_bank_w = ^(miss_bank_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_miss_bank (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, complete0_w}),
+        .data1_i({{7{1'b0}}, !complete1_w}),
+        .select_i(ISSUE_WIDTH == 2 && pipe_odd_r),
+        .data_o(miss_bank_q_w)
+    );
+    assign miss_bank_w = miss_bank_q_w[0:0];
+
+    wire pipe_miss_capture_w;
+    wire [7:0] pipe_miss_capture_q_w;
+    wire unused_pipe_miss_capture_w = ^(pipe_miss_capture_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_pipe_miss_capture (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, !ic_cancel_i}),
+        .data1_i({{7{1'b0}}, 1'b0}),
+        .select_i(pipe_complete_w),
+        .data_o(pipe_miss_capture_q_w)
+    );
+    assign pipe_miss_capture_w = pipe_miss_capture_q_w[0:0];
     assign pipe_use_w = pipe_valid_r && state_r == S_IDLE && !scan_r;
     assign cacheable0_w = pipe_bank0_addr_r[31:SRAM_BITS] ==
         EDRV32_SRAM_BASE[31:SRAM_BITS] ||
@@ -184,11 +392,34 @@ module edrv32_cpu2_icache #(
             assign hit1_w[compare_way] = !unequal1_w[19];
         end
     endgenerate
-    assign complete0_w = done0_r[pipe_slot_r] || pma_error0_w ||
-        (cacheable0_w && |hit0_w);
-    assign complete1_w = done1_r[pipe_slot_r] || pma_error1_w ||
-        (cacheable1_w && |hit1_w);
-    assign pipe_complete_w = complete0_w && complete1_w;
+    wire [7:0] complete0_q_w;
+    wire unused_complete0_w = ^(complete0_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_complete0 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, h00_complete0_w[3]}),
+        .data1_i({{7{1'b0}}, h10_complete0_w[3]}),
+        .select_i(hit_any0_w),
+        .data_o(complete0_q_w)
+    );
+    assign complete0_w = complete0_q_w[0:0];
+
+    wire [7:0] complete1_q_w;
+    wire unused_complete1_w = ^(complete1_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_complete1 (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, h00_complete1_w[3]}),
+        .data1_i({{7{1'b0}}, h01_complete1_w[3]}),
+        .select_i(hit_any1_w),
+        .data_o(complete1_q_w)
+    );
+    assign complete1_w = complete1_q_w[0:0];
+
+    wire [2:0] pipe_complete_fail_w = {1'b0,!(complete0_w),!(complete1_w)} + {1'b0,{2{1'b1}}};
+    wire unused_pipe_complete_w = ^pipe_complete_fail_w[1:0];
+    assign pipe_complete_w = !pipe_complete_fail_w[2];
+
     assign response_pipe_w = pipe_use_w && pipe_slot_r == head_r;
     wire [7:0] lookup_lo_w;
     wire [7:0] lookup_hi_w;
@@ -365,7 +596,7 @@ module edrv32_cpu2_icache #(
         .rst_n_i(rst_n_i),
         .data0_i({{0{1'b0}}, flags_h00_w}),
         .data1_i({{0{1'b0}}, flags_h10_w}),
-        .select_i((|hit0_w)),
+        .select_i((hit_any0_w)),
         .data_o(lookup0_q_w)
     );
     assign lookup_lo_w = lookup0_q_w[7:0];
@@ -376,7 +607,7 @@ module edrv32_cpu2_icache #(
         .rst_n_i(rst_n_i),
         .data0_i({{0{1'b0}}, flags_h01_w}),
         .data1_i({{0{1'b0}}, flags_h11_w}),
-        .select_i((|hit0_w)),
+        .select_i((hit_any0_w)),
         .data_o(lookup1_q_w)
     );
     assign lookup_hi_w = lookup1_q_w[7:0];
@@ -387,7 +618,7 @@ module edrv32_cpu2_icache #(
         .rst_n_i(rst_n_i),
         .data0_i({{0{1'b0}}, lookup_lo_w}),
         .data1_i({{0{1'b0}}, lookup_hi_w}),
-        .select_i((|hit1_w)),
+        .select_i((hit_any1_w)),
         .data_o(lookup_final_q_w)
     );
     assign lookup_flags_w = lookup_final_q_w[7:0];
@@ -396,7 +627,18 @@ module edrv32_cpu2_icache #(
     // Admission assumes a hit. Only the registered miss result can revoke it.
 
     assign ic_resp_lookup_miss_o = lookup_flags_w[1];
-    assign pop_w = ic_resp_valid_o && ic_resp_ready_i;
+    wire [7:0] response_pop_q_w;
+    wire unused_response_pop_w = ^(response_pop_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_response_pop (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, 1'b0}),
+        .data1_i({{7{1'b0}}, ic_resp_ready_i}),
+        .select_i(ic_resp_valid_o),
+        .data_o(response_pop_q_w)
+    );
+    assign pop_w = response_pop_q_w[0:0];
+
     wire [55:0] source_b0_w0_w;
     generate
         wire [63:0] source_b0_w0_a_w = {{8{1'b0}}, {error0_r[head_r], hit0_r[head_r][0],
@@ -505,13 +747,151 @@ module edrv32_cpu2_icache #(
     assign ic_resp_bank1_way_hit_o = {source_b1_w1_w[54], source_b1_w0_w[54]};
     assign ic_resp_bank0_error_o = source_b0_w0_w[55];
     assign ic_resp_bank1_error_o = source_b1_w0_w[55];
-    assign replacement0_w = !tag0_w[0][18] ? 1'b0 : !tag0_w[1][18] ? 1'b1 : lru0_w;
-    assign replacement1_w = !tag1_w[0][18] ? 1'b0 : !tag1_w[1][18] ? 1'b1 : lru1_w;
+    wire replacement0_inner_w;
+    wire [7:0] replacement0_inner_q_w;
+    wire unused_replacement0_inner_w = ^(replacement0_inner_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_replacement0_inner (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, 1'b1}),
+        .data1_i({{7{1'b0}}, lru0_w}),
+        .select_i(tag0_w[1][18]),
+        .data_o(replacement0_inner_q_w)
+    );
+    assign replacement0_inner_w = replacement0_inner_q_w[0:0];
+    wire [7:0] replacement0_outer_q_w;
+    wire unused_replacement0_outer_w = ^(replacement0_outer_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_replacement0_outer (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, 1'b0}),
+        .data1_i({{7{1'b0}}, replacement0_inner_w}),
+        .select_i(tag0_w[0][18]),
+        .data_o(replacement0_outer_q_w)
+    );
+    assign replacement0_w = replacement0_outer_q_w[0:0];
+
+    wire replacement1_inner_w;
+    wire [7:0] replacement1_inner_q_w;
+    wire unused_replacement1_inner_w = ^(replacement1_inner_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_replacement1_inner (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, 1'b1}),
+        .data1_i({{7{1'b0}}, lru1_w}),
+        .select_i(tag1_w[1][18]),
+        .data_o(replacement1_inner_q_w)
+    );
+    assign replacement1_inner_w = replacement1_inner_q_w[0:0];
+    wire [7:0] replacement1_outer_q_w;
+    wire unused_replacement1_outer_w = ^(replacement1_outer_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_replacement1_outer (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, 1'b0}),
+        .data1_i({{7{1'b0}}, replacement1_inner_w}),
+        .select_i(tag1_w[0][18]),
+        .data_o(replacement1_outer_q_w)
+    );
+    assign replacement1_w = replacement1_outer_q_w[0:0];
+
     assign ic_inv_ready_o = !scan_r;
     assign inv_start_w = ic_inv_valid_i && ic_inv_ready_o;
     assign ic_inv_done_o = inv_done_r;
-    assign ic_miss_event_o = pipe_use_w && !pipe_complete_w && !ic_cancel_i &&
-        (miss_bank_w ? cacheable1_w : cacheable0_w);
+    wire [31:0] miss_addr_capture_w;
+    wire miss_cached_capture_w;
+    wire miss_victim_capture_w;
+    generate
+        wire [31:0] miss_addr_capture_a_w = pipe_bank0_addr_r;
+        wire [31:0] miss_addr_capture_b_w = pipe_bank1_addr_r;
+        wire [3:0] miss_addr_capture_select_w;
+        assign miss_addr_capture_select_w[1] = miss_bank_w;
+        wire [7:0] miss_addr_capture_copy1_q_w;
+        wire unused_miss_addr_capture_copy1_w = ^(miss_addr_capture_copy1_q_w >> 2);
+        (* keep = "true", keep_hierarchy =
+            "yes" *) edrv32_cpu2_late_mux8 u_miss_addr_capture_copy1 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, {2{miss_addr_capture_select_w[1]}}}),
+            .data1_i({{6{1'b0}}, {2{miss_addr_capture_select_w[1]}}}),
+            .select_i(1'b0),
+            .data_o(miss_addr_capture_copy1_q_w)
+        );
+        assign miss_addr_capture_select_w[2 +: 2] = miss_addr_capture_copy1_q_w[1:0];
+        wire [7:0] miss_addr_capture0_q_w;
+        wire unused_miss_addr_capture0_w = ^(miss_addr_capture0_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_miss_addr_capture0 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, miss_addr_capture_a_w[7:0]}),
+            .data1_i({{0{1'b0}}, miss_addr_capture_b_w[7:0]}),
+            .select_i(miss_addr_capture_select_w[2]),
+            .data_o(miss_addr_capture0_q_w)
+        );
+        assign miss_addr_capture_w[7:0] = miss_addr_capture0_q_w[7:0];
+        wire [7:0] miss_addr_capture8_q_w;
+        wire unused_miss_addr_capture8_w = ^(miss_addr_capture8_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_miss_addr_capture8 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, miss_addr_capture_a_w[15:8]}),
+            .data1_i({{0{1'b0}}, miss_addr_capture_b_w[15:8]}),
+            .select_i(miss_addr_capture_select_w[2]),
+            .data_o(miss_addr_capture8_q_w)
+        );
+        assign miss_addr_capture_w[15:8] = miss_addr_capture8_q_w[7:0];
+        wire [7:0] miss_addr_capture16_q_w;
+        wire unused_miss_addr_capture16_w = ^(miss_addr_capture16_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_miss_addr_capture16 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, miss_addr_capture_a_w[23:16]}),
+            .data1_i({{0{1'b0}}, miss_addr_capture_b_w[23:16]}),
+            .select_i(miss_addr_capture_select_w[3]),
+            .data_o(miss_addr_capture16_q_w)
+        );
+        assign miss_addr_capture_w[23:16] = miss_addr_capture16_q_w[7:0];
+        wire [7:0] miss_addr_capture24_q_w;
+        wire unused_miss_addr_capture24_w = ^(miss_addr_capture24_q_w >> 8);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_miss_addr_capture24 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{0{1'b0}}, miss_addr_capture_a_w[31:24]}),
+            .data1_i({{0{1'b0}}, miss_addr_capture_b_w[31:24]}),
+            .select_i(miss_addr_capture_select_w[3]),
+            .data_o(miss_addr_capture24_q_w)
+        );
+        assign miss_addr_capture_w[31:24] = miss_addr_capture24_q_w[7:0];
+        wire unused_miss_addr_capture_select_w = ^miss_addr_capture_select_w;
+        assign miss_addr_capture_select_w[0] = 1'b0;
+    endgenerate
+    wire [7:0] miss_cached_capture_q_w;
+    wire unused_miss_cached_capture_w = ^(miss_cached_capture_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_miss_cached_capture (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, cacheable0_w}),
+        .data1_i({{7{1'b0}}, cacheable1_w}),
+        .select_i(miss_bank_w),
+        .data_o(miss_cached_capture_q_w)
+    );
+    assign miss_cached_capture_w = miss_cached_capture_q_w[0:0];
+    wire [7:0] miss_victim_capture_q_w;
+    wire unused_miss_victim_capture_w = ^(miss_victim_capture_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_miss_victim_capture (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, replacement0_w}),
+        .data1_i({{7{1'b0}}, replacement1_w}),
+        .select_i(miss_bank_w),
+        .data_o(miss_victim_capture_q_w)
+    );
+    assign miss_victim_capture_w = miss_victim_capture_q_w[0:0];
+    wire [3:0] miss_event_fail_w = {1'b0,!(pipe_use_w),!(pipe_miss_capture_w),!(
+        miss_cached_capture_w)} + {1'b0,{3{1'b1}}};
+    wire unused_miss_event_w = ^miss_event_fail_w[2:0];
+    assign ic_miss_event_o = !miss_event_fail_w[3];
+
     assign axi_arid_o = 4'd0;
     assign axi_araddr_o = miss_cacheable_r ? {miss_addr_r[31:5], 5'd0} :
         {miss_addr_r[31:3], 3'd0};
@@ -713,27 +1093,82 @@ module edrv32_cpu2_icache #(
         end
     endgenerate
 
+    wire [1:0] fill_beat_next_w;
+    wire fill_error_next_w;
+    wire fill_invalidated_next_w;
+    wire fill_beat_enable_w = state_r == S_FILL && axi_rvalid_i;
+    wire [1:0] fill_beat_normal_w = fill_beat_enable_w ? fill_beat_r + 2'd1 : fill_beat_r;
+    wire [1:0] fill_beat_clear_w = fill_beat_enable_w ? fill_beat_r + 2'd1 :
+    pipe_use_w ? 2'd0 : fill_beat_r;
+    wire fill_error_normal_w = fill_beat_enable_w ? fill_error_r || |axi_rresp_i : fill_error_r;
+    wire fill_error_clear_w = fill_beat_enable_w ? fill_error_r || |axi_rresp_i :
+    !pipe_use_w && fill_error_r;
+    wire fill_invalidated_normal_w = (inv_start_w && state_r != S_IDLE) || fill_invalidated_r;
+    wire fill_invalidated_clear_w = pipe_use_w ? inv_start_w : fill_invalidated_normal_w;
+    wire [7:0] fill_beat_next_q_w;
+    wire unused_fill_beat_next_w = ^(fill_beat_next_q_w >> 2);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_fill_beat_next (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{6{1'b0}}, fill_beat_normal_w}),
+        .data1_i({{6{1'b0}}, fill_beat_clear_w}),
+        .select_i(pipe_miss_capture_w),
+        .data_o(fill_beat_next_q_w)
+    );
+    assign fill_beat_next_w = fill_beat_next_q_w[1:0];
+    wire [7:0] fill_error_next_q_w;
+    wire unused_fill_error_next_w = ^(fill_error_next_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_fill_error_next (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, fill_error_normal_w}),
+        .data1_i({{7{1'b0}}, fill_error_clear_w}),
+        .select_i(pipe_miss_capture_w),
+        .data_o(fill_error_next_q_w)
+    );
+    assign fill_error_next_w = fill_error_next_q_w[0:0];
+    wire [7:0] fill_invalidated_next_q_w;
+    wire unused_fill_invalidated_next_w = ^(fill_invalidated_next_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_fill_invalidated_next (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, fill_invalidated_normal_w}),
+        .data1_i({{7{1'b0}}, fill_invalidated_clear_w}),
+        .select_i(pipe_miss_capture_w),
+        .data_o(fill_invalidated_next_q_w)
+    );
+    assign fill_invalidated_next_w = fill_invalidated_next_q_w[0:0];
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin
+            fill_beat_r <= 2'd0;
+            fill_error_r <= 1'b0;
+            fill_invalidated_r <= 1'b0;
+        end else begin
+            fill_beat_r <= fill_beat_next_w;
+            fill_error_r <= fill_error_next_w;
+            fill_invalidated_r <= fill_invalidated_next_w;
+        end
+    end
+
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             scan_r <= 1'b1;
             scan_inv_r <= 1'b0;
             scan_idx_r <= 9'd0;
             inv_done_r <= 1'b0;
-            state_r <= S_IDLE;
-            valid_r <= 2'd0;
-            done0_r <= 2'd0;
-            done1_r <= 2'd0;
+
+
             error0_r <= 2'd0;
             error1_r <= 2'd0;
             head_r <= 1'b0;
             tail_r <= 1'b0;
             count_r <= 2'd0;
             pipe_valid_r <= 1'b0;
-            fill_beat_r <= 2'd0;
-            fill_error_r <= 1'b0;
-            fill_invalidated_r <= 1'b0;
-            lru_valid0_r <= 1'b0;
-            lru_valid1_r <= 1'b0;
+
+
+
+
+
         end else begin
             inv_done_r <= 1'b0;
             if (scan_r) begin
@@ -749,47 +1184,40 @@ module edrv32_cpu2_icache #(
                 scan_idx_r <= 9'd0;
             end
             pipe_valid_r <= read_w;
-            lru_valid0_r <= 1'b0;
-            lru_valid1_r <= 1'b0;
+
+
             if (pipe_use_w) begin
                 if (!done0_r[pipe_slot_r]) begin
-                    done0_r[pipe_slot_r] <= pma_error0_w || (cacheable0_w && |hit0_w);
+
                     error0_r[pipe_slot_r] <= pma_error0_w;
                 end
                 if (!done1_r[pipe_slot_r]) begin
-                    done1_r[pipe_slot_r] <= pma_error1_w || (cacheable1_w && |hit1_w);
+
                     error1_r[pipe_slot_r] <= pma_error1_w;
                 end
-                lru_valid0_r <= cacheable0_w && |hit0_w;
-                lru_valid1_r <= ISSUE_WIDTH == 2 && cacheable1_w && |hit1_w &&
-                    pipe_bank0_addr_r[13:5] != pipe_bank1_addr_r[13:5];
-                if (!pipe_complete_w && !ic_cancel_i) begin
-                    state_r <= S_AR;
-                    fill_beat_r <= 2'd0;
-                    fill_error_r <= 1'b0;
-                    fill_invalidated_r <= inv_start_w;
+
+
+                if (pipe_miss_capture_w) begin
+
+
+
                 end
             end
-            if (inv_start_w && state_r != S_IDLE)
-                fill_invalidated_r <= 1'b1;
             if (pop_w) begin
-                valid_r[head_r] <= 1'b0;
                 head_r <= !head_r;
             end
 
             if (accept_w) begin
-                valid_r[tail_r] <= 1'b1;
-                done0_r[tail_r] <= 1'b0;
-                done1_r[tail_r] <= 1'b0;
+
+
                 error0_r[tail_r] <= 1'b0;
                 error1_r[tail_r] <= 1'b0;
                 tail_r <= !tail_r;
             end
             if (ic_cancel_i) begin
                 // FE1: cancel owns only the old epoch; a same-edge F1 starts slot zero.
-                valid_r <= {1'b0, accept_w};
-                done0_r <= 2'd0;
-                done1_r <= 2'd0;
+
+
                 error0_r <= 2'd0;
                 error1_r <= 2'd0;
                 pipe_valid_r <= accept_w;
@@ -798,40 +1226,46 @@ module edrv32_cpu2_icache #(
                 count_r <= {1'b0, accept_w};
             end
             case (state_r)
-                S_AR: if (axi_arready_i) state_r <= S_FILL;
                 S_FILL: begin
                     if (axi_rvalid_i) begin
-                        fill_beat_r <= fill_beat_r + 2'd1;
-                        fill_error_r <= fill_error_r || |axi_rresp_i;
+
+
                         if (axi_rlast_i) begin
-                            state_r <= S_IDLE;
                             // Any word in the failed line reports failure, even a beat seen earlier.
-                            if ((miss_cacheable_r && slot_bank0_addr_w[31:5] ==
-                                miss_addr_r[31:5]) || (!miss_cacheable_r &&
-                                slot_bank0_addr_w[31:3] == miss_addr_r[31:3])) begin
-                                done0_r[miss_slot_r] <= 1'b1;
+                            if (fill_matches0_w) begin
+
                                 error0_r[miss_slot_r] <= fill_error_r || |axi_rresp_i;
                             end
-                            if ((miss_cacheable_r && slot_bank1_addr_w[31:5] ==
-                                miss_addr_r[31:5]) || (!miss_cacheable_r &&
-                                slot_bank1_addr_w[31:3] == miss_addr_r[31:3])) begin
-                                done1_r[miss_slot_r] <= 1'b1;
+                            if (fill_matches1_w) begin
+
                                 error1_r[miss_slot_r] <= fill_error_r || |axi_rresp_i;
                             end
-                            lru_valid0_r <= tag_install_w;
+
                         end
                     end
                 end
                 default: begin end
             endcase
             begin
-            case ({accept_w && !ic_cancel_i, pop_w && !ic_cancel_i})
-                2'b10: count_r <= count_r + 2'd1;
-                2'b01: count_r <= count_r - 2'd1;
-                default: begin end
-            endcase
+                if (!ic_cancel_i) count_r <= count_normal_w;
             end
         end
+    end
+    // Select the same miss-slot update after the registered-state cofactor.
+    wire miss_slot_next_w;
+    wire [7:0] miss_slot_next_q_w;
+    wire unused_miss_slot_next_w = ^(miss_slot_next_q_w >> 1);
+    (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_miss_slot_next (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .data0_i({{7{1'b0}}, miss_slot_r}),
+        .data1_i({{7{1'b0}}, pipe_use_w ? pipe_slot_r : miss_slot_r}),
+        .select_i(pipe_miss_capture_w),
+        .data_o(miss_slot_next_q_w)
+    );
+    assign miss_slot_next_w = miss_slot_next_q_w[0:0];
+    always @(posedge clk_i) begin
+        miss_slot_r <= miss_slot_next_w;
     end
     always @(posedge clk_i) begin
         if (accept_w)
@@ -857,11 +1291,11 @@ module edrv32_cpu2_icache #(
             lru_set1_r <= pipe_bank1_addr_r[13:5];
             lru_data0_r <= !hit0_w[1];
             lru_data1_r <= !hit1_w[1];
-            if (!pipe_complete_w && !ic_cancel_i) begin
-                miss_slot_r <= pipe_slot_r;
-                miss_addr_r <= miss_bank_w ? pipe_bank1_addr_r : pipe_bank0_addr_r;
-                miss_cacheable_r <= miss_bank_w ? cacheable1_w : cacheable0_w;
-                victim_r <= miss_bank_w ? replacement1_w : replacement0_w;
+            if (pipe_miss_capture_w) begin
+
+                miss_addr_r <= miss_addr_capture_w;
+                miss_cacheable_r <= miss_cached_capture_w;
+                victim_r <= miss_victim_capture_w;
             end
         end
         if (axi_rvalid_i && axi_rready_o) begin
