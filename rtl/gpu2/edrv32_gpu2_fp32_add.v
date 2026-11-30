@@ -70,6 +70,8 @@ module edrv32_gpu2_fp32_add (
     reg s1_opposite_r;
     reg s1_sign_r;
     reg [7:0] s1_exp_r;
+    reg [26:0] s1_cap_mask_r;
+    wire [26:0] cap_mask_w;
     reg s1_special_r;
     reg [31:0] s1_special_data_r;
     wire nan_w;
@@ -87,11 +89,13 @@ module edrv32_gpu2_fp32_add (
         s1_opposite_r <= a_i[31] != b_i[31];
         s1_sign_r <= big_w[31];
         s1_exp_r <= big_exp_w;
+        s1_cap_mask_r <= cap_mask_w;
         s1_special_r <= nan_w || (&a_i[30:23]) || (&b_i[30:23]);
         s1_special_data_r <= nan_w ? 32'h7fc00000 : big_w;
     end
     reg [27:0] s2_sum_r;
-    reg [6:0] s2_lz_r;
+    reg [4:0] s2_lz_r;
+    reg s2_cap_r;
     (* keep = "true", syn_preserve = 1 *) reg [3:0] s2_far_count_r;
     (* keep = "true", syn_preserve = 1 *) reg [2:0] s2_near_r;
     reg [7:0] s2_exp_r;
@@ -147,7 +151,7 @@ module edrv32_gpu2_fp32_add (
     assign aligned_w = {plain_aligned_w[26:1], (|jam_terms_w)};
     wire [27:0] sum_w;
     (* keep = "true" *) wire [27:0] near_sum_w;
-    wire [6:0] sum_lz_w;
+    wire [6:0] unused_near_count_w;
     assign sum_w = {1'b0, s1_big_r}
         + ({1'b0, aligned_w} ^ {28{s1_opposite_r}}) + {27'b0, s1_opposite_r};
     // Cancellation beyond one bit is possible only for exponent gaps zero/one.
@@ -155,56 +159,37 @@ module edrv32_gpu2_fp32_add (
     // sign subnormal sum needs at most one left shift because its exponent is 1.
     assign near_sum_w[27] = 1'b0;
     assign near_sum_w[26:0] = s1_big_r - s1_small_r;
-    wire [29:0] near_padded_w;
-    (* keep = "true" *) wire [4:0] near_group_hit_w;
-    (* keep = "true" *) wire [24:0] near_group_count_w;
-    (* keep = "true" *) wire [4:0] near_select_w;
-    wire [4:0] near_count_w;
-    assign near_padded_w = {near_sum_w, 2'b0};
-    genvar group;
+    wire [26:0] cap_terms_w;
+    wire far_below_w;
+    wire far_carry_w;
+    // Existing balanced tree; a zero count of 56 is ignored by zero packing.
+    edrv32_gpu2_fp32_lz56 u_near_count (
+        .data_i({near_sum_w, 28'b0}),
+        .count_o(unused_near_count_w)
+    );
+    genvar cap_bit;
     generate
-        for (group = 0; group < 5; group = group+1) begin : g_near_count
-            localparam [4:0] BASE = group*6;
-            wire [5:0] data_w;
-            reg [4:0] count_w;
-            assign data_w = near_padded_w[24-group*6 +: 6];
-            assign near_group_hit_w[group] = |data_w;
-            // Each count bit is a six-input truth table. Byte-sized groups
-            // need a second priority level before selecting the winning group.
-            always @(*) begin
-                count_w = BASE;
-                casez (data_w)
-                    6'b1?????: count_w = BASE;
-                    6'b01????: count_w = BASE + 5'd1;
-                    6'b001???: count_w = BASE + 5'd2;
-                    6'b0001??: count_w = BASE + 5'd3;
-                    6'b00001?: count_w = BASE + 5'd4;
-                    6'b000001: count_w = BASE + 5'd5;
-                    default: count_w = BASE;
-                endcase
-            end
-            assign near_group_count_w[group*5 +: 5] = count_w;
-            if (group == 0) begin : g_first
-                assign near_select_w[group] = near_group_hit_w[group];
-            end else begin : g_later
-                assign near_select_w[group] = near_group_hit_w[group]
-                    && !(|near_group_hit_w[group-1:0]);
-            end
+        for (cap_bit = 0; cap_bit < 27; cap_bit = cap_bit+1) begin : g_cap
+            localparam [7:0] DISTANCE = 27-cap_bit;
+            // Capture the exponent threshold alongside the operands. E2 then
+            // reduces only sum bits masked by one-sink registered controls.
+            // LZ == exponent selects the identical shift, so >= is sufficient.
+            assign cap_mask_w[cap_bit] = big_exp_w > DISTANCE;
+            assign cap_terms_w[cap_bit] = near_sum_w[cap_bit] && s1_cap_mask_r[cap_bit];
         end
     endgenerate
-    assign near_count_w = ({5{near_select_w[0]}} & near_group_count_w[4:0])
-        | ({5{near_select_w[1]}} & near_group_count_w[9:5])
-        | ({5{near_select_w[2]}} & near_group_count_w[14:10])
-        | ({5{near_select_w[3]}} & near_group_count_w[19:15])
-        | ({5{near_select_w[4]}} & near_group_count_w[24:20]);
-    // Zero is handled by the existing independent zero-result packing flag.
-    assign sum_lz_w = {1'b0, !(|near_group_hit_w), near_count_w};
+    // Two direct leading tests avoid waiting for carry through the jammed sum.
+    // Far opposite-sign operands have the hidden bit; compare their fraction.
+    // A positive sum cannot carry from the three low bits of the large operand.
+    assign far_below_w = aligned_w > {1'b0, s1_big_r[25:0]};
+    assign far_carry_w = aligned_w[26:3] > ~s1_big_r[26:3];
     // E2 captures the exact sum and its normalization count in parallel.
     always @(posedge clk_i) begin
         s2_sum_r <= sum_w;
-        s2_lz_r <= sum_lz_w;
-        s2_far_count_r <= {2{s1_opposite_r && !sum_w[27] && !sum_w[26],
-            !sum_w[27] && (!s1_opposite_r || sum_w[26])}};
+        s2_lz_r <= unused_near_count_w[4:0];
+        s2_cap_r <= !(|cap_terms_w);
+        s2_far_count_r <= {2{s1_opposite_r && far_below_w,
+            s1_opposite_r ? !far_below_w : !far_carry_w}};
         s2_near_r <= {3{s1_near_r && s1_opposite_r}};
         s2_exp_r <= s1_exp_r;
         s2_sign_r <= s1_sign_r;
@@ -217,10 +202,6 @@ module edrv32_gpu2_fp32_add (
     (* keep = "true" *) wire [27:0] s3_near_normalized_w;
     (* keep = "true" *) wire [27:0] s3_far_normalized_w;
     wire [27:0] s3_shifted_w;
-    (* keep = "true" *) wire [55:0] s3_low_candidates_w;
-    (* keep = "true" *) wire [27:0] s3_low_selected_w;
-    (* keep = "true" *) wire [27:0] s3_pair_w;
-    (* keep = "true" *) wire s3_cap_w;
     wire [27:0] s3_normalized_w;
     reg [27:0] s3_partial_r;
     reg [7:0] s3_exp_r;
@@ -235,76 +216,9 @@ module edrv32_gpu2_fp32_add (
     wire [8:0] normalized_exp_w;
     wire [7:0] s3_rounded_exp_w;
     assign normalized_exp_w = {1'b0, s2_exp_r} + 9'd1 - {4'b0, s3_shift_w};
-    assign s3_cap_w = {1'b0, s2_lz_r} > s2_exp_r;
-    assign s3_near_shift_w = s3_cap_w ? s2_exp_r[4:0] : s2_lz_r[4:0];
+    assign s3_near_shift_w = s2_cap_r ? s2_exp_r[4:0] : s2_lz_r[4:0];
     assign s3_shift_w = s2_near_r[2] ? s3_near_shift_w : {3'b0, s2_far_count_r[1:0]};
-    assign s3_low_selected_w = s3_cap_w
-        ? s3_low_candidates_w[55:28] : s3_low_candidates_w[27:0];
-    genvar low_mode;
-    genvar normal_bit;
-    genvar choice;
-    generate
-        for (low_mode = 0; low_mode < 2; low_mode = low_mode+1) begin : g_normal_low
-            localparam MODE = low_mode;
-            wire [1:0] amount_w;
-            assign amount_w = MODE == 0 ? s2_lz_r[1:0] : s2_exp_r[1:0];
-            for (normal_bit = 0; normal_bit < 28; normal_bit = normal_bit+1) begin : g_bit
-                wire [3:0] choices_w;
-                reg selected_w;
-                for (choice = 0; choice < 4; choice = choice+1) begin : g_choice
-                    localparam SOURCE = normal_bit - choice;
-                    if (SOURCE < 0) begin : g_zero
-                        assign choices_w[choice] = 1'b0;
-                    end else begin : g_sum
-                        assign choices_w[choice] = s2_sum_r[SOURCE];
-                    end
-                end
-                always @(*) begin
-                    selected_w = choices_w[0];
-                    case (amount_w)
-                        2'd0: selected_w = choices_w[0];
-                        2'd1: selected_w = choices_w[1];
-                        2'd2: selected_w = choices_w[2];
-                        2'd3: selected_w = choices_w[3];
-                        default: selected_w = choices_w[0];
-                    endcase
-                end
-                assign s3_low_candidates_w[MODE*28+normal_bit] = selected_w;
-            end
-        end
-        // The exponent cap selects only after these speculative low shifts.
-        // Its comparison therefore precedes three remaining shift bits, not five.
-        for (normal_bit = 0; normal_bit < 28; normal_bit = normal_bit+1) begin : g_normal_mid
-            wire [3:0] choices_w;
-            reg selected_w;
-            for (choice = 0; choice < 4; choice = choice+1) begin : g_choice
-                localparam SOURCE = normal_bit - (choice << 2);
-                if (SOURCE < 0) begin : g_zero
-                    assign choices_w[choice] = 1'b0;
-                end else begin : g_data
-                    assign choices_w[choice] = s3_low_selected_w[SOURCE];
-                end
-            end
-            always @(*) begin
-                selected_w = choices_w[0];
-                case (s3_near_shift_w[3:2])
-                    2'd0: selected_w = choices_w[0];
-                    2'd1: selected_w = choices_w[1];
-                    2'd2: selected_w = choices_w[2];
-                    2'd3: selected_w = choices_w[3];
-                    default: selected_w = choices_w[0];
-                endcase
-            end
-            assign s3_pair_w[normal_bit] = selected_w;
-            if (normal_bit < 16) begin : g_zero
-                assign s3_near_normalized_w[normal_bit] = !s3_near_shift_w[4]
-                    && s3_pair_w[normal_bit];
-            end else begin : g_select
-                assign s3_near_normalized_w[normal_bit] = s3_near_shift_w[4]
-                    ? s3_pair_w[normal_bit-16] : s3_pair_w[normal_bit];
-            end
-        end
-    endgenerate
+    assign s3_near_normalized_w = s2_sum_r << s3_near_shift_w;
     genvar normal_region;
     generate
         for (normal_region = 0; normal_region < 2; normal_region = normal_region+1)
