@@ -458,10 +458,88 @@ module edrv32_cpu2_tage #(
                     .rd_data_o(physical_rows_w[16*bank +: 16])
                 );
             end
-            assign prediction_rows_w[0][16*table_num +: 16] = parity_r ?
-                physical_rows_w[31:16] : physical_rows_w[15:0];
-            assign prediction_rows_w[1][16*table_num +: 16] = parity_r ?
-                physical_rows_w[15:0] : physical_rows_w[31:16];
+            wire [15:0] prediction_row0_a_w = physical_rows_w[15:0];
+            wire [15:0] prediction_row0_b_w = physical_rows_w[31:16];
+            wire [3:0] prediction_row0_select_w;
+            assign prediction_row0_select_w[1] = parity_r;
+            wire [7:0] prediction_row0_copy1_q_w;
+            wire unused_prediction_row0_copy1_w = ^(prediction_row0_copy1_q_w >> 2);
+            (* keep = "true", keep_hierarchy =
+                "yes" *) edrv32_cpu2_late_mux8 u_prediction_row0_copy1 (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i({{6{1'b0}}, {2{prediction_row0_select_w[1]}}}),
+                .data1_i({{6{1'b0}}, {2{prediction_row0_select_w[1]}}}),
+                .select_i(1'b0),
+                .data_o(prediction_row0_copy1_q_w)
+            );
+            assign prediction_row0_select_w[2 +: 2] = prediction_row0_copy1_q_w[1:0];
+            wire [7:0] prediction_row00_q_w;
+            wire unused_prediction_row00_w = ^(prediction_row00_q_w >> 8);
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_prediction_row00 (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i({{0{1'b0}}, prediction_row0_a_w[7:0]}),
+                .data1_i({{0{1'b0}}, prediction_row0_b_w[7:0]}),
+                .select_i(prediction_row0_select_w[2]),
+                .data_o(prediction_row00_q_w)
+            );
+            assign prediction_rows_w[0][16*table_num+0 +: 8] = prediction_row00_q_w[7:0];
+            wire [7:0] prediction_row08_q_w;
+            wire unused_prediction_row08_w = ^(prediction_row08_q_w >> 8);
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_prediction_row08 (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i({{0{1'b0}}, prediction_row0_a_w[15:8]}),
+                .data1_i({{0{1'b0}}, prediction_row0_b_w[15:8]}),
+                .select_i(prediction_row0_select_w[2]),
+                .data_o(prediction_row08_q_w)
+            );
+            assign prediction_rows_w[0][16*table_num+8 +: 8] = prediction_row08_q_w[7:0];
+            wire unused_prediction_row0_select_w = ^prediction_row0_select_w;
+            assign prediction_row0_select_w[0] = 1'b0;
+
+            wire [15:0] prediction_row1_a_w = physical_rows_w[31:16];
+            wire [15:0] prediction_row1_b_w = physical_rows_w[15:0];
+            wire [3:0] prediction_row1_select_w;
+            assign prediction_row1_select_w[1] = parity_r;
+            wire [7:0] prediction_row1_copy1_q_w;
+            wire unused_prediction_row1_copy1_w = ^(prediction_row1_copy1_q_w >> 2);
+            (* keep = "true", keep_hierarchy =
+                "yes" *) edrv32_cpu2_late_mux8 u_prediction_row1_copy1 (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i({{6{1'b0}}, {2{prediction_row1_select_w[1]}}}),
+                .data1_i({{6{1'b0}}, {2{prediction_row1_select_w[1]}}}),
+                .select_i(1'b0),
+                .data_o(prediction_row1_copy1_q_w)
+            );
+            assign prediction_row1_select_w[2 +: 2] = prediction_row1_copy1_q_w[1:0];
+            wire [7:0] prediction_row10_q_w;
+            wire unused_prediction_row10_w = ^(prediction_row10_q_w >> 8);
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_prediction_row10 (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i({{0{1'b0}}, prediction_row1_a_w[7:0]}),
+                .data1_i({{0{1'b0}}, prediction_row1_b_w[7:0]}),
+                .select_i(prediction_row1_select_w[2]),
+                .data_o(prediction_row10_q_w)
+            );
+            assign prediction_rows_w[1][16*table_num+0 +: 8] = prediction_row10_q_w[7:0];
+            wire [7:0] prediction_row18_q_w;
+            wire unused_prediction_row18_w = ^(prediction_row18_q_w >> 8);
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_prediction_row18 (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i({{0{1'b0}}, prediction_row1_a_w[15:8]}),
+                .data1_i({{0{1'b0}}, prediction_row1_b_w[15:8]}),
+                .select_i(prediction_row1_select_w[2]),
+                .data_o(prediction_row18_q_w)
+            );
+            assign prediction_rows_w[1][16*table_num+8 +: 8] = prediction_row18_q_w[7:0];
+            wire unused_prediction_row1_select_w = ^prediction_row1_select_w;
+            assign prediction_row1_select_w[0] = 1'b0;
+
         end
         for (bank = 0; bank < 2; bank = bank + 1) begin : g_base_bank
             localparam BANK = (bank != 0);
@@ -492,11 +570,11 @@ module edrv32_cpu2_tage #(
             assign base_parity_w[bank] = parity_r;
         end
         for (query = 0; query < 2; query = query + 1) begin : g_query
-            reg alternate_w;
+            wire alternate_w;
             assign alternate_flat_w[query] = alternate_w;
-            reg prediction_w;
+            wire prediction_w;
             assign prediction_flat_w[query] = prediction_w;
-            reg [2:0] provider_w;
+            wire [2:0] provider_w;
             assign provider_flat_w[3*query +: 3] = provider_w;
             reg f2_base_direction_r;
             assign f2_base_direction_flat_w[query] = f2_base_direction_r;
@@ -515,7 +593,6 @@ module edrv32_cpu2_tage #(
             wire [63:0] rows_w;
             wire [3:0] hits_w;
             wire [3:0] directions_w;
-            integer select_num;
             assign pc_w = query_pc_w[query];
             assign base_index_w = pc_w[13:2];
             assign query_base_w[query] = base_index_w;
@@ -551,11 +628,41 @@ module edrv32_cpu2_tage #(
                 end
                 assign row_w = rows_w[16*table_num +: 16];
                 assign saved_tag_w = f2_tags_flat_w[40*query+10*table_num +: 10];
-                assign hits_w[table_num] = f2_shadow_index_flat_w[4*query+table_num] ?
-                    f2_shadow_tag_flat_w[4*query+table_num] :
-                    (row_w[15] && (row_w[14:5] == saved_tag_w));
-                assign directions_w[table_num] = f2_shadow_index_flat_w[4*query+table_num] ?
-                    f2_shadow_direction_flat_w[4*query+table_num] : row_w[4];
+                // The existing ten-bit tag equality has four LUT6 leaves;
+                // validity is a carry seed, before the registered shadow choice.
+                wire [3:0] tag_equal_w;
+                genvar tag_part;
+                for (tag_part=0; tag_part<4; tag_part=tag_part+1) begin : g_tag_equal
+                    localparam BITS = tag_part==3 ? 1 : 3;
+                    assign tag_equal_w[tag_part] =
+                    row_w[3*tag_part+5 +: BITS] == saved_tag_w[3*tag_part +: BITS];
+                end
+                wire [5:0] tag_unequal_w = {1'b0,!row_w[15],~tag_equal_w} + 6'h1f;
+                wire unused_tag_unequal_w = ^tag_unequal_w[4:0];
+                wire [7:0] row_hit_q_w;
+                wire unused_row_hit_w = ^(row_hit_q_w >> 1);
+                (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_row_hit (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{7{1'b0}}, !tag_unequal_w[5]}),
+                    .data1_i({{7{1'b0}}, f2_shadow_tag_flat_w[4*query+table_num]}),
+                    .select_i(f2_shadow_index_flat_w[4*query+table_num]),
+                    .data_o(row_hit_q_w)
+                );
+                assign hits_w[table_num] = row_hit_q_w[0:0];
+
+                wire [7:0] row_direction_q_w;
+                wire unused_row_direction_w = ^(row_direction_q_w >> 1);
+                (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_row_direction (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{7{1'b0}}, row_w[4]}),
+                    .data1_i({{7{1'b0}}, f2_shadow_direction_flat_w[4*query+table_num]}),
+                    .select_i(f2_shadow_index_flat_w[4*query+table_num]),
+                    .data_o(row_direction_q_w)
+                );
+                assign directions_w[table_num] = row_direction_q_w[0:0];
+
                 wire unused_row_w;
                 assign unused_row_w = ^row_w[3:0];
             end
@@ -567,19 +674,54 @@ module edrv32_cpu2_tage #(
                     write_base_index_w == base_index_w;
                 f2_base_direction_r <= write_base_w[1];
             end
-            always @(*) begin
-                provider_w = 3'd0;
-                prediction_w = f2_base_shadow_flat_w[query] ? f2_base_direction_flat_w[query] :
-                    prediction_base_w[query][1];
-                alternate_w = prediction_w;
-                for (select_num = 0; select_num < 4; select_num = select_num + 1) begin
-                    if (hits_w[select_num]) begin
-                        alternate_w = prediction_w;
-                        prediction_w = directions_w[select_num];
-                        provider_w = select_num[2:0] + 3'd1;
-                    end
-                end
+            // Four fixed provider choices preserve longest-hit priority and
+            // the immediately preceding hit as alternate, with no extra table.
+            wire [9:0] decision_w;
+            wire [14:0] selected_provider_w;
+            wire initial_prediction_w;
+            wire [7:0] base_direction_q_w;
+            wire unused_base_direction_w = ^(base_direction_q_w >> 1);
+            (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_base_direction (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .data0_i({{7{1'b0}}, prediction_base_w[query][1]}),
+                .data1_i({{7{1'b0}}, f2_base_direction_flat_w[query]}),
+                .select_i(f2_base_shadow_flat_w[query]),
+                .data_o(base_direction_q_w)
+            );
+            assign initial_prediction_w = base_direction_q_w[0:0];
+            assign decision_w[1:0] = {initial_prediction_w,initial_prediction_w};
+            assign selected_provider_w[2:0] = 3'd0;
+            genvar selection;
+            for (selection=0; selection<4; selection=selection+1) begin : g_select_provider
+                localparam [2:0] PROVIDER = selection+1;
+                wire [7:0] prediction_pair_q_w;
+                wire unused_prediction_pair_w = ^(prediction_pair_q_w >> 2);
+                (* keep = "true", keep_hierarchy =
+                    "yes" *) edrv32_cpu2_late_mux8 u_prediction_pair (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{6{1'b0}}, decision_w[2*selection +: 2]}),
+                    .data1_i({{6{1'b0}}, {directions_w[selection],decision_w[2*selection+1]}}),
+                    .select_i(hits_w[selection]),
+                    .data_o(prediction_pair_q_w)
+                );
+                assign decision_w[2*(selection+1) +: 2] = prediction_pair_q_w[1:0];
+                wire [7:0] provider_q_w;
+                wire unused_provider_w = ^(provider_q_w >> 3);
+                (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_provider (
+                    .clk_i(clk_i),
+                    .rst_n_i(rst_n_i),
+                    .data0_i({{5{1'b0}}, selected_provider_w[3*selection +: 3]}),
+                    .data1_i({{5{1'b0}}, PROVIDER}),
+                    .select_i(hits_w[selection]),
+                    .data_o(provider_q_w)
+                );
+                assign selected_provider_w[3*(selection+1) +: 3] = provider_q_w[2:0];
             end
+            assign prediction_w = decision_w[9];
+            assign alternate_w = decision_w[8];
+            assign provider_w = selected_provider_w[14:12];
             assign f2_prediction_o[query] = prediction_flat_w[query];
             assign f2_alternate_o[query] = alternate_flat_w[query];
             assign f2_provider_o[3*query +: 3] = provider_flat_w[3*query +: 3];
@@ -588,7 +730,33 @@ module edrv32_cpu2_tage #(
             assign f2_base_indices_o[12*query +: 12] = f2_base_index_flat_w[12*query +: 12];
         end
     endgenerate
-    assign prediction_base_w[0] = base_parity_w[0] ? base_physical_w[3:2] : base_physical_w[1:0];
-    assign prediction_base_w[1] = base_parity_w[0] ? base_physical_w[1:0] : base_physical_w[3:2];
+    generate
+        wire [7:0] base_row0_q_w;
+        wire unused_base_row0_w = ^(base_row0_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_base_row0 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, base_physical_w[1:0]}),
+            .data1_i({{6{1'b0}}, base_physical_w[3:2]}),
+            .select_i(base_parity_w[0]),
+            .data_o(base_row0_q_w)
+        );
+        assign prediction_base_w[0] = base_row0_q_w[1:0];
+    endgenerate
+
+    generate
+        wire [7:0] base_row1_q_w;
+        wire unused_base_row1_w = ^(base_row1_q_w >> 2);
+        (* keep = "true", keep_hierarchy = "yes" *) edrv32_cpu2_late_mux8 u_base_row1 (
+            .clk_i(clk_i),
+            .rst_n_i(rst_n_i),
+            .data0_i({{6{1'b0}}, base_physical_w[3:2]}),
+            .data1_i({{6{1'b0}}, base_physical_w[1:0]}),
+            .select_i(base_parity_w[0]),
+            .data_o(base_row1_q_w)
+        );
+        assign prediction_base_w[1] = base_row1_q_w[1:0];
+    endgenerate
+
     assign unused_w = ^{f1_pc_i[31:21], f1_pc_i[1:0], base_parity_w[1]};
 endmodule
