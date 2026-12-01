@@ -279,6 +279,30 @@ module tb;
     final
         $display("WB_IRQ held=%0d taken=%0d", wb_irq_held, wb_irq_taken);
 
+    // CV12: cache lookups on the edge that writes the same RAM address. ic_ar and ic_done
+    // count I$ tag writes that start and end a refill, dc_data and dc_tag D$ writes.
+    longint unsigned ic_ar;
+    longint unsigned ic_done;
+    longint unsigned dc_data;
+    longint unsigned dc_tag;
+    always @(posedge clk)
+        if (rst_n) begin
+            if (dut.u_icache.ram_rd_en_w && dut.u_icache.tag_we_w != 0 &&
+                dut.u_icache.tag_wa_w == dut.u_icache.ram_rd_addr_w[13:5]) begin
+                if (dut.u_icache.axi_arvalid_o) ic_ar++;
+                if (dut.u_icache.state_r == dut.u_icache.S_DONE) ic_done++;
+            end
+            if (dut.u_dcache.rd_en_w && dut.u_dcache.data_we_w != 0 &&
+                dut.u_dcache.data_wa_w == dut.u_dcache.rd_addr_w[13:3])
+                dc_data++;
+            if (dut.u_dcache.rd_en_w && dut.u_dcache.tag_we_w != 0 &&
+                dut.u_dcache.tag_wa_w == dut.u_dcache.rd_addr_w[13:5])
+                dc_tag++;
+        end
+    final
+        $display("COLLIDE ic_ar=%0d ic_done=%0d dc_data=%0d dc_tag=%0d",
+            ic_ar, ic_done, dc_data, dc_tag);
+
     // spec fpu 5.5: when the low word of FLD or FSD leaves W, the high word enters it; until
     // the high word leaves, no interrupt is taken and no maintenance request is accepted.
     generate
