@@ -537,6 +537,7 @@ module edrv32_cpu2_backend #(
     wire e_pred_taken_w;
     wire e_mispredict_w;
     wire e_tmis_w;
+    wire e_csr_illegal_w;
     wire [31:0] e_addr_w;
     wire e_misaligned_w;
     wire e_cacheable_w;
@@ -599,6 +600,12 @@ module edrv32_cpu2_backend #(
     assign e_mispredict_w = e_cf_w ?
         (e_taken_w != e_pred_taken_w || (e_taken_w && !e_tmatch_w)) : e_pred_taken_w;
     assign e_tmis_w = e_taken_w && e_target_w[1];
+    // spec 4.1: CSR legality depends only on the instruction, so it is checked here and
+    // never joins the W commit path (PDS card 127).
+    edrv32_cpu2_csr_check u_csr_check (
+        .instr_i(de_instr_r),
+        .illegal_o(e_csr_illegal_w)
+    );
     // Memory address: early loads computed theirs in D.
     assign e_mem_w = de_load_r || de_store_r;
     assign e_addr_w = de_early_r ? de_eaddr_r : e_sum_w;
@@ -665,7 +672,6 @@ module edrv32_cpu2_backend #(
     // W stage: commit point.
     // ------------------------------------------------------------------
     wire [31:0] csr_rdata_w;
-    wire csr_illegal_w;
     wire [31:0] trap_target_w;
     wire [31:0] mepc_w;
     wire irq_pending_w;
@@ -676,7 +682,6 @@ module edrv32_cpu2_backend #(
     wire [31:0] w_tval_w;
     wire w_irq_w;
     wire w_trap_w;
-    wire w_csr_illegal_w;
     wire w_fence_w;
     wire w_fencei_w;
     wire w_mret_w;
@@ -693,10 +698,9 @@ module edrv32_cpu2_backend #(
     assign w_fencei_w = mw_sys_r[1];
     assign w_mret_w = mw_sys_r[2];
     assign w_wfi_w = mw_sys_r[3];
-    assign w_csr_illegal_w = mw_csr_r && csr_illegal_w;
-    assign w_exc_w = mw_v_w && (mw_exc_r || w_csr_illegal_w);
-    assign w_cause_w = {28'b0, mw_exc_r ? mw_cause_r : 4'd2};
-    assign w_tval_w = mw_exc_r ? mw_tval_r : mw_instr_r;
+    assign w_exc_w = mw_v_w && mw_exc_r;
+    assign w_cause_w = {28'b0, mw_cause_r};
+    assign w_tval_w = mw_tval_r;
     // spec 6.2: no interrupt once this instruction started a bus or FENCE.I action.
     assign w_irq_w = mw_v_w && !w_exc_w && irq_r && !mw_started_r && !dc_w_busy_i &&
         fencei_st_r == 2'd0;
@@ -734,10 +738,6 @@ module edrv32_cpu2_backend #(
         dc_sq_empty_i;
     assign ic_inv_req_o = fencei_st_r == 2'd2;
 
-    edrv32_cpu2_csr_check u_csr_check (
-        .instr_i(mw_instr_r),
-        .illegal_o(csr_illegal_w)
-    );
     edrv32_cpu2_csr #(
         .FPU_FORMAT(FPU_FORMAT)
     ) u_csr (
@@ -966,26 +966,21 @@ module edrv32_cpu2_backend #(
             em_addr_r <= e_addr_w;
             em_sdata_r <= e_src2_w;
             em_sys_r <= de_sys_r;
+            em_exc_r <= de_exc_r || (de_csr_r && e_csr_illegal_w) || e_tmis_w ||
+                (e_mem_w && (e_misaligned_w || e_pma_err_w));
+            // Read only with em_exc_r set.
             if (de_exc_r) begin
-                em_exc_r <= 1'b1;
                 em_cause_r <= de_cause_r;
                 em_tval_r <= de_tval_r;
             end else if (e_tmis_w) begin
-                em_exc_r <= 1'b1;
                 em_cause_r <= 4'd0;
                 em_tval_r <= e_target_w;
-            end else if (e_mem_w && e_misaligned_w) begin
-                em_exc_r <= 1'b1;
-                em_cause_r <= de_store_r ? 4'd6 : 4'd4;
-                em_tval_r <= e_addr_w;
-            end else if (e_mem_w && e_pma_err_w) begin
-                em_exc_r <= 1'b1;
-                em_cause_r <= de_store_r ? 4'd7 : 4'd5;
-                em_tval_r <= e_addr_w;
+            end else if (de_csr_r) begin
+                em_cause_r <= 4'd2;
+                em_tval_r <= de_instr_r;
             end else begin
-                em_exc_r <= 1'b0;
-                em_cause_r <= 4'd0;
-                em_tval_r <= 32'b0;
+                em_cause_r <= {2'b01, de_store_r, !e_misaligned_w};
+                em_tval_r <= e_addr_w;
             end
         end
     end
