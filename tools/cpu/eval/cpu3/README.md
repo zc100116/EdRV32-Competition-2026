@@ -22,8 +22,9 @@ TRACES=<视觉和 LVGL 指令流目录> tools/cpu/eval/cpu3/run.sh <模型> <im|
 | `bind.cpp`（用 `imc`） | 重命名时绑定 ALU、按写入者分组的寄存器、检查点数量 |
 | `bind_free.cpp`（用 `imc`） | 按空闲寄存器数量选择 ALU，各组寄存器的等待拍数 |
 | `load_pool.cpp`（用 `imc`） | load 寄存器组的大小 |
+| `final.cpp`（用 `imc`） | 间接跳转表大小、每拍检查点数、store 地址等待 load 确认、MUL 延迟 |
 
 `fetch.cpp` 之后的模型用 PC 的第 1 位以上作为预测器下标，所以不带 C 的程序会浪费一位下标，
 有无 C 的结果不能直接比较；同一种程序的不同配置可以比较。
-设计记录中的 CoreMark 数字来自最早的实验编译，它多带一个 `-Werror`。`BUILD_CFLAGS` 字符串不同会改变
-代码和数据的位置，用本脚本重跑时 CoreMark 周期约相差 0.3%，其余 8 个程序完全相同（`load_pool imc 40`）。
+设计记录第 1 至 5 节的 CoreMark 数字来自最早的实验编译，第 6 节的 `final` 由本脚本编译。两种编译的 CoreMark
+周期约相差 0.3%；最早的编译多带一个 `-Werror`，可能因 `BUILD_CFLAGS` 字符串不同改变了代码和数据的位置，但没有单独验证，其余 8 个程序完全相同（`load_pool imc 40`）。
