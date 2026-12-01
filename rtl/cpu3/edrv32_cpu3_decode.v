@@ -98,7 +98,9 @@ module edrv32_cpu3_decode (
     // C.JR, C.JALR, C.MV, C.ADD and C.EBREAK.
     assign c_cr_w = cq_w == 5'b10100;
 
-    assign load_o = load_w || cq_w == 5'b00010 || cq_w == 5'b10010;
+    // An illegal instruction flows as an ALU operation; C.LWSP to x0 is reserved.
+    assign load_o = load_w || cq_w == 5'b00010 ||
+        (cq_w == 5'b10010 && instr_i[11:7] != 5'd0);
     assign store_o = store_w || cq_w == 5'b00110 || cq_w == 5'b10110;
     assign alu0_o = branch_w || jal_w || jalr_w || auipc_w;
     assign alu1_o = slow_w || muldiv_w || csr_w;

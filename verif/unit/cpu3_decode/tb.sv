@@ -94,6 +94,12 @@ module tb;
                         dec_c, $time);
                     $fatal(1);
                 end
+                // spec 5.3.6: an illegal encoding must not use memory or redirect.
+                if (code[1:0] != 2'b11 && illegal &&
+                    (dec_c[52:47] !== 6'd0 || dec_c[57:54] !== 4'd0)) begin
+                    $display("FAIL illegal instr=%h got=%h t=%0t", instr, dec_c, $time);
+                    $fatal(1);
+                end
                 if (code[1:0] != 2'b11)
                     checks = checks + 1;
             end
