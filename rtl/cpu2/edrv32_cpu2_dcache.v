@@ -312,8 +312,8 @@ module edrv32_cpu2_dcache #(
     wire sq_drained_w;
     wire [31:2] sq_head_addr_w;
     wire sq_head_way_w;
-    reg old_conflict_w;
-    wire conflict_w;
+    reg e_conflict_w;
+    reg m_conflict_w;
     integer q;
     assign sq_head_addr_w = sq_addr_r[sq_head_r];
     assign sq_head_way_w = sq_way_r[sq_head_r];
@@ -323,26 +323,32 @@ module edrv32_cpu2_dcache #(
     assign sq_full_o = sq_count_r == 3'd4 || maint_active_r || state_r == S_MDRAIN;
     assign sq_empty_o = sq_count_r == 3'd0;
     assign sq_drained_w = sq_empty_o || (sq_count_r == 3'd1 && sq_drain_w);
-    // spec 5.2: same-word older stores make the load take the W slow path. A store that
-    // drained on the last edge is in the array for an E read, but not for a D read.
+    // spec 5.2: same-word older stores make the load take the W slow path. Both checks
+    // use registered addresses, never the E adder (PDS card 128). A store that drained on
+    // the last edge missed the array read that ended on that edge: the D read of an early
+    // load in its first E cycle, or the E read of a load in its first M cycle.
     always @(*) begin
-        old_conflict_w = (m_store_i && m_addr_i[31:2] == e_addr_i[31:2]) ||
-            (w_store_i && w_addr_i[31:2] == e_addr_i[31:2]);
-        for (q = 0; q < 4; q = q + 1)
-            if (sq_valid_r[q] && sq_addr_r[q] == e_addr_i[31:2])
-                old_conflict_w = 1'b1;
+        e_conflict_w = (m_store_i && m_addr_i[31:2] == e_early_addr_i[31:2]) ||
+            (w_store_i && w_addr_i[31:2] == e_early_addr_i[31:2]) ||
+            (last_drain_valid_r && last_drain_addr_r == e_early_addr_i[31:2]);
+        m_conflict_w = (w_store_i && w_addr_i[31:2] == m_addr_i[31:2]) ||
+            (last_drain_valid_r && last_drain_addr_r == m_addr_i[31:2]);
+        for (q = 0; q < 4; q = q + 1) begin
+            if (sq_valid_r[q] && sq_addr_r[q] == e_early_addr_i[31:2])
+                e_conflict_w = 1'b1;
+            if (sq_valid_r[q] && sq_addr_r[q] == m_addr_i[31:2])
+                m_conflict_w = 1'b1;
+        end
     end
-    assign conflict_w = old_conflict_w ||
-        (last_drain_valid_r && last_drain_addr_r == e_addr_i[31:2]);
     // E reads the arrays for a normal access, and again for an early load that lost its D
     // result or may have missed a store draining on that edge. The drain check uses only
     // registered low address bits; e_hit_o still compares the whole address.
     assign e_rd_w = e_shared_w && (e_port_i || (e_valid_i && (!e_fresh_r ||
         (last_drain_valid_r && last_drain_addr_r[7:2] == e_early_addr_i[7:2]))));
-    assign e_hit_o = e_fresh_r && lk_hit_w && !conflict_w;
+    assign e_hit_o = e_fresh_r && lk_hit_w && !e_conflict_w;
     assign e_data_o = lk_data_w;
-    assign m_hit_o = m_fresh_r && !m_conflict_r && !maint_active_r &&
-        (m_store_i ? |st_way_hit_w : |lk_way_hit_w);
+    assign m_hit_o = m_fresh_r && !maint_active_r && (m_store_i ? |st_way_hit_w :
+        |lk_way_hit_w && !m_conflict_w && !m_conflict_r);
     assign m_way_o = st_way_hit_w[1];
     assign m_data_o = lk_data_w;
 
@@ -353,7 +359,7 @@ module edrv32_cpu2_dcache #(
             m_conflict_r <= 1'b0;
         end else begin
             // spec 5.2: the D-stage result is good only in the first E cycle. All older
-            // stores are still visible to conflict_w then, and an early load that stays in
+            // stores are still visible to e_conflict_w then, and an early load that stays in
             // E reads again. While W holds the arrays the D read does not happen.
             e_fresh_r <= d_go_i && !hold_i;
             // A W slow-path request takes the read port, so the lookup for M is lost; the
@@ -364,8 +370,9 @@ module edrv32_cpu2_dcache #(
                 m_fresh_r <= replay_ok_r;
             else if (rd_fsm_w || tag_change_w)
                 m_fresh_r <= 1'b0;
-            if (e_fire_i)
-                m_conflict_r <= e_valid_i && !e_store_i && old_conflict_w;
+            // A conflicting store may drain while the load waits in M; its data is not
+            // in the lookup, so the conflict stays.
+            m_conflict_r <= !e_fire_i && (m_conflict_r || m_conflict_w);
         end
     end
     // The replay address is captured in S_CHECK; it is stale if M changes on that edge.
@@ -877,7 +884,7 @@ module edrv32_cpu2_dcache #(
     assign axi_bready_o = wb_state_r == B_RESP || dev_state_r == D_RESP;
 
     /* verilator lint_off UNUSEDSIGNAL */
-    wire unused_w = ^{axi_rid_i, axi_bid_i, req_store_r, d_addr_i[31:14], e_addr_i[1:0],
+    wire unused_w = ^{axi_rid_i, axi_bid_i, req_store_r, d_addr_i[31:14], e_addr_i[31:14],
         e_early_addr_i[13:8],
         m_addr_i[1:0], w_addr_i[1:0], sq_addr_i[1:0], maint_size_i, way_line_w[0],
         maint_end_w, e_funct3_i, lk_addr_r[4:3], maint_last_byte_w[4:0]};
