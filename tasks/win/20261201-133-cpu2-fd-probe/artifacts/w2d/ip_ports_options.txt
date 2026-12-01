@@ -1,0 +1,323 @@
+G:\orca\p133\EdRV32-FPGA\w2d\ipcore\ip_lutram_cpu2_btb
+module ip_lutram_cpu2_btb
+    localparam ADDR_WIDTH = 6 ; //@IPC int 4,10
+    localparam DATA_WIDTH = 59 ; //@IPC int 1,256
+    localparam RST_TYPE = "ASYNC" ; //@IPC enum ASYNC,SYNC
+    localparam OUT_REG = 0 ; //@IPC bool
+    localparam INIT_ENABLE = 0 ; //@IPC bool
+    localparam INIT_FILE = "NONE" ; //@IPC string
+    localparam FILE_FORMAT = "HEX" ; //@IPC enum BIN,HEX
+    input    wire     [DATA_WIDTH-1:0]       wr_data               ;
+    input    wire     [ADDR_WIDTH-1:0]       wr_addr               ;
+    input    wire     [ADDR_WIDTH-1:0]       rd_addr               ;
+    input    wire                            wr_clk                ;
+    input    wire                            rd_clk                ;
+    input    wire                            wr_en                 ;
+    input    wire                            rst                   ;
+    output   wire     [DATA_WIDTH-1:0]       rd_data               ;
+G:\orca\p133\EdRV32-FPGA\w2d\ipcore\ip_lutram_cpu2_rf
+module ip_lutram_cpu2_rf
+    localparam ADDR_WIDTH = 5 ; //@IPC int 4,10
+    localparam DATA_WIDTH = 32 ; //@IPC int 1,256
+    localparam RST_TYPE = "ASYNC" ; //@IPC enum ASYNC,SYNC
+    localparam OUT_REG = 0 ; //@IPC bool
+    localparam INIT_ENABLE = 0 ; //@IPC bool
+    localparam INIT_FILE = "NONE" ; //@IPC string
+    localparam FILE_FORMAT = "HEX" ; //@IPC enum BIN,HEX
+    input    wire     [DATA_WIDTH-1:0]       wr_data               ;
+    input    wire     [ADDR_WIDTH-1:0]       wr_addr               ;
+    input    wire     [ADDR_WIDTH-1:0]       rd_addr               ;
+    input    wire                            wr_clk                ;
+    input    wire                            rd_clk                ;
+    input    wire                            wr_en                 ;
+    input    wire                            rst                   ;
+    output   wire     [DATA_WIDTH-1:0]       rd_data               ;
+G:\orca\p133\EdRV32-FPGA\w2d\ipcore\ip_ram_cpu2_base
+module ip_ram_cpu2_base (
+localparam CAS_MODE = "18K" ; // @IPC enum 18K,36K,64K
+localparam POWER_OPT = 0 ; // @IPC bool
+localparam RESET_TYPE = "ASYNC" ; // @IPC enum SYNC,ASYNC
+localparam SAMEWIDTH_EN = 1 ; // @IPC bool
+localparam WR_BYTE_EN = 0 ; // @IPC bool
+localparam BYTE_SIZE = 8 ; // @IPC enum 8,9
+localparam WR_ADDR_WIDTH = 11 ; // @IPC int 9,20
+localparam WR_DATA_WIDTH = 2 ; // @IPC int 1,1152
+localparam BE_WIDTH = 1 ; // @IPC int 1,128
+localparam WR_CLK_EN = 0 ; // @IPC bool
+localparam WR_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam RD_ADDR_WIDTH = 11 ; // @IPC int 9,20
+localparam RD_DATA_WIDTH = 2 ; // @IPC int 1,1152
+localparam RD_BE_WIDTH = 1 ; // @IPC int 2,128
+localparam RD_CLK_EN = 1 ; // @IPC bool
+localparam RD_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam OUTPUT_REG = 0 ; // @IPC bool
+localparam RD_OCE_EN = 0 ; // @IPC bool
+localparam RD_CLK_OR_POL_INV = 0 ; // @IPC bool
+localparam FAB_REG = 0 ; // @IPC bool
+localparam INIT_EN = 1 ; // @IPC bool
+localparam INIT_FILE = "ip_ram_cpu2_base.dat" ; // @IPC string
+localparam INIT_FORMAT = "HEX" ; // @IPC enum BIN,HEX
+localparam RST_VAL_EN = 0 ; // @IPC bool
+input  [WR_DATA_WIDTH-1:0]    wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+input  [WR_ADDR_WIDTH-1:0]    wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+input                         wr_en          ; //input write enable
+input                         wr_clk         ; //input write clock
+input                         wr_rst         ; //input write reset
+output [RD_DATA_WIDTH-1:0]    rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+input  [RD_ADDR_WIDTH-1:0]    rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+input                         rd_clk         ; //input read clock
+input                         rd_clk_en      ; //input read clock enable
+input                         rd_rst         ; //input read reset
+G:\orca\p133\EdRV32-FPGA\w2d\ipcore\ip_ram_cpu2_base_train
+module ip_ram_cpu2_base_train (
+localparam CAS_MODE = "18K" ; // @IPC enum 18K,36K,64K
+localparam POWER_OPT = 0 ; // @IPC bool
+localparam RESET_TYPE = "ASYNC" ; // @IPC enum SYNC,ASYNC
+localparam SAMEWIDTH_EN = 1 ; // @IPC bool
+localparam WR_BYTE_EN = 0 ; // @IPC bool
+localparam BYTE_SIZE = 8 ; // @IPC enum 8,9
+localparam WR_ADDR_WIDTH = 12 ; // @IPC int 9,20
+localparam WR_DATA_WIDTH = 2 ; // @IPC int 1,1152
+localparam BE_WIDTH = 1 ; // @IPC int 1,128
+localparam WR_CLK_EN = 0 ; // @IPC bool
+localparam WR_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam RD_ADDR_WIDTH = 12 ; // @IPC int 9,20
+localparam RD_DATA_WIDTH = 2 ; // @IPC int 1,1152
+localparam RD_BE_WIDTH = 1 ; // @IPC int 2,128
+localparam RD_CLK_EN = 1 ; // @IPC bool
+localparam RD_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam OUTPUT_REG = 0 ; // @IPC bool
+localparam RD_OCE_EN = 0 ; // @IPC bool
+localparam RD_CLK_OR_POL_INV = 0 ; // @IPC bool
+localparam FAB_REG = 0 ; // @IPC bool
+localparam INIT_EN = 1 ; // @IPC bool
+localparam INIT_FILE = "ip_ram_cpu2_base_train.dat" ; // @IPC string
+localparam INIT_FORMAT = "HEX" ; // @IPC enum BIN,HEX
+localparam RST_VAL_EN = 0 ; // @IPC bool
+input  [WR_DATA_WIDTH-1:0]    wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+input  [WR_ADDR_WIDTH-1:0]    wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+input                         wr_en          ; //input write enable
+input                         wr_clk         ; //input write clock
+input                         wr_rst         ; //input write reset
+output [RD_DATA_WIDTH-1:0]    rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+input  [RD_ADDR_WIDTH-1:0]    rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+input                         rd_clk         ; //input read clock
+input                         rd_clk_en      ; //input read clock enable
+input                         rd_rst         ; //input read reset
+G:\orca\p133\EdRV32-FPGA\w2d\ipcore\ip_ram_cpu2_cache_data64
+module ip_ram_cpu2_cache_data64 (
+localparam CAS_MODE = "18K" ; // @IPC enum 18K,36K,64K
+localparam POWER_OPT = 0 ; // @IPC bool
+localparam RESET_TYPE = "ASYNC" ; // @IPC enum SYNC,ASYNC
+localparam SAMEWIDTH_EN = 1 ; // @IPC bool
+localparam WR_BYTE_EN = 1 ; // @IPC bool
+localparam BYTE_SIZE = 8 ; // @IPC enum 8,9
+localparam WR_ADDR_WIDTH = 11 ; // @IPC int 9,20
+localparam WR_DATA_WIDTH = 64 ; // @IPC int 1,1152
+localparam BE_WIDTH = 8 ; // @IPC int 1,128
+localparam WR_CLK_EN = 0 ; // @IPC bool
+localparam WR_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam RD_ADDR_WIDTH = 11 ; // @IPC int 9,20
+localparam RD_DATA_WIDTH = 64 ; // @IPC int 1,1152
+localparam RD_BE_WIDTH = 8 ; // @IPC int 2,128
+localparam RD_CLK_EN = 1 ; // @IPC bool
+localparam RD_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam OUTPUT_REG = 0 ; // @IPC bool
+localparam RD_OCE_EN = 0 ; // @IPC bool
+localparam RD_CLK_OR_POL_INV = 0 ; // @IPC bool
+localparam FAB_REG = 0 ; // @IPC bool
+localparam INIT_EN = 0 ; // @IPC bool
+localparam INIT_FILE = "NONE" ; // @IPC string
+localparam INIT_FORMAT = "HEX" ; // @IPC enum BIN,HEX
+localparam RST_VAL_EN = 0 ; // @IPC bool
+input  [WR_DATA_WIDTH-1:0]    wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+input  [WR_ADDR_WIDTH-1:0]    wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+input                         wr_en          ; //input write enable
+input                         wr_clk         ; //input write clock
+input                         wr_rst         ; //input write reset
+input  [BE_WIDTH-1:0]         wr_byte_en     ; //input write reset
+output [RD_DATA_WIDTH-1:0]    rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+input  [RD_ADDR_WIDTH-1:0]    rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+input                         rd_clk         ; //input read clock
+input                         rd_clk_en      ; //input read clock enable
+input                         rd_rst         ; //input read reset
+G:\orca\p133\EdRV32-FPGA\w2d\ipcore\ip_ram_cpu2_cache_dtag
+module ip_ram_cpu2_cache_dtag (
+localparam CAS_MODE = "18K" ; // @IPC enum 18K,36K,64K
+localparam POWER_OPT = 0 ; // @IPC bool
+localparam RESET_TYPE = "ASYNC" ; // @IPC enum SYNC,ASYNC
+localparam SAMEWIDTH_EN = 1 ; // @IPC bool
+localparam WR_BYTE_EN = 0 ; // @IPC bool
+localparam BYTE_SIZE = 8 ; // @IPC enum 8,9
+localparam WR_ADDR_WIDTH = 9 ; // @IPC int 9,20
+localparam WR_DATA_WIDTH = 20 ; // @IPC int 1,1152
+localparam BE_WIDTH = 1 ; // @IPC int 1,128
+localparam WR_CLK_EN = 0 ; // @IPC bool
+localparam WR_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam RD_ADDR_WIDTH = 9 ; // @IPC int 9,20
+localparam RD_DATA_WIDTH = 20 ; // @IPC int 1,1152
+localparam RD_BE_WIDTH = 1 ; // @IPC int 2,128
+localparam RD_CLK_EN = 1 ; // @IPC bool
+localparam RD_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam OUTPUT_REG = 0 ; // @IPC bool
+localparam RD_OCE_EN = 0 ; // @IPC bool
+localparam RD_CLK_OR_POL_INV = 0 ; // @IPC bool
+localparam FAB_REG = 0 ; // @IPC bool
+localparam INIT_EN = 0 ; // @IPC bool
+localparam INIT_FILE = "NONE" ; // @IPC string
+localparam INIT_FORMAT = "HEX" ; // @IPC enum BIN,HEX
+localparam RST_VAL_EN = 0 ; // @IPC bool
+input  [WR_DATA_WIDTH-1:0]    wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+input  [WR_ADDR_WIDTH-1:0]    wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+input                         wr_en          ; //input write enable
+input                         wr_clk         ; //input write clock
+input                         wr_rst         ; //input write reset
+output [RD_DATA_WIDTH-1:0]    rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+input  [RD_ADDR_WIDTH-1:0]    rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+input                         rd_clk         ; //input read clock
+input                         rd_clk_en      ; //input read clock enable
+input                         rd_rst         ; //input read reset
+G:\orca\p133\EdRV32-FPGA\w2d\ipcore\ip_ram_cpu2_cache_lru
+module ip_ram_cpu2_cache_lru (
+localparam CAS_MODE = "18K" ; // @IPC enum 18K,36K,64K
+localparam POWER_OPT = 0 ; // @IPC bool
+localparam RESET_TYPE = "ASYNC" ; // @IPC enum SYNC,ASYNC
+localparam SAMEWIDTH_EN = 1 ; // @IPC bool
+localparam WR_BYTE_EN = 0 ; // @IPC bool
+localparam BYTE_SIZE = 8 ; // @IPC enum 8,9
+localparam WR_ADDR_WIDTH = 9 ; // @IPC int 9,20
+localparam WR_DATA_WIDTH = 1 ; // @IPC int 1,1152
+localparam BE_WIDTH = 1 ; // @IPC int 1,128
+localparam WR_CLK_EN = 0 ; // @IPC bool
+localparam WR_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam RD_ADDR_WIDTH = 9 ; // @IPC int 9,20
+localparam RD_DATA_WIDTH = 1 ; // @IPC int 1,1152
+localparam RD_BE_WIDTH = 1 ; // @IPC int 2,128
+localparam RD_CLK_EN = 1 ; // @IPC bool
+localparam RD_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam OUTPUT_REG = 0 ; // @IPC bool
+localparam RD_OCE_EN = 0 ; // @IPC bool
+localparam RD_CLK_OR_POL_INV = 0 ; // @IPC bool
+localparam FAB_REG = 0 ; // @IPC bool
+localparam INIT_EN = 0 ; // @IPC bool
+localparam INIT_FILE = "NONE" ; // @IPC string
+localparam INIT_FORMAT = "HEX" ; // @IPC enum BIN,HEX
+localparam RST_VAL_EN = 0 ; // @IPC bool
+input  [WR_DATA_WIDTH-1:0]    wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+input  [WR_ADDR_WIDTH-1:0]    wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+input                         wr_en          ; //input write enable
+input                         wr_clk         ; //input write clock
+input                         wr_rst         ; //input write reset
+output [RD_DATA_WIDTH-1:0]    rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+input  [RD_ADDR_WIDTH-1:0]    rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+input                         rd_clk         ; //input read clock
+input                         rd_clk_en      ; //input read clock enable
+input                         rd_rst         ; //input read reset
+G:\orca\p133\EdRV32-FPGA\w2d\ipcore\ip_ram_cpu2_cache_tag
+module ip_ram_cpu2_cache_tag (
+localparam CAS_MODE = "18K" ; // @IPC enum 18K,36K,64K
+localparam POWER_OPT = 0 ; // @IPC bool
+localparam RESET_TYPE = "ASYNC" ; // @IPC enum SYNC,ASYNC
+localparam SAMEWIDTH_EN = 1 ; // @IPC bool
+localparam WR_BYTE_EN = 0 ; // @IPC bool
+localparam BYTE_SIZE = 8 ; // @IPC enum 8,9
+localparam WR_ADDR_WIDTH = 9 ; // @IPC int 9,20
+localparam WR_DATA_WIDTH = 19 ; // @IPC int 1,1152
+localparam BE_WIDTH = 1 ; // @IPC int 1,128
+localparam WR_CLK_EN = 0 ; // @IPC bool
+localparam WR_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam RD_ADDR_WIDTH = 9 ; // @IPC int 9,20
+localparam RD_DATA_WIDTH = 19 ; // @IPC int 1,1152
+localparam RD_BE_WIDTH = 1 ; // @IPC int 2,128
+localparam RD_CLK_EN = 1 ; // @IPC bool
+localparam RD_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam OUTPUT_REG = 0 ; // @IPC bool
+localparam RD_OCE_EN = 0 ; // @IPC bool
+localparam RD_CLK_OR_POL_INV = 0 ; // @IPC bool
+localparam FAB_REG = 0 ; // @IPC bool
+localparam INIT_EN = 0 ; // @IPC bool
+localparam INIT_FILE = "NONE" ; // @IPC string
+localparam INIT_FORMAT = "HEX" ; // @IPC enum BIN,HEX
+localparam RST_VAL_EN = 0 ; // @IPC bool
+input  [WR_DATA_WIDTH-1:0]    wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+input  [WR_ADDR_WIDTH-1:0]    wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+input                         wr_en          ; //input write enable
+input                         wr_clk         ; //input write clock
+input                         wr_rst         ; //input write reset
+output [RD_DATA_WIDTH-1:0]    rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+input  [RD_ADDR_WIDTH-1:0]    rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+input                         rd_clk         ; //input read clock
+input                         rd_clk_en      ; //input read clock enable
+input                         rd_rst         ; //input read reset
+G:\orca\p133\EdRV32-FPGA\w2d\ipcore\ip_ram_cpu2_tage
+module ip_ram_cpu2_tage (
+localparam CAS_MODE = "18K" ; // @IPC enum 18K,36K,64K
+localparam POWER_OPT = 0 ; // @IPC bool
+localparam RESET_TYPE = "ASYNC" ; // @IPC enum SYNC,ASYNC
+localparam SAMEWIDTH_EN = 1 ; // @IPC bool
+localparam WR_BYTE_EN = 0 ; // @IPC bool
+localparam BYTE_SIZE = 8 ; // @IPC enum 8,9
+localparam WR_ADDR_WIDTH = 9 ; // @IPC int 9,20
+localparam WR_DATA_WIDTH = 16 ; // @IPC int 1,1152
+localparam BE_WIDTH = 1 ; // @IPC int 1,128
+localparam WR_CLK_EN = 0 ; // @IPC bool
+localparam WR_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam RD_ADDR_WIDTH = 9 ; // @IPC int 9,20
+localparam RD_DATA_WIDTH = 16 ; // @IPC int 1,1152
+localparam RD_BE_WIDTH = 1 ; // @IPC int 2,128
+localparam RD_CLK_EN = 1 ; // @IPC bool
+localparam RD_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam OUTPUT_REG = 0 ; // @IPC bool
+localparam RD_OCE_EN = 0 ; // @IPC bool
+localparam RD_CLK_OR_POL_INV = 0 ; // @IPC bool
+localparam FAB_REG = 0 ; // @IPC bool
+localparam INIT_EN = 1 ; // @IPC bool
+localparam INIT_FILE = "ip_ram_cpu2_tage.dat" ; // @IPC string
+localparam INIT_FORMAT = "HEX" ; // @IPC enum BIN,HEX
+localparam RST_VAL_EN = 0 ; // @IPC bool
+input  [WR_DATA_WIDTH-1:0]    wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+input  [WR_ADDR_WIDTH-1:0]    wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+input                         wr_en          ; //input write enable
+input                         wr_clk         ; //input write clock
+input                         wr_rst         ; //input write reset
+output [RD_DATA_WIDTH-1:0]    rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+input  [RD_ADDR_WIDTH-1:0]    rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+input                         rd_clk         ; //input read clock
+input                         rd_clk_en      ; //input read clock enable
+input                         rd_rst         ; //input read reset
+G:\orca\p133\EdRV32-FPGA\w2d\ipcore\ip_ram_cpu2_tage_train
+module ip_ram_cpu2_tage_train (
+localparam CAS_MODE = "18K" ; // @IPC enum 18K,36K,64K
+localparam POWER_OPT = 0 ; // @IPC bool
+localparam RESET_TYPE = "ASYNC" ; // @IPC enum SYNC,ASYNC
+localparam SAMEWIDTH_EN = 1 ; // @IPC bool
+localparam WR_BYTE_EN = 0 ; // @IPC bool
+localparam BYTE_SIZE = 8 ; // @IPC enum 8,9
+localparam WR_ADDR_WIDTH = 9 ; // @IPC int 9,20
+localparam WR_DATA_WIDTH = 16 ; // @IPC int 1,1152
+localparam BE_WIDTH = 1 ; // @IPC int 1,128
+localparam WR_CLK_EN = 0 ; // @IPC bool
+localparam WR_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam RD_ADDR_WIDTH = 9 ; // @IPC int 9,20
+localparam RD_DATA_WIDTH = 16 ; // @IPC int 1,1152
+localparam RD_BE_WIDTH = 1 ; // @IPC int 2,128
+localparam RD_CLK_EN = 1 ; // @IPC bool
+localparam RD_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam OUTPUT_REG = 0 ; // @IPC bool
+localparam RD_OCE_EN = 0 ; // @IPC bool
+localparam RD_CLK_OR_POL_INV = 0 ; // @IPC bool
+localparam FAB_REG = 0 ; // @IPC bool
+localparam INIT_EN = 1 ; // @IPC bool
+localparam INIT_FILE = "ip_ram_cpu2_tage_train.dat" ; // @IPC string
+localparam INIT_FORMAT = "HEX" ; // @IPC enum BIN,HEX
+localparam RST_VAL_EN = 0 ; // @IPC bool
+input  [WR_DATA_WIDTH-1:0]    wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+input  [WR_ADDR_WIDTH-1:0]    wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+input                         wr_en          ; //input write enable
+input                         wr_clk         ; //input write clock
+input                         wr_rst         ; //input write reset
+output [RD_DATA_WIDTH-1:0]    rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+input  [RD_ADDR_WIDTH-1:0]    rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+input                         rd_clk         ; //input read clock
+input                         rd_clk_en      ; //input read clock enable
+input                         rd_rst         ; //input read reset
