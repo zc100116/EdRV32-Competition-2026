@@ -22,6 +22,7 @@ module edrv32_cpu2_alu (
 );
     wire [32:0] diff_w;
     wire ltu_w;
+    wire sflip_w;
     wire lt_w;
     wire eq_w;
     reg [31:0] shift_w;
@@ -29,7 +30,9 @@ module edrv32_cpu2_alu (
     assign sum_o = op1_i + b_i;
     assign diff_w = {1'b0, op1_i} - {1'b0, b_i};
     assign ltu_w = diff_w[32];
-    assign lt_w = op1_i[31] != b_i[31] ? op1_i[31] : diff_w[31];
+    // Signed order is the unsigned order, reversed when the signs differ.
+    assign sflip_w = op1_i[31] != b_i[31];
+    assign lt_w = ltu_w ^ sflip_w;
     // Only branches use equality, and their second operand is never the immediate.
     assign eq_w = op1_i == op2_i;
     always @(*) begin
@@ -56,8 +59,8 @@ module edrv32_cpu2_alu (
         case (funct3_i)
             3'd0: cond_o = eq_w;
             3'd1: cond_o = !eq_w;
-            3'd4: cond_o = lt_w;
-            3'd5: cond_o = !lt_w;
+            3'd4: cond_o = ltu_w ^ sflip_w;
+            3'd5: cond_o = !(ltu_w ^ sflip_w);
             3'd6: cond_o = ltu_w;
             3'd7: cond_o = !ltu_w;
             default: cond_o = 1'b0;
