@@ -1,0 +1,101 @@
+判断→wait
+
+
+wait/conflict→后端/D$
+
+
+RF/整数前递→操作数/store
+
+
+低字/started控制
+
+
+mw_instr→维护接收
+
+
+APM输出→累加
+
+
+164位对齐
+
+
+加法
+
+
+前导零/规格化
+
+
+舍入→结果/flags
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_arith64/t3_sig_r[1]/opit_0_L6Q_perm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.fwb_high_r[20]/opit_0_L6Q_perm/I3	0.330	17
+
+S arith
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/u_arith/u_product/u_tail/u_apm/gopapm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/u_arith/t1_value_r[75]/opit_0_L6Q_perm/I3	0.260	14
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/u_arith/u_product/u_tail/u_apm/gopapm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/u_arith/t1_value_r[64]/opit_0_L6Q_perm/I4	0.279	14
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/u_arith/u_product/u_tail/u_apm/gopapm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/u_arith/t1_value_r[67]/opit_0_L6Q_perm/I3	0.282	14
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/u_arith/u_product/u_tail/u_apm/gopapm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/u_arith/t1_value_r[40]/opit_0_L6Q_perm/I3	0.294	14
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/u_arith/u_product/u_tail/u_apm/gopapm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/u_arith/t1_value_r[1]/opit_0_L6Q_perm/I4	0.300	14
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/u_arith/u_product/u_tail/u_apm/gopapm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/u_arith/t1_value_r[66]/opit_0_L6Q_perm/I4	0.301	14
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/u_arith/u_product/u_tail/u_apm/gopapm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/u_arith/t2_shift_r[0]/opit_0_L6Q_perm/I4	0.313	5
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/u_arith/u_product/u_tail/u_apm/gopapm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/u_arith/t1_value_r[25]/opit_0_L6Q_perm/I1	0.323	14
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/u_arith/u_product/u_tail/u_apm/gopapm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/u_arith/t1_value_r[58]/opit_0_L6Q_perm/I5	0.330	14
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/u_arith/u_product/u_tail/u_apm/gopapm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/u_arith/t1_value_r[43]/opit_0_L6Q_perm/I1	0.336	14
+
+FPU div
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/special_r[1]/opit_0_L6Q_perm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[15]/opit_0_L6Q_perm/CE	0.105	2
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/special_r[1]/opit_0_L6Q_perm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[5]/opit_0_L6Q_perm/CE	0.159	2
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/sqrt_r/opit_0/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[15]/opit_0_L6Q_perm/I4	0.163	17
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/sqrt_r/opit_0/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[17]/opit_0_L6Q_perm/I3	0.181	17
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/sqrt_r/opit_0/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[26]/opit_0_L6Q_perm/I4	0.197	17
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/sqrt_r/opit_0/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[24]/opit_0_L6Q_perm/I2	0.198	17
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/special_r[1]/opit_0_L6Q_perm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[33]/opit_0_L6Q_perm/CE	0.209	2
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/sqrt_r/opit_0/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[28]/opit_0_L6Q_perm/I5	0.223	17
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/special_r[0]/opit_0_L6Q_perm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/d_r[52]/opit_0_L6Q_perm/CE	0.235	2
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/sqrt_r/opit_0/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[35]/opit_0_L6Q_perm/I0	0.242	17
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/special_r[1]/opit_0_L6Q_perm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[42]/opit_0_L6Q_perm/CE	0.245	2
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/sqrt_r/opit_0/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[49]/opit_0_L6Q_perm/I4	0.250	17
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/special_r[1]/opit_0_L6Q_perm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[7]/opit_0_L6Q_perm/CE	0.253	2
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/special_r[1]/opit_0_L6Q_perm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[9]/opit_0_L6Q_perm/CE	0.253	2
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/sqrt_r/opit_0/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[25]/opit_0_L6Q_perm/I2	0.262	17
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/special_r[0]/opit_0_L6Q_perm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/d_r[51]/opit_0_L6Q_perm/CE	0.264	2
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/special_r[1]/opit_0_L6Q_perm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[12]/opit_0_L6Q_perm/CE	0.267	2
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/special_r[1]/opit_0_L6Q_perm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[17]/opit_0_L6Q_perm/CE	0.267	2
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/special_r[1]/opit_0_L6Q_perm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[43]/opit_0_L6Q_perm/CE	0.268	2
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/sqrt_r/opit_0/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[4]/opit_0_L6Q_perm/I1	0.269	17
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/special_r[1]/opit_0_L6Q_perm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[56]/opit_0_L6Q_perm/CE	0.269	2
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/sqrt_r/opit_0/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[56]/opit_0_L6Q_perm/I2	0.278	17
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/sqrt_r/opit_0/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[12]/opit_0_L6Q_perm/I0	0.280	17
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/special_r[1]/opit_0_L6Q_perm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[11]/opit_0_L6Q_perm/CE	0.281	2
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/sqrt_r/opit_0/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[33]/opit_0_L6Q_perm/I5	0.287	17
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/special_r[1]/opit_0_L6Q_perm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[14]/opit_0_L6Q_perm/CE	0.292	2
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/sqrt_r/opit_0/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[12]/opit_0_L6Q_perm/I4	0.300	17
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/special_r[1]/opit_0_L6Q_perm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[32]/opit_0_L6Q_perm/CE	0.303	2
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/sqrt_r/opit_0/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[56]/opit_0_L6Q_perm/I0	0.303	17
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/special_r[1]/opit_0_L6Q_perm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[35]/opit_0_L6Q_perm/CE	0.306	2
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/sqrt_r/opit_0/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[13]/opit_0_L6Q_perm/I3	0.313	17
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/sqrt_r/opit_0/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[50]/opit_0_L6Q_perm/I4	0.317	17
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/special_r[1]/opit_0_L6Q_perm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[38]/opit_0_L6Q_perm/CE	0.318	2
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/special_r[1]/opit_0_L6Q_perm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[41]/opit_0_L6Q_perm/CE	0.318	2
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/sqrt_r/opit_0/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[51]/opit_0_L6Q_perm/I2	0.323	17
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/sqrt_r/opit_0/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[40]/opit_0_L6Q_perm/I2	0.330	17
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/sqrt_r/opit_0/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[53]/opit_0_L6Q_perm/I3	0.331	17
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/sqrt_r/opit_0/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[39]/opit_0_L6Q_perm/I4	0.335	17
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/special_r[1]/opit_0_L6Q_perm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[52]/opit_0_L6Q_perm/CE	0.335	2
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/special_r[1]/opit_0_L6Q_perm/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[57]/opit_0_L6Q_perm/CE	0.335	2
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/sqrt_r/opit_0/CLK	u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/g_double.u_div/rem_r[23]/opit_0_L6Q_perm/I3	0.336	17
+
+S/D short→M/W
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/m_b_r[16]/opit_0_L6Q_perm/CLK	u_probe/u_core/g_single.u_backend/mw_res_r[11]/opit_0_L6Q_perm/I3	0.186	10
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/m_b_r[16]/opit_0_L6Q_perm/CLK	u_probe/u_core/g_single.u_backend/mw_res_r[23]/opit_0_L6Q_perm/I5	0.254	10
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/m_b_r[16]/opit_0_L6Q_perm/CLK	u_probe/u_core/g_single.u_backend/mw_res_r[9]/opit_0_L7Q_perm/B0	0.270	9
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/m_b_r[16]/opit_0_L6Q_perm/CLK	u_probe/u_core/g_single.u_backend/mw_res_r[14]/opit_0_L6Q_perm/I3	0.311	6
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/m_a_r[3]/opit_0_L6Q_perm/CLK	u_probe/u_core/g_single.u_backend/mw_res_r[0]/opit_0_L7Q_perm/B3	0.321	6
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/m_b_r[16]/opit_0_L6Q_perm/CLK	u_probe/u_core/g_single.u_backend/mw_res_r[1]/opit_0_L7Q_perm/B5	0.325	9
+u_probe/u_core/g_single.u_backend/g_fpu.u_fpu/m_b_r[16]/opit_0_L6Q_perm/CLK	u_probe/u_core/g_single.u_backend/mw_res_r[29]/opit_0_L6Q_perm/I3	0.326	10
+
+flags/提交→fflags/fs
+
+
+I$RAM→IB
+
+
+FP译码→D/E
