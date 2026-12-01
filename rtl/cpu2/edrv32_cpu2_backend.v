@@ -394,11 +394,17 @@ module edrv32_cpu2_backend #(
         d_store_w || d_opimm_w || d_opreg_w || d_mul_w || d_div_w || d_zba_w ||
         d_zbb_w || d_fence_w || d_fencei_w || d_csr_w || d_ecall_w || d_ebreak_w || d_mret_w ||
         d_wfi_w || d_fp_w;
-    assign d_use1_w = d_jalr_w || d_br_w || d_load_w || d_store_w || d_opimm_w ||
-        d_opreg_w || d_mul_w || d_div_w || d_zba_w || d_zbb_w ||
-        (d_csr_w && !d_f3_w[2]) || (d_fp_w && !d_fp_no_rs1_w);
-    assign d_use2_w = d_br_w || (d_store_w && !d_fsw_w) || d_opreg_w || d_mul_w ||
-        d_div_w || d_zba_w || (d_zbb_w && d_instr_w[5]);
+    // Integer sources by major opcode: an illegal word may wait for a source it does not
+    // read, which keeps its full decode out of the hazard path. Loads and stores with their
+    // FP forms; OP and OP-IMM; branches and JALR; CSR words with a register; FCVT.fmt.W and
+    // FMV.W.X.
+    assign d_use1_w = (!d_op_w[6] && d_op_w[4:3] == 2'b00) ||
+        (!d_op_w[6] && d_op_w[4:2] == 3'b100) || d_op_w[6:3] == 4'b1100 ||
+        (d_op_w[6:2] == 5'b11100 && !d_f3_w[2]) ||
+        (HAS_FPU && d_op_w[6:2] == 5'b10100 && d_instr_w[31] && d_instr_w[28]);
+    // Branches, integer stores and OP.
+    assign d_use2_w = d_op_w[6:2] == 5'b11000 || d_op_w[6:2] == 5'b01000 ||
+        d_op_w[6:2] == 5'b01100;
     assign d_alu_w = d_lui_w || d_auipc_w || d_jal_w || d_jalr_w || d_opimm_w ||
         d_opreg_w || d_zba_w;
     assign d_wen_w = (d_alu_w || (d_load_w && !d_flw_w) || d_mul_w || d_csr_w || d_zbb_w ||
@@ -1399,6 +1405,7 @@ module edrv32_cpu2_backend #(
     assign trace_tval_o = w_irq_w && !w_exc_w ? 32'b0 : w_tval_w;
 
     /* verilator lint_off UNUSEDSIGNAL */
-    wire unused_w = ^{unused_device_w, mw_load_r, de_bp_r[113:31], d_src2_w[0], mul_low_w};
+    wire unused_w = ^{unused_device_w, mw_load_r, de_bp_r[113:31], d_src2_w[0], mul_low_w,
+        d_fp_no_rs1_w};
     /* verilator lint_on UNUSEDSIGNAL */
 endmodule
