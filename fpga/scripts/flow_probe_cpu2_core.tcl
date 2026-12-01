@@ -7,6 +7,7 @@
 #   set edrv32_probe 1
 #   set edrv32_project_dir {C:/codex_project/EdRV32-FPGA/cpu2_core1}
 #   set edrv32_ip_dir {C:/codex_project/EdRV32-FPGA/cpu2_core1/ipcore}
+#   set edrv32_place_seed 0   (PDS default; other values only compare placements)
 #   source {C:/codex_project/EdRV32-Competition-2026/fpga/scripts/flow_probe_cpu2_core.tcl}
 # PDS User Guide 5.3: -file driver.tcl -work_dir <project> -project_name <name>
 # creates the project. Pass the same project directory here and to -work_dir.
@@ -84,7 +85,7 @@ edrv32_stage pnr {
     # PDS User Guide 9.12 documents decongestion/slack/pin-cost options;
     # Windows pnr help confirms Boolean syntax and LUT6D strategy (absent from
     # the supplied manual). Fixed card-107 round-13 settings, duplication off.
-    pnr -plc_decongestion 4 -slack_weight 10 -pin_cost_increasing_speed 600 \
+    pnr -gplace_seed $edrv32_place_seed -plc_decongestion 4 -slack_weight 10 -pin_cost_increasing_speed 600 \
         -logic_optimize_lut6d_combing_strategy 0 -dc_duplication FALSE \
         -dump_router_congestion_plot TRUE -report_timing -generate_bitstream FALSE
 }
