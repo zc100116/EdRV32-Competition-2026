@@ -116,8 +116,9 @@ module tb;
         perf_enabled = $value$plusargs("PERF_BEGIN=%h", perf_begin);
         if (perf_enabled && !$value$plusargs("PERF_END=%h", perf_end))
             $fatal(1, "FAIL missing PERF_END");
-        random_stalls = 0;
+        // cpu-v2-testplan 2: variable memory latency; off for performance runs.
         delay_max = 0;
+        random_stalls = $value$plusargs("STALL_MAX=%d", delay_max);
         $readmemh(mem_hex, memory);
         repeat (5) @(negedge clk);
         rst_n = 1;

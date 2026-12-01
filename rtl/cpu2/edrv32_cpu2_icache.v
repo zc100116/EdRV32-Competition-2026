@@ -226,6 +226,11 @@ module edrv32_cpu2_icache (
             lru_wd_w = 1'b0;
         end else if (state_r == S_R && cacheable_r) begin
             data_we_w[victim_r] = axi_rvalid_i;
+        end else if (state_r == S_AR && cacheable_r) begin
+            // Fetch may still look up lines after a redirect: the victim must be invalid
+            // before the first beat overwrites its data.
+            tag_we_w[victim_r] = 1'b1;
+            tag_wa_w = addr_r[13:5];
         end else if (state_r == S_DONE && cacheable_r) begin
             // spec 6.4: an erroneous fill does not become valid.
             tag_we_w[victim_r] = !err_r;

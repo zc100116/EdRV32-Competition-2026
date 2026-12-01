@@ -114,6 +114,7 @@ def main():
                (ENV / 'load_stream.S', 'load_stream'),
                (ENV / 'stall_load.S', 'stall_load'),
                (ENV / 'drain_load.S', 'drain_load'),
+               (ENV / 'fill_victim.S', 'fill_victim'),
                (ENV / 'csr_illegal.S', 'csr_illegal')]
     if args.suite == 'isa':
         for group in ['rv32ui', 'rv32um']:

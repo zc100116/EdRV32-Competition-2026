@@ -33,13 +33,18 @@ def main():
                    '+TOHOST_ADDR=' + program['tohost'], '+MAX_CYCLES=20000000']
         if 'begin' in program:
             command += ['+PERF_BEGIN=' + program['begin'], '+PERF_END=' + program['end']]
-        log = out / (program['name'] + '.log')
-        result = subprocess.run(command, cwd=ROOT, stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT, text=True)
-        log.write_text(result.stdout)
-        print(program['name'], result.stdout.splitlines()[0], flush=True)
-        if result.returncode:
-            raise RuntimeError(f'{program["name"]} failed: {log}')
+        # Programs also run with random memory delays; CoreMark only measures cycles.
+        runs = [('', [])]
+        if 'iterations' not in program:
+            runs.append(('_stall', ['+STALL_MAX=12']))
+        for suffix, extra in runs:
+            log = out / (program['name'] + suffix + '.log')
+            result = subprocess.run(command + extra, cwd=ROOT, stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT, text=True)
+            log.write_text(result.stdout)
+            print(program['name'] + suffix, result.stdout.splitlines()[0], flush=True)
+            if result.returncode:
+                raise RuntimeError(f'{program["name"]}{suffix} failed: {log}')
         if 'iterations' in program:
             import re
             cycles = int(re.search(r'PERF width=\d+ cycles=(\d+)', result.stdout)[1])
