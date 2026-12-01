@@ -136,12 +136,15 @@ module tb;
     // STATUS, IRQ_STAT and ERR_ADDR can be read back there. Stores to 0x40009000 and
     // 0x40009004 select the line whose bus write or read fails. A store to 0x4000a000
     // clears the interrupt lines, then raises {meip, mtip, msip} = data[2:0] after
-    // data[31:8] cycles.
+    // data[31:8] cycles. A store to 0x4000b000 writes data[2:0] to the cache command
+    // register after data[31:8] cycles, like another bus master would.
     bit [31:0] apb_mirror [3];
     bit [31:0] mirror_now [3];
     bit [31:0] dev_data;
     bit [2:0] irq_next;
     bit [23:0] irq_delay;
+    bit [2:0] maint_next;
+    bit [23:0] maint_delay;
     always_comb begin
         mirror_now[0] = {31'b0, dut.u_cache_ctrl.busy_w};
         mirror_now[1] = {30'b0, dut.u_cache_ctrl.irq_stat_r, 1'b0};
@@ -160,6 +163,14 @@ module tb;
             if (irq_delay == 1)
                 irq_lines <= irq_next;
         end
+        if (maint_delay != 0) begin
+            maint_delay <= maint_delay - 1;
+            if (maint_delay == 1) begin
+                apb_sel <= 1;
+                apb_addr <= 12'h28;
+                apb_wdata <= {29'b0, maint_next};
+            end
+        end
         if (rst_n && dc.wvalid && dc.wready) begin
             if (u_dc.write_addr[31:12] == 20'h40008) begin
                 apb_sel <= 1;
@@ -172,6 +183,10 @@ module tb;
                 irq_lines <= '0;
                 irq_next <= dev_data[2:0];
                 irq_delay <= dev_data[31:8];
+            end
+            if (u_dc.write_addr == 32'h4000b000) begin
+                maint_next <= dev_data[2:0];
+                maint_delay <= dev_data[31:8];
             end
         end
         for (int k = 0; k < 3; k++)

@@ -1,13 +1,17 @@
 // File: fd_maint.S
 // Spec: fpu-testplan FV14; fpu-spec 5.5; cpu-v2-spec 5.5, 5.6.
-// Description: Clean and invalidate of eight lines started over APB while FSD and FLD use
-// some of them, sweeping the distance. Every double must be whole in memory afterwards.
-// The testbench checks that no request is accepted between the two words.
+// Description: The testbench starts clean and invalidate of eight lines while FSD and FLD
+// use some of them, sweeping the delay. A command from this program cannot overlap them:
+// it is accepted before the next instruction. Every double must be whole in memory
+// afterwards. The testbench checks that no request is accepted between the two words.
 #define LINES 8
-.macro command operation
+.macro set_range
     sw s0, 0x20(s1)
     li t2, LINES * 32
     sw t2, 0x24(s1)
+.endm
+.macro command operation
+    set_range
     li t2, \operation
     sw t2, 0x28(s1)
 .endm
@@ -26,7 +30,7 @@
     addi t1, t1, -2
     bnez t1, 8b
 .endm
-.macro maint_case pad
+.macro maint_case
     addi s4, s4, 3
     fcvt.d.w f1, s4
     fdiv.d f1, f1, f9
@@ -37,10 +41,9 @@
     fsd f1, 32 * \line + 16(s0)
     fsd f1, 32 * \line + 24(s0)
     .endr
-    command 3
-    .rept \pad
-    addi s5, s5, 1
-    .endr
+    set_range
+    li t2, (delay << 8) | 3
+    sw t2, 0(s5)
     .irp line, 0, 1, 2, 3
     fsd f2, 32 * \line(s0)
     fsd f2, 32 * \line + 8(s0)
@@ -50,6 +53,9 @@
     feq.d t0, f3, f2
     beqz t0, fail
     .endr
+    li t0, 200
+7:  addi t0, t0, -1
+    bnez t0, 7b
     wait_done
     command 1
     wait_done
@@ -70,6 +76,7 @@ _start:
     li t0, 0x2000
     csrs mstatus, t0
     li s1, 0x40008000
+    li s5, 0x4000b000
     la s0, lines
     la s2, scratch
     li t0, 0x40000000
@@ -77,8 +84,10 @@ _start:
     li s4, 0x100
     li t0, 7
     fcvt.d.w f9, t0
-    .irp pad, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
-    maint_case \pad
+    .set delay, 1
+    .rept 32
+    maint_case
+    .set delay, delay + 2
     .endr
     frcsr t0
     la t0, tohost
