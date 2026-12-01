@@ -277,6 +277,7 @@ module edrv32_cpu2_top #(
             wire [31:0] ib_p1_instr_w;
             wire [31:0] ib_p0_pc_w;
             wire [31:0] ib_p1_pc_w;
+            wire ib_p0_known_w;
             wire ib_err_w;
             wire [1:0] ib_bx_w;
             wire [31:0] ib_bx_instr_w;
@@ -300,6 +301,7 @@ module edrv32_cpu2_top #(
                 .p1_instr_o(ib_p1_instr_w),
                 .p0_pc_o(ib_p0_pc_w),
                 .p1_pc_o(ib_p1_pc_w),
+                .p0_known_o(ib_p0_known_w),
                 .err_o(ib_err_w),
                 .bx_o(ib_bx_w),
                 .bx_instr_o(ib_bx_instr_w),
@@ -321,6 +323,7 @@ module edrv32_cpu2_top #(
                 .ib_p1_instr_i(ib_p1_instr_w),
                 .ib_p0_pc_i(ib_p0_pc_w),
                 .ib_p1_pc_i(ib_p1_pc_w),
+                .ib_p0_known_i(ib_p0_known_w),
                 .ib_err_i(ib_err_w),
                 .ib_bx_i(ib_bx_w),
                 .ib_bx_instr_i(ib_bx_instr_w),

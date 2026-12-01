@@ -20,6 +20,8 @@
 ../cpu2/edrv32_cpu2_csr_check.v
 ../cpu2/edrv32_cpu2_csr.v
 ../cpu2/edrv32_cpu2_backend.v
+../cpu2/edrv32_cpu2_shift.v
+../cpu2/edrv32_cpu2_zbb.v
 ../cpu2/edrv32_cpu2_alu.v
 ../cpu2/edrv32_cpu2_backend2.v
 ../cpu2/edrv32_cpu2_dcache.v

@@ -168,7 +168,9 @@ module edrv32_cpu2_backend #(
     reg de_sel_w2_r;
     reg de_early_r;
     reg [31:0] de_eaddr_r;
-    reg [9:0] de_alu_sel_r;
+    reg [10:0] de_alu_sel_r;
+    reg de_ext_r;
+    reg de_zbb_r;
     reg de_exc_r;
     reg [3:0] de_cause_r;
     reg [31:0] de_tval_r;
@@ -183,6 +185,7 @@ module edrv32_cpu2_backend #(
     reg em_wen_r;
     reg em_done_r;
     reg em_late_r;
+    reg [1:0] em_zbb_sel_r;
     reg em_mem_r;
     reg em_load_r;
     reg em_store_r;
@@ -287,6 +290,10 @@ module edrv32_cpu2_backend #(
     wire d_mul_w;
     wire d_div_w;
     wire d_zba_w;
+    wire d_ext_w;
+    wire d_zbb_w;
+    wire d_inv_w;
+    wire d_op_alu_w;
     wire d_fence_w;
     wire d_fencei_w;
     wire d_csr_w;
@@ -306,7 +313,7 @@ module edrv32_cpu2_backend #(
     reg [31:0] d_imm_w;
     wire [31:0] d_pcimm_w;
     wire [31:0] d_pc4_w;
-    wire [9:0] d_alu_sel_w;
+    wire [10:0] d_alu_sel_w;
     assign d_instr_w = ib_instr_i;
     assign d_op_w = d_instr_w[6:0];
     assign d_f3_w = d_instr_w[14:12];
@@ -325,10 +332,20 @@ module edrv32_cpu2_backend #(
     assign d_store_w = d_op_w == 7'b0100011 && (d_f3_w == 3'd0 || d_f3_w == 3'd1 ||
         d_f3_w == 3'd2);
     assign d_opimm_w = d_op_w == 7'b0010011 &&
-        (d_f3_w == 3'd1 ? d_f7_w == 7'd0 :
-        d_f3_w == 3'd5 ? (d_f7_w == 7'd0 || d_f7_w == 7'h20) : 1'b1);
-    assign d_opreg_w = d_op_w == 7'b0110011 &&
-        (d_f7_w == 7'd0 || (d_f7_w == 7'h20 && (d_f3_w == 3'd0 || d_f3_w == 3'd5)));
+        (d_f3_w == 3'd1 ? (d_f7_w == 7'd0 || (d_f7_w == 7'h30 && d_rs2_w[4:1] == 4'b0010)) :
+        d_f3_w == 3'd5 ? (d_f7_w == 7'd0 || d_f7_w == 7'h20 || d_f7_w == 7'h30) : 1'b1);
+    assign d_opreg_w = d_op_w == 7'b0110011 && (d_f7_w == 7'd0 ||
+        (d_f7_w == 7'h20 && (d_f3_w == 3'd0 || d_f3_w[2])) ||
+        (d_f7_w == 7'h30 && d_f3_w[1:0] == 2'd1) ||
+        (d_f7_w == 7'h04 && d_f3_w == 3'd4 && d_rs2_w == 5'd0));
+    // ZEXT.H, or SEXT.B/SEXT.H.
+    assign d_ext_w = (d_opreg_w && d_instr_w[27]) ||
+        (d_opimm_w && d_f3_w == 3'd1 && d_instr_w[29]);
+    // Zbb words that finish in M: MIN/MAX, CLZ/CTZ/CPOP, REV8 and ORC.B.
+    assign d_zbb_w = (d_op_w == 7'b0110011 && d_f7_w == 7'h05 && d_f3_w[2]) ||
+        (d_op_w == 7'b0010011 && ((d_f3_w == 3'd1 && d_f7_w == 7'h30 && d_rs2_w < 5'd3) ||
+        (d_f3_w == 3'd5 && ((d_f7_w == 7'h34 && d_rs2_w == 5'd24) ||
+        (d_f7_w == 7'h14 && d_rs2_w == 5'd7)))));
     assign d_mul_w = d_op_w == 7'b0110011 && d_f7_w == 7'd1 && !d_f3_w[2];
     assign d_div_w = d_op_w == 7'b0110011 && d_f7_w == 7'd1 && d_f3_w[2];
     assign d_zba_w = d_op_w == 7'b0110011 && d_f7_w == 7'h10 &&
@@ -342,14 +359,17 @@ module edrv32_cpu2_backend #(
     assign d_wfi_w = d_instr_w == 32'h10500073;
     assign d_legal_w = d_lui_w || d_auipc_w || d_jal_w || d_jalr_w || d_br_w || d_load_w ||
         d_store_w || d_opimm_w || d_opreg_w || d_mul_w || d_div_w || d_zba_w ||
-        d_fence_w || d_fencei_w || d_csr_w || d_ecall_w || d_ebreak_w || d_mret_w ||
+        d_zbb_w || d_fence_w || d_fencei_w || d_csr_w || d_ecall_w || d_ebreak_w || d_mret_w ||
         d_wfi_w;
     assign d_use1_w = d_jalr_w || d_br_w || d_load_w || d_store_w || d_opimm_w ||
-        d_opreg_w || d_mul_w || d_div_w || d_zba_w || (d_csr_w && !d_f3_w[2]);
-    assign d_use2_w = d_br_w || d_store_w || d_opreg_w || d_mul_w || d_div_w || d_zba_w;
+        d_opreg_w || d_mul_w || d_div_w || d_zba_w || d_zbb_w ||
+        (d_csr_w && !d_f3_w[2]);
+    assign d_use2_w = d_br_w || d_store_w || d_opreg_w || d_mul_w || d_div_w || d_zba_w ||
+        (d_zbb_w && d_instr_w[5]);
     assign d_alu_w = d_lui_w || d_auipc_w || d_jal_w || d_jalr_w || d_opimm_w ||
         d_opreg_w || d_zba_w;
-    assign d_wen_w = (d_alu_w || d_load_w || d_mul_w || d_csr_w) && d_rd_w != 5'd0;
+    assign d_wen_w = (d_alu_w || d_load_w || d_mul_w || d_csr_w || d_zbb_w) &&
+        d_rd_w != 5'd0;
     // RAS hints (RISC-V unprivileged 2.5): x1/x5 are link registers.
     assign d_link1_w = d_rs1_w == 5'd1 || d_rs1_w == 5'd5;
     assign d_linkd_w = d_rd_w == 5'd1 || d_rd_w == 5'd5;
@@ -367,22 +387,30 @@ module edrv32_cpu2_backend #(
         else if (d_store_w)
             d_imm_w = {{20{d_instr_w[31]}}, d_instr_w[31:25], d_instr_w[11:7]};
         else
-            d_imm_w = {{20{d_instr_w[31]}}, d_instr_w[31:20]};
+            d_imm_w = {{20{d_instr_w[31]}}, d_instr_w[31:23],
+                d_instr_w[22:20] & ~{3{d_ext_w}}};
     end
     assign d_pcimm_w = ib_pc_i + d_imm_w;
     assign d_pc4_w = ib_pc_i + 32'd4;
-    // One-hot ALU result select: add, sub, shift, slt, sltu, xor, or, and, zba, pcx.
-    assign d_alu_sel_w[0] = (d_opimm_w && d_f3_w == 3'd0) ||
-        (d_opreg_w && d_f3_w == 3'd0 && !d_f7_w[5]);
-    assign d_alu_sel_w[1] = d_opreg_w && d_f3_w == 3'd0 && d_f7_w[5];
-    assign d_alu_sel_w[2] = (d_opimm_w || d_opreg_w) && (d_f3_w == 3'd1 || d_f3_w == 3'd5);
-    assign d_alu_sel_w[3] = (d_opimm_w || d_opreg_w) && d_f3_w == 3'd2;
-    assign d_alu_sel_w[4] = (d_opimm_w || d_opreg_w) && d_f3_w == 3'd3;
-    assign d_alu_sel_w[5] = (d_opimm_w || d_opreg_w) && d_f3_w == 3'd4;
-    assign d_alu_sel_w[6] = (d_opimm_w || d_opreg_w) && d_f3_w == 3'd6;
-    assign d_alu_sel_w[7] = (d_opimm_w || d_opreg_w) && d_f3_w == 3'd7;
-    assign d_alu_sel_w[8] = d_zba_w;
-    assign d_alu_sel_w[9] = d_lui_w || d_auipc_w || d_jal_w || d_jalr_w;
+    // ALU select (edrv32_cpu2_alu): add, sub, shift, slt, sltu, four logic truth table
+    // bits for {op1, b}, zba, pcx. An extension shifts by zero (edrv32_cpu2_shift). CSR
+    // words and the Zbb words that finish in M pass op1. FENCE.I and WFI resume at PC + 4.
+    assign d_op_alu_w = (d_opimm_w || d_opreg_w) && !d_ext_w;
+    assign d_inv_w = d_opreg_w && d_f7_w[5];
+    assign d_alu_sel_w[0] = d_op_alu_w && d_f3_w == 3'd0 && !d_inv_w;
+    assign d_alu_sel_w[1] = d_op_alu_w && d_f3_w == 3'd0 && d_inv_w;
+    assign d_alu_sel_w[2] = (d_op_alu_w && d_f3_w[1:0] == 2'd1) || d_ext_w;
+    assign d_alu_sel_w[3] = d_op_alu_w && d_f3_w == 3'd2;
+    assign d_alu_sel_w[4] = d_op_alu_w && d_f3_w == 3'd3;
+    assign d_alu_sel_w[5] = d_op_alu_w && d_inv_w && (d_f3_w == 3'd4 || d_f3_w == 3'd6);
+    assign d_alu_sel_w[6] = d_op_alu_w && !d_inv_w && (d_f3_w == 3'd4 || d_f3_w == 3'd6);
+    assign d_alu_sel_w[7] = d_csr_w || d_zbb_w || (d_op_alu_w && (d_f3_w == 3'd6 ||
+        d_f3_w == (d_inv_w ? 3'd7 : 3'd4)));
+    assign d_alu_sel_w[8] = d_csr_w || d_zbb_w || (d_op_alu_w && (d_f3_w == 3'd6 ||
+        d_f3_w == (d_inv_w ? 3'd4 : 3'd7)));
+    assign d_alu_sel_w[9] = d_zba_w;
+    assign d_alu_sel_w[10] = d_lui_w || d_auipc_w || d_jal_w || d_jalr_w || d_fencei_w ||
+        d_wfi_w;
 
     // ------------------------------------------------------------------
     // D stage: RF read, bypass and hazards.
@@ -520,16 +548,12 @@ module edrv32_cpu2_backend #(
     wire [31:0] e_op2_w;
     wire [31:0] e_b_w;
     wire [31:0] e_sum_w;
-    wire [32:0] e_diff_w;
-    wire e_lt_w;
-    wire e_ltu_w;
-    wire e_eq_w;
-    reg [31:0] e_shift_w;
-    wire [31:0] e_zba_w;
+    wire e_pick_b_w;
+    wire [1:0] e_zbb_sel_w;
     wire [31:0] e_res_w;
     wire e_wait_w;
     wire e_hold_w;
-    reg e_cond_w;
+    wire e_cond_w;
     wire e_cf_w;
     wire e_taken_w;
     wire [31:0] e_target_w;
@@ -556,42 +580,23 @@ module edrv32_cpu2_backend #(
     assign e_src1_w = de_sel_m1_r ? em_res_r : de_sel_w1_r ? mw_res_r : de_op1_r;
     assign e_src2_w = de_sel_m2_r ? em_res_r : de_sel_w2_r ? mw_res_r : de_op2_r;
     assign e_b_w = de_use_imm_r ? de_imm_r : e_op2_w;
-    assign e_sum_w = e_op1_w + e_b_w;
-    assign e_diff_w = {1'b0, e_op1_w} - {1'b0, e_b_w};
-    assign e_ltu_w = e_diff_w[32];
-    assign e_lt_w = e_op1_w[31] != e_b_w[31] ? e_op1_w[31] : e_diff_w[31];
-    assign e_eq_w = e_op1_w == e_b_w;
-    always @(*) begin
-        if (de_instr_r[14:12] == 3'd1)
-            e_shift_w = e_op1_w << e_b_w[4:0];
-        else if (de_instr_r[30])
-            e_shift_w = $signed(e_op1_w) >>> e_b_w[4:0];
-        else
-            e_shift_w = e_op1_w >> e_b_w[4:0];
-    end
-    // Zba: funct3 2/4/6 shift by 1/2/3.
-    assign e_zba_w = (e_op1_w << de_instr_r[14:13]) + e_op2_w;
-    assign e_res_w = ({32{de_alu_sel_r[0]}} & e_sum_w) |
-        ({32{de_alu_sel_r[1]}} & e_diff_w[31:0]) |
-        ({32{de_alu_sel_r[2]}} & e_shift_w) |
-        ({32{de_alu_sel_r[3]}} & {31'b0, e_lt_w}) |
-        ({32{de_alu_sel_r[4]}} & {31'b0, e_ltu_w}) |
-        ({32{de_alu_sel_r[5]}} & (e_op1_w ^ e_b_w)) |
-        ({32{de_alu_sel_r[6]}} & (e_op1_w | e_b_w)) |
-        ({32{de_alu_sel_r[7]}} & (e_op1_w & e_b_w)) |
-        ({32{de_alu_sel_r[8]}} & e_zba_w) |
-        ({32{de_alu_sel_r[9]}} & de_pcx_r);
-    always @(*) begin
-        case (de_instr_r[14:12])
-            3'd0: e_cond_w = e_eq_w;
-            3'd1: e_cond_w = !e_eq_w;
-            3'd4: e_cond_w = e_lt_w;
-            3'd5: e_cond_w = !e_lt_w;
-            3'd6: e_cond_w = e_ltu_w;
-            3'd7: e_cond_w = !e_ltu_w;
-            default: e_cond_w = 1'b0;
-        endcase
-    end
+    edrv32_cpu2_alu u_alu (
+        .op1_i(e_op1_w),
+        .op2_i(e_op2_w),
+        .b_i(e_b_w),
+        .link_i(de_pcx_r),
+        .sel_i(de_alu_sel_r),
+        .ext_i(de_ext_r),
+        .instr_i(de_instr_r),
+        .sum_o(e_sum_w),
+        .result_o(e_res_w),
+        .pick_b_o(e_pick_b_w),
+        .cond_o(e_cond_w)
+    );
+    // Zbb operations that finish in M (edrv32_cpu2_zbb sel_i): MIN/MAX are OP words; of
+    // the OP-IMM words only REV8 has bits 14 and 30 set.
+    assign e_zbb_sel_w = {de_zbb_r && !de_instr_r[5], de_zbb_r && (de_instr_r[5] ?
+        e_pick_b_w : !(de_instr_r[14] && de_instr_r[30]))};
     assign e_cf_w = de_br_r || de_jal_r || de_jalr_r;
     assign e_taken_w = de_br_r ? e_cond_w : (de_jal_r || de_jalr_r);
     assign e_target_w = de_jalr_r ? {e_sum_w[31:1], 1'b0} : de_target_r;
@@ -669,6 +674,20 @@ module edrv32_cpu2_backend #(
     );
 
     // ------------------------------------------------------------------
+    // M stage: results that E does not finish.
+    // ------------------------------------------------------------------
+    wire [31:0] m_res_w;
+    edrv32_cpu2_zbb u_zbb (
+        .a_i(em_res_r),
+        .b_i(em_sdata_r),
+        .sel_i(em_zbb_sel_r),
+        .count_i(!em_instr_r[14]),
+        .ctz_i(em_instr_r[20]),
+        .cpop_i(em_instr_r[21]),
+        .result_o(m_res_w)
+    );
+
+    // ------------------------------------------------------------------
     // W stage: commit point.
     // ------------------------------------------------------------------
     wire [31:0] csr_rdata_w;
@@ -688,7 +707,8 @@ module edrv32_cpu2_backend #(
     wire w_wfi_w;
     wire w_ready_w;
     wire w_slow_w;
-    wire [31:0] w_pc4_w;
+    wire w_sys_w;
+    wire w_csr_commit_w;
     wire trace_csr_valid_o_w;
     wire [11:0] trace_csr_addr_o_w;
     wire [31:0] trace_csr_data_o_w;
@@ -714,7 +734,12 @@ module edrv32_cpu2_backend #(
     assign w_fire_w = mw_v_w && !w_trap_w && w_ready_w;
     assign w_advance_w = !mw_v_w || w_fire_w || w_trap_w;
     assign m_fire_w = em_v_w && w_advance_w;
-    assign w_pc4_w = mw_pc_r + 32'd4;
+    // MRET, WFI and CSR words leave W in their first cycle: they never wait for memory,
+    // so mw_started_r and fencei_st_r are zero. mw_csr_r excludes an illegal access. The
+    // full commit logic stays off the CSR and redirect paths (PDS card 129).
+    assign w_sys_w = mw_v_w && !w_trap_w && (w_mret_w || w_wfi_w ||
+        (w_fencei_w && fencei_st_r == 2'd3));
+    assign w_csr_commit_w = mw_v_w && mw_csr_r && !(irq_r && !dc_w_busy_i);
 
     assign dc_hold_o = mw_v_w && !w_advance_w;
     assign dc_w_req_o = mw_v_w && !w_trap_w && w_slow_w;
@@ -745,14 +770,15 @@ module edrv32_cpu2_backend #(
         .rst_n_i(rst_n_i),
         .csr_instr_i(mw_instr_r),
         .csr_src_i(mw_res_r),
-        .csr_commit_i(w_fire_w && mw_csr_r),
+        .csr_commit_i(w_csr_commit_w),
         .csr_rdata_o(csr_rdata_w),
         .trap_valid_i(w_trap_w),
         .trap_cause_i(w_irq_w && !w_exc_w ? irq_cause_r : w_cause_w),
         .trap_pc_i(mw_pc_r),
         .trap_tval_i(w_irq_w && !w_exc_w ? 32'b0 : w_tval_w),
+        .irq_code_i(irq_cause_r[3:0]),
         .trap_target_o(trap_target_w),
-        .mret_i(w_fire_w && w_mret_w),
+        .mret_i(w_sys_w && w_mret_w),
         .mepc_o(mepc_w),
         .irq_meip_i(irq_meip_i),
         .irq_msip_i(irq_msip_i),
@@ -793,7 +819,7 @@ module edrv32_cpu2_backend #(
             redir_valid_r <= 1'b0;
             redir_all_r <= 1'b0;
             redir_sleep_r <= 1'b0;
-            if (w_trap_w || (w_fire_w && (w_mret_w || w_fencei_w || w_wfi_w))) begin
+            if (w_trap_w || w_sys_w) begin
                 redir_valid_r <= 1'b1;
                 redir_all_r <= 1'b1;
                 redir_sleep_r <= !w_trap_w && w_wfi_w;
@@ -805,10 +831,10 @@ module edrv32_cpu2_backend #(
     always @(posedge clk_i) begin
         if (w_trap_w)
             redir_pc_r <= trap_target_w;
-        else if (w_fire_w && w_mret_w)
+        else if (mw_v_w && w_mret_w)
             redir_pc_r <= mepc_w;
-        else if (w_fire_w && (w_fencei_w || w_wfi_w))
-            redir_pc_r <= w_pc4_w;
+        else if (w_sys_w)
+            redir_pc_r <= mw_res_r;
         else
             redir_pc_r <= e_taken_w ? e_target_w : de_pc_r + 32'd4;
     end
@@ -833,7 +859,7 @@ module edrv32_cpu2_backend #(
             bpu_valid_r <= 1'b0;
         else
             bpu_valid_r <= e_fire_w && (e_cf_w || e_pred_taken_w) && !e_tmis_w &&
-                !(w_trap_w || (w_fire_w && (w_mret_w || w_fencei_w || w_wfi_w)));
+                !w_trap_w && !w_sys_w;
     end
     always @(posedge clk_i) begin
         bpu_pc_r <= de_pc_r;
@@ -921,6 +947,8 @@ module edrv32_cpu2_backend #(
             de_early_r <= d_go_w;
             de_eaddr_r <= dc_d_addr_o;
             de_alu_sel_r <= d_alu_sel_w;
+            de_ext_r <= d_ext_w;
+            de_zbb_r <= d_zbb_w;
             de_bp_r <= ib_bp_i;
             de_sys_r <= {d_wfi_w, d_mret_w, d_fencei_w, d_fence_w};
             // Exception priority within one instruction: fetch fault, illegal, ECALL/EBREAK.
@@ -951,7 +979,8 @@ module edrv32_cpu2_backend #(
             em_instr_r <= de_instr_r;
             em_rd_r <= de_rd_r;
             em_wen_r <= de_wen_r;
-            em_late_r <= de_mul_r || de_csr_r;
+            em_late_r <= de_mul_r || de_csr_r || de_zbb_r;
+            em_zbb_sel_r <= e_zbb_sel_w;
             em_mem_r <= e_mem_w;
             em_load_r <= de_load_r;
             em_store_r <= de_store_r;
@@ -960,19 +989,19 @@ module edrv32_cpu2_backend #(
             em_div_r <= de_div_r;
             em_csr_r <= de_csr_r;
             em_cf_r <= e_cf_w;
-            em_res_r <= de_early_r ? dc_e_data_i : de_csr_r ? e_src1_w : e_res_w;
-            em_fwd_r <= de_early_r ? dc_e_data_i : de_csr_r ? e_src1_w : e_res_w;
+            em_res_r <= de_early_r ? dc_e_data_i : e_res_w;
+            em_fwd_r <= de_early_r ? dc_e_data_i : e_res_w;
             em_done_r <= !e_mem_w || (de_early_r && dc_e_hit_i);
             em_addr_r <= e_addr_w;
             em_sdata_r <= e_src2_w;
             em_sys_r <= de_sys_r;
             em_exc_r <= de_exc_r || (de_csr_r && e_csr_illegal_w) || e_tmis_w ||
                 (e_mem_w && (e_misaligned_w || e_pma_err_w));
-            // Read only with em_exc_r set.
+            // Read only with em_exc_r set, so the selects need no E result.
             if (de_exc_r) begin
                 em_cause_r <= de_cause_r;
                 em_tval_r <= de_tval_r;
-            end else if (e_tmis_w) begin
+            end else if (e_cf_w) begin
                 em_cause_r <= 4'd0;
                 em_tval_r <= e_target_w;
             end else if (de_csr_r) begin
@@ -1008,14 +1037,14 @@ module edrv32_cpu2_backend #(
             mw_instr_r <= em_instr_r;
             mw_rd_r <= em_rd_r;
             mw_wen_r <= em_wen_r;
-            mw_late_r <= em_late_r;
+            mw_late_r <= em_mul_r || em_csr_r;
             mw_mem_r <= em_mem_r;
             mw_load_r <= em_load_r;
             mw_store_r <= em_store_r;
             mw_cacheable_r <= em_cacheable_r;
             mw_mul_r <= em_mul_r;
             mw_div_r <= em_div_r;
-            mw_csr_r <= em_csr_r;
+            mw_csr_r <= em_csr_r && !em_exc_r;
             mw_cf_r <= em_cf_r;
             mw_addr_r <= em_addr_r;
             mw_sdata_r <= em_sdata_r;
@@ -1029,7 +1058,7 @@ module edrv32_cpu2_backend #(
                 mw_res_r <= dc_m_data_i;
                 mw_done_r <= em_cacheable_r && dc_m_hit_i;
             end else begin
-                mw_res_r <= em_res_r;
+                mw_res_r <= m_res_w;
                 mw_done_r <= em_done_r;
             end
             if (em_exc_r)

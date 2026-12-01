@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # File: build_cpu2_tests.py; Spec: cpu-v2-testplan CV01/CV06/CV15; Clock: host.
-"""Build CPU2 software and adapted architectural tests with GCC 15.2 and fixed Zba."""
+"""Build CPU2 software and adapted architectural tests with GCC 15.2 and fixed Zba and Zbb."""
 import argparse
 import json
 from pathlib import Path
@@ -12,7 +12,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 ENV = ROOT / 'verif/block/cpu2_core/env'
 OUT = ROOT / 'build/cpu2_core/programs'
-ISA = 'rv32im_zicsr_zifencei_zba'
+ISA = 'rv32im_zicsr_zifencei_zba_zbb'
 
 
 def build(source, name, *, arch=False, fmt='NONE', output=OUT, program_only=False):
@@ -118,9 +118,12 @@ def main():
                (ENV / 'fill_victim.S', 'fill_victim'),
                (ENV / 'evict.S', 'evict'),
                (ENV / 'maint_device.S', 'maint_device'),
-               (ENV / 'csr_illegal.S', 'csr_illegal')]
+               (ENV / 'csr_illegal.S', 'csr_illegal'),
+               (ENV / 'zbb.S', 'zbb'),
+               (ENV / 'target_align.S', 'target_align'),
+               (ENV / 'irq.S', 'irq')]
     if args.suite == 'isa':
-        for group in ['rv32ui', 'rv32um']:
+        for group in ['rv32ui', 'rv32um', 'rv32uzbb']:
             for source in sorted((ROOT / 'third_party/riscv-tests/isa' / group).glob('*.S')):
                 # Natural alignment is required by CPU2.1; ma_data expects emulation.
                 if source.stem != 'ma_data':

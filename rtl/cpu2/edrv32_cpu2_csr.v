@@ -21,6 +21,7 @@ module edrv32_cpu2_csr #(
     input wire [31:0] trap_cause_i,
     input wire [31:0] trap_pc_i,
     input wire [31:0] trap_tval_i,
+    input wire [3:0] irq_code_i,
     output wire [31:0] trap_target_o,
     input wire mret_i,
     output wire [31:0] mepc_o,
@@ -69,6 +70,7 @@ module edrv32_cpu2_csr #(
     reg [31:0] trace_value_w;
     wire [31:0] mip_w;
     wire [31:0] mstatus_w;
+    wire [31:0] irq_target_w;
     wire [11:0] addr_w;
     wire write_intent_w;
     wire write_w;
@@ -86,8 +88,11 @@ module edrv32_cpu2_csr #(
     // spec 6.2: MEIP > MSIP > MTIP.
     assign irq_cause_o = mie_r[11] && irq_meip_i ? 32'h8000000b :
         mie_r[3] && irq_msip_i ? 32'h80000003 : 32'h80000007;
-    assign trap_target_o = {mtvec_r[31:2], 2'b0} +
-        ((mtvec_r[0] && trap_cause_i[31]) ? {trap_cause_i[29:0], 2'b0} : 32'b0);
+    // Only interrupts are vectored. irq_code_i is registered, so the adder does not wait
+    // for the trap decision (PDS card 129).
+    assign irq_target_w = {mtvec_r[31:2], 2'b0} +
+        {26'b0, irq_code_i & {4{mtvec_r[0]}}, 2'b0};
+    assign trap_target_o = trap_cause_i[31] ? irq_target_w : {mtvec_r[31:2], 2'b0};
 
     assign addr_w = csr_instr_i[31:20];
     // CSRRW/CSRRWI always write; set/clear write only with a nonzero rs1/uimm field.

@@ -30,6 +30,7 @@ module edrv32_cpu2_ib2 (
     output wire [31:0] p1_instr_o,
     output wire [31:0] p0_pc_o,
     output wire [31:0] p1_pc_o,
+    output wire p0_known_o,
     output wire err_o,
 
     // The one control transfer (or predicted-taken word) a group may hold.
@@ -40,8 +41,9 @@ module edrv32_cpu2_ib2 (
 );
     // Group format: see edrv32_cpu2_frontend grp_o. FIFO entries add {pd1, pd0} on top,
     // pd = {cf, p1ok, p0only}: control transfer, pipe 1 capable, or pairs only from
-    // pipe 0 (LOAD/STORE/DIV/JALR).
-    // Neither means class S (also illegal words and fetch errors).
+    // pipe 0 (LOAD/STORE/DIV/JALR and the Zbb words that finish in M). Every pd bit is
+    // set only for legal words; no bit means class S, an illegal word or a fetch error.
+    // A B/JAL with a misaligned target (spec 2.3) never pairs: only cf is set.
     localparam GW = 223;
     // Shared fields kept per group: pc, err, taken and below.
     localparam MW = 151;
@@ -75,8 +77,11 @@ module edrv32_cpu2_ib2 (
         reg [6:0] op;
         reg [2:0] f3;
         reg [6:0] f7;
+        reg [4:0] rs2;
         reg cf;
+        reg aligned;
         reg jalr;
+        reg slow;
         reg alu;
         reg mul;
         reg div;
@@ -85,19 +90,30 @@ module edrv32_cpu2_ib2 (
             op = instr_i[6:0];
             f3 = instr_i[14:12];
             f7 = instr_i[31:25];
+            rs2 = instr_i[24:20];
             jalr = op == 7'b1100111 && f3 == 3'd0;
             cf = op == 7'b1101111 || (op == 7'b1100011 && f3[2:1] != 2'b01);
+            aligned = instr_i[3] ? !instr_i[21] : !instr_i[8];
             alu = op == 7'b0110111 || op == 7'b0010111 ||
-                (op == 7'b0010011 && (f3 == 3'd1 ? f7 == 7'd0 :
-                f3 == 3'd5 ? (f7 == 7'd0 || f7 == 7'h20) : 1'b1)) ||
+                (op == 7'b0010011 &&
+                (f3 == 3'd1 ? (f7 == 7'd0 || (f7 == 7'h30 && rs2[4:1] == 4'b0010)) :
+                f3 == 3'd5 ? (f7 == 7'd0 || f7 == 7'h20 || f7 == 7'h30) : 1'b1)) ||
                 (op == 7'b0110011 && (f7 == 7'd0 ||
-                (f7 == 7'h20 && (f3 == 3'd0 || f3 == 3'd5)) ||
+                (f7 == 7'h20 && (f3 == 3'd0 || f3[2])) ||
+                (f7 == 7'h30 && f3[1:0] == 2'd1) ||
+                (f7 == 7'h04 && f3 == 3'd4 && rs2 == 5'd0) ||
                 (f7 == 7'h10 && (f3 == 3'd2 || f3 == 3'd4 || f3 == 3'd6))));
+            // MIN/MAX, CLZ/CTZ/CPOP, REV8 and ORC.B.
+            slow = (op == 7'b0110011 && f7 == 7'h05 && f3[2]) ||
+                (op == 7'b0010011 && ((f3 == 3'd1 && f7 == 7'h30 && rs2 < 5'd3) ||
+                (f3 == 3'd5 && ((f7 == 7'h34 && rs2 == 5'd24) ||
+                (f7 == 7'h14 && rs2 == 5'd7)))));
             mul = op == 7'b0110011 && f7 == 7'd1 && !f3[2];
             div = op == 7'b0110011 && f7 == 7'd1 && f3[2];
             mem = (op == 7'b0000011 && f3 != 3'd3 && f3[2:1] != 2'b11) ||
                 (op == 7'b0100011 && !f3[2] && f3 != 3'd3);
-            predecode = err_i ? 3'b000 : {cf || jalr, cf || alu || mul, mem || div || jalr};
+            predecode = err_i ? 3'b000 : {cf || jalr, (cf && aligned) || alu || mul,
+                mem || div || jalr || slow};
         end
     endfunction
 
@@ -257,6 +273,7 @@ module edrv32_cpu2_ib2 (
         swap_o ? h1_w_r : h0_w_r, 2'b00};
     assign p1_pc_o = {p1_m_w ? meta1_r[150:122] : meta0_r[150:122],
         swap_o ? h0_w_r : h1_w_r, 2'b00};
+    assign p0_known_o = swap_o || |h0_r[34:32];
     assign err_o = h0_m_r ? meta1_r[121] : meta0_r[121];
     assign valid_o = {h1_valid_r, h0_valid_r};
 

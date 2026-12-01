@@ -25,6 +25,7 @@ module tb;
     bit apb_enable;
     bit [11:0] apb_addr;
     bit [31:0] apb_wdata;
+    bit [2:0] irq_lines;
     edrv32_cpu2_top #(.ISSUE_WIDTH(ISSUE_WIDTH), .FPU_FORMAT("NONE")) dut (
         .clk_i(clk),
         .rst_n_i(rst_n),
@@ -80,9 +81,9 @@ module tb;
         .apb_prdata_o(apb_data),
         .apb_pslverr_o(apb_error),
         .cache_irq_o(cache_irq),
-        .irq_meip_i('0),
-        .irq_msip_i('0),
-        .irq_mtip_i('0),
+        .irq_meip_i(irq_lines[2]),
+        .irq_msip_i(irq_lines[0]),
+        .irq_mtip_i(irq_lines[1]),
         .mtime_i('0),
         .debug_o(debug)
     );
@@ -130,10 +131,14 @@ module tb;
 
     // Test window (device space): word stores to 0x40008000 become cache APB writes and
     // STATUS, IRQ_STAT and ERR_ADDR can be read back there. Stores to 0x40009000 and
-    // 0x40009004 select the line whose bus write or read fails.
+    // 0x40009004 select the line whose bus write or read fails. A store to 0x4000a000
+    // clears the interrupt lines, then raises {meip, mtip, msip} = data[2:0] after
+    // data[31:8] cycles.
     bit [31:0] apb_mirror [3];
     bit [31:0] mirror_now [3];
     bit [31:0] dev_data;
+    bit [2:0] irq_next;
+    bit [23:0] irq_delay;
     always_comb begin
         mirror_now[0] = {31'b0, dut.u_cache_ctrl.busy_w};
         mirror_now[1] = {30'b0, dut.u_cache_ctrl.irq_stat_r, 1'b0};
@@ -147,6 +152,11 @@ module tb;
         apb_enable <= apb_sel && !apb_enable;
         if (apb_enable)
             apb_sel <= 0;
+        if (irq_delay != 0) begin
+            irq_delay <= irq_delay - 1;
+            if (irq_delay == 1)
+                irq_lines <= irq_next;
+        end
         if (rst_n && dc.wvalid && dc.wready) begin
             if (u_dc.write_addr[31:12] == 20'h40008) begin
                 apb_sel <= 1;
@@ -155,6 +165,11 @@ module tb;
             end
             if (u_dc.write_addr == 32'h40009000) error_write_addr = dev_data;
             if (u_dc.write_addr == 32'h40009004) error_read_addr = dev_data;
+            if (u_dc.write_addr == 32'h4000a000) begin
+                irq_lines <= '0;
+                irq_next <= dev_data[2:0];
+                irq_delay <= dev_data[31:8];
+            end
         end
         for (int k = 0; k < 3; k++)
             if (!rst_n || mirror_now[k] != apb_mirror[k]) begin
