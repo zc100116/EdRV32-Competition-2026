@@ -1,7 +1,7 @@
 # CPU v2 核级 smoke
 
-范围：已经集成的配置，见 `tools/cpu/run_cpu2_core.py` 的 `CONFIGS`（W1/NONE、W2/NONE、
-W2/F）。这里的 PASS 是程序自检的结果；`tools/cpu/run_cpu2_spike.py` 把每条退休指令和每次
+范围：已经集成的配置，见 `tools/cpu/run_cpu2_core.py` 的 `CONFIGS`（W1、W2 各有
+NONE 和 F）。这里的 PASS 是程序自检的结果；`tools/cpu/run_cpu2_spike.py` 把每条退休指令和每次
 FP 写回与 Spike 比对。
 
 ## 运行

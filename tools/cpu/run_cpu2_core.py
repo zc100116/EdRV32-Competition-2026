@@ -12,7 +12,7 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[2]
 PARALLEL = os.cpu_count()
 # Issue width and FPU format of each integrated core.
-CONFIGS = ((1, 'NONE'), (2, 'NONE'), (2, 'F'))
+CONFIGS = ((1, 'NONE'), (2, 'NONE'), (1, 'F'), (2, 'F'))
 
 
 def build_sim(width, fmt):

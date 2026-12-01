@@ -454,9 +454,6 @@ module edrv32_cpu2_top #(
                 .ib_bp_o(ib_bp_w),
                 .ib_pop_i(ib_pop_w)
             );
-            assign trace_fp_valid_w = 1'b0;
-            assign trace_fp_rd_w = 5'b0;
-            assign trace_fp_data_w = 32'b0;
             edrv32_cpu2_backend #(
                 .FPU_FORMAT(FPU_FORMAT)
             ) u_backend (
@@ -552,6 +549,9 @@ module edrv32_cpu2_top #(
                 .trace_late_valid_o(trace_late_valid_w),
                 .trace_late_rd_o(trace_late_rd_w),
                 .trace_late_data_o(trace_late_data_w),
+                .trace_fp_valid_o(trace_fp_valid_w),
+                .trace_fp_rd_o(trace_fp_rd_w),
+                .trace_fp_data_o(trace_fp_data_w),
                 .trace_trap_o(trace_trap_w),
                 .trace_cause_o(trace_cause_w),
                 .trace_trap_pc_o(trace_trap_pc_w),

@@ -1,5 +1,5 @@
 // File: edrv32_cpu2_backend.v
-// Spec: cpu-v2-spec 2.3, 5.1-5.4, 6; design 2026-11-30-cpu2-rewrite-microarch.
+// Spec: cpu-v2-spec 2.3, 5.1-5.4, 5.6, 6; design 2026-11-30-cpu2-rewrite-microarch.
 // Description: Single-issue in-order D/E/M/W/WB pipeline. W is the only commit point;
 // traps, MRET, FENCE.I and WFI redirect from registers. RF writes happen in WB, where
 // the multiplier finishes; the divider writes through the same port when it is idle.
@@ -124,11 +124,16 @@ module edrv32_cpu2_backend #(
     output wire trace_late_valid_o,
     output wire [4:0] trace_late_rd_o,
     output wire [31:0] trace_late_data_o,
+    output wire trace_fp_valid_o,
+    output wire [4:0] trace_fp_rd_o,
+    output wire [31:0] trace_fp_data_o,
     output wire trace_trap_o,
     output wire [31:0] trace_cause_o,
     output wire [31:0] trace_trap_pc_o,
     output wire [31:0] trace_tval_o
 );
+    localparam HAS_FPU = FPU_FORMAT != "NONE";
+
     // ------------------------------------------------------------------
     // Pipeline registers.
     // ------------------------------------------------------------------
@@ -152,6 +157,9 @@ module edrv32_cpu2_backend #(
     reg de_store_r;
     reg de_mul_r;
     reg de_div_r;
+    reg de_own_r;
+    reg de_fps_r;
+    reg de_fsw_r;
     reg de_csr_r;
     reg de_call_r;
     reg de_ret_r;
@@ -191,7 +199,8 @@ module edrv32_cpu2_backend #(
     reg em_store_r;
     reg em_cacheable_r;
     reg em_mul_r;
-    reg em_div_r;
+    reg em_own_r;
+    reg em_fps_r;
     reg em_csr_r;
     reg em_cf_r;
     reg [31:0] em_res_r;
@@ -219,7 +228,7 @@ module edrv32_cpu2_backend #(
     reg mw_cacheable_r;
     reg mw_way_r;
     reg mw_mul_r;
-    reg mw_div_r;
+    reg mw_own_r;
     reg mw_csr_r;
     reg mw_cf_r;
     reg [31:0] mw_res_r;
@@ -238,7 +247,7 @@ module edrv32_cpu2_backend #(
     reg [4:0] wb_rd_r;
     reg wb_wen_r;
     reg wb_mul_r;
-    reg wb_div_r;
+    reg wb_own_r;
     reg [31:0] wb_res_r;
     reg wb_mem_r;
     reg wb_store_r;
@@ -299,6 +308,13 @@ module edrv32_cpu2_backend #(
     wire d_fence_w;
     wire d_fencei_w;
     wire d_csr_w;
+    wire d_fp_w;
+    wire d_fp_no_rs1_w;
+    wire d_fp_no_rd_w;
+    wire d_flw_w;
+    wire d_fsw_w;
+    wire d_fps_w;
+    wire d_f2i_w;
     wire d_ecall_w;
     wire d_ebreak_w;
     wire d_mret_w;
@@ -328,11 +344,17 @@ module edrv32_cpu2_backend #(
     assign d_jal_w = d_op_w == 7'b1101111;
     assign d_jalr_w = d_op_w == 7'b1100111 && d_f3_w == 3'd0;
     assign d_br_w = d_op_w == 7'b1100011 && d_f3_w[2:1] != 2'b01;
-    assign d_load_w = d_op_w == 7'b0000011 &&
+    // FLW and FSW share the integer memory path. An FP word with instr[29] set finishes in
+    // M; FCVT.W returns late, like DIV.
+    assign d_flw_w = d_fp_w && d_op_w == 7'b0000111;
+    assign d_fsw_w = d_fp_w && d_op_w == 7'b0100111;
+    assign d_fps_w = d_fp_w && d_op_w == 7'b1010011 && d_instr_w[29];
+    assign d_f2i_w = d_fp_w && d_op_w == 7'b1010011 && d_instr_w[31:28] == 4'b1100;
+    assign d_load_w = (d_op_w == 7'b0000011 &&
         (d_f3_w == 3'd0 || d_f3_w == 3'd1 || d_f3_w == 3'd2 || d_f3_w == 3'd4 ||
-        d_f3_w == 3'd5);
-    assign d_store_w = d_op_w == 7'b0100011 && (d_f3_w == 3'd0 || d_f3_w == 3'd1 ||
-        d_f3_w == 3'd2);
+        d_f3_w == 3'd5)) || d_flw_w;
+    assign d_store_w = (d_op_w == 7'b0100011 && (d_f3_w == 3'd0 || d_f3_w == 3'd1 ||
+        d_f3_w == 3'd2)) || d_fsw_w;
     assign d_opimm_w = d_op_w == 7'b0010011 &&
         (d_f3_w == 3'd1 ? (d_f7_w == 7'd0 || (d_f7_w == 7'h30 && d_rs2_w[4:1] == 4'b0010)) :
         d_f3_w == 3'd5 ? (d_f7_w == 7'd0 || d_f7_w == 7'h20 || d_f7_w == 7'h30) : 1'b1);
@@ -362,16 +384,16 @@ module edrv32_cpu2_backend #(
     assign d_legal_w = d_lui_w || d_auipc_w || d_jal_w || d_jalr_w || d_br_w || d_load_w ||
         d_store_w || d_opimm_w || d_opreg_w || d_mul_w || d_div_w || d_zba_w ||
         d_zbb_w || d_fence_w || d_fencei_w || d_csr_w || d_ecall_w || d_ebreak_w || d_mret_w ||
-        d_wfi_w;
+        d_wfi_w || d_fp_w;
     assign d_use1_w = d_jalr_w || d_br_w || d_load_w || d_store_w || d_opimm_w ||
         d_opreg_w || d_mul_w || d_div_w || d_zba_w || d_zbb_w ||
-        (d_csr_w && !d_f3_w[2]);
-    assign d_use2_w = d_br_w || d_store_w || d_opreg_w || d_mul_w || d_div_w || d_zba_w ||
-        (d_zbb_w && d_instr_w[5]);
+        (d_csr_w && !d_f3_w[2]) || (d_fp_w && !d_fp_no_rs1_w);
+    assign d_use2_w = d_br_w || (d_store_w && !d_fsw_w) || d_opreg_w || d_mul_w ||
+        d_div_w || d_zba_w || (d_zbb_w && d_instr_w[5]);
     assign d_alu_w = d_lui_w || d_auipc_w || d_jal_w || d_jalr_w || d_opimm_w ||
         d_opreg_w || d_zba_w;
-    assign d_wen_w = (d_alu_w || d_load_w || d_mul_w || d_csr_w || d_zbb_w) &&
-        d_rd_w != 5'd0;
+    assign d_wen_w = (d_alu_w || (d_load_w && !d_flw_w) || d_mul_w || d_csr_w || d_zbb_w ||
+        (d_fps_w && !d_fp_no_rd_w)) && d_rd_w != 5'd0;
     // RAS hints (RISC-V unprivileged 2.5): x1/x5 are link registers.
     assign d_link1_w = d_rs1_w == 5'd1 || d_rs1_w == 5'd5;
     assign d_linkd_w = d_rd_w == 5'd1 || d_rd_w == 5'd5;
@@ -439,10 +461,26 @@ module edrv32_cpu2_backend #(
         .rd_data_o(rf_rd2_w)
     );
 
-    // Producer state per source: E (DE), M (EM), W (MW), RF write port, pending DIV.
+    // Producer state per source: E (DE), M (EM), W (MW), RF write port, late result.
     wire div_busy_w;
     wire div_done_w;
     wire [31:0] div_data_w;
+    wire cvt_valid_w;
+    wire [31:0] cvt_data_w;
+    wire late_done_w;
+    wire [31:0] late_data_w;
+    // FPU signals (spec 5.6).
+    wire fp_fs_off_w;
+    wire [2:0] fp_frm_w;
+    wire fp_wait_w;
+    wire fp_illegal_w;
+    wire [31:0] fp_store_w;
+    wire [31:0] fp_result_w;
+    wire fp_conflict_w;
+    wire [4:0] fp_flags_w;
+    wire fp_dirty_w;
+    assign late_done_w = div_done_w || cvt_valid_w;
+    assign late_data_w = cvt_valid_w ? cvt_data_w : div_data_w;
     wire de_fwd_ok_w;
     wire em_res_ok_w;
     wire mw_res_ok_w;
@@ -464,7 +502,7 @@ module edrv32_cpu2_backend #(
             m_match = em_v_w && em_wen_r && em_rd_r == rs_i;
             w_match = mw_v_w && mw_wen_r && mw_rd_r == rs_i;
             d_match = (late_owned_r && late_rd_r == rs_i) ||
-                (de_v_w && de_div_r && de_rd_r == rs_i);
+                (de_v_w && de_own_r && de_rd_r == rs_i);
             src_state = 4'b0001;
             if (!use_i || rs_i == 5'd0) begin
                 src_state = 4'b0001;
@@ -524,14 +562,15 @@ module edrv32_cpu2_backend #(
     wire [31:0] rf_wd_alu_w;
     wire [31:0] d_eop1_w;
     assign wb_mul_rs1_w = wb_valid_r && wb_wen_r && wb_mul_r && wb_rd_r == d_rs1_w;
-    assign rf_wd_alu_w = wb_valid_r && wb_wen_r ? wb_res_r : div_data_w;
+    assign rf_wd_alu_w = wb_valid_r && wb_wen_r ? wb_res_r : late_data_w;
     assign d_eop1_w = bypass(d_rs1_w, rf_rd1_w, rf_wd_alu_w);
-    // WAW against a pending DIV result, and DIV issue/port ownership.
+    // WAW against a late result (DIV or FCVT.W), its single owner and the RF port. FCVT.W
+    // itself waits for the owner in E.
     assign d_hazard_w = d_src1_w[3] || d_src2_w[3] ||
         (d_wen_w && ((late_owned_r && late_rd_r == d_rd_w) ||
-        (de_v_w && de_div_r && de_rd_r == d_rd_w)));
-    assign d_block_w = div_done_w ||
-        (d_div_w && (late_owned_r || (de_v_w && de_div_r)));
+        (de_v_w && de_own_r && de_rd_r == d_rd_w)));
+    assign d_block_w = late_done_w ||
+        (d_div_w && (late_owned_r || (de_v_w && de_own_r)));
     assign e_accept_w = !de_v_w || e_fire_w;
     assign d_fire_w = ib_valid_i && !flush_any_w && !d_hazard_w && !d_block_w && e_accept_w;
     assign ib_pop_o = d_fire_w;
@@ -608,9 +647,11 @@ module edrv32_cpu2_backend #(
     assign e_tmis_w = e_taken_w && e_target_w[1];
     // spec 4.1: CSR legality depends only on the instruction, so it is checked here and
     // never joins the W commit path (PDS card 127).
-    edrv32_cpu2_csr_check u_csr_check (
+    edrv32_cpu2_csr_check #(
+        .FPU_FORMAT(FPU_FORMAT)
+    ) u_csr_check (
         .instr_i(de_instr_r),
-        .fs_off_i(1'b1),
+        .fs_off_i(fp_fs_off_w),
         .illegal_o(e_csr_illegal_w)
     );
     // Memory address: early loads computed theirs in D.
@@ -630,7 +671,8 @@ module edrv32_cpu2_backend #(
     // or a load in W still on the slow path.
     assign e_wait_w = ((de_sel_m1_r || de_sel_m2_r) && !em_done_r) ||
         ((de_sel_w1_r || de_sel_w2_r) && !mw_done_r);
-    assign e_hold_w = e_wait_w || (em_v_w && !m_fire_w);
+    // spec 5.6: fp_wait_w is a register in the FPU.
+    assign e_hold_w = e_wait_w || fp_wait_w || (em_v_w && !m_fire_w);
     assign e_fire_w = de_v_w && !e_hold_w;
 
     assign dc_e_port_o = de_v_w && e_mem_w && !de_early_r;
@@ -646,7 +688,9 @@ module edrv32_cpu2_backend #(
     // ------------------------------------------------------------------
     wire [31:0] mul_result_w;
     wire [31:0] mul_low_w;
-    wire div_write_w;
+    wire late_start_w;
+    wire late_write_w;
+    assign late_start_w = e_fire_w && de_own_r;
     edrv32_cpu2_mul u_mul (
         .clk_i(clk_i),
         .e_en_i(e_fire_w && de_mul_r),
@@ -670,8 +714,72 @@ module edrv32_cpu2_backend #(
         .busy_o(div_busy_w),
         .done_o(div_done_w),
         .data_o(div_data_w),
-        .write_i(div_write_w)
+        .write_i(late_write_w)
     );
+
+    // ------------------------------------------------------------------
+    // FPU (spec 5.6).
+    // ------------------------------------------------------------------
+    generate
+        if (HAS_FPU) begin : g_fpu
+            edrv32_cpu2_fpu_predecode u_predecode (
+                .instr_i(d_instr_w),
+                .legal_o(d_fp_w),
+                .no_rs1_o(d_fp_no_rs1_w),
+                .no_rd_o(d_fp_no_rd_w)
+            );
+            edrv32_cpu2_fpu u_fpu (
+                .clk_i(clk_i),
+                .rst_n_i(rst_n_i),
+                .d_instr_i(d_instr_w),
+                .d_fire_i(d_fire_w),
+                .e_valid_i(de_v_w),
+                .e_instr_i(de_instr_r),
+                .e_fire_i(e_fire_w),
+                .m_valid_i(em_v_w),
+                .m_fire_i(m_fire_w),
+                .w_valid_i(mw_v_w),
+                .w_commit_i(w_fire_w),
+                .e_int_i(e_src1_w),
+                .frm_i(fp_frm_w),
+                .fs_off_i(fp_fs_off_w),
+                .e_wait_o(fp_wait_w),
+                .e_illegal_o(fp_illegal_w),
+                .e_store_o(fp_store_w),
+                .m_data_o(fp_result_w),
+                .w_data_i(mw_res_r),
+                .w_conflict_o(fp_conflict_w),
+                .late_busy_i(late_owned_r),
+                .cvt_valid_o(cvt_valid_w),
+                .cvt_data_o(cvt_data_w),
+                .cvt_take_i(late_write_w),
+                .flags_o(fp_flags_w),
+                .dirty_o(fp_dirty_w),
+                .trace_fp_valid_o(trace_fp_valid_o),
+                .trace_fp_rd_o(trace_fp_rd_o),
+                .trace_fp_data_o(trace_fp_data_o)
+            );
+        end else begin : g_no_fpu
+            /* verilator lint_off UNUSEDSIGNAL */
+            wire [2:0] unused_frm_w = fp_frm_w;
+            /* verilator lint_on UNUSEDSIGNAL */
+            assign d_fp_w = 1'b0;
+            assign d_fp_no_rs1_w = 1'b0;
+            assign d_fp_no_rd_w = 1'b0;
+            assign fp_wait_w = 1'b0;
+            assign fp_illegal_w = 1'b0;
+            assign fp_store_w = 32'b0;
+            assign fp_result_w = 32'b0;
+            assign fp_conflict_w = 1'b0;
+            assign fp_flags_w = 5'b0;
+            assign fp_dirty_w = 1'b0;
+            assign cvt_valid_w = 1'b0;
+            assign cvt_data_w = 32'b0;
+            assign trace_fp_valid_o = 1'b0;
+            assign trace_fp_rd_o = 5'b0;
+            assign trace_fp_data_o = 32'b0;
+        end
+    endgenerate
 
     // ------------------------------------------------------------------
     // M stage: results that E does not finish.
@@ -728,7 +836,7 @@ module edrv32_cpu2_backend #(
     // Slow path: memory not completed by the pipeline lookup.
     assign w_slow_w = mw_mem_r && !mw_done_r;
     assign w_ready_w = !w_slow_w &&
-        !(mw_store_r && mw_cacheable_r && dc_sq_full_i) &&
+        !(mw_store_r && mw_cacheable_r && dc_sq_full_i) && !fp_conflict_w &&
         !(w_fence_w && !dc_sq_empty_i) &&
         !(w_fencei_w && fencei_st_r != 2'd3);
     assign w_fire_w = mw_v_w && !w_trap_w && w_ready_w;
@@ -763,8 +871,6 @@ module edrv32_cpu2_backend #(
         dc_sq_empty_i;
     assign ic_inv_req_o = fencei_st_r == 2'd2;
 
-    wire [2:0] unused_frm_w;
-    wire unused_fs_off_w;
     edrv32_cpu2_csr #(
         .FPU_FORMAT(FPU_FORMAT)
     ) u_csr (
@@ -789,10 +895,10 @@ module edrv32_cpu2_backend #(
         .irq_pending_o(irq_pending_w),
         .irq_cause_o(irq_cause_w),
         .irq_wake_o(irq_wake_w),
-        .fp_flags_i(5'b0),
-        .fp_dirty_i(1'b0),
-        .frm_o(unused_frm_w),
-        .fs_off_o(unused_fs_off_w),
+        .fp_flags_i(fp_flags_w),
+        .fp_dirty_i(fp_dirty_w),
+        .frm_o(fp_frm_w),
+        .fs_off_o(fp_fs_off_w),
         .retire_count_i({1'b0, w_fire_w}),
         .branch_count_i({1'b0, w_fire_w && mw_cf_r}),
         .hpm_event_i(hpm_event_w),
@@ -805,12 +911,12 @@ module edrv32_cpu2_backend #(
     // ------------------------------------------------------------------
     // WB stage: RF write.
     // ------------------------------------------------------------------
-    // The DIV result becomes architectural only after the DIV committed at W.
-    assign div_write_w = div_done_w && !late_uncommitted_r && !(wb_valid_r && wb_wen_r);
-    assign rf_we_w = (wb_valid_r && wb_wen_r) || (div_write_w && late_rd_r != 5'd0);
+    // A late result becomes architectural only after its instruction committed at W.
+    assign late_write_w = late_done_w && !late_uncommitted_r && !(wb_valid_r && wb_wen_r);
+    assign rf_we_w = (wb_valid_r && wb_wen_r) || (late_write_w && late_rd_r != 5'd0);
     assign rf_wa_w = wb_valid_r && wb_wen_r ? wb_rd_r : late_rd_r;
     assign rf_wd_w = wb_valid_r && wb_wen_r ? (wb_mul_r ? mul_result_w : wb_res_r) :
-        div_data_w;
+        late_data_w;
 
     // ------------------------------------------------------------------
     // Sequential state.
@@ -940,6 +1046,9 @@ module edrv32_cpu2_backend #(
             de_store_r <= d_store_w;
             de_mul_r <= d_mul_w;
             de_div_r <= d_div_w;
+            de_own_r <= d_div_w || d_f2i_w;
+            de_fps_r <= d_fps_w;
+            de_fsw_r <= d_fsw_w;
             de_csr_r <= d_csr_w;
             de_call_r <= d_call_w;
             de_ret_r <= d_ret_w;
@@ -985,23 +1094,24 @@ module edrv32_cpu2_backend #(
             em_instr_r <= de_instr_r;
             em_rd_r <= de_rd_r;
             em_wen_r <= de_wen_r;
-            em_late_r <= de_mul_r || de_csr_r || de_zbb_r;
+            em_late_r <= de_mul_r || de_csr_r || de_zbb_r || de_fps_r;
+            em_fps_r <= de_fps_r;
             em_zbb_sel_r <= e_zbb_sel_w;
             em_mem_r <= e_mem_w;
             em_load_r <= de_load_r;
             em_store_r <= de_store_r;
             em_cacheable_r <= e_cacheable_w;
             em_mul_r <= de_mul_r;
-            em_div_r <= de_div_r;
+            em_own_r <= de_own_r;
             em_csr_r <= de_csr_r;
             em_cf_r <= e_cf_w;
             em_res_r <= de_early_r ? dc_e_data_i : e_res_w;
             em_fwd_r <= de_early_r ? dc_e_data_i : e_res_w;
             em_done_r <= !e_mem_w || (de_early_r && dc_e_hit_i);
             em_addr_r <= e_addr_w;
-            em_sdata_r <= e_src2_w;
+            em_sdata_r <= de_fsw_r ? fp_store_w : e_src2_w;
             em_sys_r <= de_sys_r;
-            em_exc_r <= de_exc_r || (de_csr_r && e_csr_illegal_w) || e_tmis_w ||
+            em_exc_r <= de_exc_r || (de_csr_r && e_csr_illegal_w) || fp_illegal_w || e_tmis_w ||
                 (e_mem_w && (e_misaligned_w || e_pma_err_w));
             // Read only with em_exc_r set, so the selects need no E result.
             if (de_exc_r) begin
@@ -1010,7 +1120,7 @@ module edrv32_cpu2_backend #(
             end else if (e_cf_w) begin
                 em_cause_r <= 4'd0;
                 em_tval_r <= e_target_w;
-            end else if (de_csr_r) begin
+            end else if (de_csr_r || fp_illegal_w) begin
                 em_cause_r <= 4'd2;
                 em_tval_r <= de_instr_r;
             end else begin
@@ -1049,7 +1159,7 @@ module edrv32_cpu2_backend #(
             mw_store_r <= em_store_r;
             mw_cacheable_r <= em_cacheable_r;
             mw_mul_r <= em_mul_r;
-            mw_div_r <= em_div_r;
+            mw_own_r <= em_own_r;
             mw_csr_r <= em_csr_r && !em_exc_r;
             mw_cf_r <= em_cf_r;
             mw_addr_r <= em_addr_r;
@@ -1064,7 +1174,7 @@ module edrv32_cpu2_backend #(
                 mw_res_r <= dc_m_data_i;
                 mw_done_r <= em_cacheable_r && dc_m_hit_i;
             end else begin
-                mw_res_r <= m_res_w;
+                mw_res_r <= em_fps_r ? fp_result_w : m_res_w;
                 mw_done_r <= em_done_r;
             end
             if (em_exc_r)
@@ -1102,23 +1212,23 @@ module edrv32_cpu2_backend #(
         end
     end
 
-    // DIV owns its rd from start until it writes the RF.
+    // DIV or FCVT.W owns its rd from E until the late write.
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             late_owned_r <= 1'b0;
             late_uncommitted_r <= 1'b0;
-        end else if (e_fire_w && de_div_r) begin
+        end else if (late_start_w) begin
             late_owned_r <= 1'b1;
             late_uncommitted_r <= 1'b1;
         end else begin
-            if ((flush_all_w && late_uncommitted_r) || div_write_w)
+            if ((flush_all_w && late_uncommitted_r) || late_write_w)
                 late_owned_r <= 1'b0;
-            if (flush_all_w || (w_fire_w && mw_div_r))
+            if (flush_all_w || (w_fire_w && mw_own_r))
                 late_uncommitted_r <= 1'b0;
         end
     end
     always @(posedge clk_i) begin
-        if (e_fire_w && de_div_r)
+        if (late_start_w)
             late_rd_r <= de_rd_r;
     end
 
@@ -1147,7 +1257,7 @@ module edrv32_cpu2_backend #(
             wb_rd_r <= mw_rd_r;
             wb_wen_r <= mw_wen_r;
             wb_mul_r <= mw_mul_r;
-            wb_div_r <= mw_div_r;
+            wb_own_r <= mw_own_r;
             wb_res_r <= mw_csr_r ? csr_rdata_w : mw_res_r;
             wb_mem_r <= mw_mem_r;
             wb_store_r <= mw_store_r;
@@ -1216,9 +1326,9 @@ module edrv32_cpu2_backend #(
     assign trace_valid_o = wb_valid_r;
     assign trace_pc_o = wb_pc_r;
     assign trace_instr_o = wb_instr_r;
-    assign trace_rd_o = wb_wen_r ? wb_rd_r : (wb_div_r ? wb_instr_r[11:7] : 5'd0);
+    assign trace_rd_o = wb_wen_r ? wb_rd_r : (wb_own_r ? wb_instr_r[11:7] : 5'd0);
     assign trace_rd_data_o = wb_wen_r ? rf_wd_w : 32'b0;
-    assign trace_rd_late_o = wb_div_r && wb_instr_r[11:7] != 5'd0;
+    assign trace_rd_late_o = wb_own_r && wb_instr_r[11:7] != 5'd0;
     assign trace_mem_valid_o = wb_mem_r;
     assign trace_mem_store_o = wb_store_r;
     assign trace_mem_addr_o = wb_addr_r;
@@ -1228,16 +1338,15 @@ module edrv32_cpu2_backend #(
     assign trace_csr_valid_o = wb_valid_r && wb_csr_valid_r;
     assign trace_csr_addr_o = wb_csr_addr_r;
     assign trace_csr_data_o = wb_csr_data_r;
-    assign trace_late_valid_o = div_write_w && late_rd_r != 5'd0;
+    assign trace_late_valid_o = late_write_w && late_rd_r != 5'd0;
     assign trace_late_rd_o = late_rd_r;
-    assign trace_late_data_o = div_data_w;
+    assign trace_late_data_o = late_data_w;
     assign trace_trap_o = w_trap_w;
     assign trace_cause_o = w_irq_w && !w_exc_w ? irq_cause_r : w_cause_w;
     assign trace_trap_pc_o = mw_pc_r;
     assign trace_tval_o = w_irq_w && !w_exc_w ? 32'b0 : w_tval_w;
 
     /* verilator lint_off UNUSEDSIGNAL */
-    wire unused_w = ^{unused_device_w, unused_frm_w, unused_fs_off_w, em_div_r, mw_load_r,
-        de_bp_r[113:31], d_src2_w[0], mul_low_w};
+    wire unused_w = ^{unused_device_w, mw_load_r, de_bp_r[113:31], d_src2_w[0], mul_low_w};
     /* verilator lint_on UNUSEDSIGNAL */
 endmodule
