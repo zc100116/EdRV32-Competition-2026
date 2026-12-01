@@ -15,13 +15,15 @@ module tb;
     integer code;
     integer half;
     integer checks;
+    integer words;
+    wire dec_bad;
     edrv32_cpu3_rvc u_rvc (
         .instr_i(instr),
         .instr_o(out),
         .illegal_o(illegal)
     );
-    wire [58:0] dec_c;
-    wire [58:0] dec_x;
+    wire [61:0] dec_c;
+    wire [61:0] dec_x;
     edrv32_cpu3_predecode u_pre_c (
         .half_i(instr[15:0]),
         .class_o(dec_c[58:53])
@@ -33,14 +35,16 @@ module tb;
         .rd_o(dec_c[36:32]),
         .rs1_o(dec_c[41:37]),
         .rs2_o(dec_c[46:42]),
+        .rd_v_o(dec_c[59]),
+        .rs1_v_o(dec_c[60]),
+        .rs2_v_o(dec_c[61]),
         .load_o(dec_c[47]),
         .store_o(dec_c[48]),
         .alu0_o(dec_c[49]),
         .alu1_o(dec_c[50]),
         .three_o(dec_c[51]),
         .long_o(dec_c[52]),
-        .csr_o(),
-        .illegal_o()
+        .illegal_o(dec_bad)
     );
     edrv32_cpu3_predecode u_pre_x (
         .half_i(out[15:0]),
@@ -53,13 +57,15 @@ module tb;
         .rd_o(dec_x[36:32]),
         .rs1_o(dec_x[41:37]),
         .rs2_o(dec_x[46:42]),
+        .rd_v_o(dec_x[59]),
+        .rs1_v_o(dec_x[60]),
+        .rs2_v_o(dec_x[61]),
         .load_o(dec_x[47]),
         .store_o(dec_x[48]),
         .alu0_o(dec_x[49]),
         .alu1_o(dec_x[50]),
         .three_o(dec_x[51]),
         .long_o(dec_x[52]),
-        .csr_o(),
         .illegal_o()
     );
     reg [1023:0] name;
@@ -89,7 +95,10 @@ module tb;
                 end
                 if (code[1:0] != 2'b11 && !illegal && (dec_c[31:0] !== dec_x[31:0] ||
                     dec_c[52:47] !== dec_x[52:47] || dec_c[58:54] !== dec_x[58:54] ||
-                    (!dec_c[58] && dec_c[46:32] !== dec_x[46:32]))) begin
+                    (!dec_c[58] && (dec_c[61:59] !== dec_x[61:59] ||
+                    (dec_x[59] && dec_c[36:32] !== dec_x[36:32]) ||
+                    (dec_x[60] && dec_c[41:37] !== dec_x[41:37]) ||
+                    (dec_x[61] && dec_c[46:42] !== dec_x[46:42]))))) begin
                     $display("FAIL decode instr=%h want=%h got=%h t=%0t", instr, dec_x,
                         dec_c, $time);
                     $fatal(1);
@@ -104,6 +113,20 @@ module tb;
                     checks = checks + 1;
             end
         end
+        // Every funct7, rs2 and funct3 of OP and OP-IMM: a legal instruction uses ALU1
+        // exactly when it takes more than one cycle.
+        words = 0;
+        for (code = 0; code < 65536; code = code + 1) begin
+            instr = {code[14:3], 5'd1, code[2:0], 5'd1, code[15] ? 7'h33 : 7'h13};
+            #1;
+            if (!dec_bad && dec_c[50] !== (dec_c[51] || dec_c[52])) begin
+                $display("FAIL alu1 instr=%h got=%h t=%0t", instr, dec_c, $time);
+                $fatal(1);
+            end
+            if (!dec_bad)
+                words = words + 1;
+        end
+        $display("PASS %0d legal OP and OP-IMM words", words);
         $display("PASS %0d 16-bit checks", checks);
         $finish;
     end
