@@ -157,8 +157,12 @@ def classes(flen):
             yield op, width, rm
 
 
+def double(op, width):
+    return width == 64 or op == 'to_d'
+
+
 def vectors(reference, tier, op, width, flen, rm, counts):
-    """Yield the vector lines of one class and count them by source."""
+    """Yield the source and line of each vector in one class, and count them by source."""
     def line(a, b, c, integer, expected=None, flags=None):
         result, actual_flags, dest = reference.evaluate(op, width, flen, a, b, c, integer, rm)
         if expected is not None:
@@ -173,18 +177,20 @@ def vectors(reference, tier, op, width, flen, rm, counts):
 
     for row in directed(op, width, flen):
         counts['directed'] += 1
-        yield line(*row)
+        yield 'directed', line(*row)
     # FT01: a fused level-2 stream has 14512627712 cases, so fused classes use level 1.
     fused = op in ['madd', 'msub', 'nmadd', 'nmsub']
     level = 1 if tier == 'smoke' or fused else 2
     if tier == 'full':
-        for row in level_rows(op, width, flen, rm, level):
-            counts[f'level{level}'] += 1
-            yield line(*row)
+        # FT01: the double-precision stress runs use level 1 instead of level 2.
+        for stream in ([1, 2] if level == 2 and double(op, width) else [level]):
+            for row in level_rows(op, width, flen, rm, stream):
+                counts[f'level{stream}'] += 1
+                yield f'level{stream}', line(*row)
     for seed in (range(10) if tier == 'full' else [0]):
         for row in tf_rows(op, width, flen, rm, seed, 10000 if tier == 'full' else 32, level):
             counts['random'] += 1
-            yield line(*row)
+            yield 'random', line(*row)
 
 
 def generate(config, output):
@@ -199,7 +205,8 @@ def generate(config, output):
         path = output / f'{op}_{width}_rm{rm}.vec'
         counts = Counter()
         with path.open('w') as stream:
-            stream.writelines(vectors(reference, 'smoke', op, width, flen, rm, counts))
+            stream.writelines(line for _, line in
+                              vectors(reference, 'smoke', op, width, flen, rm, counts))
         summary.append(f'{path.name}: directed={counts["directed"]} random={counts["random"]}')
     elapsed = time.monotonic() - start
     options = (f'smoke {config}: tininessafter, exact, level=1, seeds=0, reservoir=32, '

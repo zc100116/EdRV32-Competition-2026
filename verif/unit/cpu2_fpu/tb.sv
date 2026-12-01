@@ -144,10 +144,10 @@ module tb;
     integer commits;
     integer flushes;
     integer conflicts;
-    integer waits;
+    longint waits;
     integer idle;
-    integer cycle;
-    integer e_cycle [0:15];
+    longint cycle;
+    longint e_cycle [0:15];
 
     task automatic fail(input string what, input logic [31:0] instr,
                         input logic [63:0] expected, input logic [63:0] actual);

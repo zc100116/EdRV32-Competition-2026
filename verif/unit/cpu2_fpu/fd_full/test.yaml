@@ -1,0 +1,12 @@
+# Same testbench in FD with the FT01 full streams (fpu-testplan v0.7).
+top: tb
+files: ../files.f
+defines: SIM_MODE
+parameters:
+software:
+simulator: verilator
+timeout: 43200
+pass: PASS
+tier: full
+group: verif/unit/cpu2_fpu
+runner: python3 verif/unit/cpu2_fpu/run.py full FD

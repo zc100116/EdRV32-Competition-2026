@@ -3,7 +3,8 @@
 # Spec: fpu-testplan FV02-FV12, FT01.
 # Description: Compare the F or FD FPU with SoftFloat/TestFloat vectors. The smoke vectors of
 # all operations are shuffled together, so different latencies overlap. The full vectors
-# of each class go straight from the generator to two simulations, without a file.
+# of each class go straight from the generator to two simulations, without a file. STRESS
+# skips level 2 of the double-precision classes.
 # Clock: host only.
 import argparse
 from collections import Counter
@@ -54,9 +55,10 @@ def run_class(case):
                                          stderr=subprocess.STDOUT, text=True))
     generate.COMMANDS.clear()
     counts = Counter()
+    latency_only = 'level2' if generate.double(op, width) else None
     try:
-        for line in generate.vectors(Reference(), 'full', op, width, flen, rm, counts):
-            for sim in sims:
+        for source, line in generate.vectors(Reference(), 'full', op, width, flen, rm, counts):
+            for sim in sims[:1] if source == latency_only else sims:
                 sim.stdin.write(line)
         for sim in sims:
             sim.stdin.close()
@@ -68,7 +70,9 @@ def run_class(case):
             raise RuntimeError(f'{name}: ' + log.read_text())
     (out / 'full' / f'{name}.commands.txt').write_text('\n'.join(generate.COMMANDS) + '\n')
     results = [log.read_text().split('PASS FPU: ')[1].split()[0] for log in logs]
-    return sum(counts.values()), f'{name} {dict(counts)} {" ".join(results)}'
+    total = sum(counts.values())
+    totals = total, total - counts[latency_only]
+    return totals, f'{name} {dict(counts)} {" ".join(results)}'
 
 
 def run_full(config, out):
@@ -77,12 +81,13 @@ def run_full(config, out):
     # The testbench supplies its own loads and stores.
     cases = [(out, flen, *case) for case in generate.classes(flen)
              if case[0] not in ('load', 'store')]
-    total = 0
+    totals = [0, 0]
     with Pool(PARALLEL) as pool:
-        for count, text in pool.imap_unordered(run_class, cases):
-            total += count
+        for counts, text in pool.imap_unordered(run_class, cases):
+            totals = [total + count for total, count in zip(totals, counts)]
             print(text, flush=True)
-    print(f'PASS {len(cases)} classes, {total} vectors in each mode: {" ".join(MODES)}')
+    print(f'PASS {len(cases)} classes, vectors: '
+          + ', '.join(f'{mode} {total}' for mode, total in zip(MODES, totals)))
 
 
 def main():
