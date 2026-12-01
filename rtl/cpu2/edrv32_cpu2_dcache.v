@@ -765,9 +765,10 @@ module edrv32_cpu2_dcache (
     assign axi_awburst_o = 2'b01;
     assign axi_awvalid_o = (state_r == S_WBAW && dev_state_r == D_IDLE) ||
         (dev_aw_w && !dev_aw_done_r);
-    assign axi_awaddr_o = state_r == S_WBAW ? line_addr_w : wreq_addr_i;
-    assign axi_awlen_o = state_r == S_WBAW ? 8'd3 : 8'd0;
-    assign axi_awsize_o = state_r == S_WBAW ? 3'd3 : {1'b0, wreq_funct3_i[1:0]};
+    // A writeback waits in S_WBAW for the device sequencer, so a device store owns AW.
+    assign axi_awaddr_o = dev_aw_w ? wreq_addr_i : line_addr_w;
+    assign axi_awlen_o = dev_aw_w ? 8'd0 : 8'd3;
+    assign axi_awsize_o = dev_aw_w ? {1'b0, wreq_funct3_i[1:0]} : 3'd3;
     assign axi_wvalid_o = state_r == S_WBW || (dev_aw_w && !dev_w_done_r);
     assign axi_wdata_o = state_r == S_WBW ? line_r[beat_r[1:0]*64 +: 64] :
         {dev_lane_w, dev_lane_w};

@@ -21,6 +21,10 @@ module tb;
     wire apb_ready;
     wire [31:0] apb_data;
     wire apb_error;
+    bit apb_sel;
+    bit apb_enable;
+    bit [11:0] apb_addr;
+    bit [31:0] apb_wdata;
     edrv32_cpu2_top #(.ISSUE_WIDTH(ISSUE_WIDTH), .FPU_FORMAT("NONE")) dut (
         .clk_i(clk),
         .rst_n_i(rst_n),
@@ -66,12 +70,12 @@ module tb;
         .dc_axi_bresp_i(dc.bresp),
         .dc_axi_bvalid_i(dc.bvalid),
         .dc_axi_bready_o(dc.bready),
-        .apb_paddr_i('0),
-        .apb_psel_i('0),
-        .apb_penable_i('0),
-        .apb_pwrite_i('0),
-        .apb_pwdata_i('0),
-        .apb_pstrb_i('0),
+        .apb_paddr_i(apb_addr),
+        .apb_psel_i(apb_sel),
+        .apb_penable_i(apb_enable),
+        .apb_pwrite_i(1'b1),
+        .apb_pwdata_i(apb_wdata),
+        .apb_pstrb_i(4'hf),
         .apb_pready_o(apb_ready),
         .apb_prdata_o(apb_data),
         .apb_pslverr_o(apb_error),
@@ -122,6 +126,42 @@ module tb;
         $readmemh(mem_hex, memory);
         repeat (5) @(negedge clk);
         rst_n = 1;
+    end
+
+    // Test window (device space): word stores to 0x40008000 become cache APB writes and
+    // STATUS, IRQ_STAT and ERR_ADDR can be read back there. Stores to 0x40009000 and
+    // 0x40009004 select the line whose bus write or read fails.
+    bit [31:0] apb_mirror [3];
+    bit [31:0] mirror_now [3];
+    bit [31:0] dev_data;
+    always_comb begin
+        mirror_now[0] = {31'b0, dut.u_cache_ctrl.busy_w};
+        mirror_now[1] = {30'b0, dut.u_cache_ctrl.irq_stat_r, 1'b0};
+        mirror_now[2] = dut.u_cache_ctrl.err_addr_r;
+        dev_data = u_dc.write_addr[2] ? dc.wdata[63:32] : dc.wdata[31:0];
+    end
+    function automatic bit [31:0] mirror_addr(int index);
+        return 32'h40008000 + (index == 0 ? 32'h8 : index == 1 ? 32'h10 : 32'h14);
+    endfunction
+    always @(posedge clk) begin
+        apb_enable <= apb_sel && !apb_enable;
+        if (apb_enable)
+            apb_sel <= 0;
+        if (rst_n && dc.wvalid && dc.wready) begin
+            if (u_dc.write_addr[31:12] == 20'h40008) begin
+                apb_sel <= 1;
+                apb_addr <= u_dc.write_addr[11:0];
+                apb_wdata <= dev_data;
+            end
+            if (u_dc.write_addr == 32'h40009000) error_write_addr = dev_data;
+            if (u_dc.write_addr == 32'h40009004) error_read_addr = dev_data;
+        end
+        for (int k = 0; k < 3; k++)
+            if (!rst_n || mirror_now[k] != apb_mirror[k]) begin
+                apb_mirror[k] = rst_n ? mirror_now[k] : '0;
+                for (int b = 0; b < 4; b++)
+                    bus_store(mirror_addr(k) + 32'(b), apb_mirror[k][8*b +: 8]);
+            end
     end
 
     task automatic flush_pending();
