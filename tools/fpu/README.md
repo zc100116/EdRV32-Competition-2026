@@ -39,20 +39,22 @@ prefix. FMA variants reuse the same sampled `mulAdd` cases with sign-transformed
 inputs, giving each opcode its own instruction and expected result. Identical
 TestFloat invocations are reused in memory during one Python process.
 
-The full F tier follows FT01 (fpu-testplan v0.5). `generate.vectors()` yields one
-class at a time, and `verif/unit/cpu2_fpu/run.py full F` sends it to the simulations
+The full F and FD tiers follow FT01 (fpu-testplan v0.7). `generate.vectors()` yields one
+class at a time, and `verif/unit/cpu2_fpu/run.py full F` (or `FD`) sends it to the simulations
 without writing it to a file. Each class has its directed cases, one complete seed-0
 stream, and seeds 0..9 with 10000 cases each, sampled over the complete stream of that
 seed. Fused classes use level1 (6133248 cases each): level2 has 14512627712 cases for
 each rounding mode and is not run. All other TestFloat classes use level2. The pinned
 upstream f32 unary level2 stream has 8800 cases; those sampled runs use `-n 10000` to
 extend it. The complete base stream keeps all 8800. The F tier has 303014118 vectors
-in each simulation mode. The D range is not decided yet (FT04).
+in each simulation mode. The double-precision classes of FD also stream level1 where they
+use level2, and STRESS skips their level2. FD has 1362484297 vectors in LATENCY and
+435224433 in STRESS.
 RISC-V-only operations use 32 (smoke) or 10000×10 (full) Python raw-bit random
 cases in addition to every fixed boundary. The smoke output directory records the
 counts for each class in `counts.txt` and the exact TestFloat and sampling commands in
 `commands.txt`. The full tier prints the counts and stores the commands for each class
-in `build/cpu2_fpu/F/full`.
+in `build/cpu2_fpu/<format>/full`.
 
 The RISCV specialization supplies canonical NaNs and signed/unsigned RV32
 conversion saturation. `reference.c` supplies minimumNumber/maximumNumber,
