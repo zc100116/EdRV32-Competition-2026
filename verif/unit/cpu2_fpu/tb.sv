@@ -184,19 +184,21 @@ module tb;
                     fail("store", e_entry.instr, e_entry.data, e_store);
             end
 
+            // Several results can be checked in one cycle.
+            checked <= checked + 32'(fp_valid) + 32'(cvt_take) +
+                32'(w_commit && w_entry.kind == OP_INT);
+
             // Results come back in any order; flags accumulate.
             if (fp_valid) begin
                 if (!pending_v[fp_rd]) fail("unexpected write", 0, 0, {27'b0, fp_rd});
                 if (pending_data[fp_rd] !== fp_data)
                     fail("write", {27'b0, fp_rd}, pending_data[fp_rd], fp_data);
                 pending_v[fp_rd] <= 1'b0;
-                checked <= checked + 1;
             end
             if (cvt_take) begin
                 if (!cvt_v || cvt_data !== cvt_expected)
                     fail("integer conversion", 0, cvt_expected, cvt_data);
                 cvt_v <= 1'b0;
-                checked <= checked + 1;
             end
 
             // Commit in program order.
@@ -214,7 +216,6 @@ module tb;
                     OP_INT: begin
                         if (w_data !== w_entry.data)
                             fail("integer result", w_entry.instr, w_entry.data, w_data);
-                        checked <= checked + 1;
                     end
                     OP_CVT: begin
                         if (cvt_v) fail("two conversions", w_entry.instr, 0, 1);
