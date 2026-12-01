@@ -152,6 +152,7 @@ module edrv32_cpu2_top #(
     wire dc_sq_full_w;
     wire dc_sq_empty_w;
     wire dc_relookup_w;
+    wire dc_w_pair_w;
     wire dc_fencei_req_w;
     wire dc_fencei_done_w;
     wire dc_miss_event_w;
@@ -186,7 +187,7 @@ module edrv32_cpu2_top #(
     wire [31:0] trace_late_data_w;
     wire trace_fp_valid_w;
     wire [4:0] trace_fp_rd_w;
-    wire [31:0] trace_fp_data_w;
+    wire [63:0] trace_fp_data_w;
     wire trace_trap_w;
     wire [31:0] trace_cause_w;
     wire [31:0] trace_trap_pc_w;
@@ -395,6 +396,7 @@ module edrv32_cpu2_top #(
                 .dc_sq_full_i(dc_sq_full_w),
                 .dc_sq_empty_i(dc_sq_empty_w),
                 .dc_relookup_i(dc_relookup_w),
+                .dc_w_pair_o(dc_w_pair_w),
                 .dc_fencei_req_o(dc_fencei_req_w),
                 .dc_fencei_done_i(dc_fencei_done_w),
                 .ic_inv_req_o(ic_inv_req_w),
@@ -520,6 +522,7 @@ module edrv32_cpu2_top #(
                 .dc_sq_full_i(dc_sq_full_w),
                 .dc_sq_empty_i(dc_sq_empty_w),
                 .dc_relookup_i(dc_relookup_w),
+                .dc_w_pair_o(dc_w_pair_w),
                 .dc_fencei_req_o(dc_fencei_req_w),
                 .dc_fencei_done_i(dc_fencei_done_w),
                 .ic_inv_req_o(ic_inv_req_w),
@@ -541,8 +544,8 @@ module edrv32_cpu2_top #(
                 .trace_mem_valid_o(trace_mem_valid_w[0]),
                 .trace_mem_store_o(trace_mem_store_w[0]),
                 .trace_mem_addr_o(trace_mem_addr_w[31:0]),
-                .trace_mem_data_o(trace_mem_data_w[31:0]),
-                .trace_mem_mask_o(trace_mem_mask_w[3:0]),
+                .trace_mem_data_o(trace_mem_data_w),
+                .trace_mem_mask_o(trace_mem_mask_w),
                 .trace_csr_valid_o(trace_csr_valid_w[0]),
                 .trace_csr_addr_o(trace_csr_addr_w[11:0]),
                 .trace_csr_data_o(trace_csr_data_w[31:0]),
@@ -558,8 +561,6 @@ module edrv32_cpu2_top #(
                 .trace_tval_o(trace_tval_w)
             );
             assign trace_rd_data_w[63:32] = 32'b0;
-            assign trace_mem_data_w[63:32] = 32'b0;
-            assign trace_mem_mask_w[7:4] = 4'b0;
         end
     endgenerate
 
@@ -608,6 +609,7 @@ module edrv32_cpu2_top #(
         .sq_full_o(dc_sq_full_w),
         .sq_empty_o(dc_sq_empty_w),
         .relookup_o(dc_relookup_w),
+        .w_pair_i(dc_w_pair_w),
         .fencei_req_i(dc_fencei_req_w),
         .fencei_done_o(dc_fencei_done_w),
         .maint_req_valid_i(maint_req_valid_w),

@@ -22,7 +22,8 @@ module edrv32_apm_cpu2_u24xu24 (
 
     edrv32_apm_cpu2_head u_head (
         .clk_i(clk_i),
-        .load_i(load_i),
+        .load_x_i(load_i),
+        .load_y_i(load_i),
         .enable_i(1'b1),
         .x_i({1'b0, a_i}),
         .y_i({2'b0, b_i[15:0]}),

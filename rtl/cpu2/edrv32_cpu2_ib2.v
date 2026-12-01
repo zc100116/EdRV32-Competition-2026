@@ -194,13 +194,17 @@ module edrv32_cpu2_ib2 #(
             wire fp1_no_rs1_w;
             wire fp0_no_rd_w;
             wire fp1_no_rd_w;
-            edrv32_cpu2_fpu_predecode u_word0 (
+            edrv32_cpu2_fpu_predecode #(
+                .FPU_FORMAT(FPU_FORMAT)
+            ) u_word0 (
                 .instr_i(grp_i[153:122]),
                 .legal_o(fp0_w),
                 .no_rs1_o(fp0_no_rs1_w),
                 .no_rd_o(fp0_no_rd_w)
             );
-            edrv32_cpu2_fpu_predecode u_word1 (
+            edrv32_cpu2_fpu_predecode #(
+                .FPU_FORMAT(FPU_FORMAT)
+            ) u_word1 (
                 .instr_i(grp_i[185:154]),
                 .legal_o(fp1_w),
                 .no_rs1_o(fp1_no_rs1_w),
@@ -326,7 +330,8 @@ module edrv32_cpu2_ib2 #(
 
     // ------------------------------------------------------------------
     // Branch information, and static pairing (spec 2.3 rules 2-4). Heads that write the
-    // same register do not pair, so one stage never holds two writers of a register.
+    // same register do not pair, so one stage never holds two writers of a register. FLD
+    // and FSD pair only as the older word.
     // ------------------------------------------------------------------
     wire [1:0] h0_taken_w;
     wire [1:0] h1_taken_w;
@@ -356,7 +361,9 @@ module edrv32_cpu2_ib2 #(
     };
 
     assign pair_o = h1_valid_r && (h0_r[33] || h0_r[32]) && (h1_r[33] || h1_r[32]) &&
-        (h0_r[33] || h1_r[33]) && !(bx_o[0] && bx_o[1]) && !(is_mul(i0_w) && is_mul(i1_w)) &&
+        (h0_r[33] || h1_r[33]) &&
+        !(FPU_FORMAT == "FD" && !i1_w[6] && i1_w[4:2] == 3'b001 && i1_w[12]) &&
+        !(bx_o[0] && bx_o[1]) && !(is_mul(i0_w) && is_mul(i1_w)) &&
         !(writes_rd(i0_w, old_fp_o) && (reads_reg(i1_w, young_fp_o, i0_w[11:7]) ||
         (writes_rd(i1_w, young_fp_o) && i1_w[11:7] == i0_w[11:7])));
 

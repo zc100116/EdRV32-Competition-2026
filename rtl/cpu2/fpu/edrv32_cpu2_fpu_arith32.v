@@ -1,9 +1,9 @@
 // File: edrv32_cpu2_fpu_arith32.v
 // Spec: fpu-spec 2.2, 3.1, 5.2-5.4; design 2026-12-01-cpu2-fpu-integration.
 // Description: Single-precision add, multiply, FMA and conversions, plus the rounding of
-// DIV/SQRT. M is stage 1 and W is stage 2. A committed operation then moves one stage per
-// clock and never stalls. Every operation ends in the same three stages: T1 counts leading
-// zeros, T2 shifts, T3 rounds and packs.
+// DIV/SQRT and FCVT.S.D. M is stage 1 and W is stage 2. A committed operation then moves
+// one stage per clock and never stalls. Every operation ends in the same three stages: T1
+// counts leading zeros, T2 shifts, T3 rounds and packs.
 // Clock domain: clk_sys.
 module edrv32_cpu2_fpu_arith32 (
     // Clock and reset.
@@ -23,6 +23,12 @@ module edrv32_cpu2_fpu_arith32 (
     input wire [31:0] m_a_i,
     input wire [31:0] m_b_i,
     input wire [31:0] m_c_i,
+
+    // FCVT.S.D (FD only): significand with its lost bits ORed into bit 0, and the exponent
+    // of the window. m_a_i[31] and m_ca_i describe the D source.
+    input wire m_d2s_i,
+    input wire [43:0] m_d2s_sig_i,
+    input wire [8:0] m_d2s_exp_i,
 
     // Operand classes {snan, nan, inf, zero}; |b| > |a| is shared with the short unit.
     input wire [3:0] m_ca_i,
@@ -89,11 +95,14 @@ module edrv32_cpu2_fpu_arith32 (
     // {product, addend}; an add only negates its second operand.
     wire m_fma_w;
     wire m_product_w;
+    wire m_one_w;
     wire m_sign_a_w;
     wire m_sign_c_w;
     wire m_swap_w;
     wire m_eop_w;
-    assign m_product_w = !m_add_i && !m_i2f_i && !m_f2i_i;
+    // FCVT.W.S and FCVT.S.D have one FP source.
+    assign m_one_w = m_f2i_i || m_d2s_i;
+    assign m_product_w = !m_add_i && !m_i2f_i && !m_one_w;
     assign m_fma_w = m_product_w && !m_mul_i;
     assign m_sign_a_w = m_add_i ? m_a_i[31] : m_a_i[31] ^ m_b_i[31] ^ m_neg_i[1];
     assign m_sign_c_w = (m_add_i ? m_b_i[31] : m_c_i[31]) ^ m_neg_i[0];
@@ -115,8 +124,8 @@ module edrv32_cpu2_fpu_arith32 (
     assign m_inf_c_w = m_add_i ? m_cb_i[1] : m_fma_w && m_cc_i[1];
     assign m_mulinv_w = m_product_w &&
         ((m_ca_i[1] && m_cb_i[0]) || (m_ca_i[0] && m_cb_i[1]));
-    assign m_nan_w = m_ca_i[2] || (!m_f2i_i && m_cb_i[2]) || (m_fma_w && m_cc_i[2]);
-    assign m_invalid_w = m_ca_i[3] || (!m_f2i_i && m_cb_i[3]) || (m_fma_w && m_cc_i[3]) ||
+    assign m_nan_w = m_ca_i[2] || (!m_one_w && m_cb_i[2]) || (m_fma_w && m_cc_i[2]);
+    assign m_invalid_w = m_ca_i[3] || (!m_one_w && m_cb_i[3]) || (m_fma_w && m_cc_i[3]) ||
         m_mulinv_w || (!m_nan_w && m_inf_a_w && m_inf_c_w && m_eop_w);
     assign m_infinite_w = m_inf_a_w || m_inf_c_w;
     // FCVT.W: magnitude 2^32 or more (this includes infinity and NaN).
@@ -125,7 +134,7 @@ module edrv32_cpu2_fpu_arith32 (
         m_f2i_i ? (m_f2i_over_w ? SP_INF : SP_NONE) :
         m_nan_w || m_invalid_w ? SP_NAN : m_infinite_w ? SP_INF : SP_NONE;
     // An infinity takes the sign of the infinite operand; a NaN converts as positive.
-    assign m_sign_w = m_i2f_i ? m_a_i[31] && !m_uns_i :
+    assign m_sign_w = m_i2f_i ? m_a_i[31] && !m_uns_i : m_d2s_i ? m_a_i[31] :
         m_f2i_i ? m_a_i[31] && !m_ca_i[2] :
         m_infinite_w ? (m_inf_a_w ? m_sign_a_w : m_sign_c_w) :
         m_swap_w ? m_sign_c_w : m_sign_a_w;
@@ -155,21 +164,26 @@ module edrv32_cpu2_fpu_arith32 (
     reg w_mul_r;
     reg w_i2f_r;
     reg w_f2i_r;
+    reg w_d2s_r;
     reg [META-10:0] w_meta_r;
     always @(posedge clk_i) begin
         if (m_en_i) begin
             // Conversions reuse the add operands: an integer takes {big, small[7:0]}.
-            w_big_r <= m_i2f_i ? m_int_w[31:8] : m_swap_w ? m_mb_w : m_ma_w;
-            w_small_r <= m_i2f_i ? {16'b0, m_int_w[7:0]} : m_swap_w ? m_ma_w : m_mb_w;
+            // FCVT.S.D takes {big, small[23:4]} and its exponent takes top.
+            w_big_r <= m_d2s_i ? m_d2s_sig_i[43:20] : m_i2f_i ? m_int_w[31:8] :
+                m_swap_w ? m_mb_w : m_ma_w;
+            w_small_r <= m_d2s_i ? {m_d2s_sig_i[19:0], 4'b0} :
+                m_i2f_i ? {16'b0, m_int_w[7:0]} : m_swap_w ? m_ma_w : m_mb_w;
             w_diff_r <= |m_diff_w[7:5] ? 5'd31 : m_diff_w[4:0];
             w_mc_r <= m_mc_w & {24{m_fma_w}};
-            w_top_r <= m_top_w;
+            w_top_r <= m_d2s_i ? {1'b0, m_d2s_exp_i} : m_top_w;
             w_align_r <= m_align_w;
             w_ec_r <= m_product_w ? m_ec_w : m_swap_w ? m_eb_w : m_ea_w;
             w_pzero_r <= m_ca_i[0] || m_cb_i[0];
             w_mul_r <= m_mul_i;
             w_i2f_r <= m_i2f_i;
             w_f2i_r <= m_f2i_i;
+            w_d2s_r <= m_d2s_i;
             w_meta_r <= {m_rd_i, m_rm_i, m_f2i_i, m_uns_i, m_sign_w, m_eop_w, m_special_w,
                 !m_i2f_i && !m_f2i_i && m_invalid_w, 1'b0};
         end
@@ -207,7 +221,7 @@ module edrv32_cpu2_fpu_arith32 (
     assign w_cdom_w = w_align_r[10] || w_pzero_r;
     assign w_exp_w = (w_cdom_w ? {2'b0, w_ec_r} : w_top_r) - 10'd1;
     // FCVT.W: shift until the units bit reaches window bit 45 (spec 5.2).
-    assign w_addexp_w = w_i2f_r ? 9'd157 : !w_f2i_r ? {1'b0, w_ec_r} :
+    assign w_addexp_w = w_d2s_r ? w_top_r[8:0] : w_i2f_r ? 9'd157 : !w_f2i_r ? {1'b0, w_ec_r} :
         w_ec_r < 8'd125 ? 9'd0 : {1'b0, w_ec_r} - 9'd125;
 
     // ------------------------------------------------------------------
@@ -303,7 +317,8 @@ module edrv32_cpu2_fpu_arith32 (
         // MUL takes its product directly in T1, so its register value is zero.
         t1_value_r <= s5_valid_r ? s5_mag_w : t1_mul_w ? 77'b0 :
             div_valid_i ? {33'b0, div_q_i, 18'b0} :
-            w_f2i_r ? {33'b0, w_big_r, 20'b0} : {w_high_w, 45'b0};
+            w_f2i_r || w_d2s_r ? {33'b0, w_big_r, w_small_r[23:4] & {20{w_d2s_r}}} :
+            {w_high_w, 45'b0};
         t1_meta_r <= s5_valid_r ? {s5_meta_r[24:15], s5_meta_r[14] ^
                 (s5_negative_w && s5_meta_r[12:11] == SP_NONE), s5_meta_r[13:0]} :
             t1_mul_w ? s4_meta_r :

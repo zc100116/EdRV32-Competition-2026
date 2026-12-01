@@ -61,6 +61,8 @@ module edrv32_cpu2_dcache #(
     output wire sq_full_o,
     output wire sq_empty_o,
     output wire relookup_o,
+    // W holds a word of FLD or FSD; no maintenance request is accepted.
+    input wire w_pair_i,
     input wire fencei_req_i,
     output wire fencei_done_o,
 
@@ -486,7 +488,8 @@ module edrv32_cpu2_dcache #(
         (way_line_w[1] >= maint_first_r && way_line_w[1] <= maint_last_r);
     assign tag_change_w = state_r == S_FTAG || state_r == S_MUPD || state_r == S_MDRAIN;
     assign relookup_o = relookup_r;
-    assign maint_req_ready_o = state_r == S_IDLE && !wreq_valid_i && !fencei_req_i;
+    assign maint_req_ready_o = state_r == S_IDLE && !wreq_valid_i && !fencei_req_i &&
+        !w_pair_i;
     assign maint_busy_o = maint_active_r || state_r == S_MDRAIN;
     assign fencei_done_o = fencei_done_r;
     assign wb_err_o = wb_err_r;

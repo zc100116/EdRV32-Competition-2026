@@ -87,6 +87,7 @@ module edrv32_cpu2_backend #(
     input wire dc_sq_full_i,
     input wire dc_sq_empty_i,
     input wire dc_relookup_i,
+    output wire dc_w_pair_o,
     output wire dc_fencei_req_o,
     input wire dc_fencei_done_i,
 
@@ -116,8 +117,8 @@ module edrv32_cpu2_backend #(
     output wire trace_mem_valid_o,
     output wire trace_mem_store_o,
     output wire [31:0] trace_mem_addr_o,
-    output wire [31:0] trace_mem_data_o,
-    output wire [3:0] trace_mem_mask_o,
+    output wire [63:0] trace_mem_data_o,
+    output wire [7:0] trace_mem_mask_o,
     output wire trace_csr_valid_o,
     output wire [11:0] trace_csr_addr_o,
     output wire [31:0] trace_csr_data_o,
@@ -126,13 +127,14 @@ module edrv32_cpu2_backend #(
     output wire [31:0] trace_late_data_o,
     output wire trace_fp_valid_o,
     output wire [4:0] trace_fp_rd_o,
-    output wire [31:0] trace_fp_data_o,
+    output wire [63:0] trace_fp_data_o,
     output wire trace_trap_o,
     output wire [31:0] trace_cause_o,
     output wire [31:0] trace_trap_pc_o,
     output wire [31:0] trace_tval_o
 );
     localparam HAS_FPU = FPU_FORMAT != "NONE";
+    localparam HAS_D = FPU_FORMAT == "FD";
 
     // ------------------------------------------------------------------
     // Pipeline registers.
@@ -160,6 +162,7 @@ module edrv32_cpu2_backend #(
     reg de_own_r;
     reg de_fps_r;
     reg de_fsw_r;
+    reg de_low_r;
     reg de_csr_r;
     reg de_call_r;
     reg de_ret_r;
@@ -201,6 +204,7 @@ module edrv32_cpu2_backend #(
     reg em_mul_r;
     reg em_own_r;
     reg em_fps_r;
+    reg em_low_r;
     reg em_csr_r;
     reg em_cf_r;
     reg [31:0] em_res_r;
@@ -239,6 +243,7 @@ module edrv32_cpu2_backend #(
     reg [31:0] mw_tval_r;
     reg [3:0] mw_sys_r;
     reg mw_started_r;
+    reg mw_low_r;
 
     // WB register.
     reg wb_valid_r;
@@ -253,6 +258,7 @@ module edrv32_cpu2_backend #(
     reg wb_store_r;
     reg [31:0] wb_addr_r;
     reg [31:0] wb_sdata_r;
+    reg [31:0] wb_low_r;
     reg wb_csr_valid_r;
     reg [11:0] wb_csr_addr_r;
     reg [31:0] wb_csr_data_r;
@@ -313,6 +319,7 @@ module edrv32_cpu2_backend #(
     wire d_fp_no_rd_w;
     wire d_flw_w;
     wire d_fsw_w;
+    wire d_double_w;
     wire d_fps_w;
     wire d_f2i_w;
     wire d_ecall_w;
@@ -348,6 +355,8 @@ module edrv32_cpu2_backend #(
     // M; FCVT.W returns late, like DIV.
     assign d_flw_w = d_fp_w && d_op_w == 7'b0000111;
     assign d_fsw_w = d_fp_w && d_op_w == 7'b0100111;
+    // FLD and FSD leave E as two words, low word first (spec fpu 5.5).
+    assign d_double_w = HAS_D && (d_flw_w || d_fsw_w) && d_f3_w[0];
     assign d_fps_w = d_fp_w && d_op_w == 7'b1010011 && d_instr_w[29];
     assign d_f2i_w = d_fp_w && d_op_w == 7'b1010011 && d_instr_w[31:28] == 4'b1100;
     assign d_load_w = (d_op_w == 7'b0000011 &&
@@ -553,6 +562,7 @@ module edrv32_cpu2_backend #(
     wire d_early_ok_w;
     wire d_fire_w;
     wire d_go_w;
+    wire e_move_w;
     wire e_fire_w;
     wire e_accept_w;
     assign d_src1_w = src_state(d_rs1_w, d_use1_w);
@@ -578,7 +588,7 @@ module edrv32_cpu2_backend #(
     assign d_fire_w = ib_valid_i && !flush_any_w && !d_hazard_w && !d_block_w && e_accept_w;
     assign ib_pop_o = d_fire_w;
     // spec 5.2: early address only from RF/completed values; stores never go early.
-    assign d_early_ok_w = d_load_w && d_src1_w[0] && !wb_mul_rs1_w && !ib_err_i;
+    assign d_early_ok_w = d_load_w && !d_double_w && d_src1_w[0] && !wb_mul_rs1_w && !ib_err_i;
     assign d_go_w = d_fire_w && d_early_ok_w && dc_d_port_ok_i;
     assign dc_d_addr_o = d_eop1_w + d_imm_w;
     assign dc_d_funct3_o = d_f3_w;
@@ -612,8 +622,10 @@ module edrv32_cpu2_backend #(
     wire e_pma_err_w;
     wire m_fire_w;
     wire w_advance_w;
+    wire w_move_w;
     wire w_fire_w;
     wire e_mem_w;
+    wire e_high_w;
     wire [31:0] e_src1_w;
     wire [31:0] e_src2_w;
     // ALU/branch/address operands use em_fwd_r; MUL, DIV, store data and CSR use the
@@ -657,11 +669,14 @@ module edrv32_cpu2_backend #(
         .fs_off_i(fp_fs_off_w),
         .illegal_o(e_csr_illegal_w)
     );
-    // Memory address: early loads computed theirs in D.
+    // Memory address: early loads computed theirs in D. Only FLD and FSD have funct3 3
+    // here; their low word checks the alignment, so the high word only sets bit 2.
     assign e_mem_w = de_load_r || de_store_r;
-    assign e_addr_w = de_early_r ? de_eaddr_r : e_sum_w;
+    assign e_high_w = HAS_D && &de_instr_r[13:12] && !de_low_r;
+    assign e_addr_w = (de_early_r ? de_eaddr_r : e_sum_w) | {29'b0, e_high_w, 2'b0};
     assign e_misaligned_w = (de_instr_r[13:12] == 2'd1 && e_addr_w[0]) ||
-        (de_instr_r[13:12] == 2'd2 && e_addr_w[1:0] != 2'd0);
+        (de_instr_r[13:12] == 2'd2 && e_addr_w[1:0] != 2'd0) ||
+        (de_low_r && e_addr_w[2:0] != 3'd0);
     edrv32_cache_pma u_pma (
         .addr_i(e_addr_w),
         .execute_i(1'b0),
@@ -676,7 +691,10 @@ module edrv32_cpu2_backend #(
         ((de_sel_w1_r || de_sel_w2_r) && !mw_done_r);
     // spec 5.6: fp_wait_w is a register in the FPU.
     assign e_hold_w = e_wait_w || fp_wait_w || (em_v_w && !m_fire_w);
-    assign e_fire_w = de_v_w && !e_hold_w;
+    // The low word moves to M alone; the instruction leaves E with the high word. Nothing
+    // can hold the high word in E, so it moves to M when the low word moves to W.
+    assign e_move_w = de_v_w && !e_hold_w;
+    assign e_fire_w = e_move_w && !de_low_r;
 
     assign dc_e_port_o = de_v_w && e_mem_w && !de_early_r;
     assign dc_e_valid_o = de_v_w && e_mem_w;
@@ -684,7 +702,7 @@ module edrv32_cpu2_backend #(
     assign dc_e_funct3_o = de_instr_r[14:12];
     assign dc_e_store_o = de_store_r;
     assign dc_e_early_addr_o = de_eaddr_r[31:2];
-    assign dc_e_fire_o = e_fire_w && e_mem_w;
+    assign dc_e_fire_o = e_move_w && e_mem_w;
 
     // ------------------------------------------------------------------
     // MUL and DIV.
@@ -725,24 +743,30 @@ module edrv32_cpu2_backend #(
     // ------------------------------------------------------------------
     generate
         if (HAS_FPU) begin : g_fpu
-            edrv32_cpu2_fpu_predecode u_predecode (
+            edrv32_cpu2_fpu_predecode #(
+                .FPU_FORMAT(FPU_FORMAT)
+            ) u_predecode (
                 .instr_i(d_instr_w),
                 .legal_o(d_fp_w),
                 .no_rs1_o(d_fp_no_rs1_w),
                 .no_rd_o(d_fp_no_rd_w)
             );
-            edrv32_cpu2_fpu u_fpu (
+            edrv32_cpu2_fpu #(
+                .FPU_FORMAT(FPU_FORMAT)
+            ) u_fpu (
                 .clk_i(clk_i),
                 .rst_n_i(rst_n_i),
                 .d_instr_i(d_instr_w),
                 .d_fire_i(d_fire_w),
                 .e_valid_i(de_v_w),
                 .e_instr_i(de_instr_r),
-                .e_fire_i(e_fire_w),
+                .e_fire_i(e_move_w),
                 .m_valid_i(em_v_w),
                 .m_fire_i(m_fire_w),
                 .w_valid_i(mw_v_w),
                 .w_commit_i(w_fire_w),
+                .e_high_i(e_high_w),
+                .w_low_i(w_move_w && mw_low_r),
                 .e_int_i(e_src1_w),
                 .frm_i(fp_frm_w),
                 .fs_off_i(fp_fs_off_w),
@@ -780,7 +804,7 @@ module edrv32_cpu2_backend #(
             assign cvt_data_w = 32'b0;
             assign trace_fp_valid_o = 1'b0;
             assign trace_fp_rd_o = 5'b0;
-            assign trace_fp_data_o = 32'b0;
+            assign trace_fp_data_o = 64'b0;
         end
     endgenerate
 
@@ -842,8 +866,10 @@ module edrv32_cpu2_backend #(
         !(mw_store_r && mw_cacheable_r && dc_sq_full_i) && !fp_conflict_w &&
         !(w_fence_w && !dc_sq_empty_i) &&
         !(w_fencei_w && fencei_st_r != 2'd3);
-    assign w_fire_w = mw_v_w && !w_trap_w && w_ready_w;
-    assign w_advance_w = !mw_v_w || w_fire_w || w_trap_w;
+    // The low word of FLD or FSD leaves W without retiring.
+    assign w_move_w = mw_v_w && !w_trap_w && w_ready_w;
+    assign w_fire_w = w_move_w && !mw_low_r;
+    assign w_advance_w = !mw_v_w || w_move_w || w_trap_w;
     assign m_fire_w = em_v_w && w_advance_w;
     // MRET, WFI and CSR words leave W in their first cycle: they never wait for memory,
     // so mw_started_r and fencei_st_r are zero. mw_csr_r excludes an illegal access. The
@@ -856,11 +882,13 @@ module edrv32_cpu2_backend #(
     assign dc_w_req_o = mw_v_w && !w_trap_w && w_slow_w;
     assign dc_w_cacheable_o = mw_cacheable_r;
     assign dc_w_req_addr_o = mw_addr_r;
-    assign dc_w_funct3_o = mw_instr_r[14:12];
+    // Each word of FLD or FSD is a word access.
+    assign dc_w_funct3_o = {mw_instr_r[14:13],
+        mw_instr_r[12] && !(HAS_D && mw_instr_r[13])};
     assign dc_w_req_store_o = mw_store_r;
     assign dc_w_wdata_o = mw_sdata_r;
     // Committed cacheable stores enter the D$ store queue at W.
-    assign dc_sq_push_o = w_fire_w && mw_store_r && mw_cacheable_r;
+    assign dc_sq_push_o = w_move_w && mw_store_r && mw_cacheable_r;
     assign dc_sq_addr_o = mw_addr_r;
     assign dc_sq_data_o = mw_sdata_r << {mw_addr_r[1:0], 3'b0};
     assign dc_sq_mask_o = (mw_instr_r[13:12] == 2'd0 ? 4'b0001 :
@@ -870,6 +898,9 @@ module edrv32_cpu2_backend #(
     assign dc_m_addr_o = em_addr_r;
     assign dc_w_store_o = mw_v_w && mw_store_r;
     assign dc_w_addr_o = mw_addr_r;
+    // No maintenance starts while W holds either word, so a line that accepted the low
+    // word is still there for the high word (spec fpu 5.5).
+    assign dc_w_pair_o = HAS_D && mw_v_w && mw_mem_r && &mw_instr_r[13:12];
     assign dc_fencei_req_o = mw_v_w && w_fencei_w && !w_trap_w && fencei_st_r == 2'd0 &&
         dc_sq_empty_i;
     assign ic_inv_req_o = fencei_st_r == 2'd2;
@@ -1034,6 +1065,14 @@ module edrv32_cpu2_backend #(
             end
         end
     end
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i)
+            de_low_r <= 1'b0;
+        else if (d_fire_w)
+            de_low_r <= d_double_w;
+        else if (e_move_w)
+            de_low_r <= 1'b0;
+    end
     // D/E: payload.
     always @(posedge clk_i) begin
         if (d_fire_w) begin
@@ -1086,13 +1125,14 @@ module edrv32_cpu2_backend #(
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i)
             em_valid_r <= 1'b0;
-        else if (e_fire_w)
+        else if (e_move_w)
             em_valid_r <= 1'b1;
         else if (m_fire_w || flush_all_w)
             em_valid_r <= 1'b0;
     end
     always @(posedge clk_i) begin
-        if (e_fire_w) begin
+        if (e_move_w) begin
+            em_low_r <= de_low_r;
             em_pc_r <= de_pc_r;
             em_instr_r <= de_instr_r;
             em_rd_r <= de_rd_r;
@@ -1144,14 +1184,16 @@ module edrv32_cpu2_backend #(
                 mw_valid_r <= 1'b1;
             else if (w_advance_w || flush_all_w)
                 mw_valid_r <= 1'b0;
+            // After a low word, the high word enters W already started.
             if (w_advance_w || flush_all_w)
-                mw_started_r <= 1'b0;
+                mw_started_r <= w_move_w && mw_low_r;
             else if (dc_w_busy_i)
                 mw_started_r <= 1'b1;
         end
     end
     always @(posedge clk_i) begin
         if (m_fire_w) begin
+            mw_low_r <= em_low_r;
             mw_pc_r <= em_pc_r;
             mw_instr_r <= em_instr_r;
             mw_rd_r <= em_rd_r;
@@ -1270,6 +1312,9 @@ module edrv32_cpu2_backend #(
             wb_csr_addr_r <= trace_csr_addr_o_w;
             wb_csr_data_r <= trace_csr_data_o_w;
         end
+        // Trace only.
+        if (w_move_w && mw_low_r)
+            wb_low_r <= mw_store_r ? mw_sdata_r : mw_res_r;
     end
 
     // ------------------------------------------------------------------
@@ -1326,6 +1371,7 @@ module edrv32_cpu2_backend #(
     // ------------------------------------------------------------------
     // Trace (spec 3.11, internal wires): retirement in WB, traps at W.
     // ------------------------------------------------------------------
+    wire t_double_w;
     assign trace_valid_o = wb_valid_r;
     assign trace_pc_o = wb_pc_r;
     assign trace_instr_o = wb_instr_r;
@@ -1334,10 +1380,13 @@ module edrv32_cpu2_backend #(
     assign trace_rd_late_o = wb_own_r && wb_instr_r[11:7] != 5'd0;
     assign trace_mem_valid_o = wb_mem_r;
     assign trace_mem_store_o = wb_store_r;
-    assign trace_mem_addr_o = wb_addr_r;
-    assign trace_mem_data_o = wb_sdata_r;
-    assign trace_mem_mask_o = (wb_instr_r[13:12] == 2'd0 ? 4'b0001 :
-        wb_instr_r[13:12] == 2'd1 ? 4'b0011 : 4'b1111) << wb_addr_r[1:0];
+    // FLD and FSD retire with the high word but record the whole access.
+    assign t_double_w = HAS_D && &wb_instr_r[13:12];
+    assign trace_mem_addr_o = wb_addr_r & ~{29'b0, t_double_w, 2'b0};
+    assign trace_mem_data_o = t_double_w ? {wb_sdata_r, wb_low_r} : {32'b0, wb_sdata_r};
+    assign trace_mem_mask_o = t_double_w ? 8'hff :
+        {4'b0, (wb_instr_r[13:12] == 2'd0 ? 4'b0001 :
+        wb_instr_r[13:12] == 2'd1 ? 4'b0011 : 4'b1111) << wb_addr_r[1:0]};
     assign trace_csr_valid_o = wb_valid_r && wb_csr_valid_r;
     assign trace_csr_addr_o = wb_csr_addr_r;
     assign trace_csr_data_o = wb_csr_data_r;
