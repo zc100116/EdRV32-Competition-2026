@@ -24,6 +24,7 @@ TRACES=<视觉和 LVGL 指令流目录> tools/cpu/eval/cpu3/run.sh <模型> <im|
 | `load_pool.cpp`（用 `imc`） | load 寄存器组的大小 |
 | `final.cpp`（用 `imc`） | 间接跳转表大小、每拍检查点数、store 地址等待 load 确认、MUL 延迟 |
 | `iq.cpp`（用 `imc`） | 队列表项保留、队列分 bank、load 等待表、store 队列大小、store 数据按序读取 |
+| `bpred.cpp`（用 `imc`） | BTB 组织、TAGE 下标、历史更新时间 |
 
 `fetch.cpp` 之后的模型用 PC 的第 1 位以上作为预测器下标，所以不带 C 的程序会浪费一位下标，
 有无 C 的结果不能直接比较；同一种程序的不同配置可以比较。
