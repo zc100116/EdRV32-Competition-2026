@@ -80,7 +80,6 @@ module edrv32_cpu3_rename (
     input wire [6:0] rob_head_i,
     input wire [4:0] sq_commit_i,
     input wire [4:0] sq_head_i,
-    output wire [6:0] rob_tail_o,
 
     // Unissued ALU0 entries minus ALU1 entries, saturated; DP is not included.
     input wire signed [2:0] iq_diff_i,
@@ -260,7 +259,6 @@ module edrv32_cpu3_rename (
     assign ser_valid_o = a_valid_i && a_ser_w && !a_bad_w && rob_empty_w && !fix_busy_w &&
         !walk_i;
     assign ser_illegal_o = illegal_r;
-    assign rob_tail_o = rob_tail_r;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             solo_r <= 1'b0;
