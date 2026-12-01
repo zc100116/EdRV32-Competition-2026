@@ -14,7 +14,7 @@ python3 tools/fpu/build.py
 python3 verif/unit/fpu_ref_check/check.py
 python3 tools/fpu/generate.py --format F --output build/fpu/smoke-f
 python3 tools/fpu/generate.py --format FD --output build/fpu/smoke-fd
-python3 verif/unit/cpu2_fpu/run.py full
+python3 verif/unit/cpu2_fpu/run.py full F
 python3 tools/regress.py smoke --path verif/unit/fpu_ref_check -j 1
 ```
 
@@ -40,7 +40,7 @@ inputs, giving each opcode its own instruction and expected result. Identical
 TestFloat invocations are reused in memory during one Python process.
 
 The full F tier follows FT01 (fpu-testplan v0.5). `generate.vectors()` yields one
-class at a time, and `verif/unit/cpu2_fpu/run.py full` sends it to the simulations
+class at a time, and `verif/unit/cpu2_fpu/run.py full F` sends it to the simulations
 without writing it to a file. Each class has its directed cases, one complete seed-0
 stream, and seeds 0..9 with 10000 cases each, sampled over the complete stream of that
 seed. Fused classes use level1 (6133248 cases each): level2 has 14512627712 cases for
@@ -52,7 +52,7 @@ RISC-V-only operations use 32 (smoke) or 10000×10 (full) Python raw-bit random
 cases in addition to every fixed boundary. The smoke output directory records the
 counts for each class in `counts.txt` and the exact TestFloat and sampling commands in
 `commands.txt`. The full tier prints the counts and stores the commands for each class
-in `build/cpu2_fpu/full`.
+in `build/cpu2_fpu/F/full`.
 
 The RISCV specialization supplies canonical NaNs and signed/unsigned RV32
 conversion saturation. `reference.c` supplies minimumNumber/maximumNumber,

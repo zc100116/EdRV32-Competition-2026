@@ -3,9 +3,13 @@
 ../../../rtl/tech/edrv32_apm_cpu2_head.v
 ../../../rtl/tech/edrv32_apm_cpu2_shift16.v
 ../../../rtl/tech/edrv32_apm_cpu2_u24xu24.v
+../../../rtl/tech/edrv32_apm_cpu2_u53xu14.v
 ../../../rtl/cpu2/fpu/edrv32_cpu2_fpu_short32.v
+../../../rtl/cpu2/fpu/edrv32_cpu2_fpu_short64.v
 ../../../rtl/cpu2/fpu/edrv32_cpu2_fpu_div32.v
+../../../rtl/cpu2/fpu/edrv32_cpu2_fpu_div64.v
 ../../../rtl/cpu2/fpu/edrv32_cpu2_fpu_arith32.v
+../../../rtl/cpu2/fpu/edrv32_cpu2_fpu_arith64.v
 ../../../rtl/cpu2/fpu/edrv32_cpu2_fpu.v
 ../../common/fpu_vectors/edrv32_fpu_vectors_pkg.sv
 tb.sv

@@ -1,0 +1,12 @@
+# Same testbench with FPU_FORMAT = "FD" (fpu-testplan FV02-FV12).
+top: tb
+files: ../files.f
+defines: SIM_MODE
+parameters:
+software:
+simulator: verilator
+timeout: 120
+pass: PASS
+tier: smoke
+group: verif/unit/cpu2_fpu
+runner: python3 verif/unit/cpu2_fpu/run.py smoke FD
