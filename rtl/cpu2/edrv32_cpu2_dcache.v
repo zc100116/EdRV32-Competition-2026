@@ -452,6 +452,7 @@ module edrv32_cpu2_dcache #(
     wire [8:0] req_set_w;
     wire victim_w;
     wire [26:0] maint_end_w;
+    wire [26:0] maint_lines_w;
     wire [31:0] maint_last_byte_w;
     wire [26:0] way_line_w [0:1];
     wire [1:0] in_range_w;
@@ -476,6 +477,7 @@ module edrv32_cpu2_dcache #(
     // Range covers line addresses [first, last]; scan visits min(count, 512) sets.
     assign maint_last_byte_w = maint_addr_i + maint_size_i - 32'd1;
     assign maint_end_w = maint_last_byte_w[31:5];
+    assign maint_lines_w = maint_last_r - maint_first_r;
     assign way_line_w[0] = {maint_tag_r[0], maint_set_r};
     assign way_line_w[1] = {maint_tag_r[1], maint_set_r};
     assign in_range_w[0] = maint_full_w ||
@@ -527,8 +529,6 @@ module edrv32_cpu2_dcache #(
                         maint_cmd_r <= maint_cmd_i;
                         maint_first_r <= maint_addr_i[31:5];
                         maint_last_r <= maint_end_w;
-                        maint_count_r <= maint_end_w - maint_addr_i[31:5] >= 27'd511 ?
-                            10'd512 : {1'b0, maint_end_w[8:0] - maint_addr_i[13:5]} + 10'd1;
                         maint_set_r <= maint_addr_i[13:5];
                         // spec 5.5: OP_SIZE=0 finishes immediately for range commands.
                         if (maint_cmd_i != 3'd4 && maint_size_i == 32'd0)
@@ -611,6 +611,9 @@ module edrv32_cpu2_dcache #(
                 // Maintenance: drain, then visit sets; full clean skips clean segments.
                 S_MDRAIN: begin
                     maint_active_r <= 1'b1;
+                    // From the registered range (PDS card 130); a full clean overrides it.
+                    maint_count_r <= maint_lines_w >= 27'd511 ? 10'd512 :
+                        {1'b0, maint_lines_w[8:0]} + 10'd1;
                     if (wb_idle_w && sq_drained_w) begin
                         relookup_r <= 1'b1;
                         if (maint_cmd_r == 3'd4) begin

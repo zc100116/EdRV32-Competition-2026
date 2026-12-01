@@ -149,7 +149,8 @@ module edrv32_cpu2_frontend #(
     // ------------------------------------------------------------------
     // F1 prediction: BTB (LUTRAM, async) and RAS (FF).
     // ------------------------------------------------------------------
-    reg [127:0] btb_valid_r;
+    reg [5:0] btb_init_r;
+    wire [5:0] btb_wa_w;
     wire [58:0] btb_rd_w [0:1];
     wire [1:0] btb_hit_w;
     wire [1:0] tage_base_w;
@@ -183,14 +184,13 @@ module edrv32_cpu2_frontend #(
             edrv32_ram_cpu2_btb u_btb (
                 .clk_i(clk_i),
                 .wr_en_i(btb_we_w[g]),
-                .wr_addr_i(bpu_pc_i[8:3]),
+                .wr_addr_i(btb_wa_w),
                 .wr_data_i(btb_wd_w),
                 .rd_addr_i(f1_pc_r[8:3]),
                 .rd_data_o(btb_rd_w[g])
             );
-            // BTB entry: {pad, tag[11:0], call, kind[1:0], target[31:2]}.
-            assign btb_hit_w[g] = btb_valid_r[{g[0], f1_pc_r[8:3]}] &&
-                btb_rd_w[g][44:33] == f1_pc_r[20:9];
+            // BTB entry: {pad, valid, tag[11:0], call, kind[1:0], target[31:2]}.
+            assign btb_hit_w[g] = btb_rd_w[g][45:33] == {1'b1, f1_pc_r[20:9]};
             // spec 5.4: a BTB hit predicts taken; dual issue follows the TAGE base table
             // for conditional words. TAGE corrects conditional words in F2.
             assign taken_w[g] = btb_hit_w[g] && (ISSUE_WIDTH == 1 ||
@@ -329,18 +329,18 @@ module edrv32_cpu2_frontend #(
     assign btb_alloc_w = bpu_valid_i && (bpu_cond_i || bpu_jump_i) && bpu_taken_i &&
         (bpu_mispredict_i || !bpu_bp_i[31]);
     assign btb_clear_w = bpu_valid_i && !bpu_cond_i && !bpu_jump_i;
-    assign btb_we_w[0] = btb_alloc_w && !bpu_pc_i[2];
-    assign btb_we_w[1] = btb_alloc_w && bpu_pc_i[2];
-    assign btb_wd_w = {14'b0, bpu_pc_i[20:9], bpu_call_i, bpu_kind_w, bpu_target_i[31:2]};
+    // The valid bits are in the RAM (PDS card 130). The I$ is not ready for 512 cycles
+    // after reset and nothing is fetched then, so each entry is cleared before any use.
+    assign btb_we_w[0] = !ic_ready_i || ((btb_alloc_w || btb_clear_w) && !bpu_pc_i[2]);
+    assign btb_we_w[1] = !ic_ready_i || ((btb_alloc_w || btb_clear_w) && bpu_pc_i[2]);
+    assign btb_wa_w = ic_ready_i ? bpu_pc_i[8:3] : btb_init_r;
+    assign btb_wd_w = {13'b0, ic_ready_i && btb_alloc_w, bpu_pc_i[20:9], bpu_call_i,
+        bpu_kind_w, bpu_target_i[31:2]};
     always @(posedge clk_i or negedge rst_n_i) begin
-        if (!rst_n_i) begin
-            btb_valid_r <= 128'b0;
-        end else begin
-            if (btb_alloc_w)
-                btb_valid_r[{bpu_pc_i[2], bpu_pc_i[8:3]}] <= 1'b1;
-            if (btb_clear_w)
-                btb_valid_r[{bpu_pc_i[2], bpu_pc_i[8:3]}] <= 1'b0;
-        end
+        if (!rst_n_i)
+            btb_init_r <= 6'd0;
+        else
+            btb_init_r <= btb_init_r + {5'b0, !ic_ready_i};
     end
 
     // RAS (spec 5.4): F1 speculative update; F2 correction and backend recovery restore
@@ -354,7 +354,6 @@ module edrv32_cpu2_frontend #(
     wire rs_restore_w;
     wire [3:0] rs_cnt_w;
     wire [2:0] rs_ptr_w;
-    wire [31:0] rs_top_w;
     wire rs_pop_w;
     wire rs_push_w;
     wire [31:0] rs_val_w;
@@ -366,8 +365,8 @@ module edrv32_cpu2_frontend #(
     assign c_tw_w = c_t1_w;
     assign rs_any_w = ras_fix_w || f2_ovr_w || f1_go_w;
     assign rs_restore_w = ras_fix_w || f2_ovr_w;
-    assign {rs_cnt_w, rs_ptr_w, rs_top_w} = ras_fix_w ? bpu_bp_i[70:32] :
-        f2_ovr_w ? f2_ras_r : {ras_cnt_r, ras_ptr_r, 32'b0};
+    assign {rs_cnt_w, rs_ptr_w} = ras_fix_w ? bpu_bp_i[70:64] :
+        f2_ovr_w ? f2_ras_r[38:32] : {ras_cnt_r, ras_ptr_r};
     assign rs_pop_w = ras_fix_w ? bpu_ret_i :
         f2_ovr_w ? (c_t0_w || c_t1_w) && f2_ret_r[c_tw_w] : f1_ret_w;
     assign rs_push_w = ras_fix_w ? bpu_call_i :
@@ -395,7 +394,9 @@ module edrv32_cpu2_frontend #(
             end
         end
     end
-    // Write A: replace the top (pop+push) or restore the snapshot top; write B: push.
+    // Write A restores the snapshot top; write B pushes, or replaces the top for pop+push.
+    // B follows A in the array and comes first in the bypass, so it wins on the same
+    // entry. Write A data does not wait for the F1 or F2 prediction (PDS card 130).
     wire rs_swap_w;
     assign rs_swap_w = rs_pop_w && rs_push_w && rs_cnt_w != 4'd0;
     always @(posedge clk_i or negedge rst_n_i) begin
@@ -403,14 +404,14 @@ module edrv32_cpu2_frontend #(
             ras_wa_v_r <= 1'b0;
             ras_wb_v_r <= 1'b0;
         end else begin
-            ras_wa_v_r <= rs_any_w && (rs_swap_w || (rs_restore_w && rs_cnt_w != 4'd0));
-            ras_wb_v_r <= rs_any_w && !rs_swap_w && rs_push_w;
+            ras_wa_v_r <= rs_restore_w && rs_cnt_w != 4'd0;
+            ras_wb_v_r <= rs_any_w && rs_push_w;
         end
     end
     always @(posedge clk_i) begin
         ras_wa_idx_r <= rs_ptr_w - 3'd1;
-        ras_wa_data_r <= rs_swap_w ? rs_val_w : rs_top_w;
-        ras_wb_idx_r <= rs_ptr_w;
+        ras_wa_data_r <= ras_fix_w ? bpu_bp_i[63:32] : f2_ras_r[31:0];
+        ras_wb_idx_r <= rs_swap_w ? rs_ptr_w - 3'd1 : rs_ptr_w;
         ras_wb_data_r <= rs_val_w;
         if (ras_wa_v_r)
             ras_r[ras_wa_idx_r] <= ras_wa_data_r;
@@ -425,7 +426,7 @@ module edrv32_cpu2_frontend #(
         ib_level_i > 5'd7 ? 3'd7 : ib_level_i[2:0], f2_valid_r, f1_valid_r};
 
     /* verilator lint_off UNUSEDSIGNAL */
-    wire unused_w = ^{unused_device_w, f2_hit_r, btb_rd_w[0][58:45], btb_rd_w[1][58:45],
+    wire unused_w = ^{unused_device_w, f2_hit_r, btb_rd_w[0][58:46], btb_rd_w[1][58:46],
         bpu_pc_i[1:0], bpu_target_i[1:0], bpu_bp_i[30:0], f2_target_r,
         f2_taken_r[1]};
     /* verilator lint_on UNUSEDSIGNAL */

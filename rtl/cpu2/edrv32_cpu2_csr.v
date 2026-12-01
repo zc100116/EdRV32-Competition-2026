@@ -215,6 +215,12 @@ module edrv32_cpu2_csr #(
         else if (!inhibit_r[0])
             cycle_r <= cycle_r + 64'd1;
     end
+    // The retire count only enables the upper 63 bits; their increment never waits for
+    // the commit decision (PDS card 130).
+    wire instret_carry_w;
+    wire [62:0] instret_next_w;
+    assign instret_carry_w = retire_count_i[1] || (retire_count_i[0] && instret_r[0]);
+    assign instret_next_w = instret_r[63:1] + 63'd1;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i)
             instret_r <= 64'b0;
@@ -222,8 +228,11 @@ module edrv32_cpu2_csr #(
             instret_r <= {instret_r[63:32], next_value(instret_r[31:0], csr_op_w, operand_w)};
         else if (write_w && addr_w == 12'hb82)
             instret_r <= {next_value(instret_r[63:32], csr_op_w, operand_w), instret_r[31:0]};
-        else if (!inhibit_r[2])
-            instret_r <= instret_r + {62'b0, retire_count_i};
+        else if (!inhibit_r[2]) begin
+            instret_r[0] <= instret_r[0] ^ retire_count_i[0];
+            if (instret_carry_w)
+                instret_r[63:1] <= instret_next_w;
+        end
     end
 
     // spec 4.1: HPM events are registered one cycle before counting.

@@ -226,7 +226,8 @@ module edrv32_cpu2_ib2 (
         end
     end
     always @(posedge clk_i) begin
-        if (fifo_wr_w)
+        // The slot is free by credit; only the pointer depends on issue (PDS card 130).
+        if (grp_valid_i)
             fifo_r[fifo_wr_r] <= in_w;
         if (!keep1_w && !keep2_w) begin
             h0_r <= a_w;
