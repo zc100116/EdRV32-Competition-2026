@@ -160,7 +160,7 @@ def programs():
     jobs = []
     for group, fmt in (('I', 'NONE'), ('M', 'NONE'), ('B', 'NONE'), ('Zifencei', 'NONE'),
                        ('F', 'F')):
-        for source in sorted((ARCH / group / 'src').glob('*.S')):
+        for source in sorted((ARCH / group / 'src').rglob('*.S')):
             jobs.append((source, f'arch-{group}-{source.stem}', True, fmt))
     OUT.mkdir(parents=True, exist_ok=True)
     for seed in range(10):
