@@ -7,7 +7,7 @@
 | 包装 | `rtl/tech/edrv32_ram_cpu2_cache_dtag.v` |
 | 器件 | PG2L200H-6 |
 | 用途 | D$每路 {valid,dirty,tag[17:0]} |
-| 使用者/实例数 | W1 D$×2（每路一块）；W2 D$×4（每路普通/提前查询各一块） |
+| 使用者/实例数 | W1 D$×2（每路一块）；W2 D$×4（每路主tag和store查询副本各一块） |
 | Write/Read Width | 20 / 20 |
 | Write/Read Depth | 512 / 512（地址 9 位） |
 | 时钟 | 同一个 clk_sys，上升沿，同步写 |
