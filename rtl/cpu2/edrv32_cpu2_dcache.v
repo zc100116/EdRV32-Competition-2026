@@ -281,10 +281,11 @@ module edrv32_cpu2_dcache (
             m_conflict_r <= 1'b0;
         end else begin
             // spec 5.2: while W holds the arrays the D read does not happen; the early
-            // load then misses in E and completes in W.
+            // load then misses in E and completes in W. A same-word older store also ends
+            // the result: the store may drain while W holds E, after the array read.
             if (d_go_i)
                 e_fresh_r <= !hold_i;
-            else if ((rd_en_w && !hold_i) || rd_fsm_w || tag_change_w)
+            else if ((rd_en_w && !hold_i) || rd_fsm_w || tag_change_w || conflict_w)
                 e_fresh_r <= 1'b0;
             if (e_fire_i && e_port_i)
                 m_fresh_r <= !rd_fsm_w && !hold_i && !tag_change_w;
