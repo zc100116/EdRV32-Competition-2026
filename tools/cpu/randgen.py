@@ -356,6 +356,20 @@ def cpu2_program(seed, blocks):
                ['sw x12, 1(x8)', 'addi x12, x12, 1'],
                ['csrrw x12, mscratch, x3', 'csrrs x13, mscratch, x0'],
                ['fence rw,rw'], ['fence.i']]
+    # Zbb: one-cycle and M-stage words before consumers at distances 0 to 3, next to MUL
+    # and DIV, and overwritten by the next instruction.
+    zbb_two = ('andn', 'orn', 'xnor', 'rol', 'ror', 'min', 'minu', 'max', 'maxu')
+    zbb_one = ('sext.b', 'sext.h', 'zext.h', 'clz', 'ctz', 'cpop', 'orc.b', 'rev8')
+    zbb = [f'{op} x12, x3, x4' for op in zbb_two] + [f'{op} x12, x3' for op in zbb_one]
+    zbb.append(f'rori x12, x3, {rng.randrange(32)}')
+    for word in zbb:
+        for distance in range(4):
+            motifs.append([word, *['addi x14, x14, 1'] * distance, 'add x13, x12, x4',
+                           'sw x12, 8(x8)'])
+        motifs.append([word, 'bne x12, x4, 1f', 'addi x13, x13, 1', '1:'])
+        motifs.append(['mul x13, x4, x5', word, 'div x14, x12, x13', word,
+                       'addi x12, x14, 1'])
+        motifs.append(['lw x3, 0(x8)', word, 'lw x4, 4(x8)', 'sub x13, x12, x4'])
     # CV02 Cartesian adjacency matrix: both orders of every integer type pair,
     # including pairs that must serialize (two controls/LSUs/MULs and CSR).
     # Copy-producing operands keep RAW addresses/JALR targets legal; exceptions

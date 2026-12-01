@@ -221,9 +221,11 @@ module tb;
                             t_pc, t_instr, t_rd));
                         pending_div.push_back(1);
                     end else begin
-                        pending_text.push_back($sformatf("%0d %08x %08x %0d %08x", cycles,
-                            t_pc, t_instr, t_rd,
-                            dut.trace_rd_data_w[64*j +: 32]));
+                        // A load or store also records its address and data.
+                        pending_text.push_back({$sformatf("%0d %08x %08x %0d %08x", cycles,
+                            t_pc, t_instr, t_rd, dut.trace_rd_data_w[64*j +: 32]),
+                            dut.trace_mem_valid_w[j] ?
+                            $sformatf(" %08x %08x", t_addr, t_data) : ""});
                         pending_div.push_back(0);
                     end
                     flush_pending();
