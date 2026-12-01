@@ -1,6 +1,6 @@
 # File: flow_probe_cpu2_core.tcl
 # Spec: cpu-v2-spec 3.10, 7; P-CORE2 whole-core timing probe preparation.
-# Description: Run the W1/W2 NONE or W2 F probe (edrv32_probe 1, 2 or 2_f) through P&R,
+# Description: Run the W1/W2 NONE or F probe (edrv32_probe 1, 2, 1_f or 2_f) through P&R,
 # without bitstream.
 # Clock domain: host Tcl; probe clk_i is constrained to 6.061 ns.
 #

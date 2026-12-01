@@ -1,9 +1,12 @@
 // File: edrv32_fpga_probe_cpu2_core1_top.v
 // Spec: cpu-v2-spec 2.2, 3, 7; P-CORE probe task.
-// Description: Fixed ISSUE_WIDTH=1, FPU_FORMAT=NONE integer core timing probe.
+// Description: ISSUE_WIDTH=1 core timing probe. FPU_FORMAT is NONE when this is the top;
+//              edrv32_fpga_probe_cpu2_core1_f_top sets F.
 //              Registered stimuli and captures expose core paths with four pins.
 // Clock domain: clk_sys.
-module edrv32_fpga_probe_cpu2_core1_top (
+module edrv32_fpga_probe_cpu2_core1_top #(
+    parameter [31:0] FPU_FORMAT = "NONE"
+) (
     // Clock and asynchronous board reset.
     input wire clk_i,
     input wire rst_n_i,
@@ -345,10 +348,9 @@ module edrv32_fpga_probe_cpu2_core1_top (
         debug_r <= debug_w;
     end
 
-    // Fixed spec configurations; no probe configuration parameters.
     edrv32_cpu2_top #(
         .ISSUE_WIDTH(1),
-        .FPU_FORMAT("NONE")
+        .FPU_FORMAT(FPU_FORMAT)
     ) u_core (
         // Clock and reset.
         .clk_i(clk_i),
