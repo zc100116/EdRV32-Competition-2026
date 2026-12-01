@@ -1,9 +1,10 @@
-// File: edrv32_ram_cpu3_free.v
-// Spec: cpu-v3-spec 2.2, 5.3.4.
-// Description: Fixed 32x6 1R1W memory; asynchronous read. One bank of a free list.
+// File: edrv32_ram_cpu3_word6.v
+// Spec: cpu-v3-spec 2.2, 5.3.4, 5.4.
+// Description: Fixed 32x6 1R1W memory; asynchronous read. Part of a free list bank, a
+// ROB bank or an issue queue payload.
 // Clock domain: clk_sys.
 `include "edrv32_build_mode.vh"
-module edrv32_ram_cpu3_free (
+module edrv32_ram_cpu3_word6 (
     // Clock and write port.
     input wire clk_i,
     input wire wr_en_i,
@@ -14,7 +15,7 @@ module edrv32_ram_cpu3_free (
     output wire [5:0] rd_data_o
 );
 `ifdef EDRV32_FPGA_MEMORY_MODE
-    ip_lutram_cpu3_free u_ip (
+    ip_lutram_cpu3_word6 u_ip (
         .wr_clk(clk_i),
         .wr_en(wr_en_i),
         .wr_addr(wr_addr_i),

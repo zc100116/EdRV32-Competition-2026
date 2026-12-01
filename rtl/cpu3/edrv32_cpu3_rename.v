@@ -81,13 +81,17 @@ module edrv32_cpu3_rename (
     input wire [4:0] sq_commit_i,
     input wire [4:0] sq_head_i,
 
+    // After reset, marks load register init_reg_o as not busy (all 64 are covered).
+    output wire init_o,
+    output wire [5:0] init_reg_o,
+
     // Unissued ALU0 entries minus ALU1 entries, saturated; DP is not included.
     input wire signed [2:0] iq_diff_i,
 
     // DP registers; both slots leave together when dp_ready_i is set. unit: 0 ALU0,
     // 1 ALU1, 2 memory. class: {jalr, jal, branch, 32-bit}. rd, pd and old (previous
-    // register of rd) are used when wr is set, and source ps when its ps_v is set. Slot B takes a source, or old,
-    // from slot A's pd when its dep flag is set.
+    // register of rd) are used when wr is set, and source ps when its ps_v is set. dep: the
+    // source of slot B is the result of slot A.
     input wire dp_ready_i,
     output reg dp_a_valid_o,
     output reg [31:0] dp_a_instr_o,
@@ -113,11 +117,11 @@ module edrv32_cpu3_rename (
     output reg dp_b_wr_o,
     output reg [4:0] dp_b_rd_o,
     output reg [6:0] dp_b_pd_o,
-    output reg [6:0] dp_b_old_o,
-    output reg [6:0] dp_b_ps1_o,
-    output reg [6:0] dp_b_ps2_o,
+    output wire [6:0] dp_b_old_o,
+    output wire [6:0] dp_b_ps1_o,
+    output wire [6:0] dp_b_ps2_o,
     output reg [1:0] dp_b_ps_v_o,
-    output reg [2:0] dp_b_dep_o,
+    output reg [1:0] dp_b_dep_o,
     output reg [1:0] dp_b_unit_o,
     output reg dp_b_store_o,
     output reg dp_b_three_o,
@@ -211,7 +215,7 @@ module edrv32_cpu3_rename (
     reg [4:0] sq_tail_r;
     reg [4:0] ck_head_r;
     reg [4:0] ck_tail_r;
-    reg [15:0] ck_done_r;
+    wire [15:0] ck_done_w;
     reg solo_r;
     reg block_r;
     reg illegal_r;
@@ -396,6 +400,8 @@ module edrv32_cpu3_rename (
     wire [20:0] rest_free_w;
     genvar g;
     assign init_w = init_r != INIT_END;
+    assign init_o = init_w;
+    assign init_reg_o = init_r[5:0];
     assign ret0_w = init_w || free0_valid_i;
     assign ret0_reg_w = init_w ? init_r : free0_i;
     assign a_wr_w = a_valid_i && a_rd_v_w;
@@ -429,7 +435,7 @@ module edrv32_cpu3_rename (
                 (g == 2 ? ret0_reg_w[6] : ret0_reg_w[6:5] == g);
             assign ret1_hit_w = free1_valid_i && (g == 2 ? free1_i[6] : free1_i[6:5] == g);
             assign ret_first_w = ret0_hit_w ? ret0_reg_w[5:0] : free1_i[5:0];
-            edrv32_ram_cpu3_free u_even (
+            edrv32_ram_cpu3_word6 u_even (
                 .clk_i(clk_i),
                 .wr_en_i(tail_r[0] ? ret0_hit_w && ret1_hit_w : ret0_hit_w || ret1_hit_w),
                 .wr_addr_i(tail_r[5:1] + {4'b0, tail_r[0]}),
@@ -437,7 +443,7 @@ module edrv32_cpu3_rename (
                 .rd_addr_i(head_r[5:1] + {4'b0, head_r[0]}),
                 .rd_data_o(even_w)
             );
-            edrv32_ram_cpu3_free u_odd (
+            edrv32_ram_cpu3_word6 u_odd (
                 .clk_i(clk_i),
                 .wr_en_i(tail_r[0] ? ret0_hit_w || ret1_hit_w : ret0_hit_w && ret1_hit_w),
                 .wr_addr_i(tail_r[5:1]),
@@ -518,11 +524,13 @@ module edrv32_cpu3_rename (
             );
         end
         for (g = 0; g < 16; g = g + 1) begin : g_done
+            reg done_r;
+            assign ck_done_w[g] = done_r;
             always @(posedge clk_i) begin
                 if (ck_alloc_w && ck_tail_r[3:0] == g)
-                    ck_done_r[g] <= 1'b0;
+                    done_r <= 1'b0;
                 else if (ck_done_i && ck_done_id_i == g)
-                    ck_done_r[g] <= 1'b1;
+                    done_r <= 1'b1;
             end
         end
     endgenerate
@@ -532,7 +540,7 @@ module edrv32_cpu3_rename (
             ck_tail_r <= 5'd0;
         end else begin
             // A finished branch frees its entry once all older entries are free.
-            if (!walk_i && ck_head_r != ck_tail_r && ck_done_r[ck_head_r[3:0]])
+            if (!walk_i && ck_head_r != ck_tail_r && ck_done_w[ck_head_r[3:0]])
                 ck_head_r <= ck_head_r + 5'd1;
             if (walk_i)
                 ck_tail_r <= ck_head_r;
@@ -622,8 +630,15 @@ module edrv32_cpu3_rename (
     end
 
     // ------------------------------------------------------------------
-    // RN to DP registers.
+    // RN to DP registers. Slot B takes the new register of slot A in DP.
     // ------------------------------------------------------------------
+    reg [6:0] b_old_r;
+    reg [6:0] b_ps1_r;
+    reg [6:0] b_ps2_r;
+    reg b_old_dep_r;
+    assign dp_b_old_o = b_old_dep_r ? dp_a_pd_o : b_old_r;
+    assign dp_b_ps1_o = dp_b_dep_o[0] ? dp_a_pd_o : b_ps1_r;
+    assign dp_b_ps2_o = dp_b_dep_o[1] ? dp_a_pd_o : b_ps2_r;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             dp_a_valid_o <= 1'b0;
@@ -660,12 +675,13 @@ module edrv32_cpu3_rename (
             dp_b_wr_o <= b_wr_w;
             dp_b_rd_o <= b_rd_w;
             dp_b_pd_o <= b_pd_w;
-            dp_b_old_o <= b_old_w;
-            dp_b_ps1_o <= b_ps1_w;
-            dp_b_ps2_o <= b_ps2_w;
+            b_old_r <= b_old_w;
+            b_ps1_r <= b_ps1_w;
+            b_ps2_r <= b_ps2_w;
+            b_old_dep_r <= a_wr_w && a_rd_w == b_rd_w;
             dp_b_ps_v_o <= {b_rs2_v_w, b_rs1_v_w};
-            dp_b_dep_o <= {a_wr_w && a_rd_w == b_rd_w, a_wr_w && a_rd_w == b_rs2_w,
-                a_wr_w && a_rd_w == b_rs1_w};
+            dp_b_dep_o <= {a_wr_w && a_rd_w == b_rs2_w && b_rs2_v_w,
+                a_wr_w && a_rd_w == b_rs1_w && b_rs1_v_w};
             dp_b_unit_o <= b_unit_w;
             dp_b_store_o <= b_store_w;
             dp_b_three_o <= b_three_w;

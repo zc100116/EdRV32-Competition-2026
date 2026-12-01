@@ -153,7 +153,7 @@ module edrv32_cpu3_rob (
             assign rd_addr_w = walk_r ? (last0_w[0] == g ? last0_w[5:1] : last1_w) :
                 head_r[0] == g ? head_r[5:1] : head1_w[5:1];
             for (u = 0; u < 4; u = u + 1) begin : g_ram
-                edrv32_ram_cpu3_free u_entry (
+                edrv32_ram_cpu3_word6 u_entry (
                     .clk_i(clk_i),
                     .wr_en_i(bank_we_w[g]),
                     .wr_addr_i(wr_addr_w),
