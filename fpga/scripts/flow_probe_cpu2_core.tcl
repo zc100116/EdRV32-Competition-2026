@@ -1,6 +1,7 @@
 # File: flow_probe_cpu2_core.tcl
 # Spec: cpu-v2-spec 3.10, 7; P-CORE2 whole-core timing probe preparation.
-# Description: Run the fixed W1/W2 NONE probe through P&R, without bitstream.
+# Description: Run the W1/W2 NONE or W2 F probe (edrv32_probe 1, 2 or 2_f) through P&R,
+# without bitstream.
 # Clock domain: host Tcl; probe clk_i is constrained to 6.061 ns.
 #
 # Set these Tcl variables in a Windows-local driver, then source this script:
@@ -40,7 +41,7 @@ edrv32_stage project {
     # PDS User Guide 9.7, set_arch; values identify the task's target device.
     set_arch -family Logos2 -device PG2L200H -speedgrade -6 -package FBB676
 
-    # Rewritten W1 (probe 1) and W2 (probe 2) use the same IP types
+    # Every probe uses the same IP types; the FPU multiplier uses APM primitives
     # (design 2026-11-30-cpu2-rewrite-microarch).
     set edrv32_ips {
         ip_lutram_cpu2_rf ip_lutram_cpu2_btb
