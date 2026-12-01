@@ -262,10 +262,9 @@ module tb;
                         perf_conflict = 0;
                     end
                     if (perf_enabled && perf_started && t_pc == perf_end) begin
-                        $display({"PERF width=%0d cycles=%0d instructions=%0d ",
-                            "fp_wait=%0d fp_conflict=%0d"}, ISSUE_WIDTH,
-                            cycles - perf_start, retired - perf_retired, perf_wait,
-                            perf_conflict);
+                        $write("PERF width=%0d cycles=%0d instructions=%0d ", ISSUE_WIDTH,
+                            cycles - perf_start, retired - perf_retired);
+                        $display("fp_wait=%0d fp_conflict=%0d", perf_wait, perf_conflict);
                         perf_enabled = 0;
                     end
                     if (t_store &&
