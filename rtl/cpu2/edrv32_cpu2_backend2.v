@@ -629,97 +629,124 @@ module edrv32_cpu2_backend2 #(
     endfunction
     /* verilator lint_on UNUSEDSIGNAL */
 
-    function [3:0] src_state;
-        // Returns {stall, from M1 next cycle, from M0 next cycle, pending load in M};
-        // zero when the value is available in D.
+    // Completed or in-flight writers of a source: {wb1, wb0, mw1, mw0, em1, em0}. The two
+    // pipes of a stage never write the same register (edrv32_cpu2_ib2), and rd is not x0.
+    function [5:0] src_match;
+        input [4:0] rs_i;
+        src_match = {wb1_valid_r && wb1_wen_r && wb1_rd_r == rs_i,
+            wb0_valid_r && wb0_wen_r && wb0_rd_r == rs_i,
+            mw1_valid_r && mw1_wen_r && mw1_rd_r == rs_i,
+            mw0_valid_r && mw0_wen_r && mw0_rd_r == rs_i,
+            em1_valid_r && em1_wen_r && em1_rd_r == rs_i,
+            em0_valid_r && em0_wen_r && em0_rd_r == rs_i};
+    endfunction
+
+    function src_stall;
+        // The newest writer cannot supply the value in time.
         input [4:0] rs_i;
         input use_i;
+        input [3:0] match_i;
         begin
-            src_state = 4'b0000;
+            src_stall = 1'b0;
             if (!use_i || rs_i == 5'd0)
-                src_state = 4'b0000;
+                src_stall = 1'b0;
             else if ((div_owned_w && div_rd_w == rs_i) ||
                 (de0_valid_r && de0_div_r && de0_rd_r == rs_i))
-                src_state = 4'b1000;
+                src_stall = 1'b1;
             else if (de0_valid_r && de0_wen_r && de0_rd_r == rs_i)
-                src_state = de0_fwd_ok_w ? 4'b0010 : 4'b1000;
+                src_stall = !de0_fwd_ok_w;
             else if (de1_valid_r && de1_wen_r && de1_rd_r == rs_i)
-                src_state = de1_mul_r ? 4'b1000 : 4'b0100;
-            else if (em0_valid_r && em0_wen_r && em0_rd_r == rs_i)
-                src_state = em0_res_ok_w ? 4'b0000 : em0_load_r ? 4'b0001 : 4'b1000;
-            else if (em1_valid_r && em1_wen_r && em1_rd_r == rs_i)
-                src_state = em1_mul_r ? 4'b1000 : 4'b0000;
-            else if (mw0_valid_r && mw0_wen_r && mw0_rd_r == rs_i)
-                src_state = mw0_res_ok_w ? 4'b0000 : 4'b1000;
-            else if (mw1_valid_r && mw1_wen_r && mw1_rd_r == rs_i)
-                src_state = mw1_mulh_r ? 4'b1000 : 4'b0000;
+                src_stall = de1_mul_r;
+            else if (match_i[0])
+                src_stall = !em0_res_ok_w && !em0_load_r;
+            else if (match_i[1])
+                src_stall = em1_mul_r;
+            else if (match_i[2])
+                src_stall = !mw0_res_ok_w;
+            else if (match_i[3])
+                src_stall = mw1_mulh_r;
+        end
+    endfunction
+
+    function [2:0] src_fwd;
+        // {from M1 next cycle, from M0 next cycle, pending load in M}; zero when the value
+        // is available in D. Not used when src_stall holds the instruction (card 127).
+        input [4:0] rs_i;
+        input use_i;
+        input em0_match_i;
+        begin
+            src_fwd = 3'b000;
+            if (!use_i)
+                src_fwd = 3'b000;
+            else if (de0_valid_r && de0_wen_r && de0_rd_r == rs_i)
+                src_fwd = 3'b010;
+            else if (de1_valid_r && de1_wen_r && de1_rd_r == rs_i)
+                src_fwd = 3'b100;
+            else
+                src_fwd = {2'b00, em0_match_i && !em0_res_ok_w};
+        end
+    endfunction
+
+    function [6:0] src_pick;
+        // {mulh, mull, completed-value select}. mulh/mull: the newest value is the MULH
+        // finishing in WB or the low word of the MUL in W (spec 5.4).
+        input [5:0] match_i;
+        input bank_i;
+        reg in_m;
+        reg in_w;
+        reg in_wb;
+        begin
+            in_m = match_i[0] || match_i[1];
+            in_w = match_i[2] || match_i[3];
+            in_wb = match_i[4] || match_i[5];
+            src_pick = {!in_m && !in_w &&
+                ((match_i[4] && wb0_mulh_r) || (match_i[5] && wb1_mulh_r)),
+                !in_m && ((match_i[2] && mw0_mull_r) || (match_i[3] && mw1_mull_r)),
+                !in_m && !in_w, !in_m, in_m ? match_i[1] : match_i[3],
+                !in_wb, in_wb ? match_i[5] : bank_i};
         end
     endfunction
 
     function [31:0] bypass;
-        // Newest completed value, except a MUL in W or a MULH in WB (see mull_hit, mulh_hit).
-        input [4:0] rs_i;
-        input bank_i;
+        // Newest completed value, except a MUL in W or a MULH in WB (see src_pick): one
+        // 8:1 mux whose RF bank bit joins only the last select. x0 is zeroed by the user.
+        input [4:0] sel_i;
         input [31:0] bank0_i;
         input [31:0] bank1_i;
         begin
-            if (rs_i == 5'd0)
-                bypass = 32'b0;
-            else if (em0_valid_r && em0_wen_r && em0_rd_r == rs_i)
-                bypass = em0_res_r;
-            else if (em1_valid_r && em1_wen_r && em1_rd_r == rs_i)
-                bypass = em1_res_r;
-            else if (mw0_valid_r && mw0_wen_r && mw0_rd_r == rs_i)
-                bypass = mw0_res_r;
-            else if (mw1_valid_r && mw1_wen_r && mw1_rd_r == rs_i)
-                bypass = mw1_res_r;
-            else if (wb0_valid_r && wb0_wen_r && wb0_rd_r == rs_i)
-                bypass = wb0_res_r;
-            else if (wb1_valid_r && wb1_wen_r && wb1_rd_r == rs_i)
-                bypass = wb1_res_r;
+            if (sel_i[4])
+                bypass = sel_i[1] ? (sel_i[0] ? bank1_i : bank0_i) :
+                    (sel_i[0] ? wb1_res_r : wb0_res_r);
             else
-                bypass = bank_i ? bank1_i : bank0_i;
+                bypass = sel_i[3] ? (sel_i[2] ? mw1_res_r : mw0_res_r) :
+                    (sel_i[2] ? em1_res_r : em0_res_r);
         end
     endfunction
 
-    function mull_hit;
-        // The newest value is the low word of the MUL in W (spec 5.4).
-        input [4:0] rs_i;
-        mull_hit = !(em0_valid_r && em0_wen_r && em0_rd_r == rs_i) &&
-            !(em1_valid_r && em1_wen_r && em1_rd_r == rs_i) &&
-            ((mw0_valid_r && mw0_wen_r && mw0_mull_r && mw0_rd_r == rs_i) ||
-            (mw1_valid_r && mw1_wen_r && mw1_mull_r && mw1_rd_r == rs_i));
-    endfunction
-
-    function mulh_hit;
-        // The newest value is the MULH finishing in WB.
-        input [4:0] rs_i;
-        mulh_hit = !(em0_valid_r && em0_wen_r && em0_rd_r == rs_i) &&
-            !(em1_valid_r && em1_wen_r && em1_rd_r == rs_i) &&
-            !(mw0_valid_r && mw0_wen_r && mw0_rd_r == rs_i) &&
-            !(mw1_valid_r && mw1_wen_r && mw1_rd_r == rs_i) &&
-            ((wb0_valid_r && wb0_wen_r && wb0_mulh_r && wb0_rd_r == rs_i) ||
-            (wb1_valid_r && wb1_wen_r && wb1_mulh_r && wb1_rd_r == rs_i));
-    endfunction
-
-    wire [3:0] d_old_src1_w;
-    wire [3:0] d_old_src2_w;
-    wire [3:0] d_young_src1_w;
-    wire [3:0] d_young_src2_w;
+    wire [5:0] d_old_match1_w;
+    wire [5:0] d_old_match2_w;
+    wire [5:0] d_young_match1_w;
+    wire [5:0] d_young_match2_w;
+    wire [2:0] d_old_src1_w;
+    wire [2:0] d_old_src2_w;
+    wire [2:0] d_young_src1_w;
+    wire [2:0] d_young_src2_w;
+    wire [6:0] d_old_pick1_w;
+    wire [6:0] d_old_pick2_w;
+    wire [6:0] d_young_pick1_w;
+    wire [6:0] d_young_pick2_w;
     wire [2:0] d0_src1_w;
     wire [2:0] d0_src2_w;
     wire [2:0] d1_src1_w;
     wire [2:0] d1_src2_w;
-    wire [1:0] d_old_bank_w;
-    wire [1:0] d_young_bank_w;
-    wire [1:0] d0_bank_w;
-    wire [1:0] d1_bank_w;
+    wire [6:0] d0_pick1_w;
+    wire [6:0] d0_pick2_w;
+    wire [6:0] d1_pick1_w;
+    wire [6:0] d1_pick2_w;
     wire [31:0] d0_base1_w;
     wire [31:0] d0_base2_w;
     wire [31:0] d1_base1_w;
     wire [31:0] d1_base2_w;
-    wire d0_mull1_w;
-    wire d0_mulh1_w;
     wire [31:0] d0_op1_w;
     wire [31:0] d0_op2_w;
     wire [31:0] d1_op1_w;
@@ -738,41 +765,52 @@ module edrv32_cpu2_backend2 #(
     wire w_advance_w;
     wire w0_fire_w;
     wire w1_fire_w;
-    // Hazards are found by age, straight from the IB heads; only the few select bits
-    // are steered to the pipes afterwards (PDS card 124).
-    assign d_old_src1_w = src_state(ib_old_instr_i[19:15], use_rs1(ib_old_instr_i));
-    assign d_old_src2_w = src_state(ib_old_instr_i[24:20], use_rs2(ib_old_instr_i));
-    assign d_young_src1_w = src_state(ib_young_instr_i[19:15], use_rs1(ib_young_instr_i));
-    assign d_young_src2_w = src_state(ib_young_instr_i[24:20], use_rs2(ib_young_instr_i));
-    assign d0_src1_w = ib_swap_i ? d_young_src1_w[2:0] : d_old_src1_w[2:0];
-    assign d0_src2_w = ib_swap_i ? d_young_src2_w[2:0] : d_old_src2_w[2:0];
-    assign d1_src1_w = ib_swap_i ? d_old_src1_w[2:0] : d_young_src1_w[2:0];
-    assign d1_src2_w = ib_swap_i ? d_old_src2_w[2:0] : d_young_src2_w[2:0];
-    // The bank lookup also starts from the IB heads, beside the steering (card 126).
-    assign d_old_bank_w = {rf_bank_r[ib_old_instr_i[24:20]], rf_bank_r[ib_old_instr_i[19:15]]};
-    assign d_young_bank_w = {rf_bank_r[ib_young_instr_i[24:20]],
-        rf_bank_r[ib_young_instr_i[19:15]]};
-    assign d0_bank_w = ib_swap_i ? d_young_bank_w : d_old_bank_w;
-    assign d1_bank_w = ib_swap_i ? d_old_bank_w : d_young_bank_w;
-    assign d0_base1_w = bypass(d0_rs1_w, d0_bank_w[0], rf0_a_w, rf1_a_w);
-    assign d0_base2_w = bypass(d0_rs2_w, d0_bank_w[1], rf0_b_w, rf1_b_w);
-    assign d1_base1_w = bypass(d1_rs1_w, d1_bank_w[0], rf0_c_w, rf1_c_w);
-    assign d1_base2_w = bypass(d1_rs2_w, d1_bank_w[1], rf0_d_w, rf1_d_w);
-    assign d0_mull1_w = mull_hit(d0_rs1_w);
-    assign d0_mulh1_w = mulh_hit(d0_rs1_w);
-    assign d0_op1_w = d0_lui_w ? 32'b0 : d0_auipc_w ? ib_p0_pc_i :
-        d0_mull1_w ? mul_low_w : d0_mulh1_w ? mul_result_w : d0_base1_w;
-    assign d0_op2_w = mull_hit(d0_rs2_w) ? mul_low_w :
-        mulh_hit(d0_rs2_w) ? mul_result_w : d0_base2_w;
-    assign d1_op1_w = d1_lui_w ? 32'b0 : d1_auipc_w ? ib_p1_pc_i :
-        mull_hit(d1_rs1_w) ? mul_low_w : mulh_hit(d1_rs1_w) ? mul_result_w : d1_base1_w;
-    assign d1_op2_w = mull_hit(d1_rs2_w) ? mul_low_w :
-        mulh_hit(d1_rs2_w) ? mul_result_w : d1_base2_w;
+    // Hazards and operand selects are found by age, straight from the IB heads; only the
+    // few select bits are steered to the pipes afterwards (PDS cards 124, 126 and 127).
+    assign d_old_match1_w = src_match(ib_old_instr_i[19:15]);
+    assign d_old_match2_w = src_match(ib_old_instr_i[24:20]);
+    assign d_young_match1_w = src_match(ib_young_instr_i[19:15]);
+    assign d_young_match2_w = src_match(ib_young_instr_i[24:20]);
+    assign d_old_src1_w = src_fwd(ib_old_instr_i[19:15], use_rs1(ib_old_instr_i),
+        d_old_match1_w[0]);
+    assign d_old_src2_w = src_fwd(ib_old_instr_i[24:20], use_rs2(ib_old_instr_i),
+        d_old_match2_w[0]);
+    assign d_young_src1_w = src_fwd(ib_young_instr_i[19:15], use_rs1(ib_young_instr_i),
+        d_young_match1_w[0]);
+    assign d_young_src2_w = src_fwd(ib_young_instr_i[24:20], use_rs2(ib_young_instr_i),
+        d_young_match2_w[0]);
+    assign d_old_pick1_w = src_pick(d_old_match1_w, rf_bank_r[ib_old_instr_i[19:15]]);
+    assign d_old_pick2_w = src_pick(d_old_match2_w, rf_bank_r[ib_old_instr_i[24:20]]);
+    assign d_young_pick1_w = src_pick(d_young_match1_w, rf_bank_r[ib_young_instr_i[19:15]]);
+    assign d_young_pick2_w = src_pick(d_young_match2_w, rf_bank_r[ib_young_instr_i[24:20]]);
+    assign d0_src1_w = ib_swap_i ? d_young_src1_w : d_old_src1_w;
+    assign d0_src2_w = ib_swap_i ? d_young_src2_w : d_old_src2_w;
+    assign d1_src1_w = ib_swap_i ? d_old_src1_w : d_young_src1_w;
+    assign d1_src2_w = ib_swap_i ? d_old_src2_w : d_young_src2_w;
+    assign d0_pick1_w = ib_swap_i ? d_young_pick1_w : d_old_pick1_w;
+    assign d0_pick2_w = ib_swap_i ? d_young_pick2_w : d_old_pick2_w;
+    assign d1_pick1_w = ib_swap_i ? d_old_pick1_w : d_young_pick1_w;
+    assign d1_pick2_w = ib_swap_i ? d_old_pick2_w : d_young_pick2_w;
+    assign d0_base1_w = bypass(d0_pick1_w[4:0], rf0_a_w, rf1_a_w);
+    assign d0_base2_w = bypass(d0_pick2_w[4:0], rf0_b_w, rf1_b_w);
+    assign d1_base1_w = bypass(d1_pick1_w[4:0], rf0_c_w, rf1_c_w);
+    assign d1_base2_w = bypass(d1_pick2_w[4:0], rf0_d_w, rf1_d_w);
+    assign d0_op1_w = d0_auipc_w ? ib_p0_pc_i : d0_lui_w || d0_rs1_w == 5'd0 ? 32'b0 :
+        d0_pick1_w[5] ? mul_low_w : d0_pick1_w[6] ? mul_result_w : d0_base1_w;
+    assign d0_op2_w = d0_rs2_w == 5'd0 ? 32'b0 : d0_pick2_w[5] ? mul_low_w :
+        d0_pick2_w[6] ? mul_result_w : d0_base2_w;
+    assign d1_op1_w = d1_auipc_w ? ib_p1_pc_i : d1_lui_w || d1_rs1_w == 5'd0 ? 32'b0 :
+        d1_pick1_w[5] ? mul_low_w : d1_pick1_w[6] ? mul_result_w : d1_base1_w;
+    assign d1_op2_w = d1_rs2_w == 5'd0 ? 32'b0 : d1_pick2_w[5] ? mul_low_w :
+        d1_pick2_w[6] ? mul_result_w : d1_base2_w;
 
     // Source stalls, WAW against a pending DIV result, and the single divider.
-    assign d_old_hazard_w = d_old_src1_w[3] || d_old_src2_w[3] || div_hazard(ib_old_instr_i);
-    assign d_young_hazard_w = d_young_src1_w[3] || d_young_src2_w[3] ||
-        div_hazard(ib_young_instr_i);
+    assign d_old_hazard_w = div_hazard(ib_old_instr_i) ||
+        src_stall(ib_old_instr_i[19:15], use_rs1(ib_old_instr_i), d_old_match1_w[3:0]) ||
+        src_stall(ib_old_instr_i[24:20], use_rs2(ib_old_instr_i), d_old_match2_w[3:0]);
+    assign d_young_hazard_w = div_hazard(ib_young_instr_i) ||
+        src_stall(ib_young_instr_i[19:15], use_rs1(ib_young_instr_i), d_young_match1_w[3:0]) ||
+        src_stall(ib_young_instr_i[24:20], use_rs2(ib_young_instr_i), d_young_match2_w[3:0]);
     assign e_accept_w = !de_v_w || e_fire_w;
     // A finished DIV stops issue until pipe 0 leaves its RF write port free.
     assign d_fire_w = ib_valid_i[0] && !flush_any_w && !div_done_w && !d_old_hazard_w &&
@@ -784,9 +822,10 @@ module edrv32_cpu2_backend2 #(
 
     // spec 5.2: early address only from RF/completed values; stores never go early. The
     // MUL final add never feeds the D$ address (PDS card 123 round 1). A stalled source
-    // already blocks d0_fire_w.
-    assign d_early_ok_w = d0_load_w && d0_src1_w == 3'b000 && !d0_mull1_w &&
-        !d0_mulh1_w && !ib_err_i;
+    // already blocks d0_fire_w. The address adder has no zero for x0, so a load based on
+    // x0 goes normally.
+    assign d_early_ok_w = d0_load_w && d0_rs1_w != 5'd0 && d0_src1_w == 3'b000 &&
+        d0_pick1_w[6:5] == 2'b00 && !ib_err_i;
     assign d_go_w = d0_fire_w && d_early_ok_w && dc_d_port_ok_i;
     assign dc_d_addr_o = d0_base1_w + {{20{d0_instr_w[31]}}, d0_instr_w[31:20]};
     assign dc_d_funct3_o = d0_f3_w;
