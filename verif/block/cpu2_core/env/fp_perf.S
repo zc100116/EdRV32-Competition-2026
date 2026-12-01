@@ -1,6 +1,7 @@
 // File: fp_perf.S
 // Spec: fpu-testplan FV17.
-// Description: Start code for the FP workloads. After main it waits for every FP write,
+// Description: Start code for the FP workloads. It clears bss; testbench memory does not
+// start at zero. After main it waits for every FP write,
 // prints a checksum of the data and bss sections, and stores 1 to tohost.
 .section .text.start,"ax",@progbits
 .globl _start
@@ -15,7 +16,13 @@ _start:
 #ifdef __riscv_flen
     csrw fcsr, x0
 #endif
-    call main
+    la t0, __bss_start
+    la t1, __bss_end
+0:  bgeu t0, t1, 1f
+    sw x0, 0(t0)
+    addi t0, t0, 4
+    j 0b
+1:  call main
 #ifdef __riscv_flen
     frcsr t0
 #endif
