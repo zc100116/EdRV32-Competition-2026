@@ -1,7 +1,7 @@
 // File: edrv32_fpga_probe_cpu2_core2_top.v
 // Spec: cpu-v2-spec 2.2, 3, 7; P-CORE probe task.
 // Description: ISSUE_WIDTH=2 core timing probe. FPU_FORMAT is NONE when this is the top;
-//              edrv32_fpga_probe_cpu2_core2_f_top sets F.
+//              edrv32_fpga_probe_cpu2_core2_f_top and _fd_top set F and FD.
 //              Registered stimuli and captures expose core paths with four pins.
 // Clock domain: clk_sys.
 module edrv32_fpga_probe_cpu2_core2_top #(
