@@ -139,7 +139,8 @@ module tb;
     // 0x40009004 select the line whose bus write or read fails. A store to 0x4000a000
     // clears the interrupt lines, then raises {meip, mtip, msip} = data[2:0] after
     // data[31:8] cycles. A store to 0x4000b000 writes data[2:0] to the cache command
-    // register after data[31:8] cycles, like another bus master would.
+    // register after data[31:8] cycles, like another bus master would. A store to
+    // 0x4000c000 sets the extra cycles before every write response.
     bit [31:0] apb_mirror [3];
     bit [31:0] mirror_now [3];
     bit [31:0] dev_data;
@@ -181,6 +182,7 @@ module tb;
             end
             if (u_dc.write_addr == 32'h40009000) error_write_addr = dev_data;
             if (u_dc.write_addr == 32'h40009004) error_read_addr = dev_data;
+            if (u_dc.write_addr == 32'h4000c000) write_wait = dev_data;
             if (u_dc.write_addr == 32'h4000a000) begin
                 irq_lines <= '0;
                 irq_next <= dev_data[2:0];

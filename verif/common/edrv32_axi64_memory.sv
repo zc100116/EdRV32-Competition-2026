@@ -110,7 +110,7 @@ module edrv32_axi64_memory (
                 if (write_count == write_len) begin
                     writing <= 0;
                     bus.wready <= 0;
-                    write_delay <= $urandom_range(0, delay_max) + 1;
+                    write_delay <= $urandom_range(0, delay_max) + 1 + write_wait;
                 end else begin
                     write_count <= write_count + 1;
                     write_addr <= write_addr + (32'b1 << write_size);

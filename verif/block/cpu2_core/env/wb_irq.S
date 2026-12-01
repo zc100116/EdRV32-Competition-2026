@@ -3,16 +3,20 @@
 // Description: One interrupt per pass, arriving at every cycle of a sequence of misses
 // that replace dirty lines of one D$ set. The handler writes a device register, which
 // shares the AXI write channel with the background writeback, and updates a fifth line of
-// the same set, in either order. Every value is checked on reading and, at the end, in
-// memory through the uncached alias. The testbench counts the interrupts that are
-// pending or taken while a writeback is on the bus.
-#define DELAYS 400
+// the same set, in either order. With fast write responses the writeback ends before the
+// refill, so the interrupt only waits for it. The last two passes slow the responses
+// down, so that the handler runs while the writeback is still on the bus. Every value is
+// checked on reading and, at the end, in memory through the uncached alias. The
+// testbench counts the interrupts that are pending or taken during a writeback.
+#define DELAYS 600
+#define PASSES 4
+#define WRITE_WAIT 0x4000c000
 
 .section .text.init
 .globl _start
 // s0-s3 lines, s4 device, s5/s6 mepc range, s7 handler line, s8 expected mcause,
 // s9 handler scratch, s10 delay, s11 trap count, a0-a3 values, a4 count, a6 base value,
-// a7 passes over the handlers.
+// a7 pass: bit 0 selects the handler, bit 1 slow write responses.
 _start:
     li s4, 0x4000a000
     sw x0, 0(s4)
@@ -28,9 +32,17 @@ _start:
     li s8, 0x80000003
     li a6, 0x1000
     li a7, 0
-    la t0, device_first
-    csrw mtvec, t0
 mode_loop:
+    la t0, device_first
+    andi t1, a7, 1
+    beqz t1, 1f
+    la t0, memory_first
+1:  csrw mtvec, t0
+    andi t1, a7, 2
+    li t2, 20
+    mul t1, t1, t2
+    li t2, WRITE_WAIT
+    sw t1, 0(t2)
     li s10, 1
 delay_loop:
     addi a6, a6, 16
@@ -88,15 +100,13 @@ body_end:
     addi s10, s10, 1
     li t0, DELAYS + 1
     bne s10, t0, delay_loop
-    la t0, memory_first
-    csrw mtvec, t0
     addi a7, a7, 1
-    li t0, 2
+    li t0, PASSES
     bne a7, t0, mode_loop
 
     // The handler line counts every interrupt. FENCE.I writes all dirty lines back.
     lw t1, 0(s7)
-    li t0, 2 * DELAYS
+    li t0, PASSES * DELAYS
     bne t1, t0, fail
     fence.i
     li t2, 0x40000000

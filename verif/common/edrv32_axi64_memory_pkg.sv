@@ -9,6 +9,8 @@ package edrv32_axi64_memory_pkg;
     bit [31:0] error_read_addr;
     bit [31:0] error_write_addr;
     int unsigned delay_max = 3;
+    // Extra cycles before every write response.
+    int unsigned write_wait;
     bit random_stalls = 1;
 
     function automatic bit [31:0] physical(bit [31:0] addr);
