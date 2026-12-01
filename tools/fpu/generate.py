@@ -4,6 +4,7 @@
 # Description: Stream TestFloat and RISC-V directed raw-bit unit vectors.
 # Clock: host only.
 import argparse
+from collections import Counter
 from functools import lru_cache
 import itertools
 from pathlib import Path
@@ -136,11 +137,12 @@ def decode_tf(line, op, width, flen):
     return data + (expected, flags)
 
 
-def full_rows(op, width, flen, rm):
+def level_rows(op, width, flen, rm, level):
+    """Yield one complete TestFloat stream, seed 0."""
     function = testfloat_function(op, width)
     if function is None:
         return
-    args = command(function, rm, 0, 2)
+    args = command(function, rm, 0, level)
     COMMANDS.append(' '.join(args))
     with subprocess.Popen(args, stdout=subprocess.PIPE, text=True) as proc:
         for line in proc.stdout:
@@ -149,57 +151,59 @@ def full_rows(op, width, flen, rm):
             raise RuntimeError(f'testfloat_gen failed: {args}')
 
 
-def generate(tier, config, output):
+def classes(flen):
+    for op, width in operations(flen):
+        for rm in (range(5) if op in ROUNDED else [0]):
+            yield op, width, rm
+
+
+def vectors(reference, tier, op, width, flen, rm, counts):
+    """Yield the vector lines of one class and count them by source."""
+    def line(a, b, c, integer, expected=None, flags=None):
+        result, actual_flags, dest = reference.evaluate(op, width, flen, a, b, c, integer, rm)
+        if expected is not None:
+            result_width = 32 if op == 'to_s' else 64 if op == 'to_d' else width
+            if op not in ['eq', 'lt', 'le', 'to_w', 'to_wu']:
+                expected = box(expected, result_width, flen)
+            else:
+                expected &= 0xffffffff
+            assert (result, actual_flags) == (expected, flags), (op, width, rm, a, b, c, integer)
+        return (f'{instruction(op, width, rm):08x} {rm:x} {a:016x} {b:016x} {c:016x} '
+                f'{integer:08x} {result:016x} {actual_flags:02x} {dest:x}\n')
+
+    for row in directed(op, width, flen):
+        counts['directed'] += 1
+        yield line(*row)
+    # FT01: a fused level-2 stream has 14512627712 cases, so fused classes use level 1.
+    fused = op in ['madd', 'msub', 'nmadd', 'nmsub']
+    level = 1 if tier == 'smoke' or fused else 2
+    if tier == 'full':
+        for row in level_rows(op, width, flen, rm, level):
+            counts[f'level{level}'] += 1
+            yield line(*row)
+    for seed in (range(10) if tier == 'full' else [0]):
+        for row in tf_rows(op, width, flen, rm, seed, 10000 if tier == 'full' else 32, level):
+            counts['random'] += 1
+            yield line(*row)
+
+
+def generate(config, output):
+    """Write the smoke vectors, one file per class. The full tier is only streamed."""
     COMMANDS.clear()
     flen = 32 if config == 'F' else 64
     output.mkdir(parents=True, exist_ok=True)
     reference = Reference()
     start = time.monotonic()
     summary = []
-    for op, width in operations(flen):
-        for rm in (range(5) if op in ROUNDED else [0]):
-            path = output / f'{op}_{width}_rm{rm}.vec'
-            directed_count = 0
-            random_count = 0
-            full_count = 0
-            with path.open('w') as stream:
-                def emit(a, b, c, integer):
-                    result, flags, dest = reference.evaluate(op, width, flen, a, b, c, integer, rm)
-                    stream.write(f'{instruction(op, width, rm):08x} {rm:x} '
-                                 f'{a:016x} {b:016x} {c:016x} {integer:08x} '
-                                 f'{result:016x} {flags:02x} {dest:x}\n')
-                    return result, flags
-                for data in directed(op, width, flen):
-                    emit(*data)
-                    directed_count += 1
-                def emit_tf(row):
-                    actual = emit(*row[:4])
-                    if len(row) == 6:
-                        expected, flags = row[4:]
-                        result_width = 32 if op == 'to_s' else 64 if op == 'to_d' else width
-                        if op not in ['eq', 'lt', 'le', 'to_w', 'to_wu']:
-                            expected = box(expected, result_width, flen)
-                        else:
-                            expected &= 0xffffffff
-                        assert actual == (expected, flags), (op, width, rm, row, actual)
-                if tier == 'full':
-                    for row in full_rows(op, width, flen, rm):
-                        emit_tf(row)
-                        full_count += 1
-                for seed in (range(10) if tier == 'full' else [0]):
-                    for row in tf_rows(op, width, flen, rm, seed,
-                                       10000 if tier == 'full' else 32,
-                                       2 if tier == 'full' else 1):
-                        emit_tf(row)
-                        random_count += 1
-            summary.append(f'{path.name}: directed={directed_count} '
-                           f'random={random_count} level2={full_count}')
+    for op, width, rm in classes(flen):
+        path = output / f'{op}_{width}_rm{rm}.vec'
+        counts = Counter()
+        with path.open('w') as stream:
+            stream.writelines(vectors(reference, 'smoke', op, width, flen, rm, counts))
+        summary.append(f'{path.name}: directed={counts["directed"]} random={counts["random"]}')
     elapsed = time.monotonic() - start
-    options = (f'{tier} {config}: tininessafter, exact, '
-               f'level={2 if tier == "full" else 1}, '
-               f'seeds={"0..9" if tier == "full" else "0"}, '
-               f'reservoir={10000 if tier == "full" else 32}, sampling_seed=generator_seed, '
-               'rm=RNE/RTZ/RDN/RUP/RMM where applicable; full includes untruncated level2 seed0')
+    options = (f'smoke {config}: tininessafter, exact, level=1, seeds=0, reservoir=32, '
+               'sampling_seed=generator_seed, rm=RNE/RTZ/RDN/RUP/RMM where applicable')
     report = options + '\n' + '\n'.join(summary) + f'\nseconds={elapsed:.3f}\n'
     (output / 'commands.txt').write_text('\n'.join(COMMANDS) + '\n')
     (output / 'counts.txt').write_text(report)
@@ -208,8 +212,7 @@ def generate(tier, config, output):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--tier', choices=['smoke', 'full'], default='smoke')
     parser.add_argument('--format', choices=['F', 'FD'], default='FD')
     parser.add_argument('--output', type=Path, default=ROOT / 'build/fpu/vectors')
     args = parser.parse_args()
-    generate(args.tier, args.format, args.output)
+    generate(args.format, args.output)

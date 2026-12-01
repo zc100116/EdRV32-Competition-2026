@@ -16,8 +16,8 @@ from streams import check_streams
 build()
 check()
 check_streams()
-generate('smoke', 'F', OUT / 'smoke-f')
-generate('smoke', 'FD', OUT / 'smoke-fd')
+generate('F', OUT / 'smoke-f')
+generate('FD', OUT / 'smoke-fd')
 vector_path = OUT / 'reader-check.vec'
 vector_path.write_text(f'{instruction("madd", 32, 0):08x} 0 '
                        '000000003f800001 000000003f7ffffe 00000000bf800000 '

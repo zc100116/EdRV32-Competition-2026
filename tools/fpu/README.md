@@ -12,10 +12,9 @@ Run from the repository root (Python standard library, GCC, make, Verilator 5):
 ```sh
 python3 tools/fpu/build.py
 python3 verif/unit/fpu_ref_check/check.py
-python3 tools/fpu/generate.py --tier smoke --format F --output build/fpu/smoke-f
-python3 tools/fpu/generate.py --tier smoke --format FD --output build/fpu/smoke-fd
-python3 tools/fpu/generate.py --tier full --format F --output build/fpu/full-f
-python3 tools/fpu/generate.py --tier full --format FD --output build/fpu/full-fd
+python3 tools/fpu/generate.py --format F --output build/fpu/smoke-f
+python3 tools/fpu/generate.py --format FD --output build/fpu/smoke-fd
+python3 verif/unit/cpu2_fpu/run.py full
 python3 tools/regress.py smoke --path verif/unit/fpu_ref_check -j 1
 ```
 
@@ -40,18 +39,20 @@ prefix. FMA variants reuse the same sampled `mulAdd` cases with sign-transformed
 inputs, giving each opcode its own instruction and expected result. Identical
 TestFloat invocations are reused in memory during one Python process.
 
-Full adds the **untruncated level2 stream**, seed 0, for every supported TestFloat
-opcode/precision/rounding class, plus seeds 0..9, each sampled over its complete
-level2 stream with that same sampling seed, yielding 10000 extra cases per seed.
-The pinned upstream f32 unary level2 stream has 8800 cases; those sampled runs
-use `-n 10000` to extend it. The untruncated base stream retains all 8800.
-This full mode is intentionally extremely large (ternary level2 can exceed
-100 billion rows per invocation); it has no truncation or implicit budget.
+The full F tier follows FT01 (fpu-testplan v0.5). `generate.vectors()` yields one
+class at a time, and `verif/unit/cpu2_fpu/run.py full` sends it to the simulations
+without writing it to a file. Each class has its directed cases, one complete seed-0
+stream, and seeds 0..9 with 10000 cases each, sampled over the complete stream of that
+seed. Fused classes use level1 (6133248 cases each): level2 has 14512627712 cases for
+each rounding mode and is not run. All other TestFloat classes use level2. The pinned
+upstream f32 unary level2 stream has 8800 cases; those sampled runs use `-n 10000` to
+extend it. The complete base stream keeps all 8800. The F tier has 303014118 vectors
+in each simulation mode. The D range is not decided yet (FT04).
 RISC-V-only operations use 32 (smoke) or 10000×10 (full) Python raw-bit random
-cases in addition to every fixed boundary. Every output directory records actual
-per-class directed/random/level2 counts in `counts.txt` and the exact TestFloat
-and sampling commands in `commands.txt`. Full generation is provided but the
-F05 acceptance run only runs smoke plus a complete unary level2 cross-check.
+cases in addition to every fixed boundary. The smoke output directory records the
+counts for each class in `counts.txt` and the exact TestFloat and sampling commands in
+`commands.txt`. The full tier prints the counts and stores the commands for each class
+in `build/cpu2_fpu/full`.
 
 The RISCV specialization supplies canonical NaNs and signed/unsigned RV32
 conversion saturation. `reference.c` supplies minimumNumber/maximumNumber,

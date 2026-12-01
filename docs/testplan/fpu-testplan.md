@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本/日期/状态 | v0.4 / 2026-12-01 / 已确认（v0.4 由协调者按规格 v0.5 更新） |
+| 版本/日期/状态 | v0.5 / 2026-12-01 / 已确认（v0.4 由协调者按规格 v0.5 更新；v0.5 的F full档范围由用户 2026-12-01 确认） |
 | 对应规格 | fpu-spec.md v0.5；集成同时对应cpu-v2-spec.md v0.17 |
 | 关联文档 | cpu-v2-testplan.md、cpu-v2-plan.md；docs/design/2026-12-01-cpu2-fpu-integration.md |
 
@@ -45,7 +45,7 @@ U/B/S为单元/核/SoC；每族必须包含表内全部子场景，每条适用S
 
 SoftFloat必须设置tininess-after-rounding，精度和舍入必须与指令一致；必须包装canonical NaN、minimumNumber/maximumNumber、比较NV、FCLASS、符号/搬移、NaN-boxing及RV32转换饱和值。不得直接把通用IEEE库当全部RISC-V参考，也不得用宿主float计算期望。
 
-FT01：参考必须使用SoftFloat Release3e、TestFloat Release3e（TestFloat3系列对应版），以实际导入上游commit记录，不预造尚未导入的commit。必须记录生成选项、seed、精度/舍入；full必须使用testfloat_gen level2，逐已实现opcode×精度×适用五舍入比对结果与每条flags。RMM、NaN、tininess-after-rounding必须按RISC-V包装；搬移/boxing/非法编码必须用定向位模型及Spike。每类固定边界必须全部运行，序列随机seed=0..9，每seed至少10000条操作，F/FD各自固定结构必须全部运行，NONE必须验证非法FP访问；F的D指令必须非法。厂商IP版本必须由Windows任务卡给出，算术正确性不得依赖其近似模型。
+FT01：参考必须使用SoftFloat Release3e、TestFloat Release3e（TestFloat3系列对应版），以实际导入上游commit记录，不预造尚未导入的commit。必须记录生成选项、seed、精度/舍入；F的full必须按已实现的opcode×适用五舍入分类（不含FLW/FSW，共76类），比对结果和flags，范围如下：①FMA四个opcode使用完整level1流（每类6133248组，20类共122664960组），不运行level2：每类14512627712组，20类约2.9e11组；②其他由TestFloat生成的运算使用完整level2流（48类共172699416组）；③每类的全部定向用例；④每类seed=0..9，每个seed用水塘抽样从该类所用level的完整流中抽10000组，TestFloat没有的运算用10000组随机原始位（共7600000组）。四项合计每种模式303014118组。向量必须边生成边比对，不得落盘；每一类都必须分别以连续发射和随机停顿/冲刷两种模式运行。报告必须写明FMA的level2没有运行。D的范围见FT04。smoke使用level1流的抽样。RMM、NaN、tininess-after-rounding必须按RISC-V包装；搬移/boxing/非法编码必须用定向位模型及Spike。每类固定边界必须全部运行，F/FD各自固定结构必须全部运行，NONE必须验证非法FP访问；F的D指令必须非法。厂商IP版本必须由Windows任务卡给出，算术正确性不得依赖其近似模型。
 
 Spike必须比较退休PC/编码、rd/domain、原始32/64位结果、每次退休后的累计fflags/fcsr、FS、陷阱和访存地址/store数据；每条flags由单元级SoftFloat/TestFloat向量逐条验证（Spike日志在粘滞位已置时无法恢复每条flags）；load原始数据按rd值的低size字节一致性检查；逐beat外部副作用（含FSD部分写）用AXI/BFM检查。FP写回按目的寄存器与Spike的退休顺序配对。F/D架构测试必须使用仓库riscv-arch-test实际commit和适配说明。I/M/Zicsr/Zba与F/D混合必须同时经过CPU验证，不只验证纯FP程序。
 
@@ -74,7 +74,7 @@ Spike必须比较退休PC/编码、rd/domain、原始32/64位结果、每次退�
 
 ## 6. 通过判据和回归档位划分
 
-smoke必须覆盖F、FD的全部指令短例、五舍入、非法rm/frm、subnormal、boxing、CSR、单次舍入和写回冲突；每单项约60秒内。full必须运行FT01规定的TestFloat level2完整流、架构测试、全部定向、10个序列种子和长随机及厂商等价。perf必须固定FV17的软件负载和NONE/F/FD。
+smoke必须覆盖F、FD的全部指令短例、五舍入、非法rm/frm、subnormal、boxing、CSR、单次舍入和写回冲突；每单项约60秒内。full必须运行FT01规定的TestFloat范围、架构测试、全部定向、10个序列种子和长随机及厂商等价。perf必须固定FV17的软件负载和NONE/F/FD。
 
 格式回归必须只有NONE/F/FD三种；F和FD必须各跑全部单元算术、核级CSR/取消/适用双beat及架构回归，NONE必须验证无FP状态。三格式必须与单发射/双发射（cpu-v2-spec v0.7 起单发射为满配结构）交叉共6种配置，全部完整回归，预算必须沿CPU T02。
 
@@ -87,6 +87,7 @@ FT03：FV10–15的FS变化按fpu-spec 4，逐beat错误和部分写按fpu-spec 
 | ID | 事项/推荐初值 | 定稿时机 |
 |---|---|---|
 | FT02 | 性能周期容差：推荐单元定向时序必须与fpu-spec 5.3一致，完整负载与上一版RTL比较 | F03确定后、perf执行前 |
+| FT04 | D的TestFloat full档范围：先测量各类level1/level2的条数，再由用户确认 | FD单元测试开始前 |
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
@@ -96,3 +97,4 @@ FT03：FV10–15的FS变化按fpu-spec 4，逐beat错误和部分写按fpu-spec 
 | 2026-11-28 | v0.2 | Spike比较范围按其日志能力收窄：每条flags移至单元级SoftFloat，核级比累计fflags；副作用对BFM；实现相关字段做一致性检查（V01提问） |
 | 2026-12-01 | v0.3 | 按fpu-spec v0.4更新：删除完成队列、tag、2读口和周期模型测试，增加FP等待、写口与尾端冲突、写回旁路、提交前后取消和FP CSR等待 |
 | 2026-12-01 | v0.4 | 对应规格版本更新；核级比对方法：FP写回不按程序顺序，按寄存器逐个与Spike的写入顺序比对，数量也必须相同 |
+| 2026-12-01 | v0.5 | FT01、第6节：按用户 2026-12-01 的决定确定F的full档范围。FMA的level2每类14512627712组，无法跑完，改为完整level1加10个种子的抽样；其他运算仍跑完整level2；向量边生成边比对，不落盘；D的范围列为FT04待定 |

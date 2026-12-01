@@ -6,7 +6,7 @@
 from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'tools/fpu'))
-from generate import full_rows, tf_rows
+from generate import level_rows, tf_rows
 from reference import Reference
 
 
@@ -14,7 +14,7 @@ def check_streams():
     reference = Reference()
     total = 0
     for rm in range(5):
-        rows = list(full_rows('to_w', 32, 32, rm))
+        rows = list(level_rows('to_w', 32, 32, rm, 2))
         assert len(rows) == 8800
         for row in rows:
             actual = reference.evaluate('to_w', 32, 32, *row[:4], rm)
