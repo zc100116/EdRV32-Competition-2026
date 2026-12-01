@@ -21,9 +21,10 @@ from run_cpu2_core import CONFIGS, PARALLEL, build_sim
 ROOT = Path(__file__).resolve().parents[2]
 ARCH = ROOT / 'third_party/riscv-arch-test/riscv-test-suite/rv32i_m'
 OUT = ROOT / 'build/cpu2_spike'
-# maint_device, fd_device and fd_maint use testbench device windows; the others raise
-# interrupts.
-SKIP = ('maint_device', 'irq', 'fp_irq', 'fp_irq-fd', 'fd_device', 'fd_irq', 'fd_maint')
+# maint_device, fetch_err, fd_device and fd_maint use testbench device windows; the others
+# raise interrupts.
+SKIP = ('maint_device', 'irq', 'wb_irq', 'fetch_err', 'fp_irq', 'fp_irq-fd', 'fd_device',
+        'fd_irq', 'fd_maint')
 COUNTERS = (0xb00, 0xb02, 0xb80, 0xb82, 0xc00, 0xc01, 0xc02, 0xc80, 0xc81, 0xc82)
 COMMIT = re.compile(r'^core\s+0:\s+3\s+0x([\da-f]+)\s+\(0x([\da-f]+)\)(.*)$')
 FREG = re.compile(r'\bf(\d+)\s+0x([\da-f]+)')

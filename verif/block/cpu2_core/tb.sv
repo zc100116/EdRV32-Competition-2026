@@ -255,6 +255,28 @@ module tb;
         end
     endgenerate
 
+    // CV12: interrupts that are pending or taken while a dirty line is written back.
+    longint unsigned wb_irq_held;
+    longint unsigned wb_irq_taken;
+    wire wb_irq_sample;
+    wire wb_irq_take;
+    generate
+        if (ISSUE_WIDTH == 1) begin : g_wb_single
+            assign wb_irq_sample = dut.g_single.u_backend.irq_r;
+            assign wb_irq_take = dut.g_single.u_backend.w_irq_w;
+        end else begin : g_wb_dual
+            assign wb_irq_sample = dut.g_dual.u_backend.irq_r;
+            assign wb_irq_take = dut.g_dual.u_backend.w_irq_w;
+        end
+    endgenerate
+    always @(posedge clk)
+        if (rst_n && !dut.u_dcache.wb_idle_w) begin
+            if (wb_irq_sample) wb_irq_held++;
+            if (wb_irq_take) wb_irq_taken++;
+        end
+    final
+        $display("WB_IRQ held=%0d taken=%0d", wb_irq_held, wb_irq_taken);
+
     // spec fpu 5.5: when the low word of FLD or FSD leaves W, the high word enters it; until
     // the high word leaves, no interrupt is taken and no maintenance request is accepted.
     generate

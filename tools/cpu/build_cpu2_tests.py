@@ -130,7 +130,9 @@ def main():
                (ENV / 'csr_illegal.S', 'csr_illegal'),
                (ENV / 'zbb.S', 'zbb'),
                (ENV / 'target_align.S', 'target_align'),
-               (ENV / 'irq.S', 'irq')]
+               (ENV / 'irq.S', 'irq'),
+               (ENV / 'wb_irq.S', 'wb_irq'),
+               (ENV / 'fetch_err.S', 'fetch_err')]
     if args.suite == 'isa':
         for group in ['rv32ui', 'rv32um', 'rv32uzbb']:
             for source in sorted((ROOT / 'third_party/riscv-tests/isa' / group).glob('*.S')):
