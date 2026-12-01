@@ -52,35 +52,40 @@ def reference(program, fmt):
         if len(fields) == 3:
             names[fields[2]] = int(fields[0], 16)
     entry = names.get('rvtest_entry_point', names.get('_start'))
-    log = out / 'spike.log'
-    # Each trap uses up 5000 of the instruction limit, so the limit is far above the programs.
-    with (out / 'spike.out').open('w') as console:
-        subprocess.run(['spike', '--isa=' + isa_name(fmt).replace('_zifencei', '_zicntr_zifencei'),
-                        '--priv=m', '--pmpregions=0', '--triggers=0', '--disable-dtb', '--no-dm',
-                        '-m0x0:0x4000,0x10000000:0x100000,0x40007000:0x1000,'
-                        '0x80000000:0x10000000', f'--pc={entry:#x}', '--instructions=50000000',
-                        '-l', '--log-commits', '--log=' + str(log), str(ROOT / program['elf'])],
-                       stdout=console, stderr=subprocess.STDOUT, timeout=120)
+    # Spike's debug module covers address 0, so Spike runs a copy without the reset jump.
+    elf = out / 'spike.elf'
+    subprocess.run(['riscv-none-elf-objcopy', '-R', '.boot', str(ROOT / program['elf']),
+                    str(elf)], check=True)
     records = []
     floats = [[] for _ in range(32)]
-    for line in log.read_text().splitlines():
-        match = COMMIT.match(line)
-        if not match:
-            continue
-        pc, instr = int(match[1], 16), int(match[2], 16)
-        if not records and pc != entry:
-            continue
-        freg = FREG.search(match[3])
-        if freg:
-            floats[int(freg[1])].append(int(freg[2], 16))
-        reg = REG.search(match[3])
-        mem = MEM.search(match[3])
-        records.append(record(pc, instr, int(reg[1]) if reg else 0,
-                              int(reg[2], 16) if reg else 0, int(mem[1], 16) if mem else 0,
-                              int(mem[2], 16) if mem and mem[2] else 0))
-        if mem and mem[2] and int(mem[1], 16) == names['tohost'] and int(mem[2], 16):
-            return entry, records, floats
-    raise RuntimeError(f'{program["name"]}: no Spike tohost store in {log}')
+    # Programs without fromhost never stop Spike, so the log is read from a pipe and Spike
+    # is stopped at the tohost store. Each trap uses up 5000 of the instruction limit.
+    with (out / 'spike.out').open('w') as console, subprocess.Popen(
+            ['spike', '--isa=' + isa_name(fmt).replace('_zifencei', '_zicntr_zifencei'),
+             '--priv=m', '--pmpregions=0', '--triggers=0', '--disable-dtb',
+             '-m0x10000000:0x100000,0x40007000:0x1000,0x80000000:0x10000000',
+             f'--pc={entry:#x}', '--instructions=3000000', '-l', '--log-commits',
+             '--log=/dev/stdout', str(elf)],
+            stdout=subprocess.PIPE, stderr=console, text=True) as spike:
+        for line in spike.stdout:
+            match = COMMIT.match(line)
+            if not match:
+                continue
+            pc, instr = int(match[1], 16), int(match[2], 16)
+            if not records and pc != entry:
+                continue
+            freg = FREG.search(match[3])
+            if freg:
+                floats[int(freg[1])].append(int(freg[2], 16))
+            reg = REG.search(match[3])
+            mem = MEM.search(match[3])
+            records.append(record(pc, instr, int(reg[1]) if reg else 0,
+                                  int(reg[2], 16) if reg else 0, int(mem[1], 16) if mem else 0,
+                                  int(mem[2], 16) if mem and mem[2] else 0))
+            if mem and mem[2] and int(mem[1], 16) == names['tohost'] and int(mem[2], 16):
+                spike.kill()
+                return entry, records, floats
+    raise RuntimeError(f'{program["name"]}: no Spike tohost store, see {out / "spike.out"}')
 
 
 def compare(program, fmt, expected, width, sim, stall):
