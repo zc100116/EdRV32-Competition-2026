@@ -2,8 +2,8 @@
 // Spec: cpu-v3-spec 2.1, 5.3.2; cpu-v3-testplan CW01.
 // Description: Compares every 16-bit encoding with rvc_ref.py, once with each value of
 // the upper halfword, and checks that 32-bit instructions pass unchanged. The decode of
-// every legal C instruction must equal the decode of its 32-bit expansion, except the
-// register numbers of a serial instruction (C.EBREAK).
+// every legal C instruction must equal the decode of its 32-bit expansion, except its
+// length and the register numbers of a serial instruction (C.EBREAK).
 // Clock domain: none.
 module tb;
     reg [31:0] instr;
@@ -20,10 +20,15 @@ module tb;
         .instr_o(out),
         .illegal_o(illegal)
     );
-    wire [56:0] dec_c;
-    wire [56:0] dec_x;
+    wire [58:0] dec_c;
+    wire [58:0] dec_x;
+    edrv32_cpu3_predecode u_pre_c (
+        .half_i(instr[15:0]),
+        .class_o(dec_c[58:53])
+    );
     edrv32_cpu3_decode u_dec_c (
         .instr_i(instr),
+        .class_i(dec_c[56:53]),
         .instr_o(dec_c[31:0]),
         .rd_o(dec_c[36:32]),
         .rs1_o(dec_c[41:37]),
@@ -32,17 +37,18 @@ module tb;
         .store_o(dec_c[48]),
         .alu0_o(dec_c[49]),
         .alu1_o(dec_c[50]),
-        .branch_o(dec_c[51]),
-        .jal_o(dec_c[52]),
-        .jalr_o(dec_c[53]),
-        .three_o(dec_c[54]),
-        .long_o(dec_c[55]),
-        .serial_o(dec_c[56]),
+        .three_o(dec_c[51]),
+        .long_o(dec_c[52]),
         .csr_o(),
         .illegal_o()
     );
+    edrv32_cpu3_predecode u_pre_x (
+        .half_i(out[15:0]),
+        .class_o(dec_x[58:53])
+    );
     edrv32_cpu3_decode u_dec_x (
         .instr_i(out),
+        .class_i(dec_x[56:53]),
         .instr_o(dec_x[31:0]),
         .rd_o(dec_x[36:32]),
         .rs1_o(dec_x[41:37]),
@@ -51,12 +57,8 @@ module tb;
         .store_o(dec_x[48]),
         .alu0_o(dec_x[49]),
         .alu1_o(dec_x[50]),
-        .branch_o(dec_x[51]),
-        .jal_o(dec_x[52]),
-        .jalr_o(dec_x[53]),
-        .three_o(dec_x[54]),
-        .long_o(dec_x[55]),
-        .serial_o(dec_x[56]),
+        .three_o(dec_x[51]),
+        .long_o(dec_x[52]),
         .csr_o(),
         .illegal_o()
     );
@@ -86,8 +88,8 @@ module tb;
                     $fatal(1);
                 end
                 if (code[1:0] != 2'b11 && !illegal && (dec_c[31:0] !== dec_x[31:0] ||
-                    dec_c[56:47] !== dec_x[56:47] ||
-                    (!dec_c[56] && dec_c[46:32] !== dec_x[46:32]))) begin
+                    dec_c[52:47] !== dec_x[52:47] || dec_c[58:54] !== dec_x[58:54] ||
+                    (!dec_c[58] && dec_c[46:32] !== dec_x[46:32]))) begin
                     $display("FAIL decode instr=%h want=%h got=%h t=%0t", instr, dec_x,
                         dec_c, $time);
                     $fatal(1);

@@ -4,8 +4,10 @@
 // numbers and the classes that rename, dispatch and the queues need. The ALU controls
 // are decoded later from the expanded word. Clock domain: none (combinational).
 module edrv32_cpu3_decode (
-    // Aligned instruction; a 16-bit one is in the low half.
+    // Aligned instruction, with a 16-bit one in the low half, and the low
+    // four classes from edrv32_cpu3_predecode: {jalr, jal, branch, 32-bit}.
     input wire [31:0] instr_i,
+    input wire [3:0] class_i,
 
     // Expanded instruction and register numbers; zero means no register.
     output wire [31:0] instr_o,
@@ -19,17 +21,10 @@ module edrv32_cpu3_decode (
     output wire alu0_o,
     output wire alu1_o,
 
-    // Control transfer: conditional branch, JAL and JALR.
-    output wire branch_o,
-    output wire jal_o,
-    output wire jalr_o,
-
     // Result timing: three cycles (MUL low word, slow Zbb), or the long-latency path.
     output wire three_o,
     output wire long_o,
 
-    // Serial instructions wait for an empty ROB; csr_o and illegal_o are subsets.
-    output wire serial_o,
     output wire csr_o,
     output wire illegal_o
 );
@@ -41,9 +36,9 @@ module edrv32_cpu3_decode (
     wire auipc_w;
     wire opimm_w;
     wire opreg_w;
+    wire branch_w;
     wire jal_w;
     wire jalr_w;
-    wire branch_w;
     wire load_w;
     wire store_w;
     wire csr_w;
@@ -69,9 +64,9 @@ module edrv32_cpu3_decode (
     assign auipc_w = op_w == 7'b0010111;
     assign opimm_w = op_w == 7'b0010011;
     assign opreg_w = op_w == 7'b0110011;
-    assign jal_w = op_w == 7'b1101111;
-    assign jalr_w = op_w == 7'b1100111 && f3_w == 3'd0;
-    assign branch_w = op_w == 7'b1100011 && f3_w[2:1] != 2'b01;
+    assign branch_w = class_i[1];
+    assign jal_w = class_i[2];
+    assign jalr_w = class_i[3];
     assign load_w = op_w == 7'b0000011 && f3_w != 3'd3 && f3_w[2:1] != 2'b11;
     assign store_w = op_w == 7'b0100011 && !f3_w[2] && f3_w != 3'd3;
     // Single-cycle operations, including Zba and the fast part of Zbb.
@@ -98,23 +93,14 @@ module edrv32_cpu3_decode (
     wire c_w;
     wire [4:0] cq_w;
     wire c_cr_w;
-    wire c_norm_w;
-    wire c_jalr_w;
-    wire c_ebreak_w;
-    assign c_w = instr_i[1:0] != 2'b11;
+    assign c_w = !class_i[0];
     assign cq_w = {instr_i[1:0], instr_i[15:13]};
-    // C.JR, C.JALR, C.MV, C.ADD and C.EBREAK; without rs2 the first two or the last.
+    // C.JR, C.JALR, C.MV, C.ADD and C.EBREAK.
     assign c_cr_w = cq_w == 5'b10100;
-    assign c_norm_w = c_cr_w && instr_i[6:2] == 5'd0;
-    assign c_jalr_w = c_norm_w && instr_i[11:7] != 5'd0;
-    assign c_ebreak_w = c_norm_w && instr_i[12:7] == 6'b100000;
 
-    assign jal_o = jal_w || cq_w == 5'b01001 || cq_w == 5'b01101;
-    assign jalr_o = jalr_w || c_jalr_w;
-    assign branch_o = branch_w || cq_w == 5'b01110 || cq_w == 5'b01111;
     assign load_o = load_w || cq_w == 5'b00010 || cq_w == 5'b10010;
     assign store_o = store_w || cq_w == 5'b00110 || cq_w == 5'b10110;
-    assign alu0_o = branch_o || jal_o || jalr_o || auipc_w;
+    assign alu0_o = branch_w || jal_w || jalr_w || auipc_w;
     assign alu1_o = slow_w || muldiv_w || csr_w;
     assign three_o = slow_w || (muldiv_w && f3_w == 3'd0);
     assign long_o = (muldiv_w && f3_w != 3'd0) || csr_w;
@@ -122,7 +108,6 @@ module edrv32_cpu3_decode (
     assign illegal_o = c_w ? rvc_illegal_w :
         !(alu_w || slow_w || muldiv_w || load_w || store_w || branch_w || jal_w ||
         jalr_w || fence_w || csr_w || system_w);
-    assign serial_o = illegal_o || fence_w || csr_w || system_w || c_ebreak_w;
 
     // Register fields, used only for a legal instruction that is not serial, or for a
     // CSR instruction. Opcode bits 5:2 are 1000 only
@@ -130,10 +115,10 @@ module edrv32_cpu3_decode (
     wire no_rd_w;
     wire no_rs1_w;
     wire has_rs2_w;
-    assign no_rd_w = c_w ? branch_o || store_o : op_w[5:2] == 4'b1000;
-    assign no_rs1_w = lui_w || auipc_w || jal_o || (csr_w && f3_w[2]) ||
+    assign no_rd_w = c_w ? branch_w || store_o : op_w[5:2] == 4'b1000;
+    assign no_rs1_w = lui_w || auipc_w || jal_w || (csr_w && f3_w[2]) ||
         (cq_w == 5'b01011 && instr_i[11:7] != 5'd2);
-    assign has_rs2_w = c_w ? branch_o || store_o || c_cr_w ||
+    assign has_rs2_w = c_w ? branch_w || store_o || c_cr_w ||
         (cq_w == 5'b01100 && instr_i[11:10] == 2'd3) : opreg_w || op_w[5:2] == 4'b1000;
     assign rd_o = instr_o[11:7] & {5{!no_rd_w}};
     assign rs1_o = instr_o[19:15] & {5{!no_rs1_w}};
