@@ -1,0 +1,76 @@
+Source: G:\orca\p135\EdRV32-FPGA\w1d\ipcore\ip_ram_cpu2_base\ip_ram_cpu2_base.v
+localparam INIT_EN = 1 ; // @IPC bool
+localparam INIT_FILE = "ip_ram_cpu2_base.dat" ; // @IPC string
+localparam INIT_FORMAT = "HEX" ; // @IPC enum BIN,HEX
+    .c_INIT_FILE            ("NONE"                 ),
+    .c_INIT_FORMAT          (INIT_FORMAT            ),
+Source: G:\orca\p135\EdRV32-FPGA\w1d\ipcore\ip_ram_cpu2_base\rtl\ip_ram_cpu2_base_init_param.v
+
+//DATA_WIDTH_A = 9$
+//ADDR_LOOP_NUM = 1
+//DATA_LOOP_NUM = 1
+//g_drmCasMode = 18K
+
+Source: G:\orca\p135\EdRV32-FPGA\w1d\ipcore\ip_ram_cpu2_base\rtl\ipm2l_sdpram_v1_10_ip_ram_cpu2_base.v
+localparam INIT_EN = 1 ; // @IPC bool
+`include "ip_ram_cpu2_base_init_param.v"
+                .INIT_FILE                ( c_INIT_FILE              ),
+                .INIT_FORMAT              ( c_INIT_FORMAT            )
+
+Source: G:\orca\p135\EdRV32-FPGA\w1d\ipcore\ip_ram_cpu2_base_train\ip_ram_cpu2_base_train.v
+localparam INIT_EN = 1 ; // @IPC bool
+localparam INIT_FILE = "ip_ram_cpu2_base_train.dat" ; // @IPC string
+localparam INIT_FORMAT = "HEX" ; // @IPC enum BIN,HEX
+    .c_INIT_FILE            ("NONE"                 ),
+    .c_INIT_FORMAT          (INIT_FORMAT            ),
+Source: G:\orca\p135\EdRV32-FPGA\w1d\ipcore\ip_ram_cpu2_base_train\rtl\ip_ram_cpu2_base_train_init_param.v
+
+//DATA_WIDTH_A = 4$
+//ADDR_LOOP_NUM = 1
+//DATA_LOOP_NUM = 1
+//g_drmCasMode = 18K
+
+Source: G:\orca\p135\EdRV32-FPGA\w1d\ipcore\ip_ram_cpu2_base_train\rtl\ipm2l_sdpram_v1_10_ip_ram_cpu2_base_train.v
+localparam INIT_EN = 1 ; // @IPC bool
+`include "ip_ram_cpu2_base_train_init_param.v"
+                .INIT_FILE                ( c_INIT_FILE              ),
+                .INIT_FORMAT              ( c_INIT_FORMAT            )
+
+Source: G:\orca\p135\EdRV32-FPGA\w1d\ipcore\ip_ram_cpu2_tage\ip_ram_cpu2_tage.v
+localparam INIT_EN = 1 ; // @IPC bool
+localparam INIT_FILE = "ip_ram_cpu2_tage.dat" ; // @IPC string
+localparam INIT_FORMAT = "HEX" ; // @IPC enum BIN,HEX
+    .c_INIT_FILE            ("NONE"                 ),
+    .c_INIT_FORMAT          (INIT_FORMAT            ),
+Source: G:\orca\p135\EdRV32-FPGA\w1d\ipcore\ip_ram_cpu2_tage\rtl\ip_ram_cpu2_tage_init_param.v
+
+//DATA_WIDTH_A = 32$
+//ADDR_LOOP_NUM = 1
+//DATA_LOOP_NUM = 1
+//g_drmCasMode = 18K
+
+Source: G:\orca\p135\EdRV32-FPGA\w1d\ipcore\ip_ram_cpu2_tage\rtl\ipm2l_sdpram_v1_10_ip_ram_cpu2_tage.v
+localparam INIT_EN = 1 ; // @IPC bool
+`include "ip_ram_cpu2_tage_init_param.v"
+                .INIT_FILE                ( c_INIT_FILE              ),
+                .INIT_FORMAT              ( c_INIT_FORMAT            )
+
+Source: G:\orca\p135\EdRV32-FPGA\w1d\ipcore\ip_ram_cpu2_tage_train\ip_ram_cpu2_tage_train.v
+localparam INIT_EN = 1 ; // @IPC bool
+localparam INIT_FILE = "ip_ram_cpu2_tage_train.dat" ; // @IPC string
+localparam INIT_FORMAT = "HEX" ; // @IPC enum BIN,HEX
+    .c_INIT_FILE            ("NONE"                 ),
+    .c_INIT_FORMAT          (INIT_FORMAT            ),
+Source: G:\orca\p135\EdRV32-FPGA\w1d\ipcore\ip_ram_cpu2_tage_train\rtl\ip_ram_cpu2_tage_train_init_param.v
+
+//DATA_WIDTH_A = 32$
+//ADDR_LOOP_NUM = 1
+//DATA_LOOP_NUM = 1
+//g_drmCasMode = 18K
+
+Source: G:\orca\p135\EdRV32-FPGA\w1d\ipcore\ip_ram_cpu2_tage_train\rtl\ipm2l_sdpram_v1_10_ip_ram_cpu2_tage_train.v
+localparam INIT_EN = 1 ; // @IPC bool
+`include "ip_ram_cpu2_tage_train_init_param.v"
+                .INIT_FILE                ( c_INIT_FILE              ),
+                .INIT_FORMAT              ( c_INIT_FORMAT            )
+
