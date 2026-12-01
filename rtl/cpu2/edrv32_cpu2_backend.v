@@ -468,6 +468,7 @@ module edrv32_cpu2_backend #(
     wire cvt_valid_w;
     wire [31:0] cvt_data_w;
     wire late_done_w;
+    wire late_owned_w;
     wire [31:0] late_data_w;
     // FPU signals (spec 5.6).
     wire fp_fs_off_w;
@@ -480,6 +481,8 @@ module edrv32_cpu2_backend #(
     wire [4:0] fp_flags_w;
     wire fp_dirty_w;
     assign late_done_w = div_done_w || cvt_valid_w;
+    // Without an FPU only DIV writes late, so its own state is enough.
+    assign late_owned_w = HAS_FPU ? late_owned_r : div_busy_w;
     assign late_data_w = cvt_valid_w ? cvt_data_w : div_data_w;
     wire de_fwd_ok_w;
     wire em_res_ok_w;
@@ -501,7 +504,7 @@ module edrv32_cpu2_backend #(
             e_match = de_v_w && de_wen_r && de_rd_r == rs_i;
             m_match = em_v_w && em_wen_r && em_rd_r == rs_i;
             w_match = mw_v_w && mw_wen_r && mw_rd_r == rs_i;
-            d_match = (late_owned_r && late_rd_r == rs_i) ||
+            d_match = (late_owned_w && late_rd_r == rs_i) ||
                 (de_v_w && de_own_r && de_rd_r == rs_i);
             src_state = 4'b0001;
             if (!use_i || rs_i == 5'd0) begin
@@ -567,10 +570,10 @@ module edrv32_cpu2_backend #(
     // WAW against a late result (DIV or FCVT.W), its single owner and the RF port. FCVT.W
     // itself waits for the owner in E.
     assign d_hazard_w = d_src1_w[3] || d_src2_w[3] ||
-        (d_wen_w && ((late_owned_r && late_rd_r == d_rd_w) ||
+        (d_wen_w && ((late_owned_w && late_rd_r == d_rd_w) ||
         (de_v_w && de_own_r && de_rd_r == d_rd_w)));
     assign d_block_w = late_done_w ||
-        (d_div_w && (late_owned_r || (de_v_w && de_own_r)));
+        (d_div_w && (late_owned_w || (de_v_w && de_own_r)));
     assign e_accept_w = !de_v_w || e_fire_w;
     assign d_fire_w = ib_valid_i && !flush_any_w && !d_hazard_w && !d_block_w && e_accept_w;
     assign ib_pop_o = d_fire_w;
@@ -749,7 +752,7 @@ module edrv32_cpu2_backend #(
                 .m_data_o(fp_result_w),
                 .w_data_i(mw_res_r),
                 .w_conflict_o(fp_conflict_w),
-                .late_busy_i(late_owned_r),
+                .late_busy_i(late_owned_w),
                 .cvt_valid_o(cvt_valid_w),
                 .cvt_data_o(cvt_data_w),
                 .cvt_take_i(late_write_w),
@@ -1277,7 +1280,7 @@ module edrv32_cpu2_backend #(
     wire ib_empty_w;
     // Event 9: D waits for a load, MUL or CSR result (DIV waits are not counted).
     assign data_wait_w = ib_valid_i && !flush_any_w && d_hazard_w &&
-        !late_owned_r;
+        !late_owned_w;
     assign dev_wait_w = mw_v_w && w_slow_w && !mw_cacheable_r;
     assign ib_empty_w = !ib_valid_i && !flush_any_w && e_accept_w;
     assign hpm_event_w = {

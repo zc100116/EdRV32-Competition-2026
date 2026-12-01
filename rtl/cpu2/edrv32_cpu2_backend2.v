@@ -662,6 +662,7 @@ module edrv32_cpu2_backend2 #(
     wire cvt_valid_w;
     wire [31:0] cvt_data_w;
     wire late_done_w;
+    wire late_owned_w;
     wire [31:0] late_data_w;
     // FPU signals (spec 5.6).
     wire fp_fs_off_w;
@@ -679,6 +680,8 @@ module edrv32_cpu2_backend2 #(
     wire em0_res_ok_w;
     wire mw0_res_ok_w;
     assign late_done_w = div_done_w || cvt_valid_w;
+    // Without an FPU only DIV writes late, so its own state is enough.
+    assign late_owned_w = HAS_FPU ? late_owned_r : div_busy_w;
     assign late_data_w = cvt_valid_w ? cvt_data_w : div_data_w;
     // spec 5.2: E producers that finish in E (ALU/link) or early loads forward from EM.
     assign de0_fwd_ok_w = de0_alu_r || (de0_load_r && de0_early_r);
@@ -710,8 +713,8 @@ module edrv32_cpu2_backend2 #(
             is_div = instr_i[6:2] == 5'b01100 && instr_i[25] && instr_i[14] &&
                 !instr_i[27];
             writes = instr_i[11:7] != 5'd0 && instr_i[5:2] != 4'b1000 && !fp_i[1];
-            late_hazard = (is_div && (late_owned_r || (de0_valid_r && de0_own_r))) ||
-                (writes && ((late_owned_r && late_rd_r == instr_i[11:7]) ||
+            late_hazard = (is_div && (late_owned_w || (de0_valid_r && de0_own_r))) ||
+                (writes && ((late_owned_w && late_rd_r == instr_i[11:7]) ||
                 (de0_valid_r && de0_own_r && de0_rd_r == instr_i[11:7])));
         end
     endfunction
@@ -738,7 +741,7 @@ module edrv32_cpu2_backend2 #(
             src_stall = 1'b0;
             if (!use_i || rs_i == 5'd0)
                 src_stall = 1'b0;
-            else if ((late_owned_r && late_rd_r == rs_i) ||
+            else if ((late_owned_w && late_rd_r == rs_i) ||
                 (de0_valid_r && de0_own_r && de0_rd_r == rs_i))
                 src_stall = 1'b1;
             else if (de0_valid_r && de0_wen_r && de0_rd_r == rs_i)
@@ -1143,7 +1146,7 @@ module edrv32_cpu2_backend2 #(
                 .m_data_o(fp_result_w),
                 .w_data_i(mw0_res_r),
                 .w_conflict_o(fp_conflict_w),
-                .late_busy_i(late_owned_r),
+                .late_busy_i(late_owned_w),
                 .cvt_valid_o(cvt_valid_w),
                 .cvt_data_o(cvt_data_w),
                 .cvt_take_i(late_write_w),
@@ -1783,7 +1786,7 @@ module edrv32_cpu2_backend2 #(
     wire ib_empty_w;
     // Event 9: the older instruction waits in D for a load, MUL or CSR result (DIV waits
     // are not counted).
-    assign data_wait_w = ib_valid_i[0] && !flush_any_w && d_old_hazard_w && !late_owned_r;
+    assign data_wait_w = ib_valid_i[0] && !flush_any_w && d_old_hazard_w && !late_owned_w;
     assign dev_wait_w = mw0_v_w && w_slow_w && !mw0_cacheable_r;
     assign ib_empty_w = !ib_valid_i[0] && !flush_any_w && e_accept_w;
     assign hpm_event_w = {
