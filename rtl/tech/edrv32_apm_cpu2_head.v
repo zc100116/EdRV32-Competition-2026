@@ -4,8 +4,9 @@
 // Clock domain: clk_sys.
 `include "edrv32_build_mode.vh"
 module edrv32_apm_cpu2_head (
-    // Clock and stall enable; all three internal boundaries advance together.
+    // Clock; load_i captures X/Y, enable_i advances the product and sum registers.
     input wire clk_i,
+    input wire load_i,
     input wire enable_i,
 
     // Signed native operands and dedicated cascade connection.
@@ -45,12 +46,12 @@ module edrv32_apm_cpu2_head (
         .MODEZ(4'd0),
         .MODEIN(5'b00010),
         .CLK(clk_i),
-        .CEX1(enable_i),
-        .CEX2(enable_i),
-        .CEX3(enable_i),
+        .CEX1(load_i),
+        .CEX2(load_i),
+        .CEX3(load_i),
         .CEXB(enable_i),
-        .CEY1(enable_i),
-        .CEY2(enable_i),
+        .CEY1(load_i),
+        .CEY2(load_i),
         .CEZ(enable_i),
         .CEPRE(enable_i),
         .CEM(enable_i),
@@ -78,9 +79,11 @@ module edrv32_apm_cpu2_head (
     reg [47:0] sum_r;
     assign cascade_w = 48'b0;
     always @(posedge clk_i) begin
-        if (enable_i) begin
+        if (load_i) begin
             x_r <= x_i;
             y_r <= y_i;
+        end
+        if (enable_i) begin
             product_r <= x_r * y_r;
             sum_r <= {{5{product_r[42]}}, product_r} + cascade_w;
         end

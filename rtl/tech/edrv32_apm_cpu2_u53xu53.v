@@ -267,6 +267,7 @@ module edrv32_apm_cpu2_u53xu53 (
     wire [47:0] cpo0_w;
     edrv32_apm_cpu2_head u_term0 (
         .clk_i(clk_i),
+        .load_i(enable_i[0]),
         .enable_i(enable_i[0]),
         .x_i({1'b0, a_i[23:0]}),
         .y_i({2'b0, b_i[15:0]}),
