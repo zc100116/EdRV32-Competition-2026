@@ -2,7 +2,8 @@
 # File: run_cpu2_fp_perf.py; Spec: fpu-testplan FV17; Clock: host.
 """Measure the FP workloads on every CPU2 configuration.
 
-NONE uses software floating point. Each program prints a checksum of its results, which
+Single precision runs on every format, double precision on NONE and FD. NONE uses software
+floating point. Each program prints a checksum of its results, which
 must match the same ELF on Spike.
 """
 from concurrent.futures import ThreadPoolExecutor
@@ -19,19 +20,22 @@ OUT = ROOT / 'build/cpu2_fp_perf'
 WORKLOADS = {'matrix': 0, 'vertex': 1, 'physics': 2, 'whetstone': 3}
 CONSOLE = 0x40007000
 PERF = re.compile(r'PERF width=\d+ cycles=(\d+) instructions=(\d+) '
-                  r'fp_wait=(\d+) fp_conflict=(\d+)')
+                  r'fp_wait=(\d+) fp_conflict=(\d+) fp_int=(\d+) fp_pair=(\d+)')
+PRECISIONS = {'S': ('NONE', 'F', 'FD'), 'D': ('NONE', 'FD')}
 
 
-def build(workload, fmt):
-    out = OUT / f'{workload}-{fmt}'
+def build(workload, precision, fmt):
+    out = OUT / f'{workload}-{precision}-{fmt}'
     out.mkdir(parents=True, exist_ok=True)
     elf = out / 'workload.elf'
     source = SOURCE / ('whetstone.c' if workload == 'whetstone' else 'kernels.c')
+    abi = 'ilp32' if fmt == 'NONE' else 'ilp32f' if precision == 'S' else 'ilp32d'
     subprocess.run(['riscv-none-elf-gcc', '-march=' + isa_name(fmt),
-                    '-mabi=' + ('ilp32' if fmt == 'NONE' else 'ilp32f'),
-                    '-std=c11', '-Wall', '-Wextra', '-Werror', '-O2', '-ffp-contract=fast',
-                    '-fno-math-errno', '-ffreestanding', '-ffunction-sections',
-                    '-fdata-sections', f'-DWORKLOAD={WORKLOADS[workload]}', '-DSINGLE',
+                    '-mabi=' + abi, '-std=c11', '-Wall', '-Wextra', '-Werror', '-O2',
+                    '-ffp-contract=fast', '-fno-math-errno', '-ffreestanding',
+                    '-ffunction-sections', '-fdata-sections',
+                    f'-DWORKLOAD={WORKLOADS[workload]}',
+                    *(['-DSINGLE'] if precision == 'S' else []),
                     str(ENV / 'fp_perf.S'), str(source), '-nostdlib',
                     '-Wl,--gc-sections,--no-warn-rwx-segments',
                     '-T' + str(ENV / 'fp_perf.ld'), '-lm', '-lc', '-lgcc', '-o', str(elf)],
@@ -67,29 +71,29 @@ def reference(elf, fmt, tohost):
     raise RuntimeError(f'{elf}: no Spike tohost store')
 
 
-def measure(workload, width, fmt, sim, program):
+def measure(workload, precision, width, fmt, sim, program):
     elf, tohost, begin, end, expected = program
     result = subprocess.run([str(sim), '+MEM_HEX=' + str(elf.parent / 'mem.hex'),
                              f'+TOHOST_ADDR={tohost:x}', '+PERF_BEGIN=' + begin,
                              '+PERF_END=' + end, '+MAX_CYCLES=200000000'],
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    name = f'{workload} width={width} format={fmt}'
+    name = f'{workload} precision={precision} width={width} format={fmt}'
     if result.returncode or expected not in result.stdout.split():
         raise RuntimeError(f'{name}: expected checksum {expected}\n' + result.stdout[-400:])
-    cycles, instructions, wait, conflict = PERF.search(result.stdout).groups()
+    cycles, instructions, wait, conflict, integer, pair = PERF.search(result.stdout).groups()
     return (f'{name} cycles={cycles} instructions={instructions} fp_wait={wait} '
-            f'fp_conflict={conflict} checksum={expected}')
+            f'fp_conflict={conflict} fp_int={integer} fp_pair={pair} checksum={expected}')
 
 
 def main():
-    formats = sorted({fmt for _, fmt in CONFIGS})
     with ThreadPoolExecutor(PARALLEL) as pool:
         sims = dict(zip(CONFIGS, pool.map(lambda config: build_sim(*config), CONFIGS)))
-        keys = [(workload, fmt) for workload in WORKLOADS for fmt in formats]
+        keys = [(workload, precision, fmt) for workload in WORKLOADS
+                for precision, formats in PRECISIONS.items() for fmt in formats]
         programs = dict(zip(keys, pool.map(lambda key: build(*key), keys)))
-        runs = [pool.submit(measure, workload, width, fmt, sims[width, fmt],
-                            programs[workload, fmt])
-                for workload in WORKLOADS for width, fmt in CONFIGS]
+        runs = [pool.submit(measure, workload, precision, width, fmt, sims[width, fmt],
+                            programs[workload, precision, fmt])
+                for workload, precision, fmt in keys for width in (1, 2)]
         for run in runs:
             print(run.result(), flush=True)
     print(f'PASS {len(runs)} FP workload runs')

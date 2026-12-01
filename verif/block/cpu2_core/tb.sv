@@ -103,6 +103,8 @@ module tb;
     longint unsigned perf_retired;
     longint unsigned perf_wait;
     longint unsigned perf_conflict;
+    longint unsigned perf_int;
+    longint unsigned perf_pair;
     integer trace_fd;
     string trace_path;
     bit [31:0] t_pc;
@@ -197,22 +199,59 @@ module tb;
             end
     end
 
+    // spec fpu 7.3: E waits for an FP hazard; W waits for an FP write-back conflict; D waits
+    // for an integer register while an FP result for one is pending (it may also wait for
+    // another producer); FLD and FSD send their low word from E.
     wire fp_wait;
     wire fp_conflict;
+    wire fp_int;
+    wire fp_pair;
     generate
         if (FPU_FORMAT == "NONE") begin : g_no_fp
             assign fp_wait = 1'b0;
             assign fp_conflict = 1'b0;
+            assign fp_int = 1'b0;
+            assign fp_pair = 1'b0;
         end else if (ISSUE_WIDTH == 1) begin : g_fp_single
             assign fp_wait = dut.g_single.u_backend.fp_wait_w &&
                 dut.g_single.u_backend.de_v_w;
             assign fp_conflict = dut.g_single.u_backend.fp_conflict_w &&
                 dut.g_single.u_backend.mw_v_w;
+            bit late_fp;
+            always @(posedge clk)
+                if (dut.g_single.u_backend.late_start_w)
+                    late_fp <= !dut.g_single.u_backend.de_div_r;
+            assign fp_int = dut.g_single.u_backend.ib_valid_i &&
+                !dut.g_single.u_backend.flush_any_w && dut.g_single.u_backend.d_hazard_w &&
+                ((dut.g_single.u_backend.late_owned_w && late_fp) ||
+                (dut.g_single.u_backend.de_v_w && dut.g_single.u_backend.de_own_r &&
+                !dut.g_single.u_backend.de_div_r) ||
+                (dut.g_single.u_backend.de_v_w && dut.g_single.u_backend.de_fps_r &&
+                dut.g_single.u_backend.de_wen_r) ||
+                (dut.g_single.u_backend.em_v_w && dut.g_single.u_backend.em_fps_r &&
+                dut.g_single.u_backend.em_wen_r));
+            assign fp_pair = dut.g_single.u_backend.e_move_w &&
+                dut.g_single.u_backend.de_low_r;
         end else begin : g_fp_dual
             assign fp_wait = dut.g_dual.u_backend.fp_wait_w &&
                 dut.g_dual.u_backend.de0_v_w;
             assign fp_conflict = dut.g_dual.u_backend.fp_conflict_w &&
                 dut.g_dual.u_backend.mw0_v_w;
+            bit late_fp;
+            always @(posedge clk)
+                if (dut.g_dual.u_backend.late_start_w)
+                    late_fp <= !dut.g_dual.u_backend.de0_div_r;
+            assign fp_int = dut.g_dual.u_backend.ib_valid_i[0] &&
+                !dut.g_dual.u_backend.flush_any_w && dut.g_dual.u_backend.d_old_hazard_w &&
+                ((dut.g_dual.u_backend.late_owned_w && late_fp) ||
+                (dut.g_dual.u_backend.de0_v_w && dut.g_dual.u_backend.de0_own_r &&
+                !dut.g_dual.u_backend.de0_div_r) ||
+                (dut.g_dual.u_backend.de0_v_w && dut.g_dual.u_backend.de0_fps_r &&
+                dut.g_dual.u_backend.de0_wen_r) ||
+                (dut.g_dual.u_backend.em0_v_w && dut.g_dual.u_backend.em0_fps_r &&
+                dut.g_dual.u_backend.em0_wen_r));
+            assign fp_pair = dut.g_dual.u_backend.e_move_w &&
+                dut.g_dual.u_backend.de0_low_r;
         end
     endgenerate
 
@@ -312,9 +351,10 @@ module tb;
                 $display("TRAP pc=%08x cause=%08x tval=%08x cycle=%0d",
                     dut.trace_trap_pc_w, dut.trace_cause_w, dut.trace_tval_w, cycles);
             // Trace fields are ordered by age, older instruction first.
-            // Cycles in which E waits for an FP hazard, or W for an FP write-back conflict.
             if (fp_wait) perf_wait++;
             if (fp_conflict) perf_conflict++;
+            if (fp_int) perf_int++;
+            if (fp_pair) perf_pair++;
             for (int j = 0; j < ISSUE_WIDTH; j++)
                 if (dut.trace_valid_w[j]) begin
                     t_pc = dut.trace_pc_w[32*j +: 32];
@@ -344,11 +384,14 @@ module tb;
                         perf_retired = retired;
                         perf_wait = 0;
                         perf_conflict = 0;
+                        perf_int = 0;
+                        perf_pair = 0;
                     end
                     if (perf_enabled && perf_started && t_pc == perf_end) begin
                         $write("PERF width=%0d cycles=%0d instructions=%0d ", ISSUE_WIDTH,
                             cycles - perf_start, retired - perf_retired);
-                        $display("fp_wait=%0d fp_conflict=%0d", perf_wait, perf_conflict);
+                        $display("fp_wait=%0d fp_conflict=%0d fp_int=%0d fp_pair=%0d",
+                            perf_wait, perf_conflict, perf_int, perf_pair);
                         perf_enabled = 0;
                     end
                     if (t_store &&
