@@ -65,7 +65,7 @@ module edrv32_cpu2_backend2 #(
     output wire [2:0] dc_e_funct3_o,
     output wire dc_e_store_o,
     output wire dc_e_fire_o,
-    output wire [7:2] dc_e_early_addr_o,
+    output wire [31:2] dc_e_early_addr_o,
     input wire dc_e_hit_i,
     input wire [31:0] dc_e_data_i,
 
@@ -659,6 +659,7 @@ module edrv32_cpu2_backend2 #(
     function [31:0] bypass;
         // Newest completed value, except a MUL in W or a MULH in WB (see mull_hit, mulh_hit).
         input [4:0] rs_i;
+        input bank_i;
         input [31:0] bank0_i;
         input [31:0] bank1_i;
         begin
@@ -677,7 +678,7 @@ module edrv32_cpu2_backend2 #(
             else if (wb1_valid_r && wb1_wen_r && wb1_rd_r == rs_i)
                 bypass = wb1_res_r;
             else
-                bypass = rf_bank_r[rs_i] ? bank1_i : bank0_i;
+                bypass = bank_i ? bank1_i : bank0_i;
         end
     endfunction
 
@@ -709,6 +710,10 @@ module edrv32_cpu2_backend2 #(
     wire [2:0] d0_src2_w;
     wire [2:0] d1_src1_w;
     wire [2:0] d1_src2_w;
+    wire [1:0] d_old_bank_w;
+    wire [1:0] d_young_bank_w;
+    wire [1:0] d0_bank_w;
+    wire [1:0] d1_bank_w;
     wire [31:0] d0_base1_w;
     wire [31:0] d0_base2_w;
     wire [31:0] d1_base1_w;
@@ -743,10 +748,16 @@ module edrv32_cpu2_backend2 #(
     assign d0_src2_w = ib_swap_i ? d_young_src2_w[2:0] : d_old_src2_w[2:0];
     assign d1_src1_w = ib_swap_i ? d_old_src1_w[2:0] : d_young_src1_w[2:0];
     assign d1_src2_w = ib_swap_i ? d_old_src2_w[2:0] : d_young_src2_w[2:0];
-    assign d0_base1_w = bypass(d0_rs1_w, rf0_a_w, rf1_a_w);
-    assign d0_base2_w = bypass(d0_rs2_w, rf0_b_w, rf1_b_w);
-    assign d1_base1_w = bypass(d1_rs1_w, rf0_c_w, rf1_c_w);
-    assign d1_base2_w = bypass(d1_rs2_w, rf0_d_w, rf1_d_w);
+    // The bank lookup also starts from the IB heads, beside the steering (card 126).
+    assign d_old_bank_w = {rf_bank_r[ib_old_instr_i[24:20]], rf_bank_r[ib_old_instr_i[19:15]]};
+    assign d_young_bank_w = {rf_bank_r[ib_young_instr_i[24:20]],
+        rf_bank_r[ib_young_instr_i[19:15]]};
+    assign d0_bank_w = ib_swap_i ? d_young_bank_w : d_old_bank_w;
+    assign d1_bank_w = ib_swap_i ? d_old_bank_w : d_young_bank_w;
+    assign d0_base1_w = bypass(d0_rs1_w, d0_bank_w[0], rf0_a_w, rf1_a_w);
+    assign d0_base2_w = bypass(d0_rs2_w, d0_bank_w[1], rf0_b_w, rf1_b_w);
+    assign d1_base1_w = bypass(d1_rs1_w, d1_bank_w[0], rf0_c_w, rf1_c_w);
+    assign d1_base2_w = bypass(d1_rs2_w, d1_bank_w[1], rf0_d_w, rf1_d_w);
     assign d0_mull1_w = mull_hit(d0_rs1_w);
     assign d0_mulh1_w = mulh_hit(d0_rs1_w);
     assign d0_op1_w = d0_lui_w ? 32'b0 : d0_auipc_w ? ib_p0_pc_i :
@@ -849,6 +860,11 @@ module edrv32_cpu2_backend2 #(
     // ------------------------------------------------------------------
     wire e_taken_w;
     wire [31:0] e_target_w;
+    /* verilator lint_off UNUSEDSIGNAL */
+    wire [2:0] e_jcarry_w;
+    /* verilator lint_on UNUSEDSIGNAL */
+    wire [29:0] e_jneed_w;
+    wire [28:0] e_jgen_w;
     wire e_tmatch_w;
     wire e_pred_taken_w;
     wire e_cf_w;
@@ -858,7 +874,13 @@ module edrv32_cpu2_backend2 #(
     assign e_cf_w = de_br_r || de_jump_r;
     assign e_taken_w = de_br_r ? (de_bx_pipe_r ? e1_cond_w : e0_cond_w) : de_jump_r;
     assign e_target_w = de_jalr_r ? {e0_sum_w[31:1], 1'b0} : de_target_r;
-    assign e_tmatch_w = de_jalr_r ? e0_sum_w[31:2] == de_bp_r[29:0] : de_tgt_ok_r;
+    // a + b == k without the carry chain (PDS card 126): the carry into each bit that k
+    // requires must equal the carry out of the bit below. JALR always adds the immediate.
+    assign e_jcarry_w = {1'b0, e0_op1_w[1:0]} + {1'b0, de0_imm_r[1:0]};
+    assign e_jneed_w = e0_op1_w[31:2] ^ de0_imm_r[31:2] ^ de_bp_r[29:0];
+    assign e_jgen_w = (e0_op1_w[30:2] & de0_imm_r[30:2]) |
+        ((e0_op1_w[30:2] | de0_imm_r[30:2]) & ~de_bp_r[28:0]);
+    assign e_tmatch_w = de_jalr_r ? e_jneed_w == {e_jgen_w, e_jcarry_w[2]} : de_tgt_ok_r;
     assign e_pred_taken_w = de_bp_r[30];
     // A predicted-taken instruction that is not a control transfer has e_taken_w = 0.
     assign e_mispredict_w = de_bx_valid_r &&
@@ -922,7 +944,7 @@ module edrv32_cpu2_backend2 #(
     assign dc_e_addr_o = e_addr_w;
     assign dc_e_funct3_o = de0_instr_r[14:12];
     assign dc_e_store_o = de0_store_r;
-    assign dc_e_early_addr_o = de0_eaddr_r[7:2];
+    assign dc_e_early_addr_o = de0_eaddr_r[31:2];
     assign dc_e_fire_o = e_fire_w && de0_valid_r && e_mem_w;
 
     // ------------------------------------------------------------------

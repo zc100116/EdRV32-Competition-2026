@@ -122,7 +122,7 @@ module edrv32_cpu2_top #(
     wire [2:0] dc_e_funct3_w;
     wire dc_e_store_w;
     wire dc_e_fire_w;
-    wire [7:2] dc_e_early_addr_w;
+    wire [31:2] dc_e_early_addr_w;
     wire dc_e_hit_w;
     wire [31:0] dc_e_data_w;
     wire dc_m_store_w;

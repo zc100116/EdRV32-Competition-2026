@@ -51,7 +51,7 @@ module edrv32_cpu2_backend #(
     output wire [2:0] dc_e_funct3_o,
     output wire dc_e_store_o,
     output wire dc_e_fire_o,
-    output wire [7:2] dc_e_early_addr_o,
+    output wire [31:2] dc_e_early_addr_o,
     input wire dc_e_hit_i,
     input wire [31:0] dc_e_data_i,
 
@@ -624,7 +624,7 @@ module edrv32_cpu2_backend #(
     assign dc_e_addr_o = e_addr_w;
     assign dc_e_funct3_o = de_instr_r[14:12];
     assign dc_e_store_o = de_store_r;
-    assign dc_e_early_addr_o = de_eaddr_r[7:2];
+    assign dc_e_early_addr_o = de_eaddr_r[31:2];
     assign dc_e_fire_o = e_fire_w && e_mem_w;
 
     // ------------------------------------------------------------------

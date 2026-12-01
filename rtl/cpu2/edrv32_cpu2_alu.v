@@ -30,7 +30,8 @@ module edrv32_cpu2_alu (
     assign diff_w = {1'b0, op1_i} - {1'b0, b_i};
     assign ltu_w = diff_w[32];
     assign lt_w = op1_i[31] != b_i[31] ? op1_i[31] : diff_w[31];
-    assign eq_w = op1_i == b_i;
+    // Only branches use equality, and their second operand is never the immediate.
+    assign eq_w = op1_i == op2_i;
     always @(*) begin
         if (funct3_i == 3'd1)
             shift_w = op1_i << b_i[4:0];
