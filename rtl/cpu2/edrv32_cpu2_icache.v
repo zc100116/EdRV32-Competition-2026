@@ -1,5 +1,5 @@
 // File: edrv32_cpu2_icache.v
-// Spec: cpu-v2-spec 3.8, 3.9, 5.5, 6.4; cache-spec 2.3, 5.3, 6;
+// Spec: cpu-v2-spec 3.9, 5.5, 6.4; cache-spec 2.3, 5.3, 6;
 // design 2026-11-30-cpu2-rewrite-microarch.
 // Description: 32 KiB 2-way I$ with 64-bit fetch groups. The frontend addresses the
 // arrays in F0 and compares in F1; one miss at a time is filled from F2. Uncached ROM

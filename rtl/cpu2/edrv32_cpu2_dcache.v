@@ -1,5 +1,5 @@
 // File: edrv32_cpu2_dcache.v
-// Spec: cpu-v2-spec 3.8, 3.9, 5.2, 5.5, 6.4; cache-spec 2.3, 4, 5.3, 5.4, 6;
+// Spec: cpu-v2-spec 3.9, 5.2, 5.5, 6.4; cache-spec 2.3, 4, 5.3, 5.4, 6;
 // design 2026-11-30-cpu2-rewrite-microarch.
 // Description: 32 KiB 2-way write-back D$. One read port is shared by the W slow path,
 // E normal loads and D early loads with registered priority; one lookup block serves
