@@ -1,0 +1,109 @@
+Zbb endpoint/intermediate-node paths in native top200 setup
+Startpoint	Endpoint	Slack(ns)	Logic Levels
+u_core/g_dual.u_backend/em0_res_r[31]/opit_0/CLK	u_core/g_dual.u_backend/mw0_res_r[3]/opit_0_L6Q_perm/I4	0.065	13
+u_core/u_dcache/g_way[1].u_tag/u_ip/U_ipm2l_sdpram_ip_ram_cpu2_cache_dtag/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/CLKB	u_core/g_dual.u_backend/mw0_res_r[2]/opit_0_L6Q_perm/I4	0.107	6
+u_core/g_dual.u_backend/em0_res_r[2]/opit_0/CLK	u_core/g_dual.u_backend/mw0_res_r[29]/opit_0_L6Q_perm/I0	0.189	6
+u_core/g_dual.u_backend/em0_res_r[2]/opit_0/CLK	u_core/g_dual.u_backend/mw0_res_r[21]/opit_0_L6Q_perm/I3	0.223	6
+Worst matching path detail
+Startpoint  : u_core/g_dual.u_backend/em0_res_r[31]/opit_0/CLK
+Endpoint    : u_core/g_dual.u_backend/mw0_res_r[3]/opit_0_L6Q_perm/I4
+Path Group  : clk_cpu2_core2
+Path Type   : max (slow corner)
+Path Class  : sequential timing path
+Clock Skew  :    -0.105  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+  Capture Clock Delay     :  3.742
+  Launch Clock Delay      :  4.401
+  Clock Pessimism Removal :  0.554
+
+ Location                          Delay Type             Incr        Path         Logical Resource 
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core2 (rising edge)
+                                                         0.000       0.000 r                        
+ D18                                                     0.000       0.000 r       clk_i (port)     
+                                   net (fanout=1)        0.046       0.046         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.897       0.943 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       0.943         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.110       1.053 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        1.514       2.567         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.177       2.744 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=5751)     1.657       4.401         ntclkbufg_0      
+ CLMA_561_1194/CLK                                                         r       u_core/g_dual.u_backend/em0_res_r[31]/opit_0/CLK
+
+ CLMA_561_1194/CR1                 tco                   0.264       4.665 r       u_core/g_dual.u_backend/em0_res_r[31]/opit_0/Q
+                                   net (fanout=22)       1.313       5.978         u_core/g_dual.u_backend/em0_res_r [31]
+ CLMS_495_1183/B1                                                                  u_core/g_dual.u_backend/u_zbb/N111_1.fsub_2/gateop_perm/I1
+ CLMS_495_1183/COUT                td                    0.386       6.364 f       u_core/g_dual.u_backend/u_zbb/N111_1.fsub_4/gateop_perm/COUT
+                                   net (fanout=1)        0.000       6.364         u_core/g_dual.u_backend/u_zbb/N111_1.co [4]
+ CLMS_495_1189/CIN                                                                 u_core/g_dual.u_backend/u_zbb/N111_1.fsub_5/gateop_perm/CIN
+ CLMS_495_1189/COUT                td                    0.090       6.454 f       u_core/g_dual.u_backend/u_zbb/N111_1.fsub_8/gateop_perm/COUT
+                                   net (fanout=1)        0.000       6.454         u_core/g_dual.u_backend/u_zbb/N111_1.co [8]
+ CLMS_495_1195/CIN                                                                 u_core/g_dual.u_backend/u_zbb/N111_1.fsub_9/gateop_perm/CIN
+ CLMS_495_1195/COUT                td                    0.090       6.544 f       u_core/g_dual.u_backend/u_zbb/N111_1.fsub_12/gateop_perm/COUT
+                                   net (fanout=1)        0.000       6.544         u_core/g_dual.u_backend/u_zbb/N111_1.co [12]
+ CLMS_495_1201/CIN                                                                 u_core/g_dual.u_backend/u_zbb/N111_1.fsub_13/gateop_perm/CIN
+ CLMS_495_1201/COUT                td                    0.090       6.634 f       u_core/g_dual.u_backend/u_zbb/N111_1.fsub_16/gateop_perm/COUT
+                                   net (fanout=1)        0.000       6.634         u_core/g_dual.u_backend/u_zbb/N111_1.co [16]
+ CLMS_495_1207/CIN                                                                 u_core/g_dual.u_backend/u_zbb/N111_1.fsub_17/gateop_perm/CIN
+ CLMS_495_1207/COUT                td                    0.090       6.724 f       u_core/g_dual.u_backend/u_zbb/N111_1.fsub_20/gateop_perm/COUT
+                                   net (fanout=1)        0.000       6.724         u_core/g_dual.u_backend/u_zbb/N111_1.co [20]
+ CLMS_495_1213/CIN                                                                 u_core/g_dual.u_backend/u_zbb/N111_1.fsub_21/gateop_perm/CIN
+ CLMS_495_1213/COUT                td                    0.090       6.814 f       u_core/g_dual.u_backend/u_zbb/N111_1.fsub_24/gateop_perm/COUT
+                                   net (fanout=1)        0.000       6.814         u_core/g_dual.u_backend/u_zbb/N111_1.co [24]
+ CLMS_495_1219/CIN                                                                 u_core/g_dual.u_backend/u_zbb/N111_1.fsub_25/gateop_perm/CIN
+ CLMS_495_1219/Y1                  td                    0.142       6.956 r       u_core/g_dual.u_backend/u_zbb/N111_1.fsub_26/gateop_perm/Y
+                                   net (fanout=1)        0.465       7.421         u_core/g_dual.u_backend/u_zbb/N111 [26]
+ CLMA_483_1213/A4                                                                  u_core/g_dual.u_backend/u_zbb/N113[26]_1/gateop_perm/I4
+ CLMA_483_1213/Y0                  td                    0.101       7.522 r       u_core/g_dual.u_backend/u_zbb/N113[26]_1/gateop_perm/L6
+                                   net (fanout=2)        0.125       7.647         u_core/g_dual.u_backend/u_zbb/N113 [26]
+ CLMA_483_1213/B5                                                                  u_core/g_dual.u_backend/u_zbb/N301_sum0_3/LUT6_inst_perm/I5
+ CLMA_483_1213/Y1                  td                    0.078       7.725 r       u_core/g_dual.u_backend/u_zbb/N301_sum0_3/LUT6_inst_perm/L6
+                                   net (fanout=5)        0.419       8.144         u_core/g_dual.u_backend/u_zbb/N301 [0]
+ CLMA_483_1194/C5                                                                  u_core/g_dual.u_backend/u_zbb/N331_sum0_3/gateop_perm/I5
+ CLMA_483_1194/Y2                  td                    0.078       8.222 r       u_core/g_dual.u_backend/u_zbb/N331_sum0_3/gateop_perm/L6
+                                   net (fanout=1)        0.645       8.867         u_core/g_dual.u_backend/u_zbb/N331 [0]
+ CLMA_513_1176/A1                                                                  u_core/g_dual.u_backend/u_zbb/cnt_w_maj1_1/LUT6_inst_perm/I1
+ CLMA_513_1176/Y0                  td                    0.235       9.102 r       u_core/g_dual.u_backend/u_zbb/cnt_w_maj1_1/LUT6_inst_perm/L6
+                                   net (fanout=2)        0.126       9.228         u_core/g_dual.u_backend/u_zbb/_N560
+ CLMS_513_1177/B4                                                                  u_core/g_dual.u_backend/u_zbb/cnt_w_maj2_1/gateop_perm/I4
+ CLMS_513_1177/Y1                  td                    0.097       9.325 f       u_core/g_dual.u_backend/u_zbb/cnt_w_maj2_1/gateop_perm/L6
+                                   net (fanout=3)        0.464       9.789         u_core/g_dual.u_backend/_N564
+ CLMA_519_1140/C2                                                                  u_core/g_dual.u_backend/N2763_26[3]/LUT6_inst_perm/I2
+ CLMA_519_1140/Y2                  td                    0.188       9.977 r       u_core/g_dual.u_backend/N2763_26[3]/LUT6_inst_perm/L6
+                                   net (fanout=1)        0.125      10.102         u_core/g_dual.u_backend/_N9090
+ CLMA_519_1140/D4                                                          r       u_core/g_dual.u_backend/mw0_res_r[3]/opit_0_L6Q_perm/I4
+
+ Data arrival time                                                  10.102         Logic Levels: 13 
+                                                                                   Logic: 2.019ns(35.415%), Route: 3.682ns(64.585%)
+----------------------------------------------------------------------------------------------------
+
+ Clock clk_cpu2_core2 (rising edge)
+                                                         6.061       6.061 r                        
+ D18                                                     0.000       6.061 r       clk_i (port)     
+                                   net (fanout=1)        0.046       6.107         clk_i            
+ IOBD_0_1386/PAD                                                                   clk_i_ibuf/opit_0/I
+ IOBD_0_1386/DIN                   td                    0.766       6.873 r       clk_i_ibuf/opit_0/O
+                                   net (fanout=1)        0.000       6.873         clk_i_ibuf/ntD   
+ IOLHR_16_1386/DI                                                                  clk_i_ibuf/opit_1/DI
+ IOLHR_16_1386/DI_TO_CLK           td                    0.095       6.968 r       clk_i_ibuf/opit_1/DI_TO_CLK
+                                   net (fanout=1)        1.292       8.260         nt_clk_i         
+ USCM_383_930/CLKIN0                                                               clkbufg_0/gopclkbufg/CLK
+ USCM_383_930/CLKOUT               td                    0.150       8.410 r       clkbufg_0/gopclkbufg/CLKOUT
+                                   net (fanout=5751)     1.393       9.803         ntclkbufg_0      
+ CLMA_519_1140/CLK                                                         r       u_core/g_dual.u_backend/mw0_res_r[3]/opit_0_L6Q_perm/CLK
+ clock pessimism                                         0.554      10.357                          
+ clock uncertainty                                      -0.050      10.307                          
+
+ Setup time                                             -0.140      10.167                          
+
+ Data required time                                                 10.167                          
+----------------------------------------------------------------------------------------------------
+ Data required time                                                 10.167                          
+ Data arrival time                                                  10.102                          
+----------------------------------------------------------------------------------------------------
+ Slack (MET)                                                         0.065                          
+====================================================================================================
+
