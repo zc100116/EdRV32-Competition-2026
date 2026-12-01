@@ -35,6 +35,8 @@ module edrv32_cpu2_fpu_arith32 (
     input wire [3:0] m_cb_i,
     input wire [3:0] m_cc_i,
     output wire m_greater_o,
+    // Magnitude of the FCVT.fmt.W operand, shared with the D datapath.
+    output wire [31:0] m_int_o,
 
     // W stage commits; the caller checked that the tail is free.
     input wire w_long_i,
@@ -139,13 +141,15 @@ module edrv32_cpu2_fpu_arith32 (
         m_infinite_w ? (m_inf_a_w ? m_sign_a_w : m_sign_c_w) :
         m_swap_w ? m_sign_c_w : m_sign_a_w;
 
-    wire [31:0] m_int_w;
+    wire m_int_neg_w;
     wire [7:0] m_dab_w;
     wire [7:0] m_dba_w;
     wire [7:0] m_diff_w;
     wire [9:0] m_top_w;
     wire signed [10:0] m_align_w;
-    assign m_int_w = (m_a_i ^ {32{m_sign_w}}) + {31'b0, m_sign_w};
+    // m_sign_w would add the operand classes to this path.
+    assign m_int_neg_w = m_a_i[31] && !m_uns_i;
+    assign m_int_o = (m_a_i ^ {32{m_int_neg_w}}) + {31'b0, m_int_neg_w};
     assign m_dab_w = m_ea_w - m_eb_w;
     assign m_dba_w = m_eb_w - m_ea_w;
     assign m_diff_w = m_swap_w ? m_dba_w : m_dab_w;
@@ -170,10 +174,10 @@ module edrv32_cpu2_fpu_arith32 (
         if (m_en_i) begin
             // Conversions reuse the add operands: an integer takes {big, small[7:0]}.
             // FCVT.S.D takes {big, small[23:4]} and its exponent takes top.
-            w_big_r <= m_d2s_i ? m_d2s_sig_i[43:20] : m_i2f_i ? m_int_w[31:8] :
+            w_big_r <= m_d2s_i ? m_d2s_sig_i[43:20] : m_i2f_i ? m_int_o[31:8] :
                 m_swap_w ? m_mb_w : m_ma_w;
             w_small_r <= m_d2s_i ? {m_d2s_sig_i[19:0], 4'b0} :
-                m_i2f_i ? {16'b0, m_int_w[7:0]} : m_swap_w ? m_ma_w : m_mb_w;
+                m_i2f_i ? {16'b0, m_int_o[7:0]} : m_swap_w ? m_ma_w : m_mb_w;
             w_diff_r <= |m_diff_w[7:5] ? 5'd31 : m_diff_w[4:0];
             w_mc_r <= m_mc_w & {24{m_fma_w}};
             w_top_r <= m_d2s_i ? {1'b0, m_d2s_exp_i} : m_top_w;
@@ -204,15 +208,35 @@ module edrv32_cpu2_fpu_arith32 (
     // ------------------------------------------------------------------
     // W: the add completes here; the product only needs its exponent.
     // ------------------------------------------------------------------
-    wire [54:0] w_shifted_w;
+    reg [25:0] w_shift1_w;
+    reg [25:0] w_shift2_w;
+    reg w_lost1_w;
+    reg w_lost2_w;
     wire [26:0] w_aligned_w;
     wire [27:0] w_sum_w;
     wire [31:0] w_high_w;
     wire w_cdom_w;
     wire [9:0] w_exp_w;
     wire [8:0] w_addexp_w;
-    assign w_shifted_w = {w_small_r, 31'b0} >> w_diff_r;
-    assign w_aligned_w = {w_shifted_w[54:29], |w_shifted_w[28:0]};
+    // Each step shifts right and reports whether a one left the 26 bits.
+    always @(*) begin
+        case (w_diff_r[4:3])
+            2'd0: {w_shift1_w, w_lost1_w} = {w_small_r, 2'b0, 1'b0};
+            2'd1: {w_shift1_w, w_lost1_w} = {8'b0, w_small_r[23:6], |w_small_r[5:0]};
+            2'd2: {w_shift1_w, w_lost1_w} = {16'b0, w_small_r[23:14], |w_small_r[13:0]};
+            default: {w_shift1_w, w_lost1_w} = {24'b0, w_small_r[23:22], |w_small_r[21:0]};
+        endcase
+    end
+    always @(*) begin
+        case (w_diff_r[2:1])
+            2'd0: {w_shift2_w, w_lost2_w} = {w_shift1_w, 1'b0};
+            2'd1: {w_shift2_w, w_lost2_w} = {2'b0, w_shift1_w[25:2], |w_shift1_w[1:0]};
+            2'd2: {w_shift2_w, w_lost2_w} = {4'b0, w_shift1_w[25:4], |w_shift1_w[3:0]};
+            default: {w_shift2_w, w_lost2_w} = {6'b0, w_shift1_w[25:6], |w_shift1_w[5:0]};
+        endcase
+    end
+    assign w_aligned_w = {w_diff_r[0] ? {1'b0, w_shift2_w[25:1]} : w_shift2_w,
+        w_lost1_w || w_lost2_w || (w_diff_r[0] && w_shift2_w[0])};
     assign w_sum_w = {1'b0, w_big_r, 3'b0} +
         {w_meta_r[4], w_aligned_w ^ {27{w_meta_r[4]}}} + {27'b0, w_meta_r[4]};
     assign w_high_w = w_i2f_r ? {w_big_r, w_small_r[7:0]} : {w_sum_w, 4'b0};
@@ -377,7 +401,12 @@ module edrv32_cpu2_fpu_arith32 (
     reg [6:0] t2_shift_r;
     reg [76:0] t2_value_r;
     reg [META-1:0] t2_meta_r;
-    wire [76:0] t2_shifted_w;
+    reg [63:0] t2_shift1_w;
+    reg [39:0] t2_shift2_w;
+    reg [33:0] t2_shift3_w;
+    reg t2_lost1_w;
+    reg t2_lost2_w;
+    reg t2_lost3_w;
     wire t2_sign_w;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i)
@@ -392,7 +421,31 @@ module edrv32_cpu2_fpu_arith32 (
         t2_value_r <= t1_value_w;
         t2_meta_r <= t1_meta_r;
     end
-    assign t2_shifted_w = t2_value_r << t2_shift_r;
+    // Each step shifts left, keeps only the bits that can still reach the top 33, and
+    // reports whether it dropped a one. The shift is at most 79.
+    always @(*) begin
+        case (t2_shift_r[6:5])
+            2'd0: {t2_shift1_w, t2_lost1_w} = {t2_value_r[76:13], |t2_value_r[12:0]};
+            2'd1: {t2_shift1_w, t2_lost1_w} = {t2_value_r[44:0], 19'b0, 1'b0};
+            default: {t2_shift1_w, t2_lost1_w} = {t2_value_r[12:0], 51'b0, 1'b0};
+        endcase
+    end
+    always @(*) begin
+        case (t2_shift_r[4:3])
+            2'd0: {t2_shift2_w, t2_lost2_w} = {t2_shift1_w[63:24], |t2_shift1_w[23:0]};
+            2'd1: {t2_shift2_w, t2_lost2_w} = {t2_shift1_w[55:16], |t2_shift1_w[15:0]};
+            2'd2: {t2_shift2_w, t2_lost2_w} = {t2_shift1_w[47:8], |t2_shift1_w[7:0]};
+            default: {t2_shift2_w, t2_lost2_w} = {t2_shift1_w[39:0], 1'b0};
+        endcase
+    end
+    always @(*) begin
+        case (t2_shift_r[2:1])
+            2'd0: {t2_shift3_w, t2_lost3_w} = {t2_shift2_w[39:6], |t2_shift2_w[5:0]};
+            2'd1: {t2_shift3_w, t2_lost3_w} = {t2_shift2_w[37:4], |t2_shift2_w[3:0]};
+            2'd2: {t2_shift3_w, t2_lost3_w} = {t2_shift2_w[35:2], |t2_shift2_w[1:0]};
+            default: {t2_shift3_w, t2_lost3_w} = {t2_shift2_w[33:0], 1'b0};
+        endcase
+    end
     // An exact zero difference is positive except when rounding down.
     assign t2_sign_w = t2_zero_r && t2_meta_r[13] && t2_meta_r[12:11] == SP_NONE ?
         t2_meta_r[19:17] == RDN : t2_meta_r[14];
@@ -435,9 +488,9 @@ module edrv32_cpu2_fpu_arith32 (
         t3_flags_r <= t2_meta_r[10:9];
         t3_rd_r <= t2_meta_r[24:20];
         t3_exp_r <= t2_meta_r[8:0] - {2'b0, t2_shift_r};
-        t3_sig_r <= t2_shifted_w[76:45];
-        t3_half_r <= t2_shifted_w[44];
-        t3_sticky_r <= |t2_shifted_w[43:0] || t2_sticky_r;
+        {t3_sig_r, t3_half_r} <= t2_shift_r[0] ? t2_shift3_w[32:0] : t2_shift3_w[33:1];
+        t3_sticky_r <= t2_lost1_w || t2_lost2_w || t2_lost3_w ||
+            (!t2_shift_r[0] && t2_shift3_w[0]) || t2_sticky_r;
     end
 
     wire t3_rest_w;
@@ -451,6 +504,7 @@ module edrv32_cpu2_fpu_arith32 (
     wire [32:0] t3_a_w;
     wire [32:0] t3_b_w;
     wire [32:0] t3_sum_w;
+    wire t3_carry_w;
     wire t3_over_w;
     wire t3_iover_w;
     wire t3_tiny_w;
@@ -469,7 +523,12 @@ module edrv32_cpu2_fpu_arith32 (
     assign t3_a_w = {1'b0, t3_exp_r, 23'b0} & {33{!t3_f2i_r}};
     assign t3_b_w = t3_f2i_r ? {1'b0, t3_sig_r} ^ {33{t3_neg_w}} : {9'b0, t3_sig_r[31:8]};
     assign t3_sum_w = t3_a_w + t3_b_w + {32'b0, t3_inc_w ^ t3_neg_w};
-    assign t3_over_w = t3_sum_w[31] || &t3_sum_w[30:23];
+    // The exponent field of the sum is t3_exp_r + hidden bit + fraction carry. Deciding
+    // the overflow from these keeps it off the carry chain.
+    assign t3_carry_w = t3_inc_w && &t3_sig_r[30:8];
+    assign t3_over_w = t3_exp_r[8] || (&t3_exp_r[7:2] && (&t3_exp_r[1:0] ||
+        (t3_exp_r[1] && (t3_sig_r[31] || t3_carry_w)) ||
+        (t3_exp_r[0] && t3_sig_r[31] && t3_carry_w)));
     assign t3_iover_w = t3_special_r[1] || t3_sum_w[32] ^ (t3_sum_w[31] && !t3_uns_r);
     // Tiny after rounding: rounding a subnormal to 24 bits must not reach 2^-126.
     assign t3_fine_w = t3_sig_r[7] && ((t3_near_r && t3_sig_r[6]) ||

@@ -334,6 +334,7 @@ module edrv32_cpu2_fpu #(
     wire [3:0] m_cb_w;
     wire [3:0] m_cc_w;
     wire m_greater_w;
+    wire [31:0] m_int_w;
     wire m_nv_w;
     wire [31:0] short32_data_w;
     assign m_ca_w = classify(m_a_r);
@@ -418,6 +419,7 @@ module edrv32_cpu2_fpu #(
         .m_cb_i(m_cb_w),
         .m_cc_i(m_cc_w),
         .m_greater_o(m_greater_w),
+        .m_int_o(m_int_w),
         .w_long_i(w_commit_i && (w_kind_r[K_MUL] || w_kind_r[K_FMA]) &&
             !w_kind_r[K_DP]),
         .w_short_i(w_commit_i && w_short_w),
@@ -645,6 +647,7 @@ module edrv32_cpu2_fpu #(
                     m_instr_r[3:2]),
                 .m_rm_i(m_rm_r),
                 .m_rd_i(m_instr_r[11:7]),
+                .m_int_i(m_int_w),
                 .m_a_i({m_ah_r, m_a_r}),
                 .m_b_i({m_bh_r, m_b_r}),
                 .m_c_i({m_ch_r, m_c_r}),
@@ -750,7 +753,7 @@ module edrv32_cpu2_fpu #(
                 .flags_o(div_flags_w)
             );
             /* verilator lint_off UNUSEDSIGNAL */
-            wire unused_single_w = ^{e_high_i, w_low_i, e_ah_w, e_bh_w, e_ch_w,
+            wire unused_single_w = ^{e_high_i, w_low_i, e_ah_w, e_bh_w, e_ch_w, m_int_w,
                 d_t3_data_w[63:32], div_q_w[55:26], div_exp_w[11:9]};
             /* verilator lint_on UNUSEDSIGNAL */
         end
