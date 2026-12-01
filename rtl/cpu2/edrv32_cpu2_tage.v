@@ -308,15 +308,16 @@ module edrv32_cpu2_tage (
         (c_base_r == 2'b00 ? 2'b00 : c_base_r - 2'd1);
     reg alloc_done_w;
     reg [15:0] row_w;
+    integer j;
     always @(*) begin
         new_row_w = c_row_r;
         row_we_w = {NT{1'b0}};
         alloc_done_w = 1'b0;
-        for (i = 0; i < NT; i = i + 1) begin
-            row_w = c_row_r[i*16 +: 16];
-            if (c_valid_r && c_prov_r == i[1:0] + 2'd1 && row_w[15] &&
-                row_w[14:5] == c_tag_r[i*10 +: 10]) begin
-                row_we_w[i] = 1'b1;
+        for (j = 0; j < NT; j = j + 1) begin
+            row_w = c_row_r[j*16 +: 16];
+            if (c_valid_r && c_prov_r == j[1:0] + 2'd1 && row_w[15] &&
+                row_w[14:5] == c_tag_r[j*10 +: 10]) begin
+                row_we_w[j] = 1'b1;
                 if (c_taken_r)
                     row_w[4:2] = row_w[4:2] == 3'd7 ? 3'd7 : row_w[4:2] + 3'd1;
                 else
@@ -328,16 +329,16 @@ module edrv32_cpu2_tage (
                         row_w[1:0] = row_w[1:0] == 2'd0 ? 2'd0 : row_w[1:0] - 2'd1;
                 end
             end
-            if (c_valid_r && c_pred_r != c_taken_r && i[1:0] >= c_prov_r && !alloc_done_w) begin
-                row_we_w[i] = 1'b1;
+            if (c_valid_r && c_pred_r != c_taken_r && j[1:0] >= c_prov_r && !alloc_done_w) begin
+                row_we_w[j] = 1'b1;
                 if (!row_w[15] || row_w[1:0] == 2'd0) begin
-                    row_w = {1'b1, c_tag_r[i*10 +: 10], c_taken_r ? 3'd4 : 3'd3, 2'd0};
+                    row_w = {1'b1, c_tag_r[j*10 +: 10], c_taken_r ? 3'd4 : 3'd3, 2'd0};
                     alloc_done_w = 1'b1;
                 end else begin
                     row_w[1:0] = row_w[1:0] - 2'd1;
                 end
             end
-            new_row_w[i*16 +: 16] = row_w;
+            new_row_w[j*16 +: 16] = row_w;
         end
     end
 
@@ -354,12 +355,13 @@ module edrv32_cpu2_tage (
             lwb_valid_r <= c_valid_r;
         end
     end
+    integer m;
     always @(posedge clk_i) begin
         b_bidx_r <= ev_pc_i[13:2];
         b_taken_r <= ev_taken_i;
         b_idx_r <= a_idx_w;
-        for (n = 0; n < NT; n = n + 1)
-            b_tag_r[n*10 +: 10] <= ev_info_i[n*19+9 +: 10];
+        for (m = 0; m < NT; m = m + 1)
+            b_tag_r[m*10 +: 10] <= ev_info_i[m*19+9 +: 10];
         b_prov_r <= ev_prov_i;
         b_pred_r <= ev_pred_i;
         b_alt_r <= ev_alt_i;

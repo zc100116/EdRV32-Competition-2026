@@ -4,8 +4,9 @@
 package edrv32_axi64_memory_pkg;
     byte unsigned memory[bit [31:0]];
     byte unsigned reference_memory[bit [31:0]];
-    bit [31:0] error_read_addr = '1;
-    bit [31:0] error_write_addr = '1;
+    // All ones means no error line; edrv32_axi64_memory sets both at time zero.
+    bit [31:0] error_read_addr;
+    bit [31:0] error_write_addr;
     int unsigned delay_max = 3;
     bit random_stalls = 1;
 

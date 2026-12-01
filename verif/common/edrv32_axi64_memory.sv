@@ -27,6 +27,11 @@ module edrv32_axi64_memory (
     int unsigned reads;
     int unsigned writes;
 
+    initial begin
+        error_read_addr = '1;
+        error_write_addr = '1;
+    end
+
     always @(posedge clk_i) begin
         if (!rst_n_i) begin
             reading <= 0;
