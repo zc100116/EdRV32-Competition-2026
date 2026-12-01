@@ -19,6 +19,28 @@ def isa_name(fmt):
     return ISA.replace('rv32im_', 'rv32im' + {'NONE': '', 'F': 'f', 'FD': 'fd'}[fmt] + '_')
 
 
+def make_image(elf, out, entry):
+    """Write mem.hex; with an entry symbol, add a reset jump to it. Return tohost."""
+    subprocess.run([sys.executable, str(ROOT / 'tools/elf2mem.py'), str(elf), str(out)],
+                   check=True, stdout=subprocess.DEVNULL)
+    image = []
+    for region, base in [('rom', 0), ('sram', 0x10000000), ('ddr', 0x80000000)]:
+        for line in (out / (region + '.hex')).read_text().splitlines():
+            image.append(f'@{int(line[1:], 16) + base:08x}' if line.startswith('@') else line)
+    symbols = subprocess.check_output(['riscv-none-elf-nm', str(elf)], text=True)
+    if entry:
+        address = next(int(line.split()[0], 16) for line in symbols.splitlines()
+                       if line.split()[-1] == entry)
+        # The same program ELF goes to Spike and DUT. Only DUT executes reset ROM;
+        # Spike's debug module reserves that address range (V02 approved window).
+        boot = struct.pack('<III', (((address + 0x800) >> 12) << 12) | 0x297,
+                           ((address & 0xfff) << 20) | 0x28293, 0x28067)
+        image += ['@00000000', *[f'{byte:02x}' for byte in boot]]
+    (out / 'mem.hex').write_text('\n'.join(image) + '\n')
+    return next(int(line.split()[0], 16) for line in symbols.splitlines()
+                if line.split()[-1] == 'tohost')
+
+
 def build(source, name, *, arch=False, fmt='NONE', output=OUT, program_only=False):
     out = output / name
     out.mkdir(parents=True, exist_ok=True)
@@ -52,24 +74,7 @@ def build(source, name, *, arch=False, fmt='NONE', output=OUT, program_only=Fals
            *(['-Wl,-e,' + entry] if program_only else [str(ENV / 'boot.S')]),
            str(source), '-o', str(elf)]
     subprocess.run(cmd, check=True)
-    subprocess.run([sys.executable, str(ROOT / 'tools/elf2mem.py'), str(elf), str(out)],
-                   check=True, stdout=subprocess.DEVNULL)
-    image = []
-    for region, base in [('rom', 0), ('sram', 0x10000000), ('ddr', 0x80000000)]:
-        for line in (out / (region + '.hex')).read_text().splitlines():
-            image.append(f'@{int(line[1:], 16) + base:08x}' if line.startswith('@') else line)
-    symbols = subprocess.check_output(['riscv-none-elf-nm', str(elf)], text=True)
-    if program_only:
-        address = next(int(line.split()[0], 16) for line in symbols.splitlines()
-                       if line.split()[-1] == entry)
-        # The same program ELF goes to Spike and DUT. Only DUT executes reset ROM;
-        # Spike's debug module reserves that address range (V02 approved window).
-        boot = struct.pack('<III', (((address + 0x800) >> 12) << 12) | 0x297,
-                           ((address & 0xfff) << 20) | 0x28293, 0x28067)
-        image += ['@00000000', *[f'{byte:02x}' for byte in boot]]
-    (out / 'mem.hex').write_text('\n'.join(image) + '\n')
-    tohost = next(int(line.split()[0], 16) for line in symbols.splitlines()
-                  if line.split()[-1] == 'tohost')
+    tohost = make_image(elf, out, entry if program_only else None)
     return {'name': name, 'image': str(out.relative_to(ROOT) / 'mem.hex'),
             'elf': str(elf.relative_to(ROOT)), 'tohost': f'{tohost:08x}', 'format': fmt}
 

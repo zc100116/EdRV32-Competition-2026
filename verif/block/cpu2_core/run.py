@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# File: run.py; Spec: cpu-v2-testplan CV01/CV06/CV15; Clock: host.
-"""Run the CPU core smoke or short CoreMark measurement in every configuration."""
+# File: run.py; Spec: cpu-v2-testplan CV01/CV06/CV15, fpu-testplan FV17; Clock: host.
+"""Run the CPU core smoke, or CoreMark and the FP workloads, in every configuration."""
 from pathlib import Path
 import subprocess
 import sys
@@ -18,4 +18,6 @@ for width, fmt in CONFIGS:
     if mode == 'perf':
         command += ['--program', 'coremark']
     subprocess.run(command, check=True)
+if mode == 'perf':
+    subprocess.run([sys.executable, str(ROOT / 'tools/cpu/run_cpu2_fp_perf.py')], check=True)
 print('PASS CPU2 ' + mode)

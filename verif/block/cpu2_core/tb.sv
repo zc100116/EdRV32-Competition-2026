@@ -101,6 +101,8 @@ module tb;
     bit [31:0] perf_end;
     longint unsigned perf_start;
     longint unsigned perf_retired;
+    longint unsigned perf_wait;
+    longint unsigned perf_conflict;
     integer trace_fd;
     string trace_path;
     bit [31:0] t_pc;
@@ -180,6 +182,25 @@ module tb;
             end
     end
 
+    wire fp_wait;
+    wire fp_conflict;
+    generate
+        if (FPU_FORMAT == "NONE") begin : g_no_fp
+            assign fp_wait = 1'b0;
+            assign fp_conflict = 1'b0;
+        end else if (ISSUE_WIDTH == 1) begin : g_fp_single
+            assign fp_wait = dut.g_single.u_backend.fp_wait_w &&
+                dut.g_single.u_backend.de_v_w;
+            assign fp_conflict = dut.g_single.u_backend.fp_conflict_w &&
+                dut.g_single.u_backend.mw_v_w;
+        end else begin : g_fp_dual
+            assign fp_wait = dut.g_dual.u_backend.fp_wait_w &&
+                dut.g_dual.u_backend.de0_v_w;
+            assign fp_conflict = dut.g_dual.u_backend.fp_conflict_w &&
+                dut.g_dual.u_backend.mw0_v_w;
+        end
+    endgenerate
+
     task automatic flush_pending();
         while (pending_text.size() != 0 && !pending_div[0]) begin
             if (trace_fd != 0) begin
@@ -207,6 +228,9 @@ module tb;
                 $display("TRAP pc=%08x cause=%08x tval=%08x cycle=%0d",
                     dut.trace_trap_pc_w, dut.trace_cause_w, dut.trace_tval_w, cycles);
             // Trace fields are ordered by age, older instruction first.
+            // Cycles in which E waits for an FP hazard, or W for an FP write-back conflict.
+            if (fp_wait) perf_wait++;
+            if (fp_conflict) perf_conflict++;
             for (int j = 0; j < ISSUE_WIDTH; j++)
                 if (dut.trace_valid_w[j]) begin
                     t_pc = dut.trace_pc_w[32*j +: 32];
@@ -234,10 +258,14 @@ module tb;
                         perf_started = 1;
                         perf_start = cycles;
                         perf_retired = retired;
+                        perf_wait = 0;
+                        perf_conflict = 0;
                     end
                     if (perf_enabled && perf_started && t_pc == perf_end) begin
-                        $display("PERF width=%0d cycles=%0d instructions=%0d", ISSUE_WIDTH,
-                            cycles - perf_start, retired - perf_retired);
+                        $display({"PERF width=%0d cycles=%0d instructions=%0d ",
+                            "fp_wait=%0d fp_conflict=%0d"}, ISSUE_WIDTH,
+                            cycles - perf_start, retired - perf_retired, perf_wait,
+                            perf_conflict);
                         perf_enabled = 0;
                     end
                     if (t_store &&
