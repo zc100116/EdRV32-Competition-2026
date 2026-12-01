@@ -125,6 +125,8 @@ def main():
                (ENV / 'stall_load.S', 'stall_load'),
                (ENV / 'drain_load.S', 'drain_load'),
                (ENV / 'fill_victim.S', 'fill_victim'),
+               (ENV / 'ram_collide.S', 'ram_collide'),
+               (ENV / 'fetch_collide.S', 'fetch_collide'),
                (ENV / 'evict.S', 'evict'),
                (ENV / 'maint_device.S', 'maint_device'),
                (ENV / 'csr_illegal.S', 'csr_illegal'),
