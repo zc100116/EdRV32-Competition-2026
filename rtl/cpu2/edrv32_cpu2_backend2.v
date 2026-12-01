@@ -65,6 +65,7 @@ module edrv32_cpu2_backend2 #(
     output wire [2:0] dc_e_funct3_o,
     output wire dc_e_store_o,
     output wire dc_e_fire_o,
+    output wire [7:2] dc_e_early_addr_o,
     input wire dc_e_hit_i,
     input wire [31:0] dc_e_data_i,
 
@@ -237,7 +238,6 @@ module edrv32_cpu2_backend2 #(
     reg em0_mem_r;
     reg em0_load_r;
     reg em0_store_r;
-    reg em0_early_r;
     reg em0_cacheable_r;
     reg em0_div_r;
     reg em0_csr_r;
@@ -905,6 +905,7 @@ module edrv32_cpu2_backend2 #(
     assign dc_e_addr_o = e_addr_w;
     assign dc_e_funct3_o = de0_instr_r[14:12];
     assign dc_e_store_o = de0_store_r;
+    assign dc_e_early_addr_o = de0_eaddr_r[7:2];
     assign dc_e_fire_o = e_fire_w && de0_valid_r && e_mem_w;
 
     // ------------------------------------------------------------------
@@ -1310,7 +1311,6 @@ module edrv32_cpu2_backend2 #(
             em0_mem_r <= e_mem_w;
             em0_load_r <= de0_load_r;
             em0_store_r <= de0_store_r;
-            em0_early_r <= de0_early_r;
             em0_cacheable_r <= e_cacheable_w;
             em0_div_r <= de0_div_r;
             em0_csr_r <= de0_csr_r;
@@ -1392,8 +1392,8 @@ module edrv32_cpu2_backend2 #(
             mw_cause_r <= em_cause_r;
             mw_tval_r <= em_tval_r;
             mw0_way_r <= dc_m_way_i;
-            if (em0_mem_r && !em0_early_r) begin
-                // spec 5.2: a normal access completes in M only on a clean hit.
+            if (em0_mem_r && !em0_done_r) begin
+                // spec 5.2: an access not done in E completes in M only on a clean hit.
                 mw0_res_r <= dc_m_data_i;
                 mw0_done_r <= em0_cacheable_r && dc_m_hit_i;
             end else begin

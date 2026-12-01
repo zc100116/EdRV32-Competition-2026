@@ -4,7 +4,8 @@
 // Description: 32 KiB 2-way write-back D$. One read port is shared by the W slow path,
 // E normal accesses and D early loads with registered priority; one lookup block serves
 // all of them. Committed stores drain from a 4-entry queue straight into the array.
-// Misses, device accesses and maintenance run only from W or APB. Clock domain: clk_sys.
+// Misses, device accesses and maintenance run only from W or APB; a dirty line is
+// written back in the background while the refill runs. Clock domain: clk_sys.
 module edrv32_cpu2_dcache (
     // Clock and reset.
     input wire clk_i,
@@ -23,6 +24,8 @@ module edrv32_cpu2_dcache (
     input wire [2:0] e_funct3_i,
     input wire e_store_i,
     input wire e_fire_i,
+    // Registered address bits of an early load in E.
+    input wire [7:2] e_early_addr_i,
     output wire e_hit_o,
     output wire [31:0] e_data_o,
     input wire m_store_i,
@@ -109,19 +112,23 @@ module edrv32_cpu2_dcache (
     localparam S_LOOK = 5'd3;
     localparam S_CHECK = 5'd4;
     localparam S_WBRD = 5'd5;
-    localparam S_WBAW = 5'd6;
-    localparam S_WBW = 5'd7;
-    localparam S_WBB = 5'd8;
-    localparam S_FAR = 5'd9;
-    localparam S_FR = 5'd10;
-    localparam S_FTAG = 5'd11;
-    localparam S_MDRAIN = 5'd12;
-    localparam S_MSET = 5'd13;
-    localparam S_MCHK = 5'd14;
-    localparam S_MWAY = 5'd15;
-    localparam S_MUPD = 5'd16;
-    localparam S_MNEXT = 5'd17;
-    localparam S_MDONE = 5'd18;
+    localparam S_REPLAY = 5'd6;
+    localparam S_FAR = 5'd7;
+    localparam S_FR = 5'd8;
+    localparam S_FTAG = 5'd9;
+    localparam S_MDRAIN = 5'd10;
+    localparam S_MSET = 5'd11;
+    localparam S_MCHK = 5'd12;
+    localparam S_MWAY = 5'd13;
+    localparam S_MWB = 5'd14;
+    localparam S_MUPD = 5'd15;
+    localparam S_MNEXT = 5'd16;
+    localparam S_MDONE = 5'd17;
+    // Background writeback of the line held in line_r.
+    localparam B_IDLE = 2'd0;
+    localparam B_AW = 2'd1;
+    localparam B_W = 2'd2;
+    localparam B_RESP = 2'd3;
 
     reg [4:0] state_r;
     reg [8:0] init_idx_r;
@@ -133,6 +140,8 @@ module edrv32_cpu2_dcache (
     wire rd_en_w;
     wire [31:0] rd_addr_w;
     reg [31:0] fsm_rd_addr_r;
+    reg [2:0] m_funct3_r;
+    wire e_rd_w;
     wire [63:0] data_rd_w [0:1];
     wire [19:0] tag_rd_w [0:1];
     wire lru_rd_w;
@@ -147,10 +156,11 @@ module edrv32_cpu2_dcache (
     reg [8:0] lru_wa_w;
     reg lru_wd_w;
     // FSM states that own the read port (registered decode).
-    assign rd_fsm_w = state_r == S_LOOK || state_r == S_WBRD || state_r == S_MSET;
+    assign rd_fsm_w = state_r == S_LOOK || state_r == S_WBRD || state_r == S_MSET ||
+        state_r == S_REPLAY;
     assign rd_en_w = !hold_i || rd_fsm_w;
-    assign rd_addr_w = rd_fsm_w ? fsm_rd_addr_r : e_port_i ? e_addr_i : d_addr_i;
-    assign d_port_ok_o = !rd_fsm_w && !e_port_i;
+    assign rd_addr_w = rd_fsm_w ? fsm_rd_addr_r : e_rd_w ? e_addr_i : d_addr_i;
+    assign d_port_ok_o = !rd_fsm_w && !e_rd_w;
     genvar g;
     generate
         for (g = 0; g < 2; g = g + 1) begin : g_way
@@ -193,6 +203,7 @@ module edrv32_cpu2_dcache (
     reg e_fresh_r;
     reg m_fresh_r;
     reg m_conflict_r;
+    reg replay_ok_r;
     reg maint_active_r;
     wire tag_change_w;
     wire [1:0] lk_way_hit_w;
@@ -229,8 +240,11 @@ module edrv32_cpu2_dcache (
     always @(posedge clk_i) begin
         if (rd_en_w) begin
             lk_addr_r <= rd_addr_w;
-            lk_f3_r <= rd_fsm_w ? wreq_funct3_i : e_port_i ? e_funct3_i : d_funct3_i;
+            lk_f3_r <= state_r == S_REPLAY ? m_funct3_r : rd_fsm_w ? wreq_funct3_i :
+                e_rd_w ? e_funct3_i : d_funct3_i;
         end
+        if (e_fire_i)
+            m_funct3_r <= e_funct3_i;
     end
 
     // ------------------------------------------------------------------
@@ -248,9 +262,11 @@ module edrv32_cpu2_dcache (
     reg [31:2] last_drain_addr_r;
     reg [31:0] seg_dirty_r;
     wire sq_drain_w;
+    wire sq_drained_w;
     wire [31:2] sq_head_addr_w;
     wire sq_head_way_w;
-    reg conflict_w;
+    reg old_conflict_w;
+    wire conflict_w;
     integer q;
     assign sq_head_addr_w = sq_addr_r[sq_head_r];
     assign sq_head_way_w = sq_way_r[sq_head_r];
@@ -259,15 +275,23 @@ module edrv32_cpu2_dcache (
     // Maintenance blocks new commits until it finishes (spec 5.5).
     assign sq_full_o = sq_count_r == 3'd4 || maint_active_r || state_r == S_MDRAIN;
     assign sq_empty_o = sq_count_r == 3'd0;
-    // spec 5.2: same-word older stores make the load take the W slow path.
+    assign sq_drained_w = sq_empty_o || (sq_count_r == 3'd1 && sq_drain_w);
+    // spec 5.2: same-word older stores make the load take the W slow path. A store that
+    // drained on the last edge is in the array for an E read, but not for a D read.
     always @(*) begin
-        conflict_w = (m_store_i && m_addr_i[31:2] == e_addr_i[31:2]) ||
-            (w_store_i && w_addr_i[31:2] == e_addr_i[31:2]) ||
-            (last_drain_valid_r && last_drain_addr_r == e_addr_i[31:2]);
+        old_conflict_w = (m_store_i && m_addr_i[31:2] == e_addr_i[31:2]) ||
+            (w_store_i && w_addr_i[31:2] == e_addr_i[31:2]);
         for (q = 0; q < 4; q = q + 1)
             if (sq_valid_r[q] && sq_addr_r[q] == e_addr_i[31:2])
-                conflict_w = 1'b1;
+                old_conflict_w = 1'b1;
     end
+    assign conflict_w = old_conflict_w ||
+        (last_drain_valid_r && last_drain_addr_r == e_addr_i[31:2]);
+    // E reads the arrays for a normal access, and again for an early load that lost its D
+    // result or may have missed a store draining on that edge. The drain check uses only
+    // registered low address bits; e_hit_o still compares the whole address.
+    assign e_rd_w = e_port_i || (e_valid_i && (!e_fresh_r ||
+        (last_drain_valid_r && last_drain_addr_r[7:2] == e_early_addr_i)));
     assign e_hit_o = e_fresh_r && lk_hit_w && !conflict_w;
     assign e_data_o = lk_data_w;
     assign m_hit_o = m_fresh_r && lk_hit_w && !m_conflict_r;
@@ -287,13 +311,22 @@ module edrv32_cpu2_dcache (
                 e_fresh_r <= !hold_i;
             else if ((rd_en_w && !hold_i) || rd_fsm_w || tag_change_w || conflict_w)
                 e_fresh_r <= 1'b0;
-            if (e_fire_i && e_port_i)
-                m_fresh_r <= !rd_fsm_w && !hold_i && !tag_change_w;
+            // A W slow-path request takes the read port, so the lookup for M is lost; the
+            // S_REPLAY read restores it before M moves to W.
+            if (e_fire_i)
+                m_fresh_r <= e_rd_w && !rd_fsm_w && !hold_i && !tag_change_w;
+            else if (state_r == S_REPLAY)
+                m_fresh_r <= replay_ok_r;
             else if (rd_fsm_w || tag_change_w)
                 m_fresh_r <= 1'b0;
             if (e_fire_i)
-                m_conflict_r <= e_valid_i && !e_store_i && conflict_w;
+                m_conflict_r <= e_valid_i && !e_store_i && old_conflict_w;
         end
+    end
+    // The replay address is captured in S_CHECK; it is stale if M changes on that edge.
+    always @(posedge clk_i) begin
+        if (state_r == S_CHECK)
+            replay_ok_r <= !e_fire_i;
     end
 
     always @(posedge clk_i or negedge rst_n_i) begin
@@ -342,8 +375,12 @@ module edrv32_cpu2_dcache (
     reg [255:0] line_r;
     reg fill_err_r;
     reg wb_maint_r;
+    reg [1:0] wb_state_r;
+    reg [1:0] wb_beat_r;
+    reg [31:5] wb_addr_r;
+    wire wb_start_w;
+    wire wb_idle_w;
     reg wb_err_r;
-    reg [31:0] wb_err_addr_r;
     reg miss_event_r;
     reg relookup_r;
     reg fencei_done_r;
@@ -367,15 +404,15 @@ module edrv32_cpu2_dcache (
     wire [26:0] way_line_w [0:1];
     wire [1:0] in_range_w;
     wire maint_full_w;
-    wire [31:0] line_addr_w;
     // Device sequencer state shares the AXI channels.
     reg [1:0] dev_state_r;
     reg dev_done_r;
     reg dev_err_r;
     reg [31:0] dev_rdata_r;
     wire dev_start_w;
-    wire fsm_axi_write_w;
 
+    assign wb_start_w = state_r == S_WBRD && beat_r == 3'd3;
+    assign wb_idle_w = wb_state_r == B_IDLE;
     assign req_set_w = req_addr_r[13:5];
     assign victim_w = !tag_rd_w[0][19] ? 1'b0 : !tag_rd_w[1][19] ? 1'b1 : !lru_rd_w;
     wire [19:0] victim_tag_w;
@@ -393,14 +430,14 @@ module edrv32_cpu2_dcache (
         (way_line_w[0] >= maint_first_r && way_line_w[0] <= maint_last_r);
     assign in_range_w[1] = maint_full_w ||
         (way_line_w[1] >= maint_first_r && way_line_w[1] <= maint_last_r);
-    assign line_addr_w = {victim_tag_r, req_set_w, 5'b0};
     assign tag_change_w = state_r == S_FTAG || state_r == S_MUPD || state_r == S_MDRAIN;
     assign relookup_o = relookup_r;
     assign maint_req_ready_o = state_r == S_IDLE && !wreq_valid_i && !fencei_req_i;
     assign maint_busy_o = maint_active_r || state_r == S_MDRAIN;
     assign fencei_done_o = fencei_done_r;
     assign wb_err_o = wb_err_r;
-    assign wb_err_addr_o = wb_err_addr_r;
+    // The address holds for the error pulse: the next writeback starts cycles later.
+    assign wb_err_addr_o = {wb_addr_r, 5'b0};
     assign miss_event_o = miss_event_r;
     assign wreq_busy_o = req_active_r || dev_state_r != 2'd0;
     assign wreq_done_o = done_r || dev_done_r;
@@ -416,14 +453,12 @@ module edrv32_cpu2_dcache (
             done_r <= 1'b0;
             maint_active_r <= 1'b0;
             miss_event_r <= 1'b0;
-            wb_err_r <= 1'b0;
             relookup_r <= 1'b0;
             fencei_done_r <= 1'b0;
             seg_dirty_r <= 32'b0;
         end else begin
             done_r <= 1'b0;
             miss_event_r <= 1'b0;
-            wb_err_r <= 1'b0;
             relookup_r <= 1'b0;
             fencei_done_r <= 1'b0;
             if (sq_drain_w)
@@ -461,7 +496,7 @@ module edrv32_cpu2_dcache (
                     end
                 end
                 S_WSQ: begin
-                    if (sq_count_r == 3'd0 || (sq_count_r == 3'd1 && sq_drain_w))
+                    if (sq_drained_w)
                         state_r <= S_LOOK;
                 end
                 S_LOOK: state_r <= S_CHECK;
@@ -472,8 +507,9 @@ module edrv32_cpu2_dcache (
                         way_r <= lk_way_hit_w[1];
                         rdata_r <= lk_data_w;
                         req_active_r <= 1'b0;
-                        state_r <= S_IDLE;
-                    end else begin
+                        fsm_rd_addr_r <= m_addr_i;
+                        state_r <= S_REPLAY;
+                    end else if (wb_idle_w) begin
                         miss_event_r <= 1'b1;
                         victim_r <= victim_w;
                         victim_tag_r <= victim_tag_w[17:0];
@@ -484,31 +520,15 @@ module edrv32_cpu2_dcache (
                             S_WBRD : S_FAR;
                     end
                 end
-                // Writeback: four array reads, then one AXI burst.
+                // done_r cycle: W still holds the pipeline, so the read port is free.
+                S_REPLAY: state_r <= S_IDLE;
+                // Four array reads fill line_r, then its writeback starts. A refill goes on
+                // at once: it only writes the arrays and its line differs from the victim.
                 S_WBRD: begin
                     beat_r <= beat_r + 3'd1;
                     fsm_rd_addr_r <= fsm_rd_addr_r + 32'd8;
                     if (beat_r == 3'd3)
-                        state_r <= S_WBAW;
-                end
-                S_WBAW: if (axi_awready_i && dev_state_r == 2'd0) begin
-                    beat_r <= 3'd0;
-                    state_r <= S_WBW;
-                end
-                S_WBW: if (axi_wready_i) begin
-                    beat_r <= beat_r + 3'd1;
-                    if (beat_r == 3'd3)
-                        state_r <= S_WBB;
-                end
-                S_WBB: if (axi_bvalid_i) begin
-                    if (axi_bresp_i != 2'b00) begin
-                        wb_err_r <= 1'b1;
-                        wb_err_addr_r <= line_addr_w;
-                    end
-                    if (wb_maint_r)
-                        state_r <= S_MUPD;
-                    else
-                        state_r <= S_FAR;
+                        state_r <= wb_maint_r ? S_MWB : S_FAR;
                 end
                 // Refill: one burst into the victim way, then retry the lookup.
                 S_FAR: if (axi_arready_i) begin
@@ -538,7 +558,7 @@ module edrv32_cpu2_dcache (
                 // Maintenance: drain, then visit sets; full clean skips clean segments.
                 S_MDRAIN: begin
                     maint_active_r <= 1'b1;
-                    if (sq_count_r == 3'd0 || (sq_count_r == 3'd1 && sq_drain_w)) begin
+                    if (wb_idle_w && sq_drained_w) begin
                         relookup_r <= 1'b1;
                         if (maint_cmd_r == 3'd4) begin
                             maint_set_r <= 9'd0;
@@ -593,6 +613,9 @@ module edrv32_cpu2_dcache (
                         end
                     end
                 end
+                // Maintenance reports a line clean only after its B response.
+                S_MWB: if (wb_idle_w)
+                    state_r <= S_MUPD;
                 S_MUPD: begin
                     maint_pend_r[maint_way_r] <= 1'b0;
                     state_r <= S_MWAY;
@@ -604,6 +627,36 @@ module edrv32_cpu2_dcache (
                 end
                 default: state_r <= S_IDLE;
             endcase
+        end
+    end
+
+    // Background writeback. A new miss, maintenance and device accesses wait until the B
+    // response, so the line is in memory before anything can depend on it.
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin
+            wb_state_r <= B_IDLE;
+            wb_err_r <= 1'b0;
+        end else begin
+            wb_err_r <= wb_state_r == B_RESP && axi_bvalid_i && axi_bresp_i != 2'b00;
+            case (wb_state_r)
+                B_IDLE: if (wb_start_w)
+                    wb_state_r <= B_AW;
+                B_AW: if (axi_awready_i && dev_state_r == 2'd0)
+                    wb_state_r <= B_W;
+                B_W: if (axi_wready_i && wb_beat_r == 2'd3)
+                    wb_state_r <= B_RESP;
+                B_RESP: if (axi_bvalid_i)
+                    wb_state_r <= B_IDLE;
+                default: wb_state_r <= B_IDLE;
+            endcase
+        end
+    end
+    always @(posedge clk_i) begin
+        if (wb_start_w) begin
+            wb_addr_r <= {victim_tag_r, req_set_w};
+            wb_beat_r <= 2'd0;
+        end else if (wb_state_r == B_W && axi_wready_i) begin
+            wb_beat_r <= wb_beat_r + 2'd1;
         end
     end
 
@@ -695,9 +748,8 @@ module edrv32_cpu2_dcache (
     wire [3:0] dev_mask_w;
     wire [31:0] dev_align_w;
     assign dev_align_w = load_align(axi_rdata_i, wreq_addr_i[2:0], wreq_funct3_i);
-    assign fsm_axi_write_w = state_r == S_WBAW || state_r == S_WBW || state_r == S_WBB;
     assign dev_start_w = state_r != S_INIT && dev_state_r == D_IDLE && wreq_valid_i &&
-        !wreq_cacheable_i && !dev_done_r && !fsm_axi_write_w;
+        !wreq_cacheable_i && !dev_done_r && wb_idle_w;
     assign dev_mask_w = (wreq_funct3_i[1:0] == 2'd0 ? 4'b0001 :
         wreq_funct3_i[1:0] == 2'd1 ? 4'b0011 : 4'b1111) << wreq_addr_i[1:0];
     assign dev_lane_w = wreq_wdata_i << {wreq_addr_i[1:0], 3'b0};
@@ -763,18 +815,18 @@ module edrv32_cpu2_dcache (
     assign axi_rready_o = state_r == S_FR || dev_state_r == D_DATA;
     assign axi_awid_o = 4'd0;
     assign axi_awburst_o = 2'b01;
-    assign axi_awvalid_o = (state_r == S_WBAW && dev_state_r == D_IDLE) ||
+    assign axi_awvalid_o = (wb_state_r == B_AW && dev_state_r == D_IDLE) ||
         (dev_aw_w && !dev_aw_done_r);
-    // A writeback waits in S_WBAW for the device sequencer, so a device store owns AW.
-    assign axi_awaddr_o = dev_aw_w ? wreq_addr_i : line_addr_w;
+    // A writeback waits in B_AW for the device sequencer, so a device store owns AW.
+    assign axi_awaddr_o = dev_aw_w ? wreq_addr_i : {wb_addr_r, 5'b0};
     assign axi_awlen_o = dev_aw_w ? 8'd0 : 8'd3;
     assign axi_awsize_o = dev_aw_w ? {1'b0, wreq_funct3_i[1:0]} : 3'd3;
-    assign axi_wvalid_o = state_r == S_WBW || (dev_aw_w && !dev_w_done_r);
-    assign axi_wdata_o = state_r == S_WBW ? line_r[beat_r[1:0]*64 +: 64] :
+    assign axi_wvalid_o = wb_state_r == B_W || (dev_aw_w && !dev_w_done_r);
+    assign axi_wdata_o = wb_state_r == B_W ? line_r[wb_beat_r*64 +: 64] :
         {dev_lane_w, dev_lane_w};
-    assign axi_wstrb_o = state_r == S_WBW ? 8'hff : dev_strb_w;
-    assign axi_wlast_o = state_r == S_WBW ? beat_r == 3'd3 : 1'b1;
-    assign axi_bready_o = state_r == S_WBB || dev_state_r == D_RESP;
+    assign axi_wstrb_o = wb_state_r == B_W ? 8'hff : dev_strb_w;
+    assign axi_wlast_o = wb_state_r == B_W ? wb_beat_r == 2'd3 : 1'b1;
+    assign axi_bready_o = wb_state_r == B_RESP || dev_state_r == D_RESP;
 
     /* verilator lint_off UNUSEDSIGNAL */
     wire unused_w = ^{axi_rid_i, axi_bid_i, req_store_r, d_addr_i[2:0], e_addr_i[1:0],

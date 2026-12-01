@@ -122,6 +122,7 @@ module edrv32_cpu2_top #(
     wire [2:0] dc_e_funct3_w;
     wire dc_e_store_w;
     wire dc_e_fire_w;
+    wire [7:2] dc_e_early_addr_w;
     wire dc_e_hit_w;
     wire [31:0] dc_e_data_w;
     wire dc_m_store_w;
@@ -350,6 +351,7 @@ module edrv32_cpu2_top #(
                 .dc_e_funct3_o(dc_e_funct3_w),
                 .dc_e_store_o(dc_e_store_w),
                 .dc_e_fire_o(dc_e_fire_w),
+                .dc_e_early_addr_o(dc_e_early_addr_w),
                 .dc_e_hit_i(dc_e_hit_w),
                 .dc_e_data_i(dc_e_data_w),
                 .dc_m_store_o(dc_m_store_w),
@@ -471,6 +473,7 @@ module edrv32_cpu2_top #(
                 .dc_e_funct3_o(dc_e_funct3_w),
                 .dc_e_store_o(dc_e_store_w),
                 .dc_e_fire_o(dc_e_fire_w),
+                .dc_e_early_addr_o(dc_e_early_addr_w),
                 .dc_e_hit_i(dc_e_hit_w),
                 .dc_e_data_i(dc_e_data_w),
                 .dc_m_store_o(dc_m_store_w),
@@ -553,6 +556,7 @@ module edrv32_cpu2_top #(
         .e_funct3_i(dc_e_funct3_w),
         .e_store_i(dc_e_store_w),
         .e_fire_i(dc_e_fire_w),
+        .e_early_addr_i(dc_e_early_addr_w),
         .e_hit_o(dc_e_hit_w),
         .e_data_o(dc_e_data_w),
         .m_store_i(dc_m_store_w),
