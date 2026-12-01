@@ -261,8 +261,10 @@ module edrv32_cpu2_backend2 #(
     reg [4:0] mw1_rd_r;
     reg mw0_wen_r;
     reg mw1_wen_r;
-    reg mw0_mul_r;
-    reg mw1_mul_r;
+    reg mw0_mull_r;
+    reg mw1_mull_r;
+    reg mw0_mulh_r;
+    reg mw1_mulh_r;
     reg mw0_cf_r;
     reg mw1_cf_r;
     reg [31:0] mw0_res_r;
@@ -296,8 +298,8 @@ module edrv32_cpu2_backend2 #(
     reg [4:0] wb1_rd_r;
     reg wb0_wen_r;
     reg wb1_wen_r;
-    reg wb0_mul_r;
-    reg wb1_mul_r;
+    reg wb0_mulh_r;
+    reg wb1_mulh_r;
     reg [31:0] wb0_res_r;
     reg [31:0] wb1_res_r;
     reg wb0_div_r;
@@ -590,6 +592,7 @@ module edrv32_cpu2_backend2 #(
     wire [4:0] div_rd_w;
     wire [31:0] div_data_w;
     wire div_owned_w;
+    wire [31:0] mul_low_w;
     wire [31:0] mul_result_w;
     wire de0_fwd_ok_w;
     wire em0_res_ok_w;
@@ -649,12 +652,12 @@ module edrv32_cpu2_backend2 #(
             else if (mw0_valid_r && mw0_wen_r && mw0_rd_r == rs_i)
                 src_state = mw0_res_ok_w ? 4'b0000 : 4'b1000;
             else if (mw1_valid_r && mw1_wen_r && mw1_rd_r == rs_i)
-                src_state = mw1_mul_r ? 4'b1000 : 4'b0000;
+                src_state = mw1_mulh_r ? 4'b1000 : 4'b0000;
         end
     endfunction
 
     function [31:0] bypass;
-        // Newest completed value, except a MUL finishing in WB (see mul_hit).
+        // Newest completed value, except a MUL in W or a MULH in WB (see mull_hit, mulh_hit).
         input [4:0] rs_i;
         input [31:0] bank0_i;
         input [31:0] bank1_i;
@@ -678,15 +681,24 @@ module edrv32_cpu2_backend2 #(
         end
     endfunction
 
-    function mul_hit;
-        // The newest value is the MUL finishing in WB.
+    function mull_hit;
+        // The newest value is the low word of the MUL in W (spec 5.4).
         input [4:0] rs_i;
-        mul_hit = !(em0_valid_r && em0_wen_r && em0_rd_r == rs_i) &&
+        mull_hit = !(em0_valid_r && em0_wen_r && em0_rd_r == rs_i) &&
+            !(em1_valid_r && em1_wen_r && em1_rd_r == rs_i) &&
+            ((mw0_valid_r && mw0_wen_r && mw0_mull_r && mw0_rd_r == rs_i) ||
+            (mw1_valid_r && mw1_wen_r && mw1_mull_r && mw1_rd_r == rs_i));
+    endfunction
+
+    function mulh_hit;
+        // The newest value is the MULH finishing in WB.
+        input [4:0] rs_i;
+        mulh_hit = !(em0_valid_r && em0_wen_r && em0_rd_r == rs_i) &&
             !(em1_valid_r && em1_wen_r && em1_rd_r == rs_i) &&
             !(mw0_valid_r && mw0_wen_r && mw0_rd_r == rs_i) &&
             !(mw1_valid_r && mw1_wen_r && mw1_rd_r == rs_i) &&
-            ((wb0_valid_r && wb0_wen_r && wb0_mul_r && wb0_rd_r == rs_i) ||
-            (wb1_valid_r && wb1_wen_r && wb1_mul_r && wb1_rd_r == rs_i));
+            ((wb0_valid_r && wb0_wen_r && wb0_mulh_r && wb0_rd_r == rs_i) ||
+            (wb1_valid_r && wb1_wen_r && wb1_mulh_r && wb1_rd_r == rs_i));
     endfunction
 
     wire [3:0] d_old_src1_w;
@@ -701,7 +713,8 @@ module edrv32_cpu2_backend2 #(
     wire [31:0] d0_base2_w;
     wire [31:0] d1_base1_w;
     wire [31:0] d1_base2_w;
-    wire d0_mul1_w;
+    wire d0_mull1_w;
+    wire d0_mulh1_w;
     wire [31:0] d0_op1_w;
     wire [31:0] d0_op2_w;
     wire [31:0] d1_op1_w;
@@ -734,13 +747,16 @@ module edrv32_cpu2_backend2 #(
     assign d0_base2_w = bypass(d0_rs2_w, rf0_b_w, rf1_b_w);
     assign d1_base1_w = bypass(d1_rs1_w, rf0_c_w, rf1_c_w);
     assign d1_base2_w = bypass(d1_rs2_w, rf0_d_w, rf1_d_w);
-    assign d0_mul1_w = mul_hit(d0_rs1_w);
+    assign d0_mull1_w = mull_hit(d0_rs1_w);
+    assign d0_mulh1_w = mulh_hit(d0_rs1_w);
     assign d0_op1_w = d0_lui_w ? 32'b0 : d0_auipc_w ? ib_p0_pc_i :
-        d0_mul1_w ? mul_result_w : d0_base1_w;
-    assign d0_op2_w = mul_hit(d0_rs2_w) ? mul_result_w : d0_base2_w;
+        d0_mull1_w ? mul_low_w : d0_mulh1_w ? mul_result_w : d0_base1_w;
+    assign d0_op2_w = mull_hit(d0_rs2_w) ? mul_low_w :
+        mulh_hit(d0_rs2_w) ? mul_result_w : d0_base2_w;
     assign d1_op1_w = d1_lui_w ? 32'b0 : d1_auipc_w ? ib_p1_pc_i :
-        mul_hit(d1_rs1_w) ? mul_result_w : d1_base1_w;
-    assign d1_op2_w = mul_hit(d1_rs2_w) ? mul_result_w : d1_base2_w;
+        mull_hit(d1_rs1_w) ? mul_low_w : mulh_hit(d1_rs1_w) ? mul_result_w : d1_base1_w;
+    assign d1_op2_w = mull_hit(d1_rs2_w) ? mul_low_w :
+        mulh_hit(d1_rs2_w) ? mul_result_w : d1_base2_w;
 
     // Source stalls, WAW against a pending DIV result, and the single divider.
     assign d_old_hazard_w = d_old_src1_w[3] || d_old_src2_w[3] || div_hazard(ib_old_instr_i);
@@ -758,7 +774,8 @@ module edrv32_cpu2_backend2 #(
     // spec 5.2: early address only from RF/completed values; stores never go early. The
     // MUL final add never feeds the D$ address (PDS card 123 round 1). A stalled source
     // already blocks d0_fire_w.
-    assign d_early_ok_w = d0_load_w && d0_src1_w == 3'b000 && !d0_mul1_w && !ib_err_i;
+    assign d_early_ok_w = d0_load_w && d0_src1_w == 3'b000 && !d0_mull1_w &&
+        !d0_mulh1_w && !ib_err_i;
     assign d_go_w = d0_fire_w && d_early_ok_w && dc_d_port_ok_i;
     assign dc_d_addr_o = d0_base1_w + {{20{d0_instr_w[31]}}, d0_instr_w[31:20]};
     assign dc_d_funct3_o = d0_f3_w;
@@ -922,7 +939,8 @@ module edrv32_cpu2_backend2 #(
         .src1_i(e_mul_pipe_w ? e1_op1_w : e0_src1_w),
         .src2_i(e_mul_pipe_w ? e1_op2_w : e0_src2_w),
         .m_en_i(m_fire_w && ((em0_valid_r && em0_mul_r) || (em1_valid_r && em1_mul_r))),
-        .w_en_i((w0_fire_w && mw0_mul_r) || (w1_fire_w && mw1_mul_r)),
+        .w_en_i((w0_fire_w && mw0_mulh_r) || (w1_fire_w && mw1_mulh_r)),
+        .low_o(mul_low_w),
         .result_o(mul_result_w)
     );
     assign div_start_w = e_fire_w && de0_valid_r && de0_div_r;
@@ -1069,9 +1087,9 @@ module edrv32_cpu2_backend2 #(
     assign div_write_w = div_done_w && !div_uncommitted_r && !wb0_write_w;
     assign rf0_we_w = wb0_write_w || (div_write_w && div_rd_w != 5'd0);
     assign rf0_wa_w = wb0_write_w ? wb0_rd_r : div_rd_w;
-    assign rf0_wd_w = !wb0_write_w ? div_data_w : wb0_mul_r ? mul_result_w : wb0_res_r;
+    assign rf0_wd_w = !wb0_write_w ? div_data_w : wb0_mulh_r ? mul_result_w : wb0_res_r;
     assign rf1_we_w = wb1_valid_r && wb1_wen_r;
-    assign rf1_wd_w = wb1_mul_r ? mul_result_w : wb1_res_r;
+    assign rf1_wd_w = wb1_mulh_r ? mul_result_w : wb1_res_r;
     // The two ports never write the same register in one cycle (edrv32_cpu2_ib2).
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
@@ -1373,12 +1391,15 @@ module edrv32_cpu2_backend2 #(
             mw1_rd_r <= em1_rd_r;
             mw0_wen_r <= em0_wen_r;
             mw1_wen_r <= em1_wen_r;
-            mw0_mul_r <= em0_mul_r;
-            mw1_mul_r <= em1_mul_r;
+            // funct3: 0 MUL, 1-3 MULH*.
+            mw0_mull_r <= em0_mul_r && em0_instr_r[13:12] == 2'd0;
+            mw1_mull_r <= em1_mul_r && em1_instr_r[13:12] == 2'd0;
+            mw0_mulh_r <= em0_mul_r && em0_instr_r[13:12] != 2'd0;
+            mw1_mulh_r <= em1_mul_r && em1_instr_r[13:12] != 2'd0;
             mw0_cf_r <= em0_cf_r;
             mw1_cf_r <= em1_cf_r;
             mw1_res_r <= em1_res_r;
-            mw0_late_r <= em0_late_r;
+            mw0_late_r <= em0_late_r && !(em0_mul_r && em0_instr_r[13:12] == 2'd0);
             mw0_mem_r <= em0_mem_r;
             mw0_store_r <= em0_store_r;
             mw0_cacheable_r <= em0_cacheable_r;
@@ -1480,8 +1501,8 @@ module edrv32_cpu2_backend2 #(
             wb0_instr_r <= mw0_instr_r;
             wb0_rd_r <= mw0_rd_r;
             wb0_wen_r <= mw0_wen_r;
-            wb0_mul_r <= mw0_mul_r;
-            wb0_res_r <= mw0_csr_r ? csr_rdata_w : mw0_res_r;
+            wb0_mulh_r <= mw0_mulh_r;
+            wb0_res_r <= mw0_mull_r ? mul_low_w : mw0_csr_r ? csr_rdata_w : mw0_res_r;
             wb0_div_r <= mw0_div_r;
             wb0_mem_r <= mw0_mem_r;
             wb0_store_r <= mw0_store_r;
@@ -1496,8 +1517,8 @@ module edrv32_cpu2_backend2 #(
             wb1_instr_r <= mw1_instr_r;
             wb1_rd_r <= mw1_rd_r;
             wb1_wen_r <= mw1_wen_r;
-            wb1_mul_r <= mw1_mul_r;
-            wb1_res_r <= mw1_res_r;
+            wb1_mulh_r <= mw1_mulh_r;
+            wb1_res_r <= mw1_mull_r ? mul_low_w : mw1_res_r;
         end
     end
 

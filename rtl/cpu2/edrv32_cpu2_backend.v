@@ -631,6 +631,7 @@ module edrv32_cpu2_backend #(
     // MUL and DIV.
     // ------------------------------------------------------------------
     wire [31:0] mul_result_w;
+    wire [31:0] mul_low_w;
     wire div_write_w;
     edrv32_cpu2_mul u_mul (
         .clk_i(clk_i),
@@ -640,6 +641,7 @@ module edrv32_cpu2_backend #(
         .src2_i(e_src2_w),
         .m_en_i(m_fire_w && em_mul_r),
         .w_en_i(w_fire_w && mw_mul_r),
+        .low_o(mul_low_w),
         .result_o(mul_result_w)
     );
     edrv32_cpu2_div u_div (
@@ -1196,6 +1198,6 @@ module edrv32_cpu2_backend #(
 
     /* verilator lint_off UNUSEDSIGNAL */
     wire unused_w = ^{unused_device_w, em_div_r, mw_load_r, de_bp_r[113:31],
-        d_src2_w[0]};
+        d_src2_w[0], mul_low_w};
     /* verilator lint_on UNUSEDSIGNAL */
 endmodule

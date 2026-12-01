@@ -2,6 +2,7 @@
 // Spec: cpu-v2-spec 5.4; design 2026-11-30-cpu2-rewrite-microarch.
 // Description: 33x33 signed multiplier that advances in lockstep with the E/M/W pipeline
 // registers: operands at E->M, 17x17 products at M->W, cross sum at W->WB, final add in WB.
+// The low word needs only a 16-bit sum of the products, so it is ready in W.
 // Clock domain: clk_sys.
 module edrv32_cpu2_mul (
     // Clock.
@@ -16,6 +17,9 @@ module edrv32_cpu2_mul (
     // Stage advance of the multiply on the M->W and W->WB edges.
     input wire m_en_i,
     input wire w_en_i,
+
+    // W-stage low word, valid while a multiply occupies W.
+    output wire [31:0] low_o,
 
     // WB-stage result, valid while the multiply occupies WB.
     output wire [31:0] result_o
@@ -63,6 +67,8 @@ module edrv32_cpu2_mul (
         end
     end
 
+    assign low_o = {low_product_r[31:16] + cross_a_r[15:0] + cross_b_r[15:0],
+        low_product_r[15:0]};
     assign product_w = base_r + {{14{cross_r[33]}}, cross_r, 16'b0};
     assign result_o = high_w_r ? product_w[63:32] : product_w[31:0];
 
