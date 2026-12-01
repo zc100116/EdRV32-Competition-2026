@@ -1,0 +1,41 @@
+冲突判断→wait_r
+
+
+wait_r→后端/D$数据RAM
+
+
+conflict_r→后端
+
+
+FP RF→m_a/b/c_r或em_sdata_r
+
+
+整数前递→m_a_r
+
+
+u_arith内部
+
+
+FPU u_div内部
+
+
+u_short→mw_res_r
+
+
+flags_r/提交→fflags_r/fs_r
+
+
+IB头→de_exc/wen/own_r
+
+
+IB头→de_eaddr_r/D$数据RAM
+u_core/g_single.u_ib/head_instr_r[4]/opit_0_AQ_perm/CLK	u_core/u_dcache/g_way[1].u_data/u_ip/U_ipm2l_sdpram_ip_ram_cpu2_cache_data64/ADDR_LOOP[1].DATA_LOOP[1].U_GTP_DRM18K_E1/gopdrm_18k/ADB[10]	0.289	8
+u_core/g_single.u_ib/head_instr_r[4]/opit_0_AQ_perm/CLK	u_core/u_dcache/g_way[1].u_data/u_ip/U_ipm2l_sdpram_ip_ram_cpu2_cache_data64/ADDR_LOOP[0].DATA_LOOP[3].U_GTP_DRM18K_E1/gopdrm_18k_inv/ADB[7]	0.350	7
+u_core/g_single.u_ib/head_instr_r[4]/opit_0_AQ_perm/CLK	u_core/u_dcache/g_way[1].u_data/u_ip/U_ipm2l_sdpram_ip_ram_cpu2_cache_data64/ADDR_LOOP[0].DATA_LOOP[3].U_GTP_DRM18K_E1/gopdrm_18k_inv/ADB[13]	0.359	9
+u_core/g_single.u_ib/head_instr_r[4]/opit_0_AQ_perm/CLK	u_core/u_dcache/g_way[1].u_data/u_ip/U_ipm2l_sdpram_ip_ram_cpu2_cache_data64/ADDR_LOOP[0].DATA_LOOP[3].U_GTP_DRM18K_E1/gopdrm_18k_inv/ADB[12]	0.364	9
+u_core/g_single.u_ib/head_instr_r[4]/opit_0_AQ_perm/CLK	u_core/u_dcache/g_way[1].u_data/u_ip/U_ipm2l_sdpram_ip_ram_cpu2_cache_data64/ADDR_LOOP[0].DATA_LOOP[3].U_GTP_DRM18K_E1/gopdrm_18k_inv/ADB[11]	0.398	8
+u_core/g_single.u_ib/head_instr_r[4]/opit_0_AQ_perm/CLK	u_core/u_dcache/g_way[1].u_data/u_ip/U_ipm2l_sdpram_ip_ram_cpu2_cache_data64/ADDR_LOOP[1].DATA_LOOP[1].U_GTP_DRM18K_E1/gopdrm_18k/CEB	0.410	9
+u_core/g_single.u_ib/head_instr_r[4]/opit_0_AQ_perm/CLK	u_core/u_dcache/g_way[1].u_data/u_ip/U_ipm2l_sdpram_ip_ram_cpu2_cache_data64/ADDR_LOOP[1].DATA_LOOP[1].U_GTP_DRM18K_E1/gopdrm_18k/ADB[7]	0.441	7
+u_core/g_single.u_ib/head_instr_r[4]/opit_0_AQ_perm/CLK	u_core/u_dcache/g_way[1].u_data/u_ip/U_ipm2l_sdpram_ip_ram_cpu2_cache_data64/ADDR_LOOP[1].DATA_LOOP[1].U_GTP_DRM18K_E1/gopdrm_18k/ADB[11]	0.465	8
+u_core/g_single.u_ib/head_instr_r[4]/opit_0_AQ_perm/CLK	u_core/u_dcache/g_way[1].u_data/u_ip/U_ipm2l_sdpram_ip_ram_cpu2_cache_data64/ADDR_LOOP[1].DATA_LOOP[1].U_GTP_DRM18K_E1/gopdrm_18k/ADB[12]	0.473	9
+u_core/g_single.u_ib/head_instr_r[4]/opit_0_AQ_perm/CLK	u_core/u_dcache/g_way[1].u_data/u_ip/U_ipm2l_sdpram_ip_ram_cpu2_cache_data64/ADDR_LOOP[0].DATA_LOOP[3].U_GTP_DRM18K_E1/gopdrm_18k_inv/CEB	0.487	9
