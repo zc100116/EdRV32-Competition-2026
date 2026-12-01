@@ -15,11 +15,15 @@ OUT = ROOT / 'build/cpu2_core/programs'
 ISA = 'rv32im_zicsr_zifencei_zba_zbb'
 
 
+def isa_name(fmt):
+    return ISA.replace('rv32im_', 'rv32im' + {'NONE': '', 'F': 'f', 'FD': 'fd'}[fmt] + '_')
+
+
 def build(source, name, *, arch=False, fmt='NONE', output=OUT, program_only=False):
     out = output / name
     out.mkdir(parents=True, exist_ok=True)
     elf = out / (name + '.elf')
-    isa = ISA.replace('rv32im_', 'rv32im' + {'NONE': '', 'F': 'f', 'FD': 'fd'}[fmt] + '_')
+    isa = isa_name(fmt)
     includes = [ENV, ROOT / 'third_party/riscv-tests/env',
                 ROOT / 'third_party/riscv-tests/isa/macros/scalar']
     entry = '_start'
@@ -67,7 +71,7 @@ def build(source, name, *, arch=False, fmt='NONE', output=OUT, program_only=Fals
     tohost = next(int(line.split()[0], 16) for line in symbols.splitlines()
                   if line.split()[-1] == 'tohost')
     return {'name': name, 'image': str(out.relative_to(ROOT) / 'mem.hex'),
-            'elf': str(elf.relative_to(ROOT)), 'tohost': f'{tohost:08x}'}
+            'elf': str(elf.relative_to(ROOT)), 'tohost': f'{tohost:08x}', 'format': fmt}
 
 
 def main():
@@ -106,7 +110,7 @@ def main():
             if len(fields) == 3:
                 symbols[fields[2]] = fields[0]
         manifest = [{'name': 'coremark', 'image': str(out.relative_to(ROOT) / 'mem.hex'),
-                     'tohost': symbols['tohost'], 'begin': symbols['start_time'],
+                     'tohost': symbols['tohost'], 'format': 'NONE', 'begin': symbols['start_time'],
                      'end': symbols['stop_time'], 'iterations': 10}]
         (OUT / 'coremark.json').write_text(json.dumps(manifest, indent=2) + '\n')
         return
@@ -130,6 +134,10 @@ def main():
                     sources.append((source, group + '-' + source.stem))
         sources.append((ROOT / 'verif/block/cpu2_core/env/zba.S', 'zba'))
     manifest = [build(source, name) for source, name in sources]
+    if args.suite == 'isa':
+        manifest.append(build(ENV / 'fp_irq.S', 'fp_irq', fmt='F'))
+        for source in sorted((ROOT / 'third_party/riscv-tests/isa/rv32uf').glob('*.S')):
+            manifest.append(build(source, 'rv32uf-' + source.stem, fmt='F'))
     (OUT / 'programs.json').write_text(json.dumps(manifest, indent=2) + '\n')
     print(f'PASS built {len(manifest)} programs GCC={version} ISA={ISA}')
 

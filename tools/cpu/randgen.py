@@ -430,6 +430,114 @@ def cpu2_program(seed, blocks):
     return cpu2_wrap(init + body, rng)
 
 
+def cpu2_fp_program(seed, blocks):
+    """FV01-FV15: random F words on few registers, mixed with integer words, loads and
+    stores, branches, FP CSR accesses, FS changes, reserved rounding modes and traps."""
+    rng = random.Random(seed)
+    modes = ('rne', 'rtz', 'rdn', 'rup', 'rmm', 'dyn')
+    special = (0x00000000, 0x80000000, 0x00000001, 0x807fffff, 0x00800000, 0x3f800000,
+               0xbf800000, 0x40490fdb, 0x4effffff, 0xcf000000, 0x4f7fffff, 0x7f7fffff,
+               0x7f800000, 0xff800000, 0x7fc00000, 0x7f800001, 0xffc12345)
+
+    def f():
+        return f'f{rng.randrange(6)}'
+
+    def x():
+        return f'x{rng.randrange(12, 18)}'
+
+    def offset():
+        return 4 * rng.choice((0, 1, 2, 3, 8, 64, 256, 500))
+
+    def word():
+        kind = rng.choices(('add', 'mul', 'fma', 'div', 'short', 'compare', 'move', 'f2i',
+                            'i2f', 'flw', 'fsw', 'value', 'int', 'mem', 'mul32', 'div32'),
+                           (14, 12, 12, 3, 8, 6, 5, 6, 6, 8, 8, 24, 12, 5, 4, 2))[0]
+        rm = rng.choice(modes)
+        if kind == 'add':
+            return [f'{rng.choice(("fadd.s", "fsub.s"))} {f()}, {f()}, {f()}, {rm}']
+        if kind == 'mul':
+            return [f'fmul.s {f()}, {f()}, {f()}, {rm}']
+        if kind == 'fma':
+            op = rng.choice(('fmadd.s', 'fmsub.s', 'fnmadd.s', 'fnmsub.s'))
+            return [f'{op} {f()}, {f()}, {f()}, {f()}, {rm}']
+        if kind == 'div':
+            if rng.randrange(2):
+                return [f'fdiv.s {f()}, {f()}, {f()}, {rm}']
+            return [f'fsqrt.s {f()}, {f()}, {rm}']
+        if kind == 'short':
+            op = rng.choice(('fsgnj.s', 'fsgnjn.s', 'fsgnjx.s', 'fmin.s', 'fmax.s'))
+            return [f'{op} {f()}, {f()}, {f()}']
+        if kind == 'compare':
+            return [f'{rng.choice(("feq.s", "flt.s", "fle.s"))} {x()}, {f()}, {f()}']
+        if kind == 'move':
+            return [f'{rng.choice(("fclass.s", "fmv.x.w"))} {x()}, {f()}']
+        if kind == 'f2i':
+            return [f'{rng.choice(("fcvt.w.s", "fcvt.wu.s"))} {x()}, {f()}, {rm}']
+        if kind == 'i2f':
+            op = rng.choice(('fcvt.s.w', 'fcvt.s.wu'))
+            return [f'{op} {f()}, {x()}, {rm}']
+        if kind == 'flw':
+            return [f'flw {f()}, {offset()}(x8)']
+        if kind == 'fsw':
+            return [f'fsw {f()}, {offset()}(x8)']
+        if kind == 'value':
+            # Mostly close exponents, so that additions cancel and divisions stay normal.
+            if rng.randrange(3):
+                value = rng.getrandbits(1) << 31 | rng.randint(120, 134) << 23 | \
+                    rng.getrandbits(23)
+            else:
+                value = rng.choice(special)
+            return [f'li x18, {value:#x}', f'fmv.w.x {f()}, x18']
+        if kind == 'int':
+            return [rng.choice((f'cpop {x()}, {x()}', f'xor {x()}, {x()}, {x()}',
+                                f'addi {x()}, {x()}, {rng.randint(-99, 99)}',
+                                f'sub {x()}, {x()}, {x()}'))]
+        if kind == 'mem':
+            return [rng.choice((f'lw {x()}, {offset()}(x8)', f'sw {x()}, {offset()}(x8)'))]
+        op = 'mul' if kind == 'mul32' else 'div'
+        return [f'{op} {x()}, {x()}, {x()}']
+
+    def words(count):
+        return [line for _ in range(count) for line in word()]
+
+    def event():
+        mask = rng.randrange(32)
+        return rng.choice((
+            lambda: [f'bne {x()}, {x()}, 1f', *words(rng.randint(1, 4)), '1:'],
+            lambda: ['beq x0, x0, 1f', *words(4), '1:'],
+            lambda: [f'frflags {x()}'],
+            lambda: [f'fsflags {x()}, {x()}'],
+            lambda: [f'csrrsi {x()}, fflags, {mask}'],
+            lambda: [f'fsrmi {x()}, {rng.randrange(5)}'],
+            lambda: [f'frcsr {x()}'],
+            lambda: [f'li x18, {rng.randrange(5) << 5 | mask}', f'fscsr {x()}, x18'],
+            # A reserved frm makes words with dynamic rounding illegal.
+            lambda: [f'fsrmi {rng.randint(5, 7)}', *words(3), f'fsrmi {rng.randrange(5)}'],
+            # Reserved static rounding mode, and a word of a missing format.
+            lambda: [f'.insn r 0x53, {rng.choice((5, 6))}, 0, f1, f2, f3', *words(1)],
+            lambda: ['.insn r 0x53, 0, 1, f1, f2, f3', *words(1)],
+            lambda: [f'csrr {x()}, mstatus'],
+            # FS Clean or Initial, one FP word, then FS is read again.
+            lambda: ['li x18, 0x6000', 'csrc mstatus, x18',
+                     f'li x18, {rng.choice((0x2000, 0x4000))}', 'csrs mstatus, x18',
+                     *word(), f'csrr {x()}, mstatus'],
+            # FS Off: FP words and FP CSRs are illegal.
+            lambda: ['li x18, 0x6000', 'csrc mstatus, x18', *words(2),
+                     f'frflags {x()}', 'li x18, 0x2000', 'csrs mstatus, x18'],
+            lambda: [*words(1), 'ecall', *words(1)],
+            lambda: [f'flw {f()}, 1(x8)', *words(1)],
+            lambda: [f'fsw {f()}, 2(x8)', *words(1)],
+            lambda: ['fence.i']))()
+
+    body = ['li x18, 0x2000', 'csrs mstatus, x18', 'fscsr x0']
+    body += [f'flw f{reg}, {4 * reg}(x8)' for reg in range(32)]
+    body += [f'li x{reg}, {rng.randint(1, 1 << 30)}' for reg in range(12, 18)]
+    for _ in range(blocks):
+        body += words(rng.randint(8, 16)) + event()
+    body += ['li x18, 0x2000', 'csrs mstatus, x18', 'frcsr x12']
+    return cpu2_wrap(body, rng)
+
+
 def cpu2_wrap(body, rng):
     """Shared M-only entry and resumable 32-bit synchronous trap handler."""
     return '\n'.join([

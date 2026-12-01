@@ -1,7 +1,8 @@
-# CPU v2 NONE 核级 smoke
+# CPU v2 核级 smoke
 
-范围：`ISSUE_WIDTH=1/2`、`FPU_FORMAT="NONE"`。F/FD、V01 比较器接入、V02/V03
-完整回归不在本次结果中；这里的 PASS 是程序自检/tohost 与定向断言结果。
+范围：已经集成的配置，见 `tools/cpu/run_cpu2_core.py` 的 `CONFIGS`（W1/NONE、W2/NONE、
+W2/F）。这里的 PASS 是程序自检的结果；`tools/cpu/run_cpu2_spike.py` 把每条退休指令和每次
+FP 写回与 Spike 比对。
 
 ## 运行
 
@@ -20,13 +21,14 @@ python3 tools/regress.py perf --path verif/block/cpu2_core
 python3 tools/cpu/build_cpu2_tests.py --suite isa
 python3 tools/cpu/run_cpu2_core.py --width 1
 python3 tools/cpu/run_cpu2_core.py --width 2
+python3 tools/cpu/run_cpu2_core.py --width 2 --format F
 python3 tools/cpu/build_cpu2_tests.py --suite coremark
 python3 tools/cpu/run_cpu2_core.py --width 1 --program coremark
 python3 tools/cpu/run_cpu2_core.py --width 2 --program coremark
 ```
 
 程序/ELF/内存镜像位于 `build/cpu2_core/programs/`；构建和逐程序日志在
-`build/cpu2_core/w{1,2}/`。`--no-build` 复用已构建仿真器，`--program` 选择一个程序。
+`build/cpu2_core/w<宽度>-<格式>/`。`--no-build` 复用已构建仿真器，`--program` 选择一个程序。
 BFM 使用共享 AXI64 字节内存，关闭随机等待/错误注入，保留固定读返回和通道握手等待。
 APB/IRQ/mtime 输入为零。ELF 经 `elf2mem.py` 转成后门加载的绝对地址字节镜像。
 终止观察退休 store 的 tohost 地址和值，避免把仍在 D$ 中的可缓存结果漏掉。

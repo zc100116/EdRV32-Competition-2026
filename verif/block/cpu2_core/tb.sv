@@ -7,6 +7,7 @@
 /* verilator lint_off SYNCASYNCNET */
 module tb;
     parameter ISSUE_WIDTH = 1;
+    parameter [31:0] FPU_FORMAT = "NONE";
     import edrv32_axi64_memory_pkg::*;
     bit clk;
     bit rst_n;
@@ -26,7 +27,7 @@ module tb;
     bit [11:0] apb_addr;
     bit [31:0] apb_wdata;
     bit [2:0] irq_lines;
-    edrv32_cpu2_top #(.ISSUE_WIDTH(ISSUE_WIDTH), .FPU_FORMAT("NONE")) dut (
+    edrv32_cpu2_top #(.ISSUE_WIDTH(ISSUE_WIDTH), .FPU_FORMAT(FPU_FORMAT)) dut (
         .clk_i(clk),
         .rst_n_i(rst_n),
         .ic_axi_arid_o(ic.arid),
@@ -253,6 +254,9 @@ module tb;
                         $finish;
                     end
                 end
+            // FP results come back out of order; each register keeps program order.
+            if (dut.trace_fp_valid_w && trace_fd != 0)
+                $fdisplay(trace_fd, "F %0d %08x", dut.trace_fp_rd_w, dut.trace_fp_data_w);
             if (dut.trace_late_valid_w) begin
                 if (pending_div.size() == 0 || !pending_div[0])
                     $fatal(1, "FAIL late write without pending DIV cycle=%0d", cycles);

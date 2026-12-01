@@ -11,6 +11,19 @@
 //-----------------------------------------------------------------------
 
 #define RVTEST_RV32U RVTEST_RV32M
+#define RVTEST_RV32UF                                                   \
+  .macro init;                                                          \
+  li a0, MSTATUS_MPP | (MSTATUS_FS & (MSTATUS_FS >> 1));                \
+  csrs mstatus, a0;                                                     \
+  csrwi fcsr, 0;                                                        \
+  .endm
+
+// Reading fcsr waits until every FP result is written and traced.
+#ifdef __riscv_flen
+#define FP_DRAIN frcsr t5
+#else
+#define FP_DRAIN
+#endif
 #define RVTEST_RV32M \
   .macro init; \
   li a0, MSTATUS_MPP; \
@@ -98,6 +111,7 @@ handle_exception:                                                       \
         /* some unhandlable exception occurred */                       \
   1:    ori TESTNUM, TESTNUM, 1337;                                     \
   write_tohost:                                                         \
+        FP_DRAIN;                                                       \
         sw TESTNUM, tohost, t5;                                         \
         sw zero, tohost + 4, t5;                                        \
         j write_tohost;                                                 \

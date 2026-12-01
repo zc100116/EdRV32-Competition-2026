@@ -19,8 +19,16 @@
         .align 8; .global end_regstate; end_regstate:                   \
         .word 4;
 
+// Reading fcsr waits until every FP result is written and traced.
+#ifdef __riscv_flen
+  #define RVMODEL_FP_DRAIN frcsr x1
+#else
+  #define RVMODEL_FP_DRAIN
+#endif
+
 //RV_COMPLIANCE_HALT
 #define RVMODEL_HALT    ;\
+RVMODEL_FP_DRAIN ;\
 li x1, 1                ;\
 1:                      ;\
     sw x1, tohost, t2   ;\
