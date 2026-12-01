@@ -12,6 +12,14 @@
 ../tech/edrv32_ram_cpu2_base_train.v
 ../cpu2/edrv32_cpu2_tage.v
 ../cpu2/edrv32_cpu2_frontend.v
+../tech/edrv32_apm_cpu2_head.v
+../tech/edrv32_apm_cpu2_shift16.v
+../tech/edrv32_apm_cpu2_u24xu24.v
+../cpu2/fpu/edrv32_cpu2_fpu_predecode.v
+../cpu2/fpu/edrv32_cpu2_fpu_short32.v
+../cpu2/fpu/edrv32_cpu2_fpu_div32.v
+../cpu2/fpu/edrv32_cpu2_fpu_arith32.v
+../cpu2/fpu/edrv32_cpu2_fpu.v
 ../cpu2/edrv32_cpu2_ib.v
 ../cpu2/edrv32_cpu2_ib2.v
 ../cpu2/edrv32_cpu2_icache.v

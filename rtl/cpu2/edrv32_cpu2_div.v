@@ -15,13 +15,11 @@ module edrv32_cpu2_div (
     input wire [2:0] funct3_i,
     input wire [31:0] src1_i,
     input wire [31:0] src2_i,
-    input wire [4:0] rd_i,
     input wire kill_i,
 
     // Result waiting for the RF write port.
     output wire busy_o,
     output wire done_o,
-    output wire [4:0] rd_o,
     output wire [31:0] data_o,
     input wire write_i
 );
@@ -32,7 +30,6 @@ module edrv32_cpu2_div (
     localparam S_CORRECT = 3'd4;
     localparam S_DONE = 3'd5;
     reg [2:0] state_r;
-    reg [4:0] rd_r;
     reg [31:0] src1_r;
     reg [31:0] src2_r;
     reg signed_r;
@@ -68,7 +65,6 @@ module edrv32_cpu2_div (
 
     assign busy_o = state_r != S_IDLE;
     assign done_o = state_r == S_DONE;
-    assign rd_o = rd_r;
     assign data_o = result_r;
 
     // spec 5.4: division by zero and signed overflow are classified in E1, delivered in E2.
@@ -151,7 +147,6 @@ module edrv32_cpu2_div (
 
     always @(posedge clk_i) begin
         if (capture_i && state_r == S_IDLE) begin
-            rd_r <= rd_i;
             src1_r <= src1_i;
             src2_r <= src2_i;
             signed_r <= !funct3_i[0];

@@ -5,7 +5,9 @@
 // steered to the two pipes and checked for static pairing here. Group fields shared by
 // both words live in two ping-pong registers because at most two groups are in the heads.
 // Clock domain: clk_sys.
-module edrv32_cpu2_ib2 (
+module edrv32_cpu2_ib2 #(
+    parameter [31:0] FPU_FORMAT = "NONE"
+) (
     // Clock and reset.
     input wire clk_i,
     input wire rst_n_i,
@@ -33,6 +35,10 @@ module edrv32_cpu2_ib2 (
     output wire p0_known_o,
     output wire err_o,
 
+    // FP words by age: {no integer destination, no integer rs1}; zero for other words.
+    output wire [1:0] old_fp_o,
+    output wire [1:0] young_fp_o,
+
     // The one control transfer (or predicted-taken word) a group may hold.
     output wire [1:0] bx_o,
     output wire [31:0] bx_instr_o,
@@ -43,8 +49,11 @@ module edrv32_cpu2_ib2 (
     // pd = {cf, p1ok, p0only}: control transfer, pipe 1 capable, or pairs only from
     // pipe 0 (LOAD/STORE/DIV/JALR and the Zbb words that finish in M). Every pd bit is
     // set only for legal words; no bit means class S, an illegal word or a fetch error.
-    // A B/JAL with a misaligned target (spec 2.3) never pairs: only cf is set.
-    localparam GW = 223;
+    // A B/JAL with a misaligned target (spec 2.3) never pairs: only cf is set. With an
+    // FPU, legal FP words are p0only and pd has the two FP bits of old_fp_o on top.
+    localparam PD = FPU_FORMAT == "NONE" ? 3 : 5;
+    localparam GW = 217 + 2 * PD;
+    localparam WW = 32 + PD;
     // Shared fields kept per group: pc, err, taken and below.
     localparam MW = 151;
     reg [GW-1:0] fifo_r [0:7];
@@ -54,10 +63,10 @@ module edrv32_cpu2_ib2 (
     reg h0_valid_r;
     reg h1_valid_r;
     reg pend_valid_r;
-    // Word registers: {pd[2:0], instr[31:0]}.
-    reg [34:0] h0_r;
-    reg [34:0] h1_r;
-    reg [34:0] pend_r;
+    // Word registers: {pd, instr[31:0]}.
+    reg [WW-1:0] h0_r;
+    reg [WW-1:0] h1_r;
+    reg [WW-1:0] pend_r;
     // Group register and word number of each head; last_r holds the newest group.
     reg h0_m_r;
     reg h0_w_r;
@@ -118,18 +127,21 @@ module edrv32_cpu2_ib2 (
     endfunction
 
     // Register fields used by the static pairing rules (both words are p1ok or p0only).
+    // fp_i holds the FP bits of the word.
     function writes_rd;
         input [31:0] instr_i;
-        writes_rd = instr_i[11:7] != 5'd0 && instr_i[5:2] != 4'b1000;
+        input [1:0] fp_i;
+        writes_rd = instr_i[11:7] != 5'd0 && instr_i[5:2] != 4'b1000 && !fp_i[1];
     endfunction
     function reads_reg;
         input [31:0] instr_i;
+        input [1:0] fp_i;
         input [4:0] reg_i;
         reg use1;
         reg use2;
         begin
             // rs1: all but LUI/AUIPC/JAL; rs2: branch, store and register-register.
-            use1 = instr_i[4:2] != 3'b101 && instr_i[6:2] != 5'b11011;
+            use1 = instr_i[4:2] != 3'b101 && instr_i[6:2] != 5'b11011 && !fp_i[0];
             use2 = instr_i[5:2] == 4'b1000 || instr_i[6:2] == 5'b01100;
             reads_reg = (use1 && instr_i[19:15] == reg_i) ||
                 (use2 && instr_i[24:20] == reg_i);
@@ -144,37 +156,71 @@ module edrv32_cpu2_ib2 (
     // ------------------------------------------------------------------
     // Refill.
     // ------------------------------------------------------------------
+    wire [2:0] pd0_w;
+    wire [2:0] pd1_w;
     wire [GW-1:0] in_w;
     wire [GW-1:0] fifo_out_w;
     wire [GW-1:0] g_w;
     wire g_valid_w;
     wire g_w0_w;
     wire g_two_w;
-    wire [34:0] g_word0_w;
-    wire [34:0] g_word1_w;
-    wire [34:0] g_first_w;
+    wire [WW-1:0] g_word0_w;
+    wire [WW-1:0] g_word1_w;
+    wire [WW-1:0] g_first_w;
     wire [MW-1:0] g_meta_w;
     wire a_valid_w;
-    wire [34:0] a_w;
+    wire [WW-1:0] a_w;
     wire a_m_w;
     wire a_word_w;
     wire b_valid_w;
-    wire [34:0] b_w;
+    wire [WW-1:0] b_w;
     wire b_word_w;
     wire keep2_w;
     wire keep1_w;
     wire take_w;
     wire fifo_wr_w;
     wire fifo_rd_w;
-    assign in_w = {predecode(grp_i[185:154], grp_i[121]),
-        predecode(grp_i[153:122], grp_i[121]), grp_i};
+    assign pd0_w = predecode(grp_i[153:122], grp_i[121]);
+    assign pd1_w = predecode(grp_i[185:154], grp_i[121]);
+    generate
+        if (FPU_FORMAT == "NONE") begin : g_int
+            assign in_w = {pd1_w, pd0_w, grp_i};
+            assign old_fp_o = 2'b00;
+            assign young_fp_o = 2'b00;
+        end else begin : g_fp
+            wire fp0_w;
+            wire fp1_w;
+            wire fp0_no_rs1_w;
+            wire fp1_no_rs1_w;
+            wire fp0_no_rd_w;
+            wire fp1_no_rd_w;
+            edrv32_cpu2_fpu_predecode u_word0 (
+                .instr_i(grp_i[153:122]),
+                .legal_o(fp0_w),
+                .no_rs1_o(fp0_no_rs1_w),
+                .no_rd_o(fp0_no_rd_w)
+            );
+            edrv32_cpu2_fpu_predecode u_word1 (
+                .instr_i(grp_i[185:154]),
+                .legal_o(fp1_w),
+                .no_rs1_o(fp1_no_rs1_w),
+                .no_rd_o(fp1_no_rd_w)
+            );
+            assign in_w = {fp1_no_rd_w, fp1_no_rs1_w, pd1_w[2:1],
+                pd1_w[0] || (fp1_w && !grp_i[121]),
+                fp0_no_rd_w, fp0_no_rs1_w, pd0_w[2:1],
+                pd0_w[0] || (fp0_w && !grp_i[121]), grp_i};
+            assign old_fp_o = h0_r[36:35];
+            assign young_fp_o = h1_r[36:35];
+        end
+    endgenerate
     assign fifo_out_w = fifo_r[fifo_rd_r];
     assign g_w = fifo_cnt_r != 4'd0 ? fifo_out_w : in_w;
     assign g_valid_w = fifo_cnt_r != 4'd0 || grp_valid_i;
     assign g_w0_w = g_w[186];
     assign g_two_w = g_w[187:186] == 2'b11;
-    assign g_word0_w = {g_w[219:217], g_w[153:122]};
-    assign g_word1_w = {g_w[222:220], g_w[185:154]};
+    assign g_word0_w = {g_w[217 +: PD], g_w[153:122]};
+    assign g_word1_w = {g_w[217+PD +: PD], g_w[185:154]};
     assign g_first_w = g_w0_w ? g_word0_w : g_word1_w;
     assign g_meta_w = {g_w[216:188], g_w[121:0]};
 
@@ -311,8 +357,8 @@ module edrv32_cpu2_ib2 (
 
     assign pair_o = h1_valid_r && (h0_r[33] || h0_r[32]) && (h1_r[33] || h1_r[32]) &&
         (h0_r[33] || h1_r[33]) && !(bx_o[0] && bx_o[1]) && !(is_mul(i0_w) && is_mul(i1_w)) &&
-        !(writes_rd(i0_w) && (reads_reg(i1_w, i0_w[11:7]) ||
-        (writes_rd(i1_w) && i1_w[11:7] == i0_w[11:7])));
+        !(writes_rd(i0_w, old_fp_o) && (reads_reg(i1_w, young_fp_o, i0_w[11:7]) ||
+        (writes_rd(i1_w, young_fp_o) && i1_w[11:7] == i0_w[11:7])));
 
     /* verilator lint_off UNUSEDSIGNAL */
     wire unused_w = ^{bx_meta_w[121]};

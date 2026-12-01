@@ -184,6 +184,9 @@ module edrv32_cpu2_top #(
     wire trace_late_valid_w;
     wire [4:0] trace_late_rd_w;
     wire [31:0] trace_late_data_w;
+    wire trace_fp_valid_w;
+    wire [4:0] trace_fp_rd_w;
+    wire [31:0] trace_fp_data_w;
     wire trace_trap_w;
     wire [31:0] trace_cause_w;
     wire [31:0] trace_trap_pc_w;
@@ -279,11 +282,15 @@ module edrv32_cpu2_top #(
             wire [31:0] ib_p1_pc_w;
             wire ib_p0_known_w;
             wire ib_err_w;
+            wire [1:0] ib_old_fp_w;
+            wire [1:0] ib_young_fp_w;
             wire [1:0] ib_bx_w;
             wire [31:0] ib_bx_instr_w;
             wire [31:0] ib_bx_pc_w;
             wire [113:0] ib_bx_bp_w;
-            edrv32_cpu2_ib2 u_ib (
+            edrv32_cpu2_ib2 #(
+                .FPU_FORMAT(FPU_FORMAT)
+            ) u_ib (
                 .clk_i(clk_i),
                 .rst_n_i(rst_n_i),
                 .flush_i(redir_valid_w),
@@ -303,6 +310,8 @@ module edrv32_cpu2_top #(
                 .p1_pc_o(ib_p1_pc_w),
                 .p0_known_o(ib_p0_known_w),
                 .err_o(ib_err_w),
+                .old_fp_o(ib_old_fp_w),
+                .young_fp_o(ib_young_fp_w),
                 .bx_o(ib_bx_w),
                 .bx_instr_o(ib_bx_instr_w),
                 .bx_pc_o(ib_bx_pc_w),
@@ -325,6 +334,8 @@ module edrv32_cpu2_top #(
                 .ib_p1_pc_i(ib_p1_pc_w),
                 .ib_p0_known_i(ib_p0_known_w),
                 .ib_err_i(ib_err_w),
+                .ib_old_fp_i(ib_old_fp_w),
+                .ib_young_fp_i(ib_young_fp_w),
                 .ib_bx_i(ib_bx_w),
                 .ib_bx_instr_i(ib_bx_instr_w),
                 .ib_bx_pc_i(ib_bx_pc_w),
@@ -413,6 +424,9 @@ module edrv32_cpu2_top #(
                 .trace_late_valid_o(trace_late_valid_w),
                 .trace_late_rd_o(trace_late_rd_w),
                 .trace_late_data_o(trace_late_data_w),
+                .trace_fp_valid_o(trace_fp_valid_w),
+                .trace_fp_rd_o(trace_fp_rd_w),
+                .trace_fp_data_o(trace_fp_data_w),
                 .trace_trap_o(trace_trap_w),
                 .trace_cause_o(trace_cause_w),
                 .trace_trap_pc_o(trace_trap_pc_w),
@@ -440,6 +454,9 @@ module edrv32_cpu2_top #(
                 .ib_bp_o(ib_bp_w),
                 .ib_pop_i(ib_pop_w)
             );
+            assign trace_fp_valid_w = 1'b0;
+            assign trace_fp_rd_w = 5'b0;
+            assign trace_fp_data_w = 32'b0;
             edrv32_cpu2_backend #(
                 .FPU_FORMAT(FPU_FORMAT)
             ) u_backend (
@@ -661,6 +678,7 @@ module edrv32_cpu2_top #(
         trace_rd_late_w, trace_mem_valid_w, trace_mem_store_w, trace_mem_addr_w,
         trace_mem_data_w, trace_mem_mask_w, trace_csr_valid_w, trace_csr_addr_w,
         trace_csr_data_w, trace_late_valid_w, trace_late_rd_w, trace_late_data_w,
+        trace_fp_valid_w, trace_fp_rd_w, trace_fp_data_w,
         trace_trap_w, trace_cause_w, trace_trap_pc_w, trace_tval_w};
     /* verilator lint_on UNUSEDSIGNAL */
 endmodule

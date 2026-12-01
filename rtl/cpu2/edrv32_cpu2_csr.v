@@ -1,5 +1,5 @@
 // File: edrv32_cpu2_csr.v
-// Spec: cpu-v2-spec 4.1, 4.2, 6; design 2026-11-30-cpu2-rewrite-microarch.
+// Spec: cpu-v2-spec 4.1, 4.2, 5.6, 6; fpu-spec 4; design 2026-11-30-cpu2-rewrite-microarch.
 // Description: Machine CSRs, counters and HPM. CSR instructions read and write at the
 // W commit point; traps, MRET and interrupt selection use the same registered state.
 // Clock domain: clk_sys.
@@ -35,6 +35,13 @@ module edrv32_cpu2_csr #(
     output wire [31:0] irq_cause_o,
     output wire irq_wake_o,
 
+    // FP state: flags_i accumulates and dirty_i marks FS. The pipeline never lets a CSR
+    // write to this state overlap them.
+    input wire [4:0] fp_flags_i,
+    input wire fp_dirty_i,
+    output wire [2:0] frm_o,
+    output wire fs_off_o,
+
     // Counter events: retired count and HPM events 1..16 (bit n-1 is event n).
     input wire [1:0] retire_count_i,
     input wire [1:0] branch_count_i,
@@ -47,12 +54,16 @@ module edrv32_cpu2_csr #(
 );
     // spec 4.1: four selectable HPM counters (mhpmcounter3-6).
     localparam H = 4;
+    localparam HAS_FPU = FPU_FORMAT != "NONE";
     localparam [31:0] MISA = 32'h40001100 |
         (FPU_FORMAT == "NONE" ? 32'b0 : 32'h20) |
         (FPU_FORMAT == "FD" ? 32'h8 : 32'b0);
     localparam [31:0] INHIBIT_MASK = 32'h7d;
     reg mie_enable_r;
     reg mpie_r;
+    reg [1:0] fs_r;
+    reg [4:0] fflags_r;
+    reg [2:0] frm_r;
     reg [31:0] mie_r;
     reg [31:0] mtvec_r;
     reg [31:0] mscratch_r;
@@ -81,7 +92,9 @@ module edrv32_cpu2_csr #(
     integer i;
 
     assign mip_w = {20'b0, irq_meip_i, 3'b0, irq_mtip_i, 3'b0, irq_msip_i, 3'b0};
-    assign mstatus_w = 32'h1800 | {24'b0, mpie_r, 3'b0, mie_enable_r, 3'b0};
+    assign mstatus_w = {&fs_r, 16'b0, fs_r, 2'b11, 3'b0, mpie_r, 3'b0, mie_enable_r, 3'b0};
+    assign frm_o = frm_r;
+    assign fs_off_o = fs_r == 2'd0;
     assign mepc_o = mepc_r;
     assign irq_wake_o = |(mie_r & mip_w);
     assign irq_pending_o = mie_enable_r && irq_wake_o;
@@ -102,6 +115,9 @@ module edrv32_cpu2_csr #(
     always @(*) begin
         csr_rdata_o = 32'b0;
         case (addr_w)
+            12'h001: csr_rdata_o = {27'b0, fflags_r};
+            12'h002: csr_rdata_o = {29'b0, frm_r};
+            12'h003: csr_rdata_o = {24'b0, frm_r, fflags_r};
             12'h300: csr_rdata_o = mstatus_w;
             12'h301: csr_rdata_o = MISA;
             12'h304: csr_rdata_o = mie_r;
@@ -204,6 +220,31 @@ module edrv32_cpu2_csr #(
         end
     end
 
+    // FP state (fpu-spec 4). It stays at reset without an FPU.
+    wire [31:0] fflags_next_w;
+    wire [31:0] frm_next_w;
+    assign fflags_next_w = next_value({27'b0, fflags_r}, csr_op_w, operand_w);
+    assign frm_next_w = next_value({29'b0, frm_r}, csr_op_w,
+        {29'b0, addr_w[0] ? operand_w[7:5] : operand_w[2:0]});
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin
+            fs_r <= 2'd0;
+            fflags_r <= 5'd0;
+            frm_r <= 3'd0;
+        end else if (HAS_FPU) begin
+            if (write_w && addr_w == 12'h300)
+                fs_r <= mstatus_next_w[14:13];
+            else if (fp_dirty_i || (write_w && addr_w[11:2] == 10'd0))
+                fs_r <= 2'd3;
+            if (write_w && (addr_w == 12'h001 || addr_w == 12'h003))
+                fflags_r <= fflags_next_w[4:0];
+            else
+                fflags_r <= fflags_r | fp_flags_i;
+            if (write_w && (addr_w == 12'h002 || addr_w == 12'h003))
+                frm_r <= frm_next_w[2:0];
+        end
+    end
+
     // Counters: a software write has priority over the automatic increment (spec 4.1).
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i)
@@ -287,7 +328,11 @@ module edrv32_cpu2_csr #(
     always @(*) begin
         trace_value_w = write_data_w;
         case (addr_w)
-            12'h300: trace_value_w = 32'h1800 | (write_data_w & 32'h88);
+            12'h001: trace_value_w = {27'b0, write_data_w[4:0]};
+            12'h002: trace_value_w = {29'b0, write_data_w[2:0]};
+            12'h003: trace_value_w = {24'b0, write_data_w[7:0]};
+            12'h300: trace_value_w = 32'h1800 | (write_data_w & 32'h88) |
+                (HAS_FPU ? {&write_data_w[14:13], 16'b0, write_data_w[14:13], 13'b0} : 32'b0);
             12'h301: trace_value_w = MISA;
             12'h304: trace_value_w = write_data_w & 32'h888;
             12'h305: trace_value_w = {write_data_w[31:2], 1'b0, write_data_w[1:0] == 2'b01};
@@ -305,7 +350,8 @@ module edrv32_cpu2_csr #(
     assign trace_csr_data_o = trace_value_w;
 
     /* verilator lint_off UNUSEDSIGNAL */
-    wire unused_w = ^{csr_instr_i[11:0], trap_pc_i[1:0], event_r[3], mstatus_next_w[31:8],
-        mstatus_next_w[6:4], mstatus_next_w[2:0], mepc_next_w[1:0]};
+    wire unused_w = ^{csr_instr_i[11:0], trap_pc_i[1:0], event_r[3], mstatus_next_w[31:15],
+        mstatus_next_w[14:8], fflags_next_w[31:5], frm_next_w[31:3], mstatus_next_w[6:4],
+        mstatus_next_w[2:0], mepc_next_w[1:0]};
     /* verilator lint_on UNUSEDSIGNAL */
 endmodule
