@@ -2,8 +2,8 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本/日期/状态 | v0.6 / 2026-12-01 / 已确认（v0.6 由协调者按规格 v0.13 更新） |
-| 对应规格 | cpu-v2-spec.md v0.13（v0.6 只更新CV04、CV06、CV08、CV11、CV12；v0.8–v0.12 的其他变化尚未同步；v0.3、v0.4 只更新了CV07的TAGE训练、gshare和RAS恢复项；v0.5 按单发射满配更新CV06–CV08、T02）；F/FD同时受fpu-testplan约束 |
+| 版本/日期/状态 | v0.7 / 2026-12-01 / 已确认（v0.6、v0.7 由协调者按规格 v0.13、v0.15 更新） |
+| 对应规格 | cpu-v2-spec.md v0.15（v0.7 只更新CV01、CV10，v0.14没有新增测试项；v0.6 只更新CV04、CV06、CV08、CV11、CV12；v0.8–v0.12 的其他变化尚未同步；v0.3、v0.4 只更新了CV07的TAGE训练、gshare和RAS恢复项；v0.5 按单发射满配更新CV06–CV08、T02）；F/FD同时受fpu-testplan约束 |
 | 关联文档 | cpu-v2-plan.md；C2-I第四轮；既有cpu/cache规格仅用于兼容契约 |
 
 ## 1. 验证对象和范围
@@ -30,7 +30,7 @@
 
 | 编号/层级 | 对应规格条款 | 测试内容 | 激励方法 | 检查方法 | 档位 |
 |---|---|---|---|---|---|
-| CV01 B | 1.1–1.3、2.1、2.2 | RV32I/M/Zicsr/Zicntr/Zifencei、无C/A等非法、固定必测SH1ADD/SH2ADD/SH3ADD三个Zba指令、NONE/F/FD可见性 | 定向、riscv-arch-test I/M/Zicsr/Zba、随机指令 | Spike逐条、架构签名 | smoke/full |
+| CV01 B | 1.1–1.3、2.1、2.2 | RV32I/M/Zicsr/Zicntr/Zifencei、无C/A等非法、固定必测SH1ADD/SH2ADD/SH3ADD三个Zba指令、全部18条Zbb指令（riscv-tests rv32uzbb；zbb：每种后继距离和类型、与DIV/MUL相邻、相近的非法编码；cpu2_zbb单元测试逐位比对）、NONE/F/FD可见性 | 定向、riscv-arch-test I/M/Zicsr/Zba、随机指令 | Spike逐条、架构签名 | smoke/full |
 | CV02 U/B | 2.2、2.3、5.1、5.3 | 全类型×两种管线分配（含老A+年轻LSU/DIV互换），RAW/WAW/WAR/x0、程序槽/执行位置、单控制/单LSU/单MUL、CSR单发 | 穷举类型和寄存器关系、约束随机 | 年龄/发射记分板、退休比对 | smoke/full |
 | CV03 U/B | 5.2 | 单发射异步2R1W无LVT及WB转发；双发射RF两owner、4R2W、WB转发、年轻同址写、owner随IB等待多次切换、同拍写后入队、双候选bank | 定向、随机写读/IB停留 | 独立32寄存器模型逐口检查 | smoke/full |
 | CV04 U/B | 5.2、5.5 | 提前地址RF/WB资格；组内/EX/MEM生产者排除、WB未完成MUL、x0；短1/普通2、未发射丢弃、miss/设备/维护失败；同字store在提前读阵列的同一沿排空，load随后因W级停顿留在E级（drain_load） | 定向依赖距离、随机延迟/反压 | 周期记分板与Spike，不使用未完成值 | smoke/full |
@@ -39,7 +39,7 @@
 | CV07 U/B | 5.4、5.5 | 两种配置gshare4096、BTB128（字索引奇偶bank）/RAS8；初值、索引冲突、call/return溢出；RAS恢复只写回栈顶、指针和计数（计数为0、满栈、恢复指令只pop、只push、先pop后push、恢复与F1动作同拍、较深项被改后不恢复），重定向到slot1时不重放slot0动作，F2纠正仍应用保留的前缀动作；gshare当拍训练不旁路，没有待写项冲突时t+1末写表、从t+2的查询起可见，已寄存的待写项仍旁路；两种配置TAGE固定4×512全部表/项/历史4/12/32/96、provider/alternate、冷BTB过滤、分配；TAGE训练时序（t+1读、t+2捕获、t+3更新，t+3查询起可见，t+2查询看不到）、连续同址训练的当拍与上一拍旁路、查询对当拍更新的旁路、双发射Q为空/有效时MEM与EX单独或同时到达（含EX表写入丢弃而历史照常推进）、单发射每拍一个EX训练事件连续到达、取消；gshare/BTB待写旁路与碰撞 | 可控分支流、随机PC/方向 | 独立预测状态模型逐查询/训练检查 | smoke/full |
 | CV08 U/B | 5.5、5.2 | 两种配置IB8+4物理在途预留；单发射64位8B对齐、组内两字分别查BTB/TAGE选最老taken；双发射双bank任意字起点、跨行一/双miss、第二字错误、最老taken、F2纠正暴露/取消call，IB满/空/在途信用；错误路径填充替换的旧行被重定向取指（fill_victim，需随机等待） | 定向行尾、随机后端反压 | 指令序列/PC/RAS/owner记分板 | smoke/full |
 | CV09 U/B | 5.1、5.6 | 无全局停顿、长DIV/FP或D$miss时无关项推进；队列满、两bank完成冲突含无rd PC、双退休、头阻塞、tag环回 | 人为同时完成、长短混合随机 | 每项一次完成/提交、顺序/容量/副作用检查 | smoke/full |
-| CV10 U/B/S | 4.1、4.2、6.1–6.3 | 全CSR/复位/WARL/RO/不存在、计数器写冲突、两种配置固定8个HPM（3–10）、异常双槽年龄、嵌套陷阱、MRET/WFI、中断三源/屏蔽/vectored | CSR程序、定向irq、随机异常插入 | Spike、CSR镜像、mepc/mcause/mtval精确检查 | smoke/full |
+| CV10 U/B/S | 4.1、4.2、6.1–6.3 | 全CSR/复位/WARL/RO/不存在、计数器写冲突、两种配置固定8个HPM（3–10）、异常双槽年龄、嵌套陷阱、MRET/WFI、中断三源/屏蔽/vectored（irq：中断在指令序列的各拍到达，含CSR、DIV、设备写、FENCE.I、MRET、WFI）、B/JAL/JALR目标未对齐及其与更老异常的先后（target_align） | CSR程序、定向irq、随机异常插入 | Spike、CSR镜像、mepc/mcause/mtval精确检查 | smoke/full |
 | CV11 U/B | 3.1、3.3、5.5、6.4 | cache两路/512组/行边界、替换、元数据初始化、hit吞吐、clean/dirty miss、写分配、逐字节store合并、PMA和取消；连续脏替换、刚替换的行立即重新访问、缺失之后紧跟命中访问（evict） | AXI背压/错误注入、定向/随机存取 | 字节内存模型、事务检查、错误地址与行有效 | smoke/full |
 | CV12 U/B/S | 4.3、5.5、6.4 | 全APB寄存器、RW1C新错误优先、BUSY写、范围0/非对齐/跨组/超容量、全clean/FENCE/FENCE.I、在途填充失效、设备轮询；维护写回与设备store间隔扫描，维护写回和替换写回的B错误（maint_device） | 软件维护、自修改代码、DMA往返 | 数据可见性、握手/BUSY、PLIC6、软件结果 | smoke/full |
 | CV13 B/S | 1.3、3.2、4.2、5.6、6.3 | FP管线0、程序槽可互换/两写域、整数转换冲突、CSR/flags排序、双beat及取消；F/D全部架构交叉 | fpu-testplan联合程序、随机混合 | Spike FP退休、TestFloat结果、内存副作用 | smoke/full |
@@ -108,3 +108,4 @@ perf必须运行两种CPU的三个固定Zba负载及FP联合性能；PDS单元�
 | 2026-11-29 | v0.4 | CV07按cpu-v2-spec v0.6更新RAS栈顶恢复和gshare查询旁路 |
 | 2026-11-29 | v0.5 | 按cpu-v2-spec v0.7单发射满配更新CV06（基4）、CV07（BTB128/RAS8/TAGE两种配置）、CV08（IB8+4）和T02 |
 | 2026-12-01 | v0.6 | 按cpu-v2-spec v0.13更新CV04、CV06、CV08、CV11、CV12；核级程序除CoreMark外，每个都在不等待和随机等待下各运行一次 |
+| 2026-12-01 | v0.7 | 按cpu-v2-spec v0.15更新CV01（Zbb）和CV10（目标未对齐）；CV10补上已有的中断要求：core testbench以前把中断输入接0，现在设备地址0x4000A000可设置中断线和延迟 |

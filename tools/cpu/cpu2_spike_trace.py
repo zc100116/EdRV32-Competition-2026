@@ -13,7 +13,7 @@ RETIRE_FIELDS = ('pc', 'instr', 'rd', 'rd_domain', 'rd_data', 'csr_valid', 'csr_
                     'fflags', 'frm', 'fs', 'next_pc')
 TRAP_FIELDS = ('cause', 'trap_pc', 'tval', 'fflags', 'frm', 'fs')
 ISA = {fmt: 'rv32im' + {'NONE': '', 'F': 'f', 'FD': 'fd'}[fmt] +
-        '_zicsr_zicntr_zifencei_zba' for fmt in ('NONE', 'F', 'FD')}
+        '_zicsr_zicntr_zifencei_zba_zbb' for fmt in ('NONE', 'F', 'FD')}
 COMMIT = re.compile(r'^core\s+0:\s+3\s+0x([\da-f]+)\s+\(0x([\da-f]+)\)(.*)$')
 REG = re.compile(r'\b([xf])(\d+)\s+0x([\da-f]+)')
 CSR = re.compile(r'\bc(\d+)_\w+\s+0x([\da-f]+)')
