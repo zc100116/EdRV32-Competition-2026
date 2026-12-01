@@ -4,7 +4,8 @@
 package edrv32_axi64_memory_pkg;
     byte unsigned memory[bit [31:0]];
     byte unsigned reference_memory[bit [31:0]];
-    // All ones means no error line; edrv32_axi64_memory sets both at time zero.
+    // The line whose access fails; an odd value selects one word instead. All ones means
+    // no error; edrv32_axi64_memory sets both at time zero.
     bit [31:0] error_read_addr;
     bit [31:0] error_write_addr;
     int unsigned delay_max = 3;
@@ -24,6 +25,10 @@ package edrv32_axi64_memory_pkg;
         if (architectural && reference_memory.exists(p) != 0) return reference_memory[p];
         if (!architectural && memory.exists(p) != 0) return memory[p];
         return initial_byte(p);
+    endfunction
+
+    function automatic bit error_hit(bit [31:0] addr, bit [31:0] target);
+        return (addr ^ target) >> (target[0] ? 2 : 5) == 0;
     endfunction
 
     function automatic bit [63:0] read_data(bit [31:0] addr, int bytes,

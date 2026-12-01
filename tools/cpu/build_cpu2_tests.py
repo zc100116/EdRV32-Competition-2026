@@ -140,9 +140,18 @@ def main():
         sources.append((ROOT / 'verif/block/cpu2_core/env/zba.S', 'zba'))
     manifest = [build(source, name) for source, name in sources]
     if args.suite == 'isa':
-        manifest.append(build(ENV / 'fp_irq.S', 'fp_irq', fmt='F'))
-        for source in sorted((ROOT / 'third_party/riscv-tests/isa/rv32uf').glob('*.S')):
-            manifest.append(build(source, 'rv32uf-' + source.stem, fmt='F'))
+        # FD runs its own builds of the F programs.
+        riscv_tests = ROOT / 'third_party/riscv-tests/isa'
+        for fmt, suffix in (('F', ''), ('FD', '-fd')):
+            manifest.append(build(ENV / 'fp_irq.S', 'fp_irq' + suffix, fmt=fmt))
+            for source in sorted((riscv_tests / 'rv32uf').glob('*.S')):
+                manifest.append(build(source, 'rv32uf-' + source.stem + suffix, fmt=fmt))
+        for name in ('fd_mem', 'fd_device', 'fd_irq', 'fd_maint'):
+            manifest.append(build(ENV / (name + '.S'), name, fmt='FD'))
+        for source in sorted((riscv_tests / 'rv32ud').glob('*.S')):
+            # Not in the upstream rv32ud list: it uses FMV.X.D and FMV.D.X.
+            if source.stem != 'move':
+                manifest.append(build(source, 'rv32ud-' + source.stem, fmt='FD'))
     (OUT / 'programs.json').write_text(json.dumps(manifest, indent=2) + '\n')
     print(f'PASS built {len(manifest)} programs GCC={version} ISA={ISA}')
 

@@ -4,7 +4,8 @@
 delays. FP writes come back out of order, so they are compared for each FP register.
 
 Programs: the core suite, the riscv-arch-test I/M/Zba/Zifencei groups and random streams;
-with an FPU also the F group and random FP streams.
+with F also the F group and random FP streams, and with FD the F and D groups and random
+streams of both formats.
 """
 from concurrent.futures import ThreadPoolExecutor
 import json
@@ -20,8 +21,9 @@ from run_cpu2_core import CONFIGS, PARALLEL, build_sim
 ROOT = Path(__file__).resolve().parents[2]
 ARCH = ROOT / 'third_party/riscv-arch-test/riscv-test-suite/rv32i_m'
 OUT = ROOT / 'build/cpu2_spike'
-# maint_device uses testbench device windows; irq and fp_irq raise interrupts.
-SKIP = ('maint_device', 'irq', 'fp_irq')
+# maint_device, fd_device and fd_maint use testbench device windows; the others raise
+# interrupts.
+SKIP = ('maint_device', 'irq', 'fp_irq', 'fp_irq-fd', 'fd_device', 'fd_irq', 'fd_maint')
 COUNTERS = (0xb00, 0xb02, 0xb80, 0xb82, 0xc00, 0xc01, 0xc02, 0xc80, 0xc81, 0xc82)
 COMMIT = re.compile(r'^core\s+0:\s+3\s+0x([\da-f]+)\s+\(0x([\da-f]+)\)(.*)$')
 FREG = re.compile(r'\bf(\d+)\s+0x([\da-f]+)')
@@ -159,9 +161,10 @@ def programs():
     core = json.loads((ROOT / 'build/cpu2_core/programs/programs.json').read_text())
     jobs = []
     for group, fmt in (('I', 'NONE'), ('M', 'NONE'), ('B', 'NONE'), ('Zifencei', 'NONE'),
-                       ('F', 'F')):
+                       ('F', 'F'), ('F', 'FD'), ('D', 'FD')):
+        suffix = '-fd' if group == 'F' and fmt == 'FD' else ''
         for source in sorted((ARCH / group / 'src').rglob('*.S')):
-            jobs.append((source, f'arch-{group}-{source.stem}', True, fmt))
+            jobs.append((source, f'arch-{group}{suffix}-{source.stem}', True, fmt))
     OUT.mkdir(parents=True, exist_ok=True)
     for seed in range(10):
         source = OUT / f'random-{seed}.S'
@@ -170,6 +173,9 @@ def programs():
         source = OUT / f'random-fp-{seed}.S'
         source.write_text(cpu2_fp_program(seed, 1024))
         jobs.append((source, f'random-fp-{seed}', False, 'F'))
+        source = OUT / f'random-fd-{seed}.S'
+        source.write_text(cpu2_fp_program(seed, 1024, double=True))
+        jobs.append((source, f'random-fd-{seed}', False, 'FD'))
     with ThreadPoolExecutor(PARALLEL) as pool:
         built = pool.map(lambda job: build(job[0], job[1], arch=job[2], fmt=job[3],
                                            output=OUT / 'programs', program_only=True), jobs)

@@ -3,7 +3,8 @@
 // Copied from arch-test 3.10.0 riscof-plugins/rv32/spike_simple/env.
 #ifndef _COMPLIANCE_MODEL_H
 #define _COMPLIANCE_MODEL_H
-#if XLEN == 64
+// FLEN 64 stores its signature with FSD.
+#if XLEN == 64 || FLEN == 64
   #define ALIGNMENT 3
 #else
   #define ALIGNMENT 2

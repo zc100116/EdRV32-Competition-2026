@@ -64,7 +64,7 @@ module edrv32_axi64_memory (
                 read_size <= int'(bus.arsize);
                 read_count <= 0;
                 read_delay <= $urandom_range(0, delay_max);
-                read_error <= {bus.araddr[31:5], 5'b0} == error_read_addr;
+                read_error <= error_hit(bus.araddr, error_read_addr);
                 reads <= reads + 1;
             end
             if (reading && !bus.rvalid) begin
@@ -99,7 +99,7 @@ module edrv32_axi64_memory (
                 write_len <= int'(bus.awlen);
                 write_size <= int'(bus.awsize);
                 write_count <= 0;
-                write_error <= {bus.awaddr[31:5], 5'b0} == error_write_addr;
+                write_error <= error_hit(bus.awaddr, error_write_addr);
                 writes <= writes + 1;
             end
             if (bus.wvalid && bus.wready) begin

@@ -109,7 +109,7 @@ module tb;
     bit [31:0] t_instr;
     bit [4:0] t_rd;
     bit [31:0] t_addr;
-    bit [31:0] t_data;
+    bit [63:0] t_data;
     bit t_store;
     // Trace records wait behind an older DIV until its late RF write arrives.
     string pending_text [$];
@@ -201,6 +201,75 @@ module tb;
         end
     endgenerate
 
+    // spec fpu 5.5: when the low word of FLD or FSD leaves W, the high word enters it; until
+    // the high word leaves, no interrupt is taken and no maintenance request is accepted.
+    generate
+        if (FPU_FORMAT == "FD") begin : g_pair
+            longint unsigned pairs;
+            longint unsigned irq_held;
+            longint unsigned maint_held;
+            wire low_leave;
+            wire w_valid;
+            wire w_low;
+            wire w_irq;
+            wire irq_sample;
+            wire [31:0] w_instr;
+            wire [31:0] w_addr;
+            wire maint_req;
+            wire maint_ready;
+            bit high;
+            bit [31:0] low_instr;
+            bit [31:0] low_addr;
+            assign maint_req = dut.u_dcache.maint_req_valid_i;
+            assign maint_ready = dut.u_dcache.maint_req_ready_o;
+            if (ISSUE_WIDTH == 1) begin : g_single
+                assign low_leave = dut.g_single.u_backend.w_move_w &&
+                    dut.g_single.u_backend.mw_low_r;
+                assign w_valid = dut.g_single.u_backend.mw_v_w;
+                assign w_low = dut.g_single.u_backend.mw_low_r;
+                assign w_irq = dut.g_single.u_backend.w_irq_w;
+                assign irq_sample = dut.g_single.u_backend.irq_r;
+                assign w_instr = dut.g_single.u_backend.mw_instr_r;
+                assign w_addr = dut.g_single.u_backend.mw_addr_r;
+            end else begin : g_dual
+                assign low_leave = dut.g_dual.u_backend.w0_move_w &&
+                    dut.g_dual.u_backend.mw0_low_r;
+                assign w_valid = dut.g_dual.u_backend.mw0_v_w;
+                assign w_low = dut.g_dual.u_backend.mw0_low_r;
+                assign w_irq = dut.g_dual.u_backend.w_irq_w;
+                assign irq_sample = dut.g_dual.u_backend.irq_r;
+                assign w_instr = dut.g_dual.u_backend.mw0_instr_r;
+                assign w_addr = dut.g_dual.u_backend.mw0_addr_r;
+            end
+            always @(posedge clk) begin
+                if (!rst_n) begin
+                    high <= 0;
+                end else begin
+                    if (high && (!w_valid || w_low || w_instr != low_instr ||
+                        w_addr != low_addr + 4))
+                        $fatal(1, "FAIL pair: low %08x %08x, then W %08x %08x cycle=%0d",
+                            low_instr, low_addr, w_instr, w_addr, cycles);
+                    if (high && w_irq)
+                        $fatal(1, "FAIL pair: interrupt between the words cycle=%0d", cycles);
+                    if ((high || low_leave) && maint_req && maint_ready)
+                        $fatal(1, "FAIL pair: maintenance between the words cycle=%0d", cycles);
+                    if (high && irq_sample) irq_held++;
+                    if ((high || low_leave) && maint_req) maint_held++;
+                    if (low_leave) begin
+                        pairs++;
+                        low_instr <= w_instr;
+                        low_addr <= w_addr;
+                    end
+                    // W holds the high word until it leaves or traps.
+                    high <= low_leave || (high && dut.dc_hold_w);
+                end
+            end
+            final
+                $display("PAIRS count=%0d irq_held=%0d maint_held=%0d", pairs, irq_held,
+                    maint_held);
+        end
+    endgenerate
+
     task automatic flush_pending();
         while (pending_text.size() != 0 && !pending_div[0]) begin
             if (trace_fd != 0) begin
@@ -237,7 +306,7 @@ module tb;
                     t_instr = dut.trace_instr_w[32*j +: 32];
                     t_rd = dut.trace_rd_w[5*j +: 5];
                     t_addr = dut.trace_mem_addr_w[32*j +: 32];
-                    t_data = dut.trace_mem_data_w[64*j +: 32];
+                    t_data = dut.trace_mem_data_w[64*j +: 64];
                     t_store = dut.trace_mem_valid_w[j] && dut.trace_mem_store_w[j];
                     retired++;
                     last_retire = cycles;

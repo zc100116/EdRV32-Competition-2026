@@ -430,14 +430,22 @@ def cpu2_program(seed, blocks):
     return cpu2_wrap(init + body, rng)
 
 
-def cpu2_fp_program(seed, blocks):
+def cpu2_fp_program(seed, blocks, double=False):
     """FV01-FV15: random F words on few registers, mixed with integer words, loads and
-    stores, branches, FP CSR accesses, FS changes, reserved rounding modes and traps."""
+    stores, branches, FP CSR accesses, FS changes, reserved rounding modes and traps.
+    With double, most words are D words and S words also read values that are not boxed."""
     rng = random.Random(seed)
     modes = ('rne', 'rtz', 'rdn', 'rup', 'rmm', 'dyn')
     special = (0x00000000, 0x80000000, 0x00000001, 0x807fffff, 0x00800000, 0x3f800000,
                0xbf800000, 0x40490fdb, 0x4effffff, 0xcf000000, 0x4f7fffff, 0x7f7fffff,
                0x7f800000, 0xff800000, 0x7fc00000, 0x7f800001, 0xffc12345)
+
+    special_double = (0, 1 << 63, 1, 0x800fffffffffffff, 0x0010000000000000,
+                      0x3ff0000000000000, 0xbff0000000000000, 0x400921fb54442d18,
+                      0x41dfffffffc00000, 0xc1e0000000200000, 0x41efffffffe00000,
+                      0x7fefffffffffffff, 0x7ff0000000000000, 0xfff0000000000000,
+                      0x7ff8000000000000, 0x7ff0000000000001, 0xfff8123400000000,
+                      0x47efffffefffffff, 0x380fffffffffffff, 0x3690000000000000)
 
     def f():
         return f'f{rng.randrange(6)}'
@@ -450,32 +458,50 @@ def cpu2_fp_program(seed, blocks):
 
     def word():
         kind = rng.choices(('add', 'mul', 'fma', 'div', 'short', 'compare', 'move', 'f2i',
-                            'i2f', 'flw', 'fsw', 'value', 'int', 'mem', 'mul32', 'div32'),
-                           (14, 12, 12, 3, 8, 6, 5, 6, 6, 8, 8, 24, 12, 5, 4, 2))[0]
+                            'i2f', 'flw', 'fsw', 'value', 'int', 'mem', 'mul32', 'div32',
+                            *(('f2f',) if double else ())),
+                           (14, 12, 12, 3, 8, 6, 5, 6, 6, 8, 8, 24, 12, 5, 4, 2,
+                            *((10,) if double else ())))[0]
         rm = rng.choice(modes)
+        s = 'd' if double and rng.randrange(3) else 's'
+        if s == 'd' and kind in ('flw', 'fsw'):
+            return [f'{kind[:-1]}d {f()}, {8 * rng.choice((0, 1, 2, 3, 4, 32, 128, 250))}(x8)']
+        if s == 'd' and kind == 'value':
+            if rng.randrange(3):
+                exponent = rng.randint(1020, 1030) if rng.randrange(4) else \
+                    rng.randint(860, 1160)
+                value = rng.getrandbits(1) << 63 | exponent << 52 | rng.getrandbits(52)
+            else:
+                value = rng.choice(special_double)
+            return [f'li x18, {value & 0xffffffff:#x}', 'sw x18, 2040(x8)',
+                    f'li x18, {value >> 32:#x}', 'sw x18, 2044(x8)', f'fld {f()}, 2040(x8)']
+        if kind == 'f2f':
+            return [f'fcvt.s.d {f()}, {f()}, {rm}' if s == 's' else f'fcvt.d.s {f()}, {f()}']
         if kind == 'add':
-            return [f'{rng.choice(("fadd.s", "fsub.s"))} {f()}, {f()}, {f()}, {rm}']
+            return [f'{rng.choice(("fadd", "fsub"))}.{s} {f()}, {f()}, {f()}, {rm}']
         if kind == 'mul':
-            return [f'fmul.s {f()}, {f()}, {f()}, {rm}']
+            return [f'fmul.{s} {f()}, {f()}, {f()}, {rm}']
         if kind == 'fma':
-            op = rng.choice(('fmadd.s', 'fmsub.s', 'fnmadd.s', 'fnmsub.s'))
-            return [f'{op} {f()}, {f()}, {f()}, {f()}, {rm}']
+            op = rng.choice(('fmadd', 'fmsub', 'fnmadd', 'fnmsub'))
+            return [f'{op}.{s} {f()}, {f()}, {f()}, {f()}, {rm}']
         if kind == 'div':
             if rng.randrange(2):
-                return [f'fdiv.s {f()}, {f()}, {f()}, {rm}']
-            return [f'fsqrt.s {f()}, {f()}, {rm}']
+                return [f'fdiv.{s} {f()}, {f()}, {f()}, {rm}']
+            return [f'fsqrt.{s} {f()}, {f()}, {rm}']
         if kind == 'short':
-            op = rng.choice(('fsgnj.s', 'fsgnjn.s', 'fsgnjx.s', 'fmin.s', 'fmax.s'))
-            return [f'{op} {f()}, {f()}, {f()}']
+            op = rng.choice(('fsgnj', 'fsgnjn', 'fsgnjx', 'fmin', 'fmax'))
+            return [f'{op}.{s} {f()}, {f()}, {f()}']
         if kind == 'compare':
-            return [f'{rng.choice(("feq.s", "flt.s", "fle.s"))} {x()}, {f()}, {f()}']
+            return [f'{rng.choice(("feq", "flt", "fle"))}.{s} {x()}, {f()}, {f()}']
         if kind == 'move':
-            return [f'{rng.choice(("fclass.s", "fmv.x.w"))} {x()}, {f()}']
+            op = rng.choice(('fclass.s', 'fmv.x.w'))
+            return [f'{"fclass.d" if s == "d" else op} {x()}, {f()}']
         if kind == 'f2i':
-            return [f'{rng.choice(("fcvt.w.s", "fcvt.wu.s"))} {x()}, {f()}, {rm}']
+            return [f'{rng.choice(("fcvt.w", "fcvt.wu"))}.{s} {x()}, {f()}, {rm}']
         if kind == 'i2f':
-            op = rng.choice(('fcvt.s.w', 'fcvt.s.wu'))
-            return [f'{op} {f()}, {x()}, {rm}']
+            op = rng.choice(('w', 'wu'))
+            # A 32-bit integer is always exact in D, so the assembler takes no mode.
+            return [f'fcvt.{s}.{op} {f()}, {x()}' + (f', {rm}' if s == 's' else '')]
         if kind == 'flw':
             return [f'flw {f()}, {offset()}(x8)']
         if kind == 'fsw':
@@ -500,6 +526,20 @@ def cpu2_fp_program(seed, blocks):
     def words(count):
         return [line for _ in range(count) for line in word()]
 
+    double_events = (
+        lambda: [f'fld {f()}, {rng.choice((1, 4, 12))}(x8)', *words(1)],
+        lambda: [f'fsd {f()}, {rng.choice((2, 4, 20))}(x8)', *words(1)],
+        # A branch either way, next to a pair of accesses.
+        lambda: [f'fld {f()}, 24(x8)', f'bltu {x()}, {x()}, 1f', f'fsd {f()}, 24(x8)',
+                 *words(2), '1:', f'fld {f()}, 24(x8)'],
+        # FCVT.D.W and FCVT.D.S are exact but still reject a reserved rounding mode.
+        lambda: [f'.insn r 0x53, {rng.randrange(8)}, 0x69, f1, x12, x0', *words(1)],
+        lambda: [f'.insn r 0x53, {rng.randrange(8)}, 0x21, f1, f2, f0', *words(1)],
+        # FMV.X.D and FCVT.L.D exist only in RV64; FCVT.D.D does not exist.
+        lambda: ['.insn r 0x53, 0, 0x71, x12, f1, f0', *words(1)],
+        lambda: ['.insn r 0x53, 0, 0x61, x12, f1, f2', *words(1)],
+        lambda: ['.insn r 0x53, 0, 0x21, f1, f1, f1', *words(1)])
+
     def event():
         mask = rng.randrange(32)
         return rng.choice((
@@ -515,7 +555,7 @@ def cpu2_fp_program(seed, blocks):
             lambda: [f'fsrmi {rng.randint(5, 7)}', *words(3), f'fsrmi {rng.randrange(5)}'],
             # Reserved static rounding mode, and a word of a missing format.
             lambda: [f'.insn r 0x53, {rng.choice((5, 6))}, 0, f1, f2, f3', *words(1)],
-            lambda: ['.insn r 0x53, 0, 1, f1, f2, f3', *words(1)],
+            lambda: [f'.insn r 0x53, 0, {2 if double else 1}, f1, f2, f3', *words(1)],
             lambda: [f'csrr {x()}, mstatus'],
             # FS Clean or Initial, one FP word, then FS is read again.
             lambda: ['li x18, 0x6000', 'csrc mstatus, x18',
@@ -527,10 +567,11 @@ def cpu2_fp_program(seed, blocks):
             lambda: [*words(1), 'ecall', *words(1)],
             lambda: [f'flw {f()}, 1(x8)', *words(1)],
             lambda: [f'fsw {f()}, 2(x8)', *words(1)],
-            lambda: ['fence.i']))()
+            lambda: ['fence.i'], *(double_events if double else ())))()
 
     body = ['li x18, 0x2000', 'csrs mstatus, x18', 'fscsr x0']
-    body += [f'flw f{reg}, {4 * reg}(x8)' for reg in range(32)]
+    body += [f'fld f{reg}, {8 * reg}(x8)' if double else f'flw f{reg}, {4 * reg}(x8)'
+             for reg in range(32)]
     body += [f'li x{reg}, {rng.randint(1, 1 << 30)}' for reg in range(12, 18)]
     for _ in range(blocks):
         body += words(rng.randint(8, 16)) + event()
