@@ -2,8 +2,8 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本/日期/状态 | v0.8 / 2026-12-01 / 已确认（v0.8 由协调者按用户确认的规格 v0.16 更新） |
-| 对应规格 | cpu-v2-spec.md v0.16；F/FD同时受fpu-testplan约束 |
+| 版本/日期/状态 | v0.9 / 2026-12-01 / 已确认（v0.9 由协调者按规格 v0.17 更新） |
+| 对应规格 | cpu-v2-spec.md v0.17；F/FD同时受fpu-testplan约束 |
 | 关联文档 | cpu-v2-plan.md；既有cpu/cache规格仅用于兼容契约 |
 
 ## 1. 验证对象和范围
@@ -42,7 +42,7 @@
 | CV10 U/B/S | 4.1、4.2、6.1–6.3 | 全CSR/复位/WARL/RO/不存在、计数器写冲突、两种配置固定4个HPM（3–6）和7种事件、同组两条的异常年龄（含异常等待同组较老指令退休时到达的中断）、嵌套陷阱、MRET/WFI、中断三源/屏蔽/vectored（irq：中断在指令序列的各拍到达，含CSR、DIV、设备写、FENCE.I、MRET、WFI）、B/JAL/JALR目标未对齐及其与更老异常的先后（target_align） | CSR程序、定向irq、随机异常插入 | Spike、CSR镜像、mepc/mcause/mtval精确检查 | smoke/full |
 | CV11 U/B | 3.1、3.3、5.5、6.4 | cache两路/512组/行边界、替换、元数据初始化、hit吞吐、clean/dirty miss、写分配、逐字节store合并、PMA和取消；连续脏替换、刚替换的行立即重新访问、缺失之后紧跟命中访问（evict） | AXI背压/错误注入、定向/随机存取 | 字节内存模型、事务检查、错误地址与行有效 | smoke/full |
 | CV12 U/B/S | 4.3、5.5、6.2、6.4 | 全APB寄存器、RW1C新错误优先、BUSY写、范围0/非对齐/跨组/超容量、全clean/FENCE/FENCE.I、在途填充失效、设备轮询；维护写回与设备store间隔扫描，维护写回和替换写回的B错误（maint_device）；I$填充错误，脏行后台写回期间到达的中断 | 软件维护、自修改代码、DMA往返 | 数据可见性、握手/BUSY、PLIC6、软件结果 | smoke/full |
-| CV13 B/S | 1.3、3.2、4.2、5.6、6.3 | FP在管线0且可与A互换、整数与FP之间的数据相关、FP等待、写回和尾端冲突、FP CSR等待、FS、双beat及冲刷；F/D全部架构交叉 | fpu-testplan联合程序、随机混合 | Spike FP退休、TestFloat结果、内存副作用 | smoke/full |
+| CV13 B/S | 1.3、3.2、4.2、5.6、6.3 | FP在管线0，可与无相关的A/B/M同组和互换、整数与FP之间的数据相关、FP等待、写回和尾端冲突、FP CSR等待、FS、双beat及冲刷；F/D全部架构交叉 | fpu-testplan联合程序、随机混合 | Spike FP退休、TestFloat结果、内存副作用 | smoke/full |
 | CV14 U/B | 5.1、6.1–6.4 | 反压/冲刷与错误交叉：老异常+年轻store、EX分支+load miss、W级陷阱与EX分支同时重定向、DIV/FP提交前被冲刷 | 受约束随机指令、总线延迟/错误随机 | Spike逐条比对；错路无架构副作用 | full |
 | CV15 B/S | 7、8 | 单发射/双发射CoreMark/视觉/LVGL、固定Zba对应ISA软件、L1全命中隔离和真实miss两种条件 | 固定ELF与输入，性能软件 | 软件结果、mcycle和HPM，与基线比较 | perf |
 | CV16 U/B | 2.2、7、9 | 2种CPU×NONE/F/FD共6种配置构建/lint/完整回归、技术包装/复位、PDS关键段 | 6种配置编译/定向/完整回归，Windows探针 | 构建/lint、功能、setup/hold/资源报告 | full/perf |
@@ -111,3 +111,4 @@ perf必须运行两种CPU的三个固定Zba负载及FP联合性能；PDS单元�
 | 2026-12-01 | v0.6 | 按cpu-v2-spec v0.13更新CV04、CV06、CV08、CV11、CV12；核级程序除CoreMark外，每个都在不等待和随机等待下各运行一次 |
 | 2026-12-01 | v0.7 | 按cpu-v2-spec v0.15更新CV01（Zbb）和CV10（目标未对齐）；CV10补上已有的中断要求：core testbench以前把中断输入接0，现在设备地址0x4000A000可设置中断线和延迟 |
 | 2026-12-01 | v0.8 | 按cpu-v2-spec v0.16更新，并补上v0.8–v0.12的变化：删除晚执行（CV05编号不再使用）、完成队列、tag、gshare和4字节对齐取指；TAGE改为2张表，HPM改为4个；CV12增加I$填充错误和后台写回期间的中断，CV13增加FP等待、写回冲突和FP CSR；核级比对改用run_cpu2_spike.py，性能直接用RTL测量，不再使用周期模型（用户2026-11-29） |
+| 2026-12-01 | v0.9 | 按cpu-v2-spec v0.17更新CV13的FP配对范围 |
