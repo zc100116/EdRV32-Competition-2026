@@ -15,6 +15,6 @@ OUT = ROOT / 'build' / 'cpu3_decode'
 OUT.mkdir(parents=True, exist_ok=True)
 subprocess.run([sys.executable, HERE / 'rvc_ref.py', OUT / 'rvc.txt'], check=True)
 subprocess.run(['verilator', '--binary', '--timing', '-Wall', '-Wno-fatal', '-Wno-BLKSEQ',
-                '--top-module', 'tb', '-Mdir', OUT / 'obj', '-f', 'files.f'],
+                '-Wno-PINCONNECTEMPTY', '--top-module', 'tb', '-Mdir', OUT / 'obj', '-f', 'files.f'],
                cwd=HERE, check=True, stdout=subprocess.DEVNULL)
 subprocess.run([OUT / 'obj' / 'Vtb', f'+REF={OUT / "rvc.txt"}'], check=True)

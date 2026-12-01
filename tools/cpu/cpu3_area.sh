@@ -4,9 +4,11 @@
 set -eu
 cd "$(dirname "$0")/../.."
 PATH=$PATH:$HOME/.local/opt/oss-cad-suite/bin
-LOG=build/cpu3_area/$1.log
+OUT=build/cpu3_area/$1
 mkdir -p build/cpu3_area
-yosys -q -l "$LOG" -p "read_verilog -DSIM_MODE -Irtl/include rtl/cpu3/*.v rtl/cache/edrv32_cache_pma.v \
+yosys -q -p "read_verilog -DSIM_MODE -Irtl/include rtl/cpu3/*.v rtl/cache/edrv32_cache_pma.v \
     rtl/cpu2/edrv32_cpu2_*.v rtl/tech/edrv32_ram_cpu[23]_*.v rtl/common/edrv32_reset_copy.v; \
-    synth_xilinx -family xc7 -flatten -noiopad -top $1; tee -a $LOG stat; tee -a $LOG ltp -noff"
-grep -E "^ +[0-9]+ +(LUT|FD|RAM|MUXF|CARRY|DSP|SRL)|Longest" "$LOG"
+    synth_xilinx -family xc7 -flatten -noiopad -top $1; \
+    tee -q -o $OUT.stat stat; tee -q -o $OUT.ltp ltp -noff" > "$OUT.log" 2>&1
+grep -E "^ +[0-9]+ +(LUT|FD|RAM|MUXF|CARRY|DSP|SRL)" "$OUT.stat"
+grep Longest "$OUT.ltp"
