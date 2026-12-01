@@ -543,7 +543,9 @@ module edrv32_cpu2_top #(
         end
     endgenerate
 
-    edrv32_cpu2_dcache u_dcache (
+    edrv32_cpu2_dcache #(
+        .ISSUE_WIDTH(ISSUE_WIDTH)
+    ) u_dcache (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
         .d_addr_i(dc_d_addr_w),

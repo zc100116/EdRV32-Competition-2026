@@ -2,11 +2,13 @@
 // Spec: cpu-v2-spec 3.8, 3.9, 5.2, 5.5, 6.4; cache-spec 2.3, 4, 5.3, 5.4, 6;
 // design 2026-11-30-cpu2-rewrite-microarch.
 // Description: 32 KiB 2-way write-back D$. One read port is shared by the W slow path,
-// E normal accesses and D early loads with registered priority; one lookup block serves
-// all of them. Committed stores drain from a 4-entry queue straight into the array.
+// E normal loads and D early loads with registered priority; one lookup block serves
+// all of them. With dual issue, stores look up a second tag copy instead. Committed stores drain from a 4-entry queue straight into the array.
 // Misses, device accesses and maintenance run only from W or APB; a dirty line is
 // written back in the background while the refill runs. Clock domain: clk_sys.
-module edrv32_cpu2_dcache (
+module edrv32_cpu2_dcache #(
+    parameter ISSUE_WIDTH = 1
+) (
     // Clock and reset.
     input wire clk_i,
     input wire rst_n_i,
@@ -207,6 +209,9 @@ module edrv32_cpu2_dcache (
     reg maint_active_r;
     wire tag_change_w;
     wire [1:0] lk_way_hit_w;
+    wire [1:0] st_way_hit_w;
+    wire st_sel_w;
+    wire e_shared_w;
     wire lk_hit_w;
     wire [31:0] lk_data_w;
     wire [31:0] lk_way_data_w [0:1];
@@ -233,6 +238,36 @@ module edrv32_cpu2_dcache (
     assign lk_way_hit_w[0] = tag_rd_w[0][19] && tag_rd_w[0][17:0] == lk_addr_r[31:14];
     assign lk_way_hit_w[1] = tag_rd_w[1][19] && tag_rd_w[1][17:0] == lk_addr_r[31:14];
     assign lk_hit_w = |lk_way_hit_w && !maint_active_r;
+    // Store lookup in M. Dual issue keeps a tag copy for it, read with the address of the
+    // access that moves to M, so stores leave the shared port to early loads. For single
+    // issue the copy gains only 0.1%, and stores use the shared port.
+    generate
+        if (ISSUE_WIDTH == 2) begin : g_store_tag
+            wire [8:0] st_rd_addr_w;
+            assign st_rd_addr_w = rd_fsm_w ? fsm_rd_addr_r[13:5] : e_addr_i[13:5];
+            for (g = 0; g < 2; g = g + 1) begin : g_st_way
+                /* verilator lint_off UNUSEDSIGNAL */
+                wire [19:0] st_tag_w;
+                /* verilator lint_on UNUSEDSIGNAL */
+                edrv32_ram_cpu2_cache_dtag u_st_tag (
+                    .clk_i(clk_i),
+                    .wr_en_i(tag_we_w[g]),
+                    .wr_addr_i(tag_wa_w),
+                    .wr_data_i(tag_wd_w),
+                    .rd_en_i(rd_en_w),
+                    .rd_addr_i(st_rd_addr_w),
+                    .rd_data_o(st_tag_w)
+                );
+                assign st_way_hit_w[g] = st_tag_w[19] && st_tag_w[17:0] == m_addr_i[31:14];
+            end
+            assign st_sel_w = m_fresh_r && m_store_i;
+            assign e_shared_w = !e_store_i;
+        end else begin : g_shared_tag
+            assign st_way_hit_w = lk_way_hit_w;
+            assign st_sel_w = 1'b0;
+            assign e_shared_w = 1'b1;
+        end
+    endgenerate
     // Both ways align in parallel with the tag compare; the hit picks one.
     assign lk_way_data_w[0] = load_align(data_rd_w[0], lk_addr_r[2:0], lk_f3_r);
     assign lk_way_data_w[1] = load_align(data_rd_w[1], lk_addr_r[2:0], lk_f3_r);
@@ -290,12 +325,13 @@ module edrv32_cpu2_dcache (
     // E reads the arrays for a normal access, and again for an early load that lost its D
     // result or may have missed a store draining on that edge. The drain check uses only
     // registered low address bits; e_hit_o still compares the whole address.
-    assign e_rd_w = e_port_i || (e_valid_i && (!e_fresh_r ||
-        (last_drain_valid_r && last_drain_addr_r[7:2] == e_early_addr_i)));
+    assign e_rd_w = e_shared_w && (e_port_i || (e_valid_i && (!e_fresh_r ||
+        (last_drain_valid_r && last_drain_addr_r[7:2] == e_early_addr_i))));
     assign e_hit_o = e_fresh_r && lk_hit_w && !conflict_w;
     assign e_data_o = lk_data_w;
-    assign m_hit_o = m_fresh_r && lk_hit_w && !m_conflict_r;
-    assign m_way_o = lk_way_hit_w[1];
+    assign m_hit_o = m_fresh_r && !m_conflict_r && !maint_active_r &&
+        (m_store_i ? |st_way_hit_w : |lk_way_hit_w);
+    assign m_way_o = st_way_hit_w[1];
     assign m_data_o = lk_data_w;
 
     always @(posedge clk_i or negedge rst_n_i) begin
@@ -314,7 +350,7 @@ module edrv32_cpu2_dcache (
             // A W slow-path request takes the read port, so the lookup for M is lost; the
             // S_REPLAY read restores it before M moves to W.
             if (e_fire_i)
-                m_fresh_r <= e_rd_w && !rd_fsm_w && !hold_i && !tag_change_w;
+                m_fresh_r <= (e_store_i || e_rd_w) && !rd_fsm_w && !hold_i && !tag_change_w;
             else if (state_r == S_REPLAY)
                 m_fresh_r <= replay_ok_r;
             else if (rd_fsm_w || tag_change_w)
@@ -675,16 +711,18 @@ module edrv32_cpu2_dcache (
             line_r[wb_cap_beat_r*64 +: 64] <= victim_r ? data_rd_w[1] : data_rd_w[0];
     end
 
-    // LRU: the most recently used way per set; victim is the other way.
+    // LRU: the most recently used way per set; victim is the other way. A store in M
+    // takes the single update over an early load that hits in the same cycle.
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i)
             lru_upd_r <= 1'b0;
         else
-            lru_upd_r <= lk_hit_w && (e_fresh_r || m_fresh_r || state_r == S_CHECK);
+            lru_upd_r <= st_sel_w ? |st_way_hit_w :
+                lk_hit_w && (e_fresh_r || m_fresh_r || state_r == S_CHECK);
     end
     always @(posedge clk_i) begin
-        lru_upd_idx_r <= lk_addr_r[13:5];
-        lru_upd_way_r <= lk_way_hit_w[1];
+        lru_upd_idx_r <= st_sel_w ? m_addr_i[13:5] : lk_addr_r[13:5];
+        lru_upd_way_r <= st_sel_w ? st_way_hit_w[1] : lk_way_hit_w[1];
     end
 
     // Array write port selection; FSM writes never overlap queue drains.
