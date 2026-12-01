@@ -4,7 +4,7 @@
 |---|---|
 | 版本 | v0.1 |
 | 日期 | 2026-12-01 |
-| 状态 | 草案，等待用户确认 |
+| 状态 | 已确认（用户 2026-12-01） |
 | 范围 | 双发射乱序 RV32 CPU IP 的第一版：整数核、L1 I$/D$ 和 cache 控制寄存器。不包括 A、S/U 态、Sv32、Zicbom、L2、FPU 和 HPM 事件计数器 |
 | 关联文档 | docs/design/2026-12-01-cpu3-architecture.md、docs/testplan/cpu-v3-testplan.md、docs/plan/cpu-v3-plan.md；引用的兼容契约：docs/spec/cpu-v2-spec.md v0.18、docs/spec/cpu-spec.md v0.23、docs/spec/cache-spec.md v0.14、docs/spec/edrv32-soc-spec.md |
 
@@ -277,4 +277,4 @@ I$、cache 控制寄存器、MUL、DIV、ALU、移位和 Zbb 应先复用 W2 的
 
 | 日期 | 版本 | 内容 |
 |---|---|---|
-| 2026-12-01 | v0.1 | 首版草案。用户已决定第一版做双发射乱序，重命名、发射、ROB、流水级数等总体目标来自用户讨论；第一版范围和内部结构由协调者提出，依据见设计记录，等待用户确认 |
+| 2026-12-01 | v0.1 | 首版草案。用户已决定第一版做双发射乱序，重命名、发射、ROB、流水级数等总体目标来自用户讨论；第一版范围和内部结构由协调者提出，依据见设计记录，用户同日确认 |
