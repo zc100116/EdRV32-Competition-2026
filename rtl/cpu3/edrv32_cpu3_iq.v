@@ -407,6 +407,7 @@ module edrv32_cpu3_iq (
     // broadcasts, so the late broadcast goes through no slot select.
     wire [63:0] new_ps_w;
     wire [7:0] new_wait_w;
+    wire [7:0] new_woke_w;
     wire [23:0] new_mark_w;
     generate
         for (s = 0; s < 8; s = s + 1) begin : g_new
@@ -428,12 +429,9 @@ module edrv32_cpu3_iq (
             end
             assign bc_live_w = src_live_w[src_w];
             assign new_ps_w[s*8 +: 8] = src_real_w[src_w*8 +: 8];
-            assign new_wait_w[s] = pre_wait_w[src_w] && !(bc_live_w && |bc_w);
-            assign new_mark_w[s*3] = pre_mark_w[src_w*3];
-            assign new_mark_w[s*3+1] = pre_mark_w[src_w*3+1] || (bc_live_w &&
-                |(bc_w & {bc_mark_w[4], bc_mark_w[2], bc_mark_w[0]}));
-            assign new_mark_w[s*3+2] = pre_mark_w[src_w*3+2] || (bc_live_w &&
-                |(bc_w & {bc_mark_w[5], bc_mark_w[3], bc_mark_w[1]}));
+            assign new_woke_w[s] = bc_live_w && |bc_w;
+            assign new_wait_w[s] = pre_wait_w[src_w] && !new_woke_w[s];
+            assign new_mark_w[s*3 +: 3] = pre_mark_w[src_w*3 +: 3];
         end
     endgenerate
 
@@ -538,10 +536,11 @@ module edrv32_cpu3_iq (
                 .wr_i(we_w),
                 .new_ps_i(new_ps_w[(KB*2)*8 +: 8]),
                 .new_wait_i(new_wait_w[KB*2]),
+                .new_woke_i(new_woke_w[KB*2]),
                 .new_mark_i(new_mark_w[(KB*2)*3 +: 3]),
                 .bc_valid_i(bc_valid_w),
                 .bc_pd_i(bc_pd_w),
-                .bc_mark_i(bc_mark_w),
+                .s1_mark_i(s1_mark_r),
                 .ag_valid_i(ag_valid_i),
                 .ag_tag_i(ag_tag_i),
                 .fail_i(fail_i),
@@ -553,10 +552,11 @@ module edrv32_cpu3_iq (
                 .wr_i(we_w),
                 .new_ps_i(new_ps_w[(KB*2+1)*8 +: 8]),
                 .new_wait_i(new_wait_w[KB*2+1]),
+                .new_woke_i(new_woke_w[KB*2+1]),
                 .new_mark_i(new_mark_w[(KB*2+1)*3 +: 3]),
                 .bc_valid_i(bc_valid_w),
                 .bc_pd_i(bc_pd_w),
-                .bc_mark_i(bc_mark_w),
+                .s1_mark_i(s1_mark_r),
                 .ag_valid_i(ag_valid_i),
                 .ag_tag_i(ag_tag_i),
                 .fail_i(fail_i),
@@ -737,10 +737,11 @@ module edrv32_cpu3_iq (
                 .wr_i(we_w),
                 .new_ps_i(new_ps_w[(6+KB)*8 +: 8]),
                 .new_wait_i(new_wait_w[6+KB]),
+                .new_woke_i(new_woke_w[6+KB]),
                 .new_mark_i(new_mark_w[(6+KB)*3 +: 3]),
                 .bc_valid_i(bc_valid_w),
                 .bc_pd_i(bc_pd_w),
-                .bc_mark_i(bc_mark_w),
+                .s1_mark_i(s1_mark_r),
                 .ag_valid_i(ag_valid_i),
                 .ag_tag_i(ag_tag_i),
                 .fail_i(fail_i),
