@@ -119,12 +119,12 @@ module edrv32_cpu3_csr (
     wire a_csr_w;
     wire a_csr_bad_w;
     wire a_illegal_w;
-    wire a_ecall_w;
-    wire a_ebreak_w;
-    wire a_mret_w;
-    wire a_wfi_w;
-    wire a_fence_w;
-    wire a_fencei_w;
+    reg a_ecall_r;
+    reg a_ebreak_r;
+    reg a_mret_r;
+    reg a_wfi_r;
+    reg a_fence_r;
+    reg a_fencei_r;
     wire [31:1] a_next_w;
     assign a_addr_w = a_instr_i[31:20];
     // CSRRW/CSRRWI always write; set/clear only with a nonzero rs1/uimm field.
@@ -149,12 +149,15 @@ module edrv32_cpu3_csr (
         a_csr_bad_r <= a_csr_w && a_csr_bad_w;
     end
     assign a_illegal_w = ser_illegal_i || a_csr_bad_r;
-    assign a_ecall_w = a_long_i && a_instr_i == 32'h00000073;
-    assign a_ebreak_w = a_long_i ? a_instr_i == 32'h00100073 : a_instr_i[15:0] == 16'h9002;
-    assign a_mret_w = a_long_i && a_instr_i == 32'h30200073;
-    assign a_wfi_w = a_long_i && a_instr_i == 32'h10500073;
-    assign a_fence_w = a_long_i && a_instr_i[6:0] == 7'b0001111 && a_instr_i[14:12] == 3'd0;
-    assign a_fencei_w = a_long_i && a_instr_i[6:0] == 7'b0001111 && a_instr_i[14:12] == 3'd1;
+    // The serial decode is registered too; slot A holds the same instruction from S_IDLE.
+    always @(posedge clk_i) begin
+        a_ecall_r <= a_long_i && a_instr_i == 32'h00000073;
+        a_ebreak_r <= a_long_i ? a_instr_i == 32'h00100073 : a_instr_i[15:0] == 16'h9002;
+        a_mret_r <= a_long_i && a_instr_i == 32'h30200073;
+        a_wfi_r <= a_long_i && a_instr_i == 32'h10500073;
+        a_fence_r <= a_long_i && a_instr_i[6:0] == 7'b0001111 && a_instr_i[14:12] == 3'd0;
+        a_fencei_r <= a_long_i && a_instr_i[6:0] == 7'b0001111 && a_instr_i[14:12] == 3'd1;
+    end
     // WFI and FENCE.I are 32-bit instructions.
     assign a_next_w = a_pc_i + 31'd2;
 
@@ -175,7 +178,7 @@ module edrv32_cpu3_csr (
     wire wfi_w;
     wire retire_w;
     assign look_w = state_r == S_LOOK && ser_valid_i;
-    assign a_trap_w = irq_pending_w || a_err_i || a_illegal_w || a_ecall_w || a_ebreak_w;
+    assign a_trap_w = irq_pending_w || a_err_i || a_illegal_w || a_ecall_r || a_ebreak_r;
     // MRET and WFI are never illegal, ECALL or EBREAK.
     assign a_plain_w = look_w && !irq_pending_w && !a_err_i;
     // spec 5.2.8, 5.6.2: interrupt, fetch error, illegal, ECALL, EBREAK. The cause is
@@ -183,7 +186,7 @@ module edrv32_cpu3_csr (
     // instruction.
     always @(posedge clk_i) begin
         a_cause_r <= irq_pending_w ? {1'b1, irq_code_w} : a_err_i ? 5'd1 :
-            a_illegal_w ? 5'd2 : a_ecall_w ? 5'd11 : 5'd3;
+            a_illegal_w ? 5'd2 : a_ecall_r ? 5'd11 : 5'd3;
     end
     assign a_tval_w = a_cause_r[4] || a_cause_r[3] ? 32'b0 :
         a_cause_r[1:0] == 2'd1 ? {a_pc_i + {29'b0, a_err_hi_i}, 1'b0} :
@@ -197,12 +200,12 @@ module edrv32_cpu3_csr (
     // Only interrupts are vectored.
     assign trap_target_w = {mtvec_r[31:2], 2'b0} + {26'b0,
         trap_cause_w[3:0] & {4{trap_cause_w[31] && mtvec_r[0]}}, 2'b0};
-    assign mret_w = a_plain_w && a_mret_w;
-    assign wfi_w = a_plain_w && a_wfi_w;
+    assign mret_w = a_plain_w && a_mret_r;
+    assign wfi_w = a_plain_w && a_wfi_r;
     assign ser_go_o = state_r == S_GO;
     // FENCE.I leaves S_FENCE for the D$ clean and is dropped when the I$ is invalid.
     assign ser_drop_o = mret_w || wfi_w ||
-        (state_r == S_FENCE && sq_empty_i && !a_fencei_w) || (state_r == S_INV && ic_inv_done_i);
+        (state_r == S_FENCE && sq_empty_i && !a_fencei_r) || (state_r == S_INV && ic_inv_done_i);
     assign solo_set_o = rec_valid_i && rec_kind_i == K_ALONE;
     assign dc_clean_req_o = state_r == S_CLEAN;
     assign ic_inv_req_o = state_r == S_INV;
@@ -214,13 +217,13 @@ module edrv32_cpu3_csr (
             case (state_r)
                 S_IDLE: if (ser_valid_i) state_r <= S_LOOK;
                 S_LOOK: begin
-                    if (!ser_valid_i || a_mret_w || a_wfi_w)
+                    if (!ser_valid_i || a_mret_r || a_wfi_r)
                         state_r <= S_IDLE;
                     else if (a_trap_w)
                         state_r <= S_TRAP;
-                    else if (a_fence_w)
+                    else if (a_fence_r)
                         state_r <= S_FENCE;
-                    else if (a_fencei_w)
+                    else if (a_fencei_r)
                         state_r <= sq_empty_i ? S_CLEAN : S_FENCE;
                     else
                         state_r <= S_GO;
@@ -228,7 +231,7 @@ module edrv32_cpu3_csr (
                 S_TRAP: state_r <= S_IDLE;
                 S_GO: if (a_take_i) state_r <= S_IDLE;
                 // FENCE.I waits here for the stores too, then cleans the D$.
-                S_FENCE: if (sq_empty_i) state_r <= a_fencei_w ? S_CLEAN : S_IDLE;
+                S_FENCE: if (sq_empty_i) state_r <= a_fencei_r ? S_CLEAN : S_IDLE;
                 S_CLEAN: if (dc_clean_done_i) state_r <= S_INV;
                 S_INV: if (ic_inv_done_i) state_r <= S_IDLE;
                 default: state_r <= S_IDLE;
