@@ -1,0 +1,55 @@
+ROB head→LSU rp1_valid
+不在最差200条
+IQ整数req→req/g_mem状态
+u_core/u_iq/g_int[0].req0_r/opit_0_inv_L6Q_perm/CLK | u_core/u_iq/g_mem[4].u_src/mark_o[2]/opit_0_L6Q_perm/I4 | 0.150 | 6
+rename dp_a_pd→mem block
+不在最差200条
+Align/ROB tail/head→rename map
+u_core/u_align/a_instr_o[9]/opit_0_L6Q_perm/CLK | u_core/u_rename/g_map[15].map_r[5]/opit_0_inv_L6Q_perm/I5 | 0.208 | 5
+LSU sd_ptr→数据RAM/dev_wdata
+不在最差200条
+ROB walk→TAGE fold
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_i_r[17]/opit_0_inv_L6Q_perm/I1 | -0.057 | 6
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_t_r[12]/opit_0_inv_L6Q_perm/I0 | -0.030 | 5
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_t_r[13]/opit_0_inv_L6Q_perm/I1 | -0.011 | 5
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_t_r[16]/opit_0_inv_L6Q_perm/I2 | 0.010 | 6
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_i_r[11]/opit_0_inv_L6Q_perm/I3 | 0.034 | 6
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_t_r[11]/opit_0_inv_L6Q_perm/I0 | 0.046 | 6
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_t_r[12]/opit_0_inv_L6Q_perm/I5 | 0.050 | 6
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_i_r[17]/opit_0_inv_L6Q_perm/I2 | 0.054 | 6
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_t_r[17]/opit_0_inv_L6Q_perm/I3 | 0.059 | 6
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_t_r[10]/opit_0_inv_L6Q_perm/I0 | 0.098 | 5
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_t_r[17]/opit_0_inv_L6Q_perm/I1 | 0.100 | 6
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_t_r[11]/opit_0_inv_L6Q_perm/I1 | 0.105 | 6
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_t_r[16]/opit_0_inv_L6Q_perm/I1 | 0.108 | 6
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_t_r[19]/opit_0_inv_L6Q_perm/I4 | 0.111 | 6
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_i_r[14]/opit_0_inv_L6Q_perm/I1 | 0.114 | 6
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_i_r[10]/opit_0_inv_L6Q_perm/I0 | 0.124 | 5
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_t_r[19]/opit_0_inv_L6Q_perm/I0 | 0.126 | 6
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_i_r[16]/opit_0_inv_L6Q_perm/I2 | 0.141 | 6
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_i_r[13]/opit_0_inv_L6Q_perm/I0 | 0.143 | 5
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_i_r[15]/opit_0_inv_L6Q_perm/I4 | 0.154 | 6
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_i_r[10]/opit_0_inv_L6Q_perm/I1 | 0.159 | 5
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_t_r[12]/opit_0_inv_L6Q_perm/I3 | 0.159 | 6
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_i_r[12]/opit_0_inv_L6Q_perm/I0 | 0.161 | 5
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_i_r[10]/opit_0_inv_L6Q_perm/I2 | 0.166 | 6
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_i_r[9]/opit_0_inv_L6Q_perm/I0 | 0.171 | 5
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_t_r[16]/opit_0_inv_L6Q_perm/I5 | 0.173 | 6
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_i_r[10]/opit_0_inv_L6Q_perm/I3 | 0.178 | 6
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_i_r[16]/opit_0_inv_L6Q_perm/I5 | 0.178 | 6
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_t_r[12]/opit_0_inv_L6Q_perm/I2 | 0.182 | 5
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_t_r[17]/opit_0_inv_L6Q_perm/I2 | 0.192 | 6
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_i_r[13]/opit_0_inv_L6Q_perm/I3 | 0.196 | 5
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_i_r[14]/opit_0_inv_L6Q_perm/I2 | 0.199 | 6
+u_core/u_rob/walk_r/opit_0_inv_L5Q_perm/CLK | u_core/u_fetch/u_tage/fold_s_r[17]/opit_0_inv_L6Q_perm/I2 | 0.217 | 6
+exec ex1→LSU ag_base/exec ex0
+u_core/u_exec/ex1_instr_r[14]/opit_0/CLK | u_core/u_lsu/ag_base_r[31:0]_1[18]/opit_0_L7Q_perm/A5 | 0.069 | 6
+u_core/u_exec/ex1_a_r[31:0]_1[29]/opit_0_inv_L6Q_perm/CLK | u_core/u_exec/ex0_base_r[14]/opit_0_L6Q_perm/I0 | 0.081 | 5
+u_core/u_exec/ex1_a_r[31:0]_1[10]/opit_0_inv_L6Q_perm/CLK | u_core/u_exec/ex0_b_r[31:0]_1[15]/opit_0_inv_L6Q_perm/I3 | 0.159 | 5
+u_core/u_exec/ex1_a_r[31:0]_1[23]/opit_0_inv_L6Q_perm/CLK | u_core/u_lsu/ag_base_r[31:0]_1[2]/opit_0_L6QL5Q_perm/I4 | 0.201 | 6
+u_core/u_exec/ex1_b_r[31:0]_1[13]/opit_0_inv_L6Q_perm/CLK | u_core/u_lsu/ag_base_r[31:0]_1[13]/opit_0_L6Q_perm/I4 | 0.213 | 5
+fetch f1_pc→I$
+u_core/u_fetch/f1_pc_r[3]/opit_0_L6Q_perm/CLK | u_core/u_icache/g_way[1].u_tag/u_ip/U_ipm2l_sdpram_ip_ram_cpu2_cache_tag/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/ADB[13] | 0.180 | 7
+u_core/u_fetch/f1_pc_r[3]/opit_0_L6Q_perm/CLK | u_core/u_icache/u_lru/u_ip/U_ipm2l_sdpram_ip_ram_cpu2_cache_lru/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/ADB[13] | 0.207 | 7
+ROB头部提交cm0/head（单列）
+不在最差200条
