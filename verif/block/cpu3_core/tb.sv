@@ -335,6 +335,7 @@ module tb;
                 $display("DUMP mq %0d rob=%0d store=%0d issued=%0d req=%0d block=%0d %s", q,
                     mq_rob[q], mq_store[q], mq_issued[q], mq_req[q], mq_block[q],
                     $sformatf("wait=%0d ps=%0d mark=%0d", mq_wait[q], mq_ps[q], mq_mark[q]));
+        foreach (ev_ring[e]) $display("EV %s", ev_ring[e]);
         $display("DUMP iq load_hold=%0d mem_hold=%0d fail=%0d int_cnt=%0d mem_cnt=%0d",
             dut.u_lsu.load_hold_o, dut.u_lsu.mem_hold_o, dut.u_lsu.fail_o, dut.iq_int_cnt_w,
             dut.u_iq.mem_cnt_o);
@@ -426,6 +427,42 @@ module tb;
         assign hq_req[gq] = here && dut.u_iq.g_mem[gq].req_r;
         assign hq_noreq[gq] = here && !dut.u_iq.g_mem[gq].req_r;
     end
+    // Last memory-path events, printed with the hang dump: queue grant and free, each
+    // pipeline stage (live or cancelled), confirm kind, confirm failure, redirect.
+    string ev_ring[$];
+    bit [9:0] mq_free;
+    for (gq = 0; gq < 10; gq++) begin : g_mqf
+        assign mq_free[gq] = dut.u_iq.g_mem[gq].valid_r && dut.u_iq.g_mem[gq].free_w;
+    end
+    task automatic ev(string text);
+        ev_ring.push_back($sformatf("%0d %s", cycles, text));
+        if (ev_ring.size() > 400) void'(ev_ring.pop_front());
+    endtask
+    always @(posedge clk) begin
+        if (rst_n) begin
+            for (int q = 0; q < 10; q++)
+                if (mq_free[q]) ev($sformatf("free q%0d rob=%0d mark=%0d", q, mq_rob[q], mq_mark[q]));
+            if (dut.iq_rrm_valid_w)
+                ev($sformatf("rr rob=%0d mark=%0d", dut.iq_rrm_data_w[37:31], dut.u_iq.rrm_mark_o));
+            if (dut.u_lsu.ag_valid_r)
+                ev($sformatf("ag rob=%0d rp=%0d store=%0d live=%0d mark=%0d",
+                    dut.u_lsu.ag_rob_r, dut.u_lsu.ag_rp_r, dut.u_lsu.ag_store_r,
+                    dut.u_lsu.ag_live_w, dut.u_lsu.ag_mark_r));
+            if (dut.u_lsu.m1_valid_r)
+                ev($sformatf("m1 rob=%0d live=%0d", dut.u_lsu.m1_rob_r, dut.u_lsu.m1_live_w));
+            if (dut.u_lsu.m2_valid_r)
+                ev($sformatf("m2 rob=%0d live=%0d kind=%0d", dut.u_lsu.m2_rob_r,
+                    dut.u_lsu.m2_live_w, dut.u_lsu.m2_kind_w));
+            if (dut.u_lsu.cf_valid_r)
+                ev($sformatf("cf rob=%0d store=%0d live=%0d kind=%0d rp=%0d idx=%0d",
+                    dut.u_lsu.cf_rob_r, dut.u_lsu.cf_store_r, dut.u_lsu.cf_live_w,
+                    dut.u_lsu.cf_kind_r, dut.u_lsu.cf_rp_r, dut.u_lsu.cf_idx_r));
+            if (dut.u_lsu.fail_o) ev("fail");
+            if (dut.ex_redir_w) ev($sformatf("redir rob=%0d", dut.ex_br_rob_w));
+            if (dut.u_rob.walk_r) ev("walk");
+        end
+    end
+
     // Memory queue entries for the hang dump.
     bit [9:0] mq_valid, mq_issued, mq_req, mq_block, mq_store, mq_wait;
     bit [6:0] mq_rob[10];
