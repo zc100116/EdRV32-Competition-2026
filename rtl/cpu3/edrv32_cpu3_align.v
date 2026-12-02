@@ -2,8 +2,8 @@
 // Spec: cpu-v3-spec 5.2.5, 5.2.8, 5.3.1; design 2026-12-01-cpu3-microarch section 6 and
 // 2026-12-02-cpu3-3wide section 3.
 // Description: Fetch buffer and AL stage. Groups of eight halfwords wait in an 8-entry
-// FIFO; H0 and H1 hold the next two with their first valid halfword in lane 0. AL takes
-// up to three instructions from the next six halfwords and registers them for rename.
+// FIFO; H0 and H1 hold the next two in their fetched lanes. AL takes up to three
+// instructions from the next six halfwords and registers them for rename.
 // An instruction that is serial, writes a register from JALR, or contradicts its
 // prediction only goes to slot A, so rename needs only the PC of slot A.
 // Clock domain: clk_sys.
@@ -110,20 +110,19 @@ module edrv32_cpu3_align (
         end
     end
 
-    // Move the first valid halfword of the incoming group to lane 0.
+    // The lanes stay where fetch put them; the window indexes them from the first valid
+    // lane, so no rotation is needed.
     wire [2:0] in_first_w;
     wire [2:0] in_span_w;
-    wire [2*NL*LW-1:0] in_twice_w;
     wire [NL*LW-1:0] in_lanes_w;
     assign in_first_w = in_w[NL*LW +: 3];
     // Number of valid halfwords minus one.
     assign in_span_w = in_w[NL*LW+3 +: 3] - in_first_w;
-    assign in_twice_w = {in_w[NL*LW-1:0], in_w[NL*LW-1:0]};
-    assign in_lanes_w = in_twice_w[in_first_w*LW +: NL*LW];
+    assign in_lanes_w = in_w[NL*LW-1:0];
 
     // ------------------------------------------------------------------
     // H0 and H1. off_r is the lane of the next halfword in H0, and left_r is the number
-    // of halfwords of H0 after it.
+    // of halfwords of H0 after it. H1 starts at lane h1_first_r.
     // ------------------------------------------------------------------
     reg h0_valid_r;
     reg h1_valid_r;
@@ -133,7 +132,6 @@ module edrv32_cpu3_align (
     reg [31:4] h1_pc_r;
     reg [4:0] h0_ftq_r;
     reg [4:0] h1_ftq_r;
-    reg [2:0] h0_first_r;
     reg [2:0] h1_first_r;
     reg [2:0] h1_span_r;
     reg h0_taken_r;
@@ -145,8 +143,8 @@ module edrv32_cpu3_align (
     wire fire_w;
 
     // Window entry k (from 0) is the k-th next halfword: lane off_r + k of H0 while
-    // k <= left_r, else lane k - left_r - 1 of H1. Entries 0-5 carry data; entry 6 only
-    // tells whether a halfword is left after using six.
+    // k <= left_r, else the (k - left_r - 1)-th valid lane of H1. Entries 0-5 carry data;
+    // entry 6 only tells whether a halfword is left after using six.
     wire [6*LW-1:0] win_w;
     wire [6:0] in_h1_w;
     wire [6:0] valid_w;
@@ -154,25 +152,27 @@ module edrv32_cpu3_align (
     wire [17:0] pos_w;
     generate
         for (g = 0; g < 7; g = g + 1) begin : g_win
-            wire [2:0] h1_lane_w;
+            // Index among the valid lanes of H1.
+            wire [2:0] h1_rel_w;
             if (g == 0) begin : g_first
                 assign in_h1_w[g] = 1'b0;
             end else begin : g_later
                 assign in_h1_w[g] = g[2:0] > left_r;
             end
-            assign h1_lane_w = g[2:0] - left_r - 3'd1;
-            assign valid_w[g] = !in_h1_w[g] || (h1_valid_r && h1_lane_w <= h1_span_r);
+            assign h1_rel_w = g[2:0] - left_r - 3'd1;
+            assign valid_w[g] = !in_h1_w[g] || (h1_valid_r && h1_rel_w <= h1_span_r);
             if (g < 6) begin : g_data
                 wire [2:0] h0_lane_w;
+                wire [2:0] h1_lane_w;
                 assign h0_lane_w = off_r + g[2:0];
+                assign h1_lane_w = h1_first_r + h1_rel_w;
                 assign win_w[g*LW +: LW] = in_h1_w[g] ? h1_lanes_r[h1_lane_w*LW +: LW] :
                     h0_lanes_r[h0_lane_w*LW +: LW];
                 // The last halfword of a group that ends with a predicted taken branch.
-                assign end_w[g] = in_h1_w[g] ? h1_taken_r && h1_lane_w == h1_span_r :
+                assign end_w[g] = in_h1_w[g] ? h1_taken_r && h1_rel_w == h1_span_r :
                     h0_taken_r && g[2:0] == left_r;
-                // Position in the group.
-                assign pos_w[g*3 +: 3] = in_h1_w[g] ? h1_first_r + h1_lane_w :
-                    h0_first_r + h0_lane_w;
+                // Position in the group is the lane.
+                assign pos_w[g*3 +: 3] = in_h1_w[g] ? h1_lane_w : h0_lane_w;
             end
         end
     endgenerate
@@ -245,11 +245,13 @@ module edrv32_cpu3_align (
         {2'b0, c_valid_w} + {2'b0, c_valid_w && c_long_w};
     generate
         for (g = 0; g < 6; g = g + 1) begin : g_next
-            // Entry g + 1 is the next one; lane_w is its lane when it is in H1.
-            wire [2:0] lane_w;
-            assign lane_w = g[2:0] - left_r;
-            assign next_off_w[g*3 +: 3] = in_h1_w[g+1] ? lane_w : off_r + g[2:0] + 3'd1;
-            assign next_left_w[g*3 +: 3] = in_h1_w[g+1] ? h1_span_r - lane_w :
+            // Entry g + 1 is the next one; rel_w is its index among the valid lanes of H1
+            // when it is there.
+            wire [2:0] rel_w;
+            assign rel_w = g[2:0] - left_r;
+            assign next_off_w[g*3 +: 3] = in_h1_w[g+1] ? h1_first_r + rel_w :
+                off_r + g[2:0] + 3'd1;
+            assign next_left_w[g*3 +: 3] = in_h1_w[g+1] ? h1_span_r - rel_w :
                 left_r - g[2:0] - 3'd1;
         end
     endgenerate
@@ -277,7 +279,7 @@ module edrv32_cpu3_align (
     end
     always @(posedge clk_i) begin
         if (h0_load_w && !h0_from_h1_w) begin
-            off_r <= 3'd0;
+            off_r <= in_first_w;
             left_r <= in_span_w;
         end else if (fire_w) begin
             off_r <= next_off_w[used_w*3 +: 3];
@@ -291,7 +293,6 @@ module edrv32_cpu3_align (
             h0_ftq_r <= h0_from_h1_w ? h1_ftq_r : in_w[NL*LW+8 +: 5];
             h0_err_r <= h0_from_h1_w ? h1_err_r : in_w[NL*LW+7];
             h0_taken_r <= h0_from_h1_w ? h1_taken_r : in_w[NL*LW+6];
-            h0_first_r <= h0_from_h1_w ? h1_first_r : in_first_w;
         end
         if (!h1_valid_r || moved_w) begin
             h1_lanes_r <= in_lanes_w;
