@@ -471,14 +471,14 @@ module tb;
     wire [17:0] iq_valid, iq_issued;
     wire [6:0] iq_rob[18];
     wire [1:0] iq_unit[18], iq_wait[18];
-    wire [2:0] iq_req[18];
+    wire iq_req[18];
     wire [7:0] iq_ps1[18], iq_ps2[18];
     for (gq = 0; gq < 18; gq++) begin : g_iq_dump
         assign iq_valid[gq] = dut.u_iq.g_int[gq].valid_r;
         assign iq_issued[gq] = dut.u_iq.g_int[gq].issued_r;
         assign iq_rob[gq] = dut.u_iq.g_int[gq].rob_r;
         assign iq_unit[gq] = dut.u_iq.g_int[gq].unit_r;
-        assign iq_req[gq] = dut.u_iq.g_int[gq].req_r;
+        assign iq_req[gq] = dut.u_iq.g_int[gq].reqa_r;
         assign iq_wait[gq] = {dut.u_iq.g_int[gq].u_src2.wait_r,
             dut.u_iq.g_int[gq].u_src1.wait_r};
         assign iq_ps1[gq] = dut.u_iq.g_int[gq].u_src1.ps_r;
