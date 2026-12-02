@@ -32,7 +32,7 @@ completion包装复用RF IP，RAS用寄存器，整数乘法由综合推断，�
 | `ip_ram_cpu2_cache_word_bank` | DRM，同步读，4位字节写使能 | 1024×32 | `edrv32_ram_cpu2_cache_word_bank` | 双发射 D$×8 | [ip_ram_cpu2_cache_word_bank.md](ip_ram_cpu2_cache_word_bank.md) | 整核待生成 |
 | `ip_ram_cpu2_cache_dtag` | DRM，同步读 | 512×20 | `edrv32_ram_cpu2_cache_dtag` | W1 D$×2、W2 D$×4（含store查询tag副本） | [ip_ram_cpu2_cache_dtag.md](ip_ram_cpu2_cache_dtag.md) | 整核待生成 |
 | `ip_ram_cpu2_cache_lru` | DRM，同步读 | 512×1 | `edrv32_ram_cpu2_cache_lru` | 双发射I$奇偶组×2、单发射I$×1、D$×1 | [ip_ram_cpu2_cache_lru.md](ip_ram_cpu2_cache_lru.md) | 整核待生成 |
-| `ip_ram_cpu3_btb` | DRM，同步读 | 256×47 | `edrv32_ram_cpu3_btb` | W3 BTB 每路 1 个，共 2 | [ip_ram_cpu3_btb.md](ip_ram_cpu3_btb.md) | 待生成 |
+| `ip_ram_cpu3_btb` | DRM，同步读 | 512×47（用低 256 项） | `edrv32_ram_cpu3_btb` | W3 BTB 每路 1 个，共 2 | [ip_ram_cpu3_btb.md](ip_ram_cpu3_btb.md) | 待生成 |
 | `ip_ram_cpu3_itab` | DRM，同步读 | 1024×32 | `edrv32_ram_cpu3_itab` | W3 间接跳转表 ×1 | [ip_ram_cpu3_itab.md](ip_ram_cpu3_itab.md) | 待生成 |
 | `ip_lutram_cpu3_word6` | 分布式 RAM，组合读 | 32×6 | `edrv32_ram_cpu3_word6` | W3 发射队列、空闲队列、ROB，共 80 | [ip_lutram_cpu3_word6.md](ip_lutram_cpu3_word6.md) | 待生成 |
 | `ip_lutram_cpu3_flag` | 分布式 RAM，组合读 | 32×1 | `edrv32_ram_cpu3_flag` | W3 忙表、ROB 完成位，共 100 | [ip_lutram_cpu3_flag.md](ip_lutram_cpu3_flag.md) | 待生成 |

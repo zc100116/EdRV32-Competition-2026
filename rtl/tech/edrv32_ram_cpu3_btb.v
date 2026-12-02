@@ -1,7 +1,8 @@
 // File: edrv32_ram_cpu3_btb.v
 // Spec: cpu-v3-spec 2.2, 5.2; design 2026-12-01-cpu3-microarch.
-// Description: Fixed 256x47 1R1W memory; one-cycle old-data read; disabled reads hold
-// their output. One BTB way: {valid, tag[9:0], pos[1:0], call, kind[1:0], target[31:1]}.
+// Description: Fixed 256x47 1R1W memory (the IP is 512 deep, the minimum for an 18K DRM,
+// with address bit 8 tied low); one-cycle read; disabled reads hold their output.
+// One BTB way: {valid, tag[9:0], pos[1:0], call, kind[1:0], target[31:1]}.
 // Clock domain: clk_sys.
 `include "edrv32_build_mode.vh"
 module edrv32_ram_cpu3_btb (
@@ -20,13 +21,13 @@ module edrv32_ram_cpu3_btb (
     ip_ram_cpu3_btb u_ip (
         .wr_clk(clk_i),
         .wr_en(wr_en_i),
-        .wr_addr(wr_addr_i),
+        .wr_addr({1'b0, wr_addr_i}),
         .wr_data(wr_data_i),
         .rd_clk(clk_i),
         .wr_rst(1'b0),
         .rd_rst(1'b0),
         .rd_clk_en(rd_en_i),
-        .rd_addr(rd_addr_i),
+        .rd_addr({1'b0, rd_addr_i}),
         .rd_data(rd_data_o)
     );
 `else
