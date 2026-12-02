@@ -35,8 +35,8 @@
 | N10 | 写性能、资源和时序报告；分析瓶颈，比较 3 条宽、缩短流水线、16 字节取指和放开 ALU 绑定 | C | N07、N09 | 用户决定下一步 | [~] 报告 docs/reports/2026-12-02-perf-cpu3-first-version.md。用户 2026-12-02 选"时序和 IPC 一起调一轮"：两级 BTB（规格 v0.6）+ 第 2 轮时序修改 e3f74cc，卡 143 159.8 MHz、CoreMark 6.376/MHz，乘积 1018.9，W2 的 +2.3%，u_core 13134 LUT（+50%）；按位置选择实验 -3.0% IPC、+1.7% 频率，不采用；用户 2026-12-02 选择 C（设计记录 2026-12-02-cpu3-perf-area-study） |
 | N11 | 3 宽 3 ALU 1 访存的寄存器级设计：取指 16 字节、Align 3 条、重命名 3 条、ROB 3 写 3 提交、第 3 个 ALU 与寄存器组、发射队列、旁路；访存队列 8、去掉提交旁路；资源逐模块估算；规格 v0.7 | C | N10 | 用户确认规格 | [x] 6ba0de4d：设计记录 2026-12-02-cpu3-3wide，规格 v0.7（用户 2026-12-02 确认 C）；模型确认取指 16 B、提交 3、ALU 绑定、load 组 64 都是必需的 |
 | N12 | 按 N11 修改 RTL | C | N11 | 风格和 lint 0 告警；Yosys 资源对比估算 | [x] 4a8f2ba3；Yosys 整核 22.9K（估算 +3.3K，实际 +7.9K，见设计记录第 9 节）；align 去掉输入旋转 8932620a（−1.1K），整数队列每项一次同 ALU 检查 8a1103e6（−0.35K）；按 ALU 分 bank 因 vision +27% 否决（cfe95e0e） |
-| N13 | smoke、perf、W2 对比程序 | S、C | N12 | 全部通过 | [~] 第 14 轮两处 load bank 映射错误（87ae56ec、dd6f0ad9，调试记录 2026-12-02-cpu3-3wide-bringup）修复后全部通过：CoreMark 7.377/MHz（W2 6.013），同频 hash 1.79、copy 1.48、lz 1.12、CoreMark 1.23、interp 0.99、tree 0.83、qsort 0.80；第 15 轮确认 align/iq 改动 |
-| N14 | PDS 整核探针 | W | N12、N13 | 频率、资源、CLM | [ ] |
+| N13 | smoke、perf、W2 对比程序 | S、C | N12 | 全部通过 | [~] 第 14 轮两处 load bank 映射错误（87ae56ec、dd6f0ad9，调试记录 2026-12-02-cpu3-3wide-bringup）修复后全部通过：CoreMark 7.377/MHz（W2 6.013），同频 hash 1.79、copy 1.48、lz 1.12、CoreMark 1.23、interp 0.99、tree 0.83、qsort 0.80；第 15 轮（8a1103e6）全部通过，周期与第 14 轮完全相同 |
+| N14 | PDS 整核探针 | W | N12、N13 | 频率、资源、CLM | [~] 卡 146（86fbdcb9，估算 u_core 约 18.8K LUT），Windows ctx_74672e548bc5 |
 | N15 | 按 N14 余量逐项加入 DP 直接发射、提前地址，各用 PDS 判断 | C、S、W | N14 | IPC × 频率提高才保留 | [ ] |
 
 N03–N05 都按已确认的设计编写，不先写一版大而全的结构再精简。RTL 进行中只做 lint、资源检查和必要的短程序调试；不为每个小改动运行整套测试。
