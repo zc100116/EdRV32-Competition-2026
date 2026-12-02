@@ -489,8 +489,10 @@ module edrv32_cpu3_lsu (
                     valid_r <= 1'b0;
                     fly_r <= 1'b0;
                 end else begin
-                    valid_r <= !kill_w && (set_w || (valid_r &&
-                        !(cf_lt_free_w && cf_idx_r == k)));
+                    // A new wait comes from a live confirm, so only an older entry can
+                    // be cancelled; rob_r still holds the previous load's number here.
+                    valid_r <= set_w || (valid_r && !kill_w &&
+                        !(cf_lt_free_w && cf_idx_r == k));
                     fly_r <= !set_w && (fly_r || (rp_pick_w && rp_idx_w == k));
                 end
             end
