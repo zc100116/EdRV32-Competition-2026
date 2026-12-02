@@ -335,10 +335,16 @@ module edrv32_cpu2_dcache #(
     assign sq_head_way_w = sq_way_r[sq_head_r];
     assign sq_drain_w = sq_count_r != 3'd0 && (state_r == S_IDLE || state_r == S_WSQ ||
         state_r == S_MDRAIN);
-    // Maintenance blocks new commits until it finishes (spec 5.5).
-    assign sq_full_o = sq_count_r == 3'd4 || maint_active_r || state_r == S_MDRAIN;
+    // Maintenance blocks new commits until it finishes (spec 5.5). The flag is
+    // sq_count_r == 4 || maint_active_r || state_r == S_MDRAIN, registered from the next
+    // values, so the W commit decision starts at a register (PDS card 137).
+    reg sq_full_r;
+    wire [2:0] sq_count_next_w;
+    wire maint_enter_w;
+    assign sq_full_o = sq_full_r;
     assign sq_empty_o = sq_count_r == 3'd0;
     assign sq_drained_w = sq_empty_o || (sq_count_r == 3'd1 && sq_drain_w);
+    assign sq_count_next_w = sq_count_r + {2'b0, sq_push_i} - {2'b0, sq_drain_w};
     // spec 5.2: same-word older stores make the load take the W slow path. Both checks
     // use registered addresses, never the E adder (PDS card 128). A store that drained on
     // the last edge wrote the row that the array read ending on that edge used: the D read
@@ -404,6 +410,7 @@ module edrv32_cpu2_dcache #(
             sq_head_r <= 2'd0;
             sq_tail_r <= 2'd0;
             sq_count_r <= 3'd0;
+            sq_full_r <= 1'b0;
             last_drain_valid_r <= 1'b0;
         end else begin
             if (sq_push_i) begin
@@ -414,7 +421,9 @@ module edrv32_cpu2_dcache #(
                 sq_valid_r[sq_head_r] <= 1'b0;
                 sq_head_r <= sq_head_r + 2'd1;
             end
-            sq_count_r <= sq_count_r + {2'b0, sq_push_i} - {2'b0, sq_drain_w};
+            sq_count_r <= sq_count_next_w;
+            sq_full_r <= sq_count_next_w == 3'd4 || state_r == S_MDRAIN ||
+                (maint_active_r && state_r != S_MDONE) || maint_enter_w;
             last_drain_valid_r <= sq_drain_w;
         end
     end
@@ -505,6 +514,10 @@ module edrv32_cpu2_dcache #(
     assign relookup_o = relookup_r;
     assign maint_req_ready_o = state_r == S_IDLE && !wreq_valid_i && !fencei_req_i &&
         !w_pair_i;
+    // S_IDLE moves to S_MDRAIN on an accepted command that is not an empty range, or on
+    // FENCE.I (the ready signal already excludes FENCE.I).
+    assign maint_enter_w = state_r == S_IDLE && ((maint_req_valid_i && maint_req_ready_o &&
+        !(maint_cmd_i != 3'd4 && maint_size_i == 32'd0)) || fencei_req_i);
     assign maint_busy_o = maint_active_r || state_r == S_MDRAIN;
     assign fencei_done_o = fencei_done_r;
     assign wb_err_o = wb_err_r;

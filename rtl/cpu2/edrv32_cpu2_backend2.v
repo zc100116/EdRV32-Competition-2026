@@ -265,6 +265,8 @@ module edrv32_cpu2_backend2 #(
     reg [31:0] em0_sdata_r;
     reg [3:0] em0_sys_r;
     reg em0_exc_r;
+    reg em0_aexc_r;
+    wire em0_exc_w;
     reg [3:0] em_cause_r;
     reg [31:0] em_tval_r;
 
@@ -1245,6 +1247,7 @@ module edrv32_cpu2_backend2 #(
     assign w_fencei_w = mw0_sys_r[1];
     assign w_mret_w = mw0_sys_r[2];
     assign w_wfi_w = mw0_sys_r[3];
+    assign em0_exc_w = em0_exc_r || em0_aexc_r;
     assign w0_exc_w = mw0_v_w && mw0_exc_r;
     // Trap only when the faulting instruction is the oldest one left in W.
     assign w_exc_w = w0_exc_w && !(mw_swap_r && mw1_v_w);
@@ -1616,9 +1619,11 @@ module edrv32_cpu2_backend2 #(
             em0_addr_r <= e_addr_w;
             em0_sdata_r <= de0_fsw_r ? fp_store_w : e0_src2_w;
             em0_sys_r <= de0_sys_r;
+            // Address faults have their own register, so the PMA check after the address
+            // adder does not also pass the OR of the other causes (PDS card 137).
             em0_exc_r <= de0_exc_r || (de0_csr_r && e_csr_illegal_w) || fp_illegal_w ||
-                e_tmis_w ||
-                (e_mem_w && (e_misaligned_w || e_pma_err_w));
+                e_tmis_w;
+            em0_aexc_r <= e_mem_w && (e_misaligned_w || e_pma_err_w);
             // Read only with em0_exc_r set, so the selects need no E result.
             if (de0_exc_r) begin
                 em_cause_r <= de0_cause_r;
@@ -1689,11 +1694,11 @@ module edrv32_cpu2_backend2 #(
             mw0_store_r <= em0_store_r;
             mw0_cacheable_r <= em0_cacheable_r;
             mw0_own_r <= em0_own_r;
-            mw0_csr_r <= em0_csr_r && !em0_exc_r;
+            mw0_csr_r <= em0_csr_r && !em0_exc_w;
             mw0_addr_r <= em0_addr_r;
             mw0_sdata_r <= em0_sdata_r;
             mw0_sys_r <= em0_sys_r;
-            mw0_exc_r <= em0_exc_r;
+            mw0_exc_r <= em0_exc_w;
             mw_cause_r <= em_cause_r;
             mw_tval_r <= em_tval_r;
             mw0_way_r <= dc_m_way_i;
@@ -1705,7 +1710,7 @@ module edrv32_cpu2_backend2 #(
                 mw0_res_r <= em0_fps_r ? fp_result_w : m0_res_w;
                 mw0_done_r <= em0_done_r;
             end
-            if (em0_exc_r)
+            if (em0_exc_w)
                 mw0_done_r <= 1'b1;
         end else if (mw0_valid_r) begin
             if (dc_w_done_i) begin

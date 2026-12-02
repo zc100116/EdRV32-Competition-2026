@@ -279,6 +279,14 @@ module tb;
     final
         $display("WB_IRQ held=%0d taken=%0d", wb_irq_held, wb_irq_taken);
 
+    // spec 5.5: the registered store-queue full flag equals its definition every cycle.
+    always @(posedge clk)
+        if (rst_n && dut.u_dcache.sq_full_o != (dut.u_dcache.sq_count_r == 3'd4 ||
+            dut.u_dcache.maint_active_r || dut.u_dcache.state_r == dut.u_dcache.S_MDRAIN))
+            $fatal(1, "FAIL sq_full_o=%0d count=%0d maint=%0d state=%0d cycle=%0d",
+                dut.u_dcache.sq_full_o, dut.u_dcache.sq_count_r, dut.u_dcache.maint_active_r,
+                dut.u_dcache.state_r, cycles);
+
     // CV12: cache lookups on the edge that writes the same RAM address. ic_ar and ic_done
     // count I$ tag writes that start and end a refill, dc_data and dc_tag D$ writes.
     longint unsigned ic_ar;
