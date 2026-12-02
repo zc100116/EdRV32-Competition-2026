@@ -29,7 +29,8 @@ module edrv32_cpu3_prf (
             wire [7:0] reg_w;
             wire [2:0] sel_w;
             assign reg_w = rd_reg_i[r*8 +: 8];
-            assign sel_w = reg_w[7:6] == 2'd3 ? {2'b01, reg_w[5]} : {1'b0, reg_w[7:6]};
+            assign sel_w = reg_w[7:6] == 2'd3 ? (reg_w[5] ? 3'd4 : 3'd3) :
+                {1'b0, reg_w[7:6]};
             for (b = 0; b < 5; b = b + 1) begin : g_bank
                 if (b < 3) begin : g_alu
                     edrv32_ram_cpu2_rf u_ram (
