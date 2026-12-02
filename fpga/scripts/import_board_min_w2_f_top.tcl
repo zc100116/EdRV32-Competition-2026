@@ -1,0 +1,60 @@
+# File: import_board_min_w2_f_top.tcl
+# Spec: min-soc-spec 3, 4; CLAUDE.md 8, 10.
+# Run from EdRV32-FPGA/<project> in the open PG2L200H-6/FBB676 project.
+# Generate CPU v2, boot ROM, SRAM128, DDR fabric and CPU150 PLL IPs first.
+set edrv32_repo [file normalize ../../EdRV32-Competition-2026]
+puts "edrv32: repo $edrv32_repo"
+set edrv32_top edrv32_fpga_board_min_w2_f_top
+# Use the same project-relative include-path format as B3N.
+set edrv32_include_dirs "../../EdRV32-Competition-2026/rtl/include\t"
+puts "edrv32: include $edrv32_include_dirs"
+set edrv32_defines [list FPGA_MODE]
+
+# Filelists use -f, +incdir+ and source tokens, with # comments. Resolve each
+# relative path at its containing list. Preserve first source occurrence exactly
+# as tools/regress.py expand_files does (do not sort the sources).
+proc edrv32_min_filelist {path} {
+    set dir [file dirname $path]
+    set fh [open $path r]
+    set contents [read $fh]
+    close $fh
+    set tokens {}
+    foreach line [split $contents "\n"] {
+        set line [lindex [split $line "#"] 0]
+        foreach token [regexp -all -inline {\S+} $line] {
+            lappend tokens $token
+        }
+    }
+    set files {}
+    for {set idx 0} {$idx < [llength $tokens]} {incr idx} {
+        set token [lindex $tokens $idx]
+        if {$token eq "-f"} {
+            incr idx
+            set sub [file join $dir [lindex $tokens $idx]]
+            set files [concat $files [edrv32_min_filelist $sub]]
+        } elseif {[string match "+incdir+*" $token]} {
+            # Each subsystem filelist includes rtl/include, already passed to compile below.
+            continue
+        } else {
+            lappend files [file normalize [file join $dir $token]]
+        }
+    }
+    return $files
+}
+
+set edrv32_sources {}
+foreach f [edrv32_min_filelist [file join $edrv32_repo rtl filelists min_soc_board_w2_f.f]] {
+    if {[lsearch -exact $edrv32_sources $f] < 0} {
+        lappend edrv32_sources $f
+    }
+}
+foreach f $edrv32_sources {
+    add_design $f
+}
+add_constraint [file join $edrv32_repo fpga constraints edrv32_fpga_board_min_top.fdc]
+compile \
+    -top_module $edrv32_top \
+    -include_path $edrv32_include_dirs \
+    -compiler_directives $edrv32_defines \
+    -force_to_run
+puts "edrv32: added [llength $edrv32_sources] sources; top $edrv32_top; FPGA_MODE"

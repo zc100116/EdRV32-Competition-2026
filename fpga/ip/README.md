@@ -45,6 +45,7 @@ RAS用寄存器，整数乘法由综合推断，无需额外IP。
 | `ip_rom_gpu_recip_p18` | DRM ROM | 1024 × 18，P18 完整种子 | `edrv32_rom_gpu_recip_p18` | GPU perspective ×4 | [ip_rom_gpu_recip_p18.md](ip_rom_gpu_recip_p18.md) | 待生成 |
 | `ip_rom_boot` | DRM ROM，带初始化 | 2048 × 64 | `edrv32_rom_boot` | Boot ROM | [ip_rom_boot.md](ip_rom_boot.md) | 已生成（20261025-01） |
 | `ip_ram_sram` | DRM 单口 RAM，字节写使能，可初始化 | 8192 × 64 | `edrv32_ram_sram` | SRAM | [ip_ram_sram.md](ip_ram_sram.md) | 已生成（8192 深，20261027-02） |
+| `ip_ram_sram128` | DRM 单口 RAM，字节写使能，初始化 | 16384 × 64 | `edrv32_ram_sram128` | 最小 SoC SRAM 128 KiB | [ip_ram_sram128.md](ip_ram_sram128.md) | 待生成 |
 | `ip_ram_npu_line` | DRM 简单双口 RAM，输出寄存 | 1024 × 256 | `edrv32_ram_npu_line` | NPU 行缓存 ×2 | [ip_ram_npu_line.md](ip_ram_npu_line.md) | 已生成（20261027-02） |
 | `ip_ram_npu_weight` | DRM 简单双口 RAM，输出寄存 | 512 × 256 | `edrv32_ram_npu_weight` | NPU 常驻权重 ×24 | [ip_ram_npu_weight.md](ip_ram_npu_weight.md) | 已生成（20261027-02） |
 | `ip_lutram_npu_quant` | 分布式 RAM，组合读 | 32 × 64 | `edrv32_ram_npu_quant` | NPU 量化参数 ×8 | [ip_lutram_npu_quant.md](ip_lutram_npu_quant.md) | 已生成（卡 21） |
@@ -78,6 +79,7 @@ RAS用寄存器，整数乘法由综合推断，无需额外IP。
 | `ip_ram_gpu_palette_segment` | True Dual Port DRM | 1024 × 20 | `edrv32_ram_gpu_palette_segment` | GPU texture/palette ×8 | [ip_ram_gpu_palette_segment.md](ip_ram_gpu_palette_segment.md) | 待生成 |
 | `ip_lutram_gpu_palette_current` | Simple Dual Port Distributed RAM | 16 × 20 | `edrv32_ram_gpu_palette_current` | GPU texture/palette ×128 | [ip_lutram_gpu_palette_current.md](ip_lutram_gpu_palette_current.md) | 待生成 |
 | `ip_pll_sys` | PLL（板级） | 27 MHz → clk_sys 100 MHz | 无（板级顶层直接例化，仿真用 `verif/models/ip_pll_sys.sv`） | B1/B2 板级顶层 | [ip_pll_sys.md](ip_pll_sys.md) | B1 已生成 |
+| `ip_pll_cpu150` | PLL（板级） | 27 → 150 MHz | 无（板级直接例化） | 最小 SoC clk_sys | [ip_pll_cpu150.md](ip_pll_cpu150.md) | 待生成 |
 | `ip_ddr3` | DDR3 Controller + PHY | x32、1000 Mbps，core_clk 125 MHz、用户口 256 位 | 无（板级直接例化） | B2 DDR 及 clk_mem | [ip_ddr3.md](ip_ddr3.md) | B2 待生成 |
 | `ip_pll_gpu` | PLL（板级） | 27 → 180 MHz（目标，PDS 计算分频） | 无（板级直接例化） | GPU SoC | [ip_pll_gpu.md](ip_pll_gpu.md) | 待 Windows 生成及回传 |
 | `ip_pll_aud` | PLL（板级） | 27 → 12.288 MHz（目标，误差 ≤ 1000 ppm） | 无（板级直接例化） | AUD / PMOD-D MCLK | [ip_pll_aud.md](ip_pll_aud.md) | 待 Windows 生成及回传 |
