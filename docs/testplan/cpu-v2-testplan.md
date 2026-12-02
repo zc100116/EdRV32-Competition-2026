@@ -24,7 +24,7 @@
 
 双发射核级testbench必须每拍检查：IB有有效头部时，寄存的管线0 rs1读地址等于管线0指令的rs1，不等即FAIL（cpu-v2-spec 5.2）。每次运行结束时打印EARLY行，给出提前访问的load数，以及满足其他条件、只因旁路选择与前一拍寄存的不同而按普通访问完成的load数。
 
-两种配置的核级testbench必须每拍检查：D$ LRU的每次更新都来自上一拍服务于访问的查询（EX第一拍的提前load、MEM级的访存且查询的组号等于MEM地址的组号、S_CHECK、双发射store的tag副本），否则FAIL（cpu-v2-spec 5.5）。
+两种配置的核级testbench必须每拍检查：D$ LRU的每次更新都来自上一拍服务于访问的查询（EX第一拍的提前load、MEM级访存的EX读或S_REPLAY读且查询的组号等于MEM地址的组号、S_CHECK、双发射store的tag副本；S_REPLAY时MEM可能已经为空），否则FAIL（cpu-v2-spec 5.5）。
 
 仿真必须用Verilator5 --timing；控制复位/X传播补充Icarus，厂商IP等价和PDS由Windows任务卡完成。退休观察必须使用cpu-v2-spec 3.11的字段；必须支持单/双退休，两条按年龄分别比较；DIV、FCVT.W和FP写回按目的寄存器与对应的退休指令配对。检查器必须位于verif，不进入可综合RTL。
 

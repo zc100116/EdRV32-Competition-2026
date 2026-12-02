@@ -13,6 +13,6 @@
 
 5. **修复**：新增 `m_look_r`：只在 E 级发出带 E 读的访存指令后（或 S_REPLAY 读出后）的那一拍为 1，LRU 的 MEM 条件改用它。cpu-v2-spec v0.21 5.5 写明 LRU 只按服务于访问的命中查询更新。命中判断和读出数据从来不受影响（MEM 级访问换成非访存指令后，`m_hit_o` 不被使用），只影响替换哪一路。
 
-6. **防回归**：verif/block/cpu2_core/tb.sv 每拍检查 LRU 的每次更新都来自上一拍服务于访问的查询（提前 load 在 EX 第一拍、MEM 级访存且组号等于 MEM 地址的组号、S_CHECK、双发射 store 的 tag 副本），否则 FAIL lru update（cpu-v2-testplan v0.13）。用修复前的 dcache 运行这个检查应当 FAIL，由第 25 轮确认。
+6. **防回归**：verif/block/cpu2_core/tb.sv 每拍检查 LRU 的每次更新都来自上一拍服务于访问的查询（提前 load 在 EX 第一拍、MEM 级访存且组号等于 MEM 地址的组号、S_CHECK、双发射 store 的 tag 副本），否则 FAIL lru update（cpu-v2-testplan v0.13）。第 25 轮（591daa8d）：修复后的 RTL 也报 FAIL lru update。逐拍打印（W1/NONE drain_load，第 748～763 拍）显示：MEM 的 load 不命中后进入 W，MEM 变空；W 请求在 S_CHECK 命中后，S_REPLAY 按规格 5.2 ③ 重读 MEM 地址（此时仍是刚完成的那次访问的地址），这次查询更新 LRU，检查因 MEM 无效而报错。这是检查写得过严：S_REPLAY 读属于规格允许的来源，更新的组和路与刚完成的访问相同。检查改为也接受上一拍为 S_REPLAY 的查询。修复前的 dcache 在同一检查下 W1/NONE、W2/NONE 各有 20 个 smoke 程序 FAIL（含 rv32ui-lw、sw 等），放宽后的复现结果见第 26 轮。
 
 7. **同类排查**：双发射的 store 走 tag 副本（`st_sel_w = m_fresh_r && m_store_i`），MEM 中不是 store 时不成立，不受影响；`m_hit_o` 只在 MEM 级访存时使用。I$ 的 LRU 只在 F1 使用的取指命中时更新（`f1_use_i && hit_o`，代码检查），不经过类似的状态位。
