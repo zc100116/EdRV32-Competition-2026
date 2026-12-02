@@ -87,7 +87,7 @@ def main():
     if args.suite == 'coremark':
         out = OUT / 'coremark'
         flags = (f'-march={ISA} -mabi=ilp32 -std=c11 -Wall -Wextra -Werror '
-                 '-O3 -funroll-all-loops -finline-limit=600 -falign-functions=8 '
+                 '-O2 -funroll-all-loops -finline-limit=600 -falign-functions=8 '
                  '-falign-jumps=8 -falign-loops=8 -mbranch-cost=1 '
                  '-ffreestanding -fno-builtin '
                  '-ffunction-sections -fdata-sections '
