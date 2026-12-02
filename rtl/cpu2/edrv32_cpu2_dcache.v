@@ -228,6 +228,8 @@ module edrv32_cpu2_dcache #(
     reg [2:0] lk_f3_r;
     reg e_fresh_r;
     reg m_fresh_r;
+    // This cycle's lookup is the M access's own read (spec 5.5: only it updates the LRU).
+    reg m_look_r;
     reg m_conflict_r;
     reg replay_ok_r;
     reg maint_active_r;
@@ -379,6 +381,7 @@ module edrv32_cpu2_dcache #(
         if (!rst_n_i) begin
             e_fresh_r <= 1'b0;
             m_fresh_r <= 1'b0;
+            m_look_r <= 1'b0;
             m_conflict_r <= 1'b0;
         end else begin
             // spec 5.2: the D-stage result is good only in the first E cycle. All older
@@ -393,6 +396,10 @@ module edrv32_cpu2_dcache #(
                 m_fresh_r <= replay_ok_r;
             else if (rd_fsm_w || tag_change_w)
                 m_fresh_r <= 1'b0;
+            // m_fresh_r stays set while later array reads serve other words, so the LRU
+            // takes the M lookup only in the cycle after its read.
+            m_look_r <= e_fire_i ? e_rd_w && !rd_fsm_w && !hold_i && !tag_change_w :
+                state_r == S_REPLAY && replay_ok_r;
             // A conflicting store may drain while the load waits in M; its data is not
             // in the lookup, so the conflict stays.
             m_conflict_r <= !e_fire_i && (m_conflict_r || m_conflict_w);
@@ -769,7 +776,7 @@ module edrv32_cpu2_dcache #(
             lru_upd_r <= 1'b0;
         else
             lru_upd_r <= st_sel_w ? |st_way_hit_w :
-                lk_hit_w && (e_fresh_r || m_fresh_r || state_r == S_CHECK);
+                lk_hit_w && (e_fresh_r || m_look_r || state_r == S_CHECK);
     end
     always @(posedge clk_i) begin
         lru_upd_idx_r <= st_sel_w ? m_addr_i[13:5] : lk_addr_r[13:5];

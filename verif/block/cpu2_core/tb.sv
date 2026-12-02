@@ -287,6 +287,31 @@ module tb;
                 dut.u_dcache.sq_full_o, dut.u_dcache.sq_count_r, dut.u_dcache.maint_active_r,
                 dut.u_dcache.state_r, cycles);
 
+    // spec 5.5: the LRU records only lookups that served an access: an early load in its
+    // first E cycle, a memory access in M, the W request in S_CHECK, or a W2 store through
+    // its tag copy. lru_src_ok holds the previous cycle's answer, when lru_upd_r was set.
+    wire lru_m_mem;
+    reg lru_src_ok;
+    generate
+        if (ISSUE_WIDTH == 1) begin : g_lru_single
+            assign lru_m_mem = dut.g_single.u_backend.em_valid_r &&
+                dut.g_single.u_backend.em_mem_r;
+        end else begin : g_lru_dual
+            assign lru_m_mem = dut.g_dual.u_backend.em0_valid_r &&
+                dut.g_dual.u_backend.em0_mem_r;
+        end
+    endgenerate
+    always @(posedge clk) begin
+        lru_src_ok <= dut.u_dcache.st_sel_w ||
+            dut.u_dcache.state_r == dut.u_dcache.S_CHECK ||
+            (dut.u_dcache.e_fresh_r &&
+            dut.u_dcache.lk_addr_r[13:5] == dut.u_dcache.e_early_addr_i[13:5]) ||
+            (lru_m_mem && dut.u_dcache.lk_addr_r[13:5] == dut.u_dcache.m_addr_i[13:5]);
+        if (rst_n && dut.u_dcache.lru_upd_r && !lru_src_ok)
+            $fatal(1, "FAIL lru update idx=%0d without an access cycle=%0d",
+                dut.u_dcache.lru_upd_idx_r, cycles);
+    end
+
     // CV12: cache lookups on the edge that writes the same RAM address. ic_ar and ic_done
     // count I$ tag writes that start and end a refill, dc_data and dc_tag D$ writes.
     longint unsigned ic_ar;
