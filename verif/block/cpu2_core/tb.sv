@@ -289,8 +289,9 @@ module tb;
 
     // spec 5.5: the LRU records only lookups that served an access: an early load in its
     // first E cycle, a memory access in M (its E read, or the S_REPLAY read of the M
-    // address, spec 5.2 3; M may be empty by then, and in W2 an older word in pipe 1 may
-    // have cancelled the load as it left E), the W request in S_CHECK, or a W2 store
+    // address taken in S_CHECK, spec 5.2 3; M may hold another word by then, and in W2 an
+    // older word in pipe 1 may have cancelled the load as it left E), the W request in
+    // S_CHECK, or a W2 store
     // through its tag copy. lru_src_ok holds the previous cycle's answer, when lru_upd_r
     // was set; lru_dbg the previous cycle's sources for the FAIL line.
     wire lru_m_mem;
@@ -317,7 +318,7 @@ module tb;
             dut.u_dcache.state_r == dut.u_dcache.S_CHECK ||
             (dut.u_dcache.e_fresh_r &&
             dut.u_dcache.lk_addr_r[13:5] == dut.u_dcache.e_early_addr_i[13:5]) ||
-            ((lru_m_mem || lru_fired || lru_replay) &&
+            lru_replay || ((lru_m_mem || lru_fired) &&
             dut.u_dcache.lk_addr_r[13:5] == dut.u_dcache.m_addr_i[13:5]);
         if (rst_n && dut.u_dcache.lru_upd_r && !lru_src_ok) begin
             $display("LRU state=%0d fresh=%0d m_mem=%0d fired=%0d replay=%0d lk=%0d m=%0d",
