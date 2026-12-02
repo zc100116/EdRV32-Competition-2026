@@ -2,8 +2,8 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本/日期/状态 | v0.10 / 2026-12-01 / 已确认（v0.10 由协调者按规格 v0.18 更新） |
-| 对应规格 | cpu-v2-spec.md v0.18；F/FD同时受fpu-testplan约束 |
+| 版本/日期/状态 | v0.11 / 2026-12-02 / 已确认（v0.11 由协调者按规格 v0.19 更新） |
+| 对应规格 | cpu-v2-spec.md v0.19；F/FD同时受fpu-testplan约束 |
 | 关联文档 | cpu-v2-plan.md；既有cpu/cache规格仅用于兼容契约 |
 
 ## 1. 验证对象和范围
@@ -19,6 +19,8 @@
 | 单元 verif/unit/ | Zbb、cache控制和FP运算；APM/RAM行为模型 | 逐位结果、逐拍时序、宏端口契约 |
 | 核 verif/block/ | CPU v2 IP、可变等待/错误存储模型、退休记分板、Spike | PC/编码/目的域和值、CSR、陷阱、提交访存 |
 | SoC verif/soc/ | edrv32_soc_top及DDR/ROM/UART等既有模型、CLINT/PLIC、DMA软件 | 系统出口、内存可见性、中断和性能 |
+
+同步RAM行为模型在同一时钟沿对同一地址既写又读时必须返回错误数据：数据、LRU、脏位和预测表返回取反的旧值，tag返回（旧值|新值）^1，即最容易误命中的值。核级testbench必须在每次运行结束时打印COLLIDE行，给出I$查询与同组tag写入同沿的次数（填充开始和结束分开）、D$查询与同一64位行数据写入同沿的次数、D$查询与同组tag写入同沿的次数。
 
 仿真必须用Verilator5 --timing；控制复位/X传播补充Icarus，厂商IP等价和PDS由Windows任务卡完成。退休观察必须使用cpu-v2-spec 3.11的字段；必须支持单/双退休，两条按年龄分别比较；DIV、FCVT.W和FP写回按目的寄存器与对应的退休指令配对。检查器必须位于verif，不进入可综合RTL。
 
@@ -41,7 +43,7 @@
 | CV09 B | 5.1、5.6 | 长DIV/FP期间无关项推进，D$ miss在W级等待；组内较老指令等待时年轻指令一起等待，单/双退休，较老指令先退休、同组年轻异常随后陷入 | 长短混合定向、随机 | Spike逐条比对、写回各一次 | smoke/full |
 | CV10 U/B/S | 4.1、4.2、6.1–6.3 | 全CSR/复位/WARL/RO/不存在、计数器写冲突、两种配置固定4个HPM（3–6）和7种事件、同组两条的异常年龄（含异常等待同组较老指令退休时到达的中断）、嵌套陷阱、MRET/WFI、中断三源/屏蔽/vectored（irq：中断在指令序列的各拍到达，含CSR、DIV、设备写、FENCE.I、MRET、WFI）、B/JAL/JALR目标未对齐及其与更老异常的先后（target_align） | CSR程序、定向irq、随机异常插入 | Spike、CSR镜像、mepc/mcause/mtval精确检查 | smoke/full |
 | CV11 U/B | 3.1、3.3、5.5、6.4 | cache两路/512组/行边界、替换、元数据初始化、hit吞吐、clean/dirty miss、写分配、逐字节store合并、PMA和取消；连续脏替换、刚替换的行立即重新访问、缺失之后紧跟命中访问（evict） | AXI背压/错误注入、定向/随机存取 | 字节内存模型、事务检查、错误地址与行有效 | smoke/full |
-| CV12 U/B/S | 4.3、5.5、6.2、6.4 | 全APB寄存器、RW1C新错误优先、BUSY写、范围0/非对齐/跨组/超容量、全clean/FENCE/FENCE.I、在途填充失效、设备轮询；维护写回与设备store间隔扫描，维护写回和替换写回的B错误（maint_device）；I$填充错误，脏行后台写回期间到达的中断 | 软件维护、自修改代码、DMA往返 | 数据可见性、握手/BUSY、PLIC6、软件结果 | smoke/full |
+| CV12 U/B/S | 4.3、5.5、6.2、6.4 | 全APB寄存器、RW1C新错误优先、BUSY写、范围0/非对齐/跨组/超容量、全clean/FENCE/FENCE.I、在途填充失效、设备轮询；维护写回与设备store间隔扫描，维护写回和替换写回的B错误（maint_device）；I$填充错误，脏行后台写回期间到达的中断；查询与同址写入同沿（ram_collide：store写入阵列后读同一64位行的另一个字，以及同组另一行的load/store，两种路序；fetch_collide：重定向后的取指与I$填充开始和结束时的tag写入同沿），COLLIDE计数必须大于0 | 软件维护、自修改代码、DMA往返 | 数据可见性、握手/BUSY、PLIC6、软件结果 | smoke/full |
 | CV13 B/S | 1.3、3.2、4.2、5.6、6.3 | FP在管线0，可与无相关的A/B/M同组和互换（FLD/FSD只能作为较老的一条）、整数与FP之间的数据相关、FP等待、写回和尾端冲突、FP CSR等待、FS、双beat及冲刷；F/D全部架构交叉 | fpu-testplan联合程序、随机混合 | Spike FP退休、TestFloat结果、内存副作用 | smoke/full |
 | CV14 U/B | 5.1、6.1–6.4 | 反压/冲刷与错误交叉：老异常+年轻store、EX分支+load miss、W级陷阱与EX分支同时重定向、DIV/FP提交前被冲刷 | 受约束随机指令、总线延迟/错误随机 | Spike逐条比对；错路无架构副作用 | full |
 | CV15 B/S | 7、8 | 单发射/双发射CoreMark/视觉/LVGL、固定Zba对应ISA软件、L1全命中隔离和真实miss两种条件 | 固定ELF与输入，性能软件 | 软件结果、mcycle和HPM，与基线比较 | perf |
@@ -113,3 +115,4 @@ perf必须运行两种CPU的三个固定Zba负载及FP联合性能；PDS单元�
 | 2026-12-01 | v0.8 | 按cpu-v2-spec v0.16更新，并补上v0.8–v0.12的变化：删除晚执行（CV05编号不再使用）、完成队列、tag、gshare和4字节对齐取指；TAGE改为2张表，HPM改为4个；CV12增加I$填充错误和后台写回期间的中断，CV13增加FP等待、写回冲突和FP CSR；核级比对改用run_cpu2_spike.py，性能直接用RTL测量，不再使用周期模型（用户2026-11-29） |
 | 2026-12-01 | v0.9 | 按cpu-v2-spec v0.17更新CV13的FP配对范围 |
 | 2026-12-01 | v0.10 | 按cpu-v2-spec v0.18更新CV13的FLD/FSD配对位置 |
+| 2026-12-02 | v0.11 | 按cpu-v2-spec v0.19更新：RAM行为模型在同沿同址读写时返回错误数据，核级testbench打印COLLIDE计数，CV12增加ram_collide和fetch_collide |
