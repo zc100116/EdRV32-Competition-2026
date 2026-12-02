@@ -70,6 +70,7 @@ module edrv32_cpu2_icache (
     reg lru_upd_r;
     reg [8:0] lru_upd_idx_r;
     reg lru_upd_way_r;
+    reg tag_wr_r;
     wire rd_fsm_w;
     wire ram_rd_en_w;
     wire [31:0] ram_rd_addr_w;
@@ -126,7 +127,9 @@ module edrv32_cpu2_icache (
     // F1: tag equality per way; uncached addresses never match a valid tag.
     assign way_hit_w[0] = tag_rd_w[0][18] && tag_rd_w[0][17:0] == f1_addr_i[31:14];
     assign way_hit_w[1] = tag_rd_w[1][18] && tag_rd_w[1][17:0] == f1_addr_i[31:14];
-    assign hit_o = |way_hit_w;
+    // A lookup that read a tag on the edge that wrote it got undefined data, so it misses.
+    // F1 uses a lookup only in the next cycle, and the refill address holds until then.
+    assign hit_o = |way_hit_w && !(tag_wr_r && addr_r[13:5] == f1_addr_i[13:5]);
     assign data_o = way_hit_w[1] ? data_rd_w[1] : data_rd_w[0];
 
     // A miss is accepted only when no invalidation takes the idle FSM first.
@@ -204,6 +207,7 @@ module edrv32_cpu2_icache (
             lru_upd_r <= f1_use_i && hit_o;
     end
     always @(posedge clk_i) begin
+        tag_wr_r <= |tag_we_w;
         lru_upd_idx_r <= f1_addr_i[13:5];
         lru_upd_way_r <= way_hit_w[1];
     end

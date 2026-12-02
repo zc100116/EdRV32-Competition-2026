@@ -147,7 +147,8 @@ module edrv32_cpu2_dcache #(
     reg [2:0] m_funct3_r;
     wire e_rd_w;
     wire [63:0] data_rd_w [0:1];
-    wire [19:0] tag_rd_w [0:1];
+    wire [18:0] tag_rd_w [0:1];
+    wire [1:0] dirty_rd_w;
     wire lru_rd_w;
     reg [1:0] data_we_w;
     reg [10:0] data_wa_w;
@@ -155,7 +156,9 @@ module edrv32_cpu2_dcache #(
     reg [7:0] data_wm_w;
     reg [1:0] tag_we_w;
     reg [8:0] tag_wa_w;
-    reg [19:0] tag_wd_w;
+    reg [18:0] tag_wd_w;
+    reg [1:0] dirty_we_w;
+    reg dirty_wd_w;
     reg lru_we_w;
     reg [8:0] lru_wa_w;
     reg lru_wd_w;
@@ -179,7 +182,7 @@ module edrv32_cpu2_dcache #(
                 .rd_addr_i(rd_addr_w[13:3]),
                 .rd_data_o(data_rd_w[g])
             );
-            edrv32_ram_cpu2_cache_dtag u_tag (
+            edrv32_ram_cpu2_cache_tag u_tag (
                 .clk_i(clk_i),
                 .wr_en_i(tag_we_w[g]),
                 .wr_addr_i(tag_wa_w),
@@ -190,6 +193,19 @@ module edrv32_cpu2_dcache #(
             );
         end
     endgenerate
+    // Dirty bits are apart from the tags, so a store drain never writes a tag that another
+    // lookup reads on the same edge. Only the FSM reads them, when nothing writes them. A
+    // refill clears the bit, so S_INIT does not write it.
+    edrv32_ram_cpu2_cache_dirty u_dirty (
+        .clk_i(clk_i),
+        .wr_en_i(dirty_we_w != 2'b00),
+        .wr_addr_i(tag_wa_w),
+        .wr_data_i(dirty_wd_w),
+        .wr_mask_i(dirty_we_w),
+        .rd_en_i(rd_fsm_w),
+        .rd_addr_i(fsm_rd_addr_r[13:5]),
+        .rd_data_o(dirty_rd_w)
+    );
     edrv32_ram_cpu2_cache_lru u_lru (
         .clk_i(clk_i),
         .wr_en_i(lru_we_w),
@@ -247,8 +263,8 @@ module edrv32_cpu2_dcache #(
     // D read serves the early load in E.
     assign lk_tag_w = lk_req_r ? req_addr_r[31:14] :
         lk_m_r ? m_addr_i[31:14] : e_early_addr_i[31:14];
-    assign lk_way_hit_w[0] = tag_rd_w[0][19] && tag_rd_w[0][17:0] == lk_tag_w;
-    assign lk_way_hit_w[1] = tag_rd_w[1][19] && tag_rd_w[1][17:0] == lk_tag_w;
+    assign lk_way_hit_w[0] = tag_rd_w[0][18] && tag_rd_w[0][17:0] == lk_tag_w;
+    assign lk_way_hit_w[1] = tag_rd_w[1][18] && tag_rd_w[1][17:0] == lk_tag_w;
     assign lk_hit_w = |lk_way_hit_w && !maint_active_r;
     // Store lookup in M. Dual issue keeps a tag copy for it, read with the address of the
     // access that moves to M, so stores leave the shared port to early loads. For single
@@ -258,10 +274,8 @@ module edrv32_cpu2_dcache #(
             wire [8:0] st_rd_addr_w;
             assign st_rd_addr_w = rd_fsm_w ? fsm_rd_addr_r[13:5] : e_addr_i[13:5];
             for (g = 0; g < 2; g = g + 1) begin : g_st_way
-                /* verilator lint_off UNUSEDSIGNAL */
-                wire [19:0] st_tag_w;
-                /* verilator lint_on UNUSEDSIGNAL */
-                edrv32_ram_cpu2_cache_dtag u_st_tag (
+                wire [18:0] st_tag_w;
+                edrv32_ram_cpu2_cache_tag u_st_tag (
                     .clk_i(clk_i),
                     .wr_en_i(tag_we_w[g]),
                     .wr_addr_i(tag_wa_w),
@@ -270,7 +284,7 @@ module edrv32_cpu2_dcache #(
                     .rd_addr_i(st_rd_addr_w),
                     .rd_data_o(st_tag_w)
                 );
-                assign st_way_hit_w[g] = st_tag_w[19] && st_tag_w[17:0] == m_addr_i[31:14];
+                assign st_way_hit_w[g] = st_tag_w[18] && st_tag_w[17:0] == m_addr_i[31:14];
             end
             assign st_sel_w = m_fresh_r && m_store_i;
             assign e_shared_w = !e_store_i;
@@ -308,7 +322,7 @@ module edrv32_cpu2_dcache #(
     reg [1:0] sq_tail_r;
     reg [2:0] sq_count_r;
     reg last_drain_valid_r;
-    reg [31:2] last_drain_addr_r;
+    reg [31:3] last_drain_addr_r;
     reg [31:0] seg_dirty_r;
     wire sq_drain_w;
     wire sq_drained_w;
@@ -327,14 +341,15 @@ module edrv32_cpu2_dcache #(
     assign sq_drained_w = sq_empty_o || (sq_count_r == 3'd1 && sq_drain_w);
     // spec 5.2: same-word older stores make the load take the W slow path. Both checks
     // use registered addresses, never the E adder (PDS card 128). A store that drained on
-    // the last edge missed the array read that ended on that edge: the D read of an early
-    // load in its first E cycle, or the E read of a load in its first M cycle.
+    // the last edge wrote the row that the array read ending on that edge used: the D read
+    // of an early load in its first E cycle, or the E read of a load in its first M cycle.
+    // The data of the whole 64-bit row is then undefined.
     always @(*) begin
         e_conflict_w = (m_store_i && m_addr_i[31:2] == e_early_addr_i[31:2]) ||
             (w_store_i && w_addr_i[31:2] == e_early_addr_i[31:2]) ||
-            (last_drain_valid_r && last_drain_addr_r == e_early_addr_i[31:2]);
+            (last_drain_valid_r && last_drain_addr_r == e_early_addr_i[31:3]);
         m_conflict_w = (w_store_i && w_addr_i[31:2] == m_addr_i[31:2]) ||
-            (last_drain_valid_r && last_drain_addr_r == m_addr_i[31:2]);
+            (last_drain_valid_r && last_drain_addr_r == m_addr_i[31:3]);
         for (q = 0; q < 4; q = q + 1) begin
             if (sq_valid_r[q] && sq_addr_r[q] == e_early_addr_i[31:2])
                 e_conflict_w = 1'b1;
@@ -346,7 +361,7 @@ module edrv32_cpu2_dcache #(
     // result or may have missed a store draining on that edge. The drain check uses only
     // registered low address bits; e_hit_o still compares the whole address.
     assign e_rd_w = e_shared_w && (e_port_i || (e_valid_i && (!e_fresh_r ||
-        (last_drain_valid_r && last_drain_addr_r[7:2] == e_early_addr_i[7:2]))));
+        (last_drain_valid_r && last_drain_addr_r[7:3] == e_early_addr_i[7:3]))));
     assign e_hit_o = e_fresh_r && lk_hit_w && !e_conflict_w;
     assign e_data_o = lk_data_w;
     assign m_hit_o = m_fresh_r && !maint_active_r && (m_store_i ? |st_way_hit_w :
@@ -410,7 +425,7 @@ module edrv32_cpu2_dcache #(
             sq_mask_r[sq_tail_r] <= sq_mask_i;
             sq_way_r[sq_tail_r] <= sq_way_i;
         end
-        last_drain_addr_r <= sq_head_addr_w;
+        last_drain_addr_r <= sq_head_addr_w[31:3];
     end
 
     // ------------------------------------------------------------------
@@ -469,8 +484,8 @@ module edrv32_cpu2_dcache #(
     assign wb_start_w = state_r == S_WBRD && beat_r == 3'd3;
     assign wb_idle_w = wb_state_r == B_IDLE;
     assign req_set_w = req_addr_r[13:5];
-    assign victim_w = !tag_rd_w[0][19] ? 1'b0 : !tag_rd_w[1][19] ? 1'b1 : !lru_rd_w;
-    wire [19:0] victim_tag_w;
+    assign victim_w = !tag_rd_w[0][18] ? 1'b0 : !tag_rd_w[1][18] ? 1'b1 : !lru_rd_w;
+    wire [18:0] victim_tag_w;
     assign victim_tag_w = victim_w ? tag_rd_w[1] : tag_rd_w[0];
     // Maintenance victim: way 1 unless way 0 is still pending.
     wire [17:0] maint_vtag_w;
@@ -572,7 +587,7 @@ module edrv32_cpu2_dcache #(
                         wb_maint_r <= 1'b0;
                         beat_r <= 3'd0;
                         fsm_rd_addr_r <= {req_set_w, 5'b0};
-                        state_r <= victim_tag_w[19] && victim_tag_w[18] ?
+                        state_r <= victim_tag_w[18] && dirty_rd_w[victim_w] ?
                             S_WBRD : S_FAR;
                     end
                 end
@@ -642,8 +657,8 @@ module edrv32_cpu2_dcache #(
                 S_MCHK: begin
                     maint_tag_r[0] <= tag_rd_w[0][17:0];
                     maint_tag_r[1] <= tag_rd_w[1][17:0];
-                    maint_dirty_r <= {tag_rd_w[1][18], tag_rd_w[0][18]};
-                    maint_pend_r <= {tag_rd_w[1][19], tag_rd_w[0][19]};
+                    maint_dirty_r <= dirty_rd_w;
+                    maint_pend_r <= {tag_rd_w[1][18], tag_rd_w[0][18]};
                     state_r <= S_MWAY;
                 end
                 S_MWAY: begin
@@ -759,7 +774,9 @@ module edrv32_cpu2_dcache #(
         tag_we_w[0] = 1'b0;
         tag_we_w[1] = 1'b0;
         tag_wa_w = sq_head_addr_w[13:5];
-        tag_wd_w = {2'b11, sq_head_addr_w[31:14]};
+        tag_wd_w = 19'b0;
+        dirty_we_w = 2'b00;
+        dirty_wd_w = 1'b0;
         lru_we_w = lru_upd_r;
         lru_wa_w = lru_upd_idx_r;
         lru_wd_w = lru_upd_way_r;
@@ -767,7 +784,6 @@ module edrv32_cpu2_dcache #(
             tag_we_w[0] = 1'b1;
             tag_we_w[1] = 1'b1;
             tag_wa_w = init_idx_r;
-            tag_wd_w = 20'b0;
             lru_we_w = 1'b1;
             lru_wa_w = init_idx_r;
             lru_wd_w = 1'b0;
@@ -779,19 +795,20 @@ module edrv32_cpu2_dcache #(
         end else if (state_r == S_FTAG) begin
             tag_we_w[victim_r] = 1'b1;
             tag_wa_w = req_set_w;
-            tag_wd_w = fill_err_r ? 20'b0 : {2'b10, req_addr_r[31:14]};
+            tag_wd_w = fill_err_r ? 19'b0 : {1'b1, req_addr_r[31:14]};
+            dirty_we_w[victim_r] = 1'b1;
             lru_we_w = !fill_err_r;
             lru_wa_w = req_set_w;
             lru_wd_w = victim_r;
         end else if (state_r == S_MUPD) begin
-            tag_we_w[maint_way_r] = 1'b1;
+            // cmd 1 clean and 4 full clean keep the line; 2/3 invalidate it.
+            tag_we_w[maint_way_r] = maint_cmd_r == 3'd2 || maint_cmd_r == 3'd3;
             tag_wa_w = maint_set_r;
-            // cmd 1 clean keeps the line; 2/3 invalidate; 4 full clean keeps it.
-            tag_wd_w = maint_cmd_r == 3'd2 || maint_cmd_r == 3'd3 ? 20'b0 :
-                {2'b10, maint_way_r ? maint_tag_r[1] : maint_tag_r[0]};
+            dirty_we_w[maint_way_r] = 1'b1;
         end else if (sq_drain_w) begin
             data_we_w[sq_head_way_w] = 1'b1;
-            tag_we_w[sq_head_way_w] = 1'b1;
+            dirty_we_w[sq_head_way_w] = 1'b1;
+            dirty_wd_w = 1'b1;
         end
     end
 

@@ -1,7 +1,7 @@
 // File: edrv32_ram_cpu2_cache_lru.v
 // Spec: cpu-v2-spec 5.5; interface freeze 2026-11-28 technology wrappers.
 // Description: Fixed 512x1 1R1W memory; one-cycle
-// old-data read; disabled reads hold their output. 每组LRU位
+// read; disabled reads hold their output. 每组LRU位
 // Clock domain: clk_sys.
 `include "edrv32_build_mode.vh"
 module edrv32_ram_cpu2_cache_lru (
@@ -29,6 +29,8 @@ module edrv32_ram_cpu2_cache_lru (
         .rd_data(rd_data_o)
     );
 `else
+    // UG040002 4.5 forbids reading and writing one address on the same edge. The data
+    // is undefined, so the model returns the inverted old word.
     reg [0:0] memory_r [0:511];
     reg [0:0] rd_data_r;
     assign rd_data_o = rd_data_r;
@@ -36,7 +38,8 @@ module edrv32_ram_cpu2_cache_lru (
         if (wr_en_i)
             memory_r[wr_addr_i] <= wr_data_i;
         if (rd_en_i)
-            rd_data_r <= memory_r[rd_addr_i];
+            rd_data_r <= wr_en_i && wr_addr_i == rd_addr_i ?
+                ~memory_r[rd_addr_i] : memory_r[rd_addr_i];
     end
 `endif
 endmodule

@@ -4,7 +4,7 @@
 ../tech/edrv32_ram_cpu2_base.v
 ../tech/edrv32_ram_cpu2_cache_data64.v
 ../tech/edrv32_ram_cpu2_cache_tag.v
-../tech/edrv32_ram_cpu2_cache_dtag.v
+../tech/edrv32_ram_cpu2_cache_dirty.v
 ../tech/edrv32_ram_cpu2_cache_lru.v
 ../cache/edrv32_cache_pma.v
 ../tech/edrv32_ram_cpu2_tage.v
