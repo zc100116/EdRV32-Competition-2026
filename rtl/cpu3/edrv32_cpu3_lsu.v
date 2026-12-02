@@ -10,22 +10,16 @@ module edrv32_cpu3_lsu (
     input wire clk_i,
     input wire rst_n_i,
 
-    // DP: store queue entries of the stores that leave DP. ps2 holds the data source.
+    // DP: store queue entries of the stores that leave DP, fields of slot k at k. ps2
+    // holds the data source. A group has at most two memory instructions.
     input wire dp_fire_i,
-    input wire dp_a_valid_i,
-    input wire dp_a_store_i,
-    input wire [4:0] dp_a_sq_i,
-    input wire [6:0] dp_a_rob_i,
-    input wire dp_a_exp_i,
-    input wire [6:0] dp_a_ps2_i,
-    input wire dp_a_ps2_v_i,
-    input wire dp_b_valid_i,
-    input wire dp_b_store_i,
-    input wire [4:0] dp_b_sq_i,
-    input wire [6:0] dp_b_rob_i,
-    input wire dp_b_exp_i,
-    input wire [6:0] dp_b_ps2_i,
-    input wire dp_b_ps2_v_i,
+    input wire [2:0] dp_valid_i,
+    input wire [2:0] dp_store_i,
+    input wire [14:0] dp_sq_i,
+    input wire [20:0] dp_rob_i,
+    input wire [2:0] dp_exp_i,
+    input wire [23:0] dp_ps2_i,
+    input wire [2:0] dp_ps2_v_i,
 
     // Memory issue (edrv32_cpu3_iq RR registers) and the hold requests for it.
     input wire rrm_valid_i,
@@ -33,7 +27,7 @@ module edrv32_cpu3_lsu (
     input wire [2:1] rrm_mark_i,
     output wire mem_hold_o,
     output reg load_hold_o,
-    output wire [6:0] sd_ps_o,
+    output wire [7:0] sd_ps_o,
     input wire sd_busy_i,
 
     // Load stages for wakeup; cf_valid_o: the load in confirm finished; fail_o: it waits.
@@ -48,16 +42,14 @@ module edrv32_cpu3_lsu (
     output wire fail_o,
 
     // Register file ports 4 (address) and 5 (store data), and the bypass sources.
-    output wire [13:0] prf_reg_o,
+    output wire [15:0] prf_reg_o,
     input wire [63:0] prf_data_i,
-    input wire [1:0] ex_valid_i,
-    input wire [9:0] ex_pd_i,
-    input wire [1:0] wb_valid_i,
-    input wire [9:0] wb_pd_i,
-    input wire [31:0] ex0_res_i,
-    input wire [31:0] ex1_res_i,
-    input wire [31:0] wb0_data_i,
-    input wire [31:0] wb1_data_i,
+    input wire [2:0] ex_valid_i,
+    input wire [14:0] ex_pd_i,
+    input wire [2:0] wb_valid_i,
+    input wire [14:0] wb_pd_i,
+    input wire [95:0] ex_res_i,
+    input wire [95:0] wb_data_i,
 
     // Load results: M2 for the bypass, confirm for the bypass and the register file.
     output wire lm2_valid_o,
@@ -77,7 +69,6 @@ module edrv32_cpu3_lsu (
     output wire done2_valid_o,
     output wire [5:0] done2_rob_o,
     output wire done2_exp_o,
-    output wire done2_head_o,
     output wire done3_valid_o,
     output wire [5:0] done3_rob_o,
     output wire done3_exp_o,
@@ -270,6 +261,38 @@ module edrv32_cpu3_lsu (
     wire [15:0] sq_dev_w;
     wire [15:0] sq_dev_done_w;
     wire dp_put_w;
+    // The older and the younger store of the DP group (spec 5.3.4: at most two).
+    wire [2:0] dp_st_w;
+    wire sa_valid_w;
+    wire [4:0] sa_sq_w;
+    wire [6:0] sa_rob_w;
+    wire sa_exp_w;
+    wire [7:0] sa_ps2_w;
+    wire sa_ps2_v_w;
+    wire sb_valid_w;
+    wire [4:0] sb_sq_w;
+    wire [6:0] sb_rob_w;
+    wire sb_exp_w;
+    wire [7:0] sb_ps2_w;
+    wire sb_ps2_v_w;
+    wire [1:0] st_a_w;
+    wire [1:0] st_b_w;
+    assign dp_st_w = dp_valid_i & dp_store_i;
+    assign st_a_w = dp_st_w[0] ? 2'd0 : dp_st_w[1] ? 2'd1 : 2'd2;
+    assign st_b_w = dp_st_w[0] && dp_st_w[1] ? 2'd1 : 2'd2;
+    assign sa_valid_w = |dp_st_w;
+    assign sa_sq_w = dp_sq_i[st_a_w*5 +: 5];
+    assign sa_rob_w = dp_rob_i[st_a_w*7 +: 7];
+    assign sa_exp_w = dp_exp_i[st_a_w];
+    assign sa_ps2_w = dp_ps2_i[st_a_w*8 +: 8];
+    assign sa_ps2_v_w = dp_ps2_v_i[st_a_w];
+    assign sb_valid_w = (dp_st_w[0] && (dp_st_w[1] || dp_st_w[2])) ||
+        (dp_st_w[1] && dp_st_w[2]);
+    assign sb_sq_w = dp_sq_i[st_b_w*5 +: 5];
+    assign sb_rob_w = dp_rob_i[st_b_w*7 +: 7];
+    assign sb_exp_w = dp_exp_i[st_b_w];
+    assign sb_ps2_w = dp_ps2_i[st_b_w*8 +: 8];
+    assign sb_ps2_v_w = dp_ps2_v_i[st_b_w];
     wire [4:0] sd_dist_w;
     wire [4:0] dn_dist_w;
     wire [4:0] tail_dist_w;
@@ -308,8 +331,8 @@ module edrv32_cpu3_lsu (
             wire b_w;
             wire [4:0] dist_w;
             wire kill_w;
-            assign a_w = dp_put_w && dp_a_valid_i && dp_a_store_i && dp_a_sq_i[3:0] == k;
-            assign b_w = dp_put_w && dp_b_valid_i && dp_b_store_i && dp_b_sq_i[3:0] == k;
+            assign a_w = dp_put_w && sa_valid_w && sa_sq_w[3:0] == k;
+            assign b_w = dp_put_w && sb_valid_w && sb_sq_w[3:0] == k;
             assign dist_w = {wrap_r, k[3:0]} - sq_head_o;
             // Rename moves its tail back on a cancel; entries behind it are gone.
             assign kill_w = dist_w >= tail_dist_w;
@@ -323,7 +346,7 @@ module edrv32_cpu3_lsu (
             end
             always @(posedge clk_i) begin
                 if (a_w || b_w)
-                    wrap_r <= a_w ? dp_a_sq_i[4] : dp_b_sq_i[4];
+                    wrap_r <= a_w ? sa_sq_w[4] : sb_sq_w[4];
                 addr_v_r <= !(a_w || b_w) && (addr_v_r || (ag_st_w && ag_sq_idx_w == k));
                 addr_ok_r <= !(a_w || b_w) && (addr_ok_r || (m1_st_ok_w && m1_sq_idx_w == k));
                 data_ok_r <= !(a_w || b_w) && (data_ok_r || (sd_wr_r && sd_wr_idx_r == k));
@@ -356,33 +379,33 @@ module edrv32_cpu3_lsu (
     wire [1:0] f_we_w;
     wire [3:1] f_wa0_w;
     wire [3:1] f_wa1_w;
-    wire [15:0] f_wd0_w;
-    wire [15:0] f_wd1_w;
+    wire [16:0] f_wd0_w;
+    wire [16:0] f_wd1_w;
     wire [31:0] f_sd0_w;
     wire [31:0] f_sd1_w;
     wire [31:0] f_dn0_w;
     wire [31:0] f_dn1_w;
-    wire [15:0] sd_f_w;
-    wire [15:0] dn_f_w;
+    wire [16:0] sd_f_w;
+    wire [16:0] dn_f_w;
     wire a_st_w;
     wire b_st_w;
-    assign a_st_w = dp_put_w && dp_a_valid_i && dp_a_store_i;
-    assign b_st_w = dp_put_w && dp_b_valid_i && dp_b_store_i;
-    assign f_we_w[0] = (a_st_w && !dp_a_sq_i[0]) || (b_st_w && !dp_b_sq_i[0]);
-    assign f_we_w[1] = (a_st_w && dp_a_sq_i[0]) || (b_st_w && dp_b_sq_i[0]);
-    assign f_wa0_w = a_st_w && !dp_a_sq_i[0] ? dp_a_sq_i[3:1] : dp_b_sq_i[3:1];
-    assign f_wa1_w = a_st_w && dp_a_sq_i[0] ? dp_a_sq_i[3:1] : dp_b_sq_i[3:1];
-    assign f_wd0_w = a_st_w && !dp_a_sq_i[0] ?
-        {dp_a_ps2_v_i, dp_a_ps2_i, dp_a_exp_i, dp_a_rob_i} :
-        {dp_b_ps2_v_i, dp_b_ps2_i, dp_b_exp_i, dp_b_rob_i};
-    assign f_wd1_w = a_st_w && dp_a_sq_i[0] ?
-        {dp_a_ps2_v_i, dp_a_ps2_i, dp_a_exp_i, dp_a_rob_i} :
-        {dp_b_ps2_v_i, dp_b_ps2_i, dp_b_exp_i, dp_b_rob_i};
+    assign a_st_w = dp_put_w && sa_valid_w;
+    assign b_st_w = dp_put_w && sb_valid_w;
+    assign f_we_w[0] = (a_st_w && !sa_sq_w[0]) || (b_st_w && !sb_sq_w[0]);
+    assign f_we_w[1] = (a_st_w && sa_sq_w[0]) || (b_st_w && sb_sq_w[0]);
+    assign f_wa0_w = a_st_w && !sa_sq_w[0] ? sa_sq_w[3:1] : sb_sq_w[3:1];
+    assign f_wa1_w = a_st_w && sa_sq_w[0] ? sa_sq_w[3:1] : sb_sq_w[3:1];
+    assign f_wd0_w = a_st_w && !sa_sq_w[0] ?
+        {sa_ps2_v_w, sa_ps2_w, sa_exp_w, sa_rob_w} :
+        {sb_ps2_v_w, sb_ps2_w, sb_exp_w, sb_rob_w};
+    assign f_wd1_w = a_st_w && sa_sq_w[0] ?
+        {sa_ps2_v_w, sa_ps2_w, sa_exp_w, sa_rob_w} :
+        {sb_ps2_v_w, sb_ps2_w, sb_exp_w, sb_rob_w};
     edrv32_ram_cpu2_rf u_f_sd0 (
         .clk_i(clk_i),
         .wr_en_i(f_we_w[0]),
         .wr_addr_i({2'b0, f_wa0_w}),
-        .wr_data_i({16'b0, f_wd0_w}),
+        .wr_data_i({15'b0, f_wd0_w}),
         .rd_addr_i({2'b0, sd_ptr_r[3:1]}),
         .rd_data_o(f_sd0_w)
     );
@@ -390,7 +413,7 @@ module edrv32_cpu3_lsu (
         .clk_i(clk_i),
         .wr_en_i(f_we_w[1]),
         .wr_addr_i({2'b0, f_wa1_w}),
-        .wr_data_i({16'b0, f_wd1_w}),
+        .wr_data_i({15'b0, f_wd1_w}),
         .rd_addr_i({2'b0, sd_ptr_r[3:1]}),
         .rd_data_o(f_sd1_w)
     );
@@ -398,7 +421,7 @@ module edrv32_cpu3_lsu (
         .clk_i(clk_i),
         .wr_en_i(f_we_w[0]),
         .wr_addr_i({2'b0, f_wa0_w}),
-        .wr_data_i({16'b0, f_wd0_w}),
+        .wr_data_i({15'b0, f_wd0_w}),
         .rd_addr_i({2'b0, dn_ptr_r[3:1]}),
         .rd_data_o(f_dn0_w)
     );
@@ -406,12 +429,12 @@ module edrv32_cpu3_lsu (
         .clk_i(clk_i),
         .wr_en_i(f_we_w[1]),
         .wr_addr_i({2'b0, f_wa1_w}),
-        .wr_data_i({16'b0, f_wd1_w}),
+        .wr_data_i({15'b0, f_wd1_w}),
         .rd_addr_i({2'b0, dn_ptr_r[3:1]}),
         .rd_data_o(f_dn1_w)
     );
-    assign sd_f_w = sd_ptr_r[0] ? f_sd1_w[15:0] : f_sd0_w[15:0];
-    assign dn_f_w = dn_ptr_r[0] ? f_dn1_w[15:0] : f_dn0_w[15:0];
+    assign sd_f_w = sd_ptr_r[0] ? f_sd1_w[16:0] : f_sd0_w[16:0];
+    assign dn_f_w = dn_ptr_r[0] ? f_dn1_w[16:0] : f_dn0_w[16:0];
     // Full store addresses: one copy for forwarding in M2, one for the drain and the
     // device store at the queue head.
     edrv32_ram_cpu2_rf u_sq_addr_a (
@@ -584,12 +607,12 @@ module edrv32_cpu3_lsu (
         rr_rp_rob_r <= rp1_rob_r;
     end
     assign rr_new_w = rrm_valid_i && !walk_i && !(fail_w && rrm_mark_i[2]) &&
-        !(redir_valid_i && younger(rrm_data_i[37:31], redir_rob_i));
+        !(redir_valid_i && younger(rrm_data_i[39:33], redir_rob_i));
     assign rr_rp_w = rr_rp_r && !walk_i && !(redir_valid_i && younger(rr_rp_rob_r,
         redir_rob_i));
     edrv32_cpu3_bypass u_bypass (
-        .ps_i(rrm_data_i[21:15]),
-        .v_i(rrm_data_i[22]),
+        .ps_i(rrm_data_i[22:15]),
+        .v_i(rrm_data_i[23]),
         .rf_i(prf_data_i[31:0]),
         .ex_valid_i(ex_valid_i),
         .ex_pd_i(ex_pd_i),
@@ -599,11 +622,9 @@ module edrv32_cpu3_lsu (
         .lm2_tag_i(lm2_tag_o),
         .lwb_valid_i(lwb_valid_o),
         .lwb_tag_i(lwb_tag_o),
-        .ex0_i(ex0_res_i),
-        .ex1_i(ex1_res_i),
+        .ex_i(ex_res_i),
         .m2_i(lm2_data_o),
-        .wb0_i(wb0_data_i),
-        .wb1_i(wb1_data_i),
+        .wb_i(wb_data_i),
         .lwb_i(lwb_data_o),
         .data_o(rr_op_w)
     );
@@ -642,15 +663,15 @@ module edrv32_cpu3_lsu (
             {ag_sq_r, ag_exp_r, ag_wr_r, ag_pd_r, ag_f3_r} <= lt_info_rd_w[15:0];
             ag_rob_r <= rr_rp_rob_r;
         end else begin
-            ag_store_r <= rrm_data_i[44];
+            ag_store_r <= rrm_data_i[46];
             ag_base_r <= rr_op_w;
             ag_off_r <= {{20{rrm_data_i[11]}}, rrm_data_i[11:0]};
             ag_f3_r <= rrm_data_i[14:12];
-            ag_pd_r <= rrm_data_i[28:23];
-            ag_wr_r <= rrm_data_i[30];
-            ag_rob_r <= rrm_data_i[37:31];
-            ag_exp_r <= rrm_data_i[38];
-            ag_sq_r <= rrm_data_i[43:39];
+            ag_pd_r <= rrm_data_i[29:24];
+            ag_wr_r <= rrm_data_i[32];
+            ag_rob_r <= rrm_data_i[39:33];
+            ag_exp_r <= rrm_data_i[40];
+            ag_sq_r <= rrm_data_i[45:41];
         end
     end
     assign ag_live_w = ag_valid_r && !walk_i && !(fail_w && ag_mark_r) &&
@@ -923,8 +944,6 @@ module edrv32_cpu3_lsu (
     assign done2_valid_o = cf_ok_w;
     assign done2_rob_o = cf_rob_r[5:0];
     assign done2_exp_o = cf_exp_r;
-    // done2 without the cancel checks, for a load at the ROB head.
-    assign done2_head_o = cf_valid_r && !cf_store_r && cf_kind_r == C_OK;
     assign lru_en_o = cf_ok_w && cf_cache_hit_r;
     assign lru_set_o = cf_addr_r[13:5];
     assign lru_way_o = cf_hit1_r;
@@ -1032,11 +1051,11 @@ module edrv32_cpu3_lsu (
     wire [31:0] sd_data_w;
     reg [31:0] sd_data_r;
     assign sd_idx_w = sd_ptr_r[3:0];
-    assign sd_ps_o = sd_f_w[14:8];
+    assign sd_ps_o = sd_f_w[15:8];
     assign sd_go_w = sq_alloc_w[sd_idx_w] && !sq_data_ok_w[sd_idx_w] && sd_dist_w <
-        tail_dist_w && (!sd_f_w[15] || !sd_busy_i);
-    assign sd_data_w = {32{sd_f_w[15]}} & prf_data_i[63:32];
-    assign prf_reg_o = {sd_ps_o, rrm_data_i[21:15]};
+        tail_dist_w && (!sd_f_w[16] || !sd_busy_i);
+    assign sd_data_w = {32{sd_f_w[16]}} & prf_data_i[63:32];
+    assign prf_reg_o = {sd_ps_o, rrm_data_i[22:15]};
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i)
             sd_wr_r <= 1'b0;
@@ -1235,7 +1254,7 @@ module edrv32_cpu3_lsu (
     // two selections already under way.
     // ------------------------------------------------------------------
     wire [4:0] pipe_new_w;
-    assign pipe_new_w = {4'b0, rrm_valid_i && !rrm_data_i[44]} +
+    assign pipe_new_w = {4'b0, rrm_valid_i && !rrm_data_i[46]} +
         {4'b0, ag_valid_r && !ag_store_r && !ag_rp_r} +
         {4'b0, m1_valid_r && !m1_store_r && !m1_rp_r} +
         {4'b0, m2_valid_r && !m2_store_r && !m2_rp_r} +
@@ -1250,8 +1269,8 @@ module edrv32_cpu3_lsu (
     end
 
     /* verilator lint_off UNUSEDSIGNAL */
-    wire unused_w = ^{rrm_data_i[47:45], rrm_data_i[29], m1_cache_w, dn_f_w[15:8], dn_f_w[6],
-        f_sd0_w[31:16], f_sd1_w[31:16], f_dn0_w[31:16], f_dn1_w[31:16],
+    wire unused_w = ^{rrm_data_i[47], rrm_data_i[31:30], m1_cache_w, dn_f_w[16:8], dn_f_w[6],
+        f_sd0_w[31:17], f_sd1_w[31:17], f_dn0_w[31:17], f_dn1_w[31:17],
         sd_f_w[7:0],
         d2_addr_r[1:0], lt_info_rd_w[31:16]};
     /* verilator lint_on UNUSEDSIGNAL */

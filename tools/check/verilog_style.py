@@ -113,6 +113,9 @@ def check(path):
         if match[1] in ('module', 'function', 'task', 'if', 'else', 'case',
                         'begin', 'end', 'generate', 'for', 'while', 'always'):
             continue
+        # A generate block label followed by if/for/case is not an instance.
+        if match[2] in ('if', 'for', 'case'):
+            continue
         start = match.end()
         depth = 1
         end = start

@@ -20,13 +20,13 @@ module edrv32_cpu3_tage (
     input wire [31:0] rd_pc_i,
 
     // F1 result per word. info_o holds per table t at [t*19 +: 19]:
-    // {tag[9:0], index[8:1], fold bit} shared by both words of the group.
+    // {tag[9:0], index[8:2], fold bits [1:0]} shared by the four words of the group.
     input wire [31:0] f1_pc_i,
-    output wire [1:0] dir_o,
+    output wire [3:0] dir_o,
     // Base direction straight from the RAM, without the write bypass.
-    output wire [1:0] base_o,
-    output wire [3:0] prov_o,
-    output wire [1:0] alt_o,
+    output wire [3:0] base_o,
+    output wire [7:0] prov_o,
+    output wire [3:0] alt_o,
     output wire [37:0] info_o,
 
     // Training event of a resolved conditional branch that carried an F1 token.
@@ -128,96 +128,77 @@ module edrv32_cpu3_tage (
     // ------------------------------------------------------------------
     // Prediction copies.
     // ------------------------------------------------------------------
-    reg [8*NT-1:0] f1_hi_r;
-    reg [NT-1:0] f1_b0_r;
+    reg [7*NT-1:0] f1_hi_r;
+    reg [2*NT-1:0] f1_b_r;
     reg [10*NT-1:0] f1_tag_r;
-    wire [16*NT-1:0] pram0_w;
-    wire [16*NT-1:0] pram1_w;
-    wire [16*NT-1:0] prow0_w;
-    wire [16*NT-1:0] prow1_w;
-    wire [NT-1:0] hit0_w;
-    wire [NT-1:0] hit1_w;
+    wire [64*NT-1:0] pram_w;
+    wire [64*NT-1:0] prow_w;
+    wire [4*NT-1:0] hit_w;
     wire [9*NT-1:0] f0_idx_w;
     wire [10*NT-1:0] f0_tag_w;
-    wire [1:0] pbram0_w;
-    wire [1:0] pbram1_w;
-    wire [1:0] pbase0_w;
-    wire [1:0] pbase1_w;
+    wire [7:0] pbram_w;
+    wire [7:0] pbase_w;
+    genvar w;
     generate
         for (t = 0; t < NT; t = t + 1) begin : g_pred
-            wire [8:0] widx0_w;
-            wire [8:0] widx1_w;
-            wire [15:0] row0_w;
-            wire [15:0] row1_w;
-            // Group index {pc[10:3], 0}; word w uses bit 0 = w ^ fold bit.
-            assign f0_idx_w[t*9 +: 9] = {rd_pc_i[10:3], 1'b0} ^ fold_i_r[t*9 +: 9];
+            // Group index {pc[10:4], word} ^ fold: word w is in bank w ^ fold[1:0], row
+            // pc[10:4] ^ fold[8:2].
+            assign f0_idx_w[t*9 +: 9] = {rd_pc_i[10:4], 2'b00} ^ fold_i_r[t*9 +: 9];
             assign f0_tag_w[t*10 +: 10] = rd_pc_i[20:11] ^ fold_t_r[t*10 +: 10] ^
                 {1'b0, fold_s_r[t*9 +: 9]};
-            edrv32_ram_cpu2_tage u_bank0 (
-                .clk_i(clk_i),
-                .wr_en_i(row_we_w[t] && !c_idx_r[t*9]),
-                .wr_addr_i(c_idx_r[t*9+1 +: 8]),
-                .wr_data_i(new_row_w[t*16 +: 16]),
-                .rd_en_i(rd_en_i),
-                .rd_addr_i(f0_idx_w[t*9+1 +: 8]),
-                .rd_data_o(pram0_w[t*16 +: 16])
-            );
-            edrv32_ram_cpu2_tage u_bank1 (
-                .clk_i(clk_i),
-                .wr_en_i(row_we_w[t] && c_idx_r[t*9]),
-                .wr_addr_i(c_idx_r[t*9+1 +: 8]),
-                .wr_data_i(new_row_w[t*16 +: 16]),
-                .rd_en_i(rd_en_i),
-                .rd_addr_i(f0_idx_w[t*9+1 +: 8]),
-                .rd_data_o(pram1_w[t*16 +: 16])
-            );
-            // Word w uses index {hi, w ^ fold bit}, i.e. bank w ^ fold bit.
-            assign widx0_w = {f1_hi_r[t*8 +: 8], f1_b0_r[t]};
-            assign widx1_w = {f1_hi_r[t*8 +: 8], !f1_b0_r[t]};
-            assign row0_w = f1_b0_r[t] ? pram1_w[t*16 +: 16] : pram0_w[t*16 +: 16];
-            assign row1_w = f1_b0_r[t] ? pram0_w[t*16 +: 16] : pram1_w[t*16 +: 16];
-            assign prow0_w[t*16 +: 16] = lw_valid_r[t] && lw_idx_r[t*9 +: 9] == widx0_w ?
-                lw_row_r[t*16 +: 16] : row0_w;
-            assign prow1_w[t*16 +: 16] = lw_valid_r[t] && lw_idx_r[t*9 +: 9] == widx1_w ?
-                lw_row_r[t*16 +: 16] : row1_w;
-            assign hit0_w[t] = prow0_w[t*16+15] &&
-                prow0_w[t*16+5 +: 10] == f1_tag_r[t*10 +: 10];
-            assign hit1_w[t] = prow1_w[t*16+15] &&
-                prow1_w[t*16+5 +: 10] == f1_tag_r[t*10 +: 10];
-            assign info_o[t*19 +: 19] = {f1_tag_r[t*10 +: 10], f1_hi_r[t*8 +: 8], f1_b0_r[t]};
+            for (w = 0; w < 4; w = w + 1) begin : g_bank
+                edrv32_ram_cpu2_tage u_bank (
+                    .clk_i(clk_i),
+                    .wr_en_i(row_we_w[t] && c_idx_r[t*9 +: 2] == w),
+                    .wr_addr_i({1'b0, c_idx_r[t*9+2 +: 7]}),
+                    .wr_data_i(new_row_w[t*16 +: 16]),
+                    .rd_en_i(rd_en_i),
+                    .rd_addr_i({1'b0, f0_idx_w[t*9+2 +: 7]}),
+                    .rd_data_o(pram_w[t*64+w*16 +: 16])
+                );
+            end
+            for (w = 0; w < 4; w = w + 1) begin : g_word
+                wire [1:0] bank_w;
+                wire [8:0] widx_w;
+                wire [15:0] row_w;
+                assign bank_w = w[1:0] ^ f1_b_r[t*2 +: 2];
+                assign widx_w = {f1_hi_r[t*7 +: 7], bank_w};
+                assign row_w = pram_w[t*64+bank_w*16 +: 16];
+                assign prow_w[t*64+w*16 +: 16] = lw_valid_r[t] &&
+                    lw_idx_r[t*9 +: 9] == widx_w ? lw_row_r[t*16 +: 16] : row_w;
+                assign hit_w[w*NT+t] = prow_w[t*64+w*16+15] &&
+                    prow_w[t*64+w*16+5 +: 10] == f1_tag_r[t*10 +: 10];
+            end
+            assign info_o[t*19 +: 19] = {f1_tag_r[t*10 +: 10], f1_hi_r[t*7 +: 7],
+                f1_b_r[t*2 +: 2]};
         end
     endgenerate
     integer n;
     always @(posedge clk_i) begin
         if (rd_en_i) begin
             for (n = 0; n < NT; n = n + 1) begin
-                f1_hi_r[n*8 +: 8] <= f0_idx_w[n*9+1 +: 8];
-                f1_b0_r[n] <= f0_idx_w[n*9];
+                f1_hi_r[n*7 +: 7] <= f0_idx_w[n*9+2 +: 7];
+                f1_b_r[n*2 +: 2] <= f0_idx_w[n*9 +: 2];
             end
             f1_tag_r <= f0_tag_w;
         end
     end
-    // Base: index (pc >> 2) & 4095, bank = word.
-    edrv32_ram_cpu2_base u_base0 (
-        .clk_i(clk_i),
-        .wr_en_i(c_valid_r && !c_bidx_r[0]),
-        .wr_addr_i(c_bidx_r[11:1]),
-        .wr_data_i(new_base_w),
-        .rd_en_i(rd_en_i),
-        .rd_addr_i(rd_pc_i[13:3]),
-        .rd_data_o(pbram0_w)
-    );
-    edrv32_ram_cpu2_base u_base1 (
-        .clk_i(clk_i),
-        .wr_en_i(c_valid_r && c_bidx_r[0]),
-        .wr_addr_i(c_bidx_r[11:1]),
-        .wr_data_i(new_base_w),
-        .rd_en_i(rd_en_i),
-        .rd_addr_i(rd_pc_i[13:3]),
-        .rd_data_o(pbram1_w)
-    );
-    assign pbase0_w = lwb_valid_r && lwb_idx_r == {f1_pc_i[13:3], 1'b0} ? lwb_val_r : pbram0_w;
-    assign pbase1_w = lwb_valid_r && lwb_idx_r == {f1_pc_i[13:3], 1'b1} ? lwb_val_r : pbram1_w;
+    // Base: index (pc >> 2) & 4095, bank = word, row pc[13:4].
+    generate
+        for (w = 0; w < 4; w = w + 1) begin : g_base
+            edrv32_ram_cpu2_base u_base (
+                .clk_i(clk_i),
+                .wr_en_i(c_valid_r && c_bidx_r[1:0] == w),
+                .wr_addr_i({1'b0, c_bidx_r[11:2]}),
+                .wr_data_i(new_base_w),
+                .rd_en_i(rd_en_i),
+                .rd_addr_i({1'b0, rd_pc_i[13:4]}),
+                .rd_data_o(pbram_w[w*2 +: 2])
+            );
+            assign pbase_w[w*2 +: 2] = lwb_valid_r && lwb_idx_r == {f1_pc_i[13:4], w[1:0]} ?
+                lwb_val_r : pbram_w[w*2 +: 2];
+        end
+    endgenerate
 
     // Longest match provides; the next shorter match (or base) is the alternate.
     function [3:0] choose;
@@ -243,14 +224,20 @@ module edrv32_cpu3_tage (
             choose = {prov, pred, alt};
         end
     endfunction
-    wire [3:0] ch0_w;
-    wire [3:0] ch1_w;
-    assign ch0_w = choose(hit0_w, prow0_w, pbase0_w[1]);
-    assign ch1_w = choose(hit1_w, prow1_w, pbase1_w[1]);
-    assign dir_o = {ch1_w[1], ch0_w[1]};
-    assign base_o = {pbram1_w[1], pbram0_w[1]};
-    assign alt_o = {ch1_w[0], ch0_w[0]};
-    assign prov_o = {ch1_w[3:2], ch0_w[3:2]};
+    generate
+        for (w = 0; w < 4; w = w + 1) begin : g_choose
+            wire [16*NT-1:0] rows_w;
+            wire [3:0] ch_w;
+            for (t = 0; t < NT; t = t + 1) begin : g_rows
+                assign rows_w[t*16 +: 16] = prow_w[t*64+w*16 +: 16];
+            end
+            assign ch_w = choose(hit_w[w*NT +: NT], rows_w, pbase_w[w*2+1]);
+            assign dir_o[w] = ch_w[1];
+            assign base_o[w] = pbram_w[w*2+1];
+            assign alt_o[w] = ch_w[0];
+            assign prov_o[w*2 +: 2] = ch_w[3:2];
+        end
+    endgenerate
 
     // ------------------------------------------------------------------
     // Training copies and the A/B/C update pipeline.
@@ -262,8 +249,9 @@ module edrv32_cpu3_tage (
     reg [1:0] cap_base_w;
     generate
         for (t = 0; t < NT; t = t + 1) begin : g_train
-            // Event index for its own word: {hi, pc[2] ^ fold bit}.
-            assign a_idx_w[t*9 +: 9] = {ev_info_i[t*19+1 +: 8], ev_pc_i[2] ^ ev_info_i[t*19]};
+            // Event index for its own word: {hi, pc[3:2] ^ fold bits}.
+            assign a_idx_w[t*9 +: 9] = {ev_info_i[t*19+2 +: 7],
+                ev_pc_i[3:2] ^ ev_info_i[t*19 +: 2]};
             edrv32_ram_cpu2_tage_train u_ram (
                 .clk_i(clk_i),
                 .wr_en_i(row_we_w[t]),
@@ -382,7 +370,8 @@ module edrv32_cpu3_tage (
     end
 
     /* verilator lint_off UNUSEDSIGNAL */
-    wire unused_w = ^{f1_pc_i[31:14], f1_pc_i[2:0], ev_pc_i[31:14], ev_pc_i[1:0],
-        rd_pc_i[31:21], rd_pc_i[2:0], ev_info_i, pbase0_w[0], pbase1_w[0]};
+    wire unused_w = ^{f1_pc_i[31:14], f1_pc_i[3:0], ev_pc_i[31:14], ev_pc_i[1:0],
+        rd_pc_i[31:21], rd_pc_i[3:0], ev_info_i, pbase_w[6], pbase_w[4], pbase_w[2],
+        pbase_w[0]};
     /* verilator lint_on UNUSEDSIGNAL */
 endmodule

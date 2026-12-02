@@ -18,7 +18,7 @@ module edrv32_cpu3_csr (
     input wire [31:1] a_pc_i,
     input wire a_long_i,
     input wire [4:0] a_ftq_i,
-    input wire [1:0] a_pos_i,
+    input wire [2:0] a_pos_i,
     input wire a_err_i,
     input wire a_err_hi_i,
     input wire a_take_i,
@@ -33,7 +33,7 @@ module edrv32_cpu3_csr (
     input wire [3:0] rec_cause_i,
     input wire [31:0] rec_tval_i,
     input wire [4:0] rec_ftq_i,
-    input wire [1:0] rec_pos_i,
+    input wire [2:0] rec_pos_i,
     input wire rec_call_i,
     input wire [31:1] rec_pc_i,
 
@@ -66,7 +66,7 @@ module edrv32_cpu3_csr (
     output reg [31:1] redir_pc_o,
     output reg redir_sleep_o,
     output reg [4:0] redir_ftq_o,
-    output reg [1:0] redir_pos_o,
+    output reg [2:0] redir_pos_o,
     output reg redir_taken_o,
     output reg redir_call_o,
     output wire wake_o

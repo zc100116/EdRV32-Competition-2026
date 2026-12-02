@@ -13,8 +13,9 @@
 ../tech/edrv32_ram_cpu3_itab.v
 ../tech/edrv32_ram_cpu3_word6.v
 ../tech/edrv32_ram_cpu3_flag.v
+../tech/edrv32_ram_cpu3_icache_data128.v
 ../cache/edrv32_cache_pma.v
-../cpu2/edrv32_cpu2_icache.v
+../cpu3/edrv32_cpu3_icache.v
 ../cpu2/edrv32_cpu2_cache_ctrl.v
 ../cpu2/edrv32_cpu2_mul.v
 ../cpu2/edrv32_cpu2_div.v

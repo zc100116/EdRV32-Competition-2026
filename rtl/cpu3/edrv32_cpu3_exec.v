@@ -1,8 +1,9 @@
 // File: edrv32_cpu3_exec.v
 // Spec: cpu-v3-spec 5.1, 5.2.6, 5.3.6, 5.4.1-5.4.5; design 2026-12-01-cpu3-microarch
-// sections 3 and 4.
-// Description: RR, EX and WB of ALU0 and ALU1. RR reads the register file and picks
-// bypassed values; ALU0 also reads the FTQ for its PC. EX finds mispredicts and wrong JAL
+// sections 3 and 4, 2026-12-02-cpu3-3wide section 6.
+// Description: RR, EX and WB of ALU0, ALU1 and ALU2. RR reads the register file and picks
+// bypassed values; ALU0 also reads the FTQ for its PC. ALU2 runs single-cycle
+// instructions only. EX finds mispredicts and wrong JAL
 // targets, registered for the next cycle. ALU1 runs MUL and slow Zbb in three cycles and
 // the long operations (MULH, DIV, CSR) through one result register that waits for a
 // write slot. Clock domain: clk_sys.
@@ -14,22 +15,25 @@ module edrv32_cpu3_exec (
     // RR registers of the issue queue (payloads in edrv32_cpu3_iq). Bit 2 of a mark: the
     // load is in confirm now; bit 1: in M2.
     input wire rr0_valid_i,
-    input wire [83:0] rr0_data_i,
+    input wire [89:0] rr0_data_i,
     input wire [2:1] rr0_mark_i,
     input wire rr1_valid_i,
-    input wire [65:0] rr1_data_i,
+    input wire [71:0] rr1_data_i,
     input wire [2:1] rr1_mark_i,
+    input wire rr2_valid_i,
+    input wire [71:0] rr2_data_i,
+    input wire [2:1] rr2_mark_i,
     input wire fail_i,
 
     // The ROB walk cancels everything.
     input wire walk_i,
 
-    // Results not yet in the register file: {ALU1, ALU0} in EX and WB from the issue
-    // queue, and the loads in M2 (data from the cache) and WB.
-    input wire [1:0] ex_valid_i,
-    input wire [9:0] ex_pd_i,
-    input wire [1:0] wb_valid_i,
-    input wire [9:0] wb_pd_i,
+    // Results not yet in the register file: {ALU2, ALU1, ALU0} in EX and WB from the
+    // issue queue, and the loads in M2 (data from the cache) and WB.
+    input wire [2:0] ex_valid_i,
+    input wire [14:0] ex_pd_i,
+    input wire [2:0] wb_valid_i,
+    input wire [14:0] wb_pd_i,
     input wire lm2_valid_i,
     input wire [5:0] lm2_tag_i,
     input wire [31:0] lm2_data_i,
@@ -37,20 +41,20 @@ module edrv32_cpu3_exec (
     input wire [5:0] lwb_tag_i,
     input wire [31:0] lwb_data_i,
 
-    // Register file reads {ALU1 src2, ALU1 src1, ALU0 src2, ALU0 src1}.
-    output wire [27:0] prf_reg_o,
-    input wire [127:0] prf_data_i,
+    // Register file reads {ALU2 src2, src1, ALU1 src2, src1, ALU0 src2, src1}.
+    output wire [47:0] prf_reg_o,
+    input wire [191:0] prf_data_i,
 
     // FTQ read of ALU0 in RR: group address, predicted taken position and target.
     output wire [4:0] ftq_o,
-    input wire [31:3] ftq_pc_i,
+    input wire [31:4] ftq_pc_i,
     input wire ftq_taken_i,
-    input wire [1:0] ftq_pos_i,
+    input wire [2:0] ftq_pos_i,
     input wire [31:1] ftq_target_i,
 
     // Instruction of a recovery, read through the same FTQ port during the walk.
     input wire [4:0] rec_ftq_i,
-    input wire [1:0] rec_pos_i,
+    input wire [2:0] rec_pos_i,
     input wire rec_long_i,
     output wire [31:1] rec_pc_o,
 
@@ -58,8 +62,10 @@ module edrv32_cpu3_exec (
     // queue's WB registers write.
     output wire [31:0] ex0_res_o,
     output wire [31:0] ex1_res_o,
+    output wire [31:0] ex2_res_o,
     output reg [31:0] wb0_data_o,
     output reg [31:0] wb1_data_o,
+    output reg [31:0] wb2_data_o,
 
     // Completions for the ROB.
     output reg done0_valid_o,
@@ -68,6 +74,9 @@ module edrv32_cpu3_exec (
     output reg done1_valid_o,
     output reg [5:0] done1_rob_o,
     output reg done1_exp_o,
+    output reg done2_valid_o,
+    output reg [5:0] done2_rob_o,
+    output reg done2_exp_o,
 
     // Mispredict of a conditional branch or JALR, registered.
     output reg br_valid_o,
@@ -79,7 +88,7 @@ module edrv32_cpu3_exec (
     // instruction of br_valid_o.
     output reg trn_valid_o,
     output reg [4:0] trn_ftq_o,
-    output reg [1:0] trn_pos_o,
+    output reg [2:0] trn_pos_o,
     output reg trn_cond_o,
     output reg trn_jalr_o,
     output reg trn_call_o,
@@ -117,113 +126,66 @@ module edrv32_cpu3_exec (
 
     wire [31:0] ex0_res_w;
     wire [31:0] ex1_res_w;
+    wire [31:0] ex2_res_w;
     assign ex0_res_o = ex0_res_w;
     assign ex1_res_o = ex1_res_w;
+    assign ex2_res_o = ex2_res_w;
     // Outputs of reused modules that v3 does not need.
-    wire [69:0] spare_w;
+    wire [106:0] spare_w;
 
     // ------------------------------------------------------------------
     // Operands. EX and WB results are matched by register; the rest is in the file.
     // ------------------------------------------------------------------
 
+    // Operands {ALU2 b, a, ALU1 b, a, ALU0 b, a}.
+    wire [191:0] opnd_w;
     wire [31:0] rr0_a_w;
     wire [31:0] rr0_b_w;
     wire [31:0] rr1_a_w;
     wire [31:0] rr1_b_w;
-    assign prf_reg_o = {rr1_data_i[45:39], rr1_data_i[38:32], rr0_data_i[45:39],
-        rr0_data_i[38:32]};
-    edrv32_cpu3_bypass u_bypass0 (
-        .ps_i(rr0_data_i[38:32]),
-        .v_i(rr0_data_i[46]),
-        .rf_i(prf_data_i[31:0]),
-        .ex_valid_i(ex_valid_i),
-        .ex_pd_i(ex_pd_i),
-        .wb_valid_i(wb_valid_i),
-        .wb_pd_i(wb_pd_i),
-        .lm2_valid_i(lm2_valid_i),
-        .lm2_tag_i(lm2_tag_i),
-        .lwb_valid_i(lwb_valid_i),
-        .lwb_tag_i(lwb_tag_i),
-        .ex0_i(ex0_res_w),
-        .ex1_i(ex1_res_w),
-        .m2_i(lm2_data_i),
-        .wb0_i(wb0_data_o),
-        .wb1_i(wb1_data_o),
-        .lwb_i(lwb_data_i),
-        .data_o(rr0_a_w)
-    );
-    edrv32_cpu3_bypass u_bypass1 (
-        .ps_i(rr0_data_i[45:39]),
-        .v_i(rr0_data_i[47]),
-        .rf_i(prf_data_i[63:32]),
-        .ex_valid_i(ex_valid_i),
-        .ex_pd_i(ex_pd_i),
-        .wb_valid_i(wb_valid_i),
-        .wb_pd_i(wb_pd_i),
-        .lm2_valid_i(lm2_valid_i),
-        .lm2_tag_i(lm2_tag_i),
-        .lwb_valid_i(lwb_valid_i),
-        .lwb_tag_i(lwb_tag_i),
-        .ex0_i(ex0_res_w),
-        .ex1_i(ex1_res_w),
-        .m2_i(lm2_data_i),
-        .wb0_i(wb0_data_o),
-        .wb1_i(wb1_data_o),
-        .lwb_i(lwb_data_i),
-        .data_o(rr0_b_w)
-    );
-    edrv32_cpu3_bypass u_bypass2 (
-        .ps_i(rr1_data_i[38:32]),
-        .v_i(rr1_data_i[46]),
-        .rf_i(prf_data_i[95:64]),
-        .ex_valid_i(ex_valid_i),
-        .ex_pd_i(ex_pd_i),
-        .wb_valid_i(wb_valid_i),
-        .wb_pd_i(wb_pd_i),
-        .lm2_valid_i(lm2_valid_i),
-        .lm2_tag_i(lm2_tag_i),
-        .lwb_valid_i(lwb_valid_i),
-        .lwb_tag_i(lwb_tag_i),
-        .ex0_i(ex0_res_w),
-        .ex1_i(ex1_res_w),
-        .m2_i(lm2_data_i),
-        .wb0_i(wb0_data_o),
-        .wb1_i(wb1_data_o),
-        .lwb_i(lwb_data_i),
-        .data_o(rr1_a_w)
-    );
-    edrv32_cpu3_bypass u_bypass3 (
-        .ps_i(rr1_data_i[45:39]),
-        .v_i(rr1_data_i[47]),
-        .rf_i(prf_data_i[127:96]),
-        .ex_valid_i(ex_valid_i),
-        .ex_pd_i(ex_pd_i),
-        .wb_valid_i(wb_valid_i),
-        .wb_pd_i(wb_pd_i),
-        .lm2_valid_i(lm2_valid_i),
-        .lm2_tag_i(lm2_tag_i),
-        .lwb_valid_i(lwb_valid_i),
-        .lwb_tag_i(lwb_tag_i),
-        .ex0_i(ex0_res_w),
-        .ex1_i(ex1_res_w),
-        .m2_i(lm2_data_i),
-        .wb0_i(wb0_data_o),
-        .wb1_i(wb1_data_o),
-        .lwb_i(lwb_data_i),
-        .data_o(rr1_b_w)
-    );
+    wire [31:0] rr2_a_w;
+    wire [31:0] rr2_b_w;
+    wire [47:0] src_ps_w;
+    wire [5:0] src_v_w;
+    assign src_ps_w = {rr2_data_i[47:32], rr1_data_i[47:32], rr0_data_i[47:32]};
+    assign src_v_w = {rr2_data_i[49:48], rr1_data_i[49:48], rr0_data_i[49:48]};
+    assign prf_reg_o = src_ps_w;
+    genvar g;
+    generate
+        for (g = 0; g < 6; g = g + 1) begin : g_opnd
+            edrv32_cpu3_bypass u_bypass (
+                .ps_i(src_ps_w[g*8 +: 8]),
+                .v_i(src_v_w[g]),
+                .rf_i(prf_data_i[g*32 +: 32]),
+                .ex_valid_i(ex_valid_i),
+                .ex_pd_i(ex_pd_i),
+                .wb_valid_i(wb_valid_i),
+                .wb_pd_i(wb_pd_i),
+                .lm2_valid_i(lm2_valid_i),
+                .lm2_tag_i(lm2_tag_i),
+                .lwb_valid_i(lwb_valid_i),
+                .lwb_tag_i(lwb_tag_i),
+                .ex_i({ex2_res_w, ex1_res_w, ex0_res_w}),
+                .m2_i(lm2_data_i),
+                .wb_i({wb2_data_o, wb1_data_o, wb0_data_o}),
+                .lwb_i(lwb_data_i),
+                .data_o(opnd_w[g*32 +: 32])
+            );
+        end
+    endgenerate
+    assign {rr2_b_w, rr2_a_w, rr1_b_w, rr1_a_w, rr0_b_w, rr0_a_w} = opnd_w;
 
     // ------------------------------------------------------------------
     // ALU0 RR: the PC from the FTQ. An instruction that ends at halfword 0 and is 32 bits
-    // wide starts in the previous group; one that ends at halfword 3 continues in the
+    // wide starts in the previous group; one that ends at halfword 7 continues in the
     // next. One adder serves both.
     // ------------------------------------------------------------------
     wire [31:0] i0_w;
     wire [3:0] class0_w;
-    wire [1:0] pos_w;
+    wire [2:0] pos_w;
     wire long_w;
     wire back_w;
-    wire [31:3] grp_adj_w;
+    wire [31:4] grp_adj_w;
     wire [31:1] pc_w;
     wire [31:1] next_w;
     wire pred_here_w;
@@ -233,14 +195,14 @@ module edrv32_cpu3_exec (
     wire [31:0] imm0_w;
     wire [31:0] off_w;
     assign i0_w = rr0_data_i[31:0];
-    assign class0_w = rr0_data_i[81:78];
-    assign ftq_o = walk_i ? rec_ftq_i : rr0_data_i[77:73];
-    assign pos_w = walk_i ? rec_pos_i : rr0_data_i[72:71];
+    assign class0_w = rr0_data_i[85:82];
+    assign ftq_o = walk_i ? rec_ftq_i : rr0_data_i[81:77];
+    assign pos_w = walk_i ? rec_pos_i : rr0_data_i[76:74];
     assign long_w = walk_i ? rec_long_i : class0_w[0];
-    assign back_w = long_w && pos_w == 2'd0;
-    assign grp_adj_w = back_w ? ftq_pc_i - 29'd1 : ftq_pc_i + {28'b0, pos_w == 2'd3};
-    assign pc_w = back_w ? {grp_adj_w, 2'd3} : {ftq_pc_i, pos_w - {1'b0, long_w}};
-    assign next_w = pos_w == 2'd3 ? {grp_adj_w, 2'd0} : {ftq_pc_i, pos_w + 2'd1};
+    assign back_w = long_w && pos_w == 3'd0;
+    assign grp_adj_w = back_w ? ftq_pc_i - 28'd1 : ftq_pc_i + {27'b0, pos_w == 3'd7};
+    assign pc_w = back_w ? {grp_adj_w, 3'd7} : {ftq_pc_i, pos_w - {2'b0, long_w}};
+    assign next_w = pos_w == 3'd7 ? {grp_adj_w, 3'd0} : {ftq_pc_i, pos_w + 3'd1};
     assign pred_here_w = ftq_taken_i && ftq_pos_i == pos_w;
     // Target offset: B for a branch, J for JAL, I for JALR (added to rs1).
     assign off_w = class0_w[1] ? {{20{i0_w[31]}}, i0_w[7], i0_w[30:25], i0_w[11:8], 1'b0} :
@@ -279,7 +241,7 @@ module edrv32_cpu3_exec (
     reg ex0_pred_r;
     reg [31:1] ex0_pred_tgt_r;
     reg [4:0] ex0_ftq_r;
-    reg [1:0] ex0_pos_r;
+    reg [2:0] ex0_pos_r;
     wire kill_br_w;
     wire rr0_ok_w;
     wire ex0_ok_w;
@@ -291,7 +253,7 @@ module edrv32_cpu3_exec (
     wire rs1_link_w;
     assign kill_br_w = br_valid_o;
     assign rr0_ok_w = rr0_valid_i && !(fail_i && rr0_mark_i[2]) && !walk_i &&
-        !(kill_br_w && younger(rr0_data_i[62:56], br_rob_o));
+        !(kill_br_w && younger(rr0_data_i[65:59], br_rob_o));
     assign ex0_ok_w = ex0_valid_r && !(fail_i && ex0_mark_r) && !walk_i &&
         !(kill_br_w && younger(ex0_rob_r, br_rob_o));
     edrv32_cpu2_alu u_alu0 (
@@ -334,9 +296,9 @@ module edrv32_cpu3_exec (
     end
     always @(posedge clk_i) begin
         ex0_mark_r <= rr0_mark_i[1];
-        ex0_rob_r <= rr0_data_i[62:56];
-        ex0_exp_r <= rr0_data_i[63];
-        ex0_ck_r <= rr0_data_i[70:66];
+        ex0_rob_r <= rr0_data_i[65:59];
+        ex0_exp_r <= rr0_data_i[66];
+        ex0_ck_r <= rr0_data_i[73:69];
         ex0_class_r <= class0_w[3:1];
         ex0_instr_r <= i0_w;
         ex0_a_r <= i0_w[6:0] == 7'b0010111 ? {pc_w, 1'b0} : rr0_a_w;
@@ -406,7 +368,7 @@ module edrv32_cpu3_exec (
     wire pick_b_w;
     assign i1_w = rr1_data_i[31:0];
     assign rr1_ok_w = rr1_valid_i && !(fail_i && rr1_mark_i[2]) && !walk_i &&
-        !(kill_br_w && younger(rr1_data_i[62:56], br_rob_o));
+        !(kill_br_w && younger(rr1_data_i[65:59], br_rob_o));
     assign ex1_ok_w = ex1_valid_r && !(fail_i && ex1_mark_r) && !walk_i &&
         !(kill_br_w && younger(ex1_rob_r, br_rob_o));
     edrv32_cpu3_alu_dec u_dec1 (
@@ -439,12 +401,12 @@ module edrv32_cpu3_exec (
     end
     always @(posedge clk_i) begin
         ex1_mark_r <= rr1_mark_i[1];
-        ex1_three_r <= rr1_data_i[64];
-        ex1_long_r <= rr1_data_i[65];
+        ex1_three_r <= rr1_data_i[67];
+        ex1_long_r <= rr1_data_i[68];
         ex1_zbb_r <= zbb1_w;
         ex1_zbb_sel_r <= zbb_sel1_w;
-        ex1_rob_r <= rr1_data_i[62:56];
-        ex1_exp_r <= rr1_data_i[63];
+        ex1_rob_r <= rr1_data_i[65:59];
+        ex1_exp_r <= rr1_data_i[66];
         ex1_instr_r <= i1_w;
         ex1_a_r <= rr1_a_w;
         ex1_b_r <= rr1_b_w;
@@ -621,8 +583,83 @@ module edrv32_cpu3_exec (
         done1_exp_o <= w3_valid_r ? w3_exp_r : long_slot_w ? long_exp_r : ex1_exp_r;
     end
 
+    // ------------------------------------------------------------------
+    // ALU2 RR, EX and WB: single-cycle instructions only.
+    // ------------------------------------------------------------------
+    wire [31:0] i2_w;
+    wire [10:0] sel2_w;
+    wire ext2_w;
+    wire use_imm2_w;
+    wire [31:0] imm2_w;
+    reg ex2_valid_r;
+    reg ex2_mark_r;
+    reg [6:0] ex2_rob_r;
+    reg ex2_exp_r;
+    reg [31:0] ex2_instr_r;
+    reg [31:0] ex2_a_r;
+    reg [31:0] ex2_b_r;
+    reg [31:0] ex2_imm_r;
+    reg [10:0] ex2_sel_r;
+    reg ex2_ext_r;
+    reg ex2_use_imm_r;
+    wire rr2_ok_w;
+    wire ex2_ok_w;
+    assign i2_w = rr2_data_i[31:0];
+    assign rr2_ok_w = rr2_valid_i && !(fail_i && rr2_mark_i[2]) && !walk_i &&
+        !(kill_br_w && younger(rr2_data_i[65:59], br_rob_o));
+    assign ex2_ok_w = ex2_valid_r && !(fail_i && ex2_mark_r) && !walk_i &&
+        !(kill_br_w && younger(ex2_rob_r, br_rob_o));
+    edrv32_cpu3_alu_dec u_dec2 (
+        .instr_i(i2_w),
+        .sel_o(sel2_w),
+        .ext_o(ext2_w),
+        .use_imm_o(use_imm2_w),
+        .imm_o(imm2_w),
+        .zbb_o(spare_w[70]),
+        .zbb_sel_o(spare_w[72:71])
+    );
+    edrv32_cpu2_alu u_alu2 (
+        .op1_i(ex2_a_r),
+        .op2_i(ex2_b_r),
+        .b_i(ex2_use_imm_r ? ex2_imm_r : ex2_b_r),
+        .link_i(32'b0),
+        .sel_i(ex2_sel_r),
+        .ext_i(ex2_ext_r),
+        .instr_i(ex2_instr_r),
+        .sum_o(spare_w[104:73]),
+        .result_o(ex2_res_w),
+        .pick_b_o(spare_w[105]),
+        .cond_o(spare_w[106])
+    );
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin
+            ex2_valid_r <= 1'b0;
+            done2_valid_o <= 1'b0;
+        end else begin
+            ex2_valid_r <= rr2_ok_w;
+            done2_valid_o <= ex2_ok_w;
+        end
+    end
+    always @(posedge clk_i) begin
+        ex2_mark_r <= rr2_mark_i[1];
+        ex2_rob_r <= rr2_data_i[65:59];
+        ex2_exp_r <= rr2_data_i[66];
+        ex2_instr_r <= i2_w;
+        ex2_a_r <= rr2_a_w;
+        ex2_b_r <= rr2_b_w;
+        ex2_imm_r <= imm2_w;
+        ex2_sel_r <= sel2_w;
+        ex2_ext_r <= ext2_w;
+        ex2_use_imm_r <= use_imm2_w;
+        wb2_data_o <= ex2_res_w;
+        done2_rob_o <= ex2_rob_r[5:0];
+        done2_exp_o <= ex2_exp_r;
+    end
+
     /* verilator lint_off UNUSEDSIGNAL */
-    wire unused_w = ^{rr0_data_i[83:82], rr0_data_i[65:48], class0_w[0], rr1_data_i[55:48],
-        rr1_data_i[47:46], ex0_rob_r[6], ex1_rob_r[6], ex0_ck_r[4], spare_w, tgt_w[0]};
+    wire unused_w = ^{rr0_data_i[89:86], rr0_data_i[68:67], rr0_data_i[58:50],
+        class0_w[0], rr1_data_i[71:69], rr1_data_i[58:50], rr2_data_i[71:66],
+        rr2_data_i[58:50], ex0_rob_r[6], ex1_rob_r[6], ex2_rob_r[6], ex0_ck_r[4], spare_w,
+        tgt_w[0]};
     /* verilator lint_on UNUSEDSIGNAL */
 endmodule

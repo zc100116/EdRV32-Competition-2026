@@ -1,6 +1,7 @@
 // File: edrv32_cpu3_rob.v
-// Spec: cpu-v3-spec 5.3.6, 5.6.1, 5.6.4; design 2026-12-01-cpu3-microarch section 5.
-// Description: Reorder buffer contents, completion bits, commit of two instructions per
+// Spec: cpu-v3-spec 5.3.6, 5.6.1, 5.6.4; design 2026-12-01-cpu3-microarch section 5 and
+// 2026-12-02-cpu3-3wide section 5.
+// Description: Reorder buffer contents, completion bits, commit of three instructions per
 // cycle, the oldest pending recovery, and the walk that restores the map for it. The
 // ROB numbers come from rename. Clock domain: clk_sys.
 module edrv32_cpu3_rob (
@@ -8,44 +9,28 @@ module edrv32_cpu3_rob (
     input wire clk_i,
     input wire rst_n_i,
 
-    // DP slots, written when dp_fire_i is set. unit: 0 ALU0, 1 ALU1, 2 memory. The
-    // expected completion values go with the instructions to the queues.
+    // DP slots, written when dp_fire_i is set; the valid slots have consecutive ROB
+    // numbers. unit: 0-2 ALU0-ALU2, 3 memory. The expected completion values go with the
+    // instructions to the queues.
     input wire dp_fire_i,
-    input wire dp_a_valid_i,
-    input wire dp_a_wr_i,
-    input wire [4:0] dp_a_rd_i,
-    input wire [6:0] dp_a_old_i,
-    input wire [1:0] dp_a_unit_i,
-    input wire dp_a_store_i,
-    input wire dp_a_long_i,
-    input wire dp_a_illegal_i,
-    input wire [6:0] dp_a_rob_i,
-    input wire [4:0] dp_a_ftq_i,
-    input wire [1:0] dp_a_pos_i,
-    input wire dp_b_valid_i,
-    input wire dp_b_wr_i,
-    input wire [4:0] dp_b_rd_i,
-    input wire [6:0] dp_b_old_i,
-    input wire [1:0] dp_b_unit_i,
-    input wire dp_b_store_i,
-    input wire dp_b_long_i,
-    input wire dp_b_illegal_i,
-    input wire [6:0] dp_b_rob_i,
-    input wire [4:0] dp_b_ftq_i,
-    input wire [1:0] dp_b_pos_i,
-    output wire dp_a_exp_o,
-    output wire dp_b_exp_o,
+    input wire [2:0] dp_valid_i,
+    input wire [2:0] dp_wr_i,
+    input wire [14:0] dp_rd_i,
+    input wire [23:0] dp_old_i,
+    input wire [5:0] dp_unit_i,
+    input wire [2:0] dp_store_i,
+    input wire [2:0] dp_long_i,
+    input wire [2:0] dp_illegal_i,
+    input wire [20:0] dp_rob_i,
+    input wire [14:0] dp_ftq_i,
+    input wire [8:0] dp_pos_i,
+    output wire [2:0] dp_exp_o,
 
-    // Completions: ALU0, ALU1, load and store. Cancelled instructions never complete.
-    input wire [3:0] done_valid_i,
-    input wire [5:0] done0_rob_i,
-    input wire [5:0] done1_rob_i,
-    input wire [5:0] done2_rob_i,
-    input wire [5:0] done3_rob_i,
-    input wire [3:0] done_exp_i,
-    // A load in confirm that completes, from registers only: at the head nothing older
-    // can redirect, so it commits in the same cycle (store: done_valid_i[3]).
-    input wire done2_head_i,
+    // Completions: ALU0, ALU1, ALU2, load and store. Cancelled instructions never
+    // complete.
+    input wire [4:0] done_valid_i,
+    input wire [29:0] done_rob_i,
+    input wire [4:0] done_exp_i,
 
     // Registered mispredict.
     input wire redir_valid_i,
@@ -62,16 +47,17 @@ module edrv32_cpu3_rob (
     input wire [31:0] flt_addr_i,
 
     // Walk for rename, youngest first. All queues and pipelines are cancelled while
-    // walk_o is set, and DP must send its slots to the ROB in the first cycle.
+    // walk_o is set, and DP must send its slots to the ROB in the first cycle. grp: the
+    // register group of the walked instruction.
     output wire walk_o,
     output wire [1:0] walk_cnt_o,
     output wire walk0_wr_o,
     output wire [4:0] walk0_rd_o,
-    output wire [6:0] walk0_old_o,
+    output wire [7:0] walk0_old_o,
     output wire [1:0] walk0_grp_o,
     output wire walk1_wr_o,
     output wire [4:0] walk1_rd_o,
-    output wire [6:0] walk1_old_o,
+    output wire [7:0] walk1_old_o,
     output wire [1:0] walk1_grp_o,
 
     // End of the walk. kind: 0 fault, 1 refetch the illegal instruction alone, 2 go to
@@ -82,17 +68,16 @@ module edrv32_cpu3_rob (
     output wire [3:0] rec_cause_o,
     output wire [31:0] rec_tval_o,
     output reg [4:0] rec_ftq_o,
-    output reg [1:0] rec_pos_o,
+    output reg [2:0] rec_pos_o,
     output reg rec_long_o,
     output reg rec_call_o,
 
-    // Commit. The head moves at once; the rest is registered.
+    // Commit. The head moves at once; the rest is registered. free_valid_o[k] and
+    // free_o[k*8 +: 8]: the old register of the k-th committed instruction.
     output wire [6:0] rob_head_o,
     output reg [1:0] cm_cnt_o,
-    output reg free0_valid_o,
-    output reg [6:0] free0_o,
-    output reg free1_valid_o,
-    output reg [6:0] free1_o,
+    output reg [2:0] free_valid_o,
+    output reg [23:0] free_o,
     output reg [4:0] head_ftq_o,
     output reg [4:0] sq_commit_o,
 
@@ -102,107 +87,130 @@ module edrv32_cpu3_rob (
     localparam K_FAULT = 2'd0;
     localparam K_ALONE = 2'd1;
     localparam K_JAL = 2'd2;
-    // Entry: {unit code, expected, wr, rd, old, ftq, pos, long}. The unit code is 3 for a
-    // store; otherwise it is also the register group.
-    localparam EW = 24;
+    // Entry: {code[2:0], expected, wr, rd[4:0], old[7:0], ftq[4:0], pos[2:0], long, 3'b0}.
+    // The code is the completing unit: 0-2 ALU, 3 load, 4 store; for 0-3 it is also the
+    // register group.
+    localparam EW = 30;
+    localparam C_STORE = 3'd4;
 
     reg [6:0] head_r;
     reg [6:0] tail_r;
     reg [5:0] last0_r;
-    reg [5:1] last1_r;
+    reg [5:0] last1_r;
     wire [6:0] tail_next_w;
     reg walk_r;
     reg first_r;
 
     // ------------------------------------------------------------------
-    // Entries and completion bits. Even and odd ROB numbers are in separate banks. Every
-    // unit has one bit per entry that it flips to the expected value on completion, so
-    // no entry needs to be cleared.
+    // Entries and completion bits. ROB number bits [1:0] pick one of four banks of 16
+    // entries, so the three DP slots, the three head entries and the two walk entries
+    // are each in different banks. Every unit has one bit per entry that it flips to the
+    // expected value on completion, so no entry needs to be cleared.
     // ------------------------------------------------------------------
-    wire [1:0] a_code_w;
-    wire [1:0] b_code_w;
-    wire [1:0] bank_a_w;
-    wire [1:0] bank_we_w;
-    wire [1:0] bank_exp_w;
+    wire [8:0] code_w;
     wire [6:0] head1_w;
-    wire [5:0] last0_w;
-    wire [5:1] last1_w;
-    wire [2*EW-1:0] entry_w;
-    wire [1:0] done_w;
+    wire [6:0] head2_w;
+    wire [4*EW-1:0] bank_w;
+    wire [3:0] bank_exp_w;
+    wire [3:0] done_w;
     genvar g;
     genvar u;
-    assign a_code_w = dp_a_store_i ? 2'd3 : dp_a_unit_i;
-    assign b_code_w = dp_b_store_i ? 2'd3 : dp_b_unit_i;
     assign head1_w = head_r + 7'd1;
-    // Walk read addresses, kept as registers: tail - 1, and the bank address of tail - 2.
-    assign last0_w = last0_r;
-    assign last1_w = last1_r;
-    assign dp_a_exp_o = bank_exp_w[dp_a_rob_i[0]];
-    assign dp_b_exp_o = bank_exp_w[dp_b_rob_i[0]];
+    assign head2_w = head_r + 7'd2;
     generate
-        for (g = 0; g < 2; g = g + 1) begin : g_bank
-            wire [4:0] wr_addr_w;
-            wire [4:0] rd_addr_w;
-            wire [1:0] wr_code_w;
-            wire [3:0] dp_bits_w;
-            wire [3:0] cm_bits_w;
+        for (g = 0; g < 3; g = g + 1) begin : g_code
+            assign code_w[g*3 +: 3] = dp_store_i[g] ? C_STORE : {1'b0, dp_unit_i[g*2 +: 2]};
+            assign dp_exp_o[g] = bank_exp_w[dp_rob_i[g*7 +: 2]];
+        end
+        for (g = 0; g < 4; g = g + 1) begin : g_bank
+            wire [2:0] hit_w;
+            wire we_w;
+            wire [3:0] wr_addr_w;
+            wire [3:0] rd_addr_w;
+            wire [2:0] wr_code_w;
+            wire [4:0] dp_bits_w;
+            wire [4:0] cm_bits_w;
             wire [EW-1:0] wr_w;
-            assign bank_a_w[g] = dp_a_valid_i && dp_a_rob_i[0] == g;
-            assign bank_we_w[g] = dp_fire_i &&
-                (bank_a_w[g] || (dp_b_valid_i && dp_b_rob_i[0] == g));
-            assign wr_addr_w = bank_a_w[g] ? dp_a_rob_i[5:1] : dp_b_rob_i[5:1];
-            assign wr_code_w = bank_a_w[g] ? a_code_w : b_code_w;
+            wire [1:0] sel_w;
+            assign hit_w[0] = dp_valid_i[0] && dp_rob_i[1:0] == g;
+            assign hit_w[1] = dp_valid_i[1] && dp_rob_i[8:7] == g;
+            assign hit_w[2] = dp_valid_i[2] && dp_rob_i[15:14] == g;
+            assign we_w = dp_fire_i && |hit_w;
+            // Slot 0 or 1; slot 2 when neither.
+            assign sel_w = {!hit_w[0] && hit_w[1], hit_w[0]};
+            assign wr_addr_w = sel_w[0] ? dp_rob_i[5:2] : sel_w[1] ? dp_rob_i[12:9] :
+                dp_rob_i[19:16];
+            assign wr_code_w = sel_w[0] ? code_w[2:0] : sel_w[1] ? code_w[5:3] :
+                code_w[8:6];
             assign bank_exp_w[g] = !dp_bits_w[wr_code_w];
-            assign wr_w = {wr_code_w, bank_exp_w[g], bank_a_w[g] ?
-                {dp_a_wr_i, dp_a_rd_i, dp_a_old_i, dp_a_ftq_i, dp_a_pos_i, dp_a_long_i} :
-                {dp_b_wr_i, dp_b_rd_i, dp_b_old_i, dp_b_ftq_i, dp_b_pos_i, dp_b_long_i}};
-            // The bank holds one of the two head entries, or of the two last ones.
-            assign rd_addr_w = walk_r ? (last0_w[0] == g ? last0_w[5:1] : last1_w) :
-                head_r[0] == g ? head_r[5:1] : head1_w[5:1];
-            for (u = 0; u < 4; u = u + 1) begin : g_ram
+            assign wr_w = sel_w[0] ?
+                {code_w[2:0], bank_exp_w[g], dp_wr_i[0], dp_rd_i[4:0], dp_old_i[7:0],
+                dp_ftq_i[4:0], dp_pos_i[2:0], dp_long_i[0], 3'b0} : sel_w[1] ?
+                {code_w[5:3], bank_exp_w[g], dp_wr_i[1], dp_rd_i[9:5], dp_old_i[15:8],
+                dp_ftq_i[9:5], dp_pos_i[5:3], dp_long_i[1], 3'b0} :
+                {code_w[8:6], bank_exp_w[g], dp_wr_i[2], dp_rd_i[14:10], dp_old_i[23:16],
+                dp_ftq_i[14:10], dp_pos_i[8:6], dp_long_i[2], 3'b0};
+            // The bank holds one of the three head entries, or of the two last ones.
+            assign rd_addr_w = walk_r ? (last0_r[1:0] == g ? last0_r[5:2] : last1_r[5:2]) :
+                head_r[1:0] == g ? head_r[5:2] : head1_w[1:0] == g ? head1_w[5:2] :
+                head2_w[5:2];
+            for (u = 0; u < 5; u = u + 1) begin : g_ram
                 edrv32_ram_cpu3_word6 u_entry (
                     .clk_i(clk_i),
-                    .wr_en_i(bank_we_w[g]),
-                    .wr_addr_i(wr_addr_w),
+                    .wr_en_i(we_w),
+                    .wr_addr_i({1'b0, wr_addr_w}),
                     .wr_data_i(wr_w[u*6 +: 6]),
-                    .rd_addr_i(rd_addr_w),
-                    .rd_data_o(entry_w[g*EW+u*6 +: 6])
+                    .rd_addr_i({1'b0, rd_addr_w}),
+                    .rd_data_o(bank_w[g*EW+u*6 +: 6])
                 );
             end
-            for (u = 0; u < 4; u = u + 1) begin : g_done
+            for (u = 0; u < 5; u = u + 1) begin : g_done
                 wire [5:0] rob_w;
-                wire we_w;
-                assign rob_w = u == 0 ? done0_rob_i : u == 1 ? done1_rob_i :
-                    u == 2 ? done2_rob_i : done3_rob_i;
-                assign we_w = done_valid_i[u] && rob_w[0] == g;
+                wire done_we_w;
+                assign rob_w = done_rob_i[u*6 +: 6];
+                assign done_we_w = done_valid_i[u] && rob_w[1:0] == g;
                 edrv32_ram_cpu3_flag u_dp (
                     .clk_i(clk_i),
-                    .wr_en_i(we_w),
-                    .wr_addr_i(rob_w[5:1]),
+                    .wr_en_i(done_we_w),
+                    .wr_addr_i({1'b0, rob_w[5:2]}),
                     .wr_data_i(done_exp_i[u]),
-                    .rd_addr_i(wr_addr_w),
+                    .rd_addr_i({1'b0, wr_addr_w}),
                     .rd_data_o(dp_bits_w[u])
                 );
                 edrv32_ram_cpu3_flag u_cm (
                     .clk_i(clk_i),
-                    .wr_en_i(we_w),
-                    .wr_addr_i(rob_w[5:1]),
+                    .wr_en_i(done_we_w),
+                    .wr_addr_i({1'b0, rob_w[5:2]}),
                     .wr_data_i(done_exp_i[u]),
-                    .rd_addr_i(rd_addr_w),
+                    .rd_addr_i({1'b0, rd_addr_w}),
                     .rd_data_o(cm_bits_w[u])
                 );
             end
-            assign done_w[g] = cm_bits_w[entry_w[g*EW+EW-2 +: 2]] == entry_w[g*EW+EW-3];
+            assign done_w[g] = cm_bits_w[bank_w[g*EW+27 +: 3]] == bank_w[g*EW+26];
         end
     endgenerate
 
-    // The first entry is the head, or the last instruction during a walk.
-    wire swap_w;
+    // Entries in age order: the head (or the last instruction during a walk) first.
+    function [EW-1:0] entry;
+        input [1:0] bank_i;
+        input [4*EW-1:0] banks_i;
+        case (bank_i)
+            2'd0: entry = banks_i[0 +: EW];
+            2'd1: entry = banks_i[EW +: EW];
+            2'd2: entry = banks_i[2*EW +: EW];
+            default: entry = banks_i[3*EW +: EW];
+        endcase
+    endfunction
+    wire [1:0] e0_bank_w;
+    wire [1:0] e1_bank_w;
     wire [EW-1:0] e0_w;
     wire [EW-1:0] e1_w;
-    assign swap_w = walk_r ? last0_w[0] : head_r[0];
-    assign e0_w = swap_w ? entry_w[EW +: EW] : entry_w[0 +: EW];
-    assign e1_w = swap_w ? entry_w[0 +: EW] : entry_w[EW +: EW];
+    wire [EW-1:0] e2_w;
+    assign e0_bank_w = walk_r ? last0_r[1:0] : head_r[1:0];
+    assign e1_bank_w = walk_r ? last1_r[1:0] : head1_w[1:0];
+    assign e0_w = entry(e0_bank_w, bank_w);
+    assign e1_w = entry(e1_bank_w, bank_w);
+    assign e2_w = entry(head2_w[1:0], bank_w);
 
     // ------------------------------------------------------------------
     // Oldest pending recovery. An instruction in DP is younger than everything that can
@@ -218,6 +226,8 @@ module edrv32_cpu3_rob (
     wire [6:0] jal_rec_w;
     wire [6:0] flt_rec_w;
     wire [6:0] flt_jal_w;
+    wire [2:0] dp_bad_w;
+    wire [6:0] dp_bad_rob_w;
     wire rec_live_w;
     wire flt_live_w;
     wire jal_win_w;
@@ -236,14 +246,16 @@ module edrv32_cpu3_rob (
         !(flt_live_w && flt_jal_w[6]);
     assign flt_win_w = flt_live_w && !(rec_live_w && !flt_rec_w[6]) &&
         !(jal_valid_i && !flt_jal_w[6]);
+    assign dp_bad_w = dp_valid_i & dp_illegal_i;
+    assign dp_bad_rob_w = dp_bad_w[0] ? dp_rob_i[6:0] : dp_bad_w[1] ? dp_rob_i[13:7] :
+        dp_rob_i[20:14];
     assign dp_win_w = dp_fire_i && !redir_valid_i && !rec_live_w && !jal_valid_i &&
-        !flt_live_w && ((dp_a_valid_i && dp_a_illegal_i) || (dp_b_valid_i && dp_b_illegal_i));
+        !flt_live_w && |dp_bad_w;
 
     always @(posedge clk_i) begin
         if (!walk_r) begin
             if (jal_win_w || flt_win_w || dp_win_w)
-                rec_rob_r <= flt_win_w ? flt_rob_i : jal_win_w ? jal_rob_i :
-                    dp_a_valid_i && dp_a_illegal_i ? dp_a_rob_i : dp_b_rob_i;
+                rec_rob_r <= flt_win_w ? flt_rob_i : jal_win_w ? jal_rob_i : dp_bad_rob_w;
             if (jal_win_w || flt_win_w || dp_win_w)
                 rec_kind_r <= flt_win_w ? K_FAULT : jal_win_w ? K_JAL : K_ALONE;
             if (jal_win_w || flt_win_w)
@@ -261,27 +273,29 @@ module edrv32_cpu3_rob (
     // ------------------------------------------------------------------
     wire hit0_w;
     wire hit1_w;
+    wire hit2_w;
     wire some_w;
     wire done0_w;
     wire done1_w;
+    wire done2_w;
     wire cm0_w;
     wire cm1_w;
+    wire cm2_w;
     wire start_w;
     wire end_w;
     assign hit0_w = rec_r && rec_rob_r == head_r;
     assign hit1_w = rec_r && rec_rob_r == head1_w;
+    assign hit2_w = rec_r && rec_rob_r == head2_w;
     assign some_w = head_r != tail_r && !walk_r;
-    // A load or store completing in this cycle commits without waiting for its bit.
-    wire byp0_w;
-    wire byp1_w;
-    assign byp0_w = (done2_head_i && done2_rob_i == head_r[5:0]) ||
-        (done_valid_i[3] && done3_rob_i == head_r[5:0]);
-    assign byp1_w = (done2_head_i && done2_rob_i == head1_w[5:0]) ||
-        (done_valid_i[3] && done3_rob_i == head1_w[5:0]);
-    assign done0_w = (head_r[0] ? done_w[1] : done_w[0]) || byp0_w;
-    assign done1_w = (head_r[0] ? done_w[0] : done_w[1]) || byp1_w;
+    assign done0_w = done_w[head_r[1:0]];
+    assign done1_w = done_w[head1_w[1:0]];
+    assign done2_w = done_w[head2_w[1:0]];
     assign cm0_w = some_w && done0_w && (!hit0_w || rec_kind_r == K_JAL);
     assign cm1_w = cm0_w && head1_w != tail_r && done1_w && !hit0_w && !hit1_w;
+    assign cm2_w = cm1_w && head2_w != tail_r && done2_w && !hit2_w;
+    // Number of instructions committed in this cycle.
+    wire [1:0] cm_n_w;
+    assign cm_n_w = {cm1_w, (cm0_w && !cm1_w) || cm2_w};
     assign start_w = some_w && hit0_w && (rec_kind_r != K_JAL || done0_w);
     assign rob_head_o = head_r;
     assign rob_cnt_o = tail_r - head_r;
@@ -289,34 +303,33 @@ module edrv32_cpu3_rob (
         if (!rst_n_i) begin
             head_r <= 7'd0;
             cm_cnt_o <= 2'd0;
-            free0_valid_o <= 1'b0;
-            free1_valid_o <= 1'b0;
+            free_valid_o <= 3'b000;
             head_ftq_o <= 5'd0;
             sq_commit_o <= 5'd0;
         end else begin
-            head_r <= cm1_w ? head_r + 7'd2 : cm0_w ? head1_w : head_r;
-            cm_cnt_o <= {cm1_w, cm0_w && !cm1_w};
-            free0_valid_o <= cm0_w && e0_w[20];
-            free1_valid_o <= cm1_w && e1_w[20];
+            head_r <= head_r + {5'b0, cm_n_w};
+            cm_cnt_o <= cm_n_w;
+            free_valid_o <= {cm2_w && e2_w[25], cm1_w && e1_w[25], cm0_w && e0_w[25]};
             if (cm0_w)
-                head_ftq_o <= cm1_w ? e1_w[7:3] : e0_w[7:3];
-            sq_commit_o <= sq_commit_o + {4'b0, cm0_w && e0_w[23:22] == 2'd3} +
-                {4'b0, cm1_w && e1_w[23:22] == 2'd3};
+                head_ftq_o <= cm2_w ? e2_w[11:7] : cm1_w ? e1_w[11:7] : e0_w[11:7];
+            sq_commit_o <= sq_commit_o + {4'b0, cm0_w && e0_w[29:27] == C_STORE} +
+                {4'b0, cm1_w && e1_w[29:27] == C_STORE} +
+                {4'b0, cm2_w && e2_w[29:27] == C_STORE};
         end
     end
     always @(posedge clk_i) begin
-        free0_o <= e0_w[14:8];
-        free1_o <= e1_w[14:8];
+        free_o <= {e2_w[19:12], e1_w[19:12], e0_w[19:12]};
         if (!walk_r) begin
-            rec_ftq_o <= e0_w[7:3];
-            rec_pos_o <= e0_w[2:1];
-            rec_long_o <= e0_w[0];
-            rec_call_o <= e0_w[20] && (e0_w[19:15] == 5'd1 || e0_w[19:15] == 5'd5);
+            rec_ftq_o <= e0_w[11:7];
+            rec_pos_o <= e0_w[6:4];
+            rec_long_o <= e0_w[3];
+            rec_call_o <= e0_w[25] && (e0_w[24:20] == 5'd1 || e0_w[24:20] == 5'd5);
         end
     end
 
     // ------------------------------------------------------------------
-    // Recovery walk. The first cycle only lets DP write its instructions.
+    // Recovery walk, two entries per cycle. The first cycle only lets DP write its
+    // instructions.
     // ------------------------------------------------------------------
     wire walk_some_w;
     assign walk_some_w = walk_r && !first_r && head_r != tail_r;
@@ -324,14 +337,14 @@ module edrv32_cpu3_rob (
     assign walk_o = walk_r;
     assign walk_cnt_o = {walk_some_w && head1_w != tail_r,
         walk_some_w && head1_w == tail_r};
-    assign walk0_wr_o = walk_some_w && e0_w[20];
-    assign walk0_rd_o = e0_w[19:15];
-    assign walk0_old_o = e0_w[14:8];
-    assign walk0_grp_o = e0_w[23:22];
-    assign walk1_wr_o = walk_cnt_o[1] && e1_w[20];
-    assign walk1_rd_o = e1_w[19:15];
-    assign walk1_old_o = e1_w[14:8];
-    assign walk1_grp_o = e1_w[23:22];
+    assign walk0_wr_o = walk_some_w && e0_w[25];
+    assign walk0_rd_o = e0_w[24:20];
+    assign walk0_old_o = e0_w[19:12];
+    assign walk0_grp_o = e0_w[28:27];
+    assign walk1_wr_o = walk_cnt_o[1] && e1_w[25];
+    assign walk1_rd_o = e1_w[24:20];
+    assign walk1_old_o = e1_w[19:12];
+    assign walk1_grp_o = e1_w[28:27];
     assign rec_valid_o = end_w;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
@@ -347,18 +360,19 @@ module edrv32_cpu3_rob (
             tail_r <= tail_next_w;
         end
     end
-    assign tail_next_w = dp_fire_i && (dp_a_valid_i || dp_b_valid_i) && !redir_valid_i ?
-        (dp_b_valid_i ? dp_b_rob_i : dp_a_rob_i) + 7'd1 :
+    // The youngest valid DP slot ends the group: slots are filled in order.
+    assign tail_next_w = dp_fire_i && |dp_valid_i && !redir_valid_i ?
+        (dp_valid_i[2] ? dp_rob_i[20:14] : dp_valid_i[1] ? dp_rob_i[13:7] :
+        dp_rob_i[6:0]) + 7'd1 :
         redir_valid_i ? redir_rob_i + 7'd1 : tail_r - {5'b0, walk_cnt_o};
-    wire [5:0] last1_next_w;
-    assign last1_next_w = tail_next_w[5:0] - 6'd2;
     always @(posedge clk_i) begin
         last0_r <= tail_next_w[5:0] - 6'd1;
-        last1_r <= last1_next_w[5:1];
+        last1_r <= tail_next_w[5:0] - 6'd2;
     end
 
     /* verilator lint_off UNUSEDSIGNAL */
-    wire unused_w = ^{last1_next_w[0], e0_w[21], e1_w[21], e1_w[2:0], rec_redir_w[5:0],
-        flt_redir_w[5:0], jal_rec_w[5:0], flt_rec_w[5:0], flt_jal_w[5:0]};
+    wire unused_w = ^{e0_w[29], e0_w[2:0], e1_w[29], e1_w[26], e1_w[6:0], e2_w[29:26],
+        e2_w[24:20], e2_w[6:0], e0_w[26], rec_redir_w[5:0], flt_redir_w[5:0],
+        jal_rec_w[5:0], flt_rec_w[5:0], flt_jal_w[5:0]};
     /* verilator lint_on UNUSEDSIGNAL */
 endmodule

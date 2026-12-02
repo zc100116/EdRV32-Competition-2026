@@ -193,62 +193,60 @@ module tb;
     bit [31:0] r_instr [64];
     bit r_wr [64];
     bit [4:0] r_rd [64];
-    bit [6:0] r_pd [64];
+    bit [7:0] r_pd [64];
     bit r_mem [64];
     bit r_store [64];
     bit [31:0] r_addr [64];
     bit [31:0] r_data [64];
-    bit [31:0] prf [128];
+    bit [31:0] prf [256];
     bit [5:0] sq_rob [16];
     bit [5:0] cptr;
     // Rename: PC and raw encoding of the accepted instructions.
-    wire [31:0] rn_a_instr = dut.u_rename.a_instr_i;
-    wire rn_a_long = dut.u_rename.a_class_i[0];
+    wire [31:0] rn_a_instr = dut.u_rename.s_instr_i[31:0];
+    wire rn_a_long = dut.u_rename.s_class_i[0];
     wire [31:0] rn_a_pc = {dut.u_rename.a_pc_i, 1'b0};
-    // Slot B may be the target of a taken slot A, so its PC comes from the FTQ group of its
+    // Slots B and C may follow a taken branch, so their PC comes from the FTQ group of their
     // last halfword, like the core's own PC (edrv32_cpu3_exec).
-    bit [31:3] ftq_pc [32];
+    bit [31:4] ftq_pc [32];
     always @(posedge clk) begin
         if (dut.u_fetch.f2_push_w)
-            ftq_pc[dut.u_fetch.tail_r] <= dut.u_fetch.f2_pc_r[31:3];
+            ftq_pc[dut.u_fetch.tail_r] <= dut.u_fetch.f2_pc_r[31:4];
     end
-    wire [31:0] rn_b_pc = {ftq_pc[dut.u_rename.b_ftq_i], dut.u_rename.b_pos_i, 1'b0} -
-        (dut.u_rename.b_class_i[0] ? 32'd2 : 32'd0);
+    function automatic bit [31:0] rn_pc(int j);
+        bit [4:0] f = dut.u_rename.s_ftq_i[j*5 +: 5];
+        return {ftq_pc[f], dut.u_rename.s_pos_i[j*3 +: 3], 1'b0} -
+            (dut.u_rename.s_class_i[j*4] ? 32'd2 : 32'd0);
+    endfunction
+    function automatic bit [31:0] rn_instr(int j);
+        bit [31:0] w = dut.u_rename.s_instr_i[j*32 +: 32];
+        return dut.u_rename.s_class_i[j*4] ? w : {16'b0, w[15:0]};
+    endfunction
     always @(posedge clk) begin
-        if (dut.u_rename.a_go_w) begin
-            r_pc[dut.u_rename.rob_tail_r[5:0]] <= rn_a_pc;
-            r_instr[dut.u_rename.rob_tail_r[5:0]] <= rn_a_long ? rn_a_instr :
-                {16'b0, rn_a_instr[15:0]};
-        end
-        if (dut.u_rename.b_go_w) begin
-            r_pc[dut.u_rename.b_rob_w[5:0]] <= rn_b_pc;
-            r_instr[dut.u_rename.b_rob_w[5:0]] <= dut.u_rename.b_class_i[0] ?
-                dut.u_rename.b_instr_i : {16'b0, dut.u_rename.b_instr_i[15:0]};
-        end
+        for (int j = 0; j < 3; j++)
+            if (dut.u_rename.go_w[j]) begin
+                r_pc[dut.u_rename.rob_w[j*7 +: 6]] <= j == 0 ? rn_a_pc : rn_pc(j);
+                r_instr[dut.u_rename.rob_w[j*7 +: 6]] <= rn_instr(j);
+            end
     end
     // DP: destination and store queue entry.
     wire dp_put = dut.iq_dp_fire_w && !dut.ex_redir_w && !dut.rob_walk_w;
     always @(posedge clk) begin
-        if (dp_put && dut.dp_a_valid_w) begin
-            r_wr[dut.dp_a_rob_w[5:0]] <= dut.dp_a_wr_w;
-            r_rd[dut.dp_a_rob_w[5:0]] <= dut.dp_a_rd_w;
-            r_pd[dut.dp_a_rob_w[5:0]] <= dut.dp_a_pd_w;
-            r_mem[dut.dp_a_rob_w[5:0]] <= 0;
-            r_store[dut.dp_a_rob_w[5:0]] <= dut.dp_a_store_w;
-            if (dut.dp_a_store_w) sq_rob[dut.dp_a_sq_w[3:0]] <= dut.dp_a_rob_w[5:0];
-        end
-        if (dp_put && dut.dp_b_valid_w) begin
-            r_wr[dut.dp_b_rob_w[5:0]] <= dut.dp_b_wr_w;
-            r_rd[dut.dp_b_rob_w[5:0]] <= dut.dp_b_rd_w;
-            r_pd[dut.dp_b_rob_w[5:0]] <= dut.dp_b_pd_w;
-            r_mem[dut.dp_b_rob_w[5:0]] <= 0;
-            r_store[dut.dp_b_rob_w[5:0]] <= dut.dp_b_store_w;
-            if (dut.dp_b_store_w) sq_rob[dut.dp_b_sq_w[3:0]] <= dut.dp_b_rob_w[5:0];
-        end
-        // Results: a copy of every register file write.
-        if (dut.u_prf.wr0_en_i) prf[{2'b00, dut.u_prf.wr0_reg_i}] <= dut.u_prf.wr0_data_i;
-        if (dut.u_prf.wr1_en_i) prf[{2'b01, dut.u_prf.wr1_reg_i}] <= dut.u_prf.wr1_data_i;
-        if (dut.u_prf.wrl_en_i) prf[{1'b1, dut.u_prf.wrl_reg_i}] <= dut.u_prf.wrl_data_i;
+        for (int j = 0; j < 3; j++)
+            if (dp_put && dut.dp_valid_w[j]) begin
+                r_wr[dut.dp_rob_w[j*7 +: 6]] <= dut.dp_wr_w[j];
+                r_rd[dut.dp_rob_w[j*7 +: 6]] <= dut.dp_rd_w[j*5 +: 5];
+                r_pd[dut.dp_rob_w[j*7 +: 6]] <= dut.dp_pd_w[j*8 +: 8];
+                r_mem[dut.dp_rob_w[j*7 +: 6]] <= 0;
+                r_store[dut.dp_rob_w[j*7 +: 6]] <= dut.dp_store_w[j];
+                if (dut.dp_store_w[j])
+                    sq_rob[dut.dp_sq_w[j*5 +: 4]] <= dut.dp_rob_w[j*7 +: 6];
+            end
+        // Results: a copy of every register file write. ALU group k writes {k, 0, idx}.
+        for (int j = 0; j < 3; j++)
+            if (dut.u_prf.wr_en_i[j])
+                prf[{2'(j), 1'b0, dut.u_prf.wr_reg_i[j*5 +: 5]}] <=
+                    dut.u_prf.wr_data_i[j*32 +: 32];
+        if (dut.u_prf.wrl_en_i) prf[{2'b11, dut.u_prf.wrl_reg_i}] <= dut.u_prf.wrl_data_i;
         // Memory: load address in confirm, store address in AG and data from the queue.
         if (dut.u_lsu.cf_ok_w) begin
             r_mem[dut.u_lsu.cf_rob_r[5:0]] <= 1;
@@ -299,8 +297,8 @@ module tb;
         $display("DUMP rob head=%0d tail=%0d walk=%0d rec=%0d rec_rob=%0d kind=%0d head_pc=%08x",
             dut.u_rob.head_r, dut.u_rob.tail_r, dut.u_rob.walk_r, dut.u_rob.rec_r,
             dut.u_rob.rec_rob_r, dut.u_rob.rec_kind_r, r_pc[dut.u_rob.head_r[5:0]]);
-        $display("DUMP rename a_valid=%0d space=%0d a_go=%0d ser_valid=%0d csr_state=%0d",
-            dut.u_rename.a_valid_i, dut.u_rename.space_w, dut.u_rename.a_go_w,
+        $display("DUMP rename s_valid=%0d space=%0d go=%0d ser_valid=%0d csr_state=%0d",
+            dut.u_rename.s_valid_i, dut.u_rename.space_w, dut.u_rename.go_w,
             dut.u_rename.ser_valid_o, dut.u_csr.state_r);
         $display("DUMP lsu lt_valid=%04x lt_ready=%04x sq_alloc=%04x addr_ok=%04x data_ok=%04x",
             dut.u_lsu.lt_valid_w, dut.u_lsu.lt_ready_w, dut.u_lsu.sq_alloc_w,
@@ -330,7 +328,7 @@ module tb;
             dut.u_lsu.g_lt[5].reason_r, dut.u_lsu.g_lt[4].reason_r,
             dut.u_lsu.g_lt[3].reason_r, dut.u_lsu.g_lt[2].reason_r,
             dut.u_lsu.g_lt[1].reason_r, dut.u_lsu.g_lt[0].reason_r);
-        for (int q = 0; q < 10; q++)
+        for (int q = 0; q < 8; q++)
             if (mq_valid[q])
                 $display("DUMP mq %0d rob=%0d store=%0d issued=%0d req=%0d block=%0d %s", q,
                     mq_rob[q], mq_store[q], mq_issued[q], mq_req[q], mq_block[q],
@@ -393,7 +391,7 @@ module tb;
             if (dut.u_csr.ser_drop_o)
                 emit(rn_a_pc, rn_a_long ? rn_a_instr : {16'b0, rn_a_instr[15:0]}, 0, 0, 0, 0,
                     0, 0);
-            for (int j = 0; j < 2; j++)
+            for (int j = 0; j < 3; j++)
                 if (dut.rob_cm_cnt_w > 2'(j)) begin
                     k = cptr + 6'(j);
                     emit(r_pc[k], r_instr[k], r_wr[k] ? r_rd[k] : 5'd0,
@@ -406,8 +404,8 @@ module tb;
 
     // Cycle accounting inside the PERF window: one class per cycle from the commit slot,
     // and rename stall reasons counted separately (several can hold at once).
-    longint unsigned a_cyc, a_c2, a_c1, a_walk, a_rec, a_fe_redir, a_fe_icm, a_fe_other;
-    longint unsigned a_rn_empty, a_alu0, a_alu1, a_ldm, a_ld, a_st;
+    longint unsigned a_cyc, a_c3, a_c2, a_c1, a_walk, a_rec, a_fe_redir, a_fe_icm, a_fe_other;
+    longint unsigned a_rn_empty, a_alu0, a_alu1, a_alu2, a_ldm, a_ld, a_st;
     longint unsigned r_room, r_free, r_iq, r_ck, r_ser, r_fix, r_fe;
     longint unsigned q_int, q_int_room, q_mem, ld_alias, ld_part, ld_sdata, st_noaddr, st_nodata;
     bit redir_wait;
@@ -415,13 +413,13 @@ module tb;
     // ready but not granted), RR, AG, M1, M2, CF, load table (picked, or by reason), none.
     longint unsigned hl_loc[16], hs_loc[16], port_new, port_rp;
     wire [6:0] hd_rob = dut.u_rob.head_r;
-    wire [9:0] hq_req;
-    wire [9:0] hq_noreq;
+    wire [7:0] hq_req;
+    wire [7:0] hq_noreq;
     wire [15:0] hl_fly;
     wire [15:0] hl_wait;
     wire [16*3-1:0] hl_reason;
     genvar gq;
-    for (gq = 0; gq < 10; gq++) begin : g_hq
+    for (gq = 0; gq < 8; gq++) begin : g_hq
         wire here = dut.u_iq.g_mem[gq].valid_r && !dut.u_iq.g_mem[gq].issued_r &&
             dut.u_iq.g_mem[gq].rob_r == hd_rob;
         assign hq_req[gq] = here && dut.u_iq.g_mem[gq].req_r;
@@ -430,8 +428,8 @@ module tb;
     // Last memory-path events, printed with the hang dump: queue grant and free, each
     // pipeline stage (live or cancelled), confirm kind, confirm failure, redirect.
     string ev_ring[$];
-    bit [9:0] mq_free;
-    for (gq = 0; gq < 10; gq++) begin : g_mqf
+    bit [7:0] mq_free;
+    for (gq = 0; gq < 8; gq++) begin : g_mqf
         assign mq_free[gq] = dut.u_iq.g_mem[gq].valid_r && dut.u_iq.g_mem[gq].free_w;
     end
     task automatic ev(string text);
@@ -440,10 +438,10 @@ module tb;
     endtask
     always @(posedge clk) begin
         if (rst_n) begin
-            for (int q = 0; q < 10; q++)
+            for (int q = 0; q < 8; q++)
                 if (mq_free[q]) ev($sformatf("free q%0d rob=%0d mark=%0d", q, mq_rob[q], mq_mark[q]));
             if (dut.iq_rrm_valid_w)
-                ev($sformatf("rr rob=%0d mark=%0d", dut.iq_rrm_data_w[37:31], dut.u_iq.rrm_mark_o));
+                ev($sformatf("rr rob=%0d mark=%0d", dut.iq_rrm_data_w[39:33], dut.u_iq.rrm_mark_o));
             if (dut.u_lsu.ag_valid_r)
                 ev($sformatf("ag rob=%0d rp=%0d store=%0d live=%0d mark=%0d",
                     dut.u_lsu.ag_rob_r, dut.u_lsu.ag_rp_r, dut.u_lsu.ag_store_r,
@@ -464,11 +462,11 @@ module tb;
     end
 
     // Memory queue entries for the hang dump.
-    bit [9:0] mq_valid, mq_issued, mq_req, mq_block, mq_store, mq_wait;
-    bit [6:0] mq_rob[10];
-    bit [6:0] mq_ps[10];
-    bit [2:0] mq_mark[10];
-    for (gq = 0; gq < 10; gq++) begin : g_mq
+    bit [7:0] mq_valid, mq_issued, mq_req, mq_block, mq_store, mq_wait;
+    bit [6:0] mq_rob[8];
+    bit [7:0] mq_ps[8];
+    bit [2:0] mq_mark[8];
+    for (gq = 0; gq < 8; gq++) begin : g_mq
         assign mq_valid[gq] = dut.u_iq.g_mem[gq].valid_r;
         assign mq_issued[gq] = dut.u_iq.g_mem[gq].issued_r;
         assign mq_req[gq] = dut.u_iq.g_mem[gq].req_r;
@@ -489,7 +487,7 @@ module tb;
     function automatic bit [3:0] head_loc();
         if (|hq_noreq) return 0;
         if (|hq_req) return 1;
-        if (dut.iq_rrm_valid_w && dut.iq_rrm_data_w[37:31] == hd_rob) return 2;
+        if (dut.iq_rrm_valid_w && dut.iq_rrm_data_w[39:33] == hd_rob) return 2;
         if (dut.u_lsu.ag_valid_r && dut.u_lsu.ag_rob_r == hd_rob) return 3;
         if (dut.u_lsu.m1_valid_r && dut.u_lsu.m1_rob_r == hd_rob) return 4;
         if (dut.u_lsu.m2_valid_r && dut.u_lsu.m2_rob_r == hd_rob) return 5;
@@ -503,24 +501,26 @@ module tb;
     always @(posedge clk) begin
         if (rst_n && dut.f_redir_valid_w)
             redir_wait <= 1;
-        else if (rst_n && dut.u_rename.a_go_w)
+        else if (rst_n && dut.u_rename.go_w[0])
             redir_wait <= 0;
         if (rst_n && perf_enabled && perf_started) begin
             hloc = head_loc();
             a_cyc++;
-            if (dut.u_rob.cm1_w) a_c2++;
+            if (dut.u_rob.cm2_w) a_c3++;
+            else if (dut.u_rob.cm1_w) a_c2++;
             else if (dut.u_rob.cm0_w) a_c1++;
             else if (dut.u_rob.walk_r) a_walk++;
             else if (rob_empty_acct) begin
-                if (dut.u_rename.a_valid_i) a_rn_empty++;
+                if (dut.u_rename.s_valid_i[0]) a_rn_empty++;
                 else if (redir_wait) a_fe_redir++;
                 else if (dut.u_fetch.f2_miss_w) a_fe_icm++;
                 else a_fe_other++;
             end else if (dut.u_rob.hit0_w) a_rec++;
-            else case (dut.u_rob.e0_w[23:22])
-                2'd0: a_alu0++;
-                2'd1: a_alu1++;
-                2'd2: if (dut.u_dcache.mr_valid_r != 0) a_ldm++;
+            else case (dut.u_rob.e0_w[29:27])
+                3'd0: a_alu0++;
+                3'd1: a_alu1++;
+                3'd2: a_alu2++;
+                3'd3: if (dut.u_dcache.mr_valid_r != 0) a_ldm++;
                     else begin a_ld++; hl_loc[hloc]++; end
                 default: begin
                     a_st++;
@@ -530,9 +530,9 @@ module tb;
                 end
             endcase
             // Which issue queue refused DP; int_room: the int queue had free entries.
-            if (dut.u_rename.a_valid_i && !dut.u_rename.dp_ready_i) begin
+            if (dut.u_rename.s_valid_i[0] && !dut.u_rename.dp_ready_i) begin
                 if (!dut.u_iq.int_ok_w) q_int++;
-                if (!dut.u_iq.int_ok_w && dut.iq_int_cnt_w < 4'd11) q_int_room++;
+                if (!dut.u_iq.int_ok_w && dut.iq_int_cnt_w < 5'd18) q_int_room++;
                 if (!dut.u_iq.mem_ok_w) q_mem++;
             end
             // Loads in M2 that wait for an older store: other line, same word but wider,
@@ -547,10 +547,10 @@ module tb;
                 if (dut.u_lsu.ag_rp_r) port_rp++;
                 else port_new++;
             end
-            if (!dut.u_rename.a_valid_i) r_fe++;
-            else if (!dut.u_rename.a_go_w) begin
+            if (!dut.u_rename.s_valid_i[0]) r_fe++;
+            else if (!dut.u_rename.go_w[0]) begin
                 if (!dut.u_rename.room_r) r_room++;
-                if (!dut.u_rename.free1_ok_w) r_free++;
+                if (!dut.u_rename.free_ok_w[0]) r_free++;
                 if (!dut.u_rename.dp_ready_i) r_iq++;
                 if (dut.u_rename.ck_full_w) r_ck++;
                 if (dut.u_rename.a_ser_w || dut.u_rename.block_r) r_ser++;
@@ -565,11 +565,11 @@ module tb;
             $sformatf("lt_dev=%0d lt_devw=%0d none=%0d", v[13], v[14], v[15]));
     endfunction
     final if (a_cyc != 0) begin
-        $display("ACCT cycles=%0d commit2=%0d commit1=%0d walk=%0d rec=%0d %s", a_cyc, a_c2,
-            a_c1, a_walk, a_rec, $sformatf("fe_redirect=%0d fe_icmiss=%0d fe_other=%0d",
+        $display("ACCT cycles=%0d commit3=%0d commit2=%0d commit1=%0d walk=%0d rec=%0d %s",
+            a_cyc, a_c3, a_c2, a_c1, a_walk, a_rec, $sformatf("fe_redirect=%0d fe_icmiss=%0d fe_other=%0d",
             a_fe_redir, a_fe_icm, a_fe_other));
-        $display("ACCT empty_rename_stall=%0d head_alu0=%0d head_alu1=%0d %s", a_rn_empty,
-            a_alu0, a_alu1, $sformatf("head_load_miss=%0d head_load=%0d head_store=%0d",
+        $display("ACCT empty_rename_stall=%0d head_alu0=%0d head_alu1=%0d head_alu2=%0d %s",
+            a_rn_empty, a_alu0, a_alu1, a_alu2, $sformatf("head_load_miss=%0d head_load=%0d head_store=%0d",
             a_ldm, a_ld, a_st));
         $display("ACCT rename no_input=%0d room=%0d free=%0d iq=%0d ck=%0d serial=%0d fix=%0d",
             r_fe, r_room, r_free, r_iq, r_ck, r_ser, r_fix);
