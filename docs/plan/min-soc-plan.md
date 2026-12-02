@@ -18,8 +18,8 @@
 | MS-A | 地址映射、生成器 `min`、规格、验证方案 | 协调者 | — | 文件就位 | [x] |
 | MS-R | RTL：`edrv32_min_soc_top`、`edrv32_sys_subsys_min`、`edrv32_periph_sysctrl_min`、`edrv32_soc_reset_ctrl_min`、`edrv32_ram_sram128`；板级 `edrv32_fpga_board_min_top` 和六个配置顶层；`rtl/filelists/min_soc.f`；IP 说明 `ip_ram_sram128.md`、`ip_pll_cpu150.md`；约束 `edrv32_fpga_board_min_top.fdc`；六个导入脚本 | Codex（gpt-6.1-sol） | MS-A | lint、风格 0 告警；MS07 | [x] |
 | MS-S | 统一测试程序 `sw/tests/min_soc_board/`、Spike 期望值生成脚本、`SOC=min` 构建、六份 SRAM 初始化文件和 ROM 初始化文件 | Codex（gpt-6.1-sol） | MS-A | `-Wall -Wextra -Werror` 0 告警；镜像大小；期望值脚本可复现 | [x] |
-| MS-V | `verif/soc/min_soc/`：MS01 启动冒烟，只跑 W2/FD 一个配置（用户 2026-12-02：完整系统上板验证） | Codex，仿真机 | MS-R、MS-S | MS01 通过 | [~] |
-| MS-W | Windows 任务卡：生成 IP、六个工程综合/布局布线/bitstream，汇报位置和测试方法 | Windows worker | MS-V | 150 MHz 无违例；bitstream 路径 | [ ] |
+| MS-V | `verif/soc/min_soc/`：MS01 启动冒烟，只跑 W2/FD 一个配置（用户 2026-12-02：完整系统上板验证） | Codex，仿真机 | MS-R、MS-S | MS01 通过 | [x] W2/FD 205.4 ms 仿真时间，墙钟 343 s，至 TEST 2 mem_ddr PASS |
+| MS-W | Windows 任务卡：生成 IP、六个工程综合/布局布线/bitstream，汇报位置和测试方法 | Windows worker | MS-V | 150 MHz 无违例；bitstream 路径 | [~] 卡 155 |
 | MS-B | 上板：六份 UART 日志、CoreMark 成绩、测量报告 | 用户 + Windows worker | MS-W | `SUMMARY fail=0` | [ ] |
 
 ## 3. 规格定稿项

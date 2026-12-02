@@ -1,0 +1,10 @@
+top: edrv32_min_soc_tb
+files: files.f
+defines: SIM_MODE
+parameters:
+software: min_soc_board_sim/w2_fd
+timeout: 3600
+pass: PASS
+tier: smoke
+simulator: verilator
+runner: python3 verif/soc/min_soc/run.py

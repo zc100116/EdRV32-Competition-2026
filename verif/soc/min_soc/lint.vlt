@@ -1,0 +1,8 @@
+`verilator_config
+// Shared timed models update protocol state with blocking assignments.
+lint_off -rule BLKSEQ -file "*/verif/models/*"
+lint_off -rule UNUSEDSIGNAL -file "*/verif/models/*"
+// The UART model derives a positive realtime delay from its baud setting.
+lint_off -rule ZERODLY -file "*/verif/models/uart_model.sv"
+// Board reset is asynchronous in the DUT and sampled by the DDR model.
+lint_off -rule SYNCASYNCNET -file "*/verif/soc/min_soc/edrv32_min_soc_tb.sv"
