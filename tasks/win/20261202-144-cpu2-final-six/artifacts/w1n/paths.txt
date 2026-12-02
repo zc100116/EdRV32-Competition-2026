@@ -1,0 +1,17 @@
+1 D$RAM ADB/CEB/WE终点
+Startpoint	Endpoint	Slack(ns)	Logic Levels	Path Type
+u_core/g_single.u_ib/head_instr_r[18]/opit_0_L6Q_perm/CLK	u_core/u_dcache/g_way[1].u_data/u_ip/U_ipm2l_sdpram_ip_ram_cpu2_cache_data64/ADDR_LOOP[0].DATA_LOOP[1].U_GTP_DRM18K_E1/gopdrm_18k_inv/ADB[7]	0.295	6	max (slow corner)
+
+2 D$ lru_upd/m_look终点
+不在最差 200 条
+
+3 d0_epick/d0_rs1终点
+不在最差 200 条
+
+4 de0/1_sel1/2起点
+不在最差 200 条
+
+第1类按起点寄存器分别列最差一条（去掉寄存器位号；RAM/APM保留实例路径）
+Start register	Startpoint	Endpoint	Slack(ns)	Logic Levels	Path Type
+u_core/g_single.u_ib/head_instr_r	u_core/g_single.u_ib/head_instr_r[18]/opit_0_L6Q_perm/CLK	u_core/u_dcache/g_way[1].u_data/u_ip/U_ipm2l_sdpram_ip_ram_cpu2_cache_data64/ADDR_LOOP[0].DATA_LOOP[1].U_GTP_DRM18K_E1/gopdrm_18k_inv/ADB[7]	0.295	6	max (slow corner)
+u_core/g_single.u_backend/de_sel_m2_r	u_core/g_single.u_backend/de_sel_m2_r/opit_0_inv_L6Q_perm/CLK	u_core/u_dcache/g_way[1].u_data/u_ip/U_ipm2l_sdpram_ip_ram_cpu2_cache_data64/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k_inv/ADB[5]	0.311	5	max (slow corner)
