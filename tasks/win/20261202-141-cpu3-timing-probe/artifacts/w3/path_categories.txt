@@ -1,0 +1,25 @@
+类别 | 卡140(ns，任务卡基线) | 卡141
+BTB→ras_top | -0.784 | -0.221 ns
+BTB→u_ras写使能 | -0.521 | 不在最差 200 条
+IQ req→req | -0.730 | -0.101 ns
+IQ→g_mem mark/block/req | -0.473 | -0.269 ns
+ROB head→rename map | -0.694 | 不在最差 200 条
+ROB head→instret | -0.562 | 不在最差 200 条
+BTB→I$ data CEB | -0.550 | -0.193 ns
+BTB→I$ tag ADB | -0.435 | -0.410 ns
+BTB→I$ data ADB | 未列 | -0.413 ns
+ex1_b→ex1_a | -0.500 | 不在最差 200 条
+D$ tag→ex0_base | -0.436 | 不在最差 200 条
+
+BTB→ras_top
+u_core/u_fetch/u_btb1/u_ip/U_ipm2l_sdpram_ip_ram_cpu3_btb/ADDR_LOOP[0].DATA_LOOP[1].U_GTP_DRM18K_E1/gopdrm_18k/CLKB | u_core/u_fetch/ras_top_r[24]/opit_0_L7Q_perm/A2 | -0.221 | 6
+IQ req→req
+u_core/u_iq/g_int[4].req1_r/opit_0_inv_L6Q_perm/CLK | u_core/u_iq/g_int[8].req1_r/opit_0_inv_L6Q_perm/I1 | -0.101 | 8
+IQ→g_mem mark/block/req
+u_core/u_iq/g_int[4].req1_r/opit_0_inv_L6Q_perm/CLK | u_core/u_iq/g_mem[2].block_r/opit_0_inv_L6Q_perm/I0 | -0.269 | 8
+BTB→I$ data CEB
+u_core/u_fetch/u_btb1/u_ip/U_ipm2l_sdpram_ip_ram_cpu3_btb/ADDR_LOOP[0].DATA_LOOP[1].U_GTP_DRM18K_E1/gopdrm_18k/CLKB | u_core/u_icache/g_way[0].u_data/u_ip/U_ipm2l_sdpram_ip_ram_cpu2_cache_data64/ADDR_LOOP[1].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/CEB | -0.193 | 6
+BTB→I$ tag ADB
+u_core/u_fetch/u_btb1/u_ip/U_ipm2l_sdpram_ip_ram_cpu3_btb/ADDR_LOOP[0].DATA_LOOP[1].U_GTP_DRM18K_E1/gopdrm_18k/CLKB | u_core/u_icache/g_way[1].u_tag/u_ip/U_ipm2l_sdpram_ip_ram_cpu2_cache_tag/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/ADB[5] | -0.410 | 5
+BTB→I$ data ADB
+u_core/u_fetch/u_btb1/u_ip/U_ipm2l_sdpram_ip_ram_cpu3_btb/ADDR_LOOP[0].DATA_LOOP[1].U_GTP_DRM18K_E1/gopdrm_18k/CLKB | u_core/u_icache/g_way[0].u_data/u_ip/U_ipm2l_sdpram_ip_ram_cpu2_cache_data64/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k_inv/ADB[11] | -0.413 | 5

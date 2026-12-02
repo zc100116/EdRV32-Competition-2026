@@ -1,0 +1,108 @@
+Source: post-PNR .prr
+Device Utilization Summary :
++-------------------------------------------------------------------------------------+
+| Logic Utilization                 | Used      | Available     | Utilization(%)
++-------------------------------------------------------------------------------------+
+| Use of ADC                        | 0         | 1             | 0
+| Use of ANALOG                     | 0         | 1             | 0
+| Use of APM                        | 4         | 740           | 1
+| Use of BKCL                       | 1         | 10            | 10
+| Use of CCS                        | 1         | 1             | 100
+| Use of CLMA                       | 3802      | 30075         | 13
+|   FF                              | 6028      | 240600        | 3
+|   LUT                             | 10808     | 120300        | 9
+|   LUT-FF pairs                    | 3272      | 120300        | 3
+| Use of CLMS                       | 1281      | 9875          | 13
+|   FF                              | 1708      | 79000         | 3
+|   LUT                             | 3463      | 39500         | 9
+|   LUT-FF pairs                    | 820       | 39500         | 3
+|   Distributed RAM                 | 1180      | 39500         | 3
+| Use of DDRPHY_CPD                 | 0         | 20            | 0
+| Use of DDRPHY_IOCLK_DIV           | 0         | 10            | 0
+| Use of DDR_PHY                    | 0         | 40            | 0
+| Use of DRM                        | 27.5      | 415           | 7
+| Use of GCLK_INBUF_SYN             | 0         | 40            | 0
+| Use of GPLL                       | 0         | 10            | 0
+| Use of GSEB                       | 0         | 512           | 0
+| Use of HARD0                      | 1596      | 25050         | 7
+| Use of HCKB                       | 4         | 120           | 4
+|  HCKB dataused                    | 0         | 120           | 0
+| Use of HCKMUX_TEST                | 0         | 10            | 0
+| Use of HSSTLP                     | 0         | 2             | 0
+| Use of IO                         | 4         | 400           | 1
+|   IOBD                            | 2         | 192           | 2
+|   IOBS                            | 2         | 208           | 1
+| Use of IOCKB                      | 0         | 40            | 0
+| Use of IOCKMUX_TEST               | 0         | 10            | 0
+| Use of IOLHR                      | 4         | 500           | 1
+| Use of KEYRAM                     | 0         | 1             | 0
+| Use of MFG_TEST                   | 0         | 1             | 0
+| Use of MRCKB                      | 0         | 20            | 0
+| Use of MRCKMUX_TEST               | 0         | 10            | 0
+| Use of MRPOSTMUX_TEST             | 0         | 10            | 0
+| Use of PCIE                       | 0         | 1             | 0
+| Use of PCKMUX_TEST                | 0         | 20            | 0
+| Use of PLLMRMUX_TEST              | 0         | 10            | 0
+| Use of PLLREFMUX_TEST             | 0         | 10            | 0
+| Use of POSTGMUXLR_TEST            | 0         | 4             | 0
+| Use of PPLL                       | 0         | 10            | 0
+| Use of PREGMUXC_TEST              | 0         | 3             | 0
+| Use of PREGMUXC_X16_200H_TEST     | 0         | 4             | 0
+| Use of PREGMUXLR_TEST             | 0         | 10            | 0
+| Use of RCKB                       | 0         | 40            | 0
+|  RCKB dataused                    | 0         | 40            | 0
+| Use of RCKMUX_TEST                | 0         | 10            | 0
+| Use of SCANCHAIN                  | 0         | 1             | 0
+| Use of SCKMUX_TEST                | 0         | 20            | 0
+| Use of SFB                        | 0         | 5075          | 0
+| Use of SPAD                       | 0         | 8             | 0
+| Use of TSERDES                    | 0         | 80            | 0
+| Use of USCM                       | 1         | 32            | 4
+|  USCM dataused                    | 0         | 32            | 0
+| Use of USCMMUX_TEST               | 0         | 32            | 0
++-------------------------------------------------------------------------------------+
+
+Global Clock Info:
++------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| GClk Inst                | Site Of GClk Inst     | GClk Fanout Net     | Clock Loads     | Non_Clock Loads     | Driver Inst           | Driver Pin     | Site Of Driver Inst
++------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| clkbufg_0/gopclkbufg     | USCM_383_930          | ntclkbufg_0         | 8095            | 0                   | clk_i_ibuf/opit_1     | DI_TO_CLK      | IOLHR_16_1386
++------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+
+
+
+Source: synthesis controlsets
+Number of unique control sets : 237
+Source: device map totals
+Device Utilization Summary:
++-------------------------------------------------------------------------+
+| Logic Utilization     | Used      | Available     | Utilization(%)
++-------------------------------------------------------------------------+
+| APM                   | 4         | 740           | 1
+| FF                    | 7736      | 319600        | 3
+| LUT                   | 13220     | 159800        | 9
+| Distributed RAM       | 1180      | 39500         | 3
+| DRM                   | 27.5      | 415           | 7
+| IO                    | 4         | 400           | 1
+| RCKB                  | 0         | 40            | 0
+| SCANCHAIN             | 0         | 1             | 0
+| USCM                  | 1         | 32            | 4
+| CCS                   | 1         | 1             | 100
+| ADC                   | 0         | 1             | 0
+| DDR_PHY               | 0         | 40            | 0
+| HSSTLP                | 0         | 2             | 0
+| GPLL                  | 0         | 10            | 0
+| PPLL                  | 0         | 10            | 0
+| DDRPHY_CPD            | 0         | 20            | 0
+| HCKB                  | 0         | 120           | 0
+| IOCKB                 | 0         | 40            | 0
+| MRCKB                 | 0         | 20            | 0
+| PCIE                  | 0         | 1             | 0
+| DDRPHY_IOCLK_DIV      | 0         | 10            | 0
+| ANALOG                | 0         | 1             | 0
+| TSERDES               | 0         | 80            | 0
+| KEYRAM                | 0         | 1             | 0
++-------------------------------------------------------------------------+
+
+Virtual IO Port Info:
+NULL
