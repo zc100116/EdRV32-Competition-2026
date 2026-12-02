@@ -918,6 +918,7 @@ module edrv32_cpu3_lsu (
     wire [19:0] vtag_w;
     wire ld_alloc_w;
     wire dr_alloc_w;
+    wire d2_miss_raw_w;
     wire drain_empty_w;
     wire dev_ld_go_w;
     assign mr_line0_w = mr_line_i[26:0];
@@ -931,8 +932,9 @@ module edrv32_cpu3_lsu (
         !cf_tag_r[19] ? 1'b0 : !cf_tag_r[39] ? 1'b1 : !cf_lru_r;
     assign vtag_w = vway_w ? cf_tag_r[39:20] : cf_tag_r[19:0];
     assign vdirty_w = vtag_w[19] && vtag_w[18];
+    // A store that misses in D2 replaces first.
     assign ld_alloc_w = cf_wait_w && cf_kind_r == C_MISS && !(|merge_w) && !cf_stale_r &&
-        alloc_ok_i && !dr_alloc_w && (!vdirty_w || (wb_free_i && drain_empty_w));
+        alloc_ok_i && !d2_miss_raw_w && (!vdirty_w || (wb_free_i && drain_empty_w));
     reg [2:0] cf_reason_r;
     always @(*) begin
         cf_reason_r = cf_m2_reason_r;
@@ -1081,7 +1083,9 @@ module edrv32_cpu3_lsu (
     assign dr_dist_w = dr_ptr_r - sq_head_o;
     assign dr_empty_w = !d1_valid_r && !d2_valid_r && !d3_valid_r;
     assign drain_empty_w = !d1_valid_r && !d2_valid_r;
-    assign flush_all_w = tw_foreign_i;
+    // Tag writes of the D$ itself, and a clean replacement for a load.
+    assign flush_all_w = tw_foreign_i || (ld_alloc_w && !vdirty_w);
+    assign d2_miss_raw_w = d2_valid_r && !d2_dev_r && !(|d2_hit_r);
     assign d2_hit_w = d2_valid_r && !flush_all_w && (d2_dev_r || |d2_hit_r);
     assign d2_miss_w = d2_valid_r && !flush_all_w && !d2_dev_r && !(|d2_hit_r);
     // The drain's own dirty write shares the read edge of the store in D0.

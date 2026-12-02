@@ -32,7 +32,7 @@ module edrv32_cpu3_align (
     output reg [31:1] a_pc_o,
     output reg [4:0] a_ftq_o,
     output reg [1:0] a_pos_o,
-    output reg [5:0] a_class_o,
+    output reg [4:0] a_class_o,
     output reg a_taken_o,
     output reg a_bad_o,
     output reg a_err_o,
@@ -43,7 +43,7 @@ module edrv32_cpu3_align (
     output reg [31:0] b_instr_o,
     output reg [4:0] b_ftq_o,
     output reg [1:0] b_pos_o,
-    output reg [5:0] b_class_o,
+    output reg [3:0] b_class_o,
 
     // Slots rename accepts in this cycle.
     input wire a_take_i,
@@ -362,7 +362,7 @@ module edrv32_cpu3_align (
             a_pc_o <= {h0_pc_r, pos0_w};
             a_ftq_o <= a_two_w && in_h1_w[1] ? h1_ftq_r : h0_ftq_r;
             a_pos_o <= a_two_w ? pos1_w : pos0_w;
-            a_class_o <= a_class_w;
+            a_class_o <= {a_class_w[5], a_class_w[3:0]};
             a_taken_o <= a_long_w ? end_w[1] : end_w[0];
             a_bad_o <= a_bad_w;
             a_err_o <= h0_err_r || a_err_hi_w;
@@ -372,11 +372,11 @@ module edrv32_cpu3_align (
                 in_h1_w[2] : in_h1_w[1]) ? h1_ftq_r : h0_ftq_r;
             b_pos_o <= a_long_w && b_long_w ? pos3_w : a_long_w || b_long_w ? pos2_w :
                 pos1_w;
-            b_class_o <= b_class_w;
+            b_class_o <= b_class_w[3:0];
         end
     end
 
     /* verilator lint_off UNUSEDSIGNAL */
-    wire unused_w = ^win_w[3*LW+16 +: 6];
+    wire unused_w = ^{win_w[3*LW+16 +: 6], a_class_w[4], b_class_w[5:4]};
     /* verilator lint_on UNUSEDSIGNAL */
 endmodule

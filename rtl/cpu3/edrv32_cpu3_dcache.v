@@ -13,7 +13,8 @@ module edrv32_cpu3_dcache (
 
     // Load lookup: the address of the load in M1; data, tags and LRU come one cycle
     // later. steal_o: this block uses the read port in this cycle instead. tag_we_o: a
-    // tag write happens at this edge; tw_foreign_o: it is not the drain's dirty write.
+    // tag write happens at this edge; tw_foreign_o: one that is neither the drain's dirty
+    // write nor a replacement the LSU asked for.
     input wire [13:3] lk_addr_i,
     output wire steal_o,
     output wire [127:0] lk_data_o,
@@ -222,7 +223,6 @@ module edrv32_cpu3_dcache (
     reg [1:0] tag_we_w;
     reg [8:0] tag_wa_w;
     reg [19:0] tag_wd_w;
-    reg tag_foreign_w;
     reg lru_we_w;
     reg [8:0] lru_wa_w;
     reg lru_wd_w;
@@ -272,7 +272,8 @@ module edrv32_cpu3_dcache (
     assign lk_tag_o = {tag_rd_w[1], tag_rd_w[0]};
     assign dr_tag_o = {dtag_rd_w[1], dtag_rd_w[0]};
     assign tag_we_o = |tag_we_w;
-    assign tw_foreign_o = tag_foreign_w;
+    // A waiting refill tag counts even when a replacement delays it by a cycle.
+    assign tw_foreign_o = state_r == S_INIT || state_r == S_MUPD || state_r == S_INV || |fin_w;
 
     // ------------------------------------------------------------------
     // Maintenance range (cpu-v2-spec 5.5, as W2).
@@ -522,7 +523,6 @@ module edrv32_cpu3_dcache (
         tag_we_w = 2'b00;
         tag_wa_w = dr_idx_i[10:2];
         tag_wd_w = {2'b11, dr_tag_i};
-        tag_foreign_w = 1'b1;
         fill_tw_r = 1'b0;
         if (state_r == S_INIT) begin
             tag_we_w = 2'b11;
@@ -549,9 +549,6 @@ module edrv32_cpu3_dcache (
             tag_wd_w = mr_err_r[fin_sel_w] ? 20'b0 : {2'b10, fin_line_w[31:14]};
         end else if (dr_dirty_i) begin
             tag_we_w[dr_way_i] = 1'b1;
-            tag_foreign_w = 1'b0;
-        end else begin
-            tag_foreign_w = 1'b0;
         end
     end
     always @(*) begin

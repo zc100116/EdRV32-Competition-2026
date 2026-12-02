@@ -26,8 +26,7 @@ module edrv32_cpu3_fetch (
     input wire wake_i,
 
     // Registered predictor training event of a control transfer in EX, or a false BTB hit
-    // found by rename (trn_clear_i). trn_pc_o is the group address of trn_ftq_i, which
-    // also reads the PC of an exception while no training event is valid.
+    // found by rename (trn_clear_i).
     input wire trn_valid_i,
     input wire trn_clear_i,
     input wire [4:0] trn_ftq_i,
@@ -39,7 +38,6 @@ module edrv32_cpu3_fetch (
     input wire trn_taken_i,
     input wire trn_mispredict_i,
     input wire [31:1] trn_target_i,
-    output wire [31:3] trn_pc_o,
 
     // ALU0 read in RR: group address and the predicted taken position and target.
     input wire [4:0] rr_ftq_i,
@@ -378,7 +376,6 @@ module edrv32_cpu3_fetch (
     assign rr_taken_o = exec_rd_w[33];
     assign rr_pos_o = exec_rd_w[32:31];
     assign rr_target_o = exec_rd_w[30:0];
-    assign trn_pc_o = pc_rd_w[28:0];
     // A launch needs room for the groups in F1, F2 and F0. Differences are modulo 32.
     wire [4:0] used_w;
     assign used_w = tail_r - head_ftq_i;

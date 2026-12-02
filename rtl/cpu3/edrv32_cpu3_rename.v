@@ -80,6 +80,8 @@ module edrv32_cpu3_rename (
     input wire [6:0] rob_head_i,
     input wire [4:0] sq_commit_i,
     input wire [4:0] sq_head_i,
+    // Store queue tail; it moves back on a cancel, which ends the cancelled entries.
+    output wire [4:0] sq_tail_o,
 
     // After reset, marks load register init_reg_o as not busy (all 64 are covered).
     output wire init_o,
@@ -213,6 +215,7 @@ module edrv32_cpu3_rename (
     // ------------------------------------------------------------------
     reg [6:0] rob_tail_r;
     reg [4:0] sq_tail_r;
+    assign sq_tail_o = sq_tail_r;
     reg [4:0] ck_head_r;
     reg [4:0] ck_tail_r;
     wire [15:0] ck_done_w;
