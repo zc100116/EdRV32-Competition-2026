@@ -148,19 +148,23 @@ module edrv32_cpu3_iq (
     // ------------------------------------------------------------------
     // DP: choose a bank for every slot. The n-th integer slot of the group goes to the
     // n-th bank of an order kept from the previous cycle (emptiest first); one memory
-    // slot goes to the emptier memory bank, two to both.
+    // slot goes to the emptier memory bank of the previous cycle, two to both. Room is
+    // registered and counts the entries written in the previous cycle but not the ones
+    // freed, so DP and rename never wait for this cycle's queue state.
     // ------------------------------------------------------------------
     wire [NI-1:0] i_valid_w;
     wire [NM-1:0] m_valid_w;
     wire [NI-1:0] i_first_w;
     wire [NM-1:0] m_first_w;
-    wire [2:0] i_room_w;
-    wire [1:0] m_room_w;
+    wire [NI-1:0] i_wr_w;
+    wire [NM-1:0] m_wr_w;
+    reg [2:0] i_room_r;
+    reg [1:0] m_room_r;
+    reg m_pref_r;
     wire [8:0] i_cnt_w;
     wire [5:0] m_cnt_w;
     reg [5:0] i_order_r;
     wire [5:0] i_order_w;
-    wire m_pref_w;
     wire [2:0] int_w;
     wire [2:0] mem_w;
     // Bank of each slot: integer {bank[1:0]} per slot, memory bank per slot.
@@ -181,11 +185,9 @@ module edrv32_cpu3_iq (
         end
         for (b = 0; b < 3; b = b + 1) begin : g_i_cnt
             assign i_cnt_w[b*3 +: 3] = pop6(i_valid_w[b*6 +: 6]);
-            assign i_room_w[b] = !(&i_valid_w[b*6 +: 6]);
         end
         for (b = 0; b < 2; b = b + 1) begin : g_m_cnt
             assign m_cnt_w[b*3 +: 3] = pop6({2'b00, m_valid_w[b*4 +: 4]});
-            assign m_room_w[b] = !(&m_valid_w[b*4 +: 4]);
         end
     endgenerate
     assign int_cnt_o = {2'b00, i_cnt_w[2:0]} + {2'b00, i_cnt_w[5:3]} + {2'b00, i_cnt_w[8:6]};
@@ -221,33 +223,41 @@ module edrv32_cpu3_iq (
     endfunction
     assign i_order_w = order3(i_cnt_w);
     always @(posedge clk_i or negedge rst_n_i) begin
-        if (!rst_n_i)
+        if (!rst_n_i) begin
             i_order_r <= 6'b100100;
-        else
+            m_pref_r <= 1'b0;
+            i_room_r <= 3'b111;
+            m_room_r <= 2'b11;
+        end else begin
             i_order_r <= i_order_w;
+            m_pref_r <= m_cnt_w[5:3] < m_cnt_w[2:0];
+            i_room_r <= {!(&(i_valid_w[17:12] | i_wr_w[17:12])),
+                !(&(i_valid_w[11:6] | i_wr_w[11:6])), !(&(i_valid_w[5:0] | i_wr_w[5:0]))};
+            m_room_r <= {!(&(m_valid_w[7:4] | m_wr_w[7:4])),
+                !(&(m_valid_w[3:0] | m_wr_w[3:0]))};
+        end
     end
-    assign m_pref_w = m_cnt_w[5:3] < m_cnt_w[2:0];
     generate
         for (s = 0; s < 3; s = s + 1) begin : g_steer
             wire [1:0] n_w;
             // Integer slots older than this one.
             if (s == 0) begin : g_s0
                 assign n_w = 2'd0;
-                assign m_bank_w[s] = m_pref_w;
+                assign m_bank_w[s] = m_pref_r;
             end else if (s == 1) begin : g_s1
                 assign n_w = {1'b0, int_w[0]};
-                assign m_bank_w[s] = m_pref_w ^ mem_w[0];
+                assign m_bank_w[s] = m_pref_r ^ mem_w[0];
             end else begin : g_s2
                 assign n_w = {1'b0, int_w[0]} + {1'b0, int_w[1]};
-                assign m_bank_w[s] = m_pref_w ^ (mem_w[0] || mem_w[1]);
+                assign m_bank_w[s] = m_pref_r ^ (mem_w[0] || mem_w[1]);
             end
             assign i_bank_w[s*2 +: 2] = i_order_r[n_w*2 +: 2];
         end
     endgenerate
-    assign int_ok_w = &(~int_w | {i_room_w[i_bank_w[5:4]], i_room_w[i_bank_w[3:2]],
-        i_room_w[i_bank_w[1:0]]});
-    assign mem_ok_w = &(~mem_w | {m_room_w[m_bank_w[2]], m_room_w[m_bank_w[1]],
-        m_room_w[m_bank_w[0]]});
+    assign int_ok_w = &(~int_w | {i_room_r[i_bank_w[5:4]], i_room_r[i_bank_w[3:2]],
+        i_room_r[i_bank_w[1:0]]});
+    assign mem_ok_w = &(~mem_w | {m_room_r[m_bank_w[2]], m_room_r[m_bank_w[1]],
+        m_room_r[m_bank_w[0]]});
     assign dp_ready_o = walk_i || (int_ok_w && mem_ok_w);
     assign dp_fire_o = dp_ready_o && |dp_valid_i;
     assign put_w = int_ok_w && mem_ok_w && !redir_valid_i && !walk_i;
@@ -331,8 +341,11 @@ module edrv32_cpu3_iq (
     wire [47:0] src_ps_w;
     wire [47:0] src_real_w;
     wire [5:0] src_busy_w;
-    wire [5:0] dp_wait_w;
-    wire [17:0] dp_mark_w;
+    // Per DP source, without this cycle's ALU broadcasts: wait, value can still be
+    // woken (live), and marks.
+    wire [5:0] pre_wait_w;
+    wire [5:0] src_live_w;
+    wire [17:0] pre_mark_w;
     wire clr_load_w;
     wire [5:0] clr_load_reg_w;
     // A source that depends on an older slot waits anyway, so the busy bit and the
@@ -360,7 +373,6 @@ module edrv32_cpu3_iq (
     generate
         for (s = 0; s < 6; s = s + 1) begin : g_src
             wire [7:0] ps_w;
-            wire [2:0] bc_w;
             wire [2:0] s1_w;
             wire [2:0] s2_w;
             wire [2:0] s3_w;
@@ -368,10 +380,8 @@ module edrv32_cpu3_iq (
             wire m1_w;
             wire m2_w;
             wire cf_w;
-            wire live_w;
             assign ps_w = src_ps_w[s*8 +: 8];
             for (u = 0; u < 3; u = u + 1) begin : g_alu
-                assign bc_w[u] = bc_valid_w[u] && ps_w == {u[1:0], 1'b0, bc_pd_w[u*5 +: 5]};
                 assign s1_w[u] = s1_ok_w[u] && ps_w == {u[1:0], 1'b0, s1_pd_r[u*5 +: 5]};
                 assign s2_w[u] = s2_ok_w[u] && ps_w == {u[1:0], 1'b0, s2_pd_r[u*5 +: 5]};
                 assign s3_w[u] = s3_valid_r[u] && ps_w == {u[1:0], 1'b0, s3_pd_r[u*5 +: 5]};
@@ -381,20 +391,20 @@ module edrv32_cpu3_iq (
             assign m2_w = m2_valid_i && ps_w == {2'b11, m2_tag_i};
             assign cf_w = cf_valid_i && ps_w == {2'b11, cf_tag_i};
             // A source that an older slot writes has no value anywhere yet.
-            assign live_w = dp_ps_v_i[s] && !dp_dep_i[s];
-            assign dp_wait_w[s] = dp_ps_v_i[s] && (dp_dep_i[s] || (src_busy_w[s] &&
-                !(|{bc_w, s1_w, s2_w, s3_w, ag_w, m1_w, m2_w, cf_w})));
-            assign dp_mark_w[s*3] = live_w && ag_w;
-            assign dp_mark_w[s*3+1] = live_w && (m1_w || |(bc_w & {bc_mark_w[4],
-                bc_mark_w[2], bc_mark_w[0]}));
-            assign dp_mark_w[s*3+2] = live_w && (m2_w || |(bc_w & {bc_mark_w[5],
-                bc_mark_w[3], bc_mark_w[1]}) || |(s1_w & {s1_mark_r[4], s1_mark_r[2],
-                s1_mark_r[0]}));
+            assign src_live_w[s] = dp_ps_v_i[s] && !dp_dep_i[s];
+            assign pre_wait_w[s] = dp_ps_v_i[s] && (dp_dep_i[s] || (src_busy_w[s] &&
+                !(|{s1_w, s2_w, s3_w, ag_w, m1_w, m2_w, cf_w})));
+            assign pre_mark_w[s*3] = src_live_w[s] && ag_w;
+            assign pre_mark_w[s*3+1] = src_live_w[s] && m1_w;
+            assign pre_mark_w[s*3+2] = src_live_w[s] && (m2_w || |(s1_w & {s1_mark_r[4],
+                s1_mark_r[2], s1_mark_r[0]}));
         end
     endgenerate
 
     // Sources of each bank: integer bank b takes both sources of its slot, memory bank b
     // the first source of its slot. new_*: index {integer banks 0-2 x 2, memory banks}.
+    // The bank picks its source first and then compares it with this cycle's ALU
+    // broadcasts, so the late broadcast goes through no slot select.
     wire [63:0] new_ps_w;
     wire [7:0] new_wait_w;
     wire [23:0] new_mark_w;
@@ -402,6 +412,9 @@ module edrv32_cpu3_iq (
         for (s = 0; s < 8; s = s + 1) begin : g_new
             wire [1:0] slot_w;
             wire [2:0] src_w;
+            wire [7:0] map_w;
+            wire [2:0] bc_w;
+            wire bc_live_w;
             if (s < 6) begin : g_int
                 assign slot_w = i_slot_of_w[(s/2)*2 +: 2];
                 assign src_w = {slot_w, s % 2 == 1 ? 1'b1 : 1'b0};
@@ -409,9 +422,18 @@ module edrv32_cpu3_iq (
                 assign slot_w = m_slot_of_w[(s-6)*2 +: 2];
                 assign src_w = {slot_w, 1'b0};
             end
+            assign map_w = src_ps_w[src_w*8 +: 8];
+            for (u = 0; u < 3; u = u + 1) begin : g_bc
+                assign bc_w[u] = bc_valid_w[u] && map_w == {u[1:0], 1'b0, bc_pd_w[u*5 +: 5]};
+            end
+            assign bc_live_w = src_live_w[src_w];
             assign new_ps_w[s*8 +: 8] = src_real_w[src_w*8 +: 8];
-            assign new_wait_w[s] = dp_wait_w[src_w];
-            assign new_mark_w[s*3 +: 3] = dp_mark_w[src_w*3 +: 3];
+            assign new_wait_w[s] = pre_wait_w[src_w] && !(bc_live_w && |bc_w);
+            assign new_mark_w[s*3] = pre_mark_w[src_w*3];
+            assign new_mark_w[s*3+1] = pre_mark_w[src_w*3+1] || (bc_live_w &&
+                |(bc_w & {bc_mark_w[4], bc_mark_w[2], bc_mark_w[0]}));
+            assign new_mark_w[s*3+2] = pre_mark_w[src_w*3+2] || (bc_live_w &&
+                |(bc_w & {bc_mark_w[5], bc_mark_w[3], bc_mark_w[1]}));
         end
     endgenerate
 
@@ -425,6 +447,7 @@ module edrv32_cpu3_iq (
     wire [2*NI-1:0] i_unit_w;
     wire [NI-1:0] i_long_w;
     wire [NI-1:0] i_req_w;
+    wire [2*NI-1:0] i_unitn_w;
     wire [2*NI-1:0] i_slot_w;
     wire [NI-1:0] i_mark0_w;
     wire [NI-1:0] i_mark1_w;
@@ -433,7 +456,8 @@ module edrv32_cpu3_iq (
     wire [NI-1:0] i_bwr_w;
     wire [NI-1:0] i_bwr1_w;
     wire [NI*5-1:0] i_bpd_w;
-    wire [NI*NI-1:0] i_older_w;
+    // Bit k*NI+j: entry j is older than entry k and uses the same ALU.
+    wire [NI*NI-1:0] i_os_w;
     wire hold1_w;
     wire long_hold_w;
     wire long_set_w;
@@ -459,7 +483,6 @@ module edrv32_cpu3_iq (
             localparam KB = k / 6;
             reg valid_r;
             reg issued_r;
-            reg [2:0] req_r;
             reg [1:0] unit_r;
             reg three_r;
             reg long_r;
@@ -468,12 +491,13 @@ module edrv32_cpu3_iq (
             reg bwr_r;
             reg bwr1_r;
             reg [4:0] bpd_r;
+            reg reqa_r;
             wire we_w;
             wire [1:0] sl_w;
             wire kill_w;
             wire grant_w;
             wire pick_one_w;
-            wire [NI-1:0] same_w;
+            wire req1_ok_w;
             wire free_w;
             wire go_w;
             wire [1:0] unit_w;
@@ -485,21 +509,20 @@ module edrv32_cpu3_iq (
             wire [2:0] mark2_w;
             wire [2:0] mark_w;
             assign we_w = i_we_w[KB] && i_first_w[k];
+            assign i_wr_w[k] = we_w;
             assign sl_w = i_slot_of_w[KB*2 +: 2];
             assign unit_w = !we_w ? unit_r : dp_unit_i[sl_w*2 +: 2];
             assign three_w = !we_w ? three_r : dp_three_i[sl_w];
             assign long_w = !we_w ? long_r : dp_long_i[sl_w];
             assign mark_w = mark1_w | mark2_w;
             // An entry requests only its own ALU, so one check per entry is enough: no
-            // older entry of the same ALU requests.
-            for (j = 0; j < NI; j = j + 1) begin : g_same
-                assign same_w[j] = i_req_w[j] && i_unit_w[j*2 +: 2] == unit_r;
-            end
-            assign pick_one_w = |req_r && !(|(i_older_w[k*NI +: NI] & same_w)) && !fail_i;
+            // older entry of the same ALU requests. The check starts from flops only.
+            assign pick_one_w = reqa_r && !(|(i_os_w[k*NI +: NI] & i_req_w)) && !fail_i;
             for (u = 0; u < 3; u = u + 1) begin : g_pick
                 assign pick_w[u*NI+k] = pick_one_w && unit_r == u;
             end
             assign grant_w = pick_one_w;
+            assign req1_ok_w = !(long_w ? long_hold_w : !three_w && hold1_w);
             assign kill_w = walk_i || (redir_valid_i &&
                 ((rob_r[6] ^ redir_rob_i[6]) ^ (rob_r[5:0] > redir_rob_i[5:0])));
             assign free_w = (issued_r || grant_w) && mark_w[1:0] == 2'b00 && !fail_i;
@@ -538,13 +561,10 @@ module edrv32_cpu3_iq (
             always @(posedge clk_i or negedge rst_n_i) begin
                 if (!rst_n_i) begin
                     valid_r <= 1'b0;
-                    req_r <= 3'b000;
+                    reqa_r <= 1'b0;
                 end else begin
                     valid_r <= we_w || (valid_r && !free_w && !kill_w);
-                    req_r[0] <= go_w && unit_w == 2'd0;
-                    req_r[1] <= go_w && unit_w == 2'd1 &&
-                        !(long_w ? long_hold_w : !three_w && hold1_w);
-                    req_r[2] <= go_w && unit_w == 2'd2;
+                    reqa_r <= go_w && (unit_w != 2'd1 || req1_ok_w);
                 end
             end
             always @(posedge clk_i) begin
@@ -562,8 +582,9 @@ module edrv32_cpu3_iq (
             end
             assign i_slot_w[k*2 +: 2] = slot_r;
             assign i_valid_w[k] = valid_r;
-            assign i_req_w[k] = |req_r;
+            assign i_req_w[k] = reqa_r;
             assign i_unit_w[k*2 +: 2] = unit_r;
+            assign i_unitn_w[k*2 +: 2] = unit_w;
             assign i_long_w[k] = long_r;
             assign i_issued_w[k] = issued_r;
             assign i_kill_w[k] = kill_w;
@@ -573,20 +594,29 @@ module edrv32_cpu3_iq (
             assign i_bwr1_w[k] = bwr1_r;
             assign i_bpd_w[k*5 +: 5] = bpd_r;
 
-            // One bit per pair: entry j is older than entry k. An empty entry never
-            // requests. Two entries written together are ordered by their slots.
-            assign i_older_w[k*NI+k] = 1'b0;
+            // Two bits per pair, set when either entry is written: the older one uses the
+            // same ALU as the younger. An empty entry never requests. Two entries
+            // written together are ordered by their slots.
+            assign i_os_w[k*NI+k] = 1'b0;
             for (j = 0; j < k; j = j + 1) begin : g_older
                 localparam JB = j / 6;
-                reg older_r;
+                reg jk_r;
+                reg kj_r;
                 wire other_w;
+                wire older_w;
+                wire same_w;
                 assign other_w = i_we_w[JB] && i_first_w[j];
-                assign i_older_w[k*NI+j] = older_r;
-                assign i_older_w[j*NI+k] = !older_r;
+                // Entry j is older than entry k.
+                assign older_w = we_w && (!other_w ||
+                    i_slot_of_w[JB*2 +: 2] < i_slot_of_w[KB*2 +: 2]);
+                assign same_w = unit_w == i_unitn_w[j*2 +: 2];
+                assign i_os_w[k*NI+j] = jk_r;
+                assign i_os_w[j*NI+k] = kj_r;
                 always @(posedge clk_i) begin
-                    if (we_w || other_w)
-                        older_r <= we_w && (!other_w ||
-                            i_slot_of_w[JB*2 +: 2] < i_slot_of_w[KB*2 +: 2]);
+                    if (we_w || other_w) begin
+                        jk_r <= older_w && same_w;
+                        kj_r <= !older_w && same_w;
+                    end
                 end
             end
         end
@@ -681,6 +711,7 @@ module edrv32_cpu3_iq (
             wire mreq_w;
             wire [2:0] mark_w;
             assign we_w = m_we_w[KB] && m_first_w[k];
+            assign m_wr_w[k] = we_w;
             assign sl_w = m_slot_of_w[KB*2 +: 2];
             assign store_w = we_w ? dp_store_i[sl_w] : store_r;
             assign grant_w = req_r && !(|(older_w[k*NM +: NM] & m_block_w)) && !fail_i &&
@@ -906,4 +937,9 @@ module edrv32_cpu3_iq (
             end
         end
     endgenerate
+
+    // Entries compare the next unit of lower-numbered entries only.
+    /* verilator lint_off UNUSEDSIGNAL */
+    wire unused_w = ^i_unitn_w[2*NI-1 -: 2];
+    /* verilator lint_on UNUSEDSIGNAL */
 endmodule
