@@ -956,23 +956,30 @@ module edrv32_cpu2_backend2 #(
     // spec 5.2: next cycle's select, assuming every stage advances (E to M, M to W, W to
     // WB) and with the bank bits after this cycle's WB writes. The late RF write port is
     // left out; a load based on it then goes normally.
-    /* verilator lint_off UNUSEDSIGNAL */
     function [4:0] next_pick;
+        // The select bits of src_pick (mulh/mull are not needed for the address).
         input [4:0] rs_i;
-        reg [6:0] pick;
+        reg [5:0] match;
+        reg bank;
+        reg in_m;
+        reg in_w;
+        reg in_wb;
         begin
-            pick = src_pick({mw1_valid_r && mw1_wen_r && mw1_rd_r == rs_i,
+            match = {mw1_valid_r && mw1_wen_r && mw1_rd_r == rs_i,
                 mw0_valid_r && mw0_wen_r && mw0_rd_r == rs_i,
                 em1_valid_r && em1_wen_r && em1_rd_r == rs_i,
                 em0_valid_r && em0_wen_r && em0_rd_r == rs_i,
                 de1_valid_r && de1_wen_r && de1_rd_r == rs_i,
-                de0_valid_r && de0_wen_r && de0_rd_r == rs_i},
-                (wb1_valid_r && wb1_wen_r && wb1_rd_r == rs_i) ||
-                (!(wb0_valid_r && wb0_wen_r && wb0_rd_r == rs_i) && rf_bank_r[rs_i]));
-            next_pick = pick[4:0];
+                de0_valid_r && de0_wen_r && de0_rd_r == rs_i};
+            bank = (wb1_valid_r && wb1_wen_r && wb1_rd_r == rs_i) ||
+                (!(wb0_valid_r && wb0_wen_r && wb0_rd_r == rs_i) && rf_bank_r[rs_i]);
+            in_m = match[0] || match[1];
+            in_w = match[2] || match[3];
+            in_wb = match[4] || match[5];
+            next_pick = {!in_m && !in_w, !in_m, in_m ? match[1] : match[3], !in_wb,
+                in_wb ? match[5] : bank};
         end
     endfunction
-    /* verilator lint_on UNUSEDSIGNAL */
     wire [4:0] nx_pick_old_w;
     wire [4:0] nx_pick_young_w;
     wire [4:0] nx_pick_a_w;
