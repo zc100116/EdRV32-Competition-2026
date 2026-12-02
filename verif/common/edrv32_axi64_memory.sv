@@ -26,10 +26,14 @@ module edrv32_axi64_memory (
     bit write_error;
     int unsigned reads;
     int unsigned writes;
+    // +MEM_LAT=<n>: fixed extra cycles before the first read beat (DDR-like latency for
+    // performance comparisons); 0 when absent.
+    int unsigned read_latency;
 
     initial begin
         error_read_addr = '1;
         error_write_addr = '1;
+        if (!$value$plusargs("MEM_LAT=%d", read_latency)) read_latency = 0;
     end
 
     always @(posedge clk_i) begin
@@ -63,7 +67,7 @@ module edrv32_axi64_memory (
                 read_len <= int'(bus.arlen);
                 read_size <= int'(bus.arsize);
                 read_count <= 0;
-                read_delay <= $urandom_range(0, delay_max);
+                read_delay <= read_latency + $urandom_range(0, delay_max);
                 read_error <= error_hit(bus.araddr, error_read_addr);
                 reads <= reads + 1;
             end
