@@ -31,8 +31,8 @@
 | N06 | 顶层、RAM 包装和 IP 说明（`ip_ram_cpu3_btb`、`ip_ram_cpu3_itab`、`ip_lutram_cpu3_word6`、`ip_lutram_cpu3_flag`）、核级 testbench、Spike 比较和统计 | C | N03–N05 | 短程序通过；顶层 lint 0 告警 | [x] 顶层、4 个 IP 说明、`rtl/filelists/cpu3.f`、核级 testbench、构建/运行/Spike 比较脚本完成；短程序在 N07 中全部通过 |
 | N07 | 在同一提交上并行运行全部 smoke 和 perf；协调者分析并修复失败 | S、C | N06 | smoke 全部通过，perf 输出完整数据 | [x] 第 4 轮（397c4c91b）：ISA 87 个程序 × 2 种等待全部通过；Spike 326 次、367300 条提交全部一致；CoreMark 6.395/MHz（PERF cycles=1563811，instructions=2425399，IPC 1.55）。前 3 轮修了 MIN/MAX 译码、ROB 的 32 位标志、等待 store 的 load 丢失唤醒，以及 testbench 的第二条 PC |
 | N08 | 用 Yosys 检查每个一级模块的资源，并逐项对比预算；准备 PDS 任务卡 | C | N06 | 满足 CLAUDE.md 10.3 的派发条件 | [x] 整核展平 Yosys 14.57K LUT / 6.73K FF；探针文件 55572e6b0；卡 140 |
-| N09 | PDS 整核探针：165 MHz，默认种子，一次 | W | N07、N08 | CW17 的完整结果 | [~] 卡 140：146.1 MHz（WNS -0.784），u_core 12610 LUT / 6764 FF；第 1 轮时序修改 a35e9bc5b（第 5 轮仿真通过，CoreMark 6.382/MHz）；卡 141 复测 |
-| N10 | 写性能、资源和时序报告；分析瓶颈，比较 3 条宽、缩短流水线、16 字节取指和放开 ALU 绑定 | C | N07、N09 | 用户决定下一步 | [ ] |
+| N09 | PDS 整核探针：165 MHz，默认种子，一次 | W | N07、N08 | CW17 的完整结果 | [x] 卡 140：146.1 MHz（第一版）；第 1 轮时序修改 a35e9bc5b 后卡 141：154.5 MHz（WNS -0.413），u_core 12998 LUT / 6890 FF |
+| N10 | 写性能、资源和时序报告；分析瓶颈，比较 3 条宽、缩短流水线、16 字节取指和放开 ALU 绑定 | C | N07、N09 | 用户决定下一步 | [~] 报告 docs/reports/2026-12-02-perf-cpu3-first-version.md：CoreMark × MHz 985.8，W2 996.4（-1.1%），LUT +49%；等用户决定下一步 |
 
 N03–N05 都按已确认的设计编写，不先写一版大而全的结构再精简。RTL 进行中只做 lint、资源检查和必要的短程序调试；不为每个小改动运行整套测试。
 
