@@ -229,7 +229,7 @@ module tb;
             end
     end
     // DP: destination and store queue entry.
-    wire dp_put = dut.iq_dp_fire_w && !dut.ex_redir_w && !dut.rob_walk_w;
+    wire dp_put = dut.iq_dp_fire_w && !dut.ex_redir_w && !dut.rob_walk_w[0];
     always @(posedge clk) begin
         for (int j = 0; j < 3; j++)
             if (dp_put && dut.dp_valid_w[j]) begin

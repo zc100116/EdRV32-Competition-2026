@@ -158,7 +158,7 @@ module edrv32_cpu3_top (
     wire [4:0] dp_ck_w;
     // ROB.
     wire [2:0] rob_dp_exp_w;
-    wire rob_walk_w;
+    wire [4:0] rob_walk_w;
     wire [1:0] rob_walk_cnt_w;
     wire rob_walk0_wr_w;
     wire [4:0] rob_walk0_rd_w;
@@ -376,7 +376,7 @@ module edrv32_cpu3_top (
     wire [4:0] f_trn_ftq_w;
     wire [2:0] f_trn_pos_w;
     wire rn_walk_w;
-    assign ex_redir_w = ex_br_valid_w && !rob_walk_w;
+    assign ex_redir_w = ex_br_valid_w && !rob_walk_w[0];
     assign fix_take_w = rn_fix_valid_w && !csr_redir_valid_w && !ex_redir_w && !ex_trn_valid_w;
     assign f_redir_valid_w = csr_redir_valid_w || ex_redir_w || fix_take_w;
     assign f_redir_pc_w = csr_redir_valid_w ? csr_redir_pc_w : ex_redir_w ? ex_br_pc_w :
@@ -395,7 +395,7 @@ module edrv32_cpu3_top (
     assign f_trn_ftq_w = ex_trn_valid_w ? ex_trn_ftq_w : rn_fix_ftq_w;
     assign f_trn_pos_w = ex_trn_valid_w ? ex_trn_pos_w : rn_fix_pos_w;
     // Rename takes nothing while a control redirect reaches fetch.
-    assign rn_walk_w = rob_walk_w || csr_redir_valid_w;
+    assign rn_walk_w = rob_walk_w[1] || csr_redir_valid_w;
 
     // ------------------------------------------------------------------
     // Front end.
@@ -687,7 +687,7 @@ module edrv32_cpu3_top (
         .dp_fire_o(iq_dp_fire_w),
         .iq_wait_o(iq_wait_w),
         .redir_valid_i(ex_redir_w),
-        .walk_i(rob_walk_w),
+        .walk_i(rob_walk_w[2]),
         .ag_valid_i(ls_ag_valid_w),
         .ag_tag_i(ls_ag_tag_w),
         .m1_valid_i(ls_m1_valid_w),
@@ -754,7 +754,7 @@ module edrv32_cpu3_top (
         .rr2_data_i(iq_rr2_data_w),
         .rr2_mark_i(iq_rr2_mark_w),
         .fail_i(ls_fail_w),
-        .walk_i(rob_walk_w),
+        .walk_i(rob_walk_w[3]),
         .ex_valid_i(iq_ex_valid_w),
         .ex_pd_i(iq_ex_pd_w),
         .wb_valid_i(iq_wb_valid_w),
@@ -915,7 +915,7 @@ module edrv32_cpu3_top (
         .wrl_en_o(ls_wrl_en_w),
         .redir_valid_i(ex_redir_w),
         .redir_rob_i(ex_br_rob_w),
-        .walk_i(rob_walk_w),
+        .walk_i(rob_walk_w[4]),
         .done2_valid_o(ls_done2_valid_w),
         .done2_rob_o(ls_done2_rob_w),
         .done2_exp_o(ls_done2_exp_w),
@@ -1000,7 +1000,7 @@ module edrv32_cpu3_top (
         .mr_valid_o(dc_mr_valid_w),
         .mr_line_o(dc_mr_line_w),
         .mr_way_o(dc_mr_way_w),
-        .walk_i(rob_walk_w),
+        .walk_i(rob_walk_w[4]),
         .err_valid_o(dc_err_valid_w),
         .err_line_o(dc_err_line_w),
         .dr_rd_set_i(ls_dr_rd_set_w),

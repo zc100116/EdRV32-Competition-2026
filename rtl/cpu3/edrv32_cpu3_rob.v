@@ -48,8 +48,10 @@ module edrv32_cpu3_rob (
 
     // Walk for rename, youngest first. All queues and pipelines are cancelled while
     // walk_o is set, and DP must send its slots to the ROB in the first cycle. grp: the
-    // register group of the walked instruction.
-    output wire walk_o,
+    // register group of the walked instruction. walk_o holds one register copy per user
+    // (PDS card 148: one flop had fanout 213): [0] fetch redirect select, [1] rename,
+    // [2] issue queues, [3] execute, [4] LSU and D$.
+    output wire [4:0] walk_o,
     output wire [1:0] walk_cnt_o,
     output wire walk0_wr_o,
     output wire [4:0] walk0_rd_o,
@@ -99,6 +101,7 @@ module edrv32_cpu3_rob (
     reg [5:0] last1_r;
     wire [6:0] tail_next_w;
     reg walk_r;
+    (* keep = "true", syn_preserve = 1 *) reg [4:0] walk_cp_r;
     reg first_r;
 
     // ------------------------------------------------------------------
@@ -334,7 +337,7 @@ module edrv32_cpu3_rob (
     wire walk_some_w;
     assign walk_some_w = walk_r && !first_r && head_r != tail_r;
     assign end_w = walk_r && !first_r && head_r == tail_r;
-    assign walk_o = walk_r;
+    assign walk_o = walk_cp_r;
     assign walk_cnt_o = {walk_some_w && head1_w != tail_r,
         walk_some_w && head1_w == tail_r};
     assign walk0_wr_o = walk_some_w && e0_w[25];
@@ -350,10 +353,12 @@ module edrv32_cpu3_rob (
         if (!rst_n_i) begin
             tail_r <= 7'd0;
             walk_r <= 1'b0;
+            walk_cp_r <= 5'b00000;
             first_r <= 1'b0;
             rec_r <= 1'b0;
         end else begin
             walk_r <= walk_r ? !end_w : start_w;
+            walk_cp_r <= {5{walk_r ? !end_w : start_w}};
             first_r <= start_w;
             rec_r <= walk_r ? !end_w && rec_r :
                 rec_live_w || jal_win_w || flt_win_w || dp_win_w;
