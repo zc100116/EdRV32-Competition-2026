@@ -1,0 +1,11 @@
+walk_cp to any: u_core/u_rob/walk_cp_r[4]/opit_0_inv/CLK | u_core/u_iq/g_int[1].reqa_r/opit_0_inv_L6Q_perm/I2 | -1.478 | 9
+integer reqa to reqa: u_core/u_iq/g_int[7].reqa_r/opit_0_inv_L6Q_perm/CLK | u_core/u_iq/g_int[13].reqa_r/opit_0_inv_L6Q_perm/I2 | -1.533 | 8
+integer reqa to wait: u_core/u_iq/g_int[7].reqa_r/opit_0_inv_L6Q_perm/CLK | u_core/u_iq/g_int[12].u_src2/wait_r/opit_0_L6Q_perm/I5 | -1.241 | 8
+integer reqa to woke: u_core/u_iq/g_int[12].reqa_r/opit_0_inv_L6Q_perm/CLK | u_core/u_iq/g_int[5].u_src1/woke_r/opit_0_L6Q_perm/I3 | -1.188 | 7
+rename dp_valid to map: 不在最差200条
+align instr to map: 不在最差200条
+rename dp_valid to IQ RAM: 不在最差200条
+reqa to RR data: 不在最差200条
+Dcache RAM to exec: u_core/u_dcache/g_way[1].u_tag/u_ip/U_ipm2l_sdpram_ip_ram_cpu2_cache_dtag/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/CLKB | u_core/u_exec/ex2_b_r[31:0]_1[10]/opit_0_inv_L6Q_perm/I4 | -1.372 | 6
+Dcache RAM to ag_base: 不在最差200条
+Start module distribution: {'u_rename': 119, 'u_iq': 53, 'u_rob': 26, 'u_dcache': 2}
