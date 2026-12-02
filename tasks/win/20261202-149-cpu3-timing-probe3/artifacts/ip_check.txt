@@ -1,0 +1,747 @@
+﻿15 IP regenerated from card148 IDF/init files. Wrapper rtl/tech unchanged versus card148 HEAD 7fc0c0aa.
+Comparison covers generated module name, ports, address/data widths (depth), output register/read latency and init configuration.
+ip_lutram_cpu2_btb: identical module/ports/parameters to card148
+module ip_lutram_cpu2_btb
+    localparam ADDR_WIDTH = 6 ; //@IPC int 4,10
+    localparam DATA_WIDTH = 59 ; //@IPC int 1,256
+    localparam RST_TYPE = "ASYNC" ; //@IPC enum ASYNC,SYNC
+    localparam OUT_REG = 0 ; //@IPC bool
+    localparam INIT_ENABLE = 0 ; //@IPC bool
+    localparam INIT_FILE = "NONE" ; //@IPC string
+    localparam FILE_FORMAT = "HEX" ; //@IPC enum BIN,HEX
+    input    wire     [DATA_WIDTH-1:0]       wr_data               ;
+    input    wire     [ADDR_WIDTH-1:0]       wr_addr               ;
+    input    wire     [ADDR_WIDTH-1:0]       rd_addr               ;
+    input    wire                            wr_clk                ;
+    input    wire                            rd_clk                ;
+    input    wire                            wr_en                 ;
+    input    wire                            rst                   ;
+    output   wire     [DATA_WIDTH-1:0]       rd_data               ;
+     .OUT_REG       (OUT_REG    )   ,    //output options :non_register(0)  register(1)
+ip_lutram_cpu2_rf: identical module/ports/parameters to card148
+module ip_lutram_cpu2_rf
+    localparam ADDR_WIDTH = 5 ; //@IPC int 4,10
+    localparam DATA_WIDTH = 32 ; //@IPC int 1,256
+    localparam RST_TYPE = "ASYNC" ; //@IPC enum ASYNC,SYNC
+    localparam OUT_REG = 0 ; //@IPC bool
+    localparam INIT_ENABLE = 0 ; //@IPC bool
+    localparam INIT_FILE = "NONE" ; //@IPC string
+    localparam FILE_FORMAT = "HEX" ; //@IPC enum BIN,HEX
+    input    wire     [DATA_WIDTH-1:0]       wr_data               ;
+    input    wire     [ADDR_WIDTH-1:0]       wr_addr               ;
+    input    wire     [ADDR_WIDTH-1:0]       rd_addr               ;
+    input    wire                            wr_clk                ;
+    input    wire                            rd_clk                ;
+    input    wire                            wr_en                 ;
+    input    wire                            rst                   ;
+    output   wire     [DATA_WIDTH-1:0]       rd_data               ;
+     .OUT_REG       (OUT_REG    )   ,    //output options :non_register(0)  register(1)
+ip_lutram_cpu3_flag: identical module/ports/parameters to card148
+module ip_lutram_cpu3_flag
+    localparam ADDR_WIDTH = 5 ; //@IPC int 4,10
+    localparam DATA_WIDTH = 1 ; //@IPC int 1,256
+    localparam RST_TYPE = "ASYNC" ; //@IPC enum ASYNC,SYNC
+    localparam OUT_REG = 0 ; //@IPC bool
+    localparam INIT_ENABLE = 0 ; //@IPC bool
+    localparam INIT_FILE = "NONE" ; //@IPC string
+    localparam FILE_FORMAT = "HEX" ; //@IPC enum BIN,HEX
+    input    wire     [DATA_WIDTH-1:0]       wr_data               ;
+    input    wire     [ADDR_WIDTH-1:0]       wr_addr               ;
+    input    wire     [ADDR_WIDTH-1:0]       rd_addr               ;
+    input    wire                            wr_clk                ;
+    input    wire                            rd_clk                ;
+    input    wire                            wr_en                 ;
+    input    wire                            rst                   ;
+    output   wire     [DATA_WIDTH-1:0]       rd_data               ;
+     .OUT_REG       (OUT_REG    )   ,    //output options :non_register(0)  register(1)
+ip_lutram_cpu3_word6: identical module/ports/parameters to card148
+module ip_lutram_cpu3_word6
+    localparam ADDR_WIDTH = 5 ; //@IPC int 4,10
+    localparam DATA_WIDTH = 6 ; //@IPC int 1,256
+    localparam RST_TYPE = "ASYNC" ; //@IPC enum ASYNC,SYNC
+    localparam OUT_REG = 0 ; //@IPC bool
+    localparam INIT_ENABLE = 0 ; //@IPC bool
+    localparam INIT_FILE = "NONE" ; //@IPC string
+    localparam FILE_FORMAT = "HEX" ; //@IPC enum BIN,HEX
+    input    wire     [DATA_WIDTH-1:0]       wr_data               ;
+    input    wire     [ADDR_WIDTH-1:0]       wr_addr               ;
+    input    wire     [ADDR_WIDTH-1:0]       rd_addr               ;
+    input    wire                            wr_clk                ;
+    input    wire                            rd_clk                ;
+    input    wire                            wr_en                 ;
+    input    wire                            rst                   ;
+    output   wire     [DATA_WIDTH-1:0]       rd_data               ;
+     .OUT_REG       (OUT_REG    )   ,    //output options :non_register(0)  register(1)
+ip_ram_cpu2_base: identical module/ports/parameters to card148
+module ip_ram_cpu2_base (
+    wr_data        , //input write data
+    wr_addr        , //input write address
+    wr_en          , //input write enable
+    wr_clk         , //input write clock
+    wr_rst         , //input write reset
+    rd_data        , //output read data
+    rd_addr        , //input read address
+    rd_clk         , //input read clock
+    rd_clk_en      , //input read clock enable
+    rd_rst           //input read reset
+localparam CAS_MODE = "18K" ; // @IPC enum 18K,36K,64K
+localparam POWER_OPT = 0 ; // @IPC bool
+localparam RESET_TYPE = "ASYNC" ; // @IPC enum SYNC,ASYNC
+localparam SAMEWIDTH_EN = 1 ; // @IPC bool
+localparam WR_BYTE_EN = 0 ; // @IPC bool
+localparam BYTE_SIZE = 8 ; // @IPC enum 8,9
+localparam WR_ADDR_WIDTH = 11 ; // @IPC int 9,20
+localparam WR_DATA_WIDTH = 2 ; // @IPC int 1,1152
+localparam BE_WIDTH = 1 ; // @IPC int 1,128
+localparam WR_CLK_EN = 0 ; // @IPC bool
+localparam WR_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam RD_ADDR_WIDTH = 11 ; // @IPC int 9,20
+localparam RD_DATA_WIDTH = 2 ; // @IPC int 1,1152
+localparam RD_BE_WIDTH = 1 ; // @IPC int 2,128
+localparam RD_CLK_EN = 1 ; // @IPC bool
+localparam RD_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam OUTPUT_REG = 0 ; // @IPC bool
+localparam RD_OCE_EN = 0 ; // @IPC bool
+localparam RD_CLK_OR_POL_INV = 0 ; // @IPC bool
+localparam FAB_REG = 0 ; // @IPC bool
+localparam INIT_EN = 1 ; // @IPC bool
+localparam INIT_FILE = "ip_ram_cpu2_base.dat" ; // @IPC string
+localparam INIT_FORMAT = "HEX" ; // @IPC enum BIN,HEX
+localparam RST_VAL_EN = 0 ; // @IPC bool
+input  [WR_DATA_WIDTH-1:0]    wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+input  [WR_ADDR_WIDTH-1:0]    wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+input                         wr_en          ; //input write enable
+input                         wr_clk         ; //input write clock
+input                         wr_rst         ; //input write reset
+output [RD_DATA_WIDTH-1:0]    rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+input  [RD_ADDR_WIDTH-1:0]    rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+input                         rd_clk         ; //input read clock
+input                         rd_clk_en      ; //input read clock enable
+input                         rd_rst         ; //input read reset
+wire  [WR_DATA_WIDTH-1:0]     wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+wire  [WR_ADDR_WIDTH-1:0]     wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+wire                          wr_en          ; //input write enable
+wire                          wr_clk         ; //input write clock
+wire                          wr_clk_en      ; //input write clock enable
+wire                          wr_rst         ; //input write reset
+wire  [BE_WIDTH-1:0]          wr_byte_en     ; //input write reset
+wire                          wr_addr_strobe ; //input write address string
+wire  [RD_DATA_WIDTH-1:0]     rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+wire  [RD_ADDR_WIDTH-1:0]     rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+wire                          rd_clk         ; //input read clock
+wire                          rd_clk_en      ; //input read clock enable
+wire                          rd_rst         ; //input read reset
+wire                          rd_oce         ; //input read output register enable
+wire                          rd_addr_strobe ; //input read address string
+ip_ram_cpu2_base_train: identical module/ports/parameters to card148
+module ip_ram_cpu2_base_train (
+    wr_data        , //input write data
+    wr_addr        , //input write address
+    wr_en          , //input write enable
+    wr_clk         , //input write clock
+    wr_rst         , //input write reset
+    rd_data        , //output read data
+    rd_addr        , //input read address
+    rd_clk         , //input read clock
+    rd_clk_en      , //input read clock enable
+    rd_rst           //input read reset
+localparam CAS_MODE = "18K" ; // @IPC enum 18K,36K,64K
+localparam POWER_OPT = 0 ; // @IPC bool
+localparam RESET_TYPE = "ASYNC" ; // @IPC enum SYNC,ASYNC
+localparam SAMEWIDTH_EN = 1 ; // @IPC bool
+localparam WR_BYTE_EN = 0 ; // @IPC bool
+localparam BYTE_SIZE = 8 ; // @IPC enum 8,9
+localparam WR_ADDR_WIDTH = 12 ; // @IPC int 9,20
+localparam WR_DATA_WIDTH = 2 ; // @IPC int 1,1152
+localparam BE_WIDTH = 1 ; // @IPC int 1,128
+localparam WR_CLK_EN = 0 ; // @IPC bool
+localparam WR_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam RD_ADDR_WIDTH = 12 ; // @IPC int 9,20
+localparam RD_DATA_WIDTH = 2 ; // @IPC int 1,1152
+localparam RD_BE_WIDTH = 1 ; // @IPC int 2,128
+localparam RD_CLK_EN = 1 ; // @IPC bool
+localparam RD_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam OUTPUT_REG = 0 ; // @IPC bool
+localparam RD_OCE_EN = 0 ; // @IPC bool
+localparam RD_CLK_OR_POL_INV = 0 ; // @IPC bool
+localparam FAB_REG = 0 ; // @IPC bool
+localparam INIT_EN = 1 ; // @IPC bool
+localparam INIT_FILE = "ip_ram_cpu2_base_train.dat" ; // @IPC string
+localparam INIT_FORMAT = "HEX" ; // @IPC enum BIN,HEX
+localparam RST_VAL_EN = 0 ; // @IPC bool
+input  [WR_DATA_WIDTH-1:0]    wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+input  [WR_ADDR_WIDTH-1:0]    wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+input                         wr_en          ; //input write enable
+input                         wr_clk         ; //input write clock
+input                         wr_rst         ; //input write reset
+output [RD_DATA_WIDTH-1:0]    rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+input  [RD_ADDR_WIDTH-1:0]    rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+input                         rd_clk         ; //input read clock
+input                         rd_clk_en      ; //input read clock enable
+input                         rd_rst         ; //input read reset
+wire  [WR_DATA_WIDTH-1:0]     wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+wire  [WR_ADDR_WIDTH-1:0]     wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+wire                          wr_en          ; //input write enable
+wire                          wr_clk         ; //input write clock
+wire                          wr_clk_en      ; //input write clock enable
+wire                          wr_rst         ; //input write reset
+wire  [BE_WIDTH-1:0]          wr_byte_en     ; //input write reset
+wire                          wr_addr_strobe ; //input write address string
+wire  [RD_DATA_WIDTH-1:0]     rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+wire  [RD_ADDR_WIDTH-1:0]     rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+wire                          rd_clk         ; //input read clock
+wire                          rd_clk_en      ; //input read clock enable
+wire                          rd_rst         ; //input read reset
+wire                          rd_oce         ; //input read output register enable
+wire                          rd_addr_strobe ; //input read address string
+ip_ram_cpu2_cache_data64: identical module/ports/parameters to card148
+module ip_ram_cpu2_cache_data64 (
+    wr_data        , //input write data
+    wr_addr        , //input write address
+    wr_en          , //input write enable
+    wr_clk         , //input write clock
+    wr_rst         , //input write reset
+    wr_byte_en     , //input write reset
+    rd_data        , //output read data
+    rd_addr        , //input read address
+    rd_clk         , //input read clock
+    rd_clk_en      , //input read clock enable
+    rd_rst           //input read reset
+localparam CAS_MODE = "18K" ; // @IPC enum 18K,36K,64K
+localparam POWER_OPT = 0 ; // @IPC bool
+localparam RESET_TYPE = "ASYNC" ; // @IPC enum SYNC,ASYNC
+localparam SAMEWIDTH_EN = 1 ; // @IPC bool
+localparam WR_BYTE_EN = 1 ; // @IPC bool
+localparam BYTE_SIZE = 8 ; // @IPC enum 8,9
+localparam WR_ADDR_WIDTH = 11 ; // @IPC int 9,20
+localparam WR_DATA_WIDTH = 64 ; // @IPC int 1,1152
+localparam BE_WIDTH = 8 ; // @IPC int 1,128
+localparam WR_CLK_EN = 0 ; // @IPC bool
+localparam WR_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam RD_ADDR_WIDTH = 11 ; // @IPC int 9,20
+localparam RD_DATA_WIDTH = 64 ; // @IPC int 1,1152
+localparam RD_BE_WIDTH = 8 ; // @IPC int 2,128
+localparam RD_CLK_EN = 1 ; // @IPC bool
+localparam RD_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam OUTPUT_REG = 0 ; // @IPC bool
+localparam RD_OCE_EN = 0 ; // @IPC bool
+localparam RD_CLK_OR_POL_INV = 0 ; // @IPC bool
+localparam FAB_REG = 0 ; // @IPC bool
+localparam INIT_EN = 0 ; // @IPC bool
+localparam INIT_FILE = "NONE" ; // @IPC string
+localparam INIT_FORMAT = "HEX" ; // @IPC enum BIN,HEX
+localparam RST_VAL_EN = 0 ; // @IPC bool
+input  [WR_DATA_WIDTH-1:0]    wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+input  [WR_ADDR_WIDTH-1:0]    wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+input                         wr_en          ; //input write enable
+input                         wr_clk         ; //input write clock
+input                         wr_rst         ; //input write reset
+input  [BE_WIDTH-1:0]         wr_byte_en     ; //input write reset
+output [RD_DATA_WIDTH-1:0]    rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+input  [RD_ADDR_WIDTH-1:0]    rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+input                         rd_clk         ; //input read clock
+input                         rd_clk_en      ; //input read clock enable
+input                         rd_rst         ; //input read reset
+wire  [WR_DATA_WIDTH-1:0]     wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+wire  [WR_ADDR_WIDTH-1:0]     wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+wire                          wr_en          ; //input write enable
+wire                          wr_clk         ; //input write clock
+wire                          wr_clk_en      ; //input write clock enable
+wire                          wr_rst         ; //input write reset
+wire  [BE_WIDTH-1:0]          wr_byte_en     ; //input write reset
+wire                          wr_addr_strobe ; //input write address string
+wire  [RD_DATA_WIDTH-1:0]     rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+wire  [RD_ADDR_WIDTH-1:0]     rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+wire                          rd_clk         ; //input read clock
+wire                          rd_clk_en      ; //input read clock enable
+wire                          rd_rst         ; //input read reset
+wire                          rd_oce         ; //input read output register enable
+wire                          rd_addr_strobe ; //input read address string
+ip_ram_cpu2_cache_dtag: identical module/ports/parameters to card148
+module ip_ram_cpu2_cache_dtag (
+    wr_data        , //input write data
+    wr_addr        , //input write address
+    wr_en          , //input write enable
+    wr_clk         , //input write clock
+    wr_rst         , //input write reset
+    rd_data        , //output read data
+    rd_addr        , //input read address
+    rd_clk         , //input read clock
+    rd_clk_en      , //input read clock enable
+    rd_rst           //input read reset
+localparam CAS_MODE = "18K" ; // @IPC enum 18K,36K,64K
+localparam POWER_OPT = 0 ; // @IPC bool
+localparam RESET_TYPE = "ASYNC" ; // @IPC enum SYNC,ASYNC
+localparam SAMEWIDTH_EN = 1 ; // @IPC bool
+localparam WR_BYTE_EN = 0 ; // @IPC bool
+localparam BYTE_SIZE = 8 ; // @IPC enum 8,9
+localparam WR_ADDR_WIDTH = 9 ; // @IPC int 9,20
+localparam WR_DATA_WIDTH = 20 ; // @IPC int 1,1152
+localparam BE_WIDTH = 1 ; // @IPC int 1,128
+localparam WR_CLK_EN = 0 ; // @IPC bool
+localparam WR_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam RD_ADDR_WIDTH = 9 ; // @IPC int 9,20
+localparam RD_DATA_WIDTH = 20 ; // @IPC int 1,1152
+localparam RD_BE_WIDTH = 1 ; // @IPC int 2,128
+localparam RD_CLK_EN = 1 ; // @IPC bool
+localparam RD_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam OUTPUT_REG = 0 ; // @IPC bool
+localparam RD_OCE_EN = 0 ; // @IPC bool
+localparam RD_CLK_OR_POL_INV = 0 ; // @IPC bool
+localparam FAB_REG = 0 ; // @IPC bool
+localparam INIT_EN = 0 ; // @IPC bool
+localparam INIT_FILE = "NONE" ; // @IPC string
+localparam INIT_FORMAT = "HEX" ; // @IPC enum BIN,HEX
+localparam RST_VAL_EN = 0 ; // @IPC bool
+input  [WR_DATA_WIDTH-1:0]    wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+input  [WR_ADDR_WIDTH-1:0]    wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+input                         wr_en          ; //input write enable
+input                         wr_clk         ; //input write clock
+input                         wr_rst         ; //input write reset
+output [RD_DATA_WIDTH-1:0]    rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+input  [RD_ADDR_WIDTH-1:0]    rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+input                         rd_clk         ; //input read clock
+input                         rd_clk_en      ; //input read clock enable
+input                         rd_rst         ; //input read reset
+wire  [WR_DATA_WIDTH-1:0]     wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+wire  [WR_ADDR_WIDTH-1:0]     wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+wire                          wr_en          ; //input write enable
+wire                          wr_clk         ; //input write clock
+wire                          wr_clk_en      ; //input write clock enable
+wire                          wr_rst         ; //input write reset
+wire  [BE_WIDTH-1:0]          wr_byte_en     ; //input write reset
+wire                          wr_addr_strobe ; //input write address string
+wire  [RD_DATA_WIDTH-1:0]     rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+wire  [RD_ADDR_WIDTH-1:0]     rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+wire                          rd_clk         ; //input read clock
+wire                          rd_clk_en      ; //input read clock enable
+wire                          rd_rst         ; //input read reset
+wire                          rd_oce         ; //input read output register enable
+wire                          rd_addr_strobe ; //input read address string
+ip_ram_cpu2_cache_lru: identical module/ports/parameters to card148
+module ip_ram_cpu2_cache_lru (
+    wr_data        , //input write data
+    wr_addr        , //input write address
+    wr_en          , //input write enable
+    wr_clk         , //input write clock
+    wr_rst         , //input write reset
+    rd_data        , //output read data
+    rd_addr        , //input read address
+    rd_clk         , //input read clock
+    rd_clk_en      , //input read clock enable
+    rd_rst           //input read reset
+localparam CAS_MODE = "18K" ; // @IPC enum 18K,36K,64K
+localparam POWER_OPT = 0 ; // @IPC bool
+localparam RESET_TYPE = "ASYNC" ; // @IPC enum SYNC,ASYNC
+localparam SAMEWIDTH_EN = 1 ; // @IPC bool
+localparam WR_BYTE_EN = 0 ; // @IPC bool
+localparam BYTE_SIZE = 8 ; // @IPC enum 8,9
+localparam WR_ADDR_WIDTH = 9 ; // @IPC int 9,20
+localparam WR_DATA_WIDTH = 1 ; // @IPC int 1,1152
+localparam BE_WIDTH = 1 ; // @IPC int 1,128
+localparam WR_CLK_EN = 0 ; // @IPC bool
+localparam WR_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam RD_ADDR_WIDTH = 9 ; // @IPC int 9,20
+localparam RD_DATA_WIDTH = 1 ; // @IPC int 1,1152
+localparam RD_BE_WIDTH = 1 ; // @IPC int 2,128
+localparam RD_CLK_EN = 1 ; // @IPC bool
+localparam RD_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam OUTPUT_REG = 0 ; // @IPC bool
+localparam RD_OCE_EN = 0 ; // @IPC bool
+localparam RD_CLK_OR_POL_INV = 0 ; // @IPC bool
+localparam FAB_REG = 0 ; // @IPC bool
+localparam INIT_EN = 0 ; // @IPC bool
+localparam INIT_FILE = "NONE" ; // @IPC string
+localparam INIT_FORMAT = "HEX" ; // @IPC enum BIN,HEX
+localparam RST_VAL_EN = 0 ; // @IPC bool
+input  [WR_DATA_WIDTH-1:0]    wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+input  [WR_ADDR_WIDTH-1:0]    wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+input                         wr_en          ; //input write enable
+input                         wr_clk         ; //input write clock
+input                         wr_rst         ; //input write reset
+output [RD_DATA_WIDTH-1:0]    rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+input  [RD_ADDR_WIDTH-1:0]    rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+input                         rd_clk         ; //input read clock
+input                         rd_clk_en      ; //input read clock enable
+input                         rd_rst         ; //input read reset
+wire  [WR_DATA_WIDTH-1:0]     wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+wire  [WR_ADDR_WIDTH-1:0]     wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+wire                          wr_en          ; //input write enable
+wire                          wr_clk         ; //input write clock
+wire                          wr_clk_en      ; //input write clock enable
+wire                          wr_rst         ; //input write reset
+wire  [BE_WIDTH-1:0]          wr_byte_en     ; //input write reset
+wire                          wr_addr_strobe ; //input write address string
+wire  [RD_DATA_WIDTH-1:0]     rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+wire  [RD_ADDR_WIDTH-1:0]     rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+wire                          rd_clk         ; //input read clock
+wire                          rd_clk_en      ; //input read clock enable
+wire                          rd_rst         ; //input read reset
+wire                          rd_oce         ; //input read output register enable
+wire                          rd_addr_strobe ; //input read address string
+ip_ram_cpu2_cache_tag: identical module/ports/parameters to card148
+module ip_ram_cpu2_cache_tag (
+    wr_data        , //input write data
+    wr_addr        , //input write address
+    wr_en          , //input write enable
+    wr_clk         , //input write clock
+    wr_rst         , //input write reset
+    rd_data        , //output read data
+    rd_addr        , //input read address
+    rd_clk         , //input read clock
+    rd_clk_en      , //input read clock enable
+    rd_rst           //input read reset
+localparam CAS_MODE = "18K" ; // @IPC enum 18K,36K,64K
+localparam POWER_OPT = 0 ; // @IPC bool
+localparam RESET_TYPE = "ASYNC" ; // @IPC enum SYNC,ASYNC
+localparam SAMEWIDTH_EN = 1 ; // @IPC bool
+localparam WR_BYTE_EN = 0 ; // @IPC bool
+localparam BYTE_SIZE = 8 ; // @IPC enum 8,9
+localparam WR_ADDR_WIDTH = 9 ; // @IPC int 9,20
+localparam WR_DATA_WIDTH = 19 ; // @IPC int 1,1152
+localparam BE_WIDTH = 1 ; // @IPC int 1,128
+localparam WR_CLK_EN = 0 ; // @IPC bool
+localparam WR_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam RD_ADDR_WIDTH = 9 ; // @IPC int 9,20
+localparam RD_DATA_WIDTH = 19 ; // @IPC int 1,1152
+localparam RD_BE_WIDTH = 1 ; // @IPC int 2,128
+localparam RD_CLK_EN = 1 ; // @IPC bool
+localparam RD_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam OUTPUT_REG = 0 ; // @IPC bool
+localparam RD_OCE_EN = 0 ; // @IPC bool
+localparam RD_CLK_OR_POL_INV = 0 ; // @IPC bool
+localparam FAB_REG = 0 ; // @IPC bool
+localparam INIT_EN = 0 ; // @IPC bool
+localparam INIT_FILE = "NONE" ; // @IPC string
+localparam INIT_FORMAT = "HEX" ; // @IPC enum BIN,HEX
+localparam RST_VAL_EN = 0 ; // @IPC bool
+input  [WR_DATA_WIDTH-1:0]    wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+input  [WR_ADDR_WIDTH-1:0]    wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+input                         wr_en          ; //input write enable
+input                         wr_clk         ; //input write clock
+input                         wr_rst         ; //input write reset
+output [RD_DATA_WIDTH-1:0]    rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+input  [RD_ADDR_WIDTH-1:0]    rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+input                         rd_clk         ; //input read clock
+input                         rd_clk_en      ; //input read clock enable
+input                         rd_rst         ; //input read reset
+wire  [WR_DATA_WIDTH-1:0]     wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+wire  [WR_ADDR_WIDTH-1:0]     wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+wire                          wr_en          ; //input write enable
+wire                          wr_clk         ; //input write clock
+wire                          wr_clk_en      ; //input write clock enable
+wire                          wr_rst         ; //input write reset
+wire  [BE_WIDTH-1:0]          wr_byte_en     ; //input write reset
+wire                          wr_addr_strobe ; //input write address string
+wire  [RD_DATA_WIDTH-1:0]     rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+wire  [RD_ADDR_WIDTH-1:0]     rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+wire                          rd_clk         ; //input read clock
+wire                          rd_clk_en      ; //input read clock enable
+wire                          rd_rst         ; //input read reset
+wire                          rd_oce         ; //input read output register enable
+wire                          rd_addr_strobe ; //input read address string
+ip_ram_cpu2_tage: identical module/ports/parameters to card148
+module ip_ram_cpu2_tage (
+    wr_data        , //input write data
+    wr_addr        , //input write address
+    wr_en          , //input write enable
+    wr_clk         , //input write clock
+    wr_rst         , //input write reset
+    rd_data        , //output read data
+    rd_addr        , //input read address
+    rd_clk         , //input read clock
+    rd_clk_en      , //input read clock enable
+    rd_rst           //input read reset
+localparam CAS_MODE = "18K" ; // @IPC enum 18K,36K,64K
+localparam POWER_OPT = 0 ; // @IPC bool
+localparam RESET_TYPE = "ASYNC" ; // @IPC enum SYNC,ASYNC
+localparam SAMEWIDTH_EN = 1 ; // @IPC bool
+localparam WR_BYTE_EN = 0 ; // @IPC bool
+localparam BYTE_SIZE = 8 ; // @IPC enum 8,9
+localparam WR_ADDR_WIDTH = 9 ; // @IPC int 9,20
+localparam WR_DATA_WIDTH = 16 ; // @IPC int 1,1152
+localparam BE_WIDTH = 1 ; // @IPC int 1,128
+localparam WR_CLK_EN = 0 ; // @IPC bool
+localparam WR_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam RD_ADDR_WIDTH = 9 ; // @IPC int 9,20
+localparam RD_DATA_WIDTH = 16 ; // @IPC int 1,1152
+localparam RD_BE_WIDTH = 1 ; // @IPC int 2,128
+localparam RD_CLK_EN = 1 ; // @IPC bool
+localparam RD_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam OUTPUT_REG = 0 ; // @IPC bool
+localparam RD_OCE_EN = 0 ; // @IPC bool
+localparam RD_CLK_OR_POL_INV = 0 ; // @IPC bool
+localparam FAB_REG = 0 ; // @IPC bool
+localparam INIT_EN = 1 ; // @IPC bool
+localparam INIT_FILE = "ip_ram_cpu2_tage.dat" ; // @IPC string
+localparam INIT_FORMAT = "HEX" ; // @IPC enum BIN,HEX
+localparam RST_VAL_EN = 0 ; // @IPC bool
+input  [WR_DATA_WIDTH-1:0]    wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+input  [WR_ADDR_WIDTH-1:0]    wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+input                         wr_en          ; //input write enable
+input                         wr_clk         ; //input write clock
+input                         wr_rst         ; //input write reset
+output [RD_DATA_WIDTH-1:0]    rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+input  [RD_ADDR_WIDTH-1:0]    rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+input                         rd_clk         ; //input read clock
+input                         rd_clk_en      ; //input read clock enable
+input                         rd_rst         ; //input read reset
+wire  [WR_DATA_WIDTH-1:0]     wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+wire  [WR_ADDR_WIDTH-1:0]     wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+wire                          wr_en          ; //input write enable
+wire                          wr_clk         ; //input write clock
+wire                          wr_clk_en      ; //input write clock enable
+wire                          wr_rst         ; //input write reset
+wire  [BE_WIDTH-1:0]          wr_byte_en     ; //input write reset
+wire                          wr_addr_strobe ; //input write address string
+wire  [RD_DATA_WIDTH-1:0]     rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+wire  [RD_ADDR_WIDTH-1:0]     rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+wire                          rd_clk         ; //input read clock
+wire                          rd_clk_en      ; //input read clock enable
+wire                          rd_rst         ; //input read reset
+wire                          rd_oce         ; //input read output register enable
+wire                          rd_addr_strobe ; //input read address string
+ip_ram_cpu2_tage_train: identical module/ports/parameters to card148
+module ip_ram_cpu2_tage_train (
+    wr_data        , //input write data
+    wr_addr        , //input write address
+    wr_en          , //input write enable
+    wr_clk         , //input write clock
+    wr_rst         , //input write reset
+    rd_data        , //output read data
+    rd_addr        , //input read address
+    rd_clk         , //input read clock
+    rd_clk_en      , //input read clock enable
+    rd_rst           //input read reset
+localparam CAS_MODE = "18K" ; // @IPC enum 18K,36K,64K
+localparam POWER_OPT = 0 ; // @IPC bool
+localparam RESET_TYPE = "ASYNC" ; // @IPC enum SYNC,ASYNC
+localparam SAMEWIDTH_EN = 1 ; // @IPC bool
+localparam WR_BYTE_EN = 0 ; // @IPC bool
+localparam BYTE_SIZE = 8 ; // @IPC enum 8,9
+localparam WR_ADDR_WIDTH = 9 ; // @IPC int 9,20
+localparam WR_DATA_WIDTH = 16 ; // @IPC int 1,1152
+localparam BE_WIDTH = 1 ; // @IPC int 1,128
+localparam WR_CLK_EN = 0 ; // @IPC bool
+localparam WR_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam RD_ADDR_WIDTH = 9 ; // @IPC int 9,20
+localparam RD_DATA_WIDTH = 16 ; // @IPC int 1,1152
+localparam RD_BE_WIDTH = 1 ; // @IPC int 2,128
+localparam RD_CLK_EN = 1 ; // @IPC bool
+localparam RD_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam OUTPUT_REG = 0 ; // @IPC bool
+localparam RD_OCE_EN = 0 ; // @IPC bool
+localparam RD_CLK_OR_POL_INV = 0 ; // @IPC bool
+localparam FAB_REG = 0 ; // @IPC bool
+localparam INIT_EN = 1 ; // @IPC bool
+localparam INIT_FILE = "ip_ram_cpu2_tage_train.dat" ; // @IPC string
+localparam INIT_FORMAT = "HEX" ; // @IPC enum BIN,HEX
+localparam RST_VAL_EN = 0 ; // @IPC bool
+input  [WR_DATA_WIDTH-1:0]    wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+input  [WR_ADDR_WIDTH-1:0]    wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+input                         wr_en          ; //input write enable
+input                         wr_clk         ; //input write clock
+input                         wr_rst         ; //input write reset
+output [RD_DATA_WIDTH-1:0]    rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+input  [RD_ADDR_WIDTH-1:0]    rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+input                         rd_clk         ; //input read clock
+input                         rd_clk_en      ; //input read clock enable
+input                         rd_rst         ; //input read reset
+wire  [WR_DATA_WIDTH-1:0]     wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+wire  [WR_ADDR_WIDTH-1:0]     wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+wire                          wr_en          ; //input write enable
+wire                          wr_clk         ; //input write clock
+wire                          wr_clk_en      ; //input write clock enable
+wire                          wr_rst         ; //input write reset
+wire  [BE_WIDTH-1:0]          wr_byte_en     ; //input write reset
+wire                          wr_addr_strobe ; //input write address string
+wire  [RD_DATA_WIDTH-1:0]     rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+wire  [RD_ADDR_WIDTH-1:0]     rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+wire                          rd_clk         ; //input read clock
+wire                          rd_clk_en      ; //input read clock enable
+wire                          rd_rst         ; //input read reset
+wire                          rd_oce         ; //input read output register enable
+wire                          rd_addr_strobe ; //input read address string
+ip_ram_cpu3_btb: identical module/ports/parameters to card148
+module ip_ram_cpu3_btb (
+    wr_data        , //input write data
+    wr_addr        , //input write address
+    wr_en          , //input write enable
+    wr_clk         , //input write clock
+    wr_rst         , //input write reset
+    rd_data        , //output read data
+    rd_addr        , //input read address
+    rd_clk         , //input read clock
+    rd_clk_en      , //input read clock enable
+    rd_rst           //input read reset
+localparam CAS_MODE = "18K" ; // @IPC enum 18K,36K,64K
+localparam POWER_OPT = 0 ; // @IPC bool
+localparam RESET_TYPE = "ASYNC" ; // @IPC enum SYNC,ASYNC
+localparam SAMEWIDTH_EN = 1 ; // @IPC bool
+localparam WR_BYTE_EN = 0 ; // @IPC bool
+localparam BYTE_SIZE = 8 ; // @IPC enum 8,9
+localparam WR_ADDR_WIDTH = 9 ; // @IPC int 9,20
+localparam WR_DATA_WIDTH = 47 ; // @IPC int 1,1152
+localparam BE_WIDTH = 1 ; // @IPC int 1,128
+localparam WR_CLK_EN = 0 ; // @IPC bool
+localparam WR_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam RD_ADDR_WIDTH = 9 ; // @IPC int 9,20
+localparam RD_DATA_WIDTH = 47 ; // @IPC int 1,1152
+localparam RD_BE_WIDTH = 1 ; // @IPC int 2,128
+localparam RD_CLK_EN = 1 ; // @IPC bool
+localparam RD_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam OUTPUT_REG = 0 ; // @IPC bool
+localparam RD_OCE_EN = 0 ; // @IPC bool
+localparam RD_CLK_OR_POL_INV = 0 ; // @IPC bool
+localparam FAB_REG = 0 ; // @IPC bool
+localparam INIT_EN = 0 ; // @IPC bool
+localparam INIT_FILE = "NONE" ; // @IPC string
+localparam INIT_FORMAT = "HEX" ; // @IPC enum BIN,HEX
+localparam RST_VAL_EN = 0 ; // @IPC bool
+input  [WR_DATA_WIDTH-1:0]    wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+input  [WR_ADDR_WIDTH-1:0]    wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+input                         wr_en          ; //input write enable
+input                         wr_clk         ; //input write clock
+input                         wr_rst         ; //input write reset
+output [RD_DATA_WIDTH-1:0]    rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+input  [RD_ADDR_WIDTH-1:0]    rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+input                         rd_clk         ; //input read clock
+input                         rd_clk_en      ; //input read clock enable
+input                         rd_rst         ; //input read reset
+wire  [WR_DATA_WIDTH-1:0]     wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+wire  [WR_ADDR_WIDTH-1:0]     wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+wire                          wr_en          ; //input write enable
+wire                          wr_clk         ; //input write clock
+wire                          wr_clk_en      ; //input write clock enable
+wire                          wr_rst         ; //input write reset
+wire  [BE_WIDTH-1:0]          wr_byte_en     ; //input write reset
+wire                          wr_addr_strobe ; //input write address string
+wire  [RD_DATA_WIDTH-1:0]     rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+wire  [RD_ADDR_WIDTH-1:0]     rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+wire                          rd_clk         ; //input read clock
+wire                          rd_clk_en      ; //input read clock enable
+wire                          rd_rst         ; //input read reset
+wire                          rd_oce         ; //input read output register enable
+wire                          rd_addr_strobe ; //input read address string
+ip_ram_cpu3_icache_data128: identical module/ports/parameters to card148
+module ip_ram_cpu3_icache_data128 (
+    wr_data        , //input write data
+    wr_addr        , //input write address
+    wr_en          , //input write enable
+    wr_clk         , //input write clock
+    wr_rst         , //input write reset
+    rd_data        , //output read data
+    rd_addr        , //input read address
+    rd_clk         , //input read clock
+    rd_clk_en      , //input read clock enable
+    rd_rst           //input read reset
+localparam CAS_MODE = "18K" ; // @IPC enum 18K,36K,64K
+localparam POWER_OPT = 0 ; // @IPC bool
+localparam RESET_TYPE = "ASYNC" ; // @IPC enum SYNC,ASYNC
+localparam SAMEWIDTH_EN = 1 ; // @IPC bool
+localparam WR_BYTE_EN = 0 ; // @IPC bool
+localparam BYTE_SIZE = 8 ; // @IPC enum 8,9
+localparam WR_ADDR_WIDTH = 10 ; // @IPC int 9,20
+localparam WR_DATA_WIDTH = 128 ; // @IPC int 1,1152
+localparam BE_WIDTH = 16 ; // @IPC int 1,128
+localparam WR_CLK_EN = 0 ; // @IPC bool
+localparam WR_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam RD_ADDR_WIDTH = 10 ; // @IPC int 9,20
+localparam RD_DATA_WIDTH = 128 ; // @IPC int 1,1152
+localparam RD_BE_WIDTH = 16 ; // @IPC int 2,128
+localparam RD_CLK_EN = 1 ; // @IPC bool
+localparam RD_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam OUTPUT_REG = 0 ; // @IPC bool
+localparam RD_OCE_EN = 0 ; // @IPC bool
+localparam RD_CLK_OR_POL_INV = 0 ; // @IPC bool
+localparam FAB_REG = 0 ; // @IPC bool
+localparam INIT_EN = 0 ; // @IPC bool
+localparam INIT_FILE = "NONE" ; // @IPC string
+localparam INIT_FORMAT = "HEX" ; // @IPC enum BIN,HEX
+localparam RST_VAL_EN = 0 ; // @IPC bool
+input  [WR_DATA_WIDTH-1:0]    wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+input  [WR_ADDR_WIDTH-1:0]    wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+input                         wr_en          ; //input write enable
+input                         wr_clk         ; //input write clock
+input                         wr_rst         ; //input write reset
+output [RD_DATA_WIDTH-1:0]    rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+input  [RD_ADDR_WIDTH-1:0]    rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+input                         rd_clk         ; //input read clock
+input                         rd_clk_en      ; //input read clock enable
+input                         rd_rst         ; //input read reset
+wire  [WR_DATA_WIDTH-1:0]     wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+wire  [WR_ADDR_WIDTH-1:0]     wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+wire                          wr_en          ; //input write enable
+wire                          wr_clk         ; //input write clock
+wire                          wr_clk_en      ; //input write clock enable
+wire                          wr_rst         ; //input write reset
+wire  [BE_WIDTH-1:0]          wr_byte_en     ; //input write reset
+wire                          wr_addr_strobe ; //input write address string
+wire  [RD_DATA_WIDTH-1:0]     rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+wire  [RD_ADDR_WIDTH-1:0]     rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+wire                          rd_clk         ; //input read clock
+wire                          rd_clk_en      ; //input read clock enable
+wire                          rd_rst         ; //input read reset
+wire                          rd_oce         ; //input read output register enable
+wire                          rd_addr_strobe ; //input read address string
+ip_ram_cpu3_itab: identical module/ports/parameters to card148
+module ip_ram_cpu3_itab (
+    wr_data        , //input write data
+    wr_addr        , //input write address
+    wr_en          , //input write enable
+    wr_clk         , //input write clock
+    wr_rst         , //input write reset
+    rd_data        , //output read data
+    rd_addr        , //input read address
+    rd_clk         , //input read clock
+    rd_clk_en      , //input read clock enable
+    rd_rst           //input read reset
+localparam CAS_MODE = "18K" ; // @IPC enum 18K,36K,64K
+localparam POWER_OPT = 0 ; // @IPC bool
+localparam RESET_TYPE = "ASYNC" ; // @IPC enum SYNC,ASYNC
+localparam SAMEWIDTH_EN = 1 ; // @IPC bool
+localparam WR_BYTE_EN = 0 ; // @IPC bool
+localparam BYTE_SIZE = 8 ; // @IPC enum 8,9
+localparam WR_ADDR_WIDTH = 10 ; // @IPC int 9,20
+localparam WR_DATA_WIDTH = 32 ; // @IPC int 1,1152
+localparam BE_WIDTH = 1 ; // @IPC int 1,128
+localparam WR_CLK_EN = 0 ; // @IPC bool
+localparam WR_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam RD_ADDR_WIDTH = 10 ; // @IPC int 9,20
+localparam RD_DATA_WIDTH = 32 ; // @IPC int 1,1152
+localparam RD_BE_WIDTH = 1 ; // @IPC int 2,128
+localparam RD_CLK_EN = 1 ; // @IPC bool
+localparam RD_ADDR_STROBE_EN = 0 ; // @IPC bool
+localparam OUTPUT_REG = 0 ; // @IPC bool
+localparam RD_OCE_EN = 0 ; // @IPC bool
+localparam RD_CLK_OR_POL_INV = 0 ; // @IPC bool
+localparam FAB_REG = 0 ; // @IPC bool
+localparam INIT_EN = 0 ; // @IPC bool
+localparam INIT_FILE = "NONE" ; // @IPC string
+localparam INIT_FORMAT = "HEX" ; // @IPC enum BIN,HEX
+localparam RST_VAL_EN = 0 ; // @IPC bool
+input  [WR_DATA_WIDTH-1:0]    wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+input  [WR_ADDR_WIDTH-1:0]    wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+input                         wr_en          ; //input write enable
+input                         wr_clk         ; //input write clock
+input                         wr_rst         ; //input write reset
+output [RD_DATA_WIDTH-1:0]    rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+input  [RD_ADDR_WIDTH-1:0]    rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+input                         rd_clk         ; //input read clock
+input                         rd_clk_en      ; //input read clock enable
+input                         rd_rst         ; //input read reset
+wire  [WR_DATA_WIDTH-1:0]     wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+wire  [WR_ADDR_WIDTH-1:0]     wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+wire                          wr_en          ; //input write enable
+wire                          wr_clk         ; //input write clock
+wire                          wr_clk_en      ; //input write clock enable
+wire                          wr_rst         ; //input write reset
+wire  [BE_WIDTH-1:0]          wr_byte_en     ; //input write reset
+wire                          wr_addr_strobe ; //input write address string
+wire  [RD_DATA_WIDTH-1:0]     rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+wire  [RD_ADDR_WIDTH-1:0]     rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+wire                          rd_clk         ; //input read clock
+wire                          rd_clk_en      ; //input read clock enable
+wire                          rd_rst         ; //input read reset
+wire                          rd_oce         ; //input read output register enable
+wire                          rd_addr_strobe ; //input read address string

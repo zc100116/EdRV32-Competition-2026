@@ -1,0 +1,41 @@
+Source: synthesize/*_syn.vm; preserved independent GTP_DFF_C definitions
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_C /* \walk_cp_r[0]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \walk_cp_r[0]  (
+            .Q (walk_o[0]),
+            .C (N726),
+            .CLK (clk_i),
+            .D (N795));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_C /* \walk_cp_r[1]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \walk_cp_r[1]  (
+            .Q (walk_o[1]),
+            .C (N726),
+            .CLK (clk_i),
+            .D (N795));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_C /* \walk_cp_r[2]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \walk_cp_r[2]  (
+            .Q (walk_o[2]),
+            .C (N726),
+            .CLK (clk_i),
+            .D (N795));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_C /* \walk_cp_r[3]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \walk_cp_r[3]  (
+            .Q (walk_o[3]),
+            .C (N726),
+            .CLK (clk_i),
+            .D (N795));
+(* PAP_PRESERVE="TRUE" *)    GTP_DFF_C /* \walk_cp_r[4]  */ #(
+            .GRS_EN("TRUE"), 
+            .INIT(1'b0))
+        \walk_cp_r[4]  (
+            .Q (walk_o[4]),
+            .C (N726),
+            .CLK (clk_i),
+            .D (N795));
