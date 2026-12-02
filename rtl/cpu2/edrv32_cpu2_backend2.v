@@ -28,6 +28,9 @@ module edrv32_cpu2_backend2 #(
     input wire [31:0] ib_p1_pc_i,
     input wire ib_p0_known_i,
     input wire ib_err_i,
+    input wire [4:0] ib_nx_a_rs1_i,
+    input wire [4:0] ib_nx_b_rs1_i,
+    input wire [1:0] ib_nx_p0_i,
     input wire [1:0] ib_old_fp_i,
     input wire [1:0] ib_young_fp_i,
 
@@ -345,6 +348,9 @@ module edrv32_cpu2_backend2 #(
 
     // Registers are read from the bank that wrote them last.
     reg [31:0] rf_bank_r;
+    // spec 5.2: pipe-0 rs1 and its early base select, set a cycle ahead from the IB.
+    reg [4:0] d0_rs1_r;
+    reg [4:0] d0_epick_r;
 
     // ------------------------------------------------------------------
     // Flush and effective valids.
@@ -603,7 +609,7 @@ module edrv32_cpu2_backend2 #(
         .wr_en_i(rf0_we_w),
         .wr_addr_i(rf0_wa_w),
         .wr_data_i(rf0_wd_w),
-        .rd_addr_i(d0_rs1_w),
+        .rd_addr_i(d0_rs1_r),
         .rd_data_o(rf0_a_w)
     );
     edrv32_ram_cpu2_rf u_rf0_b (
@@ -635,7 +641,7 @@ module edrv32_cpu2_backend2 #(
         .wr_en_i(rf1_we_w),
         .wr_addr_i(wb1_rd_r),
         .wr_data_i(rf1_wd_w),
-        .rd_addr_i(d0_rs1_w),
+        .rd_addr_i(d0_rs1_r),
         .rd_data_o(rf1_a_w)
     );
     edrv32_ram_cpu2_rf u_rf1_b (
@@ -846,6 +852,10 @@ module edrv32_cpu2_backend2 #(
     wire [6:0] d1_pick1_w;
     wire [6:0] d1_pick2_w;
     wire [31:0] d0_base1_w;
+    /* verilator lint_off UNUSEDSIGNAL */
+    wire [31:0] d0_ebase_w;
+    /* verilator lint_on UNUSEDSIGNAL */
+    wire [14:0] d0_eaddr_lo_w;
     wire [31:0] d0_base2_w;
     wire [31:0] d1_base1_w;
     wire [31:0] d1_base2_w;
@@ -930,10 +940,67 @@ module edrv32_cpu2_backend2 #(
     // MUL final add never feeds the D$ address (PDS card 123 round 1). A stalled source
     // already blocks d0_fire_w. The address adder has no zero for x0, so a load based on
     // x0 goes normally.
+    // The address uses the select made a cycle ahead, so a load whose select changed goes
+    // normally.
     assign d_early_ok_w = d0_load_w && !d0_double_w && d0_rs1_w != 5'd0 && d0_src1_w == 3'b000 &&
-        d0_pick1_w[6:5] == 2'b00 && !ib_err_i;
+        d0_pick1_w[6:5] == 2'b00 && d0_epick_r == d0_pick1_w[4:0] && !ib_err_i;
     assign d_go_w = d0_fire_w && d_early_ok_w && dc_d_port_ok_i;
-    assign dc_d_addr_o = d0_base1_w + {{20{d0_instr_w[31]}}, d0_instr_w[31:20]};
+    // Only the D$ index bits use the select made ahead; the upper bits come from the D
+    // operand, which holds the same value whenever the load goes early.
+    assign d0_ebase_w = bypass(d0_epick_r, rf0_a_w, rf1_a_w);
+    assign d0_eaddr_lo_w = {1'b0, d0_ebase_w[13:0]} +
+        {1'b0, {2{d0_instr_w[31]}}, d0_instr_w[31:20]};
+    assign dc_d_addr_o = {d0_base1_w[31:14] + {18{d0_instr_w[31]}} +
+        {17'b0, d0_eaddr_lo_w[14]}, d0_eaddr_lo_w[13:0]};
+
+    // spec 5.2: next cycle's select, assuming every stage advances (E to M, M to W, W to
+    // WB) and with the bank bits after this cycle's WB writes. The late RF write port is
+    // left out; a load based on it then goes normally.
+    /* verilator lint_off UNUSEDSIGNAL */
+    function [4:0] next_pick;
+        input [4:0] rs_i;
+        reg [6:0] pick;
+        begin
+            pick = src_pick({mw1_valid_r && mw1_wen_r && mw1_rd_r == rs_i,
+                mw0_valid_r && mw0_wen_r && mw0_rd_r == rs_i,
+                em1_valid_r && em1_wen_r && em1_rd_r == rs_i,
+                em0_valid_r && em0_wen_r && em0_rd_r == rs_i,
+                de1_valid_r && de1_wen_r && de1_rd_r == rs_i,
+                de0_valid_r && de0_wen_r && de0_rd_r == rs_i},
+                (wb1_valid_r && wb1_wen_r && wb1_rd_r == rs_i) ||
+                (!(wb0_valid_r && wb0_wen_r && wb0_rd_r == rs_i) && rf_bank_r[rs_i]));
+            next_pick = pick[4:0];
+        end
+    endfunction
+    /* verilator lint_on UNUSEDSIGNAL */
+    wire [4:0] nx_pick_old_w;
+    wire [4:0] nx_pick_young_w;
+    wire [4:0] nx_pick_a_w;
+    wire [4:0] nx_pick_b_w;
+    assign nx_pick_old_w = next_pick(ib_old_instr_i[19:15]);
+    assign nx_pick_young_w = next_pick(ib_young_instr_i[19:15]);
+    assign nx_pick_a_w = next_pick(ib_nx_a_rs1_i);
+    assign nx_pick_b_w = next_pick(ib_nx_b_rs1_i);
+    always @(posedge clk_i) begin
+        case (ib_nx_p0_i)
+            2'd0: begin
+                d0_rs1_r <= ib_old_instr_i[19:15];
+                d0_epick_r <= nx_pick_old_w;
+            end
+            2'd1: begin
+                d0_rs1_r <= ib_young_instr_i[19:15];
+                d0_epick_r <= nx_pick_young_w;
+            end
+            2'd2: begin
+                d0_rs1_r <= ib_nx_a_rs1_i;
+                d0_epick_r <= nx_pick_a_w;
+            end
+            default: begin
+                d0_rs1_r <= ib_nx_b_rs1_i;
+                d0_epick_r <= nx_pick_b_w;
+            end
+        endcase
+    end
     assign dc_d_funct3_o = d0_f3_w;
     assign dc_d_go_o = d_go_w;
 

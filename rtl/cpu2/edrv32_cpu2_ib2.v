@@ -35,6 +35,12 @@ module edrv32_cpu2_ib2 #(
     output wire p0_known_o,
     output wire err_o,
 
+    // Next cycle's pipe-0 word for the early-load base (spec 5.2): rs1 of words a and b,
+    // and where it comes from (0 h0, 1 h1, 2 word a, 3 word b).
+    output wire [4:0] nx_a_rs1_o,
+    output wire [4:0] nx_b_rs1_o,
+    output wire [1:0] nx_p0_o,
+
     // FP words by age: {no integer destination, no integer rs1}; zero for other words.
     output wire [1:0] old_fp_o,
     output wire [1:0] young_fp_o,
@@ -325,6 +331,22 @@ module edrv32_cpu2_ib2 #(
     assign p1_pc_o = {p1_m_w ? meta1_r[150:122] : meta0_r[150:122],
         swap_o ? h0_w_r : h1_w_r, 2'b00};
     assign p0_known_o = swap_o || |h0_r[34:32];
+
+    // Next cycle's pipe 0, by the same selects as the head registers above.
+    wire [1:0] h0_src_w;
+    wire [1:0] h1_src_w;
+    wire h0_p1ok_nx_w;
+    wire h1_p0only_nx_w;
+    wire swap_nx_w;
+    assign h0_src_w = !keep1_w && !keep2_w ? 2'd2 : pop_i[0] ? 2'd1 : 2'd0;
+    assign h1_src_w = keep2_w ? 2'd1 : keep1_w ? 2'd2 : 2'd3;
+    assign h0_p1ok_nx_w = h0_src_w == 2'd2 ? a_w[33] : h0_src_w == 2'd1 ? h1_r[33] : h0_r[33];
+    assign h1_p0only_nx_w = h1_src_w == 2'd2 ? a_w[32] : h1_src_w == 2'd3 ? b_w[32] : h1_r[32];
+    assign swap_nx_w = !flush_i && (keep2_w || (keep1_w ? a_valid_w : b_valid_w)) &&
+        h0_p1ok_nx_w && h1_p0only_nx_w;
+    assign nx_p0_o = swap_nx_w ? h1_src_w : h0_src_w;
+    assign nx_a_rs1_o = a_w[19:15];
+    assign nx_b_rs1_o = b_w[19:15];
     assign err_o = h0_m_r ? meta1_r[121] : meta0_r[121];
     assign valid_o = {h1_valid_r, h0_valid_r};
 

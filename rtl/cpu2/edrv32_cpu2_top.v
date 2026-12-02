@@ -283,6 +283,9 @@ module edrv32_cpu2_top #(
             wire [31:0] ib_p1_pc_w;
             wire ib_p0_known_w;
             wire ib_err_w;
+            wire [4:0] ib_nx_a_rs1_w;
+            wire [4:0] ib_nx_b_rs1_w;
+            wire [1:0] ib_nx_p0_w;
             wire [1:0] ib_old_fp_w;
             wire [1:0] ib_young_fp_w;
             wire [1:0] ib_bx_w;
@@ -311,6 +314,9 @@ module edrv32_cpu2_top #(
                 .p1_pc_o(ib_p1_pc_w),
                 .p0_known_o(ib_p0_known_w),
                 .err_o(ib_err_w),
+                .nx_a_rs1_o(ib_nx_a_rs1_w),
+                .nx_b_rs1_o(ib_nx_b_rs1_w),
+                .nx_p0_o(ib_nx_p0_w),
                 .old_fp_o(ib_old_fp_w),
                 .young_fp_o(ib_young_fp_w),
                 .bx_o(ib_bx_w),
@@ -335,6 +341,9 @@ module edrv32_cpu2_top #(
                 .ib_p1_pc_i(ib_p1_pc_w),
                 .ib_p0_known_i(ib_p0_known_w),
                 .ib_err_i(ib_err_w),
+                .ib_nx_a_rs1_i(ib_nx_a_rs1_w),
+                .ib_nx_b_rs1_i(ib_nx_b_rs1_w),
+                .ib_nx_p0_i(ib_nx_p0_w),
                 .ib_old_fp_i(ib_old_fp_w),
                 .ib_young_fp_i(ib_young_fp_w),
                 .ib_bx_i(ib_bx_w),

@@ -596,7 +596,8 @@ module edrv32_cpu2_backend #(
     // spec 5.2: early address only from RF/completed values; stores never go early.
     assign d_early_ok_w = d_load_w && !d_double_w && d_src1_w[0] && !wb_mul_rs1_w && !ib_err_i;
     assign d_go_w = d_fire_w && d_early_ok_w && dc_d_port_ok_i;
-    assign dc_d_addr_o = d_eop1_w + d_imm_w;
+    // Loads use the I-type immediate; no format decode in this path (PDS card 138).
+    assign dc_d_addr_o = d_eop1_w + {{20{d_instr_w[31]}}, d_instr_w[31:20]};
     assign dc_d_funct3_o = d_f3_w;
     assign dc_d_go_o = d_go_w;
 

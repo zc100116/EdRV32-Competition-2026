@@ -311,6 +311,37 @@ module tb;
         $display("COLLIDE ic_ar=%0d ic_done=%0d dc_data=%0d dc_tag=%0d",
             ic_ar, ic_done, dc_data, dc_tag);
 
+    // spec 5.2 (W2): the registered pipe-0 rs1 equals the head's rs1 whenever a head is
+    // valid. EARLY counts early loads (go), and loads that met every other rule but went
+    // normally because their select changed since the cycle before (miss).
+    generate
+        if (ISSUE_WIDTH == 2) begin : g_early
+            longint unsigned early_go;
+            longint unsigned early_miss;
+            always @(posedge clk)
+                if (rst_n) begin
+                    if (dut.g_dual.u_backend.ib_valid_i[0] &&
+                        dut.g_dual.u_backend.d0_rs1_r != dut.g_dual.u_backend.d0_rs1_w)
+                        $fatal(1, "FAIL d0_rs1_r=%0d d0_rs1_w=%0d cycle=%0d",
+                            dut.g_dual.u_backend.d0_rs1_r, dut.g_dual.u_backend.d0_rs1_w,
+                            cycles);
+                    if (dut.g_dual.u_backend.d_go_w)
+                        early_go++;
+                    if (dut.g_dual.u_backend.d0_fire_w && dut.g_dual.u_backend.d0_load_w &&
+                        !dut.g_dual.u_backend.d0_double_w &&
+                        dut.g_dual.u_backend.d0_rs1_w != 5'd0 &&
+                        dut.g_dual.u_backend.d0_src1_w == 3'b000 &&
+                        dut.g_dual.u_backend.d0_pick1_w[6:5] == 2'b00 &&
+                        !dut.g_dual.u_backend.ib_err_i &&
+                        dut.g_dual.u_backend.dc_d_port_ok_i &&
+                        dut.g_dual.u_backend.d0_epick_r != dut.g_dual.u_backend.d0_pick1_w[4:0])
+                        early_miss++;
+                end
+            final
+                $display("EARLY go=%0d miss=%0d", early_go, early_miss);
+        end
+    endgenerate
+
     // spec fpu 5.5: when the low word of FLD or FSD leaves W, the high word enters it; until
     // the high word leaves, no interrupt is taken and no maintenance request is accepted.
     generate

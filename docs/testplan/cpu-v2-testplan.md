@@ -2,8 +2,8 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本/日期/状态 | v0.11 / 2026-12-02 / 已确认（v0.11 由协调者按规格 v0.19 更新） |
-| 对应规格 | cpu-v2-spec.md v0.19；F/FD同时受fpu-testplan约束 |
+| 版本/日期/状态 | v0.12 / 2026-12-02 / 已确认（v0.12 由协调者按规格 v0.20 更新） |
+| 对应规格 | cpu-v2-spec.md v0.20；F/FD同时受fpu-testplan约束 |
 | 关联文档 | cpu-v2-plan.md；既有cpu/cache规格仅用于兼容契约 |
 
 ## 1. 验证对象和范围
@@ -21,6 +21,8 @@
 | SoC verif/soc/ | edrv32_soc_top及DDR/ROM/UART等既有模型、CLINT/PLIC、DMA软件 | 系统出口、内存可见性、中断和性能 |
 
 同步RAM行为模型在同一时钟沿对同一地址既写又读时必须返回错误数据：数据、LRU、脏位和预测表返回取反的旧值，tag返回（旧值|新值）^1，即最容易误命中的值。核级testbench必须在每次运行结束时打印COLLIDE行，给出I$查询与同组tag写入同沿的次数（填充开始和结束分开）、D$查询与同一64位行数据写入同沿的次数、D$查询与同组tag写入同沿的次数。
+
+双发射核级testbench必须每拍检查：IB有有效头部时，寄存的管线0 rs1读地址等于管线0指令的rs1，不等即FAIL（cpu-v2-spec 5.2）。每次运行结束时打印EARLY行，给出提前访问的load数，以及满足其他条件、只因旁路选择与前一拍寄存的不同而按普通访问完成的load数。
 
 仿真必须用Verilator5 --timing；控制复位/X传播补充Icarus，厂商IP等价和PDS由Windows任务卡完成。退休观察必须使用cpu-v2-spec 3.11的字段；必须支持单/双退休，两条按年龄分别比较；DIV、FCVT.W和FP写回按目的寄存器与对应的退休指令配对。检查器必须位于verif，不进入可综合RTL。
 
@@ -116,3 +118,4 @@ perf必须运行两种CPU的三个固定Zba负载及FP联合性能；PDS单元�
 | 2026-12-01 | v0.9 | 按cpu-v2-spec v0.17更新CV13的FP配对范围 |
 | 2026-12-01 | v0.10 | 按cpu-v2-spec v0.18更新CV13的FLD/FSD配对位置 |
 | 2026-12-02 | v0.11 | 按cpu-v2-spec v0.19更新：RAM行为模型在同沿同址读写时返回错误数据，核级testbench打印COLLIDE计数，CV12增加ram_collide和fetch_collide |
+| 2026-12-02 | v0.12 | 按cpu-v2-spec v0.20更新：双发射每拍检查寄存的管线0 rs1，打印EARLY计数 |
