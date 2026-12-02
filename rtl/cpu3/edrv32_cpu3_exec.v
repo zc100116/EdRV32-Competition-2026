@@ -54,7 +54,10 @@ module edrv32_cpu3_exec (
     input wire rec_long_i,
     output wire [31:1] rec_pc_o,
 
-    // WB results written by the issue queue's WB registers.
+    // EX results for the memory address bypass, and the WB results that the issue
+    // queue's WB registers write.
+    output wire [31:0] ex0_res_o,
+    output wire [31:0] ex1_res_o,
     output reg [31:0] wb0_data_o,
     output reg [31:0] wb1_data_o,
 
@@ -114,6 +117,8 @@ module edrv32_cpu3_exec (
 
     wire [31:0] ex0_res_w;
     wire [31:0] ex1_res_w;
+    assign ex0_res_o = ex0_res_w;
+    assign ex1_res_o = ex1_res_w;
     // Outputs of reused modules that v3 does not need.
     wire [69:0] spare_w;
 
