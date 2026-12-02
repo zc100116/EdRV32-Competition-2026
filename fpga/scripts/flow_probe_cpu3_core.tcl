@@ -42,7 +42,7 @@ edrv32_stage project {
 
     # IP types instantiated by rtl/filelists/cpu3.f (fpga/ip/*.md).
     set edrv32_ips {
-        ip_lutram_cpu2_rf ip_lutram_cpu3_word6 ip_lutram_cpu3_flag
+        ip_lutram_cpu2_rf ip_lutram_cpu2_btb ip_lutram_cpu3_word6 ip_lutram_cpu3_flag
         ip_ram_cpu3_btb ip_ram_cpu3_itab
         ip_ram_cpu2_base ip_ram_cpu2_base_train
         ip_ram_cpu2_tage ip_ram_cpu2_tage_train

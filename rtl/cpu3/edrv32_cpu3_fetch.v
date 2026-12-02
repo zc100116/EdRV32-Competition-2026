@@ -100,7 +100,13 @@ module edrv32_cpu3_fetch (
     reg f2_cacheable_r;
     reg f2_miss_r;
     reg [63:0] f2_data_r;
-    reg [1:0] f2_sel_r;
+    // F1 prediction from the small BTB, checked in F2 against the main BTB and TAGE.
+    reg f2_utaken_r;
+    reg f2_ucall_r;
+    reg f2_uret_r;
+    reg [1:0] f2_upos_r;
+    reg [35:0] f2_btb0_r;
+    reg [35:0] f2_btb1_r;
     reg [31:1] f2_next_r;
     reg [31:3] f2_seq_r;
     reg [9:0] f2_it_idx_r;
@@ -148,11 +154,22 @@ module edrv32_cpu3_fetch (
     wire [31:0] itab_w;
     wire [1:0] tage_base_w;
     wire [1:0] hit_w;
-    wire [1:0] taken_w;
     wire first0_w;
-    wire [1:0] sel_w;
     wire [31:1] tgt0_w;
     wire [31:1] tgt1_w;
+    wire [1:0] ub_we_w;
+    wire [5:0] ub_wa_w;
+    wire [58:0] ub_wd0_w;
+    wire [58:0] ub_wd1_w;
+    wire [58:0] ub0_w;
+    wire [58:0] ub1_w;
+    wire [1:0] uhit_w;
+    wire [1:0] utaken_w;
+    wire ufirst0_w;
+    wire [1:0] usel_w;
+    wire [31:1] utgt0_w;
+    wire [31:1] utgt1_w;
+    reg [5:0] ub_ra_r;
     wire [31:3] seq_w;
     wire [31:1] ret_tgt_w;
     wire [31:1] pred_next_w;
@@ -174,16 +191,42 @@ module edrv32_cpu3_fetch (
         .rd_addr_i(next_pc_w[10:3]),
         .rd_data_o(btb1_w)
     );
+    // Small BTB, 64 sets x 2 ways in LUTRAM: {valid, tag pc[20:9], pos, call, kind,
+    // target}, 49 of 59 bits. F1 predicts from it; the main BTB above is checked in F2
+    // and refills both ways of the set when F2 overrides F1.
+    always @(posedge clk_i) begin
+        if (launch_w)
+            ub_ra_r <= next_pc_w[8:3];
+    end
+    edrv32_ram_cpu2_btb u_ubtb0 (
+        .clk_i(clk_i),
+        .wr_en_i(ub_we_w[0]),
+        .wr_addr_i(ub_wa_w),
+        .wr_data_i(ub_wd0_w),
+        .rd_addr_i(ub_ra_r),
+        .rd_data_o(ub0_w)
+    );
+    edrv32_ram_cpu2_btb u_ubtb1 (
+        .clk_i(clk_i),
+        .wr_en_i(ub_we_w[1]),
+        .wr_addr_i(ub_wa_w),
+        .wr_data_i(ub_wd1_w),
+        .rd_addr_i(ub_ra_r),
+        .rd_data_o(ub1_w)
+    );
     assign hit_w[0] = btb0_w[46:36] == {1'b1, f1_pc_r[20:11]} && btb0_w[35:34] >= f1_pc_r[2:1];
     assign hit_w[1] = btb1_w[46:36] == {1'b1, f1_pc_r[20:11]} && btb1_w[35:34] >= f1_pc_r[2:1];
-    assign taken_w[0] = hit_w[0] && (btb0_w[32:31] != K_COND ||
-        (btb0_w[35] ? tage_base_w[1] : tage_base_w[0]));
-    assign taken_w[1] = hit_w[1] && (btb1_w[32:31] != K_COND ||
-        (btb1_w[35] ? tage_base_w[1] : tage_base_w[0]));
+    assign uhit_w[0] = ub0_w[48:36] == {1'b1, f1_pc_r[20:9]} && ub0_w[35:34] >= f1_pc_r[2:1];
+    assign uhit_w[1] = ub1_w[48:36] == {1'b1, f1_pc_r[20:9]} && ub1_w[35:34] >= f1_pc_r[2:1];
+    assign utaken_w[0] = uhit_w[0] && (ub0_w[32:31] != K_COND ||
+        (ub0_w[35] ? tage_base_w[1] : tage_base_w[0]));
+    assign utaken_w[1] = uhit_w[1] && (ub1_w[32:31] != K_COND ||
+        (ub1_w[35] ? tage_base_w[1] : tage_base_w[0]));
     // spec 5.2.2: of two taken branches the first one in the group wins.
     assign first0_w = btb0_w[35:34] <= btb1_w[35:34];
-    assign sel_w[0] = taken_w[0] && (!taken_w[1] || first0_w);
-    assign sel_w[1] = taken_w[1] && !(taken_w[0] && first0_w);
+    assign ufirst0_w = ub0_w[35:34] <= ub1_w[35:34];
+    assign usel_w[0] = utaken_w[0] && (!utaken_w[1] || ufirst0_w);
+    assign usel_w[1] = utaken_w[1] && !(utaken_w[0] && ufirst0_w);
     // spec 5.2.4: an indirect jump without a table entry uses the BTB target.
     function [31:1] target;
         input [32:0] entry_i;
@@ -195,8 +238,10 @@ module edrv32_cpu3_fetch (
     assign ret_tgt_w = {ras_top_r[31:3] + {28'b0, ras_top_r[2]}, ras_top_r[1:0]};
     assign tgt0_w = target(btb0_w[32:0], itab_w, ret_tgt_w);
     assign tgt1_w = target(btb1_w[32:0], itab_w, ret_tgt_w);
+    assign utgt0_w = target(ub0_w[32:0], itab_w, ret_tgt_w);
+    assign utgt1_w = target(ub1_w[32:0], itab_w, ret_tgt_w);
     assign seq_w = f1_pc_r[31:3] + 29'd1;
-    assign pred_next_w = sel_w[0] ? tgt0_w : sel_w[1] ? tgt1_w : {seq_w, 2'b00};
+    assign pred_next_w = usel_w[0] ? utgt0_w : usel_w[1] ? utgt1_w : {seq_w, 2'b00};
 
     // ------------------------------------------------------------------
     // F2: miss, TAGE correction, and the group sent to align.
@@ -220,7 +265,19 @@ module edrv32_cpu3_fetch (
     assign c_sel_w[1] = c_taken_w[1] && !(c_taken_w[0] && f2_first0_r);
     assign c_next_w = c_sel_w[0] ? f2_tgt0_r : c_sel_w[1] ? f2_tgt1_r : {f2_seq_r, 2'b00};
     assign c_last_w = c_sel_w[0] ? f2_pos0_r : c_sel_w[1] ? f2_pos1_r : 2'd3;
-    assign f2_ovr_w = f2_push_w && c_sel_w != f2_sel_r;
+    // F2 overrides F1 when the next address, call, return or call position differ. The
+    // target compares use registers only; c_sel picks one of them.
+    wire c_call_w;
+    wire c_ret_w;
+    wire eq0_w;
+    wire eq1_w;
+    assign c_call_w = |(c_sel_w & f2_call_r);
+    assign c_ret_w = |(c_sel_w & f2_ret_r);
+    assign eq0_w = f2_utaken_r && f2_tgt0_r == f2_next_r;
+    assign eq1_w = f2_utaken_r && f2_tgt1_r == f2_next_r;
+    assign f2_ovr_w = f2_push_w && ((c_sel_w[0] ? !eq0_w : c_sel_w[1] ? !eq1_w : f2_utaken_r) ||
+        c_call_w != f2_ucall_r || c_ret_w != f2_uret_r ||
+        (c_call_w && c_last_w != f2_upos_r));
     assign grp_valid_o = f2_push_w;
     assign grp_pc_o = f2_pc_r[31:3];
     assign grp_data_o = f2_data_r;
@@ -290,7 +347,12 @@ module edrv32_cpu3_fetch (
             f2_err_r <= f1_err_w;
             f2_cacheable_r <= f1_cacheable_w;
             f2_data_r <= ic_data_i;
-            f2_sel_r <= sel_w;
+            f2_utaken_r <= |usel_w;
+            f2_ucall_r <= f1_call_w;
+            f2_uret_r <= f1_ret_w;
+            f2_upos_r <= f1_pos_w;
+            f2_btb0_r <= btb0_w[35:0];
+            f2_btb1_r <= btb1_w[35:0];
             f2_next_r <= pred_next_w;
             f2_seq_r <= seq_w;
             f2_it_idx_r <= f1_it_idx_r;
@@ -464,10 +526,10 @@ module edrv32_cpu3_fetch (
     wire f1_call_w;
     wire f1_ret_w;
     wire [1:0] f1_pos_w;
-    assign f1_call_w = (sel_w[0] && btb0_w[33]) || (sel_w[1] && btb1_w[33]);
-    assign f1_ret_w = (sel_w[0] && btb0_w[32:31] == K_RET) ||
-        (sel_w[1] && btb1_w[32:31] == K_RET);
-    assign f1_pos_w = sel_w[0] ? btb0_w[35:34] : btb1_w[35:34];
+    assign f1_call_w = (usel_w[0] && ub0_w[33]) || (usel_w[1] && ub1_w[33]);
+    assign f1_ret_w = (usel_w[0] && ub0_w[32:31] == K_RET) ||
+        (usel_w[1] && ub1_w[32:31] == K_RET);
+    assign f1_pos_w = usel_w[0] ? ub0_w[35:34] : ub1_w[35:34];
     assign ras_push_w = redir_valid_i ? redir_call_i :
         f2_ovr_w ? |(c_sel_w & f2_call_r) : f1_go_w && f1_call_w;
     assign ras_pop_w = redir_valid_i ? redir_ret_i :
@@ -550,6 +612,12 @@ module edrv32_cpu3_fetch (
     assign btb_we_w[1] = !ic_ready_i || (trn_valid_i && trn_clear_i && trn_way_w[1]) ||
         (trn_write_w && (trn_way_w[1] || (trn_way_w == 2'b00 && victim_r)));
     assign btb_wa_w = ic_ready_i ? pc_rd_w[7:0] : init_r;
+    // The small BTB copies both ways of the main BTB set on an F2 override; a way that
+    // missed is cleared. I$ initialisation clears it too.
+    assign ub_we_w = {2{!ic_ready_i || f2_ovr_w}};
+    assign ub_wa_w = ic_ready_i ? f2_pc_r[8:3] : init_r[5:0];
+    assign ub_wd0_w = {10'b0, ic_ready_i && f2_btb_hit_r[0], f2_pc_r[20:9], f2_btb0_r};
+    assign ub_wd1_w = {10'b0, ic_ready_i && f2_btb_hit_r[1], f2_pc_r[20:9], f2_btb1_r};
     assign btb_wd_w = {ic_ready_i && !trn_clear_i, pc_rd_w[17:8], trn_pos_i, trn_call_i,
         trn_kind_w, trn_target_i};
     always @(posedge clk_i or negedge rst_n_i) begin
@@ -598,6 +666,7 @@ module edrv32_cpu3_fetch (
     );
 
     /* verilator lint_off UNUSEDSIGNAL */
-    wire unused_w = ^{unused_device_w, exec_rd_w[63], rec_rd_w[191:177], pc_rd_w[31:29]};
+    wire unused_w = ^{unused_device_w, exec_rd_w[63], rec_rd_w[191:177], pc_rd_w[31:29],
+        ub0_w[58:49], ub1_w[58:49]};
     /* verilator lint_on UNUSEDSIGNAL */
 endmodule

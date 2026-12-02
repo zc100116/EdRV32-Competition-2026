@@ -1,5 +1,6 @@
 +incdir+../include
 ../tech/edrv32_ram_cpu2_rf.v
+../tech/edrv32_ram_cpu2_btb.v
 ../tech/edrv32_ram_cpu2_base.v
 ../tech/edrv32_ram_cpu2_base_train.v
 ../tech/edrv32_ram_cpu2_tage.v
