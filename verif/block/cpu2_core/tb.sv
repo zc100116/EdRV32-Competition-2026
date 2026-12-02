@@ -289,12 +289,15 @@ module tb;
 
     // spec 5.5: the LRU records only lookups that served an access: an early load in its
     // first E cycle, a memory access in M (its E read, or the S_REPLAY read of the M
-    // address, spec 5.2 3; M may be empty by then), the W request in S_CHECK, or a W2
-    // store through its tag copy. lru_src_ok holds the previous cycle's answer, when
-    // lru_upd_r was set.
+    // address, spec 5.2 3; M may be empty by then, and in W2 an older word in pipe 1 may
+    // have cancelled the load as it left E), the W request in S_CHECK, or a W2 store
+    // through its tag copy. lru_src_ok holds the previous cycle's answer, when lru_upd_r
+    // was set; lru_dbg the previous cycle's sources for the FAIL line.
     wire lru_m_mem;
     reg lru_src_ok;
     reg lru_replay;
+    reg lru_fired;
+    reg [35:0] lru_dbg;
     generate
         if (ISSUE_WIDTH == 1) begin : g_lru_single
             assign lru_m_mem = dut.g_single.u_backend.em_valid_r &&
@@ -306,15 +309,22 @@ module tb;
     endgenerate
     always @(posedge clk) begin
         lru_replay <= dut.u_dcache.state_r == dut.u_dcache.S_REPLAY;
+        lru_fired <= dut.u_dcache.e_fire_i;
+        lru_dbg <= {dut.u_dcache.state_r, dut.u_dcache.e_fresh_r, lru_m_mem, lru_fired,
+            lru_replay, dut.u_dcache.lk_addr_r[13:5], dut.u_dcache.m_addr_i[13:5],
+            dut.u_dcache.e_early_addr_i[13:5]};
         lru_src_ok <= dut.u_dcache.st_sel_w ||
             dut.u_dcache.state_r == dut.u_dcache.S_CHECK ||
             (dut.u_dcache.e_fresh_r &&
             dut.u_dcache.lk_addr_r[13:5] == dut.u_dcache.e_early_addr_i[13:5]) ||
-            ((lru_m_mem || lru_replay) &&
+            ((lru_m_mem || lru_fired || lru_replay) &&
             dut.u_dcache.lk_addr_r[13:5] == dut.u_dcache.m_addr_i[13:5]);
         if (rst_n && dut.u_dcache.lru_upd_r && !lru_src_ok)
-            $fatal(1, "FAIL lru update idx=%0d without an access cycle=%0d",
-                dut.u_dcache.lru_upd_idx_r, cycles);
+            $fatal(1, {"FAIL lru update idx=%0d without an access cycle=%0d state=%0d ",
+                "fresh=%0d m_mem=%0d fired=%0d replay=%0d lk=%0d m=%0d early=%0d"},
+                dut.u_dcache.lru_upd_idx_r, cycles, lru_dbg[35:31], lru_dbg[30],
+                lru_dbg[29], lru_dbg[28], lru_dbg[27], lru_dbg[26:18], lru_dbg[17:9],
+                lru_dbg[8:0]);
     end
 
     // CV12: cache lookups on the edge that writes the same RAM address. ic_ar and ic_done
