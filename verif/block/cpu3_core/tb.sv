@@ -330,6 +330,14 @@ module tb;
             dut.u_lsu.g_lt[5].reason_r, dut.u_lsu.g_lt[4].reason_r,
             dut.u_lsu.g_lt[3].reason_r, dut.u_lsu.g_lt[2].reason_r,
             dut.u_lsu.g_lt[1].reason_r, dut.u_lsu.g_lt[0].reason_r);
+        for (int q = 0; q < 10; q++)
+            if (mq_valid[q])
+                $display("DUMP mq %0d rob=%0d store=%0d issued=%0d req=%0d block=%0d %s", q,
+                    mq_rob[q], mq_store[q], mq_issued[q], mq_req[q], mq_block[q],
+                    $sformatf("wait=%0d ps=%0d mark=%0d", mq_wait[q], mq_ps[q], mq_mark[q]));
+        $display("DUMP iq load_hold=%0d mem_hold=%0d fail=%0d int_cnt=%0d mem_cnt=%0d",
+            dut.u_lsu.load_hold_o, dut.u_lsu.mem_hold_o, dut.u_lsu.fail_o, dut.iq_int_cnt_w,
+            dut.u_iq.mem_cnt_o);
     endtask
 
     // +DRAIN_LOG: one line per drain D2 cycle, load allocation and miss register change.
@@ -417,6 +425,22 @@ module tb;
             dut.u_iq.g_mem[gq].rob_r == hd_rob;
         assign hq_req[gq] = here && dut.u_iq.g_mem[gq].req_r;
         assign hq_noreq[gq] = here && !dut.u_iq.g_mem[gq].req_r;
+    end
+    // Memory queue entries for the hang dump.
+    bit [9:0] mq_valid, mq_issued, mq_req, mq_block, mq_store, mq_wait;
+    bit [6:0] mq_rob[10];
+    bit [6:0] mq_ps[10];
+    bit [2:0] mq_mark[10];
+    for (gq = 0; gq < 10; gq++) begin : g_mq
+        assign mq_valid[gq] = dut.u_iq.g_mem[gq].valid_r;
+        assign mq_issued[gq] = dut.u_iq.g_mem[gq].issued_r;
+        assign mq_req[gq] = dut.u_iq.g_mem[gq].req_r;
+        assign mq_block[gq] = dut.u_iq.g_mem[gq].block_r;
+        assign mq_store[gq] = dut.u_iq.g_mem[gq].store_r;
+        assign mq_wait[gq] = dut.u_iq.g_mem[gq].u_src.wait_r;
+        assign mq_rob[gq] = dut.u_iq.g_mem[gq].rob_r;
+        assign mq_ps[gq] = dut.u_iq.g_mem[gq].u_src.ps_r;
+        assign mq_mark[gq] = dut.u_iq.g_mem[gq].u_src.mark_o;
     end
     for (gq = 0; gq < 16; gq++) begin : g_hl
         wire here = dut.u_lsu.g_lt[gq].valid_r && dut.u_lsu.g_lt[gq].rob_r == hd_rob;
