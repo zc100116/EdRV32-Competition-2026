@@ -2,17 +2,23 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | v0.7 |
+| 版本 | v0.8 |
 | 日期 | 2026-12-02 |
-| 状态 | 已确认（用户 2026-12-01；v0.7 三发射 2026-12-02） |
-| 范围 | 三发射乱序 RV32 CPU IP 的第一版：整数核、L1 I$/D$ 和 cache 控制寄存器。不包括 A、S/U 态、Sv32、Zicbom、L2、FPU 和 HPM 事件计数器 |
+| 状态 | 已确认（用户 2026-12-01；v0.7 三发射 2026-12-02；v0.8 两个型号 2026-12-02） |
+| 范围 | 三发射乱序 RV32 CPU IP 的基础型号：整数核、L1 I$/D$ 和 cache 控制寄存器。不包括 A、S/U 态、Sv32、Zicbom、L2、FPU 和 HPM 事件计数器（这些属于 Linux 型号，见 1.3） |
 | 关联文档 | docs/design/2026-12-01-cpu3-architecture.md、docs/design/2026-12-01-cpu3-microarch.md、docs/design/2026-12-02-cpu3-3wide.md、docs/testplan/cpu-v3-testplan.md、docs/plan/cpu-v3-plan.md；引用的兼容契约：docs/spec/cpu-v2-spec.md v0.18、docs/spec/cpu-spec.md v0.23、docs/spec/cache-spec.md v0.14、docs/spec/edrv32-soc-spec.md |
 
 ## 1. 概述
 
 1.1 CPU v3 必须是可移植的独立 IP，工作在 clk_sys，通过两个 AXI64 主口访问系统总线。
 
-1.2 本规格只规定第一版。引用 cpu-v2-spec、cpu-spec 和 cache-spec 时，只采用外部接口、CSR、异常、PMA 和 cache 维护等软件可见契约，不采用其中的流水线实现和时序数字；与本规格不同的地方，以本规格为准。
+1.2 本规格只规定基础型号。引用 cpu-v2-spec、cpu-spec 和 cache-spec 时，只采用外部接口、CSR、异常、PMA 和 cache 维护等软件可见契约，不采用其中的流水线实现和时序数字；与本规格不同的地方，以本规格为准。
+
+1.3 CPU v3 分为两个型号：
+- **基础型号**：RV32IMC + Zicsr / Zicntr / Zifencei / Zba / Zbb，只有 M 态，面向最高性能，由本规格规定；
+- **Linux 型号**：在基础型号上增加 A、S/U 态、Sv32、Zicbom、L2 和 D$ 别名处理等运行 Linux 所需的功能，另写规格（9 节 P5）。
+
+两个型号共用一份 RTL，由一个构建参数选择；基础型号不得包含只属于 Linux 型号的逻辑，两个型号都必须完整回归。
 
 ## 2. 功能描述
 
@@ -274,7 +280,7 @@ I$、cache 控制寄存器、MUL、DIV、ALU、移位和 Zbb 应先复用 W2 的
 | P2 | 最终资源和各模块预算 | 第一版 PDS |
 | P3 | CoreMark/MHz、各程序周期和瓶颈 | 第一版 RTL 仿真 |
 | P4 | 是否加入 DP 直接发射和提前地址 | 三发射 PDS 探针；按 IPC × 频率决定 |
-| P5 | 第二阶段的 A、S/U、Sv32、Zicbom、L2 和 D$ 别名处理 | P4 确定后另写规格 |
+| P5 | Linux 型号：A、S/U、Sv32、Zicbom、L2 和 D$ 别名处理 | 基础型号的 P4 确定后另写规格 |
 | P6 | 第三阶段的 FD | 第二阶段完成后另写规格 |
 
 ## 10. 变更记录
@@ -288,3 +294,4 @@ I$、cache 控制寄存器、MUL、DIV、ALU、移位和 Zbb 应先复用 W2 的
 | 2026-12-01 | v0.5 | 5.4.3：发射队列改为广播寄存器号，多拍指令的表项不再保留到唤醒依赖者。原因和面积数据见 2026-12-01-cpu3-microarch.md；属于内部结构调整 |
 | 2026-12-02 | v0.6 | 1 节预测器、5.2.1、5.2.2：F1 改用 128 项小 BTB（LUTRAM）预测，512 项主 BTB 在 F2 核对并纠正。原因：卡 141 中主 BTB 块 RAM 输出到 I$ 地址的取指回路只到 154.5 MHz；数据见 2026-12-01-cpu3-microarch.md 和 docs/reports/2026-12-02-perf-cpu3-first-version.md。用户 2026-12-02 确认 |
 | 2026-12-02 | v0.7 | 改为三发射：16 字节取指、AL/RN/提交各 3 条、ALU2、160 个物理寄存器、整数队列 18 项（3 bank）、访存队列 8 项；P4 改为缩短流水线的两项；资源预算按估算更新。原因和数据见 2026-12-02-cpu3-perf-area-study.md、2026-12-02-cpu3-3wide.md。用户 2026-12-02 确认 C |
+| 2026-12-02 | v0.8 | 1.3、范围、P5：CPU v3 分为基础型号（RV32IMC + Zicsr/Zicntr/Zifencei/Zba/Zbb，只有 M 态）和 Linux 型号（另加 A、S/U、Sv32、Zicbom、L2、D$ 别名处理），共用 RTL，由构建参数选择；本规格只规定基础型号。用户 2026-12-02 决定 |
