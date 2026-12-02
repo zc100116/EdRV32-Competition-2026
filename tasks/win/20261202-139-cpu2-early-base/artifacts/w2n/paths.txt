@@ -1,0 +1,32 @@
+1 h0_r
+不在最差 200 条
+
+1 h1_r
+不在最差 200 条
+
+1 head_instr_r
+不在最差 200 条
+
+1 rf_bank_r
+不在最差 200 条
+
+1 d0_epick_r
+不在最差 200 条
+
+1 d0_rs1_r
+不在最差 200 条
+
+2 d0_epick/d0_rs1终点
+Startpoint	Endpoint	Slack(ns)	Logic Levels	Path Type
+u_core/u_frontend/f2_data_r[63]/opit_0_L6QL5Q_perm/CLK	u_core/g_dual.u_backend/d0_rs1_r[3]/opit_0_L6Q_perm/I2	0.198	7	max (slow corner)
+
+3 IB meta0/meta1/h0/h1终点
+Startpoint	Endpoint	Slack(ns)	Logic Levels	Path Type
+u_core/g_dual.u_backend/late_rd_r[3]/opit_0/CLK	u_core/g_dual.u_ib/meta0_r[44]/opit_0_L6Q_perm/CE	0.430	5	max (slow corner)
+
+4 de0/1_sel1/2起点
+Startpoint	Endpoint	Slack(ns)	Logic Levels	Path Type
+u_core/g_dual.u_backend/de1_sel1_r_reg[0]/opit_0_inv_L6Q_perm/CLK	u_core/g_dual.u_backend/em1_res_r[14]/opit_0/D	0.251	5	max (slow corner)
+
+第1类最差路径逐级明细
+没有
