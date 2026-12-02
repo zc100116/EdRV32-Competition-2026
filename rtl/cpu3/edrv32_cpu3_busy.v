@@ -32,7 +32,8 @@ module edrv32_cpu3_busy (
     /* verilator lint_off UNUSEDSIGNAL */
     function [2:0] bank;
         input [7:0] reg_i;
-        bank = reg_i[7:6] == 2'd3 ? {2'b01, reg_i[5]} : {1'b0, reg_i[7:6]};
+        bank = reg_i[7:6] == 2'd3 ? (reg_i[5] ? 3'd4 : 3'd3) :
+            {1'b0, reg_i[7:6]};
     endfunction
     /* verilator lint_on UNUSEDSIGNAL */
 

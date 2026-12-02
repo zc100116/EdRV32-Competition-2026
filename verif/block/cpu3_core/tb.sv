@@ -333,6 +333,12 @@ module tb;
                 $display("DUMP mq %0d rob=%0d store=%0d issued=%0d req=%0d block=%0d %s", q,
                     mq_rob[q], mq_store[q], mq_issued[q], mq_req[q], mq_block[q],
                     $sformatf("wait=%0d ps=%0d mark=%0d", mq_wait[q], mq_ps[q], mq_mark[q]));
+        for (int q = 0; q < 18; q++)
+            if (iq_valid[q])
+                $display("DUMP iq %0d rob=%0d unit=%0d issued=%0d req=%0d wait=%b ps=%0d,%0d",
+                    q, iq_rob[q], iq_unit[q], iq_issued[q], iq_req[q], iq_wait[q],
+                    iq_ps1[q], iq_ps2[q]);
+        $display("DUMP rob done=%0d entry=%08x", dut.u_rob.done0_w, dut.u_rob.e0_w);
         foreach (ev_ring[e]) $display("EV %s", ev_ring[e]);
         $display("DUMP iq load_hold=%0d mem_hold=%0d fail=%0d int_cnt=%0d mem_cnt=%0d",
             dut.u_lsu.load_hold_o, dut.u_lsu.mem_hold_o, dut.u_lsu.fail_o, dut.iq_int_cnt_w,
@@ -459,6 +465,24 @@ module tb;
             if (dut.ex_redir_w) ev($sformatf("redir rob=%0d", dut.ex_br_rob_w));
             if (dut.u_rob.walk_r) ev("walk");
         end
+    end
+
+    // Integer sources are flattened here for the timeout summary.
+    wire [17:0] iq_valid, iq_issued;
+    wire [6:0] iq_rob[18];
+    wire [1:0] iq_unit[18], iq_wait[18];
+    wire [2:0] iq_req[18];
+    wire [7:0] iq_ps1[18], iq_ps2[18];
+    for (gq = 0; gq < 18; gq++) begin : g_iq_dump
+        assign iq_valid[gq] = dut.u_iq.g_int[gq].valid_r;
+        assign iq_issued[gq] = dut.u_iq.g_int[gq].issued_r;
+        assign iq_rob[gq] = dut.u_iq.g_int[gq].rob_r;
+        assign iq_unit[gq] = dut.u_iq.g_int[gq].unit_r;
+        assign iq_req[gq] = dut.u_iq.g_int[gq].req_r;
+        assign iq_wait[gq] = {dut.u_iq.g_int[gq].u_src2.wait_r,
+            dut.u_iq.g_int[gq].u_src1.wait_r};
+        assign iq_ps1[gq] = dut.u_iq.g_int[gq].u_src1.ps_r;
+        assign iq_ps2[gq] = dut.u_iq.g_int[gq].u_src2.ps_r;
     end
 
     // Memory queue entries for the hang dump.
