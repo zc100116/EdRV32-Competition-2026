@@ -1,0 +1,14 @@
+1 sq_full/sq_count起点
+不在最差 200 条
+
+2 em_exc/em0_exc/em0_aexc终点
+Startpoint	Endpoint	Slack(ns)	Logic Levels	Path Type
+u_probe/u_core/g_dual.u_backend/de0_sel2_r_reg[2]/opit_0_inv_L6Q_perm/CLK	u_probe/u_core/g_dual.u_backend/em0_aexc_r/opit_0_L6Q_perm/I1	0.175	6	max (slow corner)
+
+3 提前load到D$RAM
+Startpoint	Endpoint	Slack(ns)	Logic Levels	Path Type
+u_probe/u_core/g_dual.u_backend/rf_bank_r[21]/opit_0_inv_L6Q_perm/CLK	u_probe/u_core/u_dcache/g_way[1].u_data/u_ip/U_ipm2l_sdpram_ip_ram_cpu2_cache_data64/ADDR_LOOP[0].DATA_LOOP[1].U_GTP_DRM18K_E1/gopdrm_18k_inv/ADB[13]	-0.155	8	max (slow corner)
+
+4 de0/1_sel1/2起点
+Startpoint	Endpoint	Slack(ns)	Logic Levels	Path Type
+u_probe/u_core/g_dual.u_backend/de1_sel2_r_reg[2]/opit_0_inv_AQ_perm/CLK	u_probe/u_core/g_dual.u_backend/em1_res_r[0]/opit_0/D	0.129	7	max (slow corner)
