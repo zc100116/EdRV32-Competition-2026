@@ -379,16 +379,20 @@ module edrv32_cpu3_top (
     assign ex_redir_w = ex_br_valid_w && !rob_walk_w[0];
     assign fix_take_w = rn_fix_valid_w && !csr_redir_valid_w && !ex_redir_w && !ex_trn_valid_w;
     assign f_redir_valid_w = csr_redir_valid_w || ex_redir_w || fix_take_w;
-    assign f_redir_pc_w = csr_redir_valid_w ? csr_redir_pc_w : ex_redir_w ? ex_br_pc_w :
+    // The redirect payload selects with ex_br_valid_w, not ex_redir_w, which keeps the ROB
+    // walk off the FTQ recovery read (PDS card 149). A branch in EX during a walk has
+    // ex_trn_valid_w set too, so fix_take_w is low and only a CSR redirect, selected
+    // first, can be valid then.
+    assign f_redir_pc_w = csr_redir_valid_w ? csr_redir_pc_w : ex_br_valid_w ? ex_br_pc_w :
         rn_fix_pc_w;
-    assign f_redir_ftq_w = csr_redir_valid_w ? csr_redir_ftq_w : ex_redir_w ? ex_trn_ftq_w :
-        rn_fix_ftq_w;
-    assign f_redir_pos_w = csr_redir_valid_w ? csr_redir_pos_w : ex_redir_w ? ex_trn_pos_w :
-        rn_fix_pos_w;
+    assign f_redir_ftq_w = csr_redir_valid_w ? csr_redir_ftq_w :
+        ex_br_valid_w ? ex_trn_ftq_w : rn_fix_ftq_w;
+    assign f_redir_pos_w = csr_redir_valid_w ? csr_redir_pos_w :
+        ex_br_valid_w ? ex_trn_pos_w : rn_fix_pos_w;
     assign f_redir_taken_w = csr_redir_valid_w ? csr_redir_taken_w :
-        ex_redir_w ? ex_trn_taken_w : !rn_fix_bad_w;
+        ex_br_valid_w ? ex_trn_taken_w : !rn_fix_bad_w;
     assign f_redir_call_w = csr_redir_valid_w ? csr_redir_call_w :
-        ex_redir_w ? ex_trn_call_w : rn_fix_call_w;
+        ex_br_valid_w ? ex_trn_call_w : rn_fix_call_w;
     // A false BTB hit found by rename clears its entry through the training port.
     assign f_trn_valid_w = ex_trn_valid_w || (fix_take_w && rn_fix_bad_w);
     assign f_trn_clear_w = !ex_trn_valid_w;
