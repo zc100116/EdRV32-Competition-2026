@@ -394,6 +394,57 @@ module tb;
             cptr = cptr + 6'(dut.rob_cm_cnt_w);
         end
     end
+
+    // Cycle accounting inside the PERF window: one class per cycle from the commit slot,
+    // and rename stall reasons counted separately (several can hold at once).
+    longint unsigned a_cyc, a_c2, a_c1, a_walk, a_rec, a_fe_redir, a_fe_icm, a_fe_other;
+    longint unsigned a_rn_empty, a_alu0, a_alu1, a_ldm, a_ld, a_st;
+    longint unsigned r_room, r_free, r_iq, r_ck, r_ser, r_fix, r_fe;
+    bit redir_wait;
+    wire rob_empty_acct = dut.u_rob.head_r == dut.u_rob.tail_r;
+    always @(posedge clk) begin
+        if (rst_n && dut.f_redir_valid_w)
+            redir_wait <= 1;
+        else if (rst_n && dut.u_rename.a_go_w)
+            redir_wait <= 0;
+        if (rst_n && perf_enabled && perf_started) begin
+            a_cyc++;
+            if (dut.u_rob.cm1_w) a_c2++;
+            else if (dut.u_rob.cm0_w) a_c1++;
+            else if (dut.u_rob.walk_r) a_walk++;
+            else if (rob_empty_acct) begin
+                if (dut.u_rename.a_valid_i) a_rn_empty++;
+                else if (redir_wait) a_fe_redir++;
+                else if (dut.u_fetch.f2_miss_w) a_fe_icm++;
+                else a_fe_other++;
+            end else if (dut.u_rob.hit0_w) a_rec++;
+            else case (dut.u_rob.e0_w[23:22])
+                2'd0: a_alu0++;
+                2'd1: a_alu1++;
+                2'd2: if (dut.u_dcache.mr_valid_r != 0) a_ldm++; else a_ld++;
+                default: a_st++;
+            endcase
+            if (!dut.u_rename.a_valid_i) r_fe++;
+            else if (!dut.u_rename.a_go_w) begin
+                if (!dut.u_rename.room_r) r_room++;
+                if (!dut.u_rename.free1_ok_w) r_free++;
+                if (!dut.u_rename.dp_ready_i) r_iq++;
+                if (dut.u_rename.ck_full_w) r_ck++;
+                if (dut.u_rename.a_ser_w || dut.u_rename.block_r) r_ser++;
+                if (dut.u_rename.fix_busy_w) r_fix++;
+            end
+        end
+    end
+    final if (a_cyc != 0) begin
+        $display("ACCT cycles=%0d commit2=%0d commit1=%0d walk=%0d rec=%0d %s", a_cyc, a_c2,
+            a_c1, a_walk, a_rec, $sformatf("fe_redirect=%0d fe_icmiss=%0d fe_other=%0d",
+            a_fe_redir, a_fe_icm, a_fe_other));
+        $display("ACCT empty_rename_stall=%0d head_alu0=%0d head_alu1=%0d %s", a_rn_empty,
+            a_alu0, a_alu1, $sformatf("head_load_miss=%0d head_load=%0d head_store=%0d",
+            a_ldm, a_ld, a_st));
+        $display("ACCT rename no_input=%0d room=%0d free=%0d iq=%0d ck=%0d serial=%0d fix=%0d",
+            r_fe, r_room, r_free, r_iq, r_ck, r_ser, r_fix);
+    end
     final
         $display("STATS cycles=%0d retired=%0d mispredict=%0d control=%0d load_fail=%0d %s",
             cycles, retired, n_mispredict, n_control, n_fail,
