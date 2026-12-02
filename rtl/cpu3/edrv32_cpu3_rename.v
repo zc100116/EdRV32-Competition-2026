@@ -230,17 +230,25 @@ module edrv32_cpu3_rename (
     // spec 5.4.6, 5.6.3: wait for an empty ROB.
     assign a_ser_w = a_err_i || a_serial_i || solo_r || hold_i;
     assign a_jal_fix_w = s_class_i[2] && !a_taken_i;
-    assign a_go_w = s_valid_i[0] && space_w && !a_bad_w && (!a_ser_w || ser_go_i) &&
+    // The slot chain leaves out space_w, which is ANDed last: dp_ready_i (from the issue
+    // queue) and walk_i arrive late, and every slot needs space anyway.
+    wire a_take_w;
+    wire b_take_w;
+    wire c_take_w;
+    assign a_take_w = s_valid_i[0] && !a_bad_w && (!a_ser_w || ser_go_i) &&
         !(ck_w[0] && ck_full_w);
     // A later slot alone is the first instruction, so one free register per group is
     // enough. spec 5.3.4: at most two memory instructions, one checkpoint.
-    assign b_go_w = s_valid_i[1] && space_w && !(ck_w[1] && ck_full_w) &&
-        (!s_valid_i[0] || (a_go_w && free_ok_w[1] && !a_ser_w && !a_jal_fix_w &&
+    assign b_take_w = s_valid_i[1] && !(ck_w[1] && ck_full_w) &&
+        (!s_valid_i[0] || (a_take_w && free_ok_w[1] && !a_ser_w && !a_jal_fix_w &&
         !(ck_w[0] && ck_w[1])));
-    assign c_go_w = s_valid_i[2] && space_w && !(ck_w[2] && ck_full_w) &&
-        (!s_valid_i[1] || (b_go_w && (!s_valid_i[0] ? free_ok_w[1] :
+    assign c_take_w = s_valid_i[2] && !(ck_w[2] && ck_full_w) &&
+        (!s_valid_i[1] || (b_take_w && (!s_valid_i[0] ? free_ok_w[1] :
         free_ok_w[2] && !(mem_op_w[0] && mem_op_w[1] && mem_op_w[2]) &&
         !(ck_w[2] && ck_w[0])) && !(ck_w[2] && ck_w[1])));
+    assign a_go_w = a_take_w && space_w;
+    assign b_go_w = b_take_w && space_w;
+    assign c_go_w = c_take_w && space_w;
     assign go_w = {c_go_w, b_go_w, a_go_w};
     assign s_take_o = {c_go_w, b_go_w, a_go_w || ser_drop_i};
     assign ser_valid_o = s_valid_i[0] && a_ser_w && !a_bad_w && rob_empty_w &&
