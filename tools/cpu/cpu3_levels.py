@@ -3,7 +3,7 @@
 # Spec: cpu-v3-plan N08; CLAUDE.md 10.3.
 # Description: Prints the deepest paths of an xc7 netlist written by cpu3_area.sh. A LUT, a
 # LUTRAM read and one carry chain count one level each; MUXF counts zero. Paths start
-# at flip-flops, block RAMs and inputs. The numbers are hints, not timing.
+# at flip-flops, shift registers, block RAMs and inputs. The numbers are hints, not timing.
 # Clock domain: host tool.
 """Usage: cpu3_levels.py <netlist.json> [endpoint regex]"""
 from collections import defaultdict
@@ -34,7 +34,7 @@ for cell, data in module['cells'].items():
         for index, bit in enumerate(bits):
             if port in out:
                 driver[bit] = (cell, kind, port, index)
-            elif kind.startswith(('FD', 'RAMB', 'DSP')) and isinstance(bit, int):
+            elif kind.startswith(('FD', 'RAMB', 'DSP', 'SRL')) and isinstance(bit, int):
                 where = pins['Q'][0] if kind.startswith('FD') else None
                 ends.append((bit, (names[where][1] if where in names else cell) + '.' + port))
             elif kind.startswith('RAM') and isinstance(bit, int) and (
@@ -56,7 +56,7 @@ def depth(bit):
         return memo[bit]
     cell, kind, port, _ = driver[bit]
     data = module['cells'][cell]
-    if kind.startswith(('FD', 'RAMB', 'DSP')):
+    if kind.startswith(('FD', 'RAMB', 'DSP', 'SRL')):
         return memo[bit]
     best = (0, None)
     for pin, bits in data['connections'].items():
