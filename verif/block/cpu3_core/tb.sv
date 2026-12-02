@@ -1,0 +1,340 @@
+// File: tb.sv
+// Spec: cpu-v3-testplan CW02-CW16; cpu-v3-spec 3.3.
+// Description: Real W3 core with AXI64 memory models. The commit record of spec 3.3 is
+// collected here by ROB number from the core's internal signals and printed at commit;
+// pass/fail comes from the committed tohost store. Optional PERF window and trace file.
+// Clock domain: clk_sys.
+/* verilator lint_off BLKSEQ */
+/* verilator lint_off SYNCASYNCNET */
+module tb;
+    import edrv32_axi64_memory_pkg::*;
+    bit clk;
+    bit rst_n;
+    initial clk = 0;
+    always #5 clk = !clk;
+    edrv32_axi64_if ic();
+    edrv32_axi64_if dc();
+    edrv32_axi64_memory u_ic (.clk_i(clk), .rst_n_i(rst_n), .bus(ic));
+    edrv32_axi64_memory u_dc (.clk_i(clk), .rst_n_i(rst_n), .bus(dc));
+    wire [63:0] debug;
+    wire cache_irq;
+    wire apb_ready;
+    wire [31:0] apb_data;
+    wire apb_error;
+    bit apb_sel;
+    bit apb_enable;
+    bit [11:0] apb_addr;
+    bit [31:0] apb_wdata;
+    bit [2:0] irq_lines;
+    edrv32_cpu3_top dut (
+        .clk_i(clk),
+        .rst_n_i(rst_n),
+        .ic_axi_arid_o(ic.arid),
+        .ic_axi_araddr_o(ic.araddr),
+        .ic_axi_arlen_o(ic.arlen),
+        .ic_axi_arsize_o(ic.arsize),
+        .ic_axi_arburst_o(ic.arburst),
+        .ic_axi_arvalid_o(ic.arvalid),
+        .ic_axi_arready_i(ic.arready),
+        .ic_axi_rid_i(ic.rid),
+        .ic_axi_rdata_i(ic.rdata),
+        .ic_axi_rresp_i(ic.rresp),
+        .ic_axi_rlast_i(ic.rlast),
+        .ic_axi_rvalid_i(ic.rvalid),
+        .ic_axi_rready_o(ic.rready),
+        .dc_axi_arid_o(dc.arid),
+        .dc_axi_araddr_o(dc.araddr),
+        .dc_axi_arlen_o(dc.arlen),
+        .dc_axi_arsize_o(dc.arsize),
+        .dc_axi_arburst_o(dc.arburst),
+        .dc_axi_arvalid_o(dc.arvalid),
+        .dc_axi_arready_i(dc.arready),
+        .dc_axi_rid_i(dc.rid),
+        .dc_axi_rdata_i(dc.rdata),
+        .dc_axi_rresp_i(dc.rresp),
+        .dc_axi_rlast_i(dc.rlast),
+        .dc_axi_rvalid_i(dc.rvalid),
+        .dc_axi_rready_o(dc.rready),
+        .dc_axi_awid_o(dc.awid),
+        .dc_axi_awaddr_o(dc.awaddr),
+        .dc_axi_awlen_o(dc.awlen),
+        .dc_axi_awsize_o(dc.awsize),
+        .dc_axi_awburst_o(dc.awburst),
+        .dc_axi_awvalid_o(dc.awvalid),
+        .dc_axi_awready_i(dc.awready),
+        .dc_axi_wdata_o(dc.wdata),
+        .dc_axi_wstrb_o(dc.wstrb),
+        .dc_axi_wlast_o(dc.wlast),
+        .dc_axi_wvalid_o(dc.wvalid),
+        .dc_axi_wready_i(dc.wready),
+        .dc_axi_bid_i(dc.bid),
+        .dc_axi_bresp_i(dc.bresp),
+        .dc_axi_bvalid_i(dc.bvalid),
+        .dc_axi_bready_o(dc.bready),
+        .apb_paddr_i(apb_addr),
+        .apb_psel_i(apb_sel),
+        .apb_penable_i(apb_enable),
+        .apb_pwrite_i(1'b1),
+        .apb_pwdata_i(apb_wdata),
+        .apb_pstrb_i(4'hf),
+        .apb_pready_o(apb_ready),
+        .apb_prdata_o(apb_data),
+        .apb_pslverr_o(apb_error),
+        .cache_irq_o(cache_irq),
+        .irq_meip_i(irq_lines[2]),
+        .irq_msip_i(irq_lines[0]),
+        .irq_mtip_i(irq_lines[1]),
+        .mtime_i('0),
+        .debug_o(debug)
+    );
+
+    string mem_hex;
+    bit [31:0] tohost_addr;
+    longint unsigned cycles;
+    longint unsigned retired;
+    longint unsigned cycle_limit;
+    longint unsigned last_retire;
+    bit perf_enabled;
+    bit perf_started;
+    bit [31:0] perf_begin;
+    bit [31:0] perf_end;
+    longint unsigned perf_start;
+    longint unsigned perf_retired;
+    integer trace_fd;
+    string trace_path;
+    initial begin
+        if (!$value$plusargs("MEM_HEX=%s", mem_hex)) $fatal(1, "FAIL missing MEM_HEX");
+        if (!$value$plusargs("TOHOST_ADDR=%h", tohost_addr) && !$test$plusargs("PERF_ONLY"))
+            $fatal(1, "FAIL missing TOHOST_ADDR");
+        if (!$value$plusargs("MAX_CYCLES=%d", cycle_limit)) cycle_limit = 1000000;
+        trace_fd = 0;
+        if ($value$plusargs("TRACE=%s", trace_path)) trace_fd = $fopen(trace_path, "w");
+        perf_enabled = $value$plusargs("PERF_BEGIN=%h", perf_begin);
+        if (perf_enabled && !$value$plusargs("PERF_END=%h", perf_end))
+            $fatal(1, "FAIL missing PERF_END");
+        // Variable memory latency; off for performance runs.
+        delay_max = 0;
+        random_stalls = $value$plusargs("STALL_MAX=%d", delay_max);
+        $readmemh(mem_hex, memory);
+        repeat (5) @(negedge clk);
+        rst_n = 1;
+    end
+
+    // Test window (device space): word stores to 0x40008000 become cache APB writes and
+    // STATUS, IRQ_STAT and ERR_ADDR can be read back there. Stores to 0x40009000 and
+    // 0x40009004 select the line whose bus write or read fails. A store to 0x4000a000
+    // clears the interrupt lines, then raises {meip, mtip, msip} = data[2:0] after
+    // data[31:8] cycles. A store to 0x4000b000 writes data[2:0] to the cache command
+    // register after data[31:8] cycles, like another bus master would.
+    bit [31:0] apb_mirror [3];
+    bit [31:0] mirror_now [3];
+    bit [31:0] dev_data;
+    bit [2:0] irq_next;
+    bit [23:0] irq_delay;
+    bit [2:0] maint_next;
+    bit [23:0] maint_delay;
+    always_comb begin
+        mirror_now[0] = {31'b0, dut.u_cache_ctrl.busy_w};
+        mirror_now[1] = {30'b0, dut.u_cache_ctrl.irq_stat_r, 1'b0};
+        mirror_now[2] = dut.u_cache_ctrl.err_addr_r;
+        dev_data = u_dc.write_addr[2] ? dc.wdata[63:32] : dc.wdata[31:0];
+    end
+    function automatic bit [31:0] mirror_addr(int index);
+        return 32'h40008000 + (index == 0 ? 32'h8 : index == 1 ? 32'h10 : 32'h14);
+    endfunction
+    always @(posedge clk) begin
+        apb_enable <= apb_sel && !apb_enable;
+        if (apb_enable)
+            apb_sel <= 0;
+        if (irq_delay != 0) begin
+            irq_delay <= irq_delay - 1;
+            if (irq_delay == 1)
+                irq_lines <= irq_next;
+        end
+        if (maint_delay != 0) begin
+            maint_delay <= maint_delay - 1;
+            if (maint_delay == 1) begin
+                apb_sel <= 1;
+                apb_addr <= 12'h28;
+                apb_wdata <= {29'b0, maint_next};
+            end
+        end
+        if (rst_n && dc.wvalid && dc.wready) begin
+            if (u_dc.write_addr[31:12] == 20'h40008) begin
+                apb_sel <= 1;
+                apb_addr <= u_dc.write_addr[11:0];
+                apb_wdata <= dev_data;
+            end
+            if (u_dc.write_addr == 32'h40009000) error_write_addr = dev_data;
+            if (u_dc.write_addr == 32'h40009004) error_read_addr = dev_data;
+            if (u_dc.write_addr == 32'h4000a000) begin
+                irq_lines <= '0;
+                irq_next <= dev_data[2:0];
+                irq_delay <= dev_data[31:8];
+            end
+            if (u_dc.write_addr == 32'h4000b000) begin
+                maint_next <= dev_data[2:0];
+                maint_delay <= dev_data[31:8];
+            end
+        end
+        for (int k = 0; k < 3; k++)
+            if (!rst_n || mirror_now[k] != apb_mirror[k]) begin
+                apb_mirror[k] = rst_n ? mirror_now[k] : '0;
+                for (int b = 0; b < 4; b++)
+                    bus_store(mirror_addr(k) + 32'(b), apb_mirror[k][8*b +: 8]);
+            end
+    end
+
+
+    // ------------------------------------------------------------------
+    // Commit record (spec 3.3), kept by ROB number.
+    // ------------------------------------------------------------------
+    bit [31:0] r_pc [64];
+    bit [31:0] r_instr [64];
+    bit r_wr [64];
+    bit [4:0] r_rd [64];
+    bit [6:0] r_pd [64];
+    bit r_mem [64];
+    bit r_store [64];
+    bit [31:0] r_addr [64];
+    bit [31:0] r_data [64];
+    bit [31:0] prf [128];
+    bit [5:0] sq_rob [16];
+    bit [5:0] cptr;
+    // Rename: PC and raw encoding of the accepted instructions.
+    wire [31:0] rn_a_instr = dut.u_rename.a_instr_i;
+    wire rn_a_long = dut.u_rename.a_class_i[0];
+    wire [31:0] rn_a_pc = {dut.u_rename.a_pc_i, 1'b0};
+    always @(posedge clk) begin
+        if (dut.u_rename.a_go_w) begin
+            r_pc[dut.u_rename.rob_tail_r[5:0]] <= rn_a_pc;
+            r_instr[dut.u_rename.rob_tail_r[5:0]] <= rn_a_long ? rn_a_instr :
+                {16'b0, rn_a_instr[15:0]};
+        end
+        if (dut.u_rename.b_go_w) begin
+            r_pc[dut.u_rename.b_rob_w[5:0]] <= rn_a_pc + (rn_a_long ? 32'd4 : 32'd2);
+            r_instr[dut.u_rename.b_rob_w[5:0]] <= dut.u_rename.b_class_i[0] ?
+                dut.u_rename.b_instr_i : {16'b0, dut.u_rename.b_instr_i[15:0]};
+        end
+    end
+    // DP: destination and store queue entry.
+    wire dp_put = dut.iq_dp_fire_w && !dut.ex_redir_w && !dut.rob_walk_w;
+    always @(posedge clk) begin
+        if (dp_put && dut.dp_a_valid_w) begin
+            r_wr[dut.dp_a_rob_w[5:0]] <= dut.dp_a_wr_w;
+            r_rd[dut.dp_a_rob_w[5:0]] <= dut.dp_a_rd_w;
+            r_pd[dut.dp_a_rob_w[5:0]] <= dut.dp_a_pd_w;
+            r_mem[dut.dp_a_rob_w[5:0]] <= 0;
+            r_store[dut.dp_a_rob_w[5:0]] <= dut.dp_a_store_w;
+            if (dut.dp_a_store_w) sq_rob[dut.dp_a_sq_w[3:0]] <= dut.dp_a_rob_w[5:0];
+        end
+        if (dp_put && dut.dp_b_valid_w) begin
+            r_wr[dut.dp_b_rob_w[5:0]] <= dut.dp_b_wr_w;
+            r_rd[dut.dp_b_rob_w[5:0]] <= dut.dp_b_rd_w;
+            r_pd[dut.dp_b_rob_w[5:0]] <= dut.dp_b_pd_w;
+            r_mem[dut.dp_b_rob_w[5:0]] <= 0;
+            r_store[dut.dp_b_rob_w[5:0]] <= dut.dp_b_store_w;
+            if (dut.dp_b_store_w) sq_rob[dut.dp_b_sq_w[3:0]] <= dut.dp_b_rob_w[5:0];
+        end
+        // Results: a copy of every register file write.
+        if (dut.u_prf.wr0_en_i) prf[{2'b00, dut.u_prf.wr0_reg_i}] <= dut.u_prf.wr0_data_i;
+        if (dut.u_prf.wr1_en_i) prf[{2'b01, dut.u_prf.wr1_reg_i}] <= dut.u_prf.wr1_data_i;
+        if (dut.u_prf.wrl_en_i) prf[{1'b1, dut.u_prf.wrl_reg_i}] <= dut.u_prf.wrl_data_i;
+        // Memory: load address in confirm, store address in AG and data from the queue.
+        if (dut.u_lsu.cf_ok_w) begin
+            r_mem[dut.u_lsu.cf_rob_r[5:0]] <= 1;
+            r_addr[dut.u_lsu.cf_rob_r[5:0]] <= dut.u_lsu.cf_addr_r;
+        end
+        if (dut.u_lsu.ag_st_w) begin
+            r_mem[dut.u_lsu.ag_rob_r[5:0]] <= 1;
+            r_addr[dut.u_lsu.ag_rob_r[5:0]] <= dut.u_lsu.ag_addr_w;
+        end
+        if (dut.u_lsu.sd_go_w)
+            r_data[sq_rob[dut.u_lsu.sd_ptr_r[3:0]]] <= dut.u_lsu.sd_data_w;
+    end
+
+    task automatic emit(bit [31:0] pc, bit [31:0] instr, bit [4:0] rd, bit [31:0] value,
+        bit mem, bit store, bit [31:0] addr, bit [31:0] data);
+        retired++;
+        last_retire = cycles;
+        if (trace_fd != 0) begin
+            if (mem)
+                $fdisplay(trace_fd, "%0d %08x %08x %0d %08x %08x %08x", cycles, pc, instr, rd,
+                    value, addr, store ? data : 32'b0);
+            else
+                $fdisplay(trace_fd, "%0d %08x %08x %0d %08x", cycles, pc, instr, rd, value);
+        end
+        if (perf_enabled && !perf_started && pc == perf_begin) begin
+            perf_started = 1;
+            perf_start = cycles;
+            perf_retired = retired;
+        end
+        if (perf_enabled && perf_started && pc == perf_end) begin
+            $display("PERF cycles=%0d instructions=%0d", cycles - perf_start,
+                retired - perf_retired);
+            perf_enabled = 0;
+        end
+        if (store && addr == 32'h40007000)
+            $write("%c", data[7:0]);
+        if (!$test$plusargs("PERF_ONLY") && store && addr == tohost_addr && data != 0) begin
+            if (data != 1)
+                $fatal(1, "FAIL tohost=%08x pc=%08x cycle=%0d", data, pc, cycles);
+            $display("PASS cycles=%0d retired=%0d", cycles, retired);
+            if (trace_fd != 0) $fclose(trace_fd);
+            $finish;
+        end
+    endtask
+
+    // Event counts for the statistics line (spec 4.3 bits).
+    longint unsigned n_mispredict;
+    longint unsigned n_control;
+    longint unsigned n_fail;
+    longint unsigned n_icmiss;
+    longint unsigned n_dcmiss;
+    bit [5:0] k;
+    always @(posedge clk) begin
+        if (!rst_n) begin
+            cycles <= 0;
+            retired = 0;
+            last_retire = 0;
+            perf_started = 0;
+            cptr = 0;
+        end else begin
+            cycles <= cycles + 1;
+            if (cycles >= cycle_limit)
+                $fatal(1, "FAIL timeout cycles=%0d retired=%0d", cycles, retired);
+            if (cycles - last_retire > 20000)
+                $fatal(1, "FAIL no retirement for 20000 cycles at %0d", cycles);
+            n_mispredict += 64'(debug[16]);
+            n_control += 64'(debug[17]);
+            n_fail += 64'(debug[18]);
+            n_icmiss += 64'(debug[19]);
+            n_dcmiss += 64'(debug[20]);
+            if (dut.u_csr.trap_w && $test$plusargs("TRAP_LOG"))
+                $display("TRAP pc=%08x cause=%08x cycle=%0d", {dut.u_csr.trap_pc_w, 1'b0},
+                    dut.u_csr.trap_cause_w, cycles);
+            // Instructions that never enter the ROB retire when serial control drops them.
+            if (dut.u_csr.ser_drop_o)
+                emit(rn_a_pc, rn_a_long ? rn_a_instr : {16'b0, rn_a_instr[15:0]}, 0, 0, 0, 0,
+                    0, 0);
+            for (int j = 0; j < 2; j++)
+                if (dut.rob_cm_cnt_w > 2'(j)) begin
+                    k = cptr + 6'(j);
+                    emit(r_pc[k], r_instr[k], r_wr[k] ? r_rd[k] : 5'd0,
+                        r_wr[k] && r_rd[k] != 0 ? prf[r_pd[k]] : 32'b0, r_mem[k], r_store[k],
+                        r_addr[k], r_data[k]);
+                end
+            cptr = cptr + 6'(dut.rob_cm_cnt_w);
+        end
+    end
+    final
+        $display("STATS cycles=%0d retired=%0d mispredict=%0d control=%0d load_fail=%0d %s",
+            cycles, retired, n_mispredict, n_control, n_fail,
+            $sformatf("icache_miss=%0d dcache_miss=%0d", n_icmiss, n_dcmiss));
+
+    /* verilator lint_off UNUSEDSIGNAL */
+    wire unused_w = ^{debug, cache_irq, apb_ready, apb_data, apb_error,
+        ic.arid, ic.arburst, ic.awid, ic.awburst, ic.wlast,
+        dc.arid, dc.arburst, dc.awid, dc.awburst, dc.wlast};
+    /* verilator lint_on UNUSEDSIGNAL */
+endmodule
