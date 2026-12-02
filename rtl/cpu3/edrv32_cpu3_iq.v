@@ -364,6 +364,10 @@ module edrv32_cpu3_iq (
     wire [NI-1:0] i_slot_w;
     wire [NI-1:0] i_mark0_w;
     wire [NI-1:0] i_mark1_w;
+    // Broadcast fields kept in flops: write on ALU0, one-cycle write on ALU1, pd[4:0].
+    wire [NI-1:0] i_bwr0_w;
+    wire [NI-1:0] i_bwr1_w;
+    wire [NI*5-1:0] i_bpd_w;
     wire [NI*NI-1:0] i_older_w;
     wire hold1_w;
     wire long_hold_w;
@@ -395,6 +399,9 @@ module edrv32_cpu3_iq (
             reg long_r;
             reg slot_r;
             reg [6:0] rob_r;
+            reg bwr0_r;
+            reg bwr1_r;
+            reg [4:0] bpd_r;
             wire we_w;
             wire kill_w;
             wire grant_w;
@@ -478,6 +485,9 @@ module edrv32_cpu3_iq (
                 if (we_w) begin
                     slot_r <= !i_take_a_w[KB];
                     rob_r <= i_take_a_w[KB] ? dp_a_rob_i : dp_b_rob_i;
+                    bwr0_r <= i_take_a_w[KB] ? dp_a_wr_i : dp_b_wr_i;
+                    bwr1_r <= (i_take_a_w[KB] ? dp_a_wr_i : dp_b_wr_i) && !three_w && !long_w;
+                    bpd_r <= i_take_a_w[KB] ? dp_a_pd_i[4:0] : dp_b_pd_i[4:0];
                 end
             end
             assign i_put_w[k] = we_w;
@@ -491,6 +501,9 @@ module edrv32_cpu3_iq (
             assign i_kill_w[k] = kill_w;
             assign i_mark0_w[k] = mark_w[0];
             assign i_mark1_w[k] = mark_w[1];
+            assign i_bwr0_w[k] = bwr0_r;
+            assign i_bwr1_w[k] = bwr1_r;
+            assign i_bpd_w[k*5 +: 5] = bpd_r;
 
             // One bit per pair: entry j is older than entry k. An empty entry never
             // requests.
@@ -508,8 +521,19 @@ module edrv32_cpu3_iq (
         end
     endgenerate
 
-    // Broadcast of ALU0 and ALU1. The register comes from the payload that goes to RR. A
-    // late result of ALU1 needs no marks: every load it depends on is confirmed.
+    // Broadcast of ALU0 and ALU1, from the entry flops through the one-hot pick (the
+    // payload RAM read is not on the wakeup loop). A late result of ALU1 needs no marks:
+    // every load it depends on is confirmed.
+    function [4:0] pick_pd;
+        input [NI-1:0] pick_i;
+        input [NI*5-1:0] pd_i;
+        integer n;
+        begin
+            pick_pd = 5'd0;
+            for (n = 0; n < NI; n = n + 1)
+                pick_pd = pick_pd | ({5{pick_i[n]}} & pd_i[n*5 +: 5]);
+        end
+    endfunction
     wire [1:0] mark0_all_w;
     wire [1:0] mark1_all_w;
     wire late_w;
@@ -529,10 +553,10 @@ module edrv32_cpu3_iq (
     assign late_ok_w = (three_r && three_wr_r && !(fail_i && three_mark_r)) ||
         (long_go_r && long_wr_r);
     assign late_pd_w = three_r ? three_pd_r : long_pd_r;
-    assign bc_valid_w[0] = |pick0_w && sel0_w[55];
-    assign bc_valid_w[1] = late_ok_w ||
-        (|pick1_w && sel1_w[55] && sel1_w[65:64] == 2'b00);
-    assign bc_pd_w = {late_w ? late_pd_w : sel1_w[52:48], sel0_w[52:48]};
+    assign bc_valid_w[0] = |(pick0_w & i_bwr0_w);
+    assign bc_valid_w[1] = late_ok_w || |(pick1_w & i_bwr1_w);
+    assign bc_pd_w = {late_w ? late_pd_w : pick_pd(pick1_w, i_bpd_w),
+        pick_pd(pick0_w, i_bpd_w)};
     assign bc_mark_w = {mark1_all_w & {2{!late_w}}, mark0_all_w};
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i)

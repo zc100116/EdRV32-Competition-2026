@@ -221,6 +221,7 @@ module edrv32_cpu3_rename (
     wire [15:0] ck_done_w;
     reg solo_r;
     reg block_r;
+    reg room_r;
     reg illegal_r;
     reg fix_add_r;
     reg fix_valid_r;
@@ -246,7 +247,9 @@ module edrv32_cpu3_rename (
     assign rob_empty_w = rob_tail_r == rob_head_i;
     assign ck_full_w = ck_tail_r == {!ck_head_r[4], ck_head_r[3:0]};
     assign fix_busy_w = fix_add_r || fix_valid_r;
-    assign space_w = rob_cnt_w <= 7'd62 && sq_cnt_w <= 5'd14 && free1_ok_w && !block_r &&
+    // ROB and store queue room, registered: one cycle adds at most two entries, so the
+    // counts of the previous cycle leave room for this cycle's two.
+    assign space_w = room_r && free1_ok_w && !block_r &&
         !fix_busy_w && !walk_i && dp_ready_i;
 
     assign a_ck_w = a_class_i[1] || a_class_i[3];
@@ -270,7 +273,9 @@ module edrv32_cpu3_rename (
         if (!rst_n_i) begin
             solo_r <= 1'b0;
             block_r <= 1'b0;
+            room_r <= 1'b1;
         end else begin
+            room_r <= rob_cnt_w <= 7'd60 && sq_cnt_w <= 5'd12;
             solo_r <= solo_set_i || (solo_r && !a_take_o && !fix_start_w && !redir_valid_i);
             block_r <= (a_go_w && a_ser_w) || (block_r && !rob_empty_w);
         end

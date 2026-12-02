@@ -351,8 +351,18 @@ module edrv32_cpu3_csr (
     end
 
     // Counters: a software write has priority over the automatic increment.
+    // The retire count is added a cycle later (serial CSR reads come later still); a
+    // write drops the count of its own cycle, as before.
     wire [1:0] retired_w;
+    reg [1:0] retired_r;
     assign retired_w = retire_count_i | {1'b0, retire_w};
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i)
+            retired_r <= 2'd0;
+        else
+            retired_r <= write_w && (addr_w == 12'hb02 || addr_w == 12'hb82) ? 2'd0 :
+                retired_w;
+    end
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i)
             cycle_r <= 64'b0;
@@ -371,7 +381,7 @@ module edrv32_cpu3_csr (
         else if (write_w && addr_w == 12'hb82)
             instret_r <= {next_value(instret_r[63:32], op_w, operand_w), instret_r[31:0]};
         else if (!inhibit_r[2])
-            instret_r <= instret_r + {62'b0, retired_w};
+            instret_r <= instret_r + {62'b0, retired_r};
     end
 
     /* verilator lint_off UNUSEDSIGNAL */

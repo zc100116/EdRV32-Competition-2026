@@ -119,11 +119,13 @@ module edrv32_cpu3_fetch (
     reg [1:0] f2_talt_r;
     reg [37:0] f2_tinfo_r;
     reg [3:0] f2_ras_ptr_r;
-    reg [31:1] f2_ras_top_r;
+    reg [31:0] f2_ras_top_r;
     reg [95:0] hist_r;
     reg [9:0] path_r;
     reg [3:0] ras_ptr_r;
-    reg [31:1] ras_top_r;
+    // RAS entries: the call group and the halfword after the call (1 to 4); the return
+    // target adds the carry when the entry is read, away from the BTB selection.
+    reg [31:0] ras_top_r;
     reg [4:0] tail_r;
     reg ftq_ok_r;
     wire [31:1] next_pc_w;
@@ -152,6 +154,7 @@ module edrv32_cpu3_fetch (
     wire [31:1] tgt0_w;
     wire [31:1] tgt1_w;
     wire [31:3] seq_w;
+    wire [31:1] ret_tgt_w;
     wire [31:1] pred_next_w;
     edrv32_ram_cpu3_btb u_btb0 (
         .clk_i(clk_i),
@@ -185,12 +188,13 @@ module edrv32_cpu3_fetch (
     function [31:1] target;
         input [32:0] entry_i;
         input [31:0] itab_i;
-        input [31:1] ras_i;
-        target = entry_i[32:31] == K_RET ? ras_i :
+        input [31:1] ret_i;
+        target = entry_i[32:31] == K_RET ? ret_i :
             entry_i[32:31] == K_IND && itab_i[31] ? itab_i[30:0] : entry_i[30:0];
     endfunction
-    assign tgt0_w = target(btb0_w[32:0], itab_w, ras_top_r);
-    assign tgt1_w = target(btb1_w[32:0], itab_w, ras_top_r);
+    assign ret_tgt_w = {ras_top_r[31:3] + {28'b0, ras_top_r[2]}, ras_top_r[1:0]};
+    assign tgt0_w = target(btb0_w[32:0], itab_w, ret_tgt_w);
+    assign tgt1_w = target(btb1_w[32:0], itab_w, ret_tgt_w);
     assign seq_w = f1_pc_r[31:3] + 29'd1;
     assign pred_next_w = sel_w[0] ? tgt0_w : sel_w[1] ? tgt1_w : {seq_w, 2'b00};
 
@@ -332,7 +336,7 @@ module edrv32_cpu3_fetch (
     assign exec_wd_w = {1'b0, f2_pc_r[31:3], |c_sel_w, c_last_w, c_next_w};
     assign train_wd_w = {f2_tinfo_r, f2_tprov_r, f2_tdir_r, f2_talt_r, f2_btb_hit_r,
         f2_tok_r, f2_pos1_r, f2_pos0_r, f2_it_idx_r};
-    assign rec_wd_w = {16'b0, f2_pc_r[31:3], hist_r, path_r, f2_ras_ptr_r, f2_ras_top_r,
+    assign rec_wd_w = {15'b0, f2_pc_r[31:3], hist_r, path_r, f2_ras_ptr_r, f2_ras_top_r,
         f2_tok_r, f2_pos1_r, f2_pos0_r};
     generate
         for (g = 0; g < 2; g = g + 1) begin : g_exec
@@ -399,7 +403,7 @@ module edrv32_cpu3_fetch (
     wire [95:0] rec_hist_w;
     wire [9:0] rec_path_w;
     wire [3:0] rec_ptr_w;
-    wire [31:1] rec_top_w;
+    wire [31:0] rec_top_w;
     wire [1:0] rec_tok_w;
     wire [1:0] rec_pos1_w;
     wire [1:0] rec_pos0_w;
@@ -416,7 +420,7 @@ module edrv32_cpu3_fetch (
     wire [9:0] path_base_w;
     wire [9:0] path_tgt_w;
     assign {rec_pc_w, rec_hist_w, rec_path_w, rec_ptr_w, rec_top_w, rec_tok_w, rec_pos1_w,
-        rec_pos0_w} = rec_rd_w[175:0];
+        rec_pos0_w} = rec_rd_w[176:0];
     // Branch history: zero, one or two BTB-hit conditional branches, older first; only
     // the last one can be taken.
     assign rec_old_w = {rec_tok_w[1] && rec_pos1_w < redir_pos_i,
@@ -451,9 +455,8 @@ module edrv32_cpu3_fetch (
     wire ras_push_w;
     wire ras_pop_w;
     wire [3:0] ras_ptr_w;
-    wire [31:1] ras_top_w;
-    wire [31:1] ras_link_w;
-    wire [31:3] rec_next_w;
+    wire [31:0] ras_top_w;
+    wire [31:0] ras_link_w;
     wire [31:3] link_group_w;
     wire [1:0] link_pos_w;
     wire [31:0] ras_rd_w;
@@ -471,23 +474,37 @@ module edrv32_cpu3_fetch (
         f2_ovr_w ? |(c_sel_w & f2_ret_r) : f1_go_w && f1_ret_w;
     assign ras_ptr_w = redir_valid_i ? rec_ptr_w : f2_ovr_w ? f2_ras_ptr_r : ras_ptr_r;
     assign ras_top_w = redir_valid_i ? rec_top_w : f2_ovr_w ? f2_ras_top_r : ras_top_r;
-    // The return address is the halfword after the last one of the call. F1 and F2 use
-    // the sequential group address, so no adder follows the BTB selection.
+    // The return address is the halfword after the last one of the call, kept as the call
+    // group and position plus one, so no adder follows the BTB selection.
     assign link_pos_w = redir_valid_i ? redir_pos_i : f2_ovr_w ? c_last_w : f1_pos_w;
-    assign rec_next_w = rec_pc_w + {28'b0, redir_pos_i == 2'd3};
-    assign link_group_w = redir_valid_i ? rec_next_w :
-        f2_ovr_w ? (c_last_w == 2'd3 ? f2_seq_r : f2_pc_r[31:3]) :
-        f1_pos_w == 2'd3 ? seq_w : f1_pc_r[31:3];
-    assign ras_link_w = {link_group_w, link_pos_w + 2'd1};
+    assign link_group_w = redir_valid_i ? rec_pc_w : f2_ovr_w ? f2_pc_r[31:3] : f1_pc_r[31:3];
+    assign ras_link_w = {link_group_w, {1'b0, link_pos_w} + 3'd1};
     assign ras_below_w = ras_ptr_w - 4'd1;
+    // The push into the stack is written a cycle later, away from the BTB selection; a
+    // pop in that cycle reads the pending entry instead.
+    reg ras_wr_r;
+    reg [3:0] ras_wr_ptr_r;
+    reg [31:0] ras_wr_data_r;
+    wire [31:0] ras_ram_w;
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i)
+            ras_wr_r <= 1'b0;
+        else
+            ras_wr_r <= ras_push_w && !ras_pop_w;
+    end
+    always @(posedge clk_i) begin
+        ras_wr_ptr_r <= ras_ptr_w;
+        ras_wr_data_r <= ras_top_w;
+    end
     edrv32_ram_cpu2_rf u_ras (
         .clk_i(clk_i),
-        .wr_en_i(ras_push_w && !ras_pop_w),
-        .wr_addr_i({1'b0, ras_ptr_w}),
-        .wr_data_i({1'b0, ras_top_w}),
+        .wr_en_i(ras_wr_r),
+        .wr_addr_i({1'b0, ras_wr_ptr_r}),
+        .wr_data_i(ras_wr_data_r),
         .rd_addr_i({1'b0, ras_below_w}),
-        .rd_data_o(ras_rd_w)
+        .rd_data_o(ras_ram_w)
     );
+    assign ras_rd_w = ras_wr_r && ras_wr_ptr_r == ras_below_w ? ras_wr_data_r : ras_ram_w;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i)
             ras_ptr_r <= 4'd0;
@@ -499,7 +516,7 @@ module edrv32_cpu3_fetch (
             ras_ptr_r <= ras_ptr_w;
     end
     always @(posedge clk_i)
-        ras_top_r <= ras_push_w ? ras_link_w : ras_pop_w ? ras_rd_w[30:0] : ras_top_w;
+        ras_top_r <= ras_push_w ? ras_link_w : ras_pop_w ? ras_rd_w : ras_top_w;
 
     // ------------------------------------------------------------------
     // Training.
@@ -581,7 +598,6 @@ module edrv32_cpu3_fetch (
     );
 
     /* verilator lint_off UNUSEDSIGNAL */
-    wire unused_w = ^{unused_device_w, exec_rd_w[63], rec_rd_w[191:176], pc_rd_w[31:29],
-        ras_rd_w[31]};
+    wire unused_w = ^{unused_device_w, exec_rd_w[63], rec_rd_w[191:177], pc_rd_w[31:29]};
     /* verilator lint_on UNUSEDSIGNAL */
 endmodule
