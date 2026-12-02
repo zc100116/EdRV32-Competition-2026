@@ -27,6 +27,7 @@ TRACES=<视觉和 LVGL 指令流目录> tools/cpu/eval/cpu3/run.sh <模型> <im|
 | `bpred.cpp`（用 `imc`） | BTB 组织、TAGE 下标、历史更新时间 |
 | `alubank.cpp`（用 `imc`） | 整数队列 bank 与 ALU 绑定、访存队列 12 项（RTL 第一版之后补测） |
 | `wide.cpp`（用 `imc`） | 取指宽度、误预测、load 延迟、访存口数，以及 3、4 条宽（RTL 第一版之后补测） |
+| `study.cpp`（用 `imc`） | 资源与性能取舍：误预测 6/7 拍、load 2 拍、缩小各队列、3 条宽与 ALU/访存口组合（设计记录 2026-12-02-cpu3-perf-area-study） |
 
 `fetch.cpp` 之后的模型用 PC 的第 1 位以上作为预测器下标，所以不带 C 的程序会浪费一位下标，
 有无 C 的结果不能直接比较；同一种程序的不同配置可以比较。
