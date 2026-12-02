@@ -205,6 +205,15 @@ module tb;
     wire [31:0] rn_a_instr = dut.u_rename.a_instr_i;
     wire rn_a_long = dut.u_rename.a_class_i[0];
     wire [31:0] rn_a_pc = {dut.u_rename.a_pc_i, 1'b0};
+    // Slot B may be the target of a taken slot A, so its PC comes from the FTQ group of its
+    // last halfword, like the core's own PC (edrv32_cpu3_exec).
+    bit [31:3] ftq_pc [32];
+    always @(posedge clk) begin
+        if (dut.u_fetch.f2_push_w)
+            ftq_pc[dut.u_fetch.tail_r] <= dut.u_fetch.f2_pc_r[31:3];
+    end
+    wire [31:0] rn_b_pc = {ftq_pc[dut.u_rename.b_ftq_i], dut.u_rename.b_pos_i, 1'b0} -
+        (dut.u_rename.b_class_i[0] ? 32'd2 : 32'd0);
     always @(posedge clk) begin
         if (dut.u_rename.a_go_w) begin
             r_pc[dut.u_rename.rob_tail_r[5:0]] <= rn_a_pc;
@@ -212,7 +221,7 @@ module tb;
                 {16'b0, rn_a_instr[15:0]};
         end
         if (dut.u_rename.b_go_w) begin
-            r_pc[dut.u_rename.b_rob_w[5:0]] <= rn_a_pc + (rn_a_long ? 32'd4 : 32'd2);
+            r_pc[dut.u_rename.b_rob_w[5:0]] <= rn_b_pc;
             r_instr[dut.u_rename.b_rob_w[5:0]] <= dut.u_rename.b_class_i[0] ?
                 dut.u_rename.b_instr_i : {16'b0, dut.u_rename.b_instr_i[15:0]};
         end
@@ -302,7 +311,44 @@ module tb;
         $display("DUMP dcache state=%0d mr_valid=%0d wb=%0d dev=%0d",
             dut.u_dcache.state_r, dut.u_dcache.mr_valid_r, dut.u_dcache.wb_state_r,
             dut.u_dcache.dev_state_r);
+        $display("DUMP drain head=%0d commit=%0d wait=%0d reason=%0d d123=%0d%0d%0d d0_go=%0d",
+            dut.u_lsu.sq_head_o, dut.u_lsu.sq_commit_i, dut.u_lsu.dr_wait_r,
+            dut.u_lsu.dr_reason_r, dut.u_lsu.d1_valid_r, dut.u_lsu.d2_valid_r,
+            dut.u_lsu.d3_valid_r, dut.u_lsu.d0_go_w);
+        $display("DUMP drain block=%0d alloc_ok=%0d wb_free=%0d flush_all=%0d foreign=%0d",
+            dut.u_lsu.drain_block_i, dut.u_lsu.alloc_ok_i, dut.u_lsu.wb_free_i,
+            dut.u_lsu.flush_all_w, dut.u_lsu.tw_foreign_i);
+        $display("DUMP dev req=%0d ok=%0d idx=%0d st_ev=%0d",
+            dut.u_lsu.dev_req_o, dut.u_lsu.dev_ok_r, dut.u_lsu.dev_idx_r, dut.u_lsu.st_ev_r);
+        // Wait reasons of load table entries 15 down to 0.
+        $display("DUMP lt %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d",
+            dut.u_lsu.g_lt[15].reason_r, dut.u_lsu.g_lt[14].reason_r,
+            dut.u_lsu.g_lt[13].reason_r, dut.u_lsu.g_lt[12].reason_r,
+            dut.u_lsu.g_lt[11].reason_r, dut.u_lsu.g_lt[10].reason_r,
+            dut.u_lsu.g_lt[9].reason_r, dut.u_lsu.g_lt[8].reason_r,
+            dut.u_lsu.g_lt[7].reason_r, dut.u_lsu.g_lt[6].reason_r,
+            dut.u_lsu.g_lt[5].reason_r, dut.u_lsu.g_lt[4].reason_r,
+            dut.u_lsu.g_lt[3].reason_r, dut.u_lsu.g_lt[2].reason_r,
+            dut.u_lsu.g_lt[1].reason_r, dut.u_lsu.g_lt[0].reason_r);
     endtask
+
+    // +DRAIN_LOG: one line per drain D2 cycle, load allocation and miss register change.
+    always @(posedge clk) begin
+        if (rst_n && $test$plusargs("DRAIN_LOG")) begin
+            if (dut.u_lsu.d2_valid_r)
+                $display("DRAIN %0d d2 ptr=%0d addr=%08x hit=%0d dev=%0d stale=%0d fl=%0d al=%0d",
+                    cycles, dut.u_lsu.d2_ptr_r, dut.u_lsu.d2_addr_r, dut.u_lsu.d2_hit_r,
+                    dut.u_lsu.d2_dev_r, dut.u_lsu.d2_stale_r, dut.u_lsu.flush_all_w,
+                    dut.u_lsu.dr_alloc_w);
+            if (dut.u_lsu.ld_alloc_w)
+                $display("DRAIN %0d ld_alloc line=%08x", cycles,
+                    {dut.u_lsu.alloc_line_o, 5'b0});
+            if (dut.u_lsu.cf_valid_r && !dut.u_lsu.cf_store_r)
+                $display("DRAIN %0d cf load addr=%08x kind=%0d m2_reason=%0d",
+                    cycles, dut.u_lsu.cf_addr_r, dut.u_lsu.cf_kind_r,
+                    dut.u_lsu.cf_m2_reason_r);
+        end
+    end
 
     // Event counts for the statistics line (spec 4.3 bits).
     longint unsigned n_mispredict;

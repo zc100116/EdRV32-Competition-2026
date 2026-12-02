@@ -656,7 +656,8 @@ module edrv32_cpu3_top (
         .dp_a_old_i(dp_a_old_w),
         .dp_a_unit_i(dp_a_unit_w),
         .dp_a_store_i(dp_a_store_w),
-        .dp_a_long_i(dp_a_long_w),
+        // The ROB long bit is the 32-bit width (class bit 0), not the latency class.
+        .dp_a_long_i(dp_a_class_w[0]),
         .dp_a_illegal_i(dp_a_illegal_w),
         .dp_a_rob_i(dp_a_rob_w),
         .dp_a_ftq_i(dp_a_ftq_w),
@@ -667,7 +668,7 @@ module edrv32_cpu3_top (
         .dp_b_old_i(dp_b_old_w),
         .dp_b_unit_i(dp_b_unit_w),
         .dp_b_store_i(dp_b_store_w),
-        .dp_b_long_i(dp_b_long_w),
+        .dp_b_long_i(dp_b_class_w[0]),
         .dp_b_illegal_i(dp_b_illegal_w),
         .dp_b_rob_i(dp_b_rob_w),
         .dp_b_ftq_i(dp_b_ftq_w),
