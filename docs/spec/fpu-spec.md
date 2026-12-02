@@ -2,9 +2,9 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | v0.8 |
+| 版本 | v1.0 |
 | 日期 | 2026-12-02 |
-| 状态 | 已确认（v0.4 接入结构、v0.7 的D乘法由用户 2026-12-01 确认；v0.8 F03 定稿由用户 2026-12-02 确认）；F06 仍待实测 |
+| 状态 | 已确认（v0.4 接入结构、v0.7 的D乘法由用户 2026-12-01 确认；v0.8 F03 定稿由用户 2026-12-02 确认；v1.0 按卡144实测填写F06，由用户 2026-12-02 确认）；无待定事项 |
 | 范围 | CPU v2可选F/FD算术、独立FP RF及与整数后端集成契约 |
 | 关联文档 | cpu-v2-spec.md、fpu-testplan.md、cpu-v2-plan.md；docs/design/2026-12-01-cpu2-fpu-integration.md；docs/design/2026-12-01-cpu2-fpu-fd.md；docs/design/2026-11-27-cpu-v2-fpu.md 第二版；docs/design/2026-11-27-cpu-v2-architecture.md“FPU接口”及第四轮 |
 
@@ -80,7 +80,7 @@ FPU不得直接修改frm和FS，只返回每条已提交指令的flags，由CSR�
 
 ### 3.3 模块与技术包装
 
-FPU的文件必须放在rtl/cpu2/fpu/。edrv32_cpu2_fpu_predecode在双发射IB中判断FP编码是否合法和整数寄存器字段；edrv32_cpu2_fpu为顶层，含FP RF、冲突检查、操作数寄存器和写回；S的模块为edrv32_cpu2_fpu_arith32（加减、乘法、FMA、转换和共用尾端）、edrv32_cpu2_fpu_div32（DIV/SQRT迭代）、edrv32_cpu2_fpu_short32（比较、分类、符号、最值和搬移）；D的模块为edrv32_cpu2_fpu_arith64（D加减、乘法、FMA、转换和共用尾端）、edrv32_cpu2_fpu_div64（S、D共用的DIV/SQRT迭代，在FD中代替div32）、edrv32_cpu2_fpu_short64（D比较、分类、符号和最值）。F必须不实例化D算术，NONE必须不实例化任何FPU模块。FP RF包装按cpu-v2-spec 3.10；乘法宏的实际打包 **[待定]**（F06）。
+FPU的文件必须放在rtl/cpu2/fpu/。edrv32_cpu2_fpu_predecode在双发射IB中判断FP编码是否合法和整数寄存器字段；edrv32_cpu2_fpu为顶层，含FP RF、冲突检查、操作数寄存器和写回；S的模块为edrv32_cpu2_fpu_arith32（加减、乘法、FMA、转换和共用尾端）、edrv32_cpu2_fpu_div32（DIV/SQRT迭代）、edrv32_cpu2_fpu_short32（比较、分类、符号、最值和搬移）；D的模块为edrv32_cpu2_fpu_arith64（D加减、乘法、FMA、转换和共用尾端）、edrv32_cpu2_fpu_div64（S、D共用的DIV/SQRT迭代，在FD中代替div32）、edrv32_cpu2_fpu_short64（D比较、分类、符号和最值）。F必须不实例化D算术，NONE必须不实例化任何FPU模块。FP RF包装按cpu-v2-spec 3.10；乘法宏包装见fpga/ip/apm_cpu2_fpu.md（F用2颗APM，FD用5颗）。
 
 ## 4. 寄存器
 
@@ -158,7 +158,14 @@ FLD/FSD必须在EX分两拍送出低字和高字，对齐在低字检查；高�
 
 7.1 设计频率和探针条件按cpu-v2-spec 7。不得使用multicycle约束掩盖流水路径。
 
-7.2 F（含接入）的 `u_core` 增量目标：单发射、双发射都不超过3.9k LUT，使用2颗APM。比较对象是相同commit和ISSUE_WIDTH的NONE配置。FD使用5颗APM。FF、DRM和FD的其他资源 **[待定]**（F06），由PDS实测确定；FD比F增加约3650 LUT、2260 FF的估算见docs/design/2026-12-01-cpu2-fpu-fd.md，不作为限值。NONE不得包含任何FP逻辑和状态，CoreMark周期必须与接入FPU前相同；NONE的资源以PDS实测为准。
+7.2 F（含接入）的 `u_core` 增量目标：单发射、双发射都不超过3.9k LUT，使用2颗APM。比较对象是相同commit和ISSUE_WIDTH的NONE配置。FD使用5颗APM，不另用DRM。卡144（78977389，RTL与c226bc0c相同，默认种子）的 `u_core` 实测增量如下，作为资源基准：
+
+| 宽度 | F比NONE LUT/FF/APM | FD比NONE LUT/FF/APM |
+|---|---|---|
+| 单发射 | +1786 / +1039 / +2 | +5129 / +2931 / +5 |
+| 双发射 | +1985 / +1045 / +2 | +5059 / +2937 / +5 |
+
+FD比F增加3343（单发射）、3074（双发射）LUT和1892 FF，低于docs/design/2026-12-01-cpu2-fpu-fd.md中约3650 LUT、2260 FF的估算。APM通过rtl/tech中的包装例化，厂商模型等价性测试和ASIC乘法宏契约属于SoC集成和ASIC移植的工作，不属于本规格。NONE不得包含任何FP逻辑和状态，CoreMark周期必须与接入FPU前相同；NONE的资源以PDS实测为准。
 
 7.3 性能必须用RTL测量fpu-testplan FV17的程序，分别给出相关等待、写回冲突、整数指令等待和双beat访存的周期。基准为docs/reports/2026-12-02-perf-cpu2-fp-baseline.md中40次运行的周期（提交b9aa6941）；任何修改使其中一次运行比基准慢1%以上，必须先经用户确认。经确认的修改测量后，以新的周期更新基准。
 
@@ -168,11 +175,7 @@ FLD/FSD必须在EX分两拍送出低字和高字，对齐在低字检查；高�
 
 ## 9. 待定事项
 
-| ID | 事项及开发初值 | 定稿时机 |
-|---|---|---|
-| F06 | F/FD资源、乘法宏的实际打包、FPGA/ASIC乘法宏契约 | 各配置整核PDS、厂商等价性测试、ASIC移植后 |
-
-CPU C10及验证FT02的性能接受数值仍必须待测；不得把局部探针频率当作整核验收。
+无。
 
 ## 10. 变更记录
 
@@ -187,3 +190,4 @@ CPU C10及验证FT02的性能接受数值仍必须待测；不得把局部探针
 | 2026-12-01 | v0.6 | 7.2：用户 2026-12-01 决定，不再要求NONE的LUT和FF增量为0，改为不含任何FP逻辑和状态、CoreMark周期与接入前相同、资源以PDS实测为准。同时去掉接入时NONE多出的1个FF：没有FPU时，晚写占用直接用除法器的忙状态。Yosys估算：W2从10196/5067变为10066/5066（接入前10069/5066），W1从7828/4535变为7810/4534（接入前7747/4534） |
 | 2026-12-01 | v0.7 | 按docs/design/2026-12-01-cpu2-fpu-fd.md加入D：用户 2026-12-01 确认D乘法由12颗APM级联改为3颗APM分4拍（5.2）；2.4、3.3、5.2–5.5、7.2、F03：D的模块、段数和II、写回预约、FLD/FSD的低字和高字，由协调者在该记录中确定。5.3中D的N：MUL 18→11，FMA 20→13，DIV/SQRT 35→34，转换4→6，ADD不变；ADD的II由4改为1。F不变 |
 | 2026-12-02 | v0.8 | 用户2026-12-02确认F03：5.3的段数和II按表定稿（RTL已按此实现，单元测试的间隔都等于N+1）；7.3以docs/reports/2026-12-02-perf-cpu2-fp-baseline.md的40次运行周期为基准，任何一次变慢超过1%先经用户确认。删除待定事项F03 |
+| 2026-12-02 | v1.0 | 用户2026-12-02确认按拆分方式定稿：7.2填入卡144的F/FD资源增量；APM等价性测试和ASIC乘法宏契约移到SoC集成和ASIC移植。删除待定事项F06 |

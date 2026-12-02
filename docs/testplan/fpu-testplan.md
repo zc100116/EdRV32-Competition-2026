@@ -3,7 +3,7 @@
 | 项 | 内容 |
 |---|---|
 | 版本/日期/状态 | v0.8 / 2026-12-02 / 已确认（v0.4 由协调者按规格 v0.5 更新；v0.5 的F full档范围和v0.7的D full档范围由用户 2026-12-01 确认；v0.8 的性能容差由用户 2026-12-02 确认） |
-| 对应规格 | fpu-spec.md v0.8；集成同时对应cpu-v2-spec.md v0.18 |
+| 对应规格 | fpu-spec.md v1.0；集成同时对应cpu-v2-spec.md v1.0 |
 | 关联文档 | cpu-v2-testplan.md、cpu-v2-plan.md；docs/design/2026-12-01-cpu2-fpu-integration.md |
 
 ## 1. 验证对象和范围
