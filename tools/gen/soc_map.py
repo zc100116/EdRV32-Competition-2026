@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # File: soc_map.py
-# Spec: edrv32-soc-spec 6.1; gpu-soc-spec 6.1; infra-plan I-05
+# Spec: edrv32-soc-spec 6.1; gpu-soc-spec 6.1; min-soc-spec 5.1; infra-plan I-05
 # Description: Generate RTL/C constants and the address table from the shared JSON.
 #              Generated output follows source order for repeatable builds.
 # Clock domain: none (host tool).
@@ -18,6 +18,8 @@ MAPS = {
                'edrv32-soc-spec 6.1'),
     'gpu': ('gpu_soc_address_map.json', 'edrv32_gpu_soc_map.vh', 'gpu_soc_map.h',
             'gpu_soc_address_map.md', 'gpu-soc-spec 6.1'),
+    'min': ('min_soc_address_map.json', 'edrv32_min_soc_map.vh', 'min_soc_map.h',
+            'min_soc_address_map.md', 'min-soc-spec 5.1'),
 }
 
 
