@@ -400,6 +400,7 @@ module tb;
     longint unsigned a_cyc, a_c2, a_c1, a_walk, a_rec, a_fe_redir, a_fe_icm, a_fe_other;
     longint unsigned a_rn_empty, a_alu0, a_alu1, a_ldm, a_ld, a_st;
     longint unsigned r_room, r_free, r_iq, r_ck, r_ser, r_fix, r_fe;
+    longint unsigned q_int, q_int_room, q_mem, ld_alias, ld_part, ld_sdata, st_noaddr, st_nodata;
     bit redir_wait;
     wire rob_empty_acct = dut.u_rob.head_r == dut.u_rob.tail_r;
     always @(posedge clk) begin
@@ -422,8 +423,26 @@ module tb;
                 2'd0: a_alu0++;
                 2'd1: a_alu1++;
                 2'd2: if (dut.u_dcache.mr_valid_r != 0) a_ldm++; else a_ld++;
-                default: a_st++;
+                default: begin
+                    a_st++;
+                    if (!dut.u_lsu.sq_addr_ok_w[dut.u_lsu.dn_idx_w]) st_noaddr++;
+                    else if (!dut.u_lsu.sq_data_ok_w[dut.u_lsu.dn_idx_w]) st_nodata++;
+                end
             endcase
+            // Which issue queue refused DP; int_room: the int queue had free entries.
+            if (dut.u_rename.a_valid_i && !dut.u_rename.dp_ready_i) begin
+                if (!dut.u_iq.int_ok_w) q_int++;
+                if (!dut.u_iq.int_ok_w && dut.iq_int_cnt_w < 4'd11) q_int_room++;
+                if (!dut.u_iq.mem_ok_w) q_mem++;
+            end
+            // Loads in M2 that wait for an older store: other line, same word but wider,
+            // or same bytes with the data not read yet.
+            if (dut.u_lsu.m2_live_w && !dut.u_lsu.m2_store_r && dut.u_lsu.fwd_live_w &&
+                !dut.u_lsu.fwd_ok_w) begin
+                if (dut.u_lsu.st_addr_w[31:2] != dut.u_lsu.m2_addr_r[31:2]) ld_alias++;
+                else if (!dut.u_lsu.fwd_same_w) ld_part++;
+                else ld_sdata++;
+            end
             if (!dut.u_rename.a_valid_i) r_fe++;
             else if (!dut.u_rename.a_go_w) begin
                 if (!dut.u_rename.room_r) r_room++;
@@ -444,6 +463,10 @@ module tb;
             a_ldm, a_ld, a_st));
         $display("ACCT rename no_input=%0d room=%0d free=%0d iq=%0d ck=%0d serial=%0d fix=%0d",
             r_fe, r_room, r_free, r_iq, r_ck, r_ser, r_fix);
+        $display("ACCT iq_int=%0d iq_int_with_room=%0d iq_mem=%0d %s", q_int, q_int_room, q_mem,
+            $sformatf("st_head_noaddr=%0d st_head_nodata=%0d", st_noaddr, st_nodata));
+        $display("ACCT load_wait_store alias=%0d partial=%0d data=%0d", ld_alias, ld_part,
+            ld_sdata);
     end
     final
         $display("STATS cycles=%0d retired=%0d mispredict=%0d control=%0d load_fail=%0d %s",
