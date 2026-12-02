@@ -935,7 +935,11 @@ module edrv32_cpu3_lsu (
     assign cf_wait_w = cf_load_w && (cf_kind_r == C_WAIT || cf_kind_r == C_MISS);
     assign cf_valid_o = cf_ok_w && cf_wr_r;
     assign cf_tag_o = cf_pd_r;
-    assign fail_w = cf_wait_w && cf_wr_r;
+    // fail_o leaves out the branch kill: every instruction that depends on the load is
+    // younger and is killed by the same redirect, so a fail for a killed load only costs
+    // the issue cycle. It keeps the ROB compare off the wakeup loop.
+    assign fail_w = cf_valid_r && !walk_i && !cf_store_r && cf_wr_r &&
+        (cf_kind_r == C_WAIT || cf_kind_r == C_MISS);
     assign fail_o = fail_w;
     assign lwb_valid_o = cf_valid_r && !cf_store_r && cf_wr_r;
     assign lwb_tag_o = cf_pd_r;
