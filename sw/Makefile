@@ -22,8 +22,18 @@ CFLAGS += $(CFLAGS_EXTRA)
 ifeq ($(SOC),gpu)
 CFLAGS += -DEDRV32_SOC_MAP_H -include $(ROOT)/sw/bsp/include/gpu_soc_map.h
 endif
+# min-soc-spec 5.1: keep this project's map and link memory table separate.
+ifeq ($(SOC),min)
+CFLAGS += -DEDRV32_SOC_MAP_H -include $(ROOT)/sw/bsp/include/min_soc_map.h
+MIN_MEMORY := $(ROOT)/build/sw/min_soc/soc_memory.ld
+MIN_LINK := $(ROOT)/build/sw/min_soc/$(MEMORY).ld
+endif
 LDFLAGS := -nostdlib -Wl,--gc-sections \
            -Wl,-T,sw/bsp/ld/$(MEMORY).ld -Wl,-Map,$(OUT)/$(PROGRAM).map
+ifeq ($(SOC),min)
+LDFLAGS := -nostdlib -Wl,--gc-sections -Wl,-T,$(MIN_LINK) \
+           -Wl,-Map,$(OUT)/$(PROGRAM).map
+endif
 BSP := sw/bsp/start.S sw/bsp/host.c
 ifneq ($(PROGRAM_SOURCES),)
 SOURCES := $(if $(PROGRAM_BSP),$(PROGRAM_BSP),$(BSP)) $(PROGRAM_SOURCES)
@@ -54,8 +64,17 @@ $(ROOT)/build/sw/soc_memory.ld: $(ROOT)/rtl/include/soc_address_map.json
 	mkdir -p $(@D)
 	cd $(ROOT) && python3 -c 'import json; from pathlib import Path; m=json.loads(Path("rtl/include/soc_address_map.json").read_text()); Path("build/sw/soc_memory.ld").write_text("MEMORY {\n" + "".join("  " + r["name"] + " (rwx) : ORIGIN = " + r["base"] + ", LENGTH = " + r["size"] + "\n" for r in m["regions"] if r["name"] in ("ROM", "SRAM", "DDR")) + "}\n")'
 
+ifeq ($(SOC),min)
+$(MIN_MEMORY): $(ROOT)/rtl/include/min_soc_address_map.json
+	mkdir -p $(@D)
+	cd $(ROOT) && python3 -c 'import json; from pathlib import Path; m=json.loads(Path("rtl/include/min_soc_address_map.json").read_text()); Path("build/sw/min_soc/soc_memory.ld").write_text("MEMORY {\n" + "".join("  " + r["name"] + " (rwx) : ORIGIN = " + r["base"] + ", LENGTH = " + r["size"] + "\n" for r in m["regions"] if r["name"] in ("ROM", "SRAM", "DDR")) + "}\n")'
+
+$(MIN_LINK): $(ROOT)/sw/bsp/ld/$(MEMORY).ld $(MIN_MEMORY)
+	python3 -c 'from pathlib import Path; Path("$@").write_text(Path("$<").read_text().replace("INCLUDE build/sw/soc_memory.ld", "INCLUDE build/sw/min_soc/soc_memory.ld"))'
+endif
+
 $(OUT)/$(PROGRAM).elf: $(OBJECTS) $(ROOT)/sw/bsp/ld/$(MEMORY).ld \
-                      $(ROOT)/build/sw/soc_memory.ld FORCE
+                      $(if $(filter min,$(SOC)),$(MIN_LINK),$(ROOT)/build/sw/soc_memory.ld) FORCE
 	cd $(ROOT) && $(CC) $(ISA_FLAGS) $(LDFLAGS) $(OBJECTS) $(PROGRAM_LDLIBS) -lgcc -o $@
 
 # The coordinator exempts unmodified third-party code from -Werror.

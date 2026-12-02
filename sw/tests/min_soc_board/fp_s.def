@@ -1,0 +1,146 @@
+/* File: fp_s.def; min-soc-spec 7.2(12); Spike/DUT FP vectors; clk_sys. */
+FP(fadd_s, "fadd.s ft3, ft0, ft1, dyn",
+   0xffffffff3f800000ull, 0xffffffff40000000ull,
+   0xffffffff40400000ull, 0, F)
+FP(fsub_s, "fsub.s ft3, ft0, ft1, dyn",
+   0xffffffff3f800000ull, 0xffffffff40000000ull,
+   0xffffffff40400000ull, 0, F)
+FP(fmul_s, "fmul.s ft3, ft0, ft1, dyn",
+   0xffffffff3f800000ull, 0xffffffff40000000ull,
+   0xffffffff40400000ull, 0, F)
+FP(fdiv_s, "fdiv.s ft3, ft0, ft1, dyn",
+   0xffffffff3f800000ull, 0xffffffff40000000ull,
+   0xffffffff40400000ull, 0, F)
+FP(fmin_s, "fmin.s ft3, ft0, ft1",
+   0xffffffff3f800000ull, 0xffffffff40000000ull,
+   0xffffffff40400000ull, 0, F)
+FP(fmax_s, "fmax.s ft3, ft0, ft1",
+   0xffffffff3f800000ull, 0xffffffff40000000ull,
+   0xffffffff40400000ull, 0, F)
+FP(fsgnj_s, "fsgnj.s ft3, ft0, ft1",
+   0xffffffff3f800000ull, 0xffffffff40000000ull,
+   0xffffffff40400000ull, 0, F)
+FP(fsgnjn_s, "fsgnjn.s ft3, ft0, ft1",
+   0xffffffff3f800000ull, 0xffffffff40000000ull,
+   0xffffffff40400000ull, 0, F)
+FP(fsgnjx_s, "fsgnjx.s ft3, ft0, ft1",
+   0xffffffff3f800000ull, 0xffffffff40000000ull,
+   0xffffffff40400000ull, 0, F)
+FP(fsqrt_s, "fsqrt.s ft3, ft1, dyn",
+   0xffffffff3f800000ull, 0xffffffff40000000ull,
+   0xffffffff40400000ull, 0, F)
+FP(fmadd_s, "fmadd.s ft3, ft0, ft1, ft2, dyn",
+   0xffffffff3f800000ull, 0xffffffff40000000ull,
+   0xffffffff40400000ull, 0, F)
+FP(fmsub_s, "fmsub.s ft3, ft0, ft1, ft2, dyn",
+   0xffffffff3f800000ull, 0xffffffff40000000ull,
+   0xffffffff40400000ull, 0, F)
+FP(fnmadd_s, "fnmadd.s ft3, ft0, ft1, ft2, dyn",
+   0xffffffff3f800000ull, 0xffffffff40000000ull,
+   0xffffffff40400000ull, 0, F)
+FP(fnmsub_s, "fnmsub.s ft3, ft0, ft1, ft2, dyn",
+   0xffffffff3f800000ull, 0xffffffff40000000ull,
+   0xffffffff40400000ull, 0, F)
+FP(feq_s, "feq.s %[ir], ft0, ft1",
+   0xffffffff3f800000ull, 0xffffffff40000000ull,
+   0xffffffff00000000ull, 0, I)
+FP(flt_s, "flt.s %[ir], ft0, ft1",
+   0xffffffff3f800000ull, 0xffffffff40000000ull,
+   0xffffffff00000000ull, 0, I)
+FP(fle_s, "fle.s %[ir], ft0, ft1",
+   0xffffffff3f800000ull, 0xffffffff40000000ull,
+   0xffffffff00000000ull, 0, I)
+FP(fclass_s, "fclass.s %[ir], ft0",
+   0xffffffff00000001ull, 0xffffffff40000000ull,
+   0xffffffff00000000ull, 0, I)
+FP(to_w_s, "fcvt.w.s %[ir], ft0, dyn",
+   0xffffffff3fc00000ull, 0xffffffff00000000ull,
+   0xffffffff00000000ull, 0, I)
+FP(from_w_s, "fcvt.s.w ft3, %[iv], dyn",
+   0xfffffffeull, 0xffffffff00000000ull,
+   0xffffffff00000000ull, 0, F)
+FP(to_wu_s, "fcvt.wu.s %[ir], ft0, dyn",
+   0xffffffff3fc00000ull, 0xffffffff00000000ull,
+   0xffffffff00000000ull, 0, I)
+FP(from_wu_s, "fcvt.s.wu ft3, %[iv], dyn",
+   0xfffffffeull, 0xffffffff00000000ull,
+   0xffffffff00000000ull, 0, F)
+FP(round0_s, "fcvt.w.s %[ir], ft0, dyn",
+   0xffffffffbfc00000ull, 0xffffffff00000000ull,
+   0xffffffff00000000ull, 0, I)
+FP(static0_s, "fcvt.w.s %[ir], ft0, rne",
+   0xffffffff3fc00000ull, 0xffffffff00000000ull,
+   0xffffffff00000000ull, 4, I)
+FP(round1_s, "fcvt.w.s %[ir], ft0, dyn",
+   0xffffffffbfc00000ull, 0xffffffff00000000ull,
+   0xffffffff00000000ull, 1, I)
+FP(static1_s, "fcvt.w.s %[ir], ft0, rtz",
+   0xffffffff3fc00000ull, 0xffffffff00000000ull,
+   0xffffffff00000000ull, 3, I)
+FP(round2_s, "fcvt.w.s %[ir], ft0, dyn",
+   0xffffffffbfc00000ull, 0xffffffff00000000ull,
+   0xffffffff00000000ull, 2, I)
+FP(static2_s, "fcvt.w.s %[ir], ft0, rdn",
+   0xffffffff3fc00000ull, 0xffffffff00000000ull,
+   0xffffffff00000000ull, 2, I)
+FP(round3_s, "fcvt.w.s %[ir], ft0, dyn",
+   0xffffffffbfc00000ull, 0xffffffff00000000ull,
+   0xffffffff00000000ull, 3, I)
+FP(static3_s, "fcvt.w.s %[ir], ft0, rup",
+   0xffffffff3fc00000ull, 0xffffffff00000000ull,
+   0xffffffff00000000ull, 1, I)
+FP(round4_s, "fcvt.w.s %[ir], ft0, dyn",
+   0xffffffffbfc00000ull, 0xffffffff00000000ull,
+   0xffffffff00000000ull, 4, I)
+FP(static4_s, "fcvt.w.s %[ir], ft0, rmm",
+   0xffffffff3fc00000ull, 0xffffffff00000000ull,
+   0xffffffff00000000ull, 0, I)
+FP(subnormal_s, "fadd.s ft3, ft0, ft1, dyn",
+   0xffffffff00000001ull, 0xffffffff00000001ull,
+   0xffffffff40400000ull, 0, F)
+FP(underflow_s, "fdiv.s ft3, ft0, ft1, dyn",
+   0xffffffff00000001ull, 0xffffffff40000000ull,
+   0xffffffff40400000ull, 0, F)
+FP(overflow_s, "fmul.s ft3, ft0, ft1, dyn",
+   0xffffffff7f7fffffull, 0xffffffff40000000ull,
+   0xffffffff40400000ull, 0, F)
+FP(dividezero_s, "fdiv.s ft3, ft0, ft1, dyn",
+   0xffffffff3f800000ull, 0xffffffff00000000ull,
+   0xffffffff40400000ull, 0, F)
+FP(invalid_s, "fdiv.s ft3, ft0, ft1, dyn",
+   0xffffffff00000000ull, 0xffffffff00000000ull,
+   0xffffffff40400000ull, 0, F)
+FP(snan_s, "fadd.s ft3, ft0, ft1, dyn",
+   0xffffffff7f800001ull, 0xffffffff3f800000ull,
+   0xffffffff40400000ull, 0, F)
+FP(qnan_s, "fmin.s ft3, ft0, ft1",
+   0xffffffff7fc12345ull, 0xffffffff3f800000ull,
+   0xffffffff40400000ull, 0, F)
+FP(signedzero_s, "fmin.s ft3, ft0, ft1",
+   0xffffffff00000000ull, 0xffffffff80000000ull,
+   0xffffffff40400000ull, 0, F)
+FP(nancompare_s, "flt.s %[ir], ft0, ft1",
+   0xffffffff7fc12345ull, 0xffffffff3f800000ull,
+   0xffffffff00000000ull, 0, I)
+FP(movein_s, "fmv.w.x ft3, %[iv]",
+   0x12345678ull, 0xffffffff40000000ull,
+   0xffffffff40400000ull, 0, F)
+FP(moveout_s, "fmv.x.w %[ir], ft0",
+   0xffffffff7fc12345ull, 0xffffffff00000000ull,
+   0xffffffff00000000ull, 0, I)
+FP(fused_s, "fmadd.s ft3, ft0, ft1, ft2, dyn",
+   0xffffffff3f800001ull, 0xffffffff3f7ffffeull, 0xffffffffbf800000ull, 0, F)
+FP(sticky_s, "fdiv.s ft3, ft0, ft1, dyn\nfsqrt.s ft3, ft0, dyn",
+   0xffffffffbf800000ull, 0xffffffff00000000ull, 0ull, 0, F)
+FP(load_s, "flw ft3, 0(%[ap])",
+   0x3f800000ull, 0ull, 0ull, 0, F)
+FP(raw_store_s, "fsw ft0, 0(%[out])\nflw ft3, 0(%[out])",
+   0x3f800000ull, 0ull, 0ull, 0, F)
+#if MIN_FMT == 2
+FP(unboxed_s, "fadd.s ft3, ft0, ft1, dyn",
+   0x3f800000ull, 0xffffffff40000000ull,
+   0xffffffff40400000ull, 0, F)
+FP(raw_unboxed_s, "fmv.x.w %[ir], ft0",
+   0x3f800000ull, 0xffffffff00000000ull,
+   0xffffffff00000000ull, 0, I)
+#endif
