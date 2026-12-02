@@ -319,12 +319,13 @@ module tb;
             dut.u_dcache.lk_addr_r[13:5] == dut.u_dcache.e_early_addr_i[13:5]) ||
             ((lru_m_mem || lru_fired || lru_replay) &&
             dut.u_dcache.lk_addr_r[13:5] == dut.u_dcache.m_addr_i[13:5]);
-        if (rst_n && dut.u_dcache.lru_upd_r && !lru_src_ok)
-            $fatal(1, {"FAIL lru update idx=%0d without an access cycle=%0d state=%0d ",
-                "fresh=%0d m_mem=%0d fired=%0d replay=%0d lk=%0d m=%0d early=%0d"},
-                dut.u_dcache.lru_upd_idx_r, cycles, lru_dbg[35:31], lru_dbg[30],
-                lru_dbg[29], lru_dbg[28], lru_dbg[27], lru_dbg[26:18], lru_dbg[17:9],
-                lru_dbg[8:0]);
+        if (rst_n && dut.u_dcache.lru_upd_r && !lru_src_ok) begin
+            $display("LRU state=%0d fresh=%0d m_mem=%0d fired=%0d replay=%0d lk=%0d m=%0d",
+                lru_dbg[35:31], lru_dbg[30], lru_dbg[29], lru_dbg[28], lru_dbg[27],
+                lru_dbg[26:18], lru_dbg[17:9]);
+            $fatal(1, "FAIL lru update idx=%0d without an access cycle=%0d early=%0d",
+                dut.u_dcache.lru_upd_idx_r, cycles, lru_dbg[8:0]);
+        end
     end
 
     // CV12: cache lookups on the edge that writes the same RAM address. ic_ar and ic_done
