@@ -23,14 +23,14 @@ completion包装复用RF IP，RAS用寄存器，整数乘法由综合推断，�
 | `ip_lutram_cpu2_fast` | 分布式 RAM，组合读 | 1024×2 | `edrv32_ram_cpu2_fast` | 每包装4 bank×3读副本；预测器2包装，未用副本由综合优化 | [ip_lutram_cpu2_fast.md](ip_lutram_cpu2_fast.md) | 整核待生成 |
 | `ip_ram_cpu2_icache_data54` | DRM，同步读，指令与静态预译码合存 | 2048×54 | `edrv32_ram_cpu2_icache_data54` | W2 I$×4；W1/D$不用 | [ip_ram_cpu2_icache_data54.md](ip_ram_cpu2_icache_data54.md) | 整核待生成 |
 | `ip_ram_cpu2_icache_data108` | DRM，同步读，指令与静态预译码合存 | 2048×108 | `edrv32_ram_cpu2_icache_data108` | W1 I$×2；W2/D$不用 | [ip_ram_cpu2_icache_data108.md](ip_ram_cpu2_icache_data108.md) | 整核待生成 |
-| `ip_ram_cpu2_cache_tag` | DRM，同步读 | 512×19 | `edrv32_ram_cpu2_cache_tag` | W1 I$×2、W2 I$×4；D$用dtag | [ip_ram_cpu2_cache_tag.md](ip_ram_cpu2_cache_tag.md) | 整核待生成 |
+| `ip_ram_cpu2_cache_tag` | DRM，同步读 | 512×19 | `edrv32_ram_cpu2_cache_tag` | W1 I$×2、D$×2；W2 I$×2、D$×4（含store查询tag副本） | [ip_ram_cpu2_cache_tag.md](ip_ram_cpu2_cache_tag.md) | 整核待生成 |
 | `ip_ram_cpu2_tage` | DRM，同步读 | 512×16（只用低 256） | `edrv32_ram_cpu2_tage` | 四表奇偶预测bank，共8 | [ip_ram_cpu2_tage.md](ip_ram_cpu2_tage.md) | 整数探针待生成 |
 | `ip_ram_cpu2_tage_train` | DRM，同步读 | 512×16 | `edrv32_ram_cpu2_tage_train` | 四表训练副本，共4 | [ip_ram_cpu2_tage_train.md](ip_ram_cpu2_tage_train.md) | 整数探针待生成 |
 | `ip_ram_cpu2_base` | DRM，同步读 | 2048×2 | `edrv32_ram_cpu2_base` | 基表奇偶预测bank，共2 | [ip_ram_cpu2_base.md](ip_ram_cpu2_base.md) | 整数探针待生成 |
 | `ip_ram_cpu2_base_train` | DRM，同步读 | 4096×2 | `edrv32_ram_cpu2_base_train` | 基表训练副本×1 | [ip_ram_cpu2_base_train.md](ip_ram_cpu2_base_train.md) | 整数探针待生成 |
 | `ip_ram_cpu2_cache_data64` | DRM，同步读，8位字节写使能 | 2048×64 | `edrv32_ram_cpu2_cache_data64` | W1 D$×2；I$/W2不用 | [ip_ram_cpu2_cache_data64.md](ip_ram_cpu2_cache_data64.md) | 整核待生成 |
 | `ip_ram_cpu2_cache_word_bank` | DRM，同步读，4位字节写使能 | 1024×32 | `edrv32_ram_cpu2_cache_word_bank` | 双发射 D$×8 | [ip_ram_cpu2_cache_word_bank.md](ip_ram_cpu2_cache_word_bank.md) | 整核待生成 |
-| `ip_ram_cpu2_cache_dtag` | DRM，同步读 | 512×20 | `edrv32_ram_cpu2_cache_dtag` | W1 D$×2、W2 D$×4（含store查询tag副本） | [ip_ram_cpu2_cache_dtag.md](ip_ram_cpu2_cache_dtag.md) | 整核待生成 |
+| `ip_ram_cpu2_cache_dirty` | DRM，同步读，2位字节写使能 | 512×16（每路用一个字节的第0位） | `edrv32_ram_cpu2_cache_dirty` | D$脏位×1 | [ip_ram_cpu2_cache_dirty.md](ip_ram_cpu2_cache_dirty.md) | 卡 137 首次生成 |
 | `ip_ram_cpu2_cache_lru` | DRM，同步读 | 512×1 | `edrv32_ram_cpu2_cache_lru` | 双发射I$奇偶组×2、单发射I$×1、D$×1 | [ip_ram_cpu2_cache_lru.md](ip_ram_cpu2_cache_lru.md) | 整核待生成 |
 | `ip_ram_icache_tag` | DRM 简单双口 RAM | 512 × 18 | `edrv32_ram_icache_tag` | I$ ×2 | [ip_ram_icache_tag.md](ip_ram_icache_tag.md) | 32 KiB（用户 2026-10-31 采用），卡 21 重新生成（模块名不变） |
 | `ip_ram_icache_data` | DRM 简单双口 RAM | 2048 × 64 | `edrv32_ram_icache_data` | I$ ×2 | [ip_ram_icache_data.md](ip_ram_icache_data.md) | 32 KiB（用户 2026-10-31 采用），卡 21 重新生成（模块名不变） |
@@ -135,7 +135,7 @@ RND 的两种 RAM 不在 B2 soc.f 依赖内。
 - DRM 读延迟默认 1 个周期（不勾选输出寄存器），读使能为 0 时读数据保持。例外：NPU 数据通路的 RAM（`ip_ram_npu_*`，scratch 除外）勾选输出寄存器，读延迟 2 个周期（NPU 规格 5.4 时序设计）。PDS 生成的读使能端口名为 `clk_en` / `rd_clk_en`。
 - 现有 PDS DRM 和乘法 IP 都强制带高有效复位端口，只作用于读出或流水通路，不清存储阵列；包装模块一律接 `1'b0`（CLAUDE.md 5.2：数据通路不复位）。
 - 18K DRM 的地址最少 9 位（512 深），更浅的存储按 512 深生成，包装模块高位补 0。
-- DRM 简单双口 RAM 的写端口和读端口同一时钟；同一时钟沿对同一地址读写时，读端口得到旧数据（CPU 侧 IP 的定向检查结果）。NPU 的 `ip_ram_npu_*` 没有冲突模式选项，同址读写的读出值不确定，使用方不得依赖（见各创建说明）。
+- DRM 简单双口 RAM 的写端口和读端口同一时钟；同一时钟沿对同一地址既写又读时，读出值未定义：Logos2 DRM 用户指南 UG040002 V1.2 第 4.5 节禁止这种读写，要求用户逻辑避免。以前写的“读端口得到旧数据”来自一次定向检查，不成立：卡 136 的 ModelSim 对比中，厂商模型在这种情况下返回新数据。使用方不得使用这次读出值。CPU v2 已按此修改（cpu-v2-spec v0.19）；GPU 和旧核等其他使用方的说明还写着旧数据，尚未核查。
 - 分布式 RAM 只有同步写时钟，组合读；包装模块沿前采样读值，同址读写返回旧值。NPU 两级读寄存器第一级受读使能控制、第二级一直使能；mem_xbar 写缓冲一级受读使能控制。
 - 端口名以 PDS 实际生成的为准；每个说明末尾列出了包装模块期望的端口名，生成后请回传实际端口列表，不一致由协调者修改包装模块。
 - 第一次生成时建议先只生成 `ip_ram_icache_tag` 和 `ip_rom_boot` 两个，确认端口和选项后再生成其余的。

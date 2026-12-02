@@ -14,7 +14,7 @@
 | Read Address Register | 同步读，一拍延迟 |
 | Read Clock Enable | 开启；为0时输出保持 |
 | Output Register | 关闭 |
-| Read During Write | DRM Simple Dual Port RAM 1.10 无此选项，库固定 WRITE_MODE=NORMAL_WRITE；写口与读口同沿同址时读口得到旧值为简单双口跨端口的固有行为（见 README 第 126 行），不需设置 |
+| Read During Write | DRM Simple Dual Port RAM 1.10 无此选项，库固定 WRITE_MODE=NORMAL_WRITE。写口与读口同沿同址时读出值未定义（UG040002 V1.2 4.5 禁止这种读写；卡 136 中厂商模型返回新值），使用方不得使用这次读出值；行为模型返回错误数据（cpu-v2-spec 3.10、cpu-v2-testplan 第 2 节） |
 | Reset | wr_rst/rd_rst 高有效，包装接0；不复位存储 |
 | 初始化 | HEX 初始化文件 `ip_ram_cpu2_tage_train.dat`，512 行，每行 `0000`。 |
 

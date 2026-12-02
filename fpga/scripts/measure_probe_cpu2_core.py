@@ -26,7 +26,7 @@ GEOMETRY = {
     'ip_ram_cpu2_cache_data64': (11, 64),
     'ip_ram_cpu2_cache_word_bank': (10, 32),
     'ip_ram_cpu2_cache_tag': (9, 19),
-    'ip_ram_cpu2_cache_dtag': (9, 20),
+    'ip_ram_cpu2_cache_dirty': (9, 16),
     'ip_ram_cpu2_cache_lru': (9, 1),
     'ip_ram_cpu2_tage': (8, 16),
     'ip_ram_cpu2_tage_train': (9, 16),
@@ -46,7 +46,7 @@ def ip_models():
             ports.append('input rst')
         else:
             ports += ['input wr_rst', 'input rd_rst', 'input rd_clk_en']
-        if name.endswith(('data64', 'word_bank')):
+        if name.endswith(('data64', 'word_bank', 'dirty')):
             ports.append(f'input [{width//8-1}:0] wr_byte_en')
         lines.append(('' if asynchronous else '(* blackbox *) ') +
                      f'module {name} (\n' + ',\n'.join(ports) + '\n);')
