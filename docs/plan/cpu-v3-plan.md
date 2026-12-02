@@ -28,10 +28,10 @@
 | N03 | 取指、BTB、TAGE、间接跳转表、RAS、FTQ、Align、C 展开和译码 | C | N02 | 风格和 lint 0 告警；CW01 通过；检查资源预算 | [x] 取指 1.48K、Align 0.69K（Yosys），都在预算内；除 CW01 外还没有仿真 |
 | N04 | 重命名、检查点、ROB、发射队列、寄存器堆、执行、CSR 和恢复 | C | N02 | 风格和 lint 0 告警；检查资源预算 | [x] 重命名（2.17K，含译码，预算 2.2K）、ROB（0.40K）、发射队列（3.08K，**超出 1.6K 预算**）、寄存器堆和旁路（1.26K）、执行（2.74K，**超出 1.6K 预算**）、CSR 和串行控制（0.88K）完成，只做过 lint 和 Yosys，没有仿真；重定向的仲裁放在 N06 顶层 |
 | N05 | store 队列、访存流水、非阻塞 D$ 和 cache 维护 | C | N02 | 风格和 lint 0 告警；检查资源预算 | [x] LSU（2.67K，**超出 1.0K 预算**）和 D$ 控制（1.07K）完成，只做过 lint 和 Yosys，没有仿真；实现简化见设计记录 |
-| N06 | 顶层、RAM 包装和 IP 说明（`ip_ram_cpu3_btb`、`ip_ram_cpu3_itab`、`ip_lutram_cpu3_word6`、`ip_lutram_cpu3_flag`）、核级 testbench、Spike 比较和统计 | C | N03–N05 | 短程序通过；顶层 lint 0 告警 | [~] 顶层、4 个 IP 说明和索引、`rtl/filelists/cpu3.f`、核级 testbench（提交记录在 testbench 中按 ROB 编号采集）、构建/运行/Spike 比较脚本完成，顶层和 testbench lint 0 告警；短程序待在仿真虚拟机上运行（N07） |
-| N07 | 在同一提交上并行运行全部 smoke 和 perf；协调者分析并修复失败 | S、C | N06 | smoke 全部通过，perf 输出完整数据 | [ ] |
-| N08 | 用 Yosys 检查每个一级模块的资源，并逐项对比预算；准备 PDS 任务卡 | C | N06 | 满足 CLAUDE.md 10.3 的派发条件 | [~] 整核展平 Yosys 14.57K LUT / 6.73K FF（d35f3b2a4），分模块对比见微架构文档；探针顶层、约束、文件列表和流程脚本完成（55572e6b0）；卡片草稿在 `build/coord/w3-probe-card.md`，N07 通过后编号并下发 |
-| N09 | PDS 整核探针：165 MHz，默认种子，一次 | W | N07、N08 | CW17 的完整结果 | [ ] |
+| N06 | 顶层、RAM 包装和 IP 说明（`ip_ram_cpu3_btb`、`ip_ram_cpu3_itab`、`ip_lutram_cpu3_word6`、`ip_lutram_cpu3_flag`）、核级 testbench、Spike 比较和统计 | C | N03–N05 | 短程序通过；顶层 lint 0 告警 | [x] 顶层、4 个 IP 说明、`rtl/filelists/cpu3.f`、核级 testbench、构建/运行/Spike 比较脚本完成；短程序在 N07 中全部通过 |
+| N07 | 在同一提交上并行运行全部 smoke 和 perf；协调者分析并修复失败 | S、C | N06 | smoke 全部通过，perf 输出完整数据 | [x] 第 4 轮（397c4c91b）：ISA 87 个程序 × 2 种等待全部通过；Spike 326 次、367300 条提交全部一致；CoreMark 6.395/MHz（PERF cycles=1563811，instructions=2425399，IPC 1.55）。前 3 轮修了 MIN/MAX 译码、ROB 的 32 位标志、等待 store 的 load 丢失唤醒，以及 testbench 的第二条 PC |
+| N08 | 用 Yosys 检查每个一级模块的资源，并逐项对比预算；准备 PDS 任务卡 | C | N06 | 满足 CLAUDE.md 10.3 的派发条件 | [x] 整核展平 Yosys 14.57K LUT / 6.73K FF；探针文件 55572e6b0；卡 140 |
+| N09 | PDS 整核探针：165 MHz，默认种子，一次 | W | N07、N08 | CW17 的完整结果 | [~] 卡 140 下发（tasks/win/20261202-140-cpu3-core-probe） |
 | N10 | 写性能、资源和时序报告；分析瓶颈，比较 3 条宽、缩短流水线、16 字节取指和放开 ALU 绑定 | C | N07、N09 | 用户决定下一步 | [ ] |
 
 N03–N05 都按已确认的设计编写，不先写一版大而全的结构再精简。RTL 进行中只做 lint、资源检查和必要的短程序调试；不为每个小改动运行整套测试。
