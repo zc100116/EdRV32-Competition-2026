@@ -687,7 +687,6 @@ module edrv32_cpu3_top (
         .dp_fire_o(iq_dp_fire_w),
         .iq_wait_o(iq_wait_w),
         .redir_valid_i(ex_redir_w),
-        .redir_rob_i(ex_br_rob_w),
         .walk_i(rob_walk_w),
         .ag_valid_i(ls_ag_valid_w),
         .ag_tag_i(ls_ag_tag_w),

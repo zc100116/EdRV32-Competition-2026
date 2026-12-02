@@ -43,9 +43,9 @@ module edrv32_cpu3_iq (
     // Unissued entries of ALU0, ALU1 and ALU2, saturated at 7.
     output reg [8:0] iq_wait_o,
 
-    // Registered mispredict, and the ROB walk that cancels everything.
+    // Registered mispredict of the instruction RR0 held two cycles ago, and the ROB
+    // walk that cancels everything.
     input wire redir_valid_i,
-    input wire [6:0] redir_rob_i,
     input wire walk_i,
 
     // Loads that write a register, by stage; cancelled loads are not valid. cf_valid_i:
@@ -492,6 +492,12 @@ module edrv32_cpu3_iq (
             reg bwr1_r;
             reg [4:0] bpd_r;
             reg reqa_r;
+            // Younger than the ALU0 instruction now in EX (yex_r) and than the one whose
+            // mispredict arrives now (ybr_r). That instruction is the one RR0 held two
+            // cycles ago (edrv32_cpu3_exec), so the compare runs on rr0_data_o.
+            // An entry written now is younger than every issued instruction.
+            reg yex_r;
+            reg ybr_r;
             wire we_w;
             wire [1:0] sl_w;
             wire kill_w;
@@ -523,8 +529,7 @@ module edrv32_cpu3_iq (
             end
             assign grant_w = pick_one_w;
             assign req1_ok_w = !(long_w ? long_hold_w : !three_w && hold1_w);
-            assign kill_w = walk_i || (redir_valid_i &&
-                ((rob_r[6] ^ redir_rob_i[6]) ^ (rob_r[5:0] > redir_rob_i[5:0])));
+            assign kill_w = walk_i || (redir_valid_i && ybr_r);
             assign free_w = (issued_r || grant_w) && mark_w[1:0] == 2'b00 && !fail_i;
             assign go_w = !wait1_w && !wait2_w &&
                 (we_w || (valid_r && !issued_r && !grant_w && !kill_w));
@@ -569,6 +574,9 @@ module edrv32_cpu3_iq (
             end
             always @(posedge clk_i) begin
                 issued_r <= !we_w && (issued_r || grant_w) && !(fail_i && mark_w[2]);
+                yex_r <= we_w || ((rob_r[6] ^ rr0_data_o[65]) ^
+                    (rob_r[5:0] > rr0_data_o[64:59]));
+                ybr_r <= we_w || yex_r;
                 unit_r <= unit_w;
                 three_r <= three_w;
                 long_r <= long_w;
@@ -700,6 +708,9 @@ module edrv32_cpu3_iq (
             reg store_r;
             reg [1:0] slot_r;
             reg [6:0] rob_r;
+            // As in the integer queue.
+            reg yex_r;
+            reg ybr_r;
             wire we_w;
             wire [1:0] sl_w;
             wire kill_w;
@@ -716,8 +727,7 @@ module edrv32_cpu3_iq (
             assign store_w = we_w ? dp_store_i[sl_w] : store_r;
             assign grant_w = req_r && !(|(older_w[k*NM +: NM] & m_block_w)) && !fail_i &&
                 !(store_r && mark_w[1:0] != 2'b00);
-            assign kill_w = walk_i || (redir_valid_i &&
-                ((rob_r[6] ^ redir_rob_i[6]) ^ (rob_r[5:0] > redir_rob_i[5:0])));
+            assign kill_w = walk_i || (redir_valid_i && ybr_r);
             assign free_w = (issued_r || grant_w) && mark_w[1:0] == 2'b00 && !fail_i;
             assign live_w = we_w || (valid_r && !issued_r && !grant_w && !kill_w);
             assign mreq_w = !wait_w && live_w && !mem_hold_i &&
@@ -750,6 +760,9 @@ module edrv32_cpu3_iq (
             end
             always @(posedge clk_i) begin
                 issued_r <= !we_w && (issued_r || grant_w) && !(fail_i && mark_w[2]);
+                yex_r <= we_w || ((rob_r[6] ^ rr0_data_o[65]) ^
+                    (rob_r[5:0] > rr0_data_o[64:59]));
+                ybr_r <= we_w || yex_r;
                 if (we_w) begin
                     store_r <= store_w;
                     slot_r <= sl_w;
