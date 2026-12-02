@@ -419,12 +419,12 @@ module edrv32_cpu3_iq (
     // Integer queue. An instruction leaves when it has issued and no later confirm can
     // fail one of its sources.
     // ------------------------------------------------------------------
-    wire [3*NI-1:0] req_w;
     wire [3*NI-1:0] pick_w;
     wire [NI-1:0] i_issued_w;
     wire [NI-1:0] i_kill_w;
     wire [2*NI-1:0] i_unit_w;
     wire [NI-1:0] i_long_w;
+    wire [NI-1:0] i_req_w;
     wire [2*NI-1:0] i_slot_w;
     wire [NI-1:0] i_mark0_w;
     wire [NI-1:0] i_mark1_w;
@@ -472,6 +472,8 @@ module edrv32_cpu3_iq (
             wire [1:0] sl_w;
             wire kill_w;
             wire grant_w;
+            wire pick_one_w;
+            wire [NI-1:0] same_w;
             wire free_w;
             wire go_w;
             wire [1:0] unit_w;
@@ -488,11 +490,16 @@ module edrv32_cpu3_iq (
             assign three_w = !we_w ? three_r : dp_three_i[sl_w];
             assign long_w = !we_w ? long_r : dp_long_i[sl_w];
             assign mark_w = mark1_w | mark2_w;
-            for (u = 0; u < 3; u = u + 1) begin : g_pick
-                assign pick_w[u*NI+k] = req_r[u] &&
-                    !(|(i_older_w[k*NI +: NI] & req_w[u*NI +: NI])) && !fail_i;
+            // An entry requests only its own ALU, so one check per entry is enough: no
+            // older entry of the same ALU requests.
+            for (j = 0; j < NI; j = j + 1) begin : g_same
+                assign same_w[j] = i_req_w[j] && i_unit_w[j*2 +: 2] == unit_r;
             end
-            assign grant_w = pick_w[k] || pick_w[NI+k] || pick_w[2*NI+k];
+            assign pick_one_w = |req_r && !(|(i_older_w[k*NI +: NI] & same_w)) && !fail_i;
+            for (u = 0; u < 3; u = u + 1) begin : g_pick
+                assign pick_w[u*NI+k] = pick_one_w && unit_r == u;
+            end
+            assign grant_w = pick_one_w;
             assign kill_w = walk_i || (redir_valid_i &&
                 ((rob_r[6] ^ redir_rob_i[6]) ^ (rob_r[5:0] > redir_rob_i[5:0])));
             assign free_w = (issued_r || grant_w) && mark_w[1:0] == 2'b00 && !fail_i;
@@ -555,9 +562,7 @@ module edrv32_cpu3_iq (
             end
             assign i_slot_w[k*2 +: 2] = slot_r;
             assign i_valid_w[k] = valid_r;
-            assign req_w[k] = req_r[0];
-            assign req_w[NI+k] = req_r[1];
-            assign req_w[2*NI+k] = req_r[2];
+            assign i_req_w[k] = |req_r;
             assign i_unit_w[k*2 +: 2] = unit_r;
             assign i_long_w[k] = long_r;
             assign i_issued_w[k] = issued_r;
