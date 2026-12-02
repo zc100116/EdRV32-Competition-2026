@@ -1,0 +1,12 @@
+类别 | 卡141(ns，任务卡基线) | 卡142
+小BTB或ub_ra→I$ ADB/CEB | -0.413（主BTB） | 不在最差 200 条
+主BTB→寄存器 | 未单列 | 不在最差 200 条
+F2纠正→I$或PC | 未单列 | 不在最差 200 条
+TAGE基表或itab→I$ | 未单列 | 不在最差 200 条
+Align→CSR redir_pc | -0.391 | 不在最差 200 条
+IQ→g_mem mark/block/req | -0.269 | -0.262 ns
+exec→D$ state | -0.259 | 不在最差 200 条
+BTB或小BTB→ras_top | -0.221 | 不在最差 200 条
+
+IQ→g_mem mark/block/req
+u_core/u_iq/g_int[0].req1_r/opit_0_inv_L6Q_perm/CLK | u_core/u_iq/g_mem[5].req_r/opit_0_inv_L6Q_perm/I3 | -0.262 | 7
