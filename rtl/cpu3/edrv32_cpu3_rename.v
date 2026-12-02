@@ -122,6 +122,9 @@ module edrv32_cpu3_rename (
     output wire [6:0] dp_b_old_o,
     output wire [6:0] dp_b_ps1_o,
     output wire [6:0] dp_b_ps2_o,
+    // The sources as read from the map table, before taking the register of slot A.
+    output wire [6:0] dp_b_ps1_map_o,
+    output wire [6:0] dp_b_ps2_map_o,
     output reg [1:0] dp_b_ps_v_o,
     output reg [1:0] dp_b_dep_o,
     output reg [1:0] dp_b_unit_o,
@@ -647,6 +650,8 @@ module edrv32_cpu3_rename (
     assign dp_b_old_o = b_old_dep_r ? dp_a_pd_o : b_old_r;
     assign dp_b_ps1_o = dp_b_dep_o[0] ? dp_a_pd_o : b_ps1_r;
     assign dp_b_ps2_o = dp_b_dep_o[1] ? dp_a_pd_o : b_ps2_r;
+    assign dp_b_ps1_map_o = b_ps1_r;
+    assign dp_b_ps2_map_o = b_ps2_r;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             dp_a_valid_o <= 1'b0;

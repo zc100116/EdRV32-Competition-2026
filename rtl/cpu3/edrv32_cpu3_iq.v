@@ -36,6 +36,8 @@ module edrv32_cpu3_iq (
     input wire [6:0] dp_b_pd_i,
     input wire [6:0] dp_b_ps1_i,
     input wire [6:0] dp_b_ps2_i,
+    input wire [6:0] dp_b_ps1_map_i,
+    input wire [6:0] dp_b_ps2_map_i,
     input wire [1:0] dp_b_ps_v_i,
     input wire [1:0] dp_b_dep_i,
     input wire [1:0] dp_b_unit_i,
@@ -263,6 +265,7 @@ module edrv32_cpu3_iq (
     // and confirm of a load.
     // ------------------------------------------------------------------
     wire [27:0] src_ps_w;
+    wire [27:0] src_real_w;
     wire [3:0] src_v_w;
     wire [3:0] src_dep_w;
     wire [3:0] src_busy_w;
@@ -271,7 +274,10 @@ module edrv32_cpu3_iq (
     wire [11:0] dp_mark_w;
     wire clr2_w;
     wire [5:0] clr2_reg_w;
-    assign src_ps_w = {dp_b_ps2_i, dp_b_ps1_i, dp_a_ps2_i, dp_a_ps1_i};
+    // A source that depends on slot A waits anyway, so the busy bit and the wakeups are
+    // looked up with the map table value; the entry keeps the real register.
+    assign src_ps_w = {dp_b_ps2_map_i, dp_b_ps1_map_i, dp_a_ps2_i, dp_a_ps1_i};
+    assign src_real_w = {dp_b_ps2_i, dp_b_ps1_i, dp_a_ps2_i, dp_a_ps1_i};
     assign src_v_w = {dp_b_ps_v_i, dp_a_ps_v_i};
     assign src_dep_w = {dp_b_dep_i, 2'b00};
     assign clr2_w = init_i || cf_valid_i;
@@ -317,7 +323,7 @@ module edrv32_cpu3_iq (
             assign cf_w = cf_valid_i && ps_w == {1'b1, cf_tag_i};
             // A source that slot A writes has no value anywhere yet.
             assign live_w = src_v_w[s] && !src_dep_w[s];
-            assign dp_ps_w[s*7 +: 7] = ps_w;
+            assign dp_ps_w[s*7 +: 7] = src_real_w[s*7 +: 7];
             assign dp_wait_w[s] = src_v_w[s] && (src_dep_w[s] || (src_busy_w[s] &&
                 !(|{bc_w, s1_w, s2_w, s3_w, ag_w, m1_w, m2_w, cf_w})));
             assign dp_mark_w[s*3] = live_w && ag_w;

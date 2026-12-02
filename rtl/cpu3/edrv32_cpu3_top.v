@@ -165,6 +165,8 @@ module edrv32_cpu3_top (
     wire [6:0] dp_b_old_w;
     wire [6:0] dp_b_ps1_w;
     wire [6:0] dp_b_ps2_w;
+    wire [6:0] dp_b_ps1_map_w;
+    wire [6:0] dp_b_ps2_map_w;
     wire [1:0] dp_b_ps_v_w;
     wire [1:0] dp_b_dep_w;
     wire [1:0] dp_b_unit_w;
@@ -309,6 +311,7 @@ module edrv32_cpu3_top (
     wire ls_done2_valid_w;
     wire [5:0] ls_done2_rob_w;
     wire ls_done2_exp_w;
+    wire ls_done2_head_w;
     wire ls_done3_valid_w;
     wire [5:0] ls_done3_rob_w;
     wire ls_done3_exp_w;
@@ -631,6 +634,8 @@ module edrv32_cpu3_top (
         .dp_b_old_o(dp_b_old_w),
         .dp_b_ps1_o(dp_b_ps1_w),
         .dp_b_ps2_o(dp_b_ps2_w),
+        .dp_b_ps1_map_o(dp_b_ps1_map_w),
+        .dp_b_ps2_map_o(dp_b_ps2_map_w),
         .dp_b_ps_v_o(dp_b_ps_v_w),
         .dp_b_dep_o(dp_b_dep_w),
         .dp_b_unit_o(dp_b_unit_w),
@@ -682,6 +687,7 @@ module edrv32_cpu3_top (
         .done2_rob_i(ls_done2_rob_w),
         .done3_rob_i(ls_done3_rob_w),
         .done_exp_i({ls_done3_exp_w, ls_done2_exp_w, ex_done1_exp_w, ex_done0_exp_w}),
+        .done2_head_i(ls_done2_head_w),
         .redir_valid_i(ex_redir_w),
         .redir_rob_i(ex_br_rob_w),
         .jal_valid_i(ex_jal_valid_w),
@@ -746,6 +752,8 @@ module edrv32_cpu3_top (
         .dp_b_pd_i(dp_b_pd_w),
         .dp_b_ps1_i(dp_b_ps1_w),
         .dp_b_ps2_i(dp_b_ps2_w),
+        .dp_b_ps1_map_i(dp_b_ps1_map_w),
+        .dp_b_ps2_map_i(dp_b_ps2_map_w),
         .dp_b_ps_v_i(dp_b_ps_v_w),
         .dp_b_dep_i(dp_b_dep_w),
         .dp_b_unit_i(dp_b_unit_w),
@@ -997,6 +1005,7 @@ module edrv32_cpu3_top (
         .done2_valid_o(ls_done2_valid_w),
         .done2_rob_o(ls_done2_rob_w),
         .done2_exp_o(ls_done2_exp_w),
+        .done2_head_o(ls_done2_head_w),
         .done3_valid_o(ls_done3_valid_w),
         .done3_rob_o(ls_done3_rob_w),
         .done3_exp_o(ls_done3_exp_w),

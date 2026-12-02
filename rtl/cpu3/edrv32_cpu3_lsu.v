@@ -77,6 +77,7 @@ module edrv32_cpu3_lsu (
     output wire done2_valid_o,
     output wire [5:0] done2_rob_o,
     output wire done2_exp_o,
+    output wire done2_head_o,
     output wire done3_valid_o,
     output wire [5:0] done3_rob_o,
     output wire done3_exp_o,
@@ -258,6 +259,8 @@ module edrv32_cpu3_lsu (
     // Store queue state, one generate block per entry.
     // ------------------------------------------------------------------
     reg [4:0] sd_ptr_r;
+    reg sd_wr_r;
+    reg [3:0] sd_wr_idx_r;
     reg [4:0] dn_ptr_r;
     reg [4:0] dr_ptr_r;
     wire [15:0] sq_alloc_w;
@@ -323,7 +326,7 @@ module edrv32_cpu3_lsu (
                     wrap_r <= a_w ? dp_a_sq_i[4] : dp_b_sq_i[4];
                 addr_v_r <= !(a_w || b_w) && (addr_v_r || (ag_st_w && ag_sq_idx_w == k));
                 addr_ok_r <= !(a_w || b_w) && (addr_ok_r || (m1_st_ok_w && m1_sq_idx_w == k));
-                data_ok_r <= !(a_w || b_w) && (data_ok_r || (sd_go_w && sd_ptr_r[3:0] == k));
+                data_ok_r <= !(a_w || b_w) && (data_ok_r || (sd_wr_r && sd_wr_idx_r == k));
                 dev_done_r <= !(a_w || b_w) && (dev_done_r ||
                     (dev_st_done_w && dn_ptr_r[3:0] == k));
                 if (ag_st_w && ag_sq_idx_w == k) begin
@@ -456,7 +459,7 @@ module edrv32_cpu3_lsu (
         if (!rst_n_i)
             st_ev_r <= 1'b0;
         else
-            st_ev_r <= sd_go_w || pop_w;
+            st_ev_r <= sd_wr_r || pop_w;
     end
     generate
         for (k = 0; k < 16; k = k + 1) begin : g_lt
@@ -464,6 +467,7 @@ module edrv32_cpu3_lsu (
             reg fly_r;
             reg [2:0] reason_r;
             reg [6:0] rob_r;
+            reg head_r;
             reg cond_w;
             wire set_w;
             wire kill_w;
@@ -476,7 +480,7 @@ module edrv32_cpu3_lsu (
                     R_MR1: cond_w = !mr_valid_i[1];
                     R_RES: cond_w = res_ok_w;
                     R_ST: cond_w = st_ev_r;
-                    R_DEV: cond_w = rob_r == rob_head_i;
+                    R_DEV: cond_w = head_r;
                     default: cond_w = dev_ok_r && dev_idx_r == k;
                 endcase
             end
@@ -500,6 +504,8 @@ module edrv32_cpu3_lsu (
                     reason_r <= R_NOW;
                 if (set_w && !cf_rp_r)
                     rob_r <= cf_rob_r;
+                // At the ROB head one cycle late: the head stays on an unfinished load.
+                head_r <= !set_w && rob_r == rob_head_i;
             end
             assign lt_valid_w[k] = valid_r;
             assign lt_ready_w[k] = valid_r && !fly_r && cond_w;
@@ -547,6 +553,8 @@ module edrv32_cpu3_lsu (
     reg [6:0] rp1_rob_r;
     reg rr_rp_r;
     reg [6:0] rr_rp_rob_r;
+    reg redir_q_r;
+    reg [6:0] redir_q_rob_r;
     wire [6:0] rp_rob_w;
     wire rr_new_w;
     wire rr_rp_w;
@@ -556,14 +564,18 @@ module edrv32_cpu3_lsu (
         if (!rst_n_i) begin
             rp1_valid_r <= 1'b0;
             rr_rp_r <= 1'b0;
+            redir_q_r <= 1'b0;
         end else begin
-            rp1_valid_r <= rp_pick_w && !walk_i &&
-                !(redir_valid_i && younger(rp_rob_w, redir_rob_i));
+            // A redirect in the pick cycle cancels the picked load one cycle later.
+            rp1_valid_r <= rp_pick_w && !walk_i;
             rr_rp_r <= rp1_valid_r && !walk_i &&
-                !(redir_valid_i && younger(rp1_rob_r, redir_rob_i));
+                !(redir_valid_i && younger(rp1_rob_r, redir_rob_i)) &&
+                !(redir_q_r && younger(rp1_rob_r, redir_q_rob_r));
+            redir_q_r <= redir_valid_i;
         end
     end
     always @(posedge clk_i) begin
+        redir_q_rob_r <= redir_rob_i;
         rp1_idx_r <= rp_idx_w;
         rp1_rob_r <= rp_rob_w;
         rr_rp_idx_r <= rp1_idx_r;
@@ -909,6 +921,8 @@ module edrv32_cpu3_lsu (
     assign done2_valid_o = cf_ok_w;
     assign done2_rob_o = cf_rob_r[5:0];
     assign done2_exp_o = cf_exp_r;
+    // done2 without the cancel checks, for a load at the ROB head.
+    assign done2_head_o = cf_valid_r && !cf_store_r && cf_kind_r == C_OK;
     assign lru_en_o = cf_ok_w && cf_cache_hit_r;
     assign lru_set_o = cf_addr_r[13:5];
     assign lru_way_o = cf_hit1_r;
@@ -1010,27 +1024,40 @@ module edrv32_cpu3_lsu (
     // ------------------------------------------------------------------
     // Store data: read in program order from the register file.
     // ------------------------------------------------------------------
+    // The value read from the register file is written into the queue one cycle later;
+    // a cancelled entry that is written late stays without data_ok when reallocated.
     wire [3:0] sd_idx_w;
     wire [31:0] sd_data_w;
+    reg [31:0] sd_data_r;
     assign sd_idx_w = sd_ptr_r[3:0];
     assign sd_ps_o = sd_f_w[14:8];
     assign sd_go_w = sq_alloc_w[sd_idx_w] && !sq_data_ok_w[sd_idx_w] && sd_dist_w <
         tail_dist_w && (!sd_f_w[15] || !sd_busy_i);
     assign sd_data_w = {32{sd_f_w[15]}} & prf_data_i[63:32];
     assign prf_reg_o = {sd_ps_o, rrm_data_i[21:15]};
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i)
+            sd_wr_r <= 1'b0;
+        else
+            sd_wr_r <= sd_go_w;
+    end
+    always @(posedge clk_i) begin
+        sd_wr_idx_r <= sd_idx_w;
+        sd_data_r <= sd_data_w;
+    end
     edrv32_ram_cpu2_rf u_sq_data_a (
         .clk_i(clk_i),
-        .wr_en_i(sd_go_w),
-        .wr_addr_i({1'b0, sd_idx_w}),
-        .wr_data_i(sd_data_w),
+        .wr_en_i(sd_wr_r),
+        .wr_addr_i({1'b0, sd_wr_idx_r}),
+        .wr_data_i(sd_data_r),
         .rd_addr_i({1'b0, m2_fwd_idx_r}),
         .rd_data_o(fwd_raw_w)
     );
     edrv32_ram_cpu2_rf u_sq_data_b (
         .clk_i(clk_i),
-        .wr_en_i(sd_go_w),
-        .wr_addr_i({1'b0, sd_idx_w}),
-        .wr_data_i(sd_data_w),
+        .wr_en_i(sd_wr_r),
+        .wr_addr_i({1'b0, sd_wr_idx_r}),
+        .wr_data_i(sd_data_r),
         .rd_addr_i({1'b0, dr_ptr_r[3:0]}),
         .rd_data_o(drq_data_w)
     );
