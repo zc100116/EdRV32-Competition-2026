@@ -2,17 +2,17 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | v0.36 |
-| 日期 | 2026-11-30 |
-| 状态 | 草案；供协调者审核，不替代正在上板的 gpu-spec v0.6 |
+| 版本 | v0.40 |
+| 日期 | 2026-12-02 |
+| 状态 | 草案（重写版，用户 2026-12-02 授权按推荐项定稿后开工）；不替代已上板的 gpu-spec v0.6 |
 | 范围 | GPU v2 IP、原生命令、ES 1.1 驱动及桌面 GL 1.x 兼容层的边界 |
-| 关联文档 | docs/testplan/gpu-v2-testplan.md、docs/plan/gpu-v2-plan.md；docs/design/2026-11-27-gpu-v2-architecture.md（M-9 为架构准则，算术/单元采用 M-8/M-6）；gpu-soc-spec.md；edrv32-soc-spec.md §4、§7 |
+| 关联文档 | docs/testplan/gpu-v2-testplan.md、docs/plan/gpu-v2-plan.md；docs/design/2026-11-27-gpu-v2-architecture.md（M-9 为架构准则）；docs/design/2026-12-02-gpu2-rewrite-microarch.md（重写版微架构与资源预算）；gpu-soc-spec.md；edrv32-soc-spec.md §4、§7 |
 
 ## 1. 概述
 
 GPU 必须实现面向 OpenGL ES 1.1 Common profile 的固定功能渲染路径。CPU 驱动必须把 API 状态和数组转换为原生命令；桌面 GL 1.x 兼容层必须在驱动内转换为同一路径。GPU 必须连接媒体 APB 槽 6、mem_xbar P3 和 PLIC 源 13。
 
-GPU 必须采用 64×64 tile、256 位外部流、原生 vec4 FP32 顶点引擎、14 上下文、共享四乘法池 setup、双光栅 lane 和一个分时执行两逻辑纹理单元的采样器。变换后顶点必须写 DDR；不得存储 DDR 平面表；每个 tile 引用必须重建相同源锚点的 setup，再整数重定位。跨帧必须采用两个独立帧槽，片上 tile 目标不得复制为整帧目标。
+GPU 必须采用 64×64 tile、256 位外部流和两个独立帧槽。变换后顶点必须写 DDR，不得存储 DDR 平面表；每个 tile 引用必须重建相同源锚点的 setup，再整数重定位；片上 tile 目标不得复制为整帧目标。运算单元的数量、宽度、上下文数和排程不是本规格的强制条款：结果必须与本规格的逐位定义一致，吞吐以第 7 节为准，结构见微架构设计记录。
 
 clk_gpu 必须按 150 MHz 设计，与 CPU 同频；独立探针约束为 165 MHz（6.061 ns），给整片拥塞留余量 **[待定 G2-01]**。APB/AXI 与 mem 域的跨域必须沿用 X10/X9，irq 必须沿用 X3。复位必须来自 reset_ctrl 并在本域同步释放。
 
@@ -43,7 +43,12 @@ clk_gpu 必须按 150 MHz 设计，与 CPU 同频；独立探针约束为 165 MH
 | F17 | PolygonOffset | setup 斜率与 Z 偏移 | factor/units | 同驱动 |
 | F18 | ReadPixels、OES_read_format、pack alignment | 分段写回目标 | RGBA/UB、native565 打包读回 | 桌面读回转换 |
 | F19 | SAMPLE_* state/query、Flush/Finish、Get/Is/Gen/Delete/Bind、hint、错误/字符串 | 提交、退休状态 | 全部 API 状态和错误、matrix-as-int-bits 核心查询 | 桌面状态和错误 |
-| F20 | 对象运动/碰撞；quad 快通道、后处理 AA | 后二者可选，默认关闭 | 对象单元功能 | 按桌面调用语义提交 |
+| F20 | 对象运动/碰撞 | 无（本轮不做后处理 AA，DRAW_QUAD 由 DRAW_RECT 取代） | 驱动或应用执行 | 按桌面调用语义提交 |
+| F21 | OES_draw_texture、aliased 点大小 1–64 与 point sprite | 屏幕矩形图元 DRAW_RECT 及矩形光栅（2.11）；大于 1 的 aliased 点由几何侧展开为矩形 | glDrawTex 转矩形记录；点大小与 COORD_REPLACE | 桌面 2D 贴图调用转矩形 |
+| F22 | OES_texture_mirrored_repeat、OES_blend_subtract（含 REVERSE_SUBTRACT）、MIN/MAX 混合方程、OES_stencil_wrap、OES_texture_env_crossbar | 寻址、像素流水、COMBINE 源选择（2.11） | 状态与查询 | 同驱动 |
+| F23 | 2D GUI 加速：填充、混合拷贝、缩放/旋转拷贝、A8 字形混合、局部刷新 | DRAW_RECT、线性存储纹理、tile 范围渲染（2.11） | LVGL/SDL2/Qt linuxfb 绘制后端 | — |
+| F24 | DDR 矩形拷贝（源和目的可重叠） | COPY_RECT（2.11） | 窗口滚动、缓冲拷贝 | — |
+| F25 | BGRA8888/BGRX8888 字节序的纹理和颜色目标（Linux XRGB8888/ARGB8888） | R/B 交换位（2.11） | 格式选择 | — |
 
 所有配置必须保留 8 灯、2 逻辑纹理单元、1 用户裁剪面；小配置不得删除必需功能。
 
@@ -51,15 +56,15 @@ clk_gpu 必须按 150 MHz 设计，与 CPU 同频；独立探针约束为 165 MH
 |---|---|
 | MAX_LIGHTS / MAX_TEXTURE_UNITS / MAX_CLIP_PLANES | 8 / 2 / 1 |
 | MODELVIEW/PROJECTION/TEXTURE 栈深度 | 16 / 2 / 每单元 2 |
-| MAX_TEXTURE_SIZE | 小配置 64；性能档/满配 256 |
+| MAX_TEXTURE_SIZE | 1024（分块 POT 纹理与线性存储纹理相同） |
 | SUBPIXEL_BITS | 4 |
-| 点大小、线宽（aliased 和 smooth）范围 | 初值 [1,1]；point sprite 范围 **[待定 G2-02]** |
+| 点大小、线宽 | aliased 点 [1,64]（按 ES 规则取整）；smooth 点 [1,1]；aliased/smooth 线宽 [1,1]，宽线由驱动展开为三角形 |
 | SAMPLE_BUFFERS / SAMPLES | 0 / 0；后处理 AA 不改变这两个值 |
 | 目标位数 | 默认 R5/G6/B5/A0/D16/S8；可配 RGBA8/D24S8 |
 | 浮点范围 | 位置/法线/其他值至少覆盖幅值 2^32；颜色/纹理至少 2^10 |
 | 最大 viewport/目标尺寸 | **[待定 G2-02]**，公开初值 1280×720，必须覆盖 640×360 展示目标；硬件上限为 viewport 宽、高各 ≤4096（剔除与 setup 的精确整数面积按裁后坐标差 signed18 实现，驱动不得设置更大的 viewport） |
 
-FBO、NPOT、各向异性、matrix palette、stipple 不在本轮目标。桌面兼容层的函数集合和扩展公布范围 **[待定 G2-02]**；初值覆盖 immediate mode、QUADS、display list、TexGen、glOrtho，不得把该集合表述为完整桌面 GL 一致性。
+FBO、各向异性、matrix palette、stipple 和 ES 2.0 着色器不在本轮目标。NPOT 只以线性存储纹理提供（2.11：CLAMP_TO_EDGE、无 mip），不公布 OES_texture_npot。桌面兼容层的函数集合 **[待定 G2-02]**：初值为 GLQuake 与 Quake II GL 渲染器实际调用的全部函数，包括 immediate mode、QUADS/QUAD_STRIP/POLYGON、display list、TexGen（由顶点微码实现）、glOrtho/glFrustum、GL_CLAMP（按 CLAMP_TO_EDGE）；不得把该集合表述为完整桌面 GL 一致性。
 
 ### 2.2 原生命令与状态包
 
@@ -72,16 +77,17 @@ FBO、NPOT、各向异性、matrix palette、stipple 不在本轮目标。桌面
 | opcode | 命令 | 字段 | 行为 |
 |---|---|---|---|
 | 0x01 | STATE | word2 几何状态包地址、word3 像素状态包地址，均按 128 B 对齐 | 两个包都固定 128 B。几何侧每条 STATE 读取一次几何包；像素包由 tile 列表的状态项引用。只影响后续 draw；只改一份时，驱动沿用另一份原地址 |
-| 0x02 | PROGRAM | word2 程序地址（32 B 对齐）；word3[9:0] 首行、[20:10] 行数 1–1024 | 每行在 DDR 中占 32 B：字节 0–7 为 64 位指令体，8–21 为排程控制（布局 **[待定 G2-06]**），22–31 写 0。只影响后续 draw |
-| 0x03 | CONSTANTS | word2 常量地址（16 B 对齐）；word3[6:0] 首索引、[14:7] 数量 1–128 | 每项为 16 B 的 vec4 FP32。只影响后续 draw；与在途顶点的隔离方式 **[待定 G2-06]** |
+| 0x02 | PROGRAM | word2 程序地址（32 B 对齐）；word3[9:0] 首行、[20:10] 行数 1–1024 | 每行在 DDR 中占 32 B：字节 0–7 为 64 位指令体，8–31 写 0，硬件不读。只影响后续 draw |
+| 0x03 | CONSTANTS | word2 常量地址（16 B 对齐）；word3[6:0] 首索引、[14:7] 数量 1–128 | 每项为 16 B 的 vec4 FP32。只影响后续 draw；硬件必须等此前已接收的顶点全部完成后再写入 |
 | 0x10 | FRAME_BEGIN | word0[8] slot；word1 frame_id；word2 目标描述符地址（32 B 对齐）；word3 裁剪记录区基址（128 B 对齐） | 槽为 FREE 后建立本槽所有权；此后的 draw、CLEAR、FRAME_END 都属于本槽 |
 | 0x11 | CLEAR | word2 clear 记录地址（32 B 对齐） | 按命令顺序向相交的 tile 追加 clear 项；记录必须保持到本槽退休 |
 | 0x20 | DRAW_ARRAYS | word3[2:0] 图元；word4 first；word5 count | 使用当前 STATE |
 | 0x21 | DRAW_ELEMENTS | word2 索引地址（uint16，2 B 对齐）；word3[2:0] 图元；word5 count | 使用当前 STATE |
-| 0x22 | DRAW_QUAD | word2 快通道记录地址；word5 count | 可选，仅使能配置可用 |
+| 0x22 | DRAW_RECT | word2 矩形记录数组地址（128 B 对齐）；word5 count | 屏幕矩形图元，记录格式见 2.11；像素侧使用当前像素包，几何侧只用几何包的 scissor |
 | 0x41 | FRAME_END | word1 frame_id；word3[4:0] tile x0、[9:5] y0、[14:10] x1、[19:15] y1（含两端） | 几何侧写出本槽全部列表尾块，此前几何和 bin 写响应完成后槽为 READY；同时按列表顺序交给像素侧，不阻塞译码。像素侧等槽 READY 后处理指定范围的 tile，最后一个目标 B 响应返回后更新 RETIRED_FRAME、置 IRQ_STAT.FRAME，槽恢复 FREE |
 | 0x42 | FENCE | word1 序列号 | 此前所有命令及其写响应完成后写 FENCE_SEQ，再继续译码 |
 | 0x43 | TEX_INVALIDATE | 无 | 按列表顺序交给像素侧，不阻塞译码；像素侧执行到它时清除整个纹理 cache 的有效位 |
+| 0x44 | COPY_RECT | word2 源地址；word3 目的地址；word4[15:0] 源 pitch、[31:16] 目的 pitch；word5[15:0] 每行字节数、[31:16] 行数（均 ≥1） | 按列表顺序交给像素侧，不阻塞译码；像素侧等此前全部目标写响应返回后执行，语义同 memmove；见 2.11 |
 
 图元编码与 GL 枚举值相同：0 POINTS、1 LINES、2 LINE_LOOP、3 LINE_STRIP、4 TRIANGLES、5 TRIANGLE_STRIP、6 TRIANGLE_FAN，7 保留。硬件必须按 ES 规则装配全部 7 种图元，包括 strip 奇数三角形的绕向和每个图元的 provoking vertex（F02）。内部索引只有 uint16，驱动把 UNSIGNED_BYTE 转为 uint16 并分批保持顺序。
 
@@ -111,13 +117,15 @@ FBO、NPOT、各向异性、matrix palette、stipple 不在本轮目标。桌面
 | w7 | [2:0] zfail 操作、[5:3] zpass 操作；[9:6] blend src 因子、[13:10] blend dst 因子 |
 | w8–w11 | 纹理单元 0，布局见下 |
 | w12–w15 | 纹理单元 1，布局同上 |
+| w16–w22 | 扩展字段（线性纹理、R/B 交换、镜像重复、COMBINE 交叉源、混合方程），见 2.11 |
+| w23–w31 | 写 0 |
 
 纹理单元 4 个字：t0[0] 启用、[3:1] 内部格式、[6:4] base format、[10:7] log2 宽、[14:11] log2 高、[18:15] mip 级数−1、[21:19] MIN、[22] MAG、[23] wrap S、[24] wrap T（0 REPEAT、1 CLAMP_TO_EDGE）、[27:25] env 模式；t1 第 0 级地址（64 B 对齐）；t2 env 常量色 RGBA8（R 在 [7:0]）；t3 COMBINE：[2:0] RGB 函数、[5:3] alpha 函数、[7:6]/[9:8]/[11:10] RGB source0–2、[13:12]/[15:14]/[17:16] alpha source0–2、[19:18]/[21:20]/[23:22] RGB operand0–2、[24]/[25]/[26] alpha operand0–2、[28:27] RGB_SCALE、[30:29] ALPHA_SCALE（0 为 1、1 为 2、2 为 4）。
 
 | 字段 | 编码 |
 |---|---|
 | 比较函数（alpha/depth/stencil） | 0–7：NEVER、LESS、EQUAL、LEQUAL、GREATER、NOTEQUAL、GEQUAL、ALWAYS |
-| stencil 操作 | 0–5：KEEP、ZERO、REPLACE、INCR、DECR、INVERT |
+| stencil 操作 | 0–7：KEEP、ZERO、REPLACE、INCR、DECR、INVERT、INCR_WRAP、DECR_WRAP |
 | blend 因子（src、dst 共用） | 0–10：ZERO、ONE、SRC_COLOR、ONE_MINUS_SRC_COLOR、DST_COLOR、ONE_MINUS_DST_COLOR、SRC_ALPHA、ONE_MINUS_SRC_ALPHA、DST_ALPHA、ONE_MINUS_DST_ALPHA、SRC_ALPHA_SATURATE；只能使用 ES 对 src、dst 各自允许的值 |
 | logic opcode | 0–15：按 GL 的 CLEAR…SET 顺序 |
 | 内部格式 | 0–7：RGBA8888、RGB888、LA88、L8、A8、RGB565、RGBA4444、RGBA5551 |
@@ -163,11 +171,11 @@ bin 必须为每个 64×64 tile 按原 draw/图元顺序保存一串列表项，
 | 字段 | 内容 |
 |---|---|
 | word0[26:0]、word1[26:0]、word2[26:0] | 记录地址除以 32 |
-| word0[29:27] | 类型：0 三角形、1 线、2 点、3 状态、4 clear；其余编码保留 |
+| word0[29:27] | 类型：0 三角形、1 线、2 点、3 状态、4 clear、5 矩形；其余编码保留 |
 | word0[31:30] | 三角形 provoking 顶点序号 0–2；其他类型写 0 |
 | word1[31:27]、word2[31:27] | 写 0 |
 
-三角形使用三个顶点地址，线使用前两个，点使用第一个。状态和 clear 项的 word0 分别给出像素状态包和 clear 记录的地址。没有使用的地址字段写 0；像素状态包必须按 128 B 对齐，clear 记录必须按 32 B 对齐。
+三角形使用三个顶点地址，线使用前两个，点使用第一个。状态和 clear 项的 word0 分别给出像素状态包和 clear 记录的地址。没有使用的地址字段写 0；像素状态包必须按 128 B 对齐，clear 记录必须按 32 B 对齐。矩形项的 word0 给出矩形记录地址（128 B 对齐，2.11）。
 
 列表块为 64 B，按 64 B 对齐，存放最多 5 项（word0–14）。word15[25:0] 为下一块地址除以 64，0 表示结束；word15[28:26] 为有效项数 0–5，word15[31:29] 写 0。每个 tile 的首块必须位于 `bin基址+64×tile序号`，tile 序号按行优先计算，不另设首地址表；空 tile 也必须写有效项数为 0 的首块。后续块从首块区域之后按顺序分配，bin 基址不得为 0。硬件必须先分配下一块，再一次写出已满的 64 B 块；写出后不得回读或改写。FRAME_END 必须写出所有尾块，包括没有填满的块和空 tile 的首块。
 
@@ -177,7 +185,7 @@ bin 必须为每个 64×64 tile 按原 draw/图元顺序保存一串列表项，
 
 ### 2.4 顶点微码 ISA 与算术
 
-每上下文必须有 32 个 vec4 FP32 寄存器；源必须支持 xyzw swizzle 和 negate，src0 还必须支持 absolute；目的写 mask 必须保留未写分量。src0 只能是 RF；src1、src2 可以是 RF 或 draw 常量（7 位索引、128 vec4），常量在 draw 期间不可变，直接作为指令源读取，没有 LOAD_CONST 指令。因此每拍最多读取 3 个 RF 源和 2 个不同常量。驱动必须把可交换运算的常量放到 src1/src2，把需要 absolute 的源放到 src0。所有上下文必须按同一静态指令次序轮转，驱动排程必须消除 RAW 和唯一 RF 写回口冲突。
+每上下文必须有 32 个 vec4 FP32 寄存器；源必须支持 xyzw swizzle 和 negate，src0 还必须支持 absolute；目的写 mask 必须保留未写分量。src0 只能是 RF；src1、src2 可以是 RF 或 draw 常量（7 位索引、128 vec4），常量在 draw 期间不可变，直接作为指令源读取，没有 LOAD_CONST 指令。每条指令最多读取 3 个源，其中最多 2 个不同常量。驱动必须把可交换运算的常量放到 src1/src2，把需要 absolute 的源放到 src0。硬件必须互锁全部数据相关和写回冲突，结果必须与逐条串行执行逐位相同；驱动不需要为流水排程。
 
 | 指令类 | 必须提供的语义 |
 |---|---|
@@ -187,7 +195,7 @@ bin 必须为每个 64×64 tile 按原 draw/图元顺序保存一串列表项，
 | RCP、RSQ、LOG2、EXP2 | 标量 SFU；pow 必须由 LOG2→MUL→EXP2 组成 |
 | LOOP、ENDLOOP、LOAD_CONST_REL | 定次数灯循环、base+lamp_index×stride+field；初值计数 1..8、方向灯 stride2、完整灯 stride8；默认程序应完全展开 |
 
-程序存储必须为 1024 行，每行由 64 位指令体和静态排程控制字段组成。指令体（小端 uint64）：
+程序存储必须为 1024 行，每行为 64 位指令体。指令体（小端 uint64）：
 
 | 位 | 字段 |
 |---|---|
@@ -211,16 +219,16 @@ bin 必须为每个 64×64 tile 按原 draw/图元顺序保存一串列表项，
 | SELECT | src0 符号位为 0 选 src1，否则选 src2（2.4 特殊值规则） |
 | MOV、RCP、RSQ、LOG2、EXP2 | 只用 src1；SFU 取 src1 的 x 分量并广播 |
 | LOAD_ATTR | src1 索引 [2:0] 为属性号（0 position、1 normal、2 color、3 tex0、4 tex1、5 point size），类型位写 0 |
-| STORE_VERTEX | 输出槽（0 position、1 color、2 back_color、3 tex0、4 tex1、5 fog、6 用户面距离）写入 src1；fog 和用户面距离只取 x |
+| STORE_VERTEX | 输出槽（0 position、1 color、2 back_color、3 tex0、4 tex1、5 fog、6 用户面距离、7 点大小）写入 src1；fog、用户面距离和点大小只取 x |
 | LOOP | src1 索引 [2:0] 为次数−1（1–8 次）；不允许嵌套 |
 | ENDLOOP、END | 无操作数 |
 | LOAD_CONST_REL | 读常量 `src1索引+lamp_index×stride` 到 dst；stride 为 src2 索引 [3:0]；base 与 field 由驱动合并进 src1 索引 |
 
-排程控制字段的编码/宽度 **[待定 G2-06]**：初值每上下文 8 位等待，14 上下文合计每行 176 有效位、5 DRM；行宽必须由 VERTEX_CONTEXTS 派生，不作为独立参数。程序必须按状态加载，不能假设所有变体常驻。
+程序必须按状态加载，不能假设所有变体常驻。
 
 FP32 基本运算必须按 IEEE 754 单精度 round-to-nearest-even 逐操作舍入；点积必须逐级舍入，不能以融合点积替代。非正规数必须按 IEEE 输入和输出，不得清零；±0 和 ±Inf 按 IEEE；任何 NaN 结果必须输出 0x7FC00000。MIN/MAX 必须按位模式的全序比较：负数的有序键为按位取反，非负数为最高位置 1，比较有序键，因此 −0 小于 +0，NaN 排在同号 Inf 之外。MIN/MAX 选中的值为 NaN 时属于 NaN 结果，输出 0x7FC00000。MOV 和 SELECT 只复制所选源（经源修饰后）的位模式，不改写 NaN。SELECT 必须只看条件的符号位：为 0 选第一源，为 1 选第二源，−0 选第二源。SFU 定义域按公开 GL 表达式处理；不得把研究脚本未覆盖范围声称为已验证。
 
-SFU 必须采用小表：RCP64、RSQ64（均两次 Newton）、LOG49 双表和 EXP64 五阶残差，表存一块 DRM；setup 必须使用独立读口共享倒数种子。SFU 混合请求发射间隔必须按 II4 设计。延迟初值（含顶点同步取数）RCP56/RSQ79/LOG102/EXP91 拍；vec4 算术12、DP16、短操作3拍，均为 **[待定 G2-07]** 初值，其中 SFU、vec4 算术和 DP 采用探针已实现的延迟，短操作仍是结构预算。
+SFU 必须采用小表：RCP64、RSQ64（均两次 Newton）、LOG49 双表和 EXP64 五阶残差，表存一块 DRM；setup 必须使用独立读口共享倒数种子。SFU 与 vec4 算术的延迟和发射间隔由实现决定，不影响结果。
 
 顶点程序必须实现 MV/P、逆转置法线、NORMALIZE/RESCALE_NORMAL、方向/位置光、spot、衰减、ambient/diffuse/specular/emission、shininess 0..128、双面材质、两套完整纹理矩阵、用户面距离与雾。驱动可折叠不可变常量，但必须保持对应数值语义。
 
@@ -247,28 +255,28 @@ bin 必须覆盖裁后图元 bbox 与目标/scissor 相交的 64×64 tile，边�
 9. 透视后归一化算术初值沿用 v0.6 §2.13 第8–12条的18位幅值、signed10指数、3保护位对齐、倒数和每次 N 舍入位置，输入平面改为上述 T/e；Q8 UV 输出不得饱和。零值规则同第3–5条：选择对齐指数时不看零值，一个加数为 0 时结果等于另一个加数。像素处 q 平面为 0 时，该纹理单元的 s/q、t/q 输出 0；负分母按符号正常计算，不丢弃像素。输入为第7条的 T/e，不再经过 FP32。
 10. LOD 必须在屏幕偶数对齐 2×2 组计算；覆盖组内四 helper 均参与，包括目标/scissor 外点。必须取四对相邻像素的 U/V 差绝对值最大值作为跨度，按 v0.6 Q16 差分和 Q8 log2 表定义计算。深度/颜色输出必须在指定输出点量化到目标位宽；D16 必须把归一化 Z 乘65535后最近舍入，RGBA8 必须把归一化通道乘255后最近舍入，再夹至合法区间；D24 对应乘2^24−1。颜色的输出点和量化见 2.9：从该点的值一次 R 到目标位宽，不得在输出点之后再插入一次 8 位量化。
 
-setup 必须为4乘法池、10三角形在途、每三角形最多4活动属性；3宽+3窄规格化口、3加法口、每拍1输入行/1输出行。scratch 初值80个独立92位 bank；具体字段/地址与捕获时序 **[待定 G2-08]**。能力必须容纳一般纹理投影和双面所需属性；11/16属性仅是性能计费样本，不得删除完整 ES 属性。
+setup 的乘法器数量、在途三角形数和暂存组织由实现决定，吞吐见第 7 节。能力必须容纳一般纹理投影和双面所需属性；11/16 属性仅是性能计费样本，不得删除完整 ES 属性。
 
 ### 2.7 光栅、点线和覆盖
 
 像素中心必须为 `(16x+8,16y+8)`；边函数必须为 `(bx−ax)*(py−ay)−(by−ay)*(px−ax)`。正面积三角形三边均 >0，或 =0 且为 top-left 边时覆盖；top-left 必须为 by<ay 或 by=ay 且 bx>ax。面积0必须丢弃。共享边必须恰好覆盖一次。
 
-双 lane 必须只改变服务率，不得改变 primitive 顺序。线必须采用 diamond-exit 和半开终点，strip 共享端点不得重复 blend/stencil；Z 沿屏幕线性、纹理沿线透视。点必须先按中心裁剪再展开，sprite 两单元 COORD_REPLACE 必须独立。smooth 点/线覆盖因子必须乘入 alpha，由专用 width1 覆盖发生器产生，不能用普通两三角矩形代替 diamond-exit。覆盖值按距离查表（G2-09，用户 2026-11-29 选定）：
+并行 lane 只能改变服务率，不得改变 primitive 顺序。线必须采用 diamond-exit 和半开终点，strip 共享端点不得重复 blend/stencil；Z 沿屏幕线性、纹理沿线透视。点必须先按中心裁剪再展开，sprite 两单元 COORD_REPLACE 必须独立。smooth 点/线覆盖因子必须乘入 alpha，由专用 width1 覆盖发生器产生，不能用普通两三角矩形代替 diamond-exit。覆盖值按距离查表（G2-09，用户 2026-11-29 选定）：
 
 - 点：dx、dy 为像素中心与点中心之差（1/16 像素整数），q=dx²+dy²；q<256 的像素为候选，覆盖 c=TP[q>>2]，TP 为 64 项 8 位表；q≥256 不产生片元。
 - 线：主轴推进和半开终点与 aliased 线相同；在每个主轴位置上，取垂直距离平方 d²<1 像素² 的像素：d² 由该像素中心的边函数平方乘以 setup 用共享倒数单元求得的 1/线长² 得到（不求平方根），d² 以 1/64 向下取整得 k，覆盖 c=TL[k]（64 项 8 位表），d²≥1 不产生片元。精确运算顺序见附表 A。
 - TP 按半径 0.5 圆盘、TL 按宽 1 线带与单位像素的方向平均重叠面积生成；表值、取样和运算顺序见附表 A，RTL 以常量表实现。
-- 覆盖 c/255 在 2.9 第 1 步的位置乘入 alpha；c=0 不产生片元。点、线宽度仍只支持 1。
+- 覆盖 c/255 在 2.9 第 1 步的位置乘入 alpha；c=0 不产生片元。smooth 点和线宽度只支持 1；aliased 点大于 1 时按 2.11 展开为矩形。
 
 ### 2.8 纹理、cache 与 LOD
 
 内部纹理格式必须支持 A8、L8、LA88、RGB565、RGBA4444、RGBA5551、RGB8、RGBA8；base format 必须独立保留。按 ES 1.1.12 表 3.14，A 展开为 (0,0,0,A)，L 为 (L,L,L,1)，LA 为 (L,L,L,A)，RGB 为 (R,G,B,1)，RGBA 保持不变。低位宽颜色必须按位复制展开到8位，过滤必须作用于未预乘 RGBA。
 
-每 mip 必须支持1×1起 POT 图像和完整级链；每级尺寸 max(1,base>>level)，border=0。REPEAT 必须在每一级按尺寸取模，CLAMP_TO_EDGE 必须在过滤 tap 寻址时夹边。MIN 六模式为 NEAREST、LINEAR 及其 NEAREST_MIPMAP_NEAREST、LINEAR_MIPMAP_NEAREST、NEAREST_MIPMAP_LINEAR、LINEAR_MIPMAP_LINEAR；MAG 为 NEAREST/LINEAR。
+每 mip 必须支持1×1起 POT 图像和完整级链；每级尺寸 max(1,base>>level)，border=0。REPEAT 必须在每一级按尺寸取模，CLAMP_TO_EDGE 必须在过滤 tap 寻址时夹边，MIRRORED_REPEAT（2.11）必须在每一级按 2 倍尺寸取模后镜像。MIN 六模式为 NEAREST、LINEAR 及其 NEAREST_MIPMAP_NEAREST、LINEAR_MIPMAP_NEAREST、NEAREST_MIPMAP_LINEAR、LINEAR_MIPMAP_LINEAR；MAG 为 NEAREST/LINEAR。
 
 坐标必须先乘该级尺寸并转换至 Q8 纹素单位。nearest 必须取 floor(u)；linear 必须减半纹素，再按 Q8 小数生成四权重，以 R(sum/65536) 逐 RGBA 过滤。跨 mip linear 必须按 Q8 小数 R((a*(256−f)+b*f)/256)。mip-nearest 必须取最近级而非一律 floor。MIN/MAG 必须先用未夹至非负值的 λ 判定：MAG=LINEAR 且 MIN 为 NEAREST_MIPMAP_NEAREST 或 NEAREST_MIPMAP_LINEAR 时 c=0.5，否则 c=0；λ≤c 必须使用 level0 的 MAG，其余必须使用 MIN。精确 Q8 计算与 mip tie **[待定 G2-10]**，初值 mip-nearest 采用 ceil(λ+0.5)−1 并夹至合法级。两套一般 q 必须分别计算坐标和 LOD。
 
-texture cache 必须只缓存 DDR texture 对象，默认64 KiB，可配128/192 KiB；不得继续使用旧版两半常驻纹理 RAM 语义。一个采样器必须先 texture0/env0，再 texture1/env1，disabled stage 必须跳过；反馈必须保存 PRIMARY/PREVIOUS 和阶段身份。cache refill/eviction 不得改变输出；更新同一纹理时，驱动必须先等待此前采样者退休，再改写内存并完成 BSP 一致性操作，然后提交 TEX_INVALIDATE，之后才能提交使用新内容的绘制。像素侧按列表顺序执行，FRAME_END 和 TEX_INVALIDATE 之间不得重排。第一版只支持整个 cache 失效，不支持按地址范围失效。line/组相联、四 bank 交织、miss 合并和 RGB8/32位端口布局 **[待定 G2-10]**，初值四 bank、64 B line、4-way。不得因 miss 或合法大纹理改用低质量纹理。
+texture cache 必须只缓存 DDR texture 对象，默认64 KiB，可配128/192 KiB；不得继续使用旧版两半常驻纹理 RAM 语义。一个采样器必须先 texture0/env0，再 texture1/env1，disabled stage 必须跳过；反馈必须保存 PRIMARY/PREVIOUS 和阶段身份。cache refill/eviction 不得改变输出；更新同一纹理时，驱动必须先等待此前采样者退休，再改写内存并完成 BSP 一致性操作，然后提交 TEX_INVALIDATE，之后才能提交使用新内容的绘制。像素侧按列表顺序执行，FRAME_END 和 TEX_INVALIDATE 之间不得重排。只支持整个 cache 失效，不支持按地址范围失效。cache 的 line、组相联、bank 和 miss 处理由实现决定，必须满足第 7 节服务率。不得因 miss 或合法大纹理改用低质量纹理。
 
 ### 2.9 纹理环境、雾和像素运算
 
@@ -297,8 +305,8 @@ COMBINE 的表达式必须分别为REPLACE=a0、MODULATE=a0*a1、ADD=a0+a1、ADD
 2. alpha test（NEVER/LESS/EQUAL/LEQUAL/GREATER/NOTEQUAL/GEQUAL/ALWAYS）。alpha=0 不得无条件丢弃。
 3. stencil test：`ref&readmask` 与 `stored&readmask` 比较；失败执行 sfail 并结束。
 4. depth test（同8函数）；失败执行 zfail，通过执行 zpass。disabled depth 必须视为通过并禁止写深度；enabled 时 depth mask 控制写入。
-5. stencil KEEP/ZERO/REPLACE/INCR/DECR/INVERT，INCR/DECR必须饱和；写入必须受 write mask 控制。
-6. logic op 关闭时按合法源/目的 BlendFunc 相加、夹取；必须支持 ZERO/ONE、SRC/DST_COLOR及反相、SRC/DST_ALPHA及反相、源 SRC_ALPHA_SATURATE。源项和目的项两个乘积必须以完整精度相加后一次 R 再夹取，不得先舍入各乘积；SATURATE 的 RGB 因子为 min(As,1−Ad)，按 UNORM8 精确比较。无目标 alpha 时 Da=1，SATURATE 的 alpha 因子=1；不得沿用 v0.6 的因子集合替代缺失项。
+5. stencil KEEP/ZERO/REPLACE/INCR/DECR/INVERT/INCR_WRAP/DECR_WRAP，INCR/DECR 必须饱和，INCR_WRAP/DECR_WRAP 按 8 位回绕；写入必须受 write mask 控制。
+6. logic op 关闭时按合法源/目的 BlendFunc 相加、夹取；必须支持 ZERO/ONE、SRC/DST_COLOR及反相、SRC/DST_ALPHA及反相、源 SRC_ALPHA_SATURATE。源项和目的项两个乘积必须以完整精度相加后一次 R 再夹取，不得先舍入各乘积；SATURATE 的 RGB 因子为 min(As,1−Ad)，按 UNORM8 精确比较。无目标 alpha 时 Da=1，SATURATE 的 alpha 因子=1；不得沿用 v0.6 的因子集合替代缺失项。混合方程（2.11）为 SUBTRACT 时取源项−目的项、REVERSE_SUBTRACT 取目的项−源项，均以完整精度相减后一次 R 再夹到 [0,1]；MIN/MAX 逐通道取源值与目的值的最小/最大，不乘因子。
 7. 转换至目标表示后执行16种 logic op：CLEAR/AND/AND_REVERSE/COPY/AND_INVERTED/NOOP/XOR/OR/NOR/EQUIV/INVERT/OR_REVERSE/COPY_INVERTED/OR_INVERTED/NAND/SET；logic 开启必须旁路 blend。dither 初值恒等，但 enable 必须保存/查询且默认开启。
 8. RGBA 各通道 mask 合并旧存储值。RGB565 的 A mask 无写效果。连续同像素/同目标字的 RMW 必须保持上述顺序。
 
@@ -310,7 +318,42 @@ PolygonOffset 必须在深度比较前加 `max(abs(dz/dx),abs(dz/dy))*factor+r*u
 
 ReadPixels/CopyTex/Finish 必须先使此前相关 tile 和最后写响应完成：驱动按第5节结束当前一段，并等 RETIRED_FRAME 到达该段的 frame_id。RGBA/UNSIGNED_BYTE 读回 RGB565 必须位复制展开且 alpha=255；pack alignment 必须支持1/2/4/8，按 GL 左下行序输出。驱动必须执行 BSP 一致性操作；Flush 只保证提交，Finish 必须等待此前全部工作退休。
 
-quad 快通道、后处理 AA 可配置，默认必须关闭。对象运动/碰撞必须由驱动执行。quad 初值只服务屏幕1:1 nearest，不得改变 ES 点/线/三角形语义；AA 初值沿用 v0.6 五点规则，但 tile 邻域必须来自同一原始目标，halo/分段写回次序 **[待定 G2-12]**。AA 不得作为 MSAA 报告。
+后处理 AA 本轮不实现，DRAW_QUAD 由 DRAW_RECT（2.11）取代。对象运动/碰撞必须由驱动或应用执行。
+
+### 2.11 屏幕矩形、2D GUI 和扩展字段
+
+**矩形图元。** DRAW_RECT 的记录数组按 128 B 步长存放，每条记录 96 B（偏移 96–127 不读写），由驱动直接写成下表格式。几何侧只读取前 16 B 计算 bin，把记录地址原样写入类型 5 的列表项，不复制记录。aliased 点大小大于 1 时，几何侧按同一格式在裁剪记录区生成矩形记录（分配规则同 2.3）。矩形不剔除、不裁剪 Z，按目标和 scissor 求交后 bin。
+
+| 字节 | 内容 |
+|---|---|
+| 0–15 | x0、y0、x1、y1，signed32 Q4；覆盖像素中心 (16x+8,16y+8) 满足 x0≤16x+8<x1、y0≤16y+8<y1 的像素 |
+| 16–19 | Z，FP32 归一化窗口深度；按 2.6 第 10 条量化，不加 PolygonOffset |
+| 20–23 | PRIMARY RGBA8（R 在 [7:0]），已量化 |
+| 24–27 | [12:0] 雾因子 Q12；[13] 越界丢弃：纹理单元 0 的 level 0 坐标落在 [0,W)×[0,H) 之外的像素不产生片元；[31:14] 写 0 |
+| 28–31 | 写 0 |
+| 32–55 | 纹理单元 0：s0、t0、ds/dx、dt/dx、ds/dy、dt/dy，signed32 Q16.16，单位为 level 0 纹素 |
+| 56–63 | 写 0 |
+| 64–87 | 纹理单元 1，格式同上 |
+| 88–95 | 写 0 |
+
+令 xs=ceil((x0−8)/16)、ys=ceil((y0−8)/16) 为首个覆盖像素。像素 (x,y) 的坐标必须为 `s=s0+(x−xs)*ds/dx+(y−ys)*ds/dy`、`t=t0+(x−xs)*dt/dx+(y−ys)*dt/dy`，整数精确计算、不舍入；level k 的 Q8 纹素坐标为 s、t 算术右移 8+k 位，此后的 nearest/linear、wrap 和过滤按 2.8。整个矩形使用同一 LOD：跨度为 max(|ds/dx|,|dt/dx|,|ds/dy|,|dt/dy|)（Q16 纹素），按 2.6 第 10 条的 Q8 log2 表取 λ，MIN/MAG 判定同 2.8。矩形片元的 smooth 覆盖为 255，像素侧处理与三角形片元相同。
+
+大于 1 的 aliased 点：点大小按 ES 1.1 §3.3 取整并夹到 [1,64]；覆盖方形和中心规则按 ES 1.1 §3.3；COORD_REPLACE 打开的单元按 point sprite 规则生成 s、t 的起点和每像素步进，关闭的单元取顶点的 s/q、t/q 作常量（步进为 0）；Z、PRIMARY、雾取顶点值。几何侧生成矩形记录的精确运算顺序在实现该路径前写入附表 B **[待定 G2-13]**。
+
+**像素状态包扩展字（w16–w22）。** 未使用的位写 0。
+
+| 字 | 字段 |
+|---|---|
+| w16、w17 | 纹理单元 0、1：[0] 线性存储；[1] R/B 交换（RGBA8888、RGB888 的纹素 B 在 [7:0]、R 在 [23:16]）；[2] S 轴、[3] T 轴 MIRRORED_REPEAT（置 1 时忽略 t0 的 wrap 位）；[13:8] COMBINE 交叉源，依次对应 RGB source0–2、alpha source0–2：置 1 时该 source 字段 0 表示 TEXTURE0、1 表示 TEXTURE1，取对应单元本像素的过滤结果（驱动保证该单元已启用） |
+| w18、w19 | 线性存储纹理单元 0、1 的尺寸：[9:0] 宽−1、[19:10] 高−1（1–1024） |
+| w20、w21 | 线性存储纹理单元 0、1 的行跨度字节数 [15:0]，4 的倍数 |
+| w22 | [2:0] 混合方程：0 FUNC_ADD、1 FUNC_SUBTRACT、2 FUNC_REVERSE_SUBTRACT、3 MIN、4 MAX，RGB 与 alpha 相同 |
+
+**线性存储纹理。** 线性单元只有 level 0：纹素 (x,y) 位于 `t1+y*pitch+x*b`（b 按 2.2），t1 为 4 B 对齐的基址，log2 宽高和 mip 级数字段不使用；两轴必须为 CLAMP_TO_EDGE，MIN 必须为 NEAREST 或 LINEAR，由驱动保证。cache 身份、TEX_INVALIDATE 规则与分块纹理相同。
+
+**颜色目标 R/B 交换。** 目标描述符 w3[16] 为 1 时，RGBA8888 颜色目标按 B 在 [7:0]、R 在 [23:16] 存放（Linux XRGB8888/ARGB8888），load、store 和 clear 都按此转换；RGB565 目标忽略该位。
+
+**COPY_RECT。** 源、目的地址、两个 pitch 和每行字节数必须是 2 的倍数，由驱动保证。像素侧在此前全部目标写响应返回后开始，按 memmove 语义复制：目的地址高于源地址且两区重叠时，行从下往上、行内从高地址往低地址处理，否则正序。拷贝的写响应全部返回后才处理像素侧队列的下一项。
 
 ## 3. 接口
 
@@ -346,7 +389,7 @@ quad 快通道、后处理 AA 可配置，默认必须关闭。对象运动/碰�
 | 0x100 | SLOT_STATUS | RO | 0 | [1:0] 槽0、[3:2] 槽1：0 FREE、1 BUILD、2 READY、3 RENDER |
 | 0x104 | RETIRED_FRAME | RO | 0 | 最近完成的 FRAME_END 的 frame_id（目标最后 B 响应已返回） |
 | 0x108 | FENCE_SEQ | RO | 0 | 最近完成的 FENCE 的序列号 |
-| 0x10C | CAPS | RO | 参数值 | [0] 支持 RGBA8888 目标、[1] 支持 D24S8、[5:2] log2 MAX_TEXTURE_SIZE、[7:6] 纹理 cache：0 为 64、1 为 128、2 为 192 KiB、[8] DRAW_QUAD、[9] 后处理 AA；RGB565 和 D16+S8 总是支持 |
+| 0x10C | CAPS | RO | 参数值 | [0] 支持 RGBA8888 目标、[1] 支持 D24S8、[5:2] log2 MAX_TEXTURE_SIZE、[7:6] 纹理 cache：0 为 64、1 为 128、2 为 192 KiB、[8] 恒 1（DRAW_RECT、COPY_RECT、2.11 扩展字段）、[9] 恒 0；RGB565 和 D16+S8 总是支持 |
 | 0x110 | LIST_STATUS | RO | 1 | [0] LIST_READY：为1时可以写 DOORBELL 提交下一条列表，规则见第5节 |
 
 IRQ_STAT 沿用公共位：DONE 为一条列表完成，FRAME 为一条 FRAME_END 完成（RETIRED_FRAME 已更新），ERROR 见第6节；不设私有中断位。
@@ -396,38 +439,34 @@ ABORT 必须停止取新命令，同时放弃全部未完成的列表（最多�
 
 ## 7. 性能与资源指标
 
-单元目标必须在150 MHz、输入/输出无背压、14context稳态、D1（1方向灯+NORMALIZE+两套单位纹理）下测量：顶点≥5.0M顶点/s，11属性 setup≥5.0M次/s。setup 必须测每 tile 重建服务率；不得把该值称为源三角形持续5M/s。D8/G8不承诺同速。
+所有指标在 clk_gpu=150 MHz、默认配置（64 KiB 纹理 cache、RGB565/D16/S8 目标）下测量，结构见微架构设计记录。
 
-| 参数 | 小配置初值 | 性能档（默认） | 满配初值 |
-|---|---:|---:|---:|
-| TILE_W/H、EXTERNAL_BITS | 64/64、256 | 64/64、256 | 64/64、256 |
-| VERTEX_LANES/CONTEXTS | 4/14 | 4/14 | 4/14 |
-| SETUP 配置 | 4池/10在途 | 4池/10在途 | 4池/10在途 |
-| TEXTURE_CACHE_KIB | 64 | 64 | 192 |
-| MAX_TEXTURE_SIZE | 64 | 256 | 256 |
-| COLOR_BITS/DEPTH_BITS/STENCIL_BITS | 16/16/8 | 16/16/8 | 32/24/8 |
-| QUAD_ENABLE、POST_AA_ENABLE | 0、0 | 0、0 | 初值0、0；各可选1 |
-| FRAME_SLOTS、RASTER_LANES | 2、2 | 2、2 | 2、2 |
-| 顶点/RF/程序 | FP32、32vec4/context、1024行 | 同左 | 同左 |
+**单元吞吐**（输入/输出无背压、稳态、纹理 cache 命中）：
 
-可配置项必须限于 TEXTURE_CACHE_KIB={64,128,192}、MAX_TEXTURE_SIZE={64,256}、目标格式组合、QUAD_ENABLE、POST_AA_ENABLE；其余本轮固定。VERTEX_CONTEXTS 是程序存储形状的派生来源，初值固定14；是否保留为综合参数 **[待定 G2-06]**。三档为 **[待定 G2-12]** 推荐初值，不能将 M-7 W2 小档旧吞吐移植到本表。
+| 项 | 指标 | 条件 |
+|---|---|---|
+| 顶点 | ≥2.5M 顶点/s（≤60 拍/顶点） | D1：1 方向灯 + NORMALIZE + 两套纹理坐标，含投影和裁剪判定 |
+| setup | ≥5M 次/s（≤30 拍/次） | 11 属性三角形，每 tile 引用重建 |
+| 三角形像素 | 无纹理和单纹理双线性 1 像素/拍；双纹理或三线性 0.5 像素/拍 | 覆盖满的 2×2 组 |
+| 矩形像素 | 无纹理或 NEAREST 2 像素/拍；LINEAR 1 像素/拍 | 单纹理 |
+| 像素后端 | 2 像素/拍，混合、深度、模板、logic 全开不降速 | |
+| COPY_RECT | DDR 不受限时每拍读、写各 ≥16 B | |
 
-| 条件/配置 | 资源/吞吐/帧时间（全部为估算） |
-|---|---|
-| 小/性能档，quad/AA关 | GPU LUT55621/FF56813/APM151/DRM235/LUTRAM6519（scratch 按 DRM 映射；LUTRAM 或 DRM 由 G2-08 决定）；小档相同数据通路，未计限制纹理尺寸的节省 |
-| 满配，quad/AA关 | LUT55621/FF56813/APM151/DRM270/LR6519；=性能档+32 DRM cache+3 DRM目标，控制/宽目标附加逻辑尚待估算 |
-| 单元 D1 顶点/11属性setup @150/200 | 30.000/29.878431拍；5.000/5.020 M/s @150，6.667/6.694 @200；setup 首包239拍，非逐项固定II；排程假设 bank 无冲突，150 MHz 下顶点没有余量，须由 RTL 实测确认 |
-| 16属性setup | 43.443137拍，3.453M/s@150；一般更大属性数必须另测 |
-| 单纹理/双纹理双线性 | 初值2/1 pixel/拍；三线性1/.5；复杂双COMBINE可低至约.25，均须测量 |
-| 性能档，v=1冷tile读取，1k/5k/10k | 6.953/8.259/10.791ms@150；5.565/6.870/9.178ms@200 |
-| 性能档，v=3独立三角形，1k/5k/10k | 7.120/9.092/16.458ms@150；5.732/7.704/13.844ms@200 |
-| 小/满配相同fixture | 小档相同纹理都≤64时可沿用性能档估算；满配清帧仅颜色store增加460800B/1.5GB/s=0.3072ms，cache miss固定时；不得据此推定真实miss改善 |
+**参考场景**（GPU 帧时间：从帧的第一条命令到最后一个目标写响应；RTL 仿真一次、上板一次）：
 
-估算输入必须明确：640×360、清帧、11属性、f=R/T=1.634、v=V/T为1或3、GPU可用合计读写带宽1.5GB/s、W256效率η=.55、F=717910片元、纹理miss=.10、16B/片元×miss、颜色写460800B。几何流量为 `b=128v+64λ+25.6f+i`，其中列表项按每块 64 B 存 5 项、读写各一次计算；冷λ=3f、i=6(mesh)/0(独立)，得489.558/739.558 B/T。M-9 原式的列表项为8f。状态项、未填满的列表块、clear、扩展记录必须另收，不得将未计入的项目当测量值。
+| 场景 | 内容 | 指标 |
+|---|---|---|
+| S1 3D 场景 | 640×360，约 2 万三角形/帧，单纹理双线性，重绘约 2.5 倍 | ≤16.7 ms |
+| S2 GLQuake 级 | 640×360，约 5 千三角形/帧，两层纹理（基础纹理 + 光照贴图），重绘约 3 倍 | ≤16.7 ms；1280×720 下 ≤33.3 ms |
+| S3 2D 精灵 | 640×360，整屏背景加 16×16 alpha 混合纹理矩形 ≥16000 个，或 8×8 ≥40000 个 | ≤16.7 ms |
+| S4 3D + HUD | S1 加 ≥2000 个 HUD/粒子矩形 | ≤16.7 ms |
+| S5 GUI | 1280×720 BGRX8888，整屏重画：填充、图片混合、A8 文字 | ≤16.7 ms |
 
-规划帧模型初值 `G=T*(30v+29.878431f+11f)+239`、`P=F+115200`、`D=(T*b+460800+16F*miss)/Be`，`Be=min(B,fclk*32*.55)`；帧时间=max(G,P)/fclk+D，串行首帧=(G+P)/fclk+D，理想下界=max(G/fclk,P/fclk,D)。M-9 中跨帧/阶段交叠尚属模型，须按§5实际调度重算。
+场景的具体 fixture 和三角形数、重绘倍数等负载参数在真实场景实测后定稿 **[待定 G2-12]**。
 
-性能档冷mesh几何roofline约3.064M源三角形/s@150，独立三角形1.667M/s；不得宣称全帧或任意独立三角形5M/s。满配未选11拍专用setup，不得套用fast-ideal结果。资源估算约±40%，LUTRAM包含于LUT，不能重复相加；GPU基线外的SoC资源、CLMA/CLMS列拥塞、W256仲裁、实际PDS时序 **[待定 G2-01/G2-12]**。
+**资源与时序**：PDS 2022.2 在 165 MHz（6.061 ns）约束下布线通过；整 GPU LUT 目标 ≤45k，各模块 LUT/FF/APM/DRM 预算见微架构设计记录。超出预算必须先给出守住预算的替代结构及其性能代价。
+
+**配置参数**：TEXTURE_CACHE_KIB={64,128,192}、目标格式组合（是否支持 RGBA8888 颜色目标、D24S8）；其余固定。
 
 ## 8. 验证要点
 
@@ -452,7 +491,7 @@ ABORT 必须停止取新命令，同时放弃全部未完成的列表（最多�
 
 ## 9. 待定事项
 
-每个编号为一项定稿包；正文同编号的多个标记合并计数，共12项。初值为开发/评审输入，未经定稿不得宣称完整一致性通过。
+每个编号为一项定稿包；正文同编号的多个标记合并计数，共13项。初值为开发/评审输入，未经定稿不得宣称完整一致性通过。
 
 | 编号 | 事项与推荐初值 | 定稿数据/时机 |
 |---|---|---|
@@ -461,13 +500,14 @@ ABORT 必须停止取新命令，同时放弃全部未完成的列表（最多�
 | G2-03 | 已定稿（v0.15）：命令、状态包、目标描述符、clear 记录、私有寄存器、错误码和 AXI ID 宽度见 2.2、第3、4、6节；PROGRAM 行内排程控制和常量隔离归 G2-06，像素侧队列深度归 G2-08 | 用户2026-11-29确认 |
 | G2-04 | 已确认：64B主记录和双面光照的32B扩展布局，保持FP32；顶点 cache 如何存放两种记录归G2-05 | 全ES状态字段枚举和跨tile逐位模型、bin RTL前 |
 | G2-05 | 已确认：12B列表项直接存顶点地址，64B块存5项；待定：尾块缓冲bank和端口、顶点cache组织、真实流量 | 格式原型和实际DDR字节计数、bin RTL前 |
-| G2-06 | 1024×(64+控制)；控制初值14×8，总176有效位/5DRM | 静态排程编码、所有状态容量验证、顶点RTL前 |
+| G2-06 | 已定（v0.40）：程序行只有 64 位指令体，硬件互锁，CONSTANTS 等在途顶点完成后写入 | — |
 | G2-07 | 已定（v0.16）：FP32特殊值、投影计算顺序、透视归一化零值和零分母、裁剪交点运算顺序；待定：SFU时序初值 | 数值模型和FP32/SFU探针；算术RTL前 |
-| G2-08 | setup80×92bank、4池10在途、tile侧setup与双槽调度 | RAM端口逐拍原型/PDS/周期模拟、setup/bin接口冻结前 |
+| G2-08 | 已定（v0.40）：setup 与 tile 侧结构由实现决定，吞吐见第 7 节；像素侧队列深度初值 4 | — |
 | G2-09 | 已定（v0.34）：width1 diamond-exit；smooth 点按 q、线按 d² 查 64 项表，表值和运算顺序见附表 A | — |
-| G2-10 | texture四bank/64B line/4way、MIN/MAG门限、mip连续排列的行/块规则、TEX_INVALIDATE 清有效位的方式和拍数 | 纹理模型与cache探针，纹理RTL前 |
+| G2-10 | MIN/MAG 门限与 mip tie 的精确 Q8 计算；cache 组织由实现决定 | 纹理 RTL 前 |
 | G2-11 | 已定稿（v0.16）：env/COMBINE、BlendFunc、雾、coverage、输出转换和 PolygonOffset 的舍入位置 | 用户2026-11-29规则：无重大权衡，取推荐项 |
-| G2-12 | 三档/可选quad-AA资源、halo与帧预算 | 主路径完整后测量；可选功能Task前决定启用范围 |
+| G2-12 | 参考场景 S1–S5 的 fixture 与负载参数 | 场景实测后、性能验收前 |
+| G2-13 | 大于 1 的 aliased 点展开为矩形记录的精确运算顺序（附表 B） | 点精灵路径实现前 |
 
 ## 10. 变更记录
 
@@ -508,4 +548,5 @@ ABORT 必须停止取新命令，同时放弃全部未完成的列表（最多�
 | 2026-11-29 | v0.33 | 目标描述符写明 C/D/S 基址 64 B 对齐、pitch 32 B 倍数（G-RP 提出；行首对齐 beat，免去跨 beat 拼接；IP 不强制 SoC 的 4 KiB） |
 | 2026-11-30 | v0.34 | G2-09 定稿：线覆盖改按 d²（只用共享 RCP、不求平方根）查 TL，TP/TL 表值与运算顺序写入附表 A；smooth 点与线的 bbox 扩 16 Q4（防止跨 tile 漏覆盖）。依据 G-M07（0a42a0c99，报告 docs/reports/2026-11-29-precision-gpu2-points-lines.md） |
 | 2026-11-30 | v0.35 | 几何包 w12[17] 增加 POINT_SMOOTH 副本，供 bin 按 v0.34 扩展 smooth 点 bbox；G 不必为一位标志额外读取像素包（G-RG 提出） |
+| 2026-12-02 | v0.40 | 重写版（用户 2026-12-02 决定由 Claude 亲自重写全部 RTL，目标为保持性能下资源最少、时序最好）：第 7 节改为顶点 2.5M/s、setup 5M/s、三角形 1 像素/拍、矩形和像素后端 2 像素/拍，加参考场景 S1–S5（720p 目标 30 fps）；删除内部结构的强制条款（上下文数、setup 池、双光栅 lane、静态排程控制字、SFU II4、cache 组织），由微架构记录给出；范围定为 ES 1.1 + 2D GUI 加速，不做 ES 2.0：新增 DRAW_RECT（取代 DRAW_QUAD）、COPY_RECT、线性存储纹理、R/B 交换、MIRRORED_REPEAT、混合方程、stencil 回绕、COMBINE 交叉源（2.11）；纹理上限 1024，aliased 点 1–64；后处理 AA 本轮不做。依据：本会话的负载评估（上板视频 v1 实测与 GLQuake 级估算）和 docs/design/2026-12-02-gpu2-rewrite-microarch.md |
 | 2026-11-30 | v0.36 | 用户决定 clk_gpu 设计频率由 200 MHz 改为 150 MHz（与 CPU 统一，探针约束 165 MHz）：性能指标本就按 150 MHz 定义；按 220 MHz 约束继续切逻辑、复制会让 FF 和拥塞一起上涨（卡 118 第 2 轮 143 MHz、卡 120 资源失控） |
