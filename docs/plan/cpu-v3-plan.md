@@ -30,7 +30,7 @@
 | N05 | store 队列、访存流水、非阻塞 D$ 和 cache 维护 | C | N02 | 风格和 lint 0 告警；检查资源预算 | [x] LSU（2.67K，**超出 1.0K 预算**）和 D$ 控制（1.07K）完成，只做过 lint 和 Yosys，没有仿真；实现简化见设计记录 |
 | N06 | 顶层、RAM 包装和 IP 说明（`ip_ram_cpu3_btb`、`ip_ram_cpu3_itab`、`ip_lutram_cpu3_word6`、`ip_lutram_cpu3_flag`）、核级 testbench、Spike 比较和统计 | C | N03–N05 | 短程序通过；顶层 lint 0 告警 | [~] 顶层、4 个 IP 说明和索引、`rtl/filelists/cpu3.f`、核级 testbench（提交记录在 testbench 中按 ROB 编号采集）、构建/运行/Spike 比较脚本完成，顶层和 testbench lint 0 告警；短程序待在仿真虚拟机上运行（N07） |
 | N07 | 在同一提交上并行运行全部 smoke 和 perf；协调者分析并修复失败 | S、C | N06 | smoke 全部通过，perf 输出完整数据 | [ ] |
-| N08 | 用 Yosys 检查每个一级模块的资源，并逐项对比预算；准备 PDS 任务卡 | C | N06 | 满足 CLAUDE.md 10.3 的派发条件 | [ ] |
+| N08 | 用 Yosys 检查每个一级模块的资源，并逐项对比预算；准备 PDS 任务卡 | C | N06 | 满足 CLAUDE.md 10.3 的派发条件 | [~] 整核展平 Yosys 14.57K LUT / 6.73K FF（d35f3b2a4），分模块对比见微架构文档；探针顶层、约束、文件列表和流程脚本完成（55572e6b0）；卡片草稿在 `build/coord/w3-probe-card.md`，N07 通过后编号并下发 |
 | N09 | PDS 整核探针：165 MHz，默认种子，一次 | W | N07、N08 | CW17 的完整结果 | [ ] |
 | N10 | 写性能、资源和时序报告；分析瓶颈，比较 3 条宽、缩短流水线、16 字节取指和放开 ALU 绑定 | C | N07、N09 | 用户决定下一步 | [ ] |
 
