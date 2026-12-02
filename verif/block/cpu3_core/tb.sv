@@ -402,6 +402,42 @@ module tb;
     longint unsigned r_room, r_free, r_iq, r_ck, r_ser, r_fix, r_fe;
     longint unsigned q_int, q_int_room, q_mem, ld_alias, ld_part, ld_sdata, st_noaddr, st_nodata;
     bit redir_wait;
+    // Where the memory operation at the ROB head is: issue queue (operands not ready, or
+    // ready but not granted), RR, AG, M1, M2, CF, load table (picked, or by reason), none.
+    longint unsigned hl_loc[16], hs_loc[16], port_new, port_rp;
+    wire [6:0] hd_rob = dut.u_rob.head_r;
+    wire [9:0] hq_req;
+    wire [9:0] hq_noreq;
+    wire [15:0] hl_fly;
+    wire [15:0] hl_wait;
+    wire [16*3-1:0] hl_reason;
+    genvar gq;
+    for (gq = 0; gq < 10; gq++) begin : g_hq
+        wire here = dut.u_iq.g_mem[gq].valid_r && !dut.u_iq.g_mem[gq].issued_r &&
+            dut.u_iq.g_mem[gq].rob_r == hd_rob;
+        assign hq_req[gq] = here && dut.u_iq.g_mem[gq].req_r;
+        assign hq_noreq[gq] = here && !dut.u_iq.g_mem[gq].req_r;
+    end
+    for (gq = 0; gq < 16; gq++) begin : g_hl
+        wire here = dut.u_lsu.g_lt[gq].valid_r && dut.u_lsu.g_lt[gq].rob_r == hd_rob;
+        assign hl_fly[gq] = here && dut.u_lsu.g_lt[gq].fly_r;
+        assign hl_wait[gq] = here && !dut.u_lsu.g_lt[gq].fly_r;
+        assign hl_reason[gq*3 +: 3] = dut.u_lsu.g_lt[gq].reason_r;
+    end
+    bit [3:0] hloc;
+    function automatic bit [3:0] head_loc();
+        if (|hq_noreq) return 0;
+        if (|hq_req) return 1;
+        if (dut.iq_rrm_valid_w && dut.iq_rrm_data_w[37:31] == hd_rob) return 2;
+        if (dut.u_lsu.ag_valid_r && dut.u_lsu.ag_rob_r == hd_rob) return 3;
+        if (dut.u_lsu.m1_valid_r && dut.u_lsu.m1_rob_r == hd_rob) return 4;
+        if (dut.u_lsu.m2_valid_r && dut.u_lsu.m2_rob_r == hd_rob) return 5;
+        if (dut.u_lsu.cf_valid_r && dut.u_lsu.cf_rob_r == hd_rob) return 6;
+        if (|hl_fly) return 7;
+        for (int j = 0; j < 16; j++)
+            if (hl_wait[j]) return 4'd8 + {1'b0, hl_reason[j*3 +: 3]};
+        return 15;
+    endfunction
     wire rob_empty_acct = dut.u_rob.head_r == dut.u_rob.tail_r;
     always @(posedge clk) begin
         if (rst_n && dut.f_redir_valid_w)
@@ -409,6 +445,7 @@ module tb;
         else if (rst_n && dut.u_rename.a_go_w)
             redir_wait <= 0;
         if (rst_n && perf_enabled && perf_started) begin
+            hloc = head_loc();
             a_cyc++;
             if (dut.u_rob.cm1_w) a_c2++;
             else if (dut.u_rob.cm0_w) a_c1++;
@@ -422,9 +459,11 @@ module tb;
             else case (dut.u_rob.e0_w[23:22])
                 2'd0: a_alu0++;
                 2'd1: a_alu1++;
-                2'd2: if (dut.u_dcache.mr_valid_r != 0) a_ldm++; else a_ld++;
+                2'd2: if (dut.u_dcache.mr_valid_r != 0) a_ldm++;
+                    else begin a_ld++; hl_loc[hloc]++; end
                 default: begin
                     a_st++;
+                    hs_loc[hloc]++;
                     if (!dut.u_lsu.sq_addr_ok_w[dut.u_lsu.dn_idx_w]) st_noaddr++;
                     else if (!dut.u_lsu.sq_data_ok_w[dut.u_lsu.dn_idx_w]) st_nodata++;
                 end
@@ -443,6 +482,10 @@ module tb;
                 else if (!dut.u_lsu.fwd_same_w) ld_part++;
                 else ld_sdata++;
             end
+            if (dut.u_lsu.ag_valid_r) begin
+                if (dut.u_lsu.ag_rp_r) port_rp++;
+                else port_new++;
+            end
             if (!dut.u_rename.a_valid_i) r_fe++;
             else if (!dut.u_rename.a_go_w) begin
                 if (!dut.u_rename.room_r) r_room++;
@@ -454,6 +497,12 @@ module tb;
             end
         end
     end
+    function automatic string loc_str(longint unsigned v[16]);
+        return $sformatf("%s lt_now=%0d lt_mr0=%0d lt_mr1=%0d lt_res=%0d lt_st=%0d %s",
+            $sformatf("iq_wait=%0d iq_req=%0d rr=%0d ag=%0d m1=%0d m2=%0d cf=%0d lt_picked=%0d",
+            v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]), v[8], v[9], v[10], v[11], v[12],
+            $sformatf("lt_dev=%0d lt_devw=%0d none=%0d", v[13], v[14], v[15]));
+    endfunction
     final if (a_cyc != 0) begin
         $display("ACCT cycles=%0d commit2=%0d commit1=%0d walk=%0d rec=%0d %s", a_cyc, a_c2,
             a_c1, a_walk, a_rec, $sformatf("fe_redirect=%0d fe_icmiss=%0d fe_other=%0d",
@@ -467,6 +516,9 @@ module tb;
             $sformatf("st_head_noaddr=%0d st_head_nodata=%0d", st_noaddr, st_nodata));
         $display("ACCT load_wait_store alias=%0d partial=%0d data=%0d", ld_alias, ld_part,
             ld_sdata);
+        $display("ACCT mem_port new=%0d replay=%0d", port_new, port_rp);
+        $display("ACCT head_load_at %s", loc_str(hl_loc));
+        $display("ACCT head_store_at %s", loc_str(hs_loc));
     end
     final
         $display("STATS cycles=%0d retired=%0d mispredict=%0d control=%0d load_fail=%0d %s",
