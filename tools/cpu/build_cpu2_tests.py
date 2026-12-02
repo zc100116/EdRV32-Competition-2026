@@ -67,7 +67,7 @@ def build(source, name, *, arch=False, fmt='NONE', output=OUT, program_only=Fals
             flags += ['-Drvtest_mtrap_routine=1']
     cmd = ['riscv-none-elf-gcc', '-march=' + isa, '-mabi=ilp32', '-mcmodel=medany',
            '-nostdlib', '-nostartfiles', '-static', '-Wl,--no-relax',
-           '-T' + str(ROOT / 'verif/block/cpu2_matrix/arch.ld'
+           '-T' + str(ENV / 'arch.ld'
                       if arch or program_only else ENV / 'link.ld'),
            '-DTEST_ENTRY=' + entry,
            *['-I' + str(path) for path in includes], *flags,

@@ -20,11 +20,7 @@ from tools.synth.netlist_paths import analyze, markdown
 GEOMETRY = {
     'ip_lutram_cpu2_rf': (5, 32),
     'ip_lutram_cpu2_btb': (6, 59),
-    'ip_lutram_cpu2_fast': (10, 2),
-    'ip_ram_cpu2_icache_data54': (11, 54),
-    'ip_ram_cpu2_icache_data108': (11, 108),
     'ip_ram_cpu2_cache_data64': (11, 64),
-    'ip_ram_cpu2_cache_word_bank': (10, 32),
     'ip_ram_cpu2_cache_tag': (9, 19),
     'ip_ram_cpu2_cache_dirty': (9, 16),
     'ip_ram_cpu2_cache_lru': (9, 1),
@@ -46,7 +42,7 @@ def ip_models():
             ports.append('input rst')
         else:
             ports += ['input wr_rst', 'input rd_rst', 'input rd_clk_en']
-        if name.endswith(('data64', 'word_bank', 'dirty')):
+        if name.endswith(('data64', 'dirty')):
             ports.append(f'input [{width//8-1}:0] wr_byte_en')
         lines.append(('' if asynchronous else '(* blackbox *) ') +
                      f'module {name} (\n' + ',\n'.join(ports) + '\n);')
@@ -54,9 +50,6 @@ def ip_models():
             lines += [f'reg [{width-1}:0] memory_r [0:{(1<<address)-1}];',
                       'assign rd_data = memory_r[rd_addr];',
                       'always @(posedge wr_clk) if (wr_en) memory_r[wr_addr] <= wr_data;']
-            if name.endswith('fast'):
-                lines += ['integer entry;', f'initial for (entry=0; entry<{1<<address}; entry=entry+1)',
-                          "    memory_r[entry] = 2'd1;"]
         lines.append('endmodule')
     return '\n'.join(lines) + '\n'
 

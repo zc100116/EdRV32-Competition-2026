@@ -2,10 +2,9 @@
 
 所有 IP 由用户在 Windows 端用 PDS IP Compiler 按各自的创建说明手动生成，生成文件留在本地 FPGA 工程中，不入库（CLAUDE.md 第 8 节）。
 
-CPU v2 W1/W2 NONE 整核探针：共同需要下表 CPU2 的 RF、BTB、fast、tag、dtag、LRU、
-TAGE、TAGE train、base、base train 共10种；W1另需data64（共11种），
-W2另需data和word bank（共12种，不需data64）。两种配置均为TAGE/BTB128/RAS8；
-completion包装复用RF IP，RAS用寄存器，整数乘法由综合推断，无需额外IP。
+CPU v2 W1/W2 整核探针：两种宽度共同需要下表 CPU2 的 RF、BTB、data64、tag、dirty、LRU、
+TAGE、TAGE train、base、base train 共10种 RAM IP；F/FD另用 APM 原语（apm_cpu2_fpu.md）。
+RAS用寄存器，整数乘法由综合推断，无需额外IP。
 几何与端口以各创建说明为准；异步读0拍，DRM读1拍、关闭读使能时保持输出。
 首次需用户在GUI中按说明创建实例；已有`.idf`可由`ip_generate.exe -i <idf>`无界面重新生成
 （Windows PDS 2022.2-SP6.1 build 138931实际help已确认）。
@@ -20,18 +19,14 @@ completion包装复用RF IP，RAS用寄存器，整数乘法由综合推断，�
 | `ip_lutram_gpu2_geom_word16` | 分布式 RAM，组合读 | 512×16 | `edrv32_ram_gpu2_geom_word16` | G包字段存储 | [ip_lutram_gpu2_geom_word16.md](ip_lutram_gpu2_geom_word16.md) | 待生成 |
 | `ip_lutram_cpu2_rf` | 分布式 RAM，组合读 | 32×32 | `edrv32_ram_cpu2_rf` | W1 RF×2/W2 RF×8；AGU及完成队列数据/元数据共用 | [ip_lutram_cpu2_rf.md](ip_lutram_cpu2_rf.md) | 整核待生成 |
 | `ip_lutram_cpu2_btb` | 分布式 RAM，组合读 | 64×59 | `edrv32_ram_cpu2_btb` | 奇偶BTB×2 | [ip_lutram_cpu2_btb.md](ip_lutram_cpu2_btb.md) | 整数探针待生成 |
-| `ip_lutram_cpu2_fast` | 分布式 RAM，组合读 | 1024×2 | `edrv32_ram_cpu2_fast` | 每包装4 bank×3读副本；预测器2包装，未用副本由综合优化 | [ip_lutram_cpu2_fast.md](ip_lutram_cpu2_fast.md) | 整核待生成 |
-| `ip_ram_cpu2_icache_data54` | DRM，同步读，指令与静态预译码合存 | 2048×54 | `edrv32_ram_cpu2_icache_data54` | W2 I$×4；W1/D$不用 | [ip_ram_cpu2_icache_data54.md](ip_ram_cpu2_icache_data54.md) | 整核待生成 |
-| `ip_ram_cpu2_icache_data108` | DRM，同步读，指令与静态预译码合存 | 2048×108 | `edrv32_ram_cpu2_icache_data108` | W1 I$×2；W2/D$不用 | [ip_ram_cpu2_icache_data108.md](ip_ram_cpu2_icache_data108.md) | 整核待生成 |
 | `ip_ram_cpu2_cache_tag` | DRM，同步读 | 512×19 | `edrv32_ram_cpu2_cache_tag` | W1 I$×2、D$×2；W2 I$×2、D$×4（含store查询tag副本） | [ip_ram_cpu2_cache_tag.md](ip_ram_cpu2_cache_tag.md) | 整核待生成 |
 | `ip_ram_cpu2_tage` | DRM，同步读 | 512×16（只用低 256） | `edrv32_ram_cpu2_tage` | 四表奇偶预测bank，共8 | [ip_ram_cpu2_tage.md](ip_ram_cpu2_tage.md) | 整数探针待生成 |
 | `ip_ram_cpu2_tage_train` | DRM，同步读 | 512×16 | `edrv32_ram_cpu2_tage_train` | 四表训练副本，共4 | [ip_ram_cpu2_tage_train.md](ip_ram_cpu2_tage_train.md) | 整数探针待生成 |
 | `ip_ram_cpu2_base` | DRM，同步读 | 2048×2 | `edrv32_ram_cpu2_base` | 基表奇偶预测bank，共2 | [ip_ram_cpu2_base.md](ip_ram_cpu2_base.md) | 整数探针待生成 |
 | `ip_ram_cpu2_base_train` | DRM，同步读 | 4096×2 | `edrv32_ram_cpu2_base_train` | 基表训练副本×1 | [ip_ram_cpu2_base_train.md](ip_ram_cpu2_base_train.md) | 整数探针待生成 |
-| `ip_ram_cpu2_cache_data64` | DRM，同步读，8位字节写使能 | 2048×64 | `edrv32_ram_cpu2_cache_data64` | W1 D$×2；I$/W2不用 | [ip_ram_cpu2_cache_data64.md](ip_ram_cpu2_cache_data64.md) | 整核待生成 |
-| `ip_ram_cpu2_cache_word_bank` | DRM，同步读，4位字节写使能 | 1024×32 | `edrv32_ram_cpu2_cache_word_bank` | 双发射 D$×8 | [ip_ram_cpu2_cache_word_bank.md](ip_ram_cpu2_cache_word_bank.md) | 整核待生成 |
+| `ip_ram_cpu2_cache_data64` | DRM，同步读，8位字节写使能 | 2048×64 | `edrv32_ram_cpu2_cache_data64` | 两种宽度 I$×2、D$×2 | [ip_ram_cpu2_cache_data64.md](ip_ram_cpu2_cache_data64.md) | 整核待生成 |
 | `ip_ram_cpu2_cache_dirty` | DRM，同步读，2位字节写使能 | 512×16（每路用一个字节的第0位） | `edrv32_ram_cpu2_cache_dirty` | D$脏位×1 | [ip_ram_cpu2_cache_dirty.md](ip_ram_cpu2_cache_dirty.md) | 卡 137 首次生成 |
-| `ip_ram_cpu2_cache_lru` | DRM，同步读 | 512×1 | `edrv32_ram_cpu2_cache_lru` | 双发射I$奇偶组×2、单发射I$×1、D$×1 | [ip_ram_cpu2_cache_lru.md](ip_ram_cpu2_cache_lru.md) | 整核待生成 |
+| `ip_ram_cpu2_cache_lru` | DRM，同步读 | 512×1 | `edrv32_ram_cpu2_cache_lru` | I$×1、D$×1 | [ip_ram_cpu2_cache_lru.md](ip_ram_cpu2_cache_lru.md) | 整核待生成 |
 | `ip_ram_icache_tag` | DRM 简单双口 RAM | 512 × 18 | `edrv32_ram_icache_tag` | I$ ×2 | [ip_ram_icache_tag.md](ip_ram_icache_tag.md) | 32 KiB（用户 2026-10-31 采用），卡 21 重新生成（模块名不变） |
 | `ip_ram_icache_data` | DRM 简单双口 RAM | 2048 × 64 | `edrv32_ram_icache_data` | I$ ×2 | [ip_ram_icache_data.md](ip_ram_icache_data.md) | 32 KiB（用户 2026-10-31 采用），卡 21 重新生成（模块名不变） |
 | `ip_ram_dcache_tag` | DRM 简单双口 RAM | 512 × 20 | `edrv32_ram_dcache_tag` | D$ ×4（2 路 + 2 份提前查询副本，cache-spec v0.10） | [ip_ram_dcache_tag.md](ip_ram_dcache_tag.md) | 需重新生成（cache-spec v0.9：{valid, dirty, tag}） |
