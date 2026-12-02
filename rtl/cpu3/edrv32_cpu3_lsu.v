@@ -490,10 +490,14 @@ module edrv32_cpu3_lsu (
                     fly_r <= !set_w && (fly_r || (rp_pick_w && rp_idx_w == k));
                 end
             end
+            // st_ev_r lasts one cycle and the replay port takes one entry per cycle, so a
+            // store event turns every R_ST entry into R_NOW, including one written in the
+            // same cycle (its M2 saw the queue before the event).
             always @(posedge clk_i) begin
-                if (set_w) begin
-                    reason_r <= cf_reason_w;
-                end
+                if (set_w)
+                    reason_r <= cf_reason_w == R_ST && st_ev_r ? R_NOW : cf_reason_w;
+                else if (reason_r == R_ST && st_ev_r)
+                    reason_r <= R_NOW;
                 if (set_w && !cf_rp_r)
                     rob_r <= cf_rob_r;
             end
