@@ -40,6 +40,9 @@ def main():
                 if p['name'] not in SKIP]
     for group in ('I', 'M', 'C', 'B', 'Zifencei'):
         for source in sorted((ARCH / group / 'src').rglob('*.S')):
+            # W3 implements C (Zca) only; the C directory also holds Zcb tests.
+            if 'Zcb' in source.read_text():
+                continue
             programs.append(w3.build_arch(source, f'arch-{group}-{source.stem}'))
     sim = core.build_sim()
     with ThreadPoolExecutor(core.PARALLEL) as pool:

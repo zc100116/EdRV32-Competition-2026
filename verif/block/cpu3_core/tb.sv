@@ -285,6 +285,25 @@ module tb;
         end
     endtask
 
+    // State summary printed before a timeout or hang failure.
+    task automatic dump_state();
+        $display("DUMP rob head=%0d tail=%0d walk=%0d rec=%0d rec_rob=%0d kind=%0d head_pc=%08x",
+            dut.u_rob.head_r, dut.u_rob.tail_r, dut.u_rob.walk_r, dut.u_rob.rec_r,
+            dut.u_rob.rec_rob_r, dut.u_rob.rec_kind_r, r_pc[dut.u_rob.head_r[5:0]]);
+        $display("DUMP rename a_valid=%0d space=%0d a_go=%0d ser_valid=%0d csr_state=%0d",
+            dut.u_rename.a_valid_i, dut.u_rename.space_w, dut.u_rename.a_go_w,
+            dut.u_rename.ser_valid_o, dut.u_csr.state_r);
+        $display("DUMP lsu lt_valid=%04x lt_ready=%04x sq_alloc=%04x addr_ok=%04x data_ok=%04x",
+            dut.u_lsu.lt_valid_w, dut.u_lsu.lt_ready_w, dut.u_lsu.sq_alloc_w,
+            dut.u_lsu.sq_addr_ok_w, dut.u_lsu.sq_data_ok_w);
+        $display("DUMP lsu sd=%0d dn=%0d dr=%0d load_hold=%0d mem_hold=%0d",
+            dut.u_lsu.sd_ptr_r, dut.u_lsu.dn_ptr_r, dut.u_lsu.dr_ptr_r,
+            dut.u_lsu.load_hold_o, dut.u_lsu.mem_hold_o);
+        $display("DUMP dcache state=%0d mr_valid=%0d wb=%0d dev=%0d",
+            dut.u_dcache.state_r, dut.u_dcache.mr_valid_r, dut.u_dcache.wb_state_r,
+            dut.u_dcache.dev_state_r);
+    endtask
+
     // Event counts for the statistics line (spec 4.3 bits).
     longint unsigned n_mispredict;
     longint unsigned n_control;
@@ -301,6 +320,8 @@ module tb;
             cptr = 0;
         end else begin
             cycles <= cycles + 1;
+            if (cycles >= cycle_limit || cycles - last_retire > 20000)
+                dump_state();
             if (cycles >= cycle_limit)
                 $fatal(1, "FAIL timeout cycles=%0d retired=%0d", cycles, retired);
             if (cycles - last_retire > 20000)

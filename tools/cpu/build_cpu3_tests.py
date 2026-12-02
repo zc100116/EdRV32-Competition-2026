@@ -16,10 +16,11 @@ import build_cpu2_tests as w2  # noqa: E402
 OUT = ROOT / 'build/cpu3_core/programs'
 ISA_C = 'rv32imc_zicsr_zifencei_zba_zbb'
 ISA_NO_C = 'rv32im_zicsr_zifencei_zba_zbb'
-# W2 core programs that do not use FP or W2 internals.
+# W2 core programs that do not use FP or W2 internals. target_align is left out: with C,
+# 2-byte targets are legal (cpu-v3-spec 5.6.2).
 W2_PROGRAMS = ('smoke', 'trap', 'redirect', 'dispatch', 'load_stream', 'stall_load',
                'drain_load', 'fill_victim', 'evict', 'maint_device', 'csr_illegal', 'zbb',
-               'target_align', 'irq', 'wb_irq', 'fetch_err', 'zba')
+               'irq', 'wb_irq', 'fetch_err', 'zba')
 
 
 def build(source, name, isa, **kwargs):

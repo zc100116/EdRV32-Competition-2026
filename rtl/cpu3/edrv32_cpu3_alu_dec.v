@@ -64,7 +64,8 @@ module edrv32_cpu3_alu_dec (
         sel_o[9] = zba_w;
         sel_o[10] = jump_w;
     end
-    assign use_imm_o = !opreg_w && !zba_w && op_w != 7'b1100011;
+    // Every OP-format instruction (base, Zba, MIN/MAX) and branches use rs2.
+    assign use_imm_o = op_w != 7'b0110011 && op_w != 7'b1100011;
     // An extension shifts by zero (edrv32_cpu2_shift).
     assign imm_o = lui_w || auipc_w ? {instr_i[31:12], 12'b0} :
         {{20{instr_i[31]}}, instr_i[31:23], instr_i[22:20] & ~{3{ext_o}}};
