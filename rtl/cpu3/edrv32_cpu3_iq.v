@@ -374,7 +374,6 @@ module edrv32_cpu3_iq (
     wire [NI-1:0] i_bwr0_w;
     wire [NI-1:0] i_bwr1_w;
     wire [NI*5-1:0] i_bpd_w;
-    wire [NI*NI-1:0] i_older_w;
     wire hold1_w;
     wire long_hold_w;
     wire long_set_w;
@@ -396,6 +395,7 @@ module edrv32_cpu3_iq (
     generate
         for (k = 0; k < NI; k = k + 1) begin : g_int
             localparam KB = k / 6;
+            localparam [NI-1:0] LOWER = (1 << k) - 1;
             reg valid_r;
             reg issued_r;
             reg req0_r;
@@ -428,8 +428,9 @@ module edrv32_cpu3_iq (
             assign long_w = !we_w ? long_r : i_take_a_w[KB] ? dp_a_long_i : dp_b_long_i;
             assign mark_w = mark1_w | mark2_w;
 
-            assign pick0_w[k] = req0_r && !(|(i_older_w[k*NI +: NI] & req0_w)) && !fail_i;
-            assign pick1_w[k] = req1_r && !(|(i_older_w[k*NI +: NI] & req1_w)) && !fail_i;
+            // Experiment: the lowest requesting position wins.
+            assign pick0_w[k] = req0_r && !(|(LOWER & req0_w)) && !fail_i;
+            assign pick1_w[k] = req1_r && !(|(LOWER & req1_w)) && !fail_i;
             assign grant_w = pick0_w[k] || pick1_w[k];
             assign kill_w = walk_i || (redir_valid_i &&
                 ((rob_r[6] ^ redir_rob_i[6]) ^ (rob_r[5:0] > redir_rob_i[5:0])));
@@ -511,19 +512,6 @@ module edrv32_cpu3_iq (
             assign i_bwr1_w[k] = bwr1_r;
             assign i_bpd_w[k*5 +: 5] = bpd_r;
 
-            // One bit per pair: entry j is older than entry k. An empty entry never
-            // requests.
-            assign i_older_w[k*NI+k] = 1'b0;
-            for (j = 0; j < k; j = j + 1) begin : g_older
-                localparam JB = j / 6;
-                reg older_r;
-                assign i_older_w[k*NI+j] = older_r;
-                assign i_older_w[j*NI+k] = !older_r;
-                always @(posedge clk_i) begin
-                    if (we_w || i_put_w[j])
-                        older_r <= we_w && (!i_put_w[j] || i_take_a_w[JB]);
-                end
-            end
         end
     endgenerate
 
