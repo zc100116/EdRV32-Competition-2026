@@ -49,7 +49,7 @@ struct Slots{vector<L>cy;vector<uint8_t>n;Slots():cy(1<<14,-1),n(1<<14,0){}int g
 typedef priority_queue<L,vector<L>,greater<L>> PQ;
 static int frc(PQ&p,L d){PQ t=p;int n=0;while(!t.empty()&&t.top()<=d&&n<5){t.pop();n++;}return n;}
 static L pst[3];
-L run(const C&c){pst[0]=pst[1]=pst[2]=0;size_t n=t.size();L av[32]={0},aa[32]={0},cf[32]={0},lastck=-1,wk[32]={0},drain=0;PQ P[4],SQ,PL;L lastd=-1,lastsd=0;bool second=false,lastm=false;int lastb=0;Slots all,al,ld,br,ml,st;L divfree=0,ft=0,lastis=0,redir=0,imiss=0,blk=0,lastport=-9,rnl=0,cml=0;
+L run(const C&c){pst[0]=pst[1]=pst[2]=0;size_t n=t.size();L av[32]={0},aa[32]={0},cf[32]={0},lastck=-1,wk[32]={0},drain=0;PQ P[5],SQ,PL;int used5=0;L used_d=-1;L lastd=-1,lastsd=0;bool second=false,lastm=false;int lastb=0;Slots all,al,ld,br,ml,st;L divfree=0,ft=0,lastis=0,redir=0,imiss=0,blk=0,lastport=-9,rnl=0,cml=0;
  vector<L>rn(n>0?4096:1,0),cm(4096,0),ist(4096,0),wr(512,0);size_t nw=0;priority_queue<L,vector<L>,greater<L>>q;vector<L>ms(c.mshr,0);unordered_map<u,L>line,sw;size_t gleft=0;u cur=0;L memfree=0,lastmem=0,lastst=0;priority_queue<L,vector<L>,greater<L>>Q[3];Slots sq[3];int alt=0;int bind=0;priority_queue<L,vector<L>,greater<L>>pool[3],ckq;int amap[32];priority_queue<L,vector<L>,greater<L>>W[3];for(int z=0;z<32;z++)amap[z]=z%3;if(c.ps)for(int z=0;z<3;z++)for(int y=0;y<(z==2?c.pl:c.ps)-(z==0?10:z==1?11:10);y++)pool[z].push(0);
  int lv[3]={0,c.l2?14:DDR,c.l2?DDR+10:DDR};
  auto fill=[&](u a,int lev,L now){u l=a>>5;auto it=line.find(l);if(it!=line.end()&&it->second>now)return it->second;if(!lev)return now;
@@ -75,15 +75,22 @@ L run(const C&c){pst[0]=pst[1]=pst[2]=0;size_t n=t.size();L av[32]={0},aa[32]={0
    {bool im=!(x.k==LD||x.k==ST);if(im){if(x.k>=BR&&x.k<=JALR)bind=0;else if(x.k==MUL||x.k==DIV||x.k==SYS)bind=1;else if(x.rd&&0)bind=0;
      else if(c.bd==4){for(int z=0;z<3;z++)while(!W[z].empty()&&W[z].top()<=d)W[z].pop();int m=0;for(int z=1;z<3;z++)if(W[z].size()<W[m].size())m=z;bind=m;}else if(c.bd==2){for(int z=0;z<2;z++)while(!W[z].empty()&&W[z].top()<=d)W[z].pop();bind=W[0].size()<W[1].size()?0:W[1].size()<W[0].size()?1:(alt^=1);}else if(c.bd==3){for(int z=0;z<2;z++)while(!W[z].empty()&&W[z].top()<=d)W[z].pop();int f0=frc(pool[0],d),f1=frc(pool[1],d);if(x.rd&&(f0<4||f1<4)&&f0!=f1)bind=f0<f1;else bind=W[0].size()<W[1].size()?0:W[1].size()<W[0].size()?1:(alt^=1);}else bind=(alt^=1);}}
    if(c.par==4&&!(x.k==LD||x.k==ST)&&lastd==d&&!lastm&&bind==lastb){bool any=!(x.k>=BR&&x.k<=JALR)&&!(x.k==MUL||x.k==DIV||x.k==SYS);if(any)bind=!bind;else{d++;pair_st++;}}
+   // par 5: one integer bank per ALU, one write per bank per rename cycle; a flexible op
+   // moves to the least loaded unused ALU, a fixed one waits for the next cycle.
+   if(c.par==5&&!(x.k==LD||x.k==ST)){if(d!=used_d){used5=0;used_d=d;}
+    if(used5>>bind&1){bool any=!(x.k>=BR&&x.k<=JALR)&&!(x.k==MUL||x.k==DIV||x.k==SYS);int m=-1;
+     if(any)for(int z=0;z<3;z++)if(!(used5>>z&1)&&(m<0||W[z].size()<W[m].size()))m=z;
+     if(m>=0)bind=m;else{d++;pair_st++;used5=0;used_d=d;}}
+    used5|=1<<bind;}
    int po=x.k==LD?2:bind;
    if(x.rd&&!c.ps){if(nw>=(size_t)c.pr)d=max(d,wr[(nw-c.pr)%512]+1);}
    if(c.c1&&(x.k==BR||x.k==JALR))d=max(d,lastck+1);
    if(c.ck&&(x.k==BR||x.k==JALR)){while(!ckq.empty()&&ckq.top()<=d)ckq.pop();while((int)ckq.size()>=c.ck){d=max(d,ckq.top()+1);ckq.pop();}}
    if(x.rd&&c.ps){if(pool[po].empty()){fprintf(stderr,"pool %d empty\n",po);exit(1);}if(pool[po].top()>d)pst[po]+=pool[po].top()-d;d=max(d,pool[po].top());pool[po].pop();}
-   int tq=0;bool mm=x.k==LD||x.k==ST;for(int z=0;z<4;z++)while(!P[z].empty()&&P[z].top()<=d)P[z].pop();
-   int bq=mm?2:0;if(c.par==1)tq=bq+(int)(i&1);else if(c.par==4&&!mm)tq=bind;else if(c.par>=2){int b=P[bq].size()<=P[bq+1].size()?0:1;
+   int tq=0;bool mm=x.k==LD||x.k==ST;for(int z=0;z<5;z++)while(!P[z].empty()&&P[z].top()<=d)P[z].pop();
+   int bq=mm?2:0;if(c.par==1)tq=bq+(int)(i&1);else if(c.par==4&&!mm)tq=bind;else if(c.par==5)tq=mm?3+(P[3].size()<=P[4].size()?0:1):bind;else if(c.par>=2){int b=P[bq].size()<=P[bq+1].size()?0:1;
     if(lastd==d&&(c.par==3||lastm==mm))b=!lastb;tq=bq+b;}else tq=bq;
-   {int cap=mm?c.qm:c.qa;if(c.par)cap/=2;while((int)P[tq].size()>=cap){d=max(d,P[tq].top()+1);P[tq].pop();}}
+   {int cap=mm?c.qm:c.qa;if(c.par==5)cap=mm?cap/2:cap/3;else if(c.par)cap/=2;while((int)P[tq].size()>=cap){d=max(d,P[tq].top()+1);P[tq].pop();}}
    if(c.sqn&&x.k==ST){while(!SQ.empty()&&SQ.top()<=d)SQ.pop();while((int)SQ.size()>=c.sqn){d=max(d,SQ.top()+1);SQ.pop();}}
    lastd=lastd==d&&second?-1:d;second=lastd==d&&rnl==d;lastm=mm;lastb=tq&1;rn[i&4095]=d;rnl=d;if(x.k==BR||x.k==JALR)lastck=d;L dt=0;if(x.k==ST&&c.early>=2){dt=x.r2?av[x.r2]:0;if(c.io)dt=lastsd=max(max(dt,d),lastsd+1);need=av[x.r1];}s=max(d+2,need);if(c.dpi&&need<=d+1)s=d+1;if(c.late){for(int z=0;z<2;z++){int r=z?(x.k==LD||x.k==ST?0:x.r2):x.r1;if(r&&wk[r]&&d+1>=wk[r]-1&&d+1<=wk[r]+1)s=max(s,wk[r]+3);}}if(c.sc&&x.k==ST)s=max(s,cf[x.r1]);
    bool mem=x.k==LD||x.k==ST;if(mem&&(c.early==1||c.early==2))s=max(s,lastmem);if(x.k==ST&&c.early==4)s=max(s,lastst);if(x.k==LD&&c.early==4)s=max(s,lastst+1);
@@ -139,6 +146,9 @@ int main(int ac,char**v){u bpc=strtoul(v[1],0,16),epc=strtoul(v[2],0,16);if(ac>4
 {"3w 3ALU bound 16B",1,3,4,64,16,64,3,1,1,3,3,8,5,3,2,1,1,4,0,6,0,18,0,10,4,0,16,64,1,1,2,2,0,16,16,1,0,0},
 {"3w 3ALU bound 8B",1,3,2,64,16,64,3,1,1,3,3,8,5,3,2,1,1,4,0,6,0,18,0,10,4,0,16,64,1,1,2,2,0,16,16,1,0,0},
 {"3w 3ALU bound 16B commit2",1,3,4,64,16,64,3,1,1,3,3,8,5,2,2,1,1,4,0,6,0,18,0,10,4,0,16,64,1,1,2,2,0,16,16,1,0,0},
-{"3w 3ALU bound 16B iq15",1,3,4,64,16,64,3,1,1,3,3,8,5,3,2,1,1,4,0,6,0,15,0,8,4,0,16,64,1,1,2,2,0,16,16,1,0,0}};
+{"3w 3ALU bound 16B iq15",1,3,4,64,16,64,3,1,1,3,3,8,5,3,2,1,1,4,0,6,0,15,0,8,4,0,16,64,1,1,2,2,0,16,16,1,0,0},
+{"3w bank=ALU 3x6 (RTL candidate)",1,3,4,64,16,64,3,1,1,3,3,8,5,3,2,1,1,4,0,6,0,18,0,8,4,0,16,64,1,1,2,5,0,16,16,1,0,0},
+{"3w bank=ALU 3x8",1,3,4,64,16,64,3,1,1,3,3,8,5,3,2,1,1,4,0,6,0,24,0,8,4,0,16,64,1,1,2,5,0,16,16,1,0,0},
+{"3w shared 18, mem 8 (RTL now)",1,3,4,64,16,64,3,1,1,3,3,8,5,3,2,1,1,4,0,6,0,18,0,8,4,0,16,64,1,1,2,2,0,16,16,1,0,0}};
  L b=0;for(auto&c:cs){pair_st=0;L r=run(c);if(!b)b=r;printf("  %-42s %9ld IPC %.3f  vsW2 %.3f pair_stall %ld\n",c.n,(long)r,(double)n/r,(double)b/r,pair_st);}
 }
