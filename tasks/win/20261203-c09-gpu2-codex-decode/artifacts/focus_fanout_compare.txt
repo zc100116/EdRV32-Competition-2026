@@ -1,0 +1,22 @@
+Native DMR Other High Fanout Signal table, exact per-bit names. ?not listed? means no exact row in that DMR table; does not imply zero fanout.
+family	signal_bit	C07	C08	C09
+seven_controls	u_tile/u_shade/bsel_r	not listed	not listed	507
+seven_controls	u_tile/u_shade/double_r	not listed	not listed	465
+seven_controls	u_tile/u_shade/held_r	not listed	not listed	186
+seven_controls	u_tile/u_shade/rsel_r	not listed	not listed	549
+seven_controls	u_tile/u_shade/start_r	not listed	not listed	735
+seven_controls	u_tile/u_shade/ysel_r	not listed	not listed	245
+shade_update_enable	u_tile/u_shade/upd_w	549	550	549
+shade_s_r_bits	u_tile/u_shade/s_r [0]	673	1027	not listed
+shade_s_r_bits	u_tile/u_shade/s_r [1]	673	1027	not listed
+shade_s_r_bits	u_tile/u_shade/s_r [2]	196	195	not listed
+shade_q_row	u_tile/u_shade/q_row_r	780	1009	not listed
+shade_plane_addr_bits	u_tile/u_shade/plane_addr_w [0]	770	770	770
+shade_plane_addr_bits	u_tile/u_shade/plane_addr_w [1]	770	770	770
+shade_plane_addr_bits	u_tile/u_shade/plane_addr_w [2]	770	770	770
+shade_plane_addr_bits	u_tile/u_shade/plane_addr_w [3]	770	770	770
+front_lane_sel_bits	(no exact net row)	not listed	not listed	not listed
+front_vertex_mapping	(no exact net row)	not listed	not listed	not listed
+texture_advance	u_tile/u_tex/advance_w	1346	1347	1347
+tag_controls	u_tile/u_tex/u_tags/t1_load_w	723	235	235
+row_write_source	u_tile/u_shade/row_write_r	not listed	not listed	not listed
