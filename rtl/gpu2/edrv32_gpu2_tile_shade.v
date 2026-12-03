@@ -244,8 +244,9 @@ module edrv32_gpu2_tile_shade (
     reg [3:0] q_mask_r;
     reg q_row_r;
     reg q_last_r;
-    reg q_first_r;
     reg [2:0] s_r;
+    wire [2:0] s_next_w;
+    assign s_next_w = s_r + 3'd1;
     reg first_next_r;
     reg [3:0] cur_slot_r;
     reg [2:0] ab_r;
@@ -320,7 +321,7 @@ module edrv32_gpu2_tile_shade (
             end else if (q_done_w) begin
                 q_valid_r <= 1'b0;
             end else if (proceed_w) begin
-                s_r <= s_r + 3'd1;
+                s_r <= s_next_w;
             end
         end
     end
@@ -331,12 +332,54 @@ module edrv32_gpu2_tile_shade (
             q_mask_r <= quad_mask_w;
             q_row_r <= quad_row_w;
             q_last_r <= quad_last_w;
-            q_first_r <= first_next_r;
             if (first_next_r) cur_slot_r <= sq_r[sq_rp_r[1:0]];
         end
         if (alloc_w) cur_bank_r <= ab_r;
     end
     assign job_release_o = prim_done_w || (tok_done_w && !flush_i) || rect_take_w;
+
+    // Decode alongside the existing state edge, before the wide operand selectors.
+    reg rsel_r;
+    reg bsel_r;
+    reg ysel_r;
+    reg double_r;
+    reg start_r;
+    reg row_write_r;
+    reg held_r;
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin
+            rsel_r <= 1'b0;
+            bsel_r <= 1'b1;
+            ysel_r <= 1'b0;
+            double_r <= 1'b1;
+            start_r <= 1'b0;
+            row_write_r <= 1'b0;
+            held_r <= 1'b0;
+        end else if (flush_i) begin
+            rsel_r <= 1'b0;
+            bsel_r <= 1'b1;
+            ysel_r <= 1'b0;
+            double_r <= 1'b1;
+            start_r <= 1'b0;
+            row_write_r <= 1'b0;
+            held_r <= 1'b0;
+        end else if (q_take_w) begin
+            rsel_r <= quad_row_w;
+            bsel_r <= !quad_row_w;
+            ysel_r <= quad_row_w;
+            double_r <= 1'b1;
+            start_r <= first_next_r;
+            row_write_r <= first_next_r || quad_row_w;
+            held_r <= 1'b0;
+        end else if (proceed_w && !q_done_w) begin
+            rsel_r <= s_next_w[1:0] == 2'd0 && q_row_r;
+            bsel_r <= s_next_w[1:0] == 2'd2 || (s_next_w[1:0] == 2'd0 && !q_row_r);
+            ysel_r <= s_next_w[1:0] == 2'd2 || (s_next_w[1:0] == 2'd0 && q_row_r);
+            double_r <= s_next_w[1:0] == 2'd0;
+            start_r <= 1'b0;
+            held_r <= s_next_w == 3'd4;
+        end
+    end
 
     // ---------------------------------------------------------------- planes
     // Base update for every plane on the first clock of a quad: the first quad takes the
@@ -344,8 +387,6 @@ module edrv32_gpu2_tile_shade (
     // 0 out=base (pass 0) or B (pass 1), 1 out+=gx, 2 out=B+gy, 3 out+=gx.
     wire upd_w;
     assign upd_w = proceed_w && s_r == 3'd0;
-    wire [1:0] op_w;
-    assign op_w = s_r[1:0];
     wire out0_w;
     assign out0_w = proceed_w && !q_empty_w && !s_r[2];
     wire out1_w;
@@ -409,21 +450,20 @@ module edrv32_gpu2_tile_shade (
             // Base updates and pixel steps share one W-bit adder before the existing enables.
             wire [W-1:0] add_lhs_w;
             wire [W-1:0] add_rhs_w;
+            wire [W-1:0] gradient_w;
             wire [W-1:0] sum_w;
-            assign add_lhs_w = (op_w == 2'd0) ? (q_row_r ? r_r : b_r) :
-                (op_w == 2'd2 ? b_r : out_r);
-            assign add_rhs_w = (op_w == 2'd0) ?
-                ({q_row_r ? gy_v_w : gx_v_w} << 1) :
-                (op_w == 2'd2 ? gy_v_w : gx_v_w);
+            assign add_lhs_w = rsel_r ? r_r : (bsel_r ? b_r : out_r);
+            assign gradient_w = ysel_r ? gy_v_w : gx_v_w;
+            assign add_rhs_w = double_r ? {gradient_w[W-2:0], 1'b0} : gradient_w;
             assign sum_w = add_lhs_w + add_rhs_w;
             wire [W-1:0] base_w;
-            assign base_w = q_first_r ? start_w[W-1:0] : sum_w;
+            assign base_w = start_r ? start_w[W-1:0] : sum_w;
             always @(posedge clk_i) begin
                 if (upd_w) begin
                     b_r <= base_w;
-                    if (q_first_r || q_row_r) r_r <= base_w;
+                    if (row_write_r) r_r <= base_w;
                 end
-                if (out0_w) out_r <= (op_w == 2'd0) ? base_w : sum_w;
+                if (out0_w) out_r <= base_w;
             end
             if (t == 0) begin : g_z
                 assign z_out_w = out_r;
@@ -487,22 +527,21 @@ module edrv32_gpu2_tile_shade (
             // Base updates and pixel steps share one 62-bit adder, independent of proceed.
             wire [61:0] add_lhs_w;
             wire [61:0] add_rhs_w;
+            wire [61:0] gradient_w;
             wire [61:0] sum_w;
-            assign add_lhs_w = (op_w == 2'd0) ? (q_row_r ? r_r : b_r) :
-                (op_w == 2'd2 ? b_r : out_r);
-            assign add_rhs_w = (op_w == 2'd0) ?
-                ({q_row_r ? gy_v_w : gx_v_w} << 1) :
-                (op_w == 2'd2 ? gy_v_w : gx_v_w);
+            assign add_lhs_w = rsel_r ? r_r : (bsel_r ? b_r : out_r);
+            assign gradient_w = ysel_r ? gy_v_w : gx_v_w;
+            assign add_rhs_w = double_r ? {gradient_w[60:0], 1'b0} : gradient_w;
             assign sum_w = add_lhs_w + add_rhs_w;
             wire [61:0] base_w;
-            assign base_w = q_first_r ? start_w[61:0] : sum_w;
+            assign base_w = start_r ? start_w[61:0] : sum_w;
             always @(posedge clk_i) begin
                 if (upd_w) begin
                     b_r <= base_w;
-                    if (q_first_r || q_row_r) r_r <= base_w;
+                    if (row_write_r) r_r <= base_w;
                 end
                 if (upd_out_w) begin
-                    out_r <= (op_w != 2'd0) ? sum_w : s_r[2] ? b_r : base_w;
+                    out_r <= (t >= 3 && held_r) ? b_r : base_w;
                     exp_r <= grad_w[105:96];
                 end
             end
