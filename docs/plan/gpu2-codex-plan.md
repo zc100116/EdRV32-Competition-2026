@@ -136,4 +136,8 @@ CLMA/CLMS；以 PDS 实测判定面积和时序，Yosys 只作估算。整 GPU �
   RTL冻结f54a1f8f8，下发3cfb72f93已推送；Dispatch `ctx_96b1f3204aa8`、
   Task `task_9f2cf3c61853`复用C05 Windows worker，新工程
   `G:/orca/gpu2-codex-c06/EdRV32-FPGA/gpu2_tile`，仅一次固定流程。
+  worker状态回报：已完成report_timing，PDS进程已结束；初值162.2060MHz，
+  Slow WNS/TNS −0.104/−0.115ns、2个负端点，hold +0.139/0ns，
+  map27417 LUT/24409 FF。相对C05为+264 LUT/+16 FF且WNS退化0.077ns，
+  暂不采用C06；保持C05基线。完整路径族、post-PNR和提交仍待worker整理回传。
 - 证据：`docs/reports/2026-12-03-timing-gpu2-codex-card173-lod.md`。
