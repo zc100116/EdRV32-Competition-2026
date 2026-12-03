@@ -61,8 +61,10 @@ module edrv32_gpu2_tile_tex (
     // ------------------------------------------------------------------
     // Unit state.
     // ------------------------------------------------------------------
-    reg [97:0] state0_r;
-    reg [97:0] state1_r;
+    // Kept apart from the shade's equal size copies: a merged register sits in the shade, far
+    // from the address pipeline it feeds.
+    (* keep = "true", syn_preserve = 1 *) reg [97:0] state0_r;
+    (* keep = "true", syn_preserve = 1 *) reg [97:0] state1_r;
 
     // ------------------------------------------------------------------
     // Front: one request, issued as up to four passes.

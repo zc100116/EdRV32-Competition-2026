@@ -24,8 +24,10 @@ module edrv32_gpu2_tile_plus48 (
     output wire [5:0] len_o
 );
     // Edge 1: align. The larger exponent shifts left by 3; the other left by 3-d or right by
-    // d-3 with rounding half away from zero (nothing survives beyond 48 places). The right
-    // shift keeps one extra bit; its rounding increment is done at edge 2.
+    // d-3 with rounding half away from zero (nothing survives beyond 48 places). A right
+    // shift keeps the floor q and the first dropped bit r; the rounded value is q + r, and r
+    // enters the edge-2 adders as a carry. Edge 1 also negates the larger operand for the
+    // reverse difference.
     wire a_zero_w;
     wire b_zero_w;
     assign a_zero_w = a_mag_i == 47'd0;
@@ -38,27 +40,32 @@ module edrv32_gpu2_tile_plus48 (
     assign distance_w = a_big_w ? diff_w : (13'd0 - diff_w);
     wire [46:0] small_w;
     assign small_w = a_big_w ? b_mag_i : a_mag_i;
-    // small_raw: the aligned value (left shift), or floor(m*2^(1-j)) for a right shift by
-    // j = d-3 in 1..48 (round: the value becomes (raw + 1) >> 1).
-    reg [49:0] small_raw_w;
-    reg small_round_w;
+    wire [46:0] big_w;
+    assign big_w = a_big_w ? a_mag_i : b_mag_i;
+    // First dropped bit of a right shift by j: bit j-1 of the small magnitude.
+    wire [47:0] small_drop_w;
+    assign small_drop_w = {small_w, 1'b0} >> (distance_w[5:0] - 6'd3);
+    reg [49:0] small_q_w;
+    reg small_r_w;
     always @(*) begin
-        small_round_w = 1'b0;
+        small_r_w = 1'b0;
         if (distance_w <= 13'd3) begin
-            small_raw_w = {3'b0, small_w} << (2'd3 - distance_w[1:0]);
+            small_q_w = {3'b0, small_w} << (2'd3 - distance_w[1:0]);
         end else if (distance_w <= 13'd51) begin
-            small_round_w = 1'b1;
-            small_raw_w = {1'b0, ({2'b0, small_w} << 1) >> (distance_w[5:0] - 6'd3)};
+            // Right by j = d-3 in 1..48.
+            small_q_w = {3'b0, small_w >> (distance_w[5:0] - 6'd3)};
+            small_r_w = small_drop_w[0];
         end else begin
-            small_raw_w = 50'd0;
+            small_q_w = 50'd0;
         end
     end
-    wire [6:0] unused_align_w;
-    assign unused_align_w = distance_w[12:6];
+    wire [53:0] unused_align_w;
+    assign unused_align_w = {distance_w[12:6], small_drop_w[47:1]};
     reg s1_a_big_r;
     reg [49:0] s1_big_r;
-    reg [49:0] s1_small_r;
-    reg s1_round_r;
+    reg [50:0] s1_neg_big_r;
+    reg [49:0] s1_q_r;
+    reg s1_r_r;
     reg s1_a_sign_r;
     reg s1_b_sign_r;
     reg [11:0] s1_exp_r;
@@ -68,9 +75,10 @@ module edrv32_gpu2_tile_plus48 (
     reg [11:0] s1_bypass_exp_r;
     always @(posedge clk_i) begin
         s1_a_big_r <= a_big_w;
-        s1_big_r <= a_big_w ? {a_mag_i, 3'b0} : {b_mag_i, 3'b0};
-        s1_small_r <= small_raw_w;
-        s1_round_r <= small_round_w;
+        s1_big_r <= {big_w, 3'b0};
+        s1_neg_big_r <= {48'd0 - {1'b0, big_w}, 3'b0};
+        s1_q_r <= small_q_w;
+        s1_r_r <= small_r_w;
         s1_a_sign_r <= a_sign_i;
         s1_b_sign_r <= b_sign_i;
         s1_exp_r <= (a_big_w ? a_exp_i : b_exp_i) - 12'd3;
@@ -80,26 +88,20 @@ module edrv32_gpu2_tile_plus48 (
         s1_bypass_exp_r <= b_zero_w ? a_exp_i : b_exp_i;
     end
 
-    // Edge 2: rounding of the right-shifted operand, then the signed sum as sign/magnitude.
-    // One adder gives a+b or a-b; when a-b borrows, the magnitude is b-a.
-    wire [49:0] small_inc_w;
-    assign small_inc_w = s1_small_r + 50'd1;
-    wire [49:0] small_value_w;
-    assign small_value_w = s1_round_r ? {1'b0, small_inc_w[49:1]} : s1_small_r;
-    wire unused_inc_w;
-    assign unused_inc_w = small_inc_w[0];
-    wire [49:0] s1_a_r;
-    wire [49:0] s1_b_r;
-    assign s1_a_r = s1_a_big_r ? s1_big_r : small_value_w;
-    assign s1_b_r = s1_a_big_r ? small_value_w : s1_big_r;
+    // Edge 2: the signed sum as sign/magnitude, small value v = q + r. Forward adder:
+    // big + v (equal signs) or big - v = big + ~q + !r; reverse adder: v - big. The operand
+    // order a, b decides which difference is a - b, as in the model.
     wire sub_w;
     assign sub_w = s1_a_sign_r != s1_b_sign_r;
     wire [50:0] sum_w;
-    assign sum_w = {1'b0, s1_a_r} + ({1'b0, s1_b_r} ^ {51{sub_w}}) + {50'b0, sub_w};
-    wire [49:0] back_w;
-    assign back_w = s1_b_r - s1_a_r;
+    assign sum_w = {1'b0, s1_big_r} + ({1'b0, s1_q_r} ^ {51{sub_w}}) +
+        {50'b0, sub_w ^ s1_r_r};
+    wire [50:0] back_w;
+    assign back_w = {1'b0, s1_q_r} + s1_neg_big_r + {50'b0, s1_r_r};
     wire borrow_w;
-    assign borrow_w = sub_w && sum_w[50];
+    assign borrow_w = sub_w && (s1_a_big_r ? sum_w[50] : back_w[50]);
+    wire forward_w;
+    assign forward_w = s1_a_big_r ^ borrow_w;
     reg s2_sign_r;
     reg [50:0] s2_mag_r;
     reg [11:0] s2_exp_r;
@@ -109,7 +111,7 @@ module edrv32_gpu2_tile_plus48 (
     reg [11:0] s2_bypass_exp_r;
     always @(posedge clk_i) begin
         s2_sign_r <= borrow_w ? s1_b_sign_r : s1_a_sign_r;
-        s2_mag_r <= borrow_w ? {1'b0, back_w} : (sub_w ? {1'b0, sum_w[49:0]} : sum_w);
+        s2_mag_r <= !sub_w ? sum_w : {1'b0, forward_w ? sum_w[49:0] : back_w[49:0]};
         s2_exp_r <= s1_exp_r;
         s2_bypass_r <= s1_bypass_r;
         s2_bypass_sign_r <= s1_bypass_sign_r;

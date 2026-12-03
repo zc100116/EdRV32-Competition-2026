@@ -81,6 +81,17 @@ module edrv32_gpu2_tile_lod (
         end
     endgenerate
 
+    // Operand registers: pending_r selects 128 operand bits, too far from the subtractors.
+    reg [31:0] op_a_r [0:1];
+    reg [31:0] op_b_r [0:1];
+    integer c2;
+    always @(posedge clk_i) begin
+        for (c2 = 0; c2 < 2; c2 = c2 + 1) begin
+            op_a_r[c2] <= op_a_w[c2];
+            op_b_r[c2] <= op_b_w[c2];
+        end
+    end
+
     // Deltas, three edges: g = 0 U, 1 V.
     wire [17:0] delta_mag_w [0:1];
     wire [12:0] delta_exp_w [0:1];
@@ -88,31 +99,31 @@ module edrv32_gpu2_tile_lod (
         for (g = 0; g < 2; g = g + 1) begin : g_delta
             edrv32_gpu2_tile_lod_delta u_delta (
                 .clk_i(clk_i),
-                .a_sign_i(op_a_w[g][31]),
-                .a_mag_i(op_a_w[g][30:13]),
-                .a_exp_i(op_a_w[g][12:0]),
-                .b_sign_i(op_b_w[g][31]),
-                .b_mag_i(op_b_w[g][30:13]),
-                .b_exp_i(op_b_w[g][12:0]),
+                .a_sign_i(op_a_r[g][31]),
+                .a_mag_i(op_a_r[g][30:13]),
+                .a_exp_i(op_a_r[g][12:0]),
+                .b_sign_i(op_b_r[g][31]),
+                .b_mag_i(op_b_r[g][30:13]),
+                .b_exp_i(op_b_r[g][12:0]),
                 .mag_o(delta_mag_w[g]),
                 .exp_o(delta_exp_w[g])
             );
         end
     endgenerate
-    reg [3:0] op_r;
-    reg [3:0] last_r;
+    reg [4:0] op_r;
+    reg [4:0] last_r;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
-            op_r <= 4'b0;
-            last_r <= 4'b0;
+            op_r <= 5'b0;
+            last_r <= 5'b0;
         end else begin
-            op_r <= flush_i ? 4'b0 : {op_r[2:0], op_w};
-            last_r <= flush_i ? 4'b0 : {last_r[2:0], pending_r};
+            op_r <= flush_i ? 5'b0 : {op_r[3:0], op_w};
+            last_r <= flush_i ? 5'b0 : {last_r[3:0], pending_r};
         end
     end
 
-    // Edge 5: larger of this clock's |dU|, |dV| keys {nonzero, biased exponent, magnitude};
-    // edge 6: running maximum over the quad.
+    // Edge 6: larger of this clock's |dU|, |dV| keys {nonzero, biased exponent, magnitude};
+    // edge 7: running maximum over the quad.
     function [31:0] key;
         input [17:0] mag_i;
         input [12:0] exp_i;
@@ -122,8 +133,8 @@ module edrv32_gpu2_tile_lod (
     endfunction
     wire [31:0] key_u_w;
     wire [31:0] key_v_w;
-    assign key_u_w = op_r[2] ? key(delta_mag_w[0], delta_exp_w[0]) : 32'd0;
-    assign key_v_w = op_r[2] ? key(delta_mag_w[1], delta_exp_w[1]) : 32'd0;
+    assign key_u_w = op_r[3] ? key(delta_mag_w[0], delta_exp_w[0]) : 32'd0;
+    assign key_v_w = op_r[3] ? key(delta_mag_w[1], delta_exp_w[1]) : 32'd0;
     reg [31:0] max_r;
     always @(posedge clk_i) begin
         max_r <= (key_u_w > key_v_w) ? key_u_w : key_v_w;
@@ -135,7 +146,7 @@ module edrv32_gpu2_tile_lod (
         if (!rst_n_i) begin
             final_valid_r <= 1'b0;
         end else begin
-            final_valid_r <= last_r[3] && !flush_i;
+            final_valid_r <= last_r[4] && !flush_i;
         end
     end
     wire [31:0] merged_w;
@@ -143,9 +154,9 @@ module edrv32_gpu2_tile_lod (
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             running_r <= 32'd0;
-        end else if (last_r[3] || flush_i) begin
+        end else if (last_r[4] || flush_i) begin
             running_r <= 32'd0;
-        end else if (op_r[3]) begin
+        end else if (op_r[4]) begin
             running_r <= merged_w;
         end
     end
@@ -153,40 +164,57 @@ module edrv32_gpu2_tile_lod (
         final_r <= merged_w;
     end
 
-    // Edge 6: span = R(m*2^k), k = e+16; exponent = 17+k+carry, index = top 8 fraction bits.
+    // Edge 8: span = R(m*2^k), k = e+16; exponent = 17+k+carry, index = top 8 fraction bits.
+    // Rounding at bit j = -k (1..18 when k < 0): add 2^(j-1), clear the low j bits; bit 18 is
+    // the carry. Edge 8 registers k's cases, the rounding constants and both integer parts.
     wire final_zero_w;
     assign final_zero_w = !final_r[31];
     wire [12:0] final_exp_w;
     assign final_exp_w = {!final_r[30], final_r[29:18]};
-    wire [17:0] final_mag_w;
-    assign final_mag_w = final_r[17:0];
     wire [13:0] k_w;
     assign k_w = {final_exp_w[12], final_exp_w} + 14'd16;
     wire [13:0] j_w;
     assign j_w = 14'd0 - k_w;
-    // Rounded at bit j (1..18), low j bits cleared; bit 18 is the carry.
-    wire [18:0] rounded_w;
-    assign rounded_w = (({1'b0, final_mag_w} + (19'd1 << (j_w[4:0] - 5'd1))) >> j_w[4:0])
-        << j_w[4:0];
-    reg span_zero_w;
-    reg carry_w;
-    reg [7:0] index_w;
-    always @(*) begin
-        span_zero_w = final_zero_w;
-        carry_w = 1'b0;
-        index_w = final_mag_w[16:9];
-        if (k_w[13]) begin
-            if (j_w > 14'd18) begin
-                span_zero_w = 1'b1;
-            end
-            carry_w = rounded_w[18];
-            index_w = rounded_w[18] ? 8'd0 : rounded_w[16:9];
+    wire [13:0] whole1_w;
+    wire [13:0] whole2_w;
+    assign whole1_w = k_w + 14'd1;
+    assign whole2_w = k_w + 14'd2;
+    reg s8_valid_r;
+    reg [17:0] s8_mag_r;
+    reg s8_round_r;
+    reg s8_zero_r;
+    reg [18:0] s8_half_r;
+    reg [18:0] s8_mask_r;
+    reg [4:0] s8_whole1_r;
+    reg [4:0] s8_whole2_r;
+    reg s8_high1_r;
+    reg s8_high2_r;
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin
+            s8_valid_r <= 1'b0;
+        end else begin
+            s8_valid_r <= final_valid_r && !flush_i;
         end
     end
+    always @(posedge clk_i) begin
+        s8_mag_r <= final_r[17:0];
+        s8_round_r <= k_w[13];
+        s8_zero_r <= final_zero_w || (k_w[13] && j_w > 14'd18);
+        s8_half_r <= 19'd1 << (j_w[4:0] - 5'd1);
+        s8_mask_r <= 19'h7ffff << j_w[4:0];
+        s8_whole1_r <= whole1_w[4:0];
+        s8_whole2_r <= whole2_w[4:0];
+        s8_high1_r <= !whole1_w[13] && whole1_w >= 14'd16;
+        s8_high2_r <= !whole2_w[13] && whole2_w >= 14'd16;
+    end
+    wire [18:0] rounded_w;
+    assign rounded_w = ({1'b0, s8_mag_r} + s8_half_r) & s8_mask_r;
+    wire carry_w;
+    assign carry_w = s8_round_r && rounded_w[18];
+    wire [7:0] index_w;
+    assign index_w = !s8_round_r ? s8_mag_r[16:9] : (rounded_w[18] ? 8'd0 : rounded_w[16:9]);
     // lambda = (exponent-16)*256 + fraction = (k+1+carry)*256 + fraction, saturated.
-    wire [13:0] whole_w;
-    assign whole_w = k_w + 14'd1 + {13'b0, carry_w};
-    // Edge 7: index, integer part and the zero/saturation cases; edge 8: Q8 log2 table.
+    // Edge 9: index, integer part and the zero/saturation cases; edge 10: Q8 log2 table.
     reg [7:0] index_r;
     reg [4:0] whole_r;
     reg zero_r;
@@ -196,14 +224,14 @@ module edrv32_gpu2_tile_lod (
         if (!rst_n_i) begin
             index_valid_r <= 1'b0;
         end else begin
-            index_valid_r <= final_valid_r && !flush_i;
+            index_valid_r <= s8_valid_r && !flush_i;
         end
     end
     always @(posedge clk_i) begin
         index_r <= index_w;
-        whole_r <= whole_w[4:0];
-        zero_r <= span_zero_w;
-        high_r <= !whole_w[13] && whole_w >= 14'd16;
+        whole_r <= carry_w ? s8_whole2_r : s8_whole1_r;
+        zero_r <= s8_zero_r;
+        high_r <= carry_w ? s8_high2_r : s8_high1_r;
     end
     wire [7:0] fraction_w;
     edrv32_gpu2_tile_log8 u_log (
@@ -229,9 +257,9 @@ module edrv32_gpu2_tile_lod (
         end
     end
     // Bit 17 of a nonzero magnitude is one; bits below the index only round.
-    wire [28:0] unused_final_w;
-    assign unused_final_w = {final_mag_w[17], final_mag_w[8:0], j_w[13:5], rounded_w[17],
-        rounded_w[8:0]};
+    wire [37:0] unused_final_w;
+    assign unused_final_w = {s8_mag_r[17], j_w[13:5], whole1_w[13:5], whole2_w[13:5],
+        rounded_w[17], rounded_w[8:0]};
     assign lod_valid_o = lod_valid_r;
     assign lod_o = lod_r;
 endmodule

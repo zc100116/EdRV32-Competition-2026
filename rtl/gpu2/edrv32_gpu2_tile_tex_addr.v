@@ -47,7 +47,9 @@ module edrv32_gpu2_tile_tex_addr (
     // A0: input registers and the shift halves of the four axes.
     // ------------------------------------------------------------------
     reg a0_valid_r;
-    reg [12:0] a0_info_r;
+    // The unit bit selects the state words of A0, so it stays a flip-flop (a LUT shift
+    // register has a slow output).
+    (* syn_srlstyle = "registers" *) reg [12:0] a0_info_r;
     reg [32:0] a0_s0_r;
     reg [32:0] a0_t0_r;
     reg [32:0] a0_s1_r;
@@ -117,6 +119,46 @@ module edrv32_gpu2_tile_tex_addr (
         .beyond_o(a0_t1_w[0])
     );
 
+    // Level base in 64 B lines: base/64 + sum over k<level of 2^(max(0,a-k)+max(0,b-k)),
+    // a/b = level-0 block counts log2. Terms before the larger count are distinct powers
+    // (OR); later terms are ones (count).
+    wire [1:0] a0_bytes_code_w;
+    assign a0_bytes_code_w = a0_info_r[0] ? state1_i[33:32] : state0_i[33:32];
+    wire [3:0] a0_width_log2_w;
+    assign a0_width_log2_w = a0_info_r[0] ? state1_i[38:35] : state0_i[38:35];
+    wire [3:0] a0_height_log2_w;
+    assign a0_height_log2_w = a0_info_r[0] ? state1_i[42:39] : state0_i[42:39];
+    wire [3:0] block_w_log2_w;
+    wire [3:0] block_h_log2_w;
+    assign block_w_log2_w = (a0_bytes_code_w == 2'd2) ? 4'd2 : 4'd3;
+    assign block_h_log2_w = (a0_bytes_code_w == 2'd0) ? 4'd3 : 4'd2;
+    wire [3:0] blocks_w_w;
+    wire [3:0] blocks_h_w;
+    assign blocks_w_w = (a0_width_log2_w > block_w_log2_w) ?
+        a0_width_log2_w - block_w_log2_w : 4'd0;
+    assign blocks_h_w = (a0_height_log2_w > block_h_log2_w) ?
+                        a0_height_log2_w - block_h_log2_w : 4'd0;
+    wire [3:0] blocks_hi_w;
+    assign blocks_hi_w = (blocks_w_w > blocks_h_w) ? blocks_w_w : blocks_h_w;
+
+    reg [17:0] level_mask_w;
+    reg [3:0] mask_k;
+    reg [4:0] mask_ew;
+    reg [4:0] mask_eh;
+    integer k;
+    always @(*) begin
+        level_mask_w = 18'd0;
+        for (k = 0; k < 10; k = k + 1) begin
+            mask_k = k[3:0];
+            mask_ew = (blocks_w_w > mask_k) ? {1'b0, blocks_w_w - mask_k} : 5'd0;
+            mask_eh = (blocks_h_w > mask_k) ? {1'b0, blocks_h_w - mask_k} : 5'd0;
+            if (mask_k < a0_level_r && mask_k < blocks_hi_w) begin
+                level_mask_w = level_mask_w | (18'd1 << (mask_ew + mask_eh));
+            end
+        end
+    end
+    wire [3:0] level_ones_w;
+    assign level_ones_w = (a0_level_r > blocks_hi_w) ? a0_level_r - blocks_hi_w : 4'd0;
     // ------------------------------------------------------------------
     // A1: per-level sizes and the wrap halves of the four axes.
     // ------------------------------------------------------------------
@@ -131,6 +173,8 @@ module edrv32_gpu2_tile_tex_addr (
     reg [3:0] a1_level_r;
     reg a1_linear_filter_r;
     reg a1_pair_r;
+    reg [17:0] a1_level_mask_r;
+    reg [3:0] a1_level_ones_r;
 
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
@@ -152,13 +196,13 @@ module edrv32_gpu2_tile_tex_addr (
             a1_level_r <= a0_level_r;
             a1_linear_filter_r <= a0_linear_filter_r;
             a1_pair_r <= a0_pair_r;
+            a1_level_mask_r <= level_mask_w;
+            a1_level_ones_r <= level_ones_w;
         end
     end
 
     wire [25:0] a1_base_w;
     assign a1_base_w = a1_info_r[0] ? state1_i[31:6] : state0_i[31:6];
-    wire [1:0] a1_bytes_code_w;
-    assign a1_bytes_code_w = a1_info_r[0] ? state1_i[33:32] : state0_i[33:32];
     wire a1_linear_w;
     assign a1_linear_w = a1_info_r[0] ? state1_i[34] : state0_i[34];
     wire [3:0] a1_width_log2_w;
@@ -250,42 +294,8 @@ module edrv32_gpu2_tile_tex_addr (
         .fraction_o(unused_axis_t1_w[7:0])
     );
 
-    // Level base in 64 B lines: base/64 + sum over k<level of 2^(max(0,a-k)+max(0,b-k)),
-    // a/b = level-0 block counts log2. Terms before the larger count are distinct powers
-    // (OR); later terms are ones (count).
-    wire [3:0] block_w_log2_w;
-    wire [3:0] block_h_log2_w;
-    assign block_w_log2_w = (a1_bytes_code_w == 2'd2) ? 4'd2 : 4'd3;
-    assign block_h_log2_w = (a1_bytes_code_w == 2'd0) ? 4'd3 : 4'd2;
-    wire [3:0] blocks_w_w;
-    wire [3:0] blocks_h_w;
-    assign blocks_w_w = (a1_width_log2_w > block_w_log2_w) ?
-        a1_width_log2_w - block_w_log2_w : 4'd0;
-    assign blocks_h_w = (a1_height_log2_w > block_h_log2_w) ?
-                        a1_height_log2_w - block_h_log2_w : 4'd0;
-    wire [3:0] blocks_hi_w;
-    assign blocks_hi_w = (blocks_w_w > blocks_h_w) ? blocks_w_w : blocks_h_w;
-
-    reg [17:0] level_mask_w;
-    reg [3:0] mask_k;
-    reg [4:0] mask_ew;
-    reg [4:0] mask_eh;
-    integer k;
-    always @(*) begin
-        level_mask_w = 18'd0;
-        for (k = 0; k < 10; k = k + 1) begin
-            mask_k = k[3:0];
-            mask_ew = (blocks_w_w > mask_k) ? {1'b0, blocks_w_w - mask_k} : 5'd0;
-            mask_eh = (blocks_h_w > mask_k) ? {1'b0, blocks_h_w - mask_k} : 5'd0;
-            if (mask_k < a1_level_r && mask_k < blocks_hi_w) begin
-                level_mask_w = level_mask_w | (18'd1 << (mask_ew + mask_eh));
-            end
-        end
-    end
-    wire [3:0] level_ones_w;
-    assign level_ones_w = (a1_level_r > blocks_hi_w) ? a1_level_r - blocks_hi_w : 4'd0;
     wire [25:0] a1_level_base_w;
-    assign a1_level_base_w = a1_base_w + {8'b0, level_mask_w} + {22'b0, level_ones_w};
+    assign a1_level_base_w = a1_base_w + {8'b0, a1_level_mask_r} + {22'b0, a1_level_ones_r};
 
     // ------------------------------------------------------------------
     // A2: block layout taps. APMs start y*pitch for the linear layout.

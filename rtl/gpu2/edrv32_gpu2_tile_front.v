@@ -209,12 +209,21 @@ module edrv32_gpu2_tile_front (
     // Stage B reads on the clock before an issue clock; the issue uses the read data.
     wire b_read_w;
     assign b_read_w = b_busy_r && b_todo_r != 12'd0 && !attr_ready_i && !flush_i;
-    reg [2:0] lane_r;
+    // spec 2.3 flat: every vertex takes the provoking vertex color (list order).
+    wire next_flat_w;
+    assign next_flat_w = next_tag_w >= 4'd1 && next_tag_w <= 4'd4 && flags_r[7];
+    // Word selects {vertex, lane} of the three attribute outputs, one private copy each:
+    // the selects drive the 768-bit read mux, so a shared register would fan out to all.
+    (* keep = "true", syn_preserve = 1 *) reg [4:0] sel0_r;
+    (* keep = "true", syn_preserve = 1 *) reg [4:0] sel1_r;
+    (* keep = "true", syn_preserve = 1 *) reg [4:0] sel2_r;
     reg [3:0] issue_tag_r;
     reg last_r;
     always @(posedge clk_i) begin
         if (b_read_w) begin
-            lane_r <= tag_lane_w;
+            sel0_r <= {next_flat_w ? b_prov_r : 2'd0, tag_lane_w};
+            sel1_r <= {next_flat_w ? b_prov_r : (b_swap_r ? 2'd2 : 2'd1), tag_lane_w};
+            sel2_r <= {next_flat_w ? b_prov_r : (b_swap_r ? 2'd1 : 2'd2), tag_lane_w};
             issue_tag_r <= next_tag_w;
             last_r <= (b_todo_r & ~(12'd1 << next_tag_w)) == 12'd0;
         end
@@ -300,27 +309,16 @@ module edrv32_gpu2_tile_front (
     assign ctx_offset_en_o = flags_r[6];
     assign ctx_factor_o = factor_r;
     assign ctx_units_o = units_r;
-    wire [31:0] w0_w;
-    wire [31:0] w1_w;
-    wire [31:0] w2_w;
-    assign w0_w = vram_rd_data_i[{2'b0, lane_r, 5'b0} +: 32];
-    assign w1_w = vram_rd_data_i[10'd256 + {2'b0, lane_r, 5'b0} +: 32];
-    assign w2_w = vram_rd_data_i[10'd512 + {2'b0, lane_r, 5'b0} +: 32];
-    // spec 2.3 flat: every vertex takes the provoking vertex color (list order).
     wire color_w;
     assign color_w = issue_tag_r >= 4'd1 && issue_tag_r <= 4'd4;
-    wire flat_w;
-    assign flat_w = color_w && flags_r[7];
-    wire [31:0] prov_w;
-    assign prov_w = (b_prov_r == 2'd0) ? w0_w : (b_prov_r == 2'd1) ? w1_w : w2_w;
     assign attr_valid_o = issue_w;
     assign attr_bank_o = b_bank_r;
     assign attr_kind_o = issue_tag_r == 4'd0 ? (depth24_r ? 3'd4 : 3'd3) :
         color_w ? K_RGBA : issue_tag_r == 4'd5 ? K_FOG : K_TEX;
     assign attr_tag_o = issue_tag_r;
-    assign attr_f0_o = flat_w ? prov_w : w0_w;
-    assign attr_f1_o = flat_w ? prov_w : (b_swap_r ? w2_w : w1_w);
-    assign attr_f2_o = flat_w ? prov_w : (b_swap_r ? w1_w : w2_w);
+    assign attr_f0_o = vram_rd_data_i[{sel0_r, 5'b0} +: 32];
+    assign attr_f1_o = vram_rd_data_i[{sel1_r, 5'b0} +: 32];
+    assign attr_f2_o = vram_rd_data_i[{sel2_r, 5'b0} +: 32];
 
     // ---------------------------------------------------------------- job entries
     // spec 2.2/2.11 texture unit word for the texture unit's state load (see tex_addr).

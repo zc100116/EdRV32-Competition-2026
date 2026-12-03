@@ -212,7 +212,8 @@ module edrv32_gpu2_tile_tex_tags (
             wire wr_w;
             wire [7:0] wr_set_w;
             wire [30:0] stored_w;
-            wire [30:0] current_w;
+            wire forward_w;
+            wire hit_w;
             wire unused_q_w;
             assign wr_w = sweep_r || (t1_leave_w && miss_w[g]);
             assign wr_set_w = sweep_r ? sweep_set_r : t1_set_r[g*8 +: 8];
@@ -227,10 +228,11 @@ module edrv32_gpu2_tile_tex_tags (
             );
             assign stored_w = tag_q_w[g*32 +: 31];
             assign unused_q_w = tag_q_w[g*32+31];
-            assign current_w = (fwd_valid_r[g] && fwd_set_r[g*8 +: 8] == t1_set_r[g*8 +: 8]) ?
-                {1'b1, fwd_tag_r[g*30 +: 30]} : stored_w;
-            assign miss_w[g] = t1_need_r[g] &&
-                !(current_w[30] && current_w[29:0] == t1_tag_r[g*30 +: 30]);
+            // Both compares run in parallel; the forward select comes from registers only.
+            assign forward_w = fwd_valid_r[g] && fwd_set_r[g*8 +: 8] == t1_set_r[g*8 +: 8];
+            assign hit_w = forward_w ? fwd_tag_r[g*30 +: 30] == t1_tag_r[g*30 +: 30] :
+                (stored_w[30] && stored_w[29:0] == t1_tag_r[g*30 +: 30]);
+            assign miss_w[g] = t1_need_r[g] && !hit_w;
         end
     endgenerate
 

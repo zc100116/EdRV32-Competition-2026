@@ -102,10 +102,17 @@ module edrv32_gpu2_tile_lod_delta (
     // Window with the leading one at bit 18: floor(raw*2^(19-L)).
     wire [40:0] window_w;
     assign window_w = {s2_raw_r, 19'b0} >> length_w;
-    wire [18:0] rounded_w;
-    assign rounded_w = {1'b0, window_w[18:1]} + {18'b0, window_w[0]};
+    wire [17:0] rounded_w;
+    assign rounded_w = window_w[18:1] + {17'b0, window_w[0]};
     wire [21:0] unused_window_w;
     assign unused_window_w = window_w[40:19];
+    // The rounding carries out only when the 19 bits from the leading one are all ones
+    // (a shorter value has a zero rounding bit); found from the raw bits, beside the shift.
+    wire overflow_w;
+    assign overflow_w = (s2_raw_r[21] && &s2_raw_r[20:3]) ||
+        (s2_raw_r[21:20] == 2'b01 && &s2_raw_r[19:2]) ||
+        (s2_raw_r[21:19] == 3'b001 && &s2_raw_r[18:1]) ||
+        (s2_raw_r[21:18] == 4'b0001 && &s2_raw_r[17:0]);
     reg [17:0] mag_r;
     reg [12:0] exp_r;
     always @(posedge clk_i) begin
@@ -115,7 +122,7 @@ module edrv32_gpu2_tile_lod_delta (
         end else if (length_w == 5'd0) begin
             mag_r <= 18'd0;
             exp_r <= 13'd0;
-        end else if (rounded_w[18]) begin
+        end else if (overflow_w) begin
             mag_r <= 18'h20000;
             exp_r <= s2_exp_r + {8'b0, length_w} - 13'd17;
         end else begin
