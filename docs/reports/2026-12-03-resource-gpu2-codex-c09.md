@@ -181,8 +181,11 @@ setup n_mag最差路径12级、logic2.268/route3.117/skew−0.340ns；APM m2_lo[
 高扇出。rect pair最差由tag reserved_r[2]经ready链到CE，6级、logic1.069/
 route4.515ns，不能归因于pair坐标加法。tag→fwd_tag路径从DRM CLKB开始的
 clock-to-output弧进入tag比较carry，再经38负载的N577网(1.925ns)到CE，是数据
-launch路径，不是时钟网异常；原提取把CLKB与DOA/DOB分类割裂，已派只读校正
-ctx_71c9d81ae2b3，原生数字不变。上述原始证据见setup_top20_detail.txt。
+launch路径，不是时钟网异常；原提取把CLKB与DOA/DOB分类割裂，只读校正
+59ff848aa已集成b73fb03e6，原生数字不变。QB→fwd CE共102条最差+0.071ns，
+QB→miss RAM WE共62条最差+0.131ns，QB→tag-bank WEA共2条最差+0.548ns。
+实际QB出数tco1.644ns；miss_push网扇出113。完整分类见focus_paths.txt末节，
+原始逐级证据见setup_top20_detail.txt。修订已同步给背压结构提案worker。
 
 七位控制中DMR列rsel549/bsel507/ysel245/double465/start735/held186负载；
 row_write未列。原s_r/q_row未列入该高扇出表，不等于扇出为零。plane_addr四位

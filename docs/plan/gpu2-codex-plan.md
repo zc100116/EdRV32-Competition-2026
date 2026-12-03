@@ -22,12 +22,12 @@
 | K：C09组合源码交叉评审 | 原C Codex Sol high | H/I源码 | 只读复核状态/映射/数值/边沿，无额外仿真 | [x] task_9a173d53137e / ctx_a5d7272c6676完成，无具体缺陷发现，worker保留 |
 | L：setup宽算术/归一化整族结构提案 | 原B Codex Sol high | C09物理族与固定RTL | 同周期代数/边沿/资源推导，只读不跑流程 | [~] task_60d9e699fdb7 / ctx_e4017ea669bd |
 | M：tag/texture至shade背压整族结构提案 | 原A Codex Sol high | C09数据/CE与扇出证据 | 同周期全链路、局部控制/算术成本，明确真实复制可行性 | [~] task_a60f5189d232 / ctx_26033dcc2946 |
-| N：DRM数据launch分类和时序口径校正 | 原Windows worker | C09已有报告 | 逐级数据弧纠正，不重跑PDS | [~] task_700a9933b530 / ctx_71c9d81ae2b3 |
+| N：DRM数据launch分类和时序口径校正 | 原Windows worker | C09已有报告 | 逐级数据弧纠正，不重跑PDS | [x] 59ff848aa集成b73fb03e6；QB→fwd CE102条、miss RAM WE62条、tag WEA2条；worker保留 |
 
 三项从c602046b6并行派发，同属run_d24f29cbc0b0；task分别为task_5d3e7941586a、
 task_0083510aa11d、task_7f25ed613e82。回执launch.effective均确认gpt-6.1-sol/high。
 仿真/代理使用sim-vm的/tmp/gpu2-codex-c08-shade、-fixed、-tag隔离目录。
-A/B复用作上述整族结构提案；C保留；Windows复用校正既有报告。C09作为低资源后续
+A/B复用作上述整族结构提案；C与Windows均保留，既有报告校正已完成。C09作为低资源后续
 优化起点，C07保留为有正时序余量的比较基线；未合main，未启动下一轮PDS或width1。
 C09设计docs/design/2026-12-03-gpu2-codex-c09-control.md，验证docs/testplan/gpu2-codex-c09-testplan.md。
 已回收的证据见docs/reports/2026-12-03-resource-gpu2-codex-c08.md。
