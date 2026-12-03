@@ -21,8 +21,9 @@
 | J：C09组合验证/物理测量 | 协调者/Windows worker | H/I/K | 原package/rect同周期、整体资源/四角/全路径族联合判断 | [x] 88559a5f4已集成049e1e2ea；PNR30588/23904、6.061ns约束全部通过且Slow WNS显示0.000，原周期保持 |
 | K：C09组合源码交叉评审 | 原C Codex Sol high | H/I源码 | 只读复核状态/映射/数值/边沿，无额外仿真 | [x] task_9a173d53137e / ctx_a5d7272c6676完成，无具体缺陷发现，worker保留 |
 | L：setup宽算术/归一化整族结构提案 | 原B Codex Sol high | C09物理族与固定RTL | 同周期代数/边沿/资源推导，只读不跑流程 | [~] task_60d9e699fdb7 / ctx_e4017ea669bd |
-| M：tag/texture至shade背压整族结构提案 | 原A Codex Sol high | C09数据/CE与扇出证据 | 同周期全链路、局部控制/算术成本，明确真实复制可行性 | [~] task_a60f5189d232 / ctx_26033dcc2946 |
+| M：tag/texture至shade背压整族结构提案 | 原A Codex Sol high | C09数据/CE与扇出证据 | 同周期全链路、局部控制/算术成本，明确真实复制可行性 | [x] ctx_26033dcc2946完成，协调者核对forward/tail所有权及Qm≤reserved证明，C10-A三项组合冻结，0新增FF/RAM/APM |
 | N：DRM数据launch分类和时序口径校正 | 原Windows worker | C09已有报告 | 逐级数据弧纠正，不重跑PDS | [x] 59ff848aa集成b73fb03e6；QB→fwd CE102条、miss RAM WE62条、tag WEA2条；worker保留 |
+| O：C10-A tex_tags同周期控制解耦 | 原A Codex Sol high | M及C10设计/验证冻结 | tex/triangle/rect原周期/字段、严格lint、完整tex配对代理，0新增FF/存储 | [~] 冻结准备派发；B结构提案继续，联合完成前不跑PDS |
 
 三项从c602046b6并行派发，同属run_d24f29cbc0b0；task分别为task_5d3e7941586a、
 task_0083510aa11d、task_7f25ed613e82。回执launch.effective均确认gpt-6.1-sol/high。
@@ -30,6 +31,7 @@ task_0083510aa11d、task_7f25ed613e82。回执launch.effective均确认gpt-6.1-s
 A/B复用作上述整族结构提案；C与Windows均保留，既有报告校正已完成。C09作为低资源后续
 优化起点，C07保留为有正时序余量的比较基线；未合main，未启动下一轮PDS或width1。
 C09设计docs/design/2026-12-03-gpu2-codex-c09-control.md，验证docs/testplan/gpu2-codex-c09-testplan.md。
+C10设计docs/design/2026-12-03-gpu2-codex-c10-structure.md，验证docs/testplan/gpu2-codex-c10-testplan.md。
 已回收的证据见docs/reports/2026-12-03-resource-gpu2-codex-c08.md。
 
 ## 1. 目标与比较条件
