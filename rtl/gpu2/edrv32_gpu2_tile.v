@@ -199,6 +199,8 @@ module edrv32_gpu2_tile (
     wire g_ready_w;
     wire g_empty_w;
     wire g_swap_w;
+    wire g_line_w;
+    wire [1:0] geom_kind_w;
     wire [17:0] g_dx1_w;
     wire [17:0] g_dy1_w;
     wire [17:0] g_dx2_w;
@@ -282,6 +284,7 @@ module edrv32_gpu2_tile (
         .vram_rd_data_i(vram_rd_data_w),
         .vram_free_o(vram_free_w),
         .geom_valid_o(geom_valid_w),
+        .geom_kind_o(geom_kind_w),
         .geom_ready_i(geom_ready_w),
         .geom_ax_o(geom_ax_w),
         .geom_ay_o(geom_ay_w),
@@ -302,6 +305,7 @@ module edrv32_gpu2_tile (
         .geom_out_ready_o(g_ready_w),
         .geom_out_empty_i(g_empty_w),
         .geom_out_swap_i(g_swap_w),
+        .geom_out_line_i(g_line_w),
         .geom_out_qx0_i(g_qx0_w),
         .geom_out_qy0_i(g_qy0_w),
         .geom_out_qx1_i(g_qx1_w),
@@ -348,6 +352,7 @@ module edrv32_gpu2_tile (
         .by_i(geom_by_w),
         .cx_i(geom_cx_w),
         .cy_i(geom_cy_w),
+        .kind_i(geom_kind_w),
         .tile_x_i(geom_tile_x_w),
         .tile_y_i(geom_tile_y_w),
         .target_w_i(geom_target_w_w),
@@ -361,6 +366,7 @@ module edrv32_gpu2_tile (
         .out_ready_i(g_ready_w),
         .out_empty_o(g_empty_w),
         .out_swap_o(g_swap_w),
+        .out_line_o(g_line_w),
         .out_dx1_o(g_dx1_w),
         .out_dy1_o(g_dy1_w),
         .out_dx2_o(g_dx2_w),
@@ -621,10 +627,10 @@ module edrv32_gpu2_tile (
             // 4.7: PERF5 texture line misses, PERF9 setup, PERF10 raster, PERF11 texture
             // busy cycles, PERF14 vertex record reads.
             perf_r <= {3'b0, vram_wr_en_w && vram_wr_beat_w == 2'd0,
-                       3'b0, !tex_idle_w,
-                       3'b0, raster_busy_w,
-                       3'b0, setup_busy_w != 2'b00,
-                       1'b0, perf_miss_w};
+                3'b0, !tex_idle_w,
+                3'b0, raster_busy_w,
+                3'b0, setup_busy_w != 2'b00,
+                1'b0, perf_miss_w};
         end
     end
     assign tile_quiet_o = quiet_r;

@@ -183,6 +183,7 @@ module edrv32_gpu2_tile_shade (
         .flush_i(flush_i),
         .prim_valid_i(prim_go_w),
         .prim_ready_o(raster_ready_w),
+        .prim_line_i(job_w[290]),
         .prim_qx0_i(job_w[7:3]),
         .prim_qy0_i(job_w[12:8]),
         .prim_qx1_i(job_w[17:13]),

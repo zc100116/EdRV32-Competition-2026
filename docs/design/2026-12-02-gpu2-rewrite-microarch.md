@@ -125,6 +125,21 @@ tjob → 列表遍历(读 64 B 块) → 记录读取(tile 顶点 cache 64 项) �
 - smooth 点：q=dx²+dy² 整数，查 TP 表（64×8 ROM）；
 - 线：diamond-exit 和半开终点按规格模型的符号扰动比较实现；smooth 线 d² 用两次 FP32 MUL（1 个 FP32 乘法器，分时）和 setup 时取得的 RCP（setup 的倒数单元）。线的像素率不作指标，按 1 像素/拍以内实现。
 
+实现细化（2026-12-03，规格 v0.44 不变）：
+
+- **属性平面复用三角形 setup**：线取第三顶点 c=a+(−Δy,Δx)、第三个属性值取 v0；点取 b=a+(16,0)、c=a+(0,16)、三个值都取 v0。面积自然为 S=Δx²+Δy²（点为 256），倒数、梯度和起点与模型 source48 的两点/一点公式逐位相同（模型对比：线 3 万组、点 2 万组，0 不一致），前提是 anchor 由 geom 按真实顶点求（setup 接口已是如此）。setup_attr 不改。front 为线把 sel2 指向顶点 0，为点把三个 sel 都指向顶点 0。
+- **aliased 线的覆盖改写为整数测试**（与 raster.diamond 的符号扰动逐位等价，模型对比 313 万像素 0 不一致）：令 u=X+Y、v=X−Y，像素中心 Cu=16(x+y)+16、Cv=16(x−y)，Δu、Δv 为端点差，su/sv 为符号，Du/Dv 为绝对值。像素被覆盖当且仅当
+  1. Cu∈[min(ua,ub)−8, max(ua,ub)+8) 且 Cv∈[min(va,vb)−8, max(va,vb)+8)（等价于 x+y、x−y 各落在一个整数区间）；
+  2. 不是终点像素：Cu∈[ub−8,ub+8) 且 Cv∈[vb−8,vb+8) 的那一个像素排除；
+  3. Δu、Δv 都非零时（非 45° 线）带测试：两条交叉比较化简为 |E|<W'，E=edge(a,b,P)=Δx(Py−ay)−Δy(Px−ax)（即三角形的边函数 E_ab），W'=8·max(|Δx|,|Δy|)；等号由逐线常数决定：c1=W'−1+T1、c2=W'−1+T2，覆盖要求 c1−sE≥0 且 c2+sE≥0，s=su·sv，T1=(d1<0 或 d1=0 且 d2<0)，d1=su·Dv−sv·Du、d2=−su·Dv−sv·Du，T2 取 d1'=−d1、d2'=sv·Du+su·Dv。模型对比 722 万像素 0 不一致。
+  
+  带测试是像素坐标的线性函数（与三角形边函数同宽 37 位），raster 用现有两条边的增量电路；区间和终点排除是 x+y、x−y 的 12 位比较。aliased 线因此与三角形同为每拍 1 个四元组。
+- **点**：aliased（大小 1）只覆盖 (⌊ax/16⌋,⌊ay/16⌋)，由 geom 把裁剪矩形缩成这一个像素、三条边置恒真；smooth 点 bbox 扩 16 Q4，候选像素按 q=(Cx−ax)²+(Cy−ay)²<256 取 TP[q>>2]。
+- **覆盖值通路**：payload 加一列 32 位（每像素 8 位覆盖，三角形和 aliased 为 255），output 的 lane 有效 = mask 且覆盖≠0，frag_coverage 取这一列。smooth 覆盖在 shade 的逐像素流水（每拍 1 像素，已有）里算，一条 lane。
+- **smooth 线**（后做）：raster 用放宽的带 |E|<16(|Δx|+|Δy|) 取候选（覆盖值 0 的候选由 output 丢弃，其纹理请求照发）；主轴位置范围 [m_lo,m_hi] 由 geom 在两端各约 15 个候选像素上用同一组整数测试串行求出，作为 raster 主轴方向的裁剪；shade 逐像素按附表 A 求 E→e→d²（1 个 FP32 乘法器，2 拍/像素）→TL；r=RCP(s) 每条线一次，在 geom 用 SFU 的种子表加两次 FMA 串行求出。
+- **point sprite**（后做）：COORD_REPLACE 打开的单元由 setup 输出 s、t 平面（梯度 1/0 或 0/1，q 平面为 1），细节在实现时核对 persp 与模型 uv 的逐位一致。
+- **顺序**：先 aliased 线和点，再 smooth 点（覆盖列），再 smooth 线，最后 point sprite；每步跑包级测试。
+
 ### 5.7 预算
 
 | 单元 | LUT | FF | APM | DRM |

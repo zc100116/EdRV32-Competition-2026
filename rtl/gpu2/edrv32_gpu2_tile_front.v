@@ -56,6 +56,8 @@ module edrv32_gpu2_tile_front (
     // Geometry unit.
     output wire geom_valid_o,
     input wire geom_ready_i,
+    // 0 triangle, 1 line, 2 point.
+    output wire [1:0] geom_kind_o,
     output wire [31:0] geom_ax_o,
     output wire [31:0] geom_ay_o,
     output wire [31:0] geom_bx_o,
@@ -75,6 +77,7 @@ module edrv32_gpu2_tile_front (
     output wire geom_out_ready_o,
     input wire geom_out_empty_i,
     input wire geom_out_swap_i,
+    input wire geom_out_line_i,
     input wire [4:0] geom_out_qx0_i,
     input wire [4:0] geom_out_qy0_i,
     input wire [4:0] geom_out_qx1_i,
@@ -143,6 +146,7 @@ module edrv32_gpu2_tile_front (
     // before stage B's next read replaces it.
     reg a_pending_r;
     reg [1:0] g_slot_r;
+    reg [1:0] g_kind_r;
     reg [1:0] g_prov_r;
     reg g_ext_r;
     reg g_busy_r;
@@ -174,6 +178,7 @@ module edrv32_gpu2_tile_front (
     reg [1:0] b_vslot_r;
     reg b_swap_r;
     reg b_back_r;
+    reg [1:0] b_kind_r;
     reg [1:0] b_prov_r;
     reg [11:0] b_todo_r;
     reg b_read_r;
@@ -235,8 +240,11 @@ module edrv32_gpu2_tile_front (
         if (b_read_w) begin
             for (h = 0; h < 2; h = h + 1) begin
                 sel0_r[h] <= {next_flat_w ? b_prov_r : 2'd0, tag_lane_w};
-                sel1_r[h] <= {next_flat_w ? b_prov_r : (b_swap_r ? 2'd2 : 2'd1), tag_lane_w};
-                sel2_r[h] <= {next_flat_w ? b_prov_r : (b_swap_r ? 2'd1 : 2'd2), tag_lane_w};
+                // Lines take v0 as the third value, points v0 for all three (5.6).
+                sel1_r[h] <= {next_flat_w ? b_prov_r : b_kind_r == 2'd2 ? 2'd0 :
+                    (b_swap_r ? 2'd2 : 2'd1), tag_lane_w};
+                sel2_r[h] <= {next_flat_w ? b_prov_r : b_kind_r != 2'd0 ? 2'd0 :
+                    (b_swap_r ? 2'd1 : 2'd2), tag_lane_w};
             end
             issue_tag_r <= next_tag_w;
             last_r <= (b_todo_r & ~(12'd1 << next_tag_w)) == 12'd0;
@@ -279,6 +287,7 @@ module edrv32_gpu2_tile_front (
     always @(posedge clk_i) begin
         if (a_read_w) begin
             g_slot_r <= tok_slot_i;
+            g_kind_r <= tok_kind_i;
             g_prov_r <= tok_provoking_i;
             g_ext_r <= tok_ext_i;
         end
@@ -288,7 +297,9 @@ module edrv32_gpu2_tile_front (
             b_swap_r <= geom_out_swap_i;
             // spec 2.3/model: back face when the positive-order area sign and the CW flag
             // disagree; back colors only with the extension record.
-            b_back_r <= g_ext_r && (geom_out_swap_i == flags_r[9]);
+            // Lines and points have no back face.
+            b_back_r <= g_ext_r && g_kind_r == 2'd0 && (geom_out_swap_i == flags_r[9]);
+            b_kind_r <= g_kind_r;
             b_prov_r <= g_prov_r;
         end
     end
@@ -302,6 +313,7 @@ module edrv32_gpu2_tile_front (
     assign vram_rd_slot_o = rect_busy_w ? rect_rd_slot_w : a_read_w ? tok_slot_i : b_vslot_r;
     assign vram_rd_beat_o = rect_busy_w ? rect_rd_beat_w : a_read_w ? 2'd0 : tag_beat_w;
     assign geom_valid_o = a_pending_r;
+    assign geom_kind_o = g_kind_r;
     assign geom_ax_o = vram_rd_data_i[31:0];
     assign geom_ay_o = vram_rd_data_i[63:32];
     assign geom_bx_o = vram_rd_data_i[287:256];
@@ -387,7 +399,8 @@ module edrv32_gpu2_tile_front (
         endcase
     end
     wire [319:0] prim_data_w;
-    assign prim_data_w = {30'b0, geom_out_step_y_i, geom_out_step_x_i, geom_out_edge_i,
+    assign prim_data_w = {29'b0, geom_out_line_i, geom_out_step_y_i, geom_out_step_x_i,
+        geom_out_edge_i,
         geom_out_clip_y1_i, geom_out_clip_x1_i, geom_out_clip_y0_i, geom_out_clip_x0_i,
         geom_out_qy1_i, geom_out_qx1_i, geom_out_qy0_i, geom_out_qx0_i, 3'd0};
     // ---------------------------------------------------------------- rectangles

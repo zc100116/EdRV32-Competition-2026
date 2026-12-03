@@ -18,15 +18,17 @@ def expand(c,base):
             'RGB':(*c[:3],255),'RGBA':c}[base]
 
 
-def triangle_packets(memory,addresses,provoking,state,origin,width,height,bits):
+def primitive_packets(memory,addresses,provoking,state,origin,width,height,bits):
+    """Triangles, lines and points (model tile.primitive), quads in row-major order."""
     records=[tile.words(memory,a,16) for a in addresses]
     vertices=tuple(tuple(v-(1<<32) if v>>31 else v for v in record[:2]) for record in records)
-    area=raster.edge(*vertices)
-    if not area:return
-    back=(area>0)!=bool(state.flags&(1<<9))
+    count=len(vertices)
+    area=raster.edge(*vertices) if count==3 else 1
+    if not area or count==2 and vertices[0]==vertices[1]:return
+    back=count==3 and (area>0)!=bool(state.flags&(1<<9))
     colors=[tile.words(memory,a+64,8)[:4] for a in addresses] if back and state.flags&256 else\
         [r[10:14] for r in records]
-    if state.flags&128:colors=[colors[provoking]]*3
+    if state.flags&128:colors=[colors[provoking]]*count
     attrs={2:[r[2] for r in records]}
     attrs.update({10+c:[v[c] for v in colors] for c in range(4)})
     if state.flags&1024:attrs[14]=[r[14] for r in records]
@@ -46,7 +48,7 @@ def triangle_packets(memory,addresses,provoking,state,origin,width,height,bits):
     # rounded separately and added to the Z start.
     depth_max=(1<<bits)-1
     offset=0
-    if state.flags&64:
+    if count==3 and state.flags&64:
         gx,gy=(pixel.exact(setup.BF(v,planes[2][3])) for v in planes[2][1:3])
         offset=(pixel.nearest(max(abs(gx),abs(gy))*state.factor*depth_max*(1<<setup.FIXED_BITS))
                 +pixel.nearest(state.units*(1<<setup.FIXED_BITS)))
@@ -54,6 +56,7 @@ def triangle_packets(memory,addresses,provoking,state,origin,width,height,bits):
     fixed.update({10+c:setup.fixed_plane(planes[10+c],255,26) for c in range(4)})
     if 14 in planes:fixed[14]=setup.fixed_plane(planes[14],4096,31)
     def out(attr,x,y,maximum):return setup.fixed_output(fixed[attr],origin,x,y,maximum)
+    coverage=raster.coverage(vertices,state.flags)
     for yy in range(0,64,2):
         for xx in range(0,64,2):
             lods={}
@@ -61,7 +64,7 @@ def triangle_packets(memory,addresses,provoking,state,origin,width,height,bits):
                 mask=0
                 for lane in (0,1):
                     x,y=origin[0]+xx+lane,origin[1]+yy+row
-                    if x<width and y<height and raster.covered(vertices,x,y) and\
+                    if x<width and y<height and coverage(x,y) and\
                        (not state.flags&1 or tile.inside(state.scissor,x,y)):mask|=1<<lane
                 if not mask:continue
                 depths=[];primaries=[];texels=[[],[]];fogs=[]
@@ -218,11 +221,25 @@ def generate(output,aligned=False,native_layout=True):
                 units=((q16,2*q16,q16,0,0,q16),(9*q16+333,-q16,-2*q16,q16//3,q16//4,3*q16))),0),
         # Empty after clipping (box ends before the first pixel center).
         (5,rect((16,16,16+8,64),.5,0xffffffff),0)]
+    # Aliased lines (diamond-exit, half-open end) and size-1 points (2.7): shallow, steep,
+    # 45-degree, axis-aligned, lattice-aligned ties, reversed, across x=64, zero length.
+    def line(p,q):return vertices((p,q,(0,0)),True,True,True,True)[:2]+(0,)
+    def point(p):return vertices((p,(0,0),(0,0)),True,True,True,True)[:1]+(0,0)
+    lines=[(1,line((24,40),(400,170)),0),(1,line((300,30),(260,500)),0),
+           (1,line((40,600),(360,280)),0),(1,line((520,88),(520,88)),0),
+           (1,line((16,24),(16,24+16*9)),0),(1,line((8*13,8*5),(8*61,8*5)),0),
+           (1,line((8*3,8*3),(8*40,8*40)),0),(1,line((8*70,8*9),(8*9,8*70)),0),
+           (1,line((600,700),(1100,500)),0),(1,line((1010,30),(1040,980)),0)]
+    points=[(2,point((100,100)),0),(2,point((1023,8)),0),(2,point((16*5,16*60+15)),0),
+            (2,point((16*70,16*3)),0)]
+    prims_aliased=[(3,(sa,0,0),0)]+lines[:5]+points[:2]+[(3,(sc,0,0),0)]+lines[5:]+points[2:]+\
+        [(3,(sd,0,0),0)]+lines[:3]
     bins=0x4000
     lists=[[(3,(sa,0,0),0),(0,a,0),(4,(clear,0,0),0),(0,b,0),(0,zero,0),
             (3,(sb,0,0),0),(0,c,0),(0,d,0),(3,(sc,0,0),0),(0,cross0,2),(0,cross1,1),
-            (3,(sd,0,0),0),(0,e,0)]+rects+([] if aligned else combinations),
-           [(3,(sc,0,0),0),(0,cross0,2),(0,cross1,1)]+rects[-3:-1],[],[(4,(clear,0,0),0)]]
+            (3,(sd,0,0),0),(0,e,0)]+rects+prims_aliased+([] if aligned else combinations),
+           [(3,(sc,0,0),0),(0,cross0,2),(0,cross1,1)]+rects[-3:-1]+[(3,(sc,0,0),0)]+lines,[],
+           [(4,(clear,0,0),0)]]
     extra=bins+len(lists)*64
     for tile_index,entries in enumerate(lists):
         blocks=[entries[i:i+5] for i in range(0,len(entries),5)] or [[]]
@@ -277,9 +294,11 @@ def generate(output,aligned=False,native_layout=True):
                 if k in (3,4):
                     packets.append((1 if k==3 else 2,1,0,0,0,addrs[0],0,0,0,0))
                     if k==3:active=tile.read_state(memory,addrs[0],'RGBA8')
-                elif k==0:
-                    packets.extend(triangle_packets(memory,addrs,words[0]>>30,active,(tx*64,ty*64),
-                                                    width,height,24 if depth24 else 16))
+                elif k in (0,1,2):
+                    packets.extend(primitive_packets(memory,addrs[:3-k],
+                                                     words[0]>>30 if k==0 else 2-k,active,
+                                                     (tx*64,ty*64),width,height,
+                                                     24 if depth24 else 16))
                 elif k==5:
                     packets.extend(rect_packets(memory,addrs[0],active,(tx*64,ty*64),
                                                 width,height,24 if depth24 else 16))

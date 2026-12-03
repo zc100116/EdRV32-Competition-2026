@@ -321,7 +321,10 @@ module edrv32_gpu2_tile_fetch (
                             // Triangle, line or point: 3, 2 or 1 vertex records; rectangle
                             // (entry kind 5, token kind 3): one 96 B record at position 0.
                             prim_kind_r <= rect_w ? 2'd3 : entry_kind_w[1:0];
-                            prim_prov_r <= entry_prov_w;
+                            // Lines take their last vertex, points their only one (model
+                            // render_frame: provoking 2 - kind).
+                            prim_prov_r <= entry_kind_w == 3'd0 ? entry_prov_w :
+                                {1'b0, entry_kind_w == 3'd1};
                             prim_ext_r <= (entry_kind_w == 3'd0 && st_flags_r[8]) || rect_w;
                             vertex_last_r <= rect_w ? 2'd0 : 2'd2 - entry_kind_w[1:0];
                             vaddr_r[0] <= entry_a0_w;

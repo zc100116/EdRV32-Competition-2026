@@ -5,7 +5,9 @@
 //              clock in row-major order, empty quads included so the attribute stepper can
 //              follow in lockstep. Edges arrive pre-biased (-1 on non-top-left edges) at the
 //              center of the first pixel; a pixel is covered when all three are >= 0 and it
-//              lies inside the clip rectangle (tile ∩ target ∩ scissor).
+//              lies inside the clip rectangle (tile ∩ target ∩ scissor). Lines
+//              (microarchitecture 5.6): edges 0/1 are the diamond-exit band, edge 2 carries
+//              the tile-local x+y / x-y intervals and the excluded end pixel.
 // Clock domain: clk_gpu.
 module edrv32_gpu2_tile_raster (
     // Clock and reset.
@@ -18,6 +20,7 @@ module edrv32_gpu2_tile_raster (
     // the first pixel and per-pixel steps (signed37 / signed22).
     input wire prim_valid_i,
     output wire prim_ready_o,
+    input wire prim_line_i,
     input wire [4:0] prim_qx0_i,
     input wire [4:0] prim_qy0_i,
     input wire [4:0] prim_qx1_i,
@@ -55,6 +58,14 @@ module edrv32_gpu2_tile_raster (
     reg [65:0] sx_r;
     reg [65:0] sy_r;
     reg row_start_r;
+    // Line bounds (signed8): x+y in [klo, khi], x-y in [jlo, jhi], end pixel (ke, je).
+    reg line_r;
+    reg [7:0] klo_r;
+    reg [7:0] khi_r;
+    reg [7:0] jlo_r;
+    reg [7:0] jhi_r;
+    reg [7:0] ke_r;
+    reg [7:0] je_r;
 
     reg out_valid_r;
     reg [4:0] out_x_r;
@@ -93,7 +104,9 @@ module edrv32_gpu2_tile_raster (
             e10_w = e_w + {{15{sx_w[21]}}, sx_w};
             e01_w = e_w + {{15{sy_w[21]}}, sy_w};
             e11_w = e01_w + {{15{sx_w[21]}}, sx_w};
-            edge_mask_w = edge_mask_w & {!e11_w[36], !e01_w[36], !e10_w[36], !e_w[36]};
+            if (k != 2 || !line_r) begin
+                edge_mask_w = edge_mask_w & {!e11_w[36], !e01_w[36], !e10_w[36], !e_w[36]};
+            end
         end
     end
     // Only the signs of the +sx and +sx+sy sums decide coverage.
@@ -113,8 +126,35 @@ module edrv32_gpu2_tile_raster (
         px0_w >= clip_x0_r && px0_w <= clip_x1_r};
     assign row_in_w = {py1_w >= clip_y0_r && py1_w <= clip_y1_r,
         py0_w >= clip_y0_r && py0_w <= clip_y1_r};
+    // Line intervals per pixel: k = x+y, j = x-y (tile-local; signed8 compares).
+    function line_in;
+        input [7:0] k_i;
+        input [7:0] j_i;
+        input [7:0] klo_i;
+        input [7:0] khi_i;
+        input [7:0] jlo_i;
+        input [7:0] jhi_i;
+        input [7:0] ke_i;
+        input [7:0] je_i;
+        begin
+            line_in = $signed(k_i) >= $signed(klo_i) && $signed(k_i) <= $signed(khi_i) &&
+                $signed(j_i) >= $signed(jlo_i) && $signed(j_i) <= $signed(jhi_i) &&
+                !(k_i == ke_i && j_i == je_i);
+        end
+    endfunction
+    wire [7:0] k00_w;
+    wire [7:0] j00_w;
+    assign k00_w = {2'b0, px0_w} + {2'b0, py0_w};
+    assign j00_w = {2'b0, px0_w} - {2'b0, py0_w};
+    wire [3:0] line_mask_w;
+    assign line_mask_w = {
+        line_in(k00_w + 8'd2, j00_w, klo_r, khi_r, jlo_r, jhi_r, ke_r, je_r),
+        line_in(k00_w + 8'd1, j00_w - 8'd1, klo_r, khi_r, jlo_r, jhi_r, ke_r, je_r),
+        line_in(k00_w + 8'd1, j00_w + 8'd1, klo_r, khi_r, jlo_r, jhi_r, ke_r, je_r),
+        line_in(k00_w, j00_w, klo_r, khi_r, jlo_r, jhi_r, ke_r, je_r)};
     wire [3:0] mask_w;
-    assign mask_w = edge_mask_w & {col_in_w[1] & row_in_w[1], col_in_w[0] & row_in_w[1],
+    assign mask_w = edge_mask_w & (line_r ? line_mask_w : 4'b1111) &
+        {col_in_w[1] & row_in_w[1], col_in_w[0] & row_in_w[1],
         col_in_w[1] & row_in_w[0], col_in_w[0] & row_in_w[0]};
 
     // Next quad: +2*sx along the row; next row restarts from row start +2*sy.
@@ -165,6 +205,9 @@ module edrv32_gpu2_tile_raster (
             sx_r <= prim_step_x_i;
             sy_r <= prim_step_y_i;
             row_start_r <= 1'b0;
+            line_r <= prim_line_i;
+            {jhi_r, jlo_r, khi_r, klo_r} <= prim_edge_i[105:74];
+            {je_r, ke_r} <= prim_step_x_i[59:44];
         end else if (step_w) begin
             if (row_end_w) begin
                 qx_r <= qx0_r;

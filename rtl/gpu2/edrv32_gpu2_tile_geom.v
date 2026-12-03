@@ -3,10 +3,15 @@
 //       seeds and two Newton steps), 2.7 (edge functions, top-left rule, pixel centers),
 //       2.5 (bbox at pixel centers, target and scissor intersection); model setup.py,
 //       raster.py.
-// Description: Per-primitive, per-tile triangle geometry: orientation, deltas, anchor offsets,
+// Description: Per-primitive, per-tile geometry: orientation, deltas, anchor offsets,
 //              relocation multipliers, inverse area, clipped quad range and the three edge
 //              functions at the first pixel (biased -1 on non-top-left edges) with their
-//              per-pixel steps. One triangle about every 23 clocks; valid/ready on both sides.
+//              per-pixel steps. One primitive about every 23 clocks; valid/ready on both
+//              sides. Lines and points (microarchitecture 5.6) reuse the triangle path with
+//              substituted deltas (line c = a + (-dy, dx), point b = a + (16, 0),
+//              c = a + (0, 16)); a line's edges 0/1 are the diamond-exit band around
+//              E_ab and its x+y / x-y intervals and end pixel replace edge 2; a point's
+//              edges are constant and its clip window is its pixel.
 // Clock domain: clk_gpu.
 module edrv32_gpu2_tile_geom (
     // Clock and reset.
@@ -24,6 +29,8 @@ module edrv32_gpu2_tile_geom (
     input wire [31:0] by_i,
     input wire [31:0] cx_i,
     input wire [31:0] cy_i,
+    // 0 triangle, 1 line, 2 point.
+    input wire [1:0] kind_i,
     input wire [11:0] tile_x_i,
     input wire [11:0] tile_y_i,
     input wire [11:0] target_w_i,
@@ -62,6 +69,8 @@ module edrv32_gpu2_tile_geom (
     output wire [5:0] out_clip_y0_o,
     output wire [5:0] out_clip_x1_o,
     output wire [5:0] out_clip_y1_o,
+    // Line: edge 2 field = {je, ke, jhi, jlo, khi, klo} (signed8, tile-local x+y / x-y).
+    output wire out_line_o,
     output wire [110:0] out_edge_o,
     output wire [65:0] out_step_x_o,
     output wire [65:0] out_step_y_o
@@ -115,14 +124,20 @@ module edrv32_gpu2_tile_geom (
     reg [11:0] scy_r;
     reg [11:0] scw_r;
     reg [11:0] sch_r;
+    reg line_r;
+    reg point_r;
+    // Lines and points take their missing vertices as a, so the bbox and the anchor see the
+    // real vertices only; the substituted deltas are written at cycle 1.
     always @(posedge clk_i) begin
         if (start_w) begin
+            line_r <= kind_i == 2'd1;
+            point_r <= kind_i == 2'd2;
             ax_r <= ax_i;
             ay_r <= ay_i;
-            bx_r <= bx_i;
-            by_r <= by_i;
-            cx_r <= cx_i;
-            cy_r <= cy_i;
+            bx_r <= kind_i == 2'd2 ? ax_i : bx_i;
+            by_r <= kind_i == 2'd2 ? ay_i : by_i;
+            cx_r <= kind_i == 2'd0 ? cx_i : ax_i;
+            cy_r <= kind_i == 2'd0 ? cy_i : ay_i;
             tx_r <= tile_x_i;
             ty_r <= tile_y_i;
             tw_r <= target_w_i;
@@ -158,15 +173,21 @@ module edrv32_gpu2_tile_geom (
     assign max_x_w = dx1_w[17] ? (dx2_w[17] ? ax_r : cx_r) : (dx3_w[17] ? bx_r : cx_r);
     assign min_y_w = !dy1_w[17] ? (!dy2_w[17] ? ay_r : cy_r) : (!dy3_w[17] ? by_r : cy_r);
     assign max_y_w = dy1_w[17] ? (dy2_w[17] ? ay_r : cy_r) : (dy3_w[17] ? by_r : cy_r);
-    // Pixel-center bbox: x0 = ceil((min-8)/16), x1 = floor((max-8)/16).
+    // Pixel-center bbox: triangle x0 = ceil((min-8)/16), x1 = floor((max-8)/16); line
+    // centers lie within 8 (exclusive) of the segment: x0 = floor(min/16),
+    // x1 = floor((max-1)/16); point: its pixel floor(a/16).
+    wire signed [31:0] lo_add_w;
+    wire signed [31:0] hi_add_w;
+    assign lo_add_w = (line_r || point_r) ? 32'sd0 : 32'sd7;
+    assign hi_add_w = point_r ? 32'sd0 : line_r ? -32'sd1 : -32'sd8;
     wire signed [31:0] bx0_full_w;
     wire signed [31:0] bx1_full_w;
     wire signed [31:0] by0_full_w;
     wire signed [31:0] by1_full_w;
-    assign bx0_full_w = (min_x_w + 32'sd7) >>> 4;
-    assign bx1_full_w = (max_x_w - 32'sd8) >>> 4;
-    assign by0_full_w = (min_y_w + 32'sd7) >>> 4;
-    assign by1_full_w = (max_y_w - 32'sd8) >>> 4;
+    assign bx0_full_w = (min_x_w + lo_add_w) >>> 4;
+    assign bx1_full_w = (max_x_w + hi_add_w) >>> 4;
+    assign by0_full_w = (min_y_w + lo_add_w) >>> 4;
+    assign by1_full_w = (max_y_w + hi_add_w) >>> 4;
     // Registered at cycle 0; the clip window is taken at cycle 1.
     reg signed [27:0] bx0_r;
     reg signed [27:0] bx1_r;
@@ -237,6 +258,17 @@ module edrv32_gpu2_tile_geom (
             dx3_r <= dx3_w;
             dy3_r <= dy3_w;
         end
+        // Substituted vertices (dx3/dy3 serve triangle edges only).
+        if (busy_r && cycle_r == 5'd1 && line_r) begin
+            dx2_r <= 18'd0 - dy1_r;
+            dy2_r <= dx1_r;
+        end
+        if (busy_r && cycle_r == 5'd1 && point_r) begin
+            dx1_r <= 18'd16;
+            dy1_r <= 18'd0;
+            dx2_r <= 18'd0;
+            dy2_r <= 18'd16;
+        end
     end
     // Arithmetic shifts of signed32 Q4 leave four sign copies on top.
     wire [15:0] unused_bbox_w;
@@ -276,7 +308,9 @@ module edrv32_gpu2_tile_geom (
     assign py_w = {3'b0, ty_r, 4'b0} + {9'b0, cy0_w[5:1], 5'b0} + 19'd8;
     always @(posedge clk_i) begin
         if (busy_r && cycle_r == 5'd2) begin
-            empty_r <= clip_x0_r > clip_x1_r || clip_y0_r > clip_y1_r;
+            // A zero-length line has no pixels (model tile.primitive).
+            empty_r <= clip_x0_r > clip_x1_r || clip_y0_r > clip_y1_r ||
+                (line_r && dx1_r == 18'd0 && dy1_r == 18'd0);
             cx0_r <= cx0_w[5:0];
             cy0_r <= cy0_w[5:0];
             cx1_r <= cx1_w[5:0];
@@ -540,6 +574,139 @@ module edrv32_gpu2_tile_geom (
     wire [1:0] unused_n_round_w;
     assign unused_n_round_w = n_round_w[32:31];
 
+    // ---------------------------------------------------------------- cycles 1-5: line terms
+    // Microarchitecture 5.6 (model raster.diamond): u = X+Y, v = X-Y; covered pixels have
+    // 16(x+y)+16 in [min(ua,ub)-8, max(ua,ub)+8), 16(x-y) in [min(va,vb)-8, max(va,vb)+8),
+    // are not the end pixel, and (when du, dv != 0) c1 - sE >= 0 and c2 + sE >= 0 with
+    // E = E_ab, c = 8*max(|dx|,|dy|) - 1 + T, s = sign(du)*sign(dv).
+    reg signed [20:0] ln_ua_r;
+    reg signed [20:0] ln_ub_r;
+    reg signed [20:0] ln_va_r;
+    reg signed [20:0] ln_vb_r;
+    reg signed [13:0] ln_tsum_r;
+    reg signed [13:0] ln_tdiff_r;
+    reg [17:0] ln_adx_r;
+    reg [17:0] ln_ady_r;
+    reg ln_band_r;
+    always @(posedge clk_i) begin
+        if (busy_r && cycle_r == 5'd1) begin
+            ln_ua_r <= {ax_r[19], ax_r[19:0]} + {ay_r[19], ay_r[19:0]};
+            ln_ub_r <= {bx_r[19], bx_r[19:0]} + {by_r[19], by_r[19:0]};
+            ln_va_r <= {ax_r[19], ax_r[19:0]} - {ay_r[19], ay_r[19:0]};
+            ln_vb_r <= {bx_r[19], bx_r[19:0]} - {by_r[19], by_r[19:0]};
+            ln_tsum_r <= {2'b0, tx_r} + {2'b0, ty_r};
+            ln_tdiff_r <= {2'b0, tx_r} - {2'b0, ty_r};
+            ln_adx_r <= dx1_r[17] ? 18'd0 - dx1_r : dx1_r;
+            ln_ady_r <= dy1_r[17] ? 18'd0 - dy1_r : dy1_r;
+            // sign(du) for du = dx+dy != 0: the sign of the larger magnitude; dv likewise.
+            ln_band_r <= dx1_r != (18'd0 - dy1_r) && dx1_r != dy1_r;
+        end
+    end
+    wire ln_dx_big_w;
+    assign ln_dx_big_w = ln_adx_r > ln_ady_r;
+    reg signed [20:0] ln_umin_r;
+    reg signed [20:0] ln_umax_r;
+    reg signed [20:0] ln_vmin_r;
+    reg signed [20:0] ln_vmax_r;
+    reg [21:0] ln_w_r;
+    reg ln_t1_r;
+    reg ln_t2_r;
+    reg ln_s_r;
+    // |du| vs |dv| (= |dx+dy| vs |dx-dy|): greater when dx, dy are nonzero with one sign.
+    wire ln_dx0_w;
+    wire ln_dy0_w;
+    assign ln_dx0_w = dx1_r == 18'd0;
+    assign ln_dy0_w = dy1_r == 18'd0;
+    wire ln_du_gt_w;
+    wire ln_du_eq_w;
+    assign ln_du_eq_w = ln_dx0_w || ln_dy0_w;
+    assign ln_du_gt_w = !ln_du_eq_w && dx1_r[17] == dy1_r[17];
+    // Signs of du, dv (negative): the operand of larger magnitude decides.
+    wire ln_su_neg_w;
+    wire ln_sv_neg_w;
+    assign ln_su_neg_w = ln_dx_big_w ? dx1_r[17] : dy1_r[17];
+    assign ln_sv_neg_w = ln_dx_big_w ? dx1_r[17] : !dy1_r[17] && !ln_dy0_w;
+    always @(posedge clk_i) begin
+        if (busy_r && cycle_r == 5'd2) begin
+            ln_umin_r <= ln_ua_r < ln_ub_r ? ln_ua_r : ln_ub_r;
+            ln_umax_r <= ln_ua_r < ln_ub_r ? ln_ub_r : ln_ua_r;
+            ln_vmin_r <= ln_va_r < ln_vb_r ? ln_va_r : ln_vb_r;
+            ln_vmax_r <= ln_va_r < ln_vb_r ? ln_vb_r : ln_va_r;
+            ln_w_r <= {ln_dx_big_w ? ln_adx_r : ln_ady_r, 3'b0} - 22'd1;
+            ln_s_r <= ln_su_neg_w != ln_sv_neg_w;
+            // T1/T2 by the signs of du, dv and |du| vs |dv| (Du, Dv).
+            case ({ln_su_neg_w, ln_sv_neg_w})
+                2'b00: begin
+                    ln_t1_r <= !ln_du_gt_w && !ln_du_eq_w ? 1'b0 : 1'b1;
+                    ln_t2_r <= !ln_du_gt_w && !ln_du_eq_w;
+                end
+                2'b01: begin
+                    ln_t1_r <= 1'b0;
+                    ln_t2_r <= 1'b1;
+                end
+                2'b10: begin
+                    ln_t1_r <= 1'b1;
+                    ln_t2_r <= 1'b0;
+                end
+                default: begin
+                    ln_t1_r <= !ln_du_gt_w && !ln_du_eq_w;
+                    ln_t2_r <= ln_du_gt_w || ln_du_eq_w;
+                end
+            endcase
+        end
+    end
+    // Bounds: klo = ceil((Umin-24)/16), khi = ceil((Umax-8)/16)-1, jlo = ceil((Vmin-8)/16),
+    // jhi = ceil((Vmax+8)/16)-1, ke = ceil((ub-24)/16), je = ceil((vb-8)/16); then minus
+    // the tile's x+y / x-y and saturated to signed8 (local x+y in [0,126], x-y in [-63,63]).
+    // (no wire array with a loop index: PDS DRC-0006)
+    wire signed [20:0] ln_q0_w;
+    wire signed [20:0] ln_q1_w;
+    wire signed [20:0] ln_q2_w;
+    wire signed [20:0] ln_q3_w;
+    wire signed [20:0] ln_q4_w;
+    wire signed [20:0] ln_q5_w;
+    assign ln_q0_w = (ln_umin_r - 21'sd9) >>> 4;
+    assign ln_q1_w = (ln_umax_r - 21'sd9) >>> 4;
+    assign ln_q2_w = (ln_vmin_r + 21'sd7) >>> 4;
+    assign ln_q3_w = (ln_vmax_r + 21'sd7) >>> 4;
+    assign ln_q4_w = (ln_ub_r - 21'sd9) >>> 4;
+    assign ln_q5_w = (ln_vb_r + 21'sd7) >>> 4;
+    wire [23:0] unused_ln_q_w;
+    assign unused_ln_q_w = {ln_q0_w[20:17], ln_q1_w[20:17], ln_q2_w[20:17], ln_q3_w[20:17],
+        ln_q4_w[20:17], ln_q5_w[20:17]};
+    reg signed [16:0] ln_k_r [0:5];
+    always @(posedge clk_i) begin
+        if (busy_r && cycle_r == 5'd3) begin
+            ln_k_r[0] <= ln_q0_w[16:0];
+            ln_k_r[1] <= ln_q1_w[16:0];
+            ln_k_r[2] <= ln_q2_w[16:0];
+            ln_k_r[3] <= ln_q3_w[16:0];
+            ln_k_r[4] <= ln_q4_w[16:0];
+            ln_k_r[5] <= ln_q5_w[16:0];
+        end
+        if (busy_r && cycle_r == 5'd4) begin
+            ln_k_r[0] <= ln_k_r[0] - {{3{ln_tsum_r[13]}}, ln_tsum_r};
+            ln_k_r[1] <= ln_k_r[1] - {{3{ln_tsum_r[13]}}, ln_tsum_r};
+            ln_k_r[2] <= ln_k_r[2] - {{3{ln_tdiff_r[13]}}, ln_tdiff_r};
+            ln_k_r[3] <= ln_k_r[3] - {{3{ln_tdiff_r[13]}}, ln_tdiff_r};
+            ln_k_r[4] <= ln_k_r[4] - {{3{ln_tsum_r[13]}}, ln_tsum_r};
+            ln_k_r[5] <= ln_k_r[5] - {{3{ln_tdiff_r[13]}}, ln_tdiff_r};
+        end
+    end
+    function [7:0] sat8;
+        input signed [16:0] v_i;
+        begin
+            sat8 = (v_i > 17'sd127) ? 8'd127 : (v_i < -17'sd128) ? 8'h80 : v_i[7:0];
+        end
+    endfunction
+    reg [47:0] ln_bounds_r;
+    always @(posedge clk_i) begin
+        if (busy_r && cycle_r == 5'd5) begin
+            ln_bounds_r <= {sat8(ln_k_r[5]), sat8(ln_k_r[4]), sat8(ln_k_r[3]), sat8(ln_k_r[2]),
+                sat8(ln_k_r[1]), sat8(ln_k_r[0])};
+        end
+    end
+
     // ---------------------------------------------------------------- cycle 8: edges
     // Positive order: (a,b,c) or (a,c,b) when the area is negative; then the edges are
     // a->c = -E_ca, c->b = -E_bc, b->a = -E_ab. Edge v->w with delta D = w-v is top-left when
@@ -584,17 +751,53 @@ module edrv32_gpu2_tile_geom (
     wire [21:0] dy3_neg_w;
     assign dx3_neg_w = 22'd0 - {dx3_r, 4'b0};
     assign dy3_neg_w = 22'd0 - {dy3_r, 4'b0};
+    // Line band edges: e0 = c1 - sE, e1 = c2 + sE (s = -1 when ln_s_r); their steps are
+    // -s and +s times the E_ab steps (x -16dy, y 16dx). Without a band (45-degree lines)
+    // and for points the edges are 0 with no steps.
+    wire [36:0] ln_c1_w;
+    wire [36:0] ln_c2_w;
+    assign ln_c1_w = {15'd0, ln_w_r} + {36'd0, ln_t1_r};
+    assign ln_c2_w = {15'd0, ln_w_r} + {36'd0, ln_t2_r};
+    wire [36:0] ln_e0_w;
+    wire [36:0] ln_e1_w;
+    assign ln_e0_w = ln_s_r ? ln_c1_w + eab_r[36:0] : ln_c1_w - eab_r[36:0];
+    assign ln_e1_w = ln_s_r ? ln_c2_w - eab_r[36:0] : ln_c2_w + eab_r[36:0];
+    wire [21:0] ln_ex_w;
+    wire [21:0] ln_ey_w;
+    assign ln_ex_w = 22'd0 - {dy1_r, 4'b0};
+    assign ln_ey_w = {dx1_r, 4'b0};
+    wire [21:0] ln_nex_w;
+    wire [21:0] ln_ney_w;
+    assign ln_nex_w = {dy1_r, 4'b0};
+    assign ln_ney_w = 22'd0 - {dx1_r, 4'b0};
     reg [110:0] edge_r;
     reg [65:0] step_x_r;
     reg [65:0] step_y_r;
     reg swap_r;
+    reg out_line_r;
     always @(posedge clk_i) begin
         if (busy_r && cycle_r == 5'd8) begin
-            edge_r <= {e2_w, e1_w, e0_w};
-            step_x_r <= {ey2_w, 4'b0, swap_w ? {dy3_r, 4'b0} : dy3_neg_w,
-                22'd0 - {ey0_w, 4'b0}};
-            step_y_r <= {22'd0 - {ex2_w, 4'b0}, swap_w ? dx3_neg_w : {dx3_r, 4'b0}, ex0_w,
-                4'b0};
+            out_line_r <= line_r;
+            if (line_r) begin
+                // Edge 2 carries the bounds: value field {jhi, jlo, khi, klo}, x step {je, ke}.
+                edge_r <= {5'd0, ln_bounds_r[31:0], ln_band_r ? ln_e1_w : 37'd0,
+                    ln_band_r ? ln_e0_w : 37'd0};
+                step_x_r <= {6'd0, ln_bounds_r[47:32], !ln_band_r ? 22'd0 :
+                    ln_s_r ? ln_nex_w : ln_ex_w, !ln_band_r ? 22'd0 :
+                    ln_s_r ? ln_ex_w : ln_nex_w};
+                step_y_r <= {22'd0, !ln_band_r ? 22'd0 : ln_s_r ? ln_ney_w : ln_ey_w,
+                    !ln_band_r ? 22'd0 : ln_s_r ? ln_ey_w : ln_ney_w};
+            end else if (point_r) begin
+                edge_r <= 111'd0;
+                step_x_r <= 66'd0;
+                step_y_r <= 66'd0;
+            end else begin
+                edge_r <= {e2_w, e1_w, e0_w};
+                step_x_r <= {ey2_w, 4'b0, swap_w ? {dy3_r, 4'b0} : dy3_neg_w,
+                    22'd0 - {ey0_w, 4'b0}};
+                step_y_r <= {22'd0 - {ex2_w, 4'b0}, swap_w ? dx3_neg_w : {dx3_r, 4'b0}, ex0_w,
+                    4'b0};
+            end
             swap_r <= swap_w;
         end
     end
@@ -623,6 +826,7 @@ module edrv32_gpu2_tile_geom (
     assign out_clip_y0_o = cy0_r;
     assign out_clip_x1_o = cx1_r;
     assign out_clip_y1_o = cy1_r;
+    assign out_line_o = out_line_r;
     assign out_edge_o = edge_r;
     assign out_step_x_o = step_x_r;
     assign out_step_y_o = step_y_r;
