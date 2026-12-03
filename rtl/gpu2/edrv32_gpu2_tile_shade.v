@@ -575,17 +575,21 @@ module edrv32_gpu2_tile_shade (
         .v_mag_o(v_mag_w),
         .v_exp_o(v_exp_w)
     );
-    // Pixel index, bank and unit follow the perspective latency (14).
-    reg [5:0] side_r [1:14];
+    // Pixel index, bank and unit follow the perspective latency (14). The last stage feeds
+    // the LOD and request logic, so it stays a flip-flop (a LUT shift register has a slow
+    // output).
+    reg [5:0] side_r [1:13];
+    (* syn_srlstyle = "registers" *) reg [5:0] side_last_r;
     integer d;
     always @(posedge clk_i) begin
         side_r[1] <= {px1_unit_r, px1_bank_r, px1_idx_r};
-        for (d = 2; d <= 14; d = d + 1) side_r[d] <= side_r[d-1];
+        for (d = 2; d <= 13; d = d + 1) side_r[d] <= side_r[d-1];
+        side_last_r <= side_r[13];
     end
     wire uv_unit_w;
     wire [2:0] uv_bank_w;
     wire [1:0] uv_idx_w;
-    assign {uv_unit_w, uv_bank_w, uv_idx_w} = side_r[14];
+    assign {uv_unit_w, uv_bank_w, uv_idx_w} = side_last_r;
     wire lod_valid_w;
     wire [12:0] lod_w;
     edrv32_gpu2_tile_lod u_lod (

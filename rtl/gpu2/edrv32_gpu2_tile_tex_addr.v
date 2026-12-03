@@ -121,7 +121,9 @@ module edrv32_gpu2_tile_tex_addr (
     // A1: per-level sizes and the wrap halves of the four axes.
     // ------------------------------------------------------------------
     reg a1_valid_r;
-    reg [12:0] a1_info_r;
+    // The unit bit selects the state words of A1, so it stays a flip-flop (a LUT shift
+    // register has a slow output).
+    (* syn_srlstyle = "registers" *) reg [12:0] a1_info_r;
     reg [23:0] a1_s0_r;
     reg [23:0] a1_t0_r;
     reg [23:0] a1_s1_r;

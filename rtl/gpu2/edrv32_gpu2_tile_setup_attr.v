@@ -88,20 +88,34 @@ module edrv32_gpu2_tile_setup_attr (
     reg phase_r;
     reg [DEPTH:1] v_r;
     reg [DEPTH:1] bank_r;
+    wire [DEPTH:1] v_next_w;
+    assign v_next_w = flush_i ? {DEPTH{1'b0}} : {v_r[DEPTH-1:1], attr_valid_i};
+    wire [DEPTH:1] bank_next_w;
+    assign bank_next_w = {bank_r[DEPTH-1:1], attr_bank_i};
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             phase_r <= 1'b0;
             v_r <= {DEPTH{1'b0}};
         end else begin
             phase_r <= !phase_r;
-            v_r <= flush_i ? {DEPTH{1'b0}} : {v_r[DEPTH-1:1], attr_valid_i};
+            v_r <= v_next_w;
         end
     end
     always @(posedge clk_i) begin
-        bank_r <= {bank_r[DEPTH-1:1], attr_bank_i};
+        bank_r <= bank_next_w;
     end
     assign attr_ready_o = !phase_r;
-    assign busy_o = {|(v_r & bank_r), |(v_r & ~bank_r)};
+    // Bank busy, registered from the next-clock pipeline contents (same value as the
+    // combinational OR one clock later) so the context write enable starts at a flip-flop.
+    reg [1:0] busy_r;
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin
+            busy_r <= 2'b0;
+        end else begin
+            busy_r <= {|(v_next_w & bank_next_w), |(v_next_w & ~bank_next_w)};
+        end
+    end
+    assign busy_o = busy_r;
 
     // Context banks.
     reg [17:0] dx1_r [0:1];
@@ -603,6 +617,7 @@ module edrv32_gpu2_tile_setup_attr (
     wire plus_sign_w;
     wire [46:0] plus_mag_w;
     wire [11:0] plus_exp_w;
+    wire [5:0] plus_len_w;
     reg ps_sign_r;
     reg [46:0] ps_mag_r;
     reg [11:0] ps_exp_r;
@@ -624,7 +639,8 @@ module edrv32_gpu2_tile_setup_attr (
         .b_exp_i(second_w ? ps_exp_r : nc_exp_w),
         .sign_o(plus_sign_w),
         .mag_o(plus_mag_w),
-        .exp_o(plus_exp_w)
+        .exp_o(plus_exp_w),
+        .len_o(plus_len_w)
     );
 
     // ---------------------------------------------------------------- common exponent (30-32)
@@ -641,27 +657,22 @@ module edrv32_gpu2_tile_setup_attr (
     assign field_w[0] = {plus_sign_w, plus_exp_w, plus_mag_w};
     assign field_w[1] = gx_held_r;
     assign field_w[2] = gy_fifo_w;
-    reg [5:0] start_len_w;
-    integer b30;
-    always @(*) begin
-        start_len_w = 6'd0;
-        for (b30 = 0; b30 < 47; b30 = b30 + 1) begin
-            if (plus_mag_w[b30]) start_len_w = b30[5:0] + 6'd1;
-        end
-    end
     // key = e + L for nonzero fields; common = max key - 47.
+    wire [2:0] nonzero_w;
+    assign nonzero_w = {gy_fifo_w[46:0] != 47'd0, gx_held_r[46:0] != 47'd0,
+        plus_len_w != 6'd0};
     reg [12:0] key_w [0:2];
     reg [12:0] common_key_w;
     reg common_have_w;
     integer i30;
     always @(*) begin
-        key_w[0] = {plus_exp_w[11], plus_exp_w} + {7'b0, start_len_w};
+        key_w[0] = {plus_exp_w[11], plus_exp_w} + {7'b0, plus_len_w};
         key_w[1] = {gx_held_r[58], gx_held_r[58:47]} + 13'd47;
         key_w[2] = {gy_fifo_w[58], gy_fifo_w[58:47]} + 13'd47;
         common_key_w = 13'd47;
         common_have_w = 1'b0;
         for (i30 = 0; i30 < 3; i30 = i30 + 1) begin
-            if (field_w[i30][46:0] != 47'd0 &&
+            if (nonzero_w[i30] &&
                 (!common_have_w || $signed(key_w[i30]) > $signed(common_key_w))) begin
                 common_key_w = key_w[i30];
                 common_have_w = 1'b1;

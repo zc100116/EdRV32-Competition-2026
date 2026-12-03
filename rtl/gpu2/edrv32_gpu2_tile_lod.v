@@ -183,30 +183,49 @@ module edrv32_gpu2_tile_lod (
             index_w = rounded_w[18] ? 8'd0 : rounded_w[16:9];
         end
     end
-    wire [7:0] fraction_w;
-    edrv32_gpu2_tile_log8 u_log (
-        .index_i(index_w),
-        .fraction_o(fraction_w)
-    );
     // lambda = (exponent-16)*256 + fraction = (k+1+carry)*256 + fraction, saturated.
     wire [13:0] whole_w;
     assign whole_w = k_w + 14'd1 + {13'b0, carry_w};
+    // Edge 7: index, integer part and the zero/saturation cases; edge 8: Q8 log2 table.
+    reg [7:0] index_r;
+    reg [4:0] whole_r;
+    reg zero_r;
+    reg high_r;
+    reg index_valid_r;
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin
+            index_valid_r <= 1'b0;
+        end else begin
+            index_valid_r <= final_valid_r && !flush_i;
+        end
+    end
+    always @(posedge clk_i) begin
+        index_r <= index_w;
+        whole_r <= whole_w[4:0];
+        zero_r <= span_zero_w;
+        high_r <= !whole_w[13] && whole_w >= 14'd16;
+    end
+    wire [7:0] fraction_w;
+    edrv32_gpu2_tile_log8 u_log (
+        .index_i(index_r),
+        .fraction_o(fraction_w)
+    );
     reg [12:0] lod_r;
     reg lod_valid_r;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             lod_valid_r <= 1'b0;
         end else begin
-            lod_valid_r <= final_valid_r && !flush_i;
+            lod_valid_r <= index_valid_r && !flush_i;
         end
     end
     always @(posedge clk_i) begin
-        if (span_zero_w) begin
+        if (zero_r) begin
             lod_r <= 13'd0;
-        end else if (!whole_w[13] && whole_w >= 14'd16) begin
+        end else if (high_r) begin
             lod_r <= 13'h0fff;
         end else begin
-            lod_r <= {whole_w[4:0], fraction_w};
+            lod_r <= {whole_r, fraction_w};
         end
     end
     // Bit 17 of a nonzero magnitude is one; bits below the index only round.
