@@ -1,235 +1,189 @@
 // File: edrv32_gpu2_tile_raster.v
-// Spec: gpu-v2-spec 2.6.7 and 2.7; unit-interfaces 4.3.
-// Description: Exact triangle edge stepping over even-aligned 2x1 pairs.
-//              Each 2x2 quad emits its top pair then bottom pair, for helper reuse.
+// Spec: gpu-v2-spec 2.7 (edge functions, top-left rule, pixel centers), 2.6.7 (incremental
+//       stepping equals direct evaluation).
+// Description: Triangle quad traversal over the tile-clipped bounding box, one 2x2 quad per
+//              clock in row-major order, empty quads included so the attribute stepper can
+//              follow in lockstep. Edges arrive pre-biased (-1 on non-top-left edges) at the
+//              center of the first pixel; a pixel is covered when all three are >= 0 and it
+//              lies inside the clip rectangle (tile ∩ target ∩ scissor).
 // Clock domain: clk_gpu.
 module edrv32_gpu2_tile_raster (
     // Clock and reset.
     input wire clk_i,
     input wire rst_n_i,
 
-    // v0.28: signed18 relative coordinates give signed37 edges and signed22 steps.
-    input wire triangle_valid_i,
-    output wire triangle_ready_o,
-    input wire [36:0] edge0_i,
-    input wire [36:0] edge1_i,
-    input wire [36:0] edge2_i,
-    input wire [21:0] step_x0_i,
-    input wire [21:0] step_x1_i,
-    input wire [21:0] step_x2_i,
-    input wire [21:0] step_y0_i,
-    input wire [21:0] step_y1_i,
-    input wire [21:0] step_y2_i,
-    input wire [2:0] top_left_i,
-    input wire [4:0] tile_x_i,
-    input wire [4:0] tile_y_i,
-    input wire [11:0] target_w_i,
-    input wire [11:0] target_h_i,
-    input wire scissor_enable_i,
-    input wire [11:0] scissor_x_i,
-    input wire [11:0] scissor_y_i,
-    input wire [11:0] scissor_w_i,
-    input wire [11:0] scissor_h_i,
+    // Primitive: quad range in the tile, clip rectangle in pixels (inclusive), edges at
+    // the first pixel and per-pixel steps (signed37 / signed22).
+    input wire prim_valid_i,
+    output wire prim_ready_o,
+    input wire [4:0] prim_qx0_i,
+    input wire [4:0] prim_qy0_i,
+    input wire [4:0] prim_qx1_i,
+    input wire [4:0] prim_qy1_i,
+    input wire [5:0] prim_clip_x0_i,
+    input wire [5:0] prim_clip_y0_i,
+    input wire [5:0] prim_clip_x1_i,
+    input wire [5:0] prim_clip_y1_i,
+    input wire [110:0] prim_edge_i,
+    input wire [65:0] prim_step_x_i,
+    input wire [65:0] prim_step_y_i,
 
-    // Every pair, including uncovered pairs; last marks completion of traversal.
-    output wire pair_valid_o,
-    input wire pair_ready_i,
-    output wire [5:0] pair_x_o,
-    output wire [5:0] pair_y_o,
-    output wire [1:0] pair_covered_o,
-    output wire pair_last_o,
-
-    // Stop discards unaccepted work; this unit has no memory transactions.
-    input wire gpu_stop_i
+    // Quads: position, coverage {x1y1, x0y1, x1y0, x0y0}, first quad of a later row,
+    // last quad of the primitive.
+    output wire quad_valid_o,
+    input wire quad_ready_i,
+    output wire [4:0] quad_x_o,
+    output wire [4:0] quad_y_o,
+    output wire [3:0] quad_mask_o,
+    output wire quad_row_o,
+    output wire quad_last_o
 );
     reg active_r;
-    reg pair_valid_r;
-    reg [4:0] column_r;
-    reg [5:0] row_r;
-    reg [36:0] edge0_r;
-    reg [36:0] edge1_r;
-    reg [36:0] edge2_r;
-    reg [36:0] row_edge0_r;
-    reg [36:0] row_edge1_r;
-    reg [36:0] row_edge2_r;
-    reg [21:0] step_x0_r;
-    reg [21:0] step_x1_r;
-    reg [21:0] step_x2_r;
-    reg [21:0] step_y0_r;
-    reg [21:0] step_y1_r;
-    reg [21:0] step_y2_r;
-    reg [23:0] next_quad0_r;
-    reg [23:0] next_quad1_r;
-    reg [23:0] next_quad2_r;
-    reg [2:0] top_left_r;
-    reg [4:0] tile_x_r;
-    reg [4:0] tile_y_r;
-    reg [11:0] target_w_r;
-    reg [11:0] target_h_r;
-    reg scissor_enable_r;
-    reg [11:0] scissor_x_r;
-    reg [11:0] scissor_y_r;
-    reg [12:0] scissor_end_x_r;
-    reg [12:0] scissor_end_y_r;
-    reg [5:0] pair_x_r;
-    reg [5:0] pair_y_r;
-    reg [1:0] pair_covered_r;
-    reg pair_last_r;
+    reg [4:0] qx_r;
+    reg [4:0] qy_r;
+    reg [4:0] qx0_r;
+    reg [4:0] qx1_r;
+    reg [4:0] qy1_r;
+    reg [5:0] clip_x0_r;
+    reg [5:0] clip_y0_r;
+    reg [5:0] clip_x1_r;
+    reg [5:0] clip_y1_r;
+    reg [110:0] row_e_r;
+    reg [110:0] cur_e_r;
+    reg [65:0] sx_r;
+    reg [65:0] sy_r;
+    reg row_start_r;
 
-    wire accept_w;
-    wire advance_w;
-    wire final_w;
-    assign triangle_ready_o = !active_r && !pair_valid_r;
-    assign accept_w = triangle_valid_i && triangle_ready_o && !gpu_stop_i;
-    assign advance_w = active_r && (!pair_valid_r || pair_ready_i) && !gpu_stop_i;
-    assign final_w = column_r == 5'd31 && row_r == 6'd63;
+    reg out_valid_r;
+    reg [4:0] out_x_r;
+    reg [4:0] out_y_r;
+    reg [3:0] out_mask_r;
+    reg out_row_r;
+    reg out_last_r;
 
-    // Three lane-one edge adders; lane zero uses the accumulated edge directly.
-    wire [36:0] lane1_edge0_w;
-    wire [36:0] lane1_edge1_w;
-    wire [36:0] lane1_edge2_w;
-    assign lane1_edge0_w = edge0_r + {{15{step_x0_r[21]}}, step_x0_r};
-    assign lane1_edge1_w = edge1_r + {{15{step_x1_r[21]}}, step_x1_r};
-    assign lane1_edge2_w = edge2_r + {{15{step_x2_r[21]}}, step_x2_r};
-    wire lane0_inside_w;
-    wire lane1_inside_w;
-    assign lane0_inside_w =
-        !edge0_r[36] && (edge0_r != 37'b0 || top_left_r[0]) &&
-        !edge1_r[36] && (edge1_r != 37'b0 || top_left_r[1]) &&
-        !edge2_r[36] && (edge2_r != 37'b0 || top_left_r[2]);
-    assign lane1_inside_w =
-        !lane1_edge0_w[36] && (lane1_edge0_w != 37'b0 || top_left_r[0]) &&
-        !lane1_edge1_w[36] && (lane1_edge1_w != 37'b0 || top_left_r[1]) &&
-        !lane1_edge2_w[36] && (lane1_edge2_w != 37'b0 || top_left_r[2]);
+    wire out_free_w;
+    assign out_free_w = !out_valid_r || quad_ready_i;
+    wire step_w;
+    assign step_w = active_r && out_free_w;
+    wire row_end_w;
+    assign row_end_w = qx_r == qx1_r;
+    wire last_w;
+    assign last_w = row_end_w && qy_r == qy1_r;
+    wire load_w;
+    assign load_w = prim_valid_i && (!active_r || (step_w && last_w));
+    assign prim_ready_o = !active_r || (step_w && last_w);
 
-    wire [11:0] global_x0_w;
-    wire [11:0] global_x1_w;
-    wire [11:0] global_y_w;
-    wire row_visible_w;
-    wire lane0_visible_w;
-    wire lane1_visible_w;
-    assign global_x0_w = {1'b0, tile_x_r, column_r, 1'b0};
-    assign global_x1_w = {1'b0, tile_x_r, column_r, 1'b1};
-    assign global_y_w = {1'b0, tile_y_r, row_r};
-    assign row_visible_w = global_y_w < target_h_r && (!scissor_enable_r ||
-        (global_y_w >= scissor_y_r && {1'b0, global_y_w} < scissor_end_y_r));
-    assign lane0_visible_w = global_x0_w < target_w_r && (!scissor_enable_r ||
-        (global_x0_w >= scissor_x_r && {1'b0, global_x0_w} < scissor_end_x_r));
-    assign lane1_visible_w = global_x1_w < target_w_r && (!scissor_enable_r ||
-        (global_x1_w >= scissor_x_r && {1'b0, global_x1_w} < scissor_end_x_r));
+    // Coverage of the four pixels: edge values at +0, +sx, +sy, +sx+sy.
+    reg [3:0] edge_mask_w;
+    reg [36:0] e_w;
+    reg [21:0] sx_w;
+    reg [21:0] sy_w;
+    reg [36:0] e10_w;
+    reg [36:0] e01_w;
+    reg [36:0] e11_w;
+    integer k;
+    always @(*) begin
+        edge_mask_w = 4'b1111;
+        for (k = 0; k < 3; k = k + 1) begin
+            e_w = cur_e_r[k*37 +: 37];
+            sx_w = sx_r[k*22 +: 22];
+            sy_w = sy_r[k*22 +: 22];
+            e10_w = e_w + {{15{sx_w[21]}}, sx_w};
+            e01_w = e_w + {{15{sy_w[21]}}, sy_w};
+            e11_w = e01_w + {{15{sx_w[21]}}, sx_w};
+            edge_mask_w = edge_mask_w & {!e11_w[36], !e01_w[36], !e10_w[36], !e_w[36]};
+        end
+    end
+    // Only the signs of the +sx and +sx+sy sums decide coverage.
+    wire [71:0] unused_sum_w;
+    assign unused_sum_w = {e10_w[35:0], e11_w[35:0]};
+    wire [5:0] px0_w;
+    wire [5:0] py0_w;
+    assign px0_w = {qx_r, 1'b0};
+    assign py0_w = {qy_r, 1'b0};
+    wire [1:0] col_in_w;
+    wire [1:0] row_in_w;
+    wire [5:0] px1_w;
+    wire [5:0] py1_w;
+    assign px1_w = px0_w + 6'd1;
+    assign py1_w = py0_w + 6'd1;
+    assign col_in_w = {px1_w >= clip_x0_r && px1_w <= clip_x1_r,
+        px0_w >= clip_x0_r && px0_w <= clip_x1_r};
+    assign row_in_w = {py1_w >= clip_y0_r && py1_w <= clip_y1_r,
+        py0_w >= clip_y0_r && py0_w <= clip_y1_r};
+    wire [3:0] mask_w;
+    assign mask_w = edge_mask_w & {col_in_w[1] & row_in_w[1], col_in_w[0] & row_in_w[1],
+        col_in_w[1] & row_in_w[0], col_in_w[0] & row_in_w[0]};
 
-    wire next_row_w;
-    wire [36:0] base0_w;
-    wire [36:0] base1_w;
-    wire [36:0] base2_w;
-    wire [36:0] delta0_w;
-    wire [36:0] delta1_w;
-    wire [36:0] delta2_w;
-    wire [36:0] next_edge0_w;
-    wire [36:0] next_edge1_w;
-    wire [36:0] next_edge2_w;
-    assign next_row_w = row_r[0] && column_r == 5'd31;
-    assign base0_w = next_row_w ? row_edge0_r : edge0_r;
-    assign base1_w = next_row_w ? row_edge1_r : edge1_r;
-    assign base2_w = next_row_w ? row_edge2_r : edge2_r;
-    assign delta0_w = !row_r[0] ? {{15{step_y0_r[21]}}, step_y0_r} :
-        next_row_w ? {{14{step_y0_r[21]}}, step_y0_r, 1'b0} :
-        {{13{next_quad0_r[23]}}, next_quad0_r};
-    assign delta1_w = !row_r[0] ? {{15{step_y1_r[21]}}, step_y1_r} :
-        next_row_w ? {{14{step_y1_r[21]}}, step_y1_r, 1'b0} :
-        {{13{next_quad1_r[23]}}, next_quad1_r};
-    assign delta2_w = !row_r[0] ? {{15{step_y2_r[21]}}, step_y2_r} :
-        next_row_w ? {{14{step_y2_r[21]}}, step_y2_r, 1'b0} :
-        {{13{next_quad2_r[23]}}, next_quad2_r};
-    assign next_edge0_w = base0_w + delta0_w;
-    assign next_edge1_w = base1_w + delta1_w;
-    assign next_edge2_w = base2_w + delta2_w;
+    // Next quad: +2*sx along the row; next row restarts from row start +2*sy.
+    reg [110:0] next_cur_w;
+    reg [110:0] next_row_w;
+    integer n;
+    always @(*) begin
+        for (n = 0; n < 3; n = n + 1) begin
+            next_row_w[n*37 +: 37] = row_e_r[n*37 +: 37] +
+                {{14{sy_r[n*22+21]}}, sy_r[n*22 +: 22], 1'b0};
+            next_cur_w[n*37 +: 37] = row_end_w ? next_row_w[n*37 +: 37] :
+                cur_e_r[n*37 +: 37] + {{14{sx_r[n*22+21]}}, sx_r[n*22 +: 22], 1'b0};
+        end
+    end
 
-    // Control reset only. Payload remains stable throughout downstream backpressure.
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             active_r <= 1'b0;
-            pair_valid_r <= 1'b0;
-            column_r <= 5'b0;
-            row_r <= 6'b0;
-        end else if (gpu_stop_i) begin
-            active_r <= 1'b0;
-            pair_valid_r <= 1'b0;
+            out_valid_r <= 1'b0;
         end else begin
-            if (pair_ready_i) pair_valid_r <= 1'b0;
-            if (accept_w) begin
+            if (load_w) begin
                 active_r <= 1'b1;
-                column_r <= 5'b0;
-                row_r <= 6'b0;
+            end else if (step_w && last_w) begin
+                active_r <= 1'b0;
             end
-            if (advance_w) begin
-                pair_valid_r <= 1'b1;
-                if (!row_r[0]) row_r <= row_r + 6'd1;
-                else if (column_r == 5'd31) begin
-                    column_r <= 5'b0;
-                    row_r <= row_r + 6'd1;
-                end else begin
-                    column_r <= column_r + 5'd1;
-                    row_r <= row_r - 6'd1;
-                end
-                if (final_w) active_r <= 1'b0;
+            if (out_free_w) begin
+                out_valid_r <= active_r;
             end
         end
     end
 
-    // Quad transition is 2*step_x-step_y; row-pair transition is 2*step_y.
-    // Three shared step adders also supply row starts; no duplicate row-start arithmetic.
     always @(posedge clk_i) begin
-        if (accept_w) begin
-            edge0_r <= edge0_i;
-            edge1_r <= edge1_i;
-            edge2_r <= edge2_i;
-            row_edge0_r <= edge0_i;
-            row_edge1_r <= edge1_i;
-            row_edge2_r <= edge2_i;
-            step_x0_r <= step_x0_i;
-            step_x1_r <= step_x1_i;
-            step_x2_r <= step_x2_i;
-            step_y0_r <= step_y0_i;
-            step_y1_r <= step_y1_i;
-            step_y2_r <= step_y2_i;
-            next_quad0_r <= {step_x0_i[21], step_x0_i, 1'b0} -
-                {{2{step_y0_i[21]}}, step_y0_i};
-            next_quad1_r <= {step_x1_i[21], step_x1_i, 1'b0} -
-                {{2{step_y1_i[21]}}, step_y1_i};
-            next_quad2_r <= {step_x2_i[21], step_x2_i, 1'b0} -
-                {{2{step_y2_i[21]}}, step_y2_i};
-            top_left_r <= top_left_i;
-            tile_x_r <= tile_x_i;
-            tile_y_r <= tile_y_i;
-            target_w_r <= target_w_i;
-            target_h_r <= target_h_i;
-            scissor_enable_r <= scissor_enable_i;
-            scissor_x_r <= scissor_x_i;
-            scissor_y_r <= scissor_y_i;
-            scissor_end_x_r <= {1'b0, scissor_x_i} + {1'b0, scissor_w_i};
-            scissor_end_y_r <= {1'b0, scissor_y_i} + {1'b0, scissor_h_i};
-        end else if (advance_w) begin
-            edge0_r <= next_edge0_w;
-            edge1_r <= next_edge1_w;
-            edge2_r <= next_edge2_w;
-            if (next_row_w) begin
-                row_edge0_r <= next_edge0_w;
-                row_edge1_r <= next_edge1_w;
-                row_edge2_r <= next_edge2_w;
+        if (load_w) begin
+            qx_r <= prim_qx0_i;
+            qy_r <= prim_qy0_i;
+            qx0_r <= prim_qx0_i;
+            qx1_r <= prim_qx1_i;
+            qy1_r <= prim_qy1_i;
+            clip_x0_r <= prim_clip_x0_i;
+            clip_y0_r <= prim_clip_y0_i;
+            clip_x1_r <= prim_clip_x1_i;
+            clip_y1_r <= prim_clip_y1_i;
+            row_e_r <= prim_edge_i;
+            cur_e_r <= prim_edge_i;
+            sx_r <= prim_step_x_i;
+            sy_r <= prim_step_y_i;
+            row_start_r <= 1'b0;
+        end else if (step_w) begin
+            if (row_end_w) begin
+                qx_r <= qx0_r;
+                qy_r <= qy_r + 5'd1;
+                row_e_r <= next_row_w;
+            end else begin
+                qx_r <= qx_r + 5'd1;
             end
+            cur_e_r <= next_cur_w;
+            row_start_r <= row_end_w;
         end
-        if (advance_w) begin
-            pair_x_r <= {column_r, 1'b0};
-            pair_y_r <= row_r;
-            pair_covered_r <= {lane1_inside_w && lane1_visible_w && row_visible_w,
-                lane0_inside_w && lane0_visible_w && row_visible_w};
-            pair_last_r <= final_w;
+        if (step_w) begin
+            out_x_r <= qx_r;
+            out_y_r <= qy_r;
+            out_mask_r <= mask_w;
+            out_row_r <= row_start_r;
+            out_last_r <= last_w;
         end
     end
-    assign pair_valid_o = pair_valid_r;
-    assign pair_x_o = pair_x_r;
-    assign pair_y_o = pair_y_r;
-    assign pair_covered_o = pair_covered_r;
-    assign pair_last_o = pair_last_r;
+
+    assign quad_valid_o = out_valid_r;
+    assign quad_x_o = out_x_r;
+    assign quad_y_o = out_y_r;
+    assign quad_mask_o = out_mask_r;
+    assign quad_row_o = out_row_r;
+    assign quad_last_o = out_last_r;
 endmodule

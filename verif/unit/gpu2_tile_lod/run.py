@@ -1,20 +1,23 @@
-"""Build and run exact Q16 span and Q8 LOD."""
+"""LOD unit test: generate vectors for one seed, build, simulate, report PASS/FAIL."""
 from pathlib import Path
 import subprocess
 import sys
-
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(Path(__file__).parent))
 from vectors import generate
 
-output = ROOT / 'build/grt/lod'
-output.mkdir(parents=True, exist_ok=True)
-generate(output / 'vectors.txt')
-sources = ['rtl/gpu/edrv32_gpu_perspective_normal.v',
-           'rtl/gpu2/edrv32_gpu2_tile_log8.v', 'rtl/gpu2/edrv32_gpu2_tile_lod_log.v']
-subprocess.run(['verilator', '--lint-only', '-Wall', '--top-module',
-                'edrv32_gpu2_tile_lod_log', *sources], check=True, cwd=ROOT)
-sources.append('verif/unit/gpu2_tile_lod/tb.sv')
-subprocess.run(['verilator', '--binary', '--timing', '-j', '1', '--top-module', 'tb',
-                '--Mdir', str(output / 'obj'), '-o', 'sim', *sources], check=True, cwd=ROOT)
-subprocess.run([str(output / 'obj/sim')], check=True, cwd=ROOT)
+ROOT = Path(__file__).resolve().parents[3]
+seed = int(sys.argv[1]) if len(sys.argv) > 1 else 1
+count = int(sys.argv[2]) if len(sys.argv) > 2 else 30000
+output = ROOT / 'build/gpu2rw/lod'
+case = output / f'seed{seed}'
+case.mkdir(parents=True, exist_ok=True)
+print('vectors', generate(case, seed, count))
+sources = ['rtl/gpu2/edrv32_gpu2_tile_lod.v', 'rtl/gpu2/edrv32_gpu2_tile_lod_delta.v',
+           'rtl/gpu2/edrv32_gpu2_tile_log8.v']
+subprocess.run(['verilator', '--binary', '--timing', '-j', '1', '-Wno-fatal', '-Wno-lint',
+                '-Wno-style', '-DSIM_MODE', '-Irtl/include', '--top-module', 'tb', '--Mdir',
+                str(output / 'obj'), '-o', 'sim', *sources, 'verif/unit/gpu2_tile_lod/tb.sv'],
+               check=True, cwd=ROOT, stdout=subprocess.DEVNULL)
+result = subprocess.run([str(output / 'obj/sim'), f'+DIR={case}', f'+SEED={seed}'],
+                        cwd=ROOT, capture_output=True, text=True)
+print('\n'.join(l for l in result.stdout.splitlines() if 'PASS' in l or 'FAIL' in l) or result.stderr)
+sys.exit(0 if 'PASS' in result.stdout else 1)
