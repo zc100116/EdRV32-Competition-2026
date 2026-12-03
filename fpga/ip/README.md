@@ -16,6 +16,7 @@ RAS用寄存器，整数乘法由综合推断，无需额外IP。
 | `ip_lutram_gpu2_geom_word16_128` | 分布式 RAM，组合读 | 128×16 | `edrv32_ram_gpu2_geom_word16_128` | G常量，两读副本 | [ip_lutram_gpu2_geom_word16_128.md](ip_lutram_gpu2_geom_word16_128.md) | 待生成 |
 | `ip_lutram_gpu2_geom_word16_256` | 分布式 RAM，组合读 | 256×16 | `edrv32_ram_gpu2_geom_word16_256` | G裁剪工作集、bin元数据 | [ip_lutram_gpu2_geom_word16_256.md](ip_lutram_gpu2_geom_word16_256.md) | 待生成 |
 | —（`GTP_APM_E2`） | APM 完整乘法 | signed18×18，两拍 | `edrv32_apm_gpu2_geom_s18xs18` | G面积，2实例 | [apm_gpu2_geom_s18xs18.md](apm_gpu2_geom_s18xs18.md) | 原语，待探针 |
+| —（`GTP_APM_E2`） | APM 完整乘法 | signed25×18，两拍 | `edrv32_apm_gpu2_tile_s25xs18` | T几何6、setup 15、PolygonOffset 3、透视4，共28实例 | [apm_gpu2_tile_s25xs18.md](apm_gpu2_tile_s25xs18.md) | 原语，待探针 |
 | `ip_lutram_gpu2_geom_word16` | 分布式 RAM，组合读 | 512×16 | `edrv32_ram_gpu2_geom_word16` | G包字段存储 | [ip_lutram_gpu2_geom_word16.md](ip_lutram_gpu2_geom_word16.md) | 待生成 |
 | `ip_lutram_cpu2_rf` | 分布式 RAM，组合读 | 32×32 | `edrv32_ram_cpu2_rf` | W1 RF×2/W2 RF×8；AGU及完成队列数据/元数据共用 | [ip_lutram_cpu2_rf.md](ip_lutram_cpu2_rf.md) | 整核待生成 |
 | `ip_lutram_cpu2_btb` | 分布式 RAM，组合读 | 64×59 | `edrv32_ram_cpu2_btb` | 奇偶BTB×2 | [ip_lutram_cpu2_btb.md](ip_lutram_cpu2_btb.md) | 整数探针待生成 |
@@ -35,9 +36,6 @@ RAS用寄存器，整数乘法由综合推断，无需额外IP。
 | `ip_rom_gpu_recip_q30` | DRM ROM | 1024 × 18，高位种子 | `edrv32_rom_gpu_recip_q30` | GPU project、setup 各 1 份 | [ip_rom_gpu_recip_q30.md](ip_rom_gpu_recip_q30.md) | 待生成 |
 | —（原语 `GTP_APM_E2`） | APM 原语级联 | 25×18 + 48 位后加，移位级联；12 种固定宽乘法 | `edrv32_apm_gpu_*` | GPU geometry、setup | [apm_gpu_cascade.md](apm_gpu_cascade.md) | 原语，不需要生成 |
 | —（原语 `GTP_APM_E2`） | CPU v2 FP32 完整 24×24 乘法，两级移位级联 | fpu-spec 5.2，2 APM / 4 拍 | `edrv32_apm_cpu2_*` | CPU v2 FMA | [apm_cpu2_fpu.md](apm_cpu2_fpu.md) | 原语，不需要生成 |
-| `ip_lutram_gpu2_tile_256x2` | 分布式SDP RAM | 256×2，包装一级读寄存 | `edrv32_ram_gpu2_tile_256x2` | T cache FIFO指针 | [ip_lutram_gpu2_tile_256x2.md](ip_lutram_gpu2_tile_256x2.md) | 待生成 |
-| `ip_lutram_gpu2_tile_256x20` | 分布式SDP RAM | 256×20，包装一级读寄存 | `edrv32_ram_gpu2_tile_256x20` | T cache tag双读副本 | [ip_lutram_gpu2_tile_256x20.md](ip_lutram_gpu2_tile_256x20.md) | 待生成 |
-| `ip_ram_gpu2_tile_data` | True Dual Port DRM | 1024×32，1拍双读/相邻双写 | `edrv32_ram_gpu2_tile_data` | T纹理cache默认16、顶点cache另2实例 | [ip_ram_gpu2_tile_data.md](ip_ram_gpu2_tile_data.md) | 待生成 |
 | `ip_lutram_gpu2_tile_16x32` | 分布式SDP RAM，组合读 | 16×32，包装一级读寄存 | `edrv32_ram_gpu2_tile_16x32` | T透视/队列 | [ip_lutram_gpu2_tile_16x32.md](ip_lutram_gpu2_tile_16x32.md) | 待生成 |
 | `ip_lutram_gpu2_tile_32x32` | 分布式SDP RAM，组合读 | 32×32，包装一级读寄存 | `edrv32_ram_gpu2_tile_32x32` | T透视/队列 | [ip_lutram_gpu2_tile_32x32.md](ip_lutram_gpu2_tile_32x32.md) | 待生成 |
 | `ip_lutram_gpu2_tile_64x32` | 分布式SDP RAM，组合读 | 64×32，包装一级读寄存 | `edrv32_ram_gpu2_tile_64x32` | T透视/队列 | [ip_lutram_gpu2_tile_64x32.md](ip_lutram_gpu2_tile_64x32.md) | 待生成 |
@@ -215,6 +213,5 @@ GPU v2 setup/存储探针（G-P03/G-P04，220 MHz；APM 直接例化 GTP_APM_E2�
 | Geometry bin metadata composite | [组织说明](ip_ram_gpu2_geom_bin_metadata.md) | 1个既有SDP72，55位有效metadata，交接沿预取 |
 | Geometry output cache composite | [组织说明](ip_ram_gpu2_geom_fields.md) | 2个既有SDP72组成512×128，同沿消费旧回应答并接受新请求 |
 
-| GPU v2 tile setup APM pool | [结构说明](ip_apm_gpu2_tile_setup.md) | G2-08 A：每池6 APM，末级结果寄存并入scratch第6沿写入 |
 
 | Geometry stage128 composite | [创建说明](ip_ram_gpu2_geom_stage128.md) | 两个既有512×72 SDP，双份属性、三批描述符/图元与14投影context |
