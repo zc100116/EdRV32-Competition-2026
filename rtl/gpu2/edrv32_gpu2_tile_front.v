@@ -253,18 +253,32 @@ module edrv32_gpu2_tile_front (
     // spec 2.3 flat: every vertex takes the provoking vertex color (list order).
     wire next_flat_w;
     assign next_flat_w = next_tag_w >= 4'd1 && next_tag_w <= 4'd4 && flags_r[7];
-    // Word selects {vertex, lane} of the three attribute outputs, one private copy each:
-    // the selects drive the 768-bit read mux, so a shared register would fan out to all.
-    (* keep = "true", syn_preserve = 1 *) reg [4:0] sel0_r;
-    (* keep = "true", syn_preserve = 1 *) reg [4:0] sel1_r;
-    (* keep = "true", syn_preserve = 1 *) reg [4:0] sel2_r;
+    // Decode on the RAM read edge. Select one word within each vertex once, then
+    // distribute those three words for flat/swap instead of repeating three 24:1 muxes.
+    reg [7:0] lane_sel_r;
+    reg [2:0] vertex_sel0_r;
+    reg [2:0] vertex_sel1_r;
+    reg [2:0] vertex_sel2_r;
+    wire [1:0] vertex0_w;
+    wire [1:0] vertex1_w;
+    wire [1:0] vertex2_w;
+    assign vertex0_w = next_flat_w ? b_prov_r : 2'd0;
+    assign vertex1_w = next_flat_w ? b_prov_r : (b_swap_r ? 2'd2 : 2'd1);
+    assign vertex2_w = next_flat_w ? b_prov_r : (b_swap_r ? 2'd1 : 2'd2);
     reg [3:0] issue_tag_r;
     reg last_r;
+    integer lane_idx;
+    integer vertex_idx;
     always @(posedge clk_i) begin
         if (b_read_w) begin
-            sel0_r <= {next_flat_w ? b_prov_r : 2'd0, tag_lane_w};
-            sel1_r <= {next_flat_w ? b_prov_r : (b_swap_r ? 2'd2 : 2'd1), tag_lane_w};
-            sel2_r <= {next_flat_w ? b_prov_r : (b_swap_r ? 2'd1 : 2'd2), tag_lane_w};
+            for (lane_idx = 0; lane_idx < 8; lane_idx = lane_idx + 1) begin
+                lane_sel_r[lane_idx] <= tag_lane_w == lane_idx[2:0];
+            end
+            for (vertex_idx = 0; vertex_idx < 3; vertex_idx = vertex_idx + 1) begin
+                vertex_sel0_r[vertex_idx] <= vertex0_w == vertex_idx[1:0];
+                vertex_sel1_r[vertex_idx] <= vertex1_w == vertex_idx[1:0];
+                vertex_sel2_r[vertex_idx] <= vertex2_w == vertex_idx[1:0];
+            end
             issue_tag_r <= next_tag_w;
             last_r <= (b_todo_r & ~(12'd1 << next_tag_w)) == 12'd0;
         end
@@ -357,9 +371,31 @@ module edrv32_gpu2_tile_front (
     assign attr_kind_o = issue_tag_r == 4'd0 ? (depth24_r ? 3'd4 : 3'd3) :
         color_w ? K_RGBA : issue_tag_r == 4'd5 ? K_FOG : K_TEX;
     assign attr_tag_o = issue_tag_r;
-    assign attr_f0_o = vram_rd_data_i[{sel0_r, 5'b0} +: 32];
-    assign attr_f1_o = vram_rd_data_i[{sel1_r, 5'b0} +: 32];
-    assign attr_f2_o = vram_rd_data_i[{sel2_r, 5'b0} +: 32];
+    wire [95:0] selected_w;
+    genvar attr_vertex;
+    genvar attr_lane;
+    generate
+        for (attr_vertex = 0; attr_vertex < 3; attr_vertex = attr_vertex + 1) begin : g_vertex
+            genvar attr_bit;
+            for (attr_bit = 0; attr_bit < 32; attr_bit = attr_bit + 1) begin : g_bit
+                wire [7:0] data_w;
+                for (attr_lane = 0; attr_lane < 8; attr_lane = attr_lane + 1) begin : g_lane
+                    assign data_w[attr_lane] =
+                        vram_rd_data_i[attr_vertex*256 + attr_lane*32 + attr_bit];
+                end
+                assign selected_w[attr_vertex*32 + attr_bit] = |(data_w & lane_sel_r);
+            end
+        end
+    endgenerate
+    assign attr_f0_o = ({32{vertex_sel0_r[0]}} & selected_w[31:0]) |
+        ({32{vertex_sel0_r[1]}} & selected_w[63:32]) |
+        ({32{vertex_sel0_r[2]}} & selected_w[95:64]);
+    assign attr_f1_o = ({32{vertex_sel1_r[0]}} & selected_w[31:0]) |
+        ({32{vertex_sel1_r[1]}} & selected_w[63:32]) |
+        ({32{vertex_sel1_r[2]}} & selected_w[95:64]);
+    assign attr_f2_o = ({32{vertex_sel2_r[0]}} & selected_w[31:0]) |
+        ({32{vertex_sel2_r[1]}} & selected_w[63:32]) |
+        ({32{vertex_sel2_r[2]}} & selected_w[95:64]);
 
     // ---------------------------------------------------------------- job entries
     // spec 2.2/2.11 texture unit word for the texture unit's state load (see tex_addr).

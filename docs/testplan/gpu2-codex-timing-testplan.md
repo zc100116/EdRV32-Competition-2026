@@ -4,6 +4,8 @@
 
 独立 Codex 分支，GPU v2 v0.44 §2.6 的 N48 归一化与完整 T 周期契约。
 目标是验证同拍结构化简和扇出驱动复制没有改变数值、列表顺序或吞吐。
+C05 允许纹理地址和矩形各增加一个内部流水边界，记录增加的端到端延迟；
+setup/raster 的发射排程和延迟保持不变。
 
 ## 2. 环境
 
@@ -18,6 +20,8 @@
 | CN02 | 复用 setup_attr 的3000图元/13354属性向量，覆盖各共享normal实例及整个流水 | 原测试数值和延迟通过；full |
 | CN03 | 既有三角形package三个变体 | 数值通过，1792对单/双纹理3584/7168拍不变；full |
 | CN04 | 独立矩形RC06–RC08 | 8880像素正确，NEAREST/LINEAR 1792对为1792/3584拍；full |
+| CN05 | 复用 tex_axis 和 texture 单元既有向量；逐位轴转换、wrap/clamp、cache/背压 | 数值和顺序正确，纹理新增内部级统一暂停/清除；full |
+| CN06 | 复用 rect_walk RC09 及 CN03/CN04 中 raster/front 覆盖；RC09 增加 pair 等待发送及双单元首请求已发送时的 flush | pair 暂存下请求/payload 对齐，双单元/空pair/尾pair无丢失，flush 丢弃在途；front flat/swap及覆盖结果正确；full |
 
 ## 4. 参考模型
 
@@ -40,3 +44,5 @@ RAM/APM、CLMA/CLMS、slow/fast setup/hold、各路径族和实际复制/扇出�
 
 2026-12-03：为C04整体候选建立，CN01位于`verif/unit/gpu2_tile_norm48/`，
 其余复用既有测试。无规格或接口改动。
+2026-12-03：C05 增加 CN05/CN06 复用项；内部切拍允许首片元延迟变化，
+CN03/CN04 的稳态吞吐判据不变，不新增无关测试。

@@ -160,10 +160,9 @@ module edrv32_gpu2_tile (
     );
 
     // ---------------------------------------------------------------- vertex RAM
-    // C02: 381-384 RAM control/address loads; allow regional synthesis replication.
-    wire vram_rd_en_w /* synthesis syn_maxfan = 128 */;
-    wire [1:0] vram_rd_slot_w /* synthesis syn_maxfan = 128 */;
-    wire [1:0] vram_rd_beat_w /* synthesis syn_maxfan = 128 */;
+    wire vram_rd_en_w;
+    wire [1:0] vram_rd_slot_w;
+    wire [1:0] vram_rd_beat_w;
     wire [767:0] vram_rd_data_w;
     edrv32_gpu2_tile_vram u_vram (
         .clk_i(clk_i),
@@ -393,7 +392,7 @@ module edrv32_gpu2_tile (
     wire grad_valid_w;
     wire [2:0] grad_kind_w;
     wire [3:0] grad_tag_w;
-    wire [3:0] grad_slot_w /* synthesis syn_maxfan = 128 */;
+    wire [3:0] grad_slot_w;
     wire [47:0] grad_x_w;
     wire [47:0] grad_y_w;
     wire [9:0] grad_exp_w;

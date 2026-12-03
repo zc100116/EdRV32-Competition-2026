@@ -54,6 +54,7 @@ module edrv32_gpu2_tile_raster (
     reg [110:0] cur_e_r;
     reg [65:0] sx_r;
     reg [65:0] sy_r;
+    reg [68:0] sum_xy_r;
     reg row_start_r;
 
     reg out_valid_r;
@@ -92,13 +93,26 @@ module edrv32_gpu2_tile_raster (
             sy_w = sy_r[k*22 +: 22];
             e10_w = e_w + {{15{sx_w[21]}}, sx_w};
             e01_w = e_w + {{15{sy_w[21]}}, sy_w};
-            e11_w = e01_w + {{15{sx_w[21]}}, sx_w};
+            e11_w = e_w + {{14{sum_xy_r[k*23+22]}}, sum_xy_r[k*23 +: 23]};
             edge_mask_w = edge_mask_w & {!e11_w[36], !e01_w[36], !e10_w[36], !e_w[36]};
         end
     end
-    // Only the signs of the +sx and +sx+sy sums decide coverage.
-    wire [71:0] unused_sum_w;
-    assign unused_sum_w = {e10_w[35:0], e11_w[35:0]};
+
+    // Three signed23 sums, formed once per primitive. The fourth pixel then uses one
+    // edge addition in parallel with the other pixels instead of e + sy followed by sx.
+    integer edge_idx;
+    always @(posedge clk_i) begin
+        if (load_w) begin
+            for (edge_idx = 0; edge_idx < 3; edge_idx = edge_idx + 1) begin
+                sum_xy_r[edge_idx*23 +: 23] <=
+                    {prim_step_x_i[edge_idx*22+21], prim_step_x_i[edge_idx*22 +: 22]} +
+                    {prim_step_y_i[edge_idx*22+21], prim_step_y_i[edge_idx*22 +: 22]};
+            end
+        end
+    end
+    // Only the signs of the three neighbor sums decide coverage.
+    wire [107:0] unused_sum_w;
+    assign unused_sum_w = {e10_w[35:0], e01_w[35:0], e11_w[35:0]};
     wire [5:0] px0_w;
     wire [5:0] py0_w;
     assign px0_w = {qx_r, 1'b0};

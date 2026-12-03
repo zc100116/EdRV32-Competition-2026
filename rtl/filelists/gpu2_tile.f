@@ -29,6 +29,8 @@
 ../gpu2/edrv32_gpu2_tile_tex_level.v
 ../gpu2/edrv32_gpu2_tile_tex_addr.v
 ../gpu2/edrv32_gpu2_tile_tex_axis_shift.v
+../gpu2/edrv32_gpu2_tile_tex_axis_offset.v
+../gpu2/edrv32_gpu2_tile_tex_axis_wrap.v
 ../gpu2/edrv32_gpu2_tile_tex_axis.v
 ../gpu2/edrv32_gpu2_tile_tex_axis_rect.v
 ../gpu2/edrv32_gpu2_tile_tex_tags.v

@@ -2,7 +2,7 @@
 // Spec: gpu-v2-spec 2.11 (affine rectangle sampling), 7 (two pixels per clock nearest).
 // Description: Loads rectangle jobs A/B, walks one even-aligned pixel pair per request,
 //              and emits one payload per pair. Two texture units use consecutive requests.
-//              Per unit, two current and two row coordinates use 33-bit modular addition.
+//              A pair register separates coordinate/coverage generation from sending.
 // Clock domain: clk_gpu.
 module edrv32_gpu2_tile_rect_walk (
     input wire clk_i,
@@ -36,12 +36,14 @@ module edrv32_gpu2_tile_rect_walk (
     localparam S_RUN = 2'd2;
     reg [1:0] state_r;
     reg second_r;
+    reg pair_valid_r;
     wire load0_w;
     wire load1_w;
-    assign job_ready_o = state_r != S_RUN && !flush_i;
+    assign job_ready_o = (state_r == S_UNIT1 || (state_r == S_IDLE && !pair_valid_r)) &&
+        !flush_i;
     assign load0_w = job_valid_i && job_ready_o && state_r == S_IDLE;
     assign load1_w = job_valid_i && job_ready_o && state_r == S_UNIT1;
-    assign busy_o = state_r != S_IDLE;
+    assign busy_o = state_r != S_IDLE || pair_valid_r;
 
     reg [5:0] x0_r;
     reg [5:0] x1_r;
@@ -123,20 +125,55 @@ module edrv32_gpu2_tile_rect_walk (
     wire both_tex_w;
     assign any_tex_w = |tex_en_i;
     assign both_tex_w = &tex_en_i;
-    assign req_valid_o = state_r == S_RUN && mask_w != 2'b0 && any_tex_w &&
+
+    // The single pair slot can retire and refill on the same edge. Job constants stay
+    // live until it drains; only coordinates, position and mask need another register.
+    reg [65:0] pair_s0_r;
+    reg [65:0] pair_t0_r;
+    reg [65:0] pair_s1_r;
+    reg [65:0] pair_t1_r;
+    reg [4:0] pair_x_r;
+    reg [5:0] pair_y_r;
+    reg [1:0] pair_mask_r;
+    wire sent_w;
+    assign req_valid_o = pair_valid_r && any_tex_w &&
         (second_r || pay_ready_i) && !flush_i;
     wire take_w;
     assign take_w = req_valid_o && req_ready_i;
-    assign step_w = state_r == S_RUN && !flush_i && (mask_w == 2'b0 ||
-        (!any_tex_w && pay_ready_i) || (take_w && (!both_tex_w || second_r)));
-    assign pay_we_o = state_r == S_RUN && mask_w != 2'b0 && !second_r && pay_ready_i &&
+    assign sent_w = pair_valid_r && !flush_i &&
+        ((!any_tex_w && pay_ready_i) || (take_w && (!both_tex_w || second_r)));
+    assign step_w = state_r == S_RUN && !flush_i && (!pair_valid_r || sent_w);
+    assign pay_we_o = pair_valid_r && !second_r && pay_ready_i &&
         (!any_tex_w || req_ready_i) && !flush_i;
     assign req_unit_o = second_r || !tex_en_i[0];
-    assign req_s0_o = req_unit_o ? s0_w[65:33] : s0_w[32:0];
-    assign req_t0_o = req_unit_o ? t0_w[65:33] : t0_w[32:0];
-    assign req_s1_o = req_unit_o ? s1_w[65:33] : s1_w[32:0];
-    assign req_t1_o = req_unit_o ? t1_w[65:33] : t1_w[32:0];
+    assign req_s0_o = req_unit_o ? pair_s0_r[65:33] : pair_s0_r[32:0];
+    assign req_t0_o = req_unit_o ? pair_t0_r[65:33] : pair_t0_r[32:0];
+    assign req_s1_o = req_unit_o ? pair_s1_r[65:33] : pair_s1_r[32:0];
+    assign req_t1_o = req_unit_o ? pair_t1_r[65:33] : pair_t1_r[32:0];
     assign req_lod_o = req_unit_o ? lod_w[25:13] : lod_w[12:0];
+
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin
+            pair_valid_r <= 1'b0;
+        end else if (flush_i) begin
+            pair_valid_r <= 1'b0;
+        end else if (step_w) begin
+            pair_valid_r <= mask_w != 2'b0;
+        end else if (sent_w) begin
+            pair_valid_r <= 1'b0;
+        end
+    end
+    always @(posedge clk_i) begin
+        if (step_w) begin
+            pair_s0_r <= s0_w;
+            pair_t0_r <= t0_w;
+            pair_s1_r <= s1_w;
+            pair_t1_r <= t1_w;
+            pair_x_r <= x_r[5:1];
+            pair_y_r <= y_r;
+            pair_mask_r <= mask_w;
+        end
+    end
 
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
@@ -149,7 +186,7 @@ module edrv32_gpu2_tile_rect_walk (
             if (load0_w) state_r <= tex_en_i[1] ? S_UNIT1 : S_RUN;
             if (load1_w) state_r <= S_RUN;
             if (step_w && last_w) state_r <= S_IDLE;
-            if (step_w) second_r <= 1'b0;
+            if (sent_w) second_r <= 1'b0;
             else if (take_w && both_tex_w) second_r <= 1'b1;
         end
     end
@@ -173,8 +210,8 @@ module edrv32_gpu2_tile_rect_walk (
     // Reuse the quad payload's first row. Bit 294 marks a pair, bit 295 carries y[0].
     wire [68:0] pixel_w;
     assign pixel_w = {fog_r, primary_r, z_r};
-    assign pay_data_o = {24'b0, y_r[0], 1'b1, 138'b0, pixel_w, pixel_w, tex_en_i,
-        2'b0, mask_w, y_r[5:1], x_r[5:1], 2'b0};
+    assign pay_data_o = {24'b0, pair_y_r[0], 1'b1, 138'b0, pixel_w, pixel_w, tex_en_i,
+        2'b0, pair_mask_r, pair_y_r[5:1], pair_x_r, 2'b0};
     wire [18:0] unused_job_w;
     assign unused_job_w = {job_data_i[319:304], job_data_i[2:0]};
 endmodule

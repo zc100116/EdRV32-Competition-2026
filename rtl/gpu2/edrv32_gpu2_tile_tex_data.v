@@ -92,9 +92,8 @@ module edrv32_gpu2_tile_tex_data (
     wire fill_wr_en_w;
     wire [5:0] fill_wr_addr_w;
     wire [255:0] fill_wr_data_w;
-    // Fill FIFO control fans across 256 data bits; local copies retain the read edge.
-    wire fill_rd_en_w /* synthesis syn_maxfan = 128 */;
-    wire [5:0] fill_rd_addr_w /* synthesis syn_maxfan = 128 */;
+    wire fill_rd_en_w;
+    wire [5:0] fill_rd_addr_w;
     wire [255:0] fill_rd_data_w;
 
     edrv32_sync_fifo_ram #(
