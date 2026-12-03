@@ -11,12 +11,12 @@
 | A：每平面共享组/像素步进加法器 | Codex Sol high | 冻结C08结构 | 严格lint、配对代理，原package周期不变 | [x] 76637423f审查通过，集成f4df6bf8f；代理−705 LUT6/FF不变 |
 | B：定点转换尾零舍入判定 | Codex Sol high | 冻结C08结构 | B08/B09、严格lint、配对代理 | [x] e48b2300b验证完成；父模块−8 LUT6/+14 FF，本轮不纳入 |
 | C：仅四个tag bank替换现有DRM | Codex Sol high | 冻结C08结构 | tex4000、RAM时序、严格lint、+4DRM清单 | [x] 716b037a4审查通过，集成0a61e7fe4；tex周期不变，代理周边−154 LUT6 |
-| D：组合候选评审/整包/物理测量 | 协调者/Windows worker | A/B/C产物 | C07同条件性能、资源、时序与拥塞联合比较 | [~] A+C集成0a61e7fe4，整T严格lint/风格、组合回归通过且周期不变；C08任务卡待下发 |
+| D：组合候选评审/整包/物理测量 | 协调者/Windows worker | A/B/C产物 | C07同条件性能、资源、时序与拥塞联合比较 | [~] A+C集成0a61e7fe4，整T严格lint/风格、组合回归通过且周期不变；冻结b8a994c2a已下发ctx_6e0874038335/task_3763f655c21f，待固定PDS结果 |
 
 三项从c602046b6并行派发，同属run_d24f29cbc0b0；task分别为task_5d3e7941586a、
 task_0083510aa11d、task_7f25ed613e82。回执launch.effective均确认gpt-6.1-sol/high。
 仿真/代理使用sim-vm的/tmp/gpu2-codex-c08-shade、-fixed、-tag隔离目录。
-A/B/C worker保留供必要的后续复核，不另发纯确认任务。候选为A+C，PDS尚未运行。
+A/B/C worker保留供必要的后续复核，不另发纯确认任务。候选为A+C，PDS任务已送达保留的Windows worker，待执行及结果回传。
 已回收的证据见docs/reports/2026-12-03-resource-gpu2-codex-c08.md。
 
 ## 1. 目标与比较条件
