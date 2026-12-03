@@ -269,11 +269,12 @@ module edrv32_gpu2_tile_tex_tags (
         end
     end
     reg t1_linear_r;
+    integer nl;
     always @(*) begin
         t1_linear_r = 1'b0;
-        for (n = 0; n < 4; n = n + 1) begin
-            if (t1_need_r[n]) begin
-                t1_linear_r = t1_tag_r[n*30+29];
+        for (nl = 0; nl < 4; nl = nl + 1) begin
+            if (t1_need_r[nl]) begin
+                t1_linear_r = t1_tag_r[nl*30+29];
             end
         end
     end

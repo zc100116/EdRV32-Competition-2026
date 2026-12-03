@@ -160,12 +160,13 @@ module edrv32_gpu2_tile_tex_filter (
     reg [12:0] h_info_r;
     reg [31:0] bilinear_w;
     reg [95:0] sum_w;
+    integer cb;
     always @(*) begin
         bilinear_w = 32'd0;
-        for (c = 0; c < 4; c = c + 1) begin
-            sum_w[c*24 +: 24] = {g2_row_r[c*17 +: 16], 8'b0} + y_product_w[c*36 +: 24] +
-                                24'd32768;
-            bilinear_w[c*8 +: 8] = sum_w[c*24 + 16 +: 8];
+        for (cb = 0; cb < 4; cb = cb + 1) begin
+            sum_w[cb*24 +: 24] = {g2_row_r[cb*17 +: 16], 8'b0} + y_product_w[cb*36 +: 24] +
+                24'd32768;
+            bilinear_w[cb*8 +: 8] = sum_w[cb*24 + 16 +: 8];
         end
     end
     always @(posedge clk_i or negedge rst_n_i) begin
@@ -238,12 +239,13 @@ module edrv32_gpu2_tile_tex_filter (
     // F9: mixed color, then lane assembly.
     reg [31:0] mixed_w;
     reg [63:0] mix_sum_w;
+    integer cm;
     always @(*) begin
         mixed_w = 32'd0;
-        for (c = 0; c < 4; c = c + 1) begin
-            mix_sum_w[c*16 +: 16] = {m2_base_r[c*8 +: 8], 8'b0} + m_product_w[c*36 +: 16] +
-                                    16'd128;
-            mixed_w[c*8 +: 8] = mix_sum_w[c*16 + 8 +: 8];
+        for (cm = 0; cm < 4; cm = cm + 1) begin
+            mix_sum_w[cm*16 +: 16] = {m2_base_r[cm*8 +: 8], 8'b0} + m_product_w[cm*36 +: 16] +
+                16'd128;
+            mixed_w[cm*8 +: 8] = mix_sum_w[cm*16 + 8 +: 8];
         end
     end
 
