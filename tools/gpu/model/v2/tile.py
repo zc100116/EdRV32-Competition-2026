@@ -206,8 +206,18 @@ def primitive(ddr, addresses, provoking, state, target, origin, buffer):
         return persp.coordinates(*(evaluate(f'{unit}{c}', x, y) for c in ('s', 't', 'q')))
 
     lods = {}
+    # §2.6.11: Z, RGBA and fog leave the block-float path as Q16 fixed planes.
     z = planes['z']
-    gx, gy = (pixel.exact(setup.BF(v, z[3])) for v in z[1:3])
+    depth_max = (1 << target.depth_bits) - 1
+    offset = 0
+    if len(vertices) == 3 and state.flags & 64:
+        gx, gy = (pixel.exact(setup.BF(v, z[3])) for v in z[1:3])
+        offset = pixel.nearest((max(abs(gx), abs(gy)) * state.factor * depth_max + state.units)
+                               * (1 << setup.FIXED_BITS))
+    fixed = {'z': setup.fixed_plane(z, depth_max, 42, offset)}
+    fixed.update({f'c{c}': setup.fixed_plane(planes[f'c{c}'], 255, 26) for c in range(4)})
+    if 'fog' in planes:
+        fixed['fog'] = setup.fixed_plane(planes['fog'], 4096, 31)
     coverage = raster.coverage(vertices, state.flags)
     for y in range(origin[1], origin[1] + 64):
         for x in range(origin[0], origin[0] + 64):
@@ -216,7 +226,8 @@ def primitive(ddr, addresses, provoking, state, target, origin, buffer):
                 continue
             if (x, y) not in buffer or (state.flags & 1 and not inside(state.scissor, x, y)):
                 continue
-            primary = tuple(setup.quantize(evaluate(f'c{c}', x, y), 8) for c in range(4))
+            primary = tuple(setup.fixed_output(fixed[f'c{c}'], origin, x, y, 255)
+                            for c in range(4))
             color = primary
             for unit, t in enumerate(state.textures):
                 if not t.enabled:
@@ -233,12 +244,10 @@ def primitive(ddr, addresses, provoking, state, target, origin, buffer):
                 color = env.apply(color, texel, t.base_format, t.mode, t.constant,
                                   primary, t.combine)
             if state.flags & (1 << 10):
-                color = pixel.fog(color, pixel.exact(evaluate('fog', x, y)), state.fog_rgb)
+                color = pixel.fog_q12(color, setup.fixed_output(fixed['fog'], origin, x, y, 4096),
+                                      state.fog_rgb)
             color = color[:3] + (pixel.nearest(pixel.Fraction(color[3] * c, 255)),)
-            value = pixel.exact(evaluate('z', x, y))
-            depth = (pixel.depth(value, gx, gy, state.factor, state.units, target.depth_bits)
-                     if len(vertices) == 3 and state.flags & 64
-                     else pixel.quantize(value, target.depth_bits))
+            depth = setup.fixed_output(fixed['z'], origin, x, y, depth_max)
             old = buffer[x, y]
             source = pixel.output(color, target.color_format)
             blended = (pixel.blend(color, pixel.destination_rgba8(old.color, target.color_format),

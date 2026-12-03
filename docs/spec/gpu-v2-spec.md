@@ -2,8 +2,8 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | v0.40 |
-| 日期 | 2026-12-02 |
+| 版本 | v0.41 |
+| 日期 | 2026-12-03 |
 | 状态 | 草案（重写版，用户 2026-12-02 授权按推荐项定稿后开工）；不替代已上板的 gpu-spec v0.6 |
 | 范围 | GPU v2 IP、原生命令、ES 1.1 驱动及桌面 GL 1.x 兼容层的边界 |
 | 关联文档 | docs/testplan/gpu-v2-testplan.md、docs/plan/gpu-v2-plan.md；docs/design/2026-11-27-gpu-v2-architecture.md（M-9 为架构准则）；docs/design/2026-12-02-gpu2-rewrite-microarch.md（重写版微架构与资源预算）；gpu-soc-spec.md；edrv32-soc-spec.md §4、§7 |
@@ -249,11 +249,13 @@ bin 必须覆盖裁后图元 bbox 与目标/scissor 相交的 64×64 tile，边�
 3. 每属性顶点必须先 N48，再按三个顶点中**非零值**的最大指数对齐，得到 v0/v1/v2；零值不参与选择指数，对齐后仍为 0；三个值都为 0 时指数取 0。令 d1=v1−v0、d2=v2−v0；dx1/dy1、dx2/dy2 为相对顶点 Q4 差。分子 `nx=d1*dy2−d2*dy1`、`ny=dx1*d2−dx2*d1` 必须保留完整 signed82，再 N48；不得在相减前分别截去乘积低位。
 4. gx/gy 必须分别为分子 N48（指数加 4，梯度单位为每像素）乘面积倒数再 N48。两个非零块浮点数相加必须以 `max(ea,eb)−3` 对齐、R 后相加再 N48；一个加数为 0 时，结果必须等于另一个加数，不得先对齐或舍入；两个都为 0 时结果为 (0,0)。乘法必须先完整积再 N48。
 5. 在锚点像素中心求 `S=v0+gx*(16*ax+8−sx0)/16+gy*(16*ay+8−sy0)/16`，必须按先 x/y 局部乘积 N48、相加 N48、再加 v0 N48 的次序。S/gx/gy 必须在源锚点选同一指数 e：对三者中的**非零值**计算“指数＋尾数绝对值的位宽”，e 为其中最大值减 47；三者都为 0 时 e 取 0。再以 e 对三者做最近舍入，得到 signed48；舍入溢出时 e 加1后重新量化。
-6. 每 tile 重建必须得到相同 `(S,gx,gy,e)`；tile 原点 `(tx,ty)` 必须只作整数 `S'=S+(tx−ax)*gx+(ty−ay)*gy`。S'、像素整数步进及送往透视归一化和量化的输入必须保留 signed62（v0.28 的 4096 viewport 加 64 像素锚点对齐，|T|<(1+2×4162)×2^47<2^61）；`tx−ax`、`ty−ay` 以 tile 为单位每轴 7 位无符号；gx/gy/e 不得逐 tile 重量化。平面只在片上在途存储，不得写 DDR 平面表。
-7. 像素值必须为 `T=S'+(x−tx)*gx+(y−ty)*gy`，物理值 `T*2^e`。逐行/逐 lane 增量计算必须与直接求值逐位相同。重定位和步进不得再舍入。helper 像素同样求值。
+6. 每 tile 重建必须得到相同 `(S,gx,gy,e)`（Z、RGBA、雾随后按第 11 条转为定点）；tile 原点 `(tx,ty)` 必须只作整数 `S'=S+(tx−ax)*gx+(ty−ay)*gy`。S'、像素整数步进及送往透视归一化和量化的输入必须保留 signed62（v0.28 的 4096 viewport 加 64 像素锚点对齐，|T|<(1+2×4162)×2^47<2^61）；`tx−ax`、`ty−ay` 以 tile 为单位每轴 7 位无符号；gx/gy/e 不得逐 tile 重量化。平面只在片上在途存储，不得写 DDR 平面表。
+7. 纹理坐标属性的像素值必须为 `T=S'+(x−tx)*gx+(y−ty)*gy`，物理值 `T*2^e`。逐行/逐 lane 增量计算必须与直接求值逐位相同。重定位和步进不得再舍入。helper 像素同样求值。
 8. 深度、RGBA、fog 必须按屏幕线性规则插值；纹理必须独立处理 `s_j/w,t_j/w,q_j/w`，取 `s_j/q_j,t_j/q_j`。q0=q1=1 时可共用 1/w；必须保留一般两分母能力。
 9. 透视后归一化算术初值沿用 v0.6 §2.13 第8–12条的18位幅值、signed10指数、3保护位对齐、倒数和每次 N 舍入位置，输入平面改为上述 T/e；Q8 UV 输出不得饱和。零值规则同第3–5条：选择对齐指数时不看零值，一个加数为 0 时结果等于另一个加数。像素处 q 平面为 0 时，该纹理单元的 s/q、t/q 输出 0；负分母按符号正常计算，不丢弃像素。输入为第7条的 T/e，不再经过 FP32。
-10. LOD 必须在屏幕偶数对齐 2×2 组计算；覆盖组内四 helper 均参与，包括目标/scissor 外点。必须取四对相邻像素的 U/V 差绝对值最大值作为跨度，按 v0.6 Q16 差分和 Q8 log2 表定义计算。深度/颜色输出必须在指定输出点量化到目标位宽；D16 必须把归一化 Z 乘65535后最近舍入，RGBA8 必须把归一化通道乘255后最近舍入，再夹至合法区间；D24 对应乘2^24−1。颜色的输出点和量化见 2.9：从该点的值一次 R 到目标位宽，不得在输出点之后再插入一次 8 位量化。
+10. LOD 必须在屏幕偶数对齐 2×2 组计算；覆盖组内四 helper 均参与，包括目标/scissor 外点。必须取四对相邻像素的 U/V 差绝对值最大值作为跨度，按 v0.6 Q16 差分和 Q8 log2 表定义计算。深度/颜色输出必须在指定输出点量化到目标位宽，输出比例 M：D16 为 65535，D24 为 2^24−1，RGBA8 为 255。三角形、线和点的 Z、RGBA、雾按第 11 条定点求值；矩形的常量 Z（2.11）必须把 FP32 精确值乘 M 后一次 R 再夹至 [0,M]。颜色的输出点和量化见 2.9：从该点的值一次 R 到目标位宽，不得在输出点之后再插入一次 8 位量化。
+
+11. Z、RGBA、雾必须在得到 tile 原点平面 `(S',gx,gy,e)` 后转为每图元 Q16 定点平面：输出比例 M 为 RGBA 255、雾 4096、Z 2^D−1；对 X∈{S',gx,gy} 取 `P_X=R(X*M*2^(e+16))`（e+16≥0 时为精确左移），只保留低 W 位，W 为 RGBA 26、雾 31、Z 42。三角形启用 PolygonOffset 时 P_S 再加 `R((max(abs(gx),abs(gy))*2^e*M*factor+units)*2^16)`，factor、units 为像素包 w3、w4 的精确值。像素值 `T=P_S+(x−tx)*P_gx+(y−ty)*P_gy` 按 W 位回绕求和后作有符号数，输出为 `floor((T+2^15)/2^16)` 夹到 [0,M]；雾的输出即 Q12 雾因子。helper 像素不求这些值。与按第 6–7 条精确求和再一次 R 相比，只有离舍入点不到约 2^−10 LSB 的值可能差 1（模型实测约 0.02% 像素，设计记录 2026-12-03-gpu2-fixed-planes）。
 
 setup 的乘法器数量、在途三角形数和暂存组织由实现决定，吞吐见第 7 节。能力必须容纳一般纹理投影和双面所需属性；11/16 属性仅是性能计费样本，不得删除完整 ES 属性。
 
@@ -297,7 +299,7 @@ texture cache 必须只缓存 DDR texture 对象，默认64 KiB，可配128/192 
 
 COMBINE 的表达式必须分别为REPLACE=a0、MODULATE=a0*a1、ADD=a0+a1、ADD_SIGNED=a0+a1−0.5、INTERPOLATE=a0*a2+a1*(1−a2)、SUBTRACT=a0−a1；alpha同形。DOT3必须为4*sum((a0.rgb−0.5)*(a1.rgb−0.5))，广播至RGB；DOT3_RGBA还必须广播alpha并忽略独立alpha表达式。合法RGB operand必须支持SRC_COLOR/ONE_MINUS_SRC_COLOR/SRC_ALPHA/ONE_MINUS_SRC_ALPHA，alpha operand只取后两者；相应scale后必须夹取。
 
-雾因子必须在顶点按 abs(ze) 计算并夹到[0,1]：LINEAR=(end−d)/(end−start)，EXP=exp(−density*d)，EXP2=exp(−(density*d)^2)。插值后必须在两纹理环境之后执行 `RGB=f*C+(1−f)*fogRGB`，alpha 不变。插值后的 f 必须夹到 [0,1] 并 R 到 Q12（1.0 为 4096，13 位），按 `R((f*C+(4096−f)*fogRGB)/4096)` 一次舍入。
+雾因子必须在顶点按 abs(ze) 计算并夹到[0,1]：LINEAR=(end−d)/(end−start)，EXP=exp(−density*d)，EXP2=exp(−(density*d)^2)。插值后必须在两纹理环境之后执行 `RGB=f*C+(1−f)*fogRGB`，alpha 不变。插值后的 f 按 2.6 第 11 条得到 Q12（1.0 为 4096，13 位），按 `R((f*C+(4096−f)*fogRGB)/4096)` 一次舍入。
 
 像素必须按以下顺序串行等效：
 
@@ -310,7 +312,7 @@ COMBINE 的表达式必须分别为REPLACE=a0、MODULATE=a0*a1、ADD=a0+a1、ADD
 7. 转换至目标表示后执行16种 logic op：CLEAR/AND/AND_REVERSE/COPY/AND_INVERTED/NOOP/XOR/OR/NOR/EQUIV/INVERT/OR_REVERSE/COPY_INVERTED/OR_INVERTED/NAND/SET；logic 开启必须旁路 blend。dither 初值恒等，但 enable 必须保存/查询且默认开启。
 8. RGBA 各通道 mask 合并旧存储值。RGB565 的 A mask 无写效果。连续同像素/同目标字的 RMW 必须保持上述顺序。
 
-PolygonOffset 必须在深度比较前加 `max(abs(dz/dx),abs(dz/dy))*factor+r*units`；r 必须为 1/(2^D−1)，D 为目标深度位数。偏移量必须与归一化 Z 以完整精度相加，随 2.6 第10条的深度量化一次 R，再夹到 [0,2^D−1]，不得先单独量化偏移量。clear 必须遵守 scissor、RGBA/depth/stencil mask，且必须保留未写通道。
+PolygonOffset 必须在深度比较前加 `max(abs(dz/dx),abs(dz/dy))*factor+r*units`；r 必须为 1/(2^D−1)，D 为目标深度位数。偏移量按 2.6 第 11 条以 Q16 加到 Z 定点平面的起点，随像素输出一次 R，再夹到 [0,2^D−1]。clear 必须遵守 scissor、RGBA/depth/stencil mask，且必须保留未写通道。
 
 ### 2.10 tile load/store、ReadPixels 与可选功能
 
@@ -548,5 +550,6 @@ ABORT 必须停止取新命令，同时放弃全部未完成的列表（最多�
 | 2026-11-29 | v0.33 | 目标描述符写明 C/D/S 基址 64 B 对齐、pitch 32 B 倍数（G-RP 提出；行首对齐 beat，免去跨 beat 拼接；IP 不强制 SoC 的 4 KiB） |
 | 2026-11-30 | v0.34 | G2-09 定稿：线覆盖改按 d²（只用共享 RCP、不求平方根）查 TL，TP/TL 表值与运算顺序写入附表 A；smooth 点与线的 bbox 扩 16 Q4（防止跨 tile 漏覆盖）。依据 G-M07（0a42a0c99，报告 docs/reports/2026-11-29-precision-gpu2-points-lines.md） |
 | 2026-11-30 | v0.35 | 几何包 w12[17] 增加 POINT_SMOOTH 副本，供 bin 按 v0.34 扩展 smooth 点 bbox；G 不必为一位标志额外读取像素包（G-RG 提出） |
+| 2026-12-03 | v0.41 | 用户 2026-12-03 选择定点：三角形/线/点的 Z、RGBA、雾在 tile 原点平面后转为每图元 Q16 定点（2.6 第 11 条，PolygonOffset 并入定点起点），纹理坐标保持块浮点；输出仅在舍入点附近约 0.02% 像素差 1 LSB；省去逐像素 62 位求和与可变位置量化。依据 docs/design/2026-12-03-gpu2-fixed-planes.md |
 | 2026-12-02 | v0.40 | 重写版（用户 2026-12-02 决定由 Claude 亲自重写全部 RTL，目标为保持性能下资源最少、时序最好）：第 7 节改为顶点 2.5M/s、setup 5M/s、三角形 1 像素/拍、矩形和像素后端 2 像素/拍，加参考场景 S1–S5（720p 目标 30 fps）；删除内部结构的强制条款（上下文数、setup 池、双光栅 lane、静态排程控制字、SFU II4、cache 组织），由微架构记录给出；范围定为 ES 1.1 + 2D GUI 加速，不做 ES 2.0：新增 DRAW_RECT（取代 DRAW_QUAD）、COPY_RECT、线性存储纹理、R/B 交换、MIRRORED_REPEAT、混合方程、stencil 回绕、COMBINE 交叉源（2.11）；纹理上限 1024，aliased 点 1–64；后处理 AA 本轮不做。依据：本会话的负载评估（上板视频 v1 实测与 GLQuake 级估算）和 docs/design/2026-12-02-gpu2-rewrite-microarch.md |
 | 2026-11-30 | v0.36 | 用户决定 clk_gpu 设计频率由 200 MHz 改为 150 MHz（与 CPU 统一，探针约束 165 MHz）：性能指标本就按 150 MHz 定义；按 220 MHz 约束继续切逻辑、复制会让 FF 和拥塞一起上涨（卡 118 第 2 轮 143 MHz、卡 120 资源失控） |

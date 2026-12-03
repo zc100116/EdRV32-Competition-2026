@@ -52,7 +52,11 @@ def blend(source, destination, source_factor, destination_factor, target):
 
 
 def fog(color, value, fog_rgb):
-    f = nearest(min(Fraction(1), max(Fraction(0), value)) * 4096)
+    return fog_q12(color, nearest(min(Fraction(1), max(Fraction(0), value)) * 4096), fog_rgb)
+
+
+def fog_q12(color, f, fog_rgb):
+    """Q12 fog factor f in [0,4096]."""
     return (*(nearest(Fraction(f * c + (4096 - f) * k, 4096))
               for c, k in zip(color[:3], fog_rgb)), color[3])
 

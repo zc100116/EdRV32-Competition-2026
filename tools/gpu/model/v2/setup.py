@@ -117,6 +117,29 @@ def evaluate(record, origin, x, y):
     return BF(s + (x - origin[0]) * gx + (y - origin[1]) * gy, e)
 
 
+FIXED_BITS = 16
+
+
+def fixed_plane(record, scale, width, offset=0):
+    """§2.6.11: tile-origin Z/RGBA/fog plane times its output scale, R to Q16, kept
+    modulo 2^width; offset is an already rounded Q16 addend of the start value."""
+    s, gx, gy, e = record
+    mask = (1 << width) - 1
+
+    def convert(v):
+        return shift(v * scale, -(e + FIXED_BITS))
+    return ((convert(s) + offset) & mask, convert(gx) & mask, convert(gy) & mask, width)
+
+
+def fixed_output(record, origin, x, y, maximum):
+    """§2.6.11: Q16 pixel value as signed width-bit, R to an integer, clamped."""
+    s, gx, gy, width = record
+    t = (s + (x - origin[0]) * gx + (y - origin[1]) * gy) & ((1 << width) - 1)
+    if t >> (width - 1):
+        t -= 1 << width
+    return min(maximum, max(0, (t + (1 << (FIXED_BITS - 1))) >> FIXED_BITS))
+
+
 def quantize(value, bits):
     """§2.6.10 normalized BF depth (16/24) or color (8) at output."""
     maximum = (1 << bits) - 1
