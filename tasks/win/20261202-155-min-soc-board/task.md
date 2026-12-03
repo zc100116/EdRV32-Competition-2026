@@ -114,7 +114,7 @@ PDS 2022.2-SP6.1（`G:\Program\pango\PDS_2022.2-SP6.1\bin`），PG2L200H-6 FBB67
 
 | 步骤 | 内容 |
 |---|---|
-| 1 | 在共享检出 `git fetch origin`，按第 2 节的方法找到本卡最新提交。在 `G:/orca/p155/EdRV32-Competition-2026` 中执行 `git rebase <本卡最新提交>`，记录 HEAD。这个分支只有本卡的结果提交 |
+| 1 | 在共享检出 `git fetch origin`，按第 2 节的方法找到本卡最新提交（它在 CPU 修复提交之后，提交信息为 `tasks: card 155 round 3 start`）。在 `G:/orca/p155/EdRV32-Competition-2026` 中执行 `git rebase <本卡最新提交>`，记录 HEAD。这个分支只有本卡的结果提交 |
 | 2 | 六个工程的 IDF 以 `G:/orca/p155/EdRV32-FPGA/w1n/ipcore` 中第 2 轮的 IDF 为准：它们按厂商格式编写（格式参考 `src/vendor_idf/`），第 2 轮上板已经能够启动。把它们复制到另外五个工程。`artifacts/idf/` 是第 1 轮的备份，不要使用。`ip_ram_sram128` 的初始化文件指向本工程配置的新 `src/<配置>/ip_ram_sram128.dat`，`ip_rom_boot` 指向 `src/ip_rom_boot.dat`，都用绝对路径。其余 IP 同第 4 节 |
 | 3 | 每个工程重新生成 IP，从头跑完整流程（第 5 节步骤 2～5）。批次同第 2 节，但开始每一批之前先数这台机器上正在运行的 PDS 进程，包括其他工作的进程，保证总数不超过 3 个，不够就等 |
 | 4 | 每个工程在综合后网表或报告中核对初始化内容：<br>- ROM：地址 0 起前 4 个字；<br>- SRAM：地址 0 起前 4 个字，以及 `.dat` 中间任取一行。<br>与对应 `.dat` 不一致时，该工程停下，用 ask 报告 |
