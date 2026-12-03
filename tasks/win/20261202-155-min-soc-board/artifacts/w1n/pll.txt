@@ -1,0 +1,9 @@
+﻿PLL: ip_pll_cpu150; PDS IP Compiler 2022.2-SP6.1; PG2L200H-6 FBB676.
+Actual CLKOUT0 150.000 MHz, input 27.000 MHz, VCO 843.750 MHz.
+PDS createDivideParam.tcl result, coordinator authorized reuse after p155 deletion: I=1, M=2, F=15.625, O0=5.625.
+Generated RTL: CLKIN_FREQ=27; STATIC_RATIOI=1; STATIC_RATIOM=2; STATIC_RATIOF=15.625; STATIC_RATIO0=5.625; other disabled output dividers=1.
+INTERNAL_FB=CLKOUTF; EXTERNAL_FB=DISABLE; STATIC_PHASE0=STATIC_CPHASE0=0; STATIC_DUTY0=5 (vendor basic-page algorithm with int(ODIV)=5 and requested duty 50%).
+Standalone regeneration G:/orca/p155/pll_verify: 0 errors, 0 warnings.
+Only ports: clkin1 input, clkout0 output, lock output; all scalar. Extra SYN ports disabled.
+Six projects use identical PLL IDF; backups artifacts/idf/<project>/ip_pll_cpu150/ip_pll_cpu150.idf.
+GUI screenshots: 未取得 (headless generation authorized).
