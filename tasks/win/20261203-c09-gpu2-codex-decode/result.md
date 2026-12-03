@@ -15,7 +15,7 @@
 | Slow | +0.000 / 0 | 0 / 85,707 | +0.101 / 0 | 0 / 85,707 |
 | Fast | +2.263 / 0 | 0 / 85,707 | +0.100 / 0 | 0 / 85,707 |
 
-原生 `.rtr` 为 `All Constraints Met`，Estimated Frequency 164.9893 MHz，Requested Frequency 同为 164.9893 MHz（6.061 ns）。按任务名义 165.0000 MHz 比较，报告频率低 0.0107 MHz，故不记录为严格达到 165 MHz；同时 setup WNS 为 0.000 ns 且没有负端点。流程成功与频率目标分别报告。
+The native `.rtr` reports `All Constraints Met`; all four corners have no negative endpoints under the actual 6.061 ns constraint, and Slow setup WNS/TNS is 0.000/0 ns. The reported Estimated/Requested Frequency is 164.9893 MHz for that period. Exact 165 MHz requires 6.060606... ns, about 0.394 ps shorter than the constraint; report precision does not establish margin at exact 165 MHz. Therefore the measured run meets the actual constraint with displayed zero margin, and does not establish either an exact-165-MHz pass or a physical violation.
 
 ## 资源及 C07/C08 对照
 
@@ -42,7 +42,7 @@ Pango `u_front` map 为 1,750 LUT / 816 FF，`u_setup` 为 8,271 / 5,090；C08 �
 - 七个预译码寄存器到插值 b/r/out 的 top-2000 数据与 CE 分开统计：仅 `bsel_r` 的 D/data 类有返回（到 `g_fix[2].out_r[23]/D`，17 条，最差 +0.528 ns，logic 1.229 ns、route 4.034 ns、skew −0.077 ns、6 levels）；`rsel_r/ysel_r/double_r/start_r/row_write_r/held_r` 到这些终点族在窗口内未取得。旧 `s_r/q_row_r` 到插值寄存器族也未出现。
 - Front raw 到 p1 字段：`p1_zero_r` 5 条（最差 +0.473 ns），`p1_er_r` 5 条（+0.464 ns），`p1_ep_r` 40 条（+0.348 ns）；`p1_sign_r/p1_mag_r` 及 `p1_vertex0/1/2_r/p1_flat_r` 未在窗口出现。
 - `p2_sign/mag/zero/shift/e` endpoint 均未在窗口出现；`p3_a_r` 返回 1 条（+0.646 ns）。`q1_shift_r/q1_common_r/q_e_r` 作为终点未出现；`s_held_r` 有 6 条、最差 +0.501 ns，`q_gx_r` 21 条（+0.389 ns）、`q_gy_r` 26 条（+0.338 ns）。没有用其他端点代替这些缺失族。
-- Tag DRM 输入端口族返回 2 条、最差 +0.548 ns（DRM CLKB→WEA）；DRM DOA/DOB→forwarding D/CE 未在窗口出现。另有 CLKB→`fwd_tag_r/CE` 102 条、最差 +0.071 ns，作为独立时钟引脚路径。Plane address→RAM 端点及 texture advance/ready→coordinate RAM 路径在窗口内未取得。
+- Native timing-arc review classifies tag DRM -> `fwd_tag_r/CE` as 102 data paths, worst +0.071 ns: although Startpoint is DRM `CLKB`, the path proceeds through `QB1[2]` clock-to-output, `tag_q_w[66]`, `N586.eq_*` carry chain and `N577/LUT6` to CE; it is not an independent clock-pin path. `fwd_tag_r/D` has 0 paths in top-2000. Tag compare -> miss RAM `WE` has 62 paths (g_part[0..3]: 21/16/15/10), worst +0.131 ns; the reviewed path is `QB0[7]` clock-to-output -> `tag_q_w[103]` -> `N601.eq_*` carry -> `N605_1/L6` -> `pass_data_w[3]` -> `write_bin_r[0]` -> `miss_push_w` -> WE. Tag compare -> tag-bank DRM `WEA` has 2 paths, worst +0.548 ns; its worst path is the same `QB0[7]` data output through `tag_q_w[103]`, `N601.eq_*`, `N605_1/L6`, `pass_data_w[3]`, `N593_1/L6`, `g_bank[3].wr_w` to `WEA`. Counts and logic/route/skew ranges are in `artifacts/focus_paths.txt`; detailed native arcs are in `setup_top20_detail.txt`. Plane address -> RAM and texture advance/ready -> coordinate RAM paths were not returned in this window.
 - 每个上述族的 count、最差精确 startpoint/endpoint、route/logic/skew 以及缺失窗口范围见 `artifacts/focus_paths.txt`；全局 setup 前 200、前 20 逐级详情和 hold 前 20 分别见 `setup_top200.txt`、`setup_top20_detail.txt`、`hold_top20.txt`。
 
 ## Fanout、DRM 与拥塞证据
