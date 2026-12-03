@@ -1,0 +1,38 @@
+C05 native PNR congestion data; no causal inference drawn from these metrics.
+Congestion snapshots: 43 CongestionPlotMT files; 43 CongestionNetInfo files.
+Native congestion net table: G:/orca/gpu2-codex-c05/EdRV32-FPGA/gpu2_tile/place_route/CongestionNetInfo/CongestionNetInfo_0.txt. These are tool-reported congestion values, with no unit/threshold interpretation added here.
+First rows from CongestionNetInfo_0:
+congestion value : 877, drive info : CLMA_483_750:Q0, design net name : u_tile/u_shade/q_first_r
+congestion value : 770, drive info : CLMA_483_799:Y1, design net name : u_tile/u_shade/plane_addr_w [1]
+congestion value : 753, drive info : CLMA_483_798:Y1, design net name : u_tile/u_shade/plane_addr_w [0]
+congestion value : 748, drive info : CLMA_483_786:Y1, design net name : u_tile/u_shade/plane_addr_w [2]
+congestion value : 725, drive info : CLMA_441_739:CR0, design net name : u_tile/u_shade/q_row_r
+congestion value : 604, drive info : CLMA_483_793:Y1, design net name : u_tile/u_shade/plane_addr_w [3]
+congestion value : 556, drive info : CLMA_471_751:CR1, design net name : u_tile/u_shade/s_r [0]
+congestion value : 553, drive info : CLMA_471_750:CR1, design net name : u_tile/u_shade/s_r [1]
+congestion value : 540, drive info : CLMA_555_750:Y0, design net name : u_tile/u_shade/N1449_inv
+congestion value : 444, drive info : CLMA_537_853:Y0, design net name : u_tile/u_tex/u_tags/t1_load_w
+congestion value : 374, drive info : CLMS_669_709:Y2, design net name : u_tile/vram_rd_slot_w [0]
+congestion value : 362, drive info : CLMS_543_871:Y1, design net name : u_tile/u_tex/advance_w
+congestion value : 350, drive info : CLMA_651_697:Y0, design net name : u_tile/vram_rd_beat_w [1]
+congestion value : 334, drive info : CLMA_567_846:CR2, design net name : u_tile/u_tex/u_data/u_fill_fifo/head_valid_r
+congestion value : 328, drive info : CLMA_651_703:Y3, design net name : u_tile/vram_rd_beat_w [0]
+congestion value : 327, drive info : CLMS_669_709:Y1, design net name : u_tile/vram_rd_slot_w [1]
+congestion value : 285, drive info : IOLHR_724_1062:DI_TO_CLK, design net name : nt_rst_n_i
+congestion value : 281, drive info : CLMA_579_522:Q1, design net name : u_tile/u_geom/area_r [37]
+congestion value : 281, drive info : CLMA_423_678:Y1, design net name : u_tile/u_shade/upd_w
+congestion value : 271, drive info : CLMS_669_703:Y2, design net name : u_tile/vram_rd_en_w
+congestion value : 267, drive info : CLMA_507_810:Y0, design net name : u_tile/u_shade/prim_take_w
+congestion value : 267, drive info : CLMA_639_750:Y1, design net name : u_tile/u_front/rect_job_w
+congestion value : 265, drive info : CLMA_651_715:Y2, design net name : u_tile/u_front/other_w
+congestion value : 261, drive info : CLMA_603_930:Q2, design net name : u_tile/u_tex/u_data/half_r
+congestion value : 257, drive info : CLMA_567_852:Q0, design net name : u_tile/u_tex/u_data/fill_rd_addr_w [4]
+
+Plot metadata: G:/orca/gpu2-codex-c05/EdRV32-FPGA/gpu2_tile/place_route/CongestionPlot/CongestionPlotMT_0.txt
+x_div : 6, y_div : 6, x_offset : 0, y_offset : 0
+iter_time_consume : 5.983s
+Grid values are retained in the native file, not interpreted as physical congestion severity here.
+
+Router iteration evidence from native place_route/run.log:
+Unrouted general nets at iteration 2 (MT total route time: 5.983 sec): 37226(overused: 257432)
+Unrouted general nets at iteration 44 (MT total route time: 0.137 sec): 0(overused: 0)

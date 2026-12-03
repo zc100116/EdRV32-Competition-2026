@@ -1,0 +1,31 @@
+C03-B is the primary paired comparator: same PDS version/device/clock and flow, dc_duplication FALSE. C04 is historical only and is not a paired comparator.
+Stage	C03-B	C05	Delta C05-C03-B
+Map LUT	27662	27153	-509
+Map FF	23851	24393	542
+Map DistRAM	2882	2882	0
+Map APM	47	47	0
+Map DRM	18	18	0
+Post-PNR LUT	31429	30916	-513
+Post-PNR FF	23851	24393	542
+Post-PNR DistRAM	2882	2882	0
+Post-PNR APM	47	47	0
+Post-PNR DRM	18	18	0
+C03-B CLMA LUT/FF 23303/15667; CLMS LUT/FF 8126/8184
+C05 CLMA LUT/FF 23059/16062; CLMS LUT/FF 7857/8331
+
+Mapped hierarchy rows (LUT, FF, distributed RAM, APM, DRM); parent totals are not added to child rows.
+module	C03-B LUT/FF/DRAM/APM/DRM	C05 LUT/FF/DRAM/APM/DRM	Delta LUT/FF
+u_tile/u_front	1995/823/0/0/0.5	1812/823/0/0/0.5	-183/+0
+u_tile/u_front/u_rect	952/570/0/0/0.5	951/570/0/0/0.5	-1/+0
+u_tile/u_setup	8212/5087/63/18/0	7942/5087/63/18/0	-270/+0
+u_tile/u_setup/u_plus/u_norm	405/181/0/0/0	342/181/0/0/0	-63/+0
+u_tile/u_shade	7782/7320/982/4/1	7914/7667/982/4/1	+132/+347
+u_tile/u_shade/u_rect_walk	548/649/0/0/0	604/927/0/0/0	+56/+278
+u_tile/u_shade/u_raster	703/422/0/0/0	774/491/0/0/0	+71/+69
+u_tile/u_shade/u_persp	1166/1078/30/4/0.5	1166/1078/30/4/0.5	+0/+0
+u_tile/u_shade/u_lod	1176/884/0/0/0.5	1191/884/0/0/0.5	+15/+0
+u_tile/u_tex	6116/5112/1038/18/16	5939/5308/1038/18/16	-177/+196
+u_tile/u_tex/u_addr	2074/1137/0/2/0	1935/1331/0/2/0	-139/+194
+u_tile/u_tex/u_tags	1417/1178/609/0/0	1413/1178/609/0/0	-4/+0
+u_tile/u_tex/u_data	1834/1277/365/0/16	1836/1277/365/0/16	+2/+0
+u_tile/u_tex/u_filter	454/985/0/16/0	454/985/0/16/0	+0/+0
