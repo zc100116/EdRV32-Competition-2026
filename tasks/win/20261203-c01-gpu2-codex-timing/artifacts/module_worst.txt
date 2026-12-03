@@ -1,4 +1,4 @@
-Slow-corner setup paths, top 2000 report entries. Counts below only classify paths by startpoint hierarchy; separate target-module inbound paths follow.
+﻿Slow-corner setup paths, top 2000 report entries. Counts below only classify paths by startpoint hierarchy; separate target-module inbound paths follow.
 
 [fetch] 244 / 2000; worst slack 0.201 ns
 0.201	u_tile/u_fetch/rp_route_r[3]/opit_0_inv_L6QL5Q_perm/CLK	u_tile/u_vram/g_lane[1].u_lane/read_r[19]/opit_0_32X2DL6QL5Q/CE	4
@@ -56,21 +56,12 @@ Slow-corner setup paths, top 2000 report entries. Counts below only classify pat
 0.573	u_tile/u_output/popped_r[4]/opit_0_inv_L6Q_perm/CLK	u_tile/u_output/g_pay[6].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[11]/opit_0_32X2DL6QL5Q/RADDR[0]	7
 0.577	u_tile/u_output/popped_r[4]/opit_0_inv_L6Q_perm/CLK	u_tile/u_output/g_pay[7].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[13]/opit_0_32X2DL6QL5Q/RADDR[0]	7
 
-[fetch input -> tile_index] 0 paths in slow setup report; worst 10
+[fetch input -> tile_index] 未进入本报告范围（slow setup 前2000条中无此确切路径）。
 
-[fetch bin_base/tile_index -> ar_addr] 3 paths in slow setup report; worst 10
-0.543	u_tile/u_fetch/g_block[4].u_hi/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[29]/opit_0_32X2DL6QL5Q/CLK	u_tile/u_fetch/ar_addr_r[16]/opit_0_L6Q_perm/I3	7
-0.589	u_tile/u_fetch/g_block[4].u_hi/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[29]/opit_0_32X2DL6QL5Q/CLK	u_tile/u_fetch/ar_addr_r[17]/opit_0_L6Q_perm/I3	8
-0.592	u_tile/u_fetch/g_block[4].u_hi/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[29]/opit_0_32X2DL6QL5Q/CLK	u_tile/u_fetch/ar_addr_r[15]/opit_0_L6Q_perm/I3	7
+[fetch bin_base/tile_index -> ar_addr] 未进入本报告范围（slow setup 前2000条中无从寄存的 bin_base/tile_index 到 ar_addr 的确切基址加法路径）。原先匹配到的三条是 RAM 列表路径：
+g_block[4].u_hi/u_ip/.../mem_doreg[29]/CLK -> ar_addr_r[16]/I3, +0.543 ns, 7级
+g_block[4].u_hi/u_ip/.../mem_doreg[29]/CLK -> ar_addr_r[17]/I3, +0.589 ns, 8级
+g_block[4].u_hi/u_ip/.../mem_doreg[29]/CLK -> ar_addr_r[15]/I3, +0.592 ns, 7级
+该三条只标记为 fetch ar_addr 入站 RAM 列表路径，不代表基址加法路径。
 
-[LOD inbound] 44 paths in slow setup report; worst 10
-0.279	u_tile/u_shade/u_lod/g_delta[0].u_delta/s2_raw_r[18]/opit_0_AQ_perm/CLK	u_tile/u_shade/u_lod/g_delta[0].u_delta/mag_r[15]/opit_0_L6Q_perm/I2	12
-0.286	u_tile/u_shade/u_lod/op_a_r[0][3]/opit_0_L6Q_perm/CLK	u_tile/u_shade/u_lod/g_delta[0].u_delta/s1_a_r[18]/opit_0_L6Q_perm/I5	11
-0.355	u_tile/u_shade/u_lod/op_a_r[0][3]/opit_0_L6Q_perm/CLK	u_tile/u_shade/u_lod/g_delta[0].u_delta/s1_b_r[18]/opit_0_L6Q_perm/I3	11
-0.367	u_tile/u_shade/u_lod/g_delta[0].u_delta/s2_raw_r[18]/opit_0_AQ_perm/CLK	u_tile/u_shade/u_lod/g_delta[0].u_delta/mag_r[17]/opit_0_L6Q_perm/I1	13
-0.371	u_tile/u_shade/u_lod/op_a_r[0][3]/opit_0_L6Q_perm/CLK	u_tile/u_shade/u_lod/g_delta[0].u_delta/s1_b_r[9]/opit_0_L6Q_perm/I0	9
-0.380	u_tile/u_shade/u_lod/op_a_r[0][7]/opit_0_L6Q_perm/CLK	u_tile/u_shade/u_lod/g_delta[0].u_delta/s1_b_r[2]/opit_0/D	9
-0.385	u_tile/u_shade/u_lod/op_a_r[0][3]/opit_0_L6Q_perm/CLK	u_tile/u_shade/u_lod/g_delta[0].u_delta/s1_b_r[14]/opit_0_L6Q_perm/I5	10
-0.393	u_tile/u_shade/u_lod/op_a_r[0][3]/opit_0_L6Q_perm/CLK	u_tile/u_shade/u_lod/g_delta[0].u_delta/s1_a_r[6]/opit_0_L6Q_perm/I5	9
-0.403	u_tile/u_shade/u_lod/op_a_r[0][7]/opit_0_L6Q_perm/CLK	u_tile/u_shade/u_lod/g_delta[0].u_delta/s1_b_r[1]/opit_0/D	9
-0.406	u_tile/u_shade/u_lod/op_a_r[0][3]/opit_0_L6Q_perm/CLK	u_tile/u_shade/u_lod/g_delta[0].u_delta/s1_a_r[12]/opit_0_L6Q_perm/I3	10
+[LOD inbound] 44 条在 slow setup 报告中；最差 +0.279 ns，12级，s2_raw_r[18] -> mag_r[15]。未发现负裕量。
