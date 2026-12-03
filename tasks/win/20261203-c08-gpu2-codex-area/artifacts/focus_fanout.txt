@@ -1,0 +1,5 @@
+shared q_row/s_r: 1027 u_tile/u_shade/s_r [1] <- u_tile/u_shade/s_r[1]; 1027 u_tile/u_shade/s_r [0] <- u_tile/u_shade/s_r[0]; 1009 u_tile/u_shade/q_row_r <- u_tile/u_shade/q_row_r; 195 u_tile/u_shade/s_r [2] <- u_tile/u_shade/s_r[2]
+plane address bits: 770 u_tile/u_shade/plane_addr_w [3] <- u_tile/u_shade/N191[3]; 770 u_tile/u_shade/plane_addr_w [2] <- u_tile/u_shade/N191[2]; 770 u_tile/u_shade/plane_addr_w [1] <- u_tile/u_shade/N191[1]; 770 u_tile/u_shade/plane_addr_w [0] <- u_tile/u_shade/N191[0]
+texture advance: 1347 u_tile/u_tex/advance_w <- u_tile/u_tex/u_tags/N510_3
+tag control nets: 235 u_tile/u_tex/u_tags/t1_load_w <- u_tile/u_tex/u_tags/N502; 159 u_tile/u_tex/u_tags/N4 <- u_tile/u_tex/u_tags/N4
+front lane selection: no exact DMR high-fanout entry

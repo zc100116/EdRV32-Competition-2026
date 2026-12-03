@@ -1,0 +1,107 @@
+Shared interpolation q_row/s_r -> plane result registers: 230 matching returned paths / 2000 total; timing conclusions restricted to this report window.
++0.033 ns, L7, logic 1.128 ns, route 4.424 ns, skew -0.283 ns
+  u_tile/u_shade/s_r[2]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_shade/g_fix[3].r_r[16]/opit_0/D
++0.054 ns, L4, logic 1.163 ns, route 4.344 ns, skew -0.307 ns
+  u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[1].r_r[17]/opit_0/D
++0.071 ns, L6, logic 1.233 ns, route 4.248 ns, skew -0.316 ns
+  u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[1].r_r[25]/opit_0/D
++0.087 ns, L11, logic 1.840 ns, route 3.848 ns, skew -0.093 ns
+  u_tile/u_shade/s_r[2]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_shade/g_fix[0].r_r[41]/opit_0/D
++0.117 ns, L5, logic 1.179 ns, route 4.256 ns, skew -0.316 ns
+  u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[5].r_r[13]/opit_0/D
++0.118 ns, L8, logic 1.434 ns, route 4.152 ns, skew -0.164 ns
+  u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[2].r_r[23]/opit_0/D
++0.124 ns, L8, logic 1.559 ns, route 4.027 ns, skew -0.158 ns
+  u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[5].r_r[25]/opit_0/D
++0.152 ns, L4, logic 1.077 ns, route 4.325 ns, skew -0.314 ns
+  u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[1].r_r[15]/opit_0/D
+
+Tag-bank DRM and tag forwarding/compare: 257 matching returned paths / 2000 total; timing conclusions restricted to this report window.
++0.073 ns, L3, logic 2.454 ns, route 2.949 ns, skew -0.297 ns
+  u_tile/u_tex/u_tags/g_bank[1].u_tag/u_tag/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp36/ADDR_LOOP[0].DATA_LOOP[1].U_GTP_DRM18K_E1/gopdrm_18k/CLKB -> u_tile/u_tex/u_tags/fwd_tag_r[36]/opit_0/CE
++0.073 ns, L3, logic 2.454 ns, route 2.949 ns, skew -0.297 ns
+  u_tile/u_tex/u_tags/g_bank[1].u_tag/u_tag/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp36/ADDR_LOOP[0].DATA_LOOP[1].U_GTP_DRM18K_E1/gopdrm_18k/CLKB -> u_tile/u_tex/u_tags/fwd_tag_r[37]/opit_0/CE
++0.105 ns, L3, logic 2.454 ns, route 2.918 ns, skew -0.296 ns
+  u_tile/u_tex/u_tags/g_bank[1].u_tag/u_tag/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp36/ADDR_LOOP[0].DATA_LOOP[1].U_GTP_DRM18K_E1/gopdrm_18k/CLKB -> u_tile/u_tex/u_tags/fwd_tag_r[57]/opit_0/CE
++0.105 ns, L3, logic 2.454 ns, route 2.918 ns, skew -0.296 ns
+  u_tile/u_tex/u_tags/g_bank[1].u_tag/u_tag/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp36/ADDR_LOOP[0].DATA_LOOP[1].U_GTP_DRM18K_E1/gopdrm_18k/CLKB -> u_tile/u_tex/u_tags/fwd_tag_r[58]/opit_0/CE
++0.120 ns, L3, logic 2.454 ns, route 2.892 ns, skew -0.307 ns
+  u_tile/u_tex/u_tags/g_bank[1].u_tag/u_tag/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp36/ADDR_LOOP[0].DATA_LOOP[1].U_GTP_DRM18K_E1/gopdrm_18k/CLKB -> u_tile/u_tex/u_tags/fwd_tag_r[51]/opit_0/CE
++0.125 ns, L3, logic 2.342 ns, route 3.014 ns, skew -0.292 ns
+  u_tile/u_tex/u_tags/g_bank[2].u_tag/u_tag/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp36/ADDR_LOOP[0].DATA_LOOP[1].U_GTP_DRM18K_E1/gopdrm_18k/CLKB -> u_tile/u_tex/u_tags/fwd_tag_r[71]/opit_0/CE
++0.125 ns, L3, logic 2.342 ns, route 3.014 ns, skew -0.292 ns
+  u_tile/u_tex/u_tags/g_bank[2].u_tag/u_tag/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp36/ADDR_LOOP[0].DATA_LOOP[1].U_GTP_DRM18K_E1/gopdrm_18k/CLKB -> u_tile/u_tex/u_tags/fwd_tag_r[80]/opit_0/CE
++0.169 ns, L3, logic 2.454 ns, route 2.856 ns, skew -0.294 ns
+  u_tile/u_tex/u_tags/g_bank[1].u_tag/u_tag/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp36/ADDR_LOOP[0].DATA_LOOP[1].U_GTP_DRM18K_E1/gopdrm_18k/CLKB -> u_tile/u_tex/u_tags/fwd_tag_r[47]/opit_0/CE
+
+Texture ready/pass FIFO -> address/coordinate: 13 matching returned paths / 2000 total; timing conclusions restricted to this report window.
++0.322 ns, L11, logic 2.046 ns, route 3.114 ns, skew -0.291 ns
+  u_tile/u_tex/u_data/u_pass_fifo/read_bin_r[2]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a4_tap_x_r[12]/opit_0/CE
++0.458 ns, L4, logic 1.027 ns, route 4.004 ns, skew -0.284 ns
+  u_tile/u_tex/u_data/u_pass_fifo/read_bin_r[2]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a1_s0_r[11]/opit_0_AQ_perm/CE
++0.469 ns, L10, logic 1.900 ns, route 3.114 ns, skew -0.290 ns
+  u_tile/u_tex/u_data/u_pass_fifo/read_bin_r[2]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a4_block_r[73]/opit_0_AQQ_perm/CE
++0.530 ns, L4, logic 1.027 ns, route 3.929 ns, skew -0.287 ns
+  u_tile/u_tex/u_data/u_pass_fifo/read_bin_r[2]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a1p_s0_r[12]/opit_0_AQ_perm/CE
++0.544 ns, L4, logic 1.027 ns, route 3.919 ns, skew -0.283 ns
+  u_tile/u_tex/u_data/u_pass_fifo/read_bin_r[2]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a1_s0_r[13]/opit_0_AQ_perm/CE
++0.550 ns, L9, logic 1.754 ns, route 3.199 ns, skew -0.270 ns
+  u_tile/u_tex/u_data/u_pass_fifo/read_bin_r[2]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a1_t1_r[22]/opit_0_AQ_perm/CE
++0.584 ns, L9, logic 1.754 ns, route 3.160 ns, skew -0.275 ns
+  u_tile/u_tex/u_data/u_pass_fifo/read_bin_r[2]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a5_taps_r[173]/opit_0_AQ_perm/CE
++0.588 ns, L4, logic 1.027 ns, route 3.868 ns, skew -0.290 ns
+  u_tile/u_tex/u_data/u_pass_fifo/read_bin_r[2]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a1p_s0_r[2]/opit_0_AQ_perm/CE
+
+Front lane selection -> setup p1 exponent/mantissa: 46 matching returned paths / 2000 total; timing conclusions restricted to this report window.
+-0.106 ns, L7, logic 1.700 ns, route 3.987 ns, skew -0.311 ns
+  u_tile/u_front/lane_sel_r[5]/opit_0_L6QL5Q_perm/CLK -> u_tile/u_setup/p1_ep_r[1][0]/opit_0_L6Q_perm/I5
++0.042 ns, L6, logic 1.151 ns, route 4.290 ns, skew -0.322 ns
+  u_tile/u_front/lane_sel_r[7]/opit_0_L6QL5Q_perm/CLK -> u_tile/u_setup/p1_er_r[0][0]/opit_0_L5Q_perm/I2
++0.048 ns, L6, logic 1.151 ns, route 4.268 ns, skew -0.316 ns
+  u_tile/u_front/lane_sel_r[7]/opit_0_L6QL5Q_perm/CLK -> u_tile/u_setup/p1_ep_r[0][4]/opit_0_L6Q_perm/I2
++0.056 ns, L6, logic 1.128 ns, route 4.349 ns, skew -0.319 ns
+  u_tile/u_front/lane_sel_r[7]/opit_0_L6QL5Q_perm/CLK -> u_tile/u_setup/p1_ep_r[1][6]/opit_0_L6Q_perm/I3
++0.092 ns, L6, logic 1.128 ns, route 4.349 ns, skew -0.319 ns
+  u_tile/u_front/lane_sel_r[7]/opit_0_L6QL5Q_perm/CLK -> u_tile/u_setup/p1_ep_r[1][2]/opit_0_L6Q_perm/I5
++0.094 ns, L5, logic 1.109 ns, route 4.262 ns, skew -0.289 ns
+  u_tile/u_front/lane_sel_r[3]/opit_0_L6QL5Q_perm/CLK -> u_tile/u_setup/p1_ep_r[0][4]/opit_0_L6Q_perm/I1
++0.102 ns, L7, logic 1.303 ns, route 4.008 ns, skew -0.313 ns
+  u_tile/u_front/lane_sel_r[5]/opit_0_L6QL5Q_perm/CLK -> u_tile/u_setup/p1_ep_r[0][0]/opit_0_L6Q_perm/I0
++0.137 ns, L6, logic 1.168 ns, route 4.113 ns, skew -0.307 ns
+  u_tile/u_front/lane_sel_r[7]/opit_0_L6QL5Q_perm/CLK -> u_tile/u_setup/p1_ep_r[2][3]/opit_0_L6Q_perm/I0
+
+Setup normalization/exponent/shift: 109 matching returned paths / 2000 total; timing conclusions restricted to this report window.
+-0.106 ns, L7, logic 1.700 ns, route 3.987 ns, skew -0.311 ns
+  u_tile/u_front/lane_sel_r[5]/opit_0_L6QL5Q_perm/CLK -> u_tile/u_setup/p1_ep_r[1][0]/opit_0_L6Q_perm/I5
++0.042 ns, L6, logic 1.151 ns, route 4.290 ns, skew -0.322 ns
+  u_tile/u_front/lane_sel_r[7]/opit_0_L6QL5Q_perm/CLK -> u_tile/u_setup/p1_er_r[0][0]/opit_0_L5Q_perm/I2
++0.048 ns, L6, logic 1.151 ns, route 4.268 ns, skew -0.316 ns
+  u_tile/u_front/lane_sel_r[7]/opit_0_L6QL5Q_perm/CLK -> u_tile/u_setup/p1_ep_r[0][4]/opit_0_L6Q_perm/I2
++0.056 ns, L6, logic 1.128 ns, route 4.349 ns, skew -0.319 ns
+  u_tile/u_front/lane_sel_r[7]/opit_0_L6QL5Q_perm/CLK -> u_tile/u_setup/p1_ep_r[1][6]/opit_0_L6Q_perm/I3
++0.092 ns, L6, logic 1.128 ns, route 4.349 ns, skew -0.319 ns
+  u_tile/u_front/lane_sel_r[7]/opit_0_L6QL5Q_perm/CLK -> u_tile/u_setup/p1_ep_r[1][2]/opit_0_L6Q_perm/I5
++0.094 ns, L5, logic 1.109 ns, route 4.262 ns, skew -0.289 ns
+  u_tile/u_front/lane_sel_r[3]/opit_0_L6QL5Q_perm/CLK -> u_tile/u_setup/p1_ep_r[0][4]/opit_0_L6Q_perm/I1
++0.102 ns, L7, logic 1.303 ns, route 4.008 ns, skew -0.313 ns
+  u_tile/u_front/lane_sel_r[5]/opit_0_L6QL5Q_perm/CLK -> u_tile/u_setup/p1_ep_r[0][0]/opit_0_L6Q_perm/I0
++0.137 ns, L6, logic 1.168 ns, route 4.113 ns, skew -0.307 ns
+  u_tile/u_front/lane_sel_r[7]/opit_0_L6QL5Q_perm/CLK -> u_tile/u_setup/p1_ep_r[2][3]/opit_0_L6Q_perm/I0
+
+Shade plane/interpolation endpoints: 503 matching returned paths / 2000 total; timing conclusions restricted to this report window.
++0.033 ns, L7, logic 1.128 ns, route 4.424 ns, skew -0.283 ns
+  u_tile/u_shade/s_r[2]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_shade/g_fix[3].r_r[16]/opit_0/D
++0.054 ns, L4, logic 1.163 ns, route 4.344 ns, skew -0.307 ns
+  u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[1].r_r[17]/opit_0/D
++0.071 ns, L6, logic 1.233 ns, route 4.248 ns, skew -0.316 ns
+  u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[1].r_r[25]/opit_0/D
++0.087 ns, L11, logic 1.840 ns, route 3.848 ns, skew -0.093 ns
+  u_tile/u_shade/s_r[2]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_shade/g_fix[0].r_r[41]/opit_0/D
++0.097 ns, L5, logic 1.172 ns, route 4.266 ns, skew -0.238 ns
+  u_tile/u_shade/pay_count_r[0]/opit_0_inv_L6Q_perm/CLK -> u_tile/u_shade/g_fix[3].r_r[19]/opit_0/CE
++0.117 ns, L5, logic 1.179 ns, route 4.256 ns, skew -0.316 ns
+  u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[5].r_r[13]/opit_0/D
++0.118 ns, L8, logic 1.434 ns, route 4.152 ns, skew -0.164 ns
+  u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[2].r_r[23]/opit_0/D
++0.124 ns, L8, logic 1.559 ns, route 4.027 ns, skew -0.158 ns
+  u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[5].r_r[25]/opit_0/D
