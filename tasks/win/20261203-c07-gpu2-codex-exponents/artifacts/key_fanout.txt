@@ -1,0 +1,11 @@
+Exact net/bit rows from C07 DMR Other High Fanout Signal; no bit aggregation; clocks/resets excluded.
+net/bit	driver	fanout
+u_tile/u_tex/advance_w	u_tile/u_tex/u_tags/N510_3	1346
+u_tile/u_shade/q_row_r	u_tile/u_shade/q_row_r	780
+u_tile/u_shade/plane_addr_w [2]	u_tile/u_shade/N191[2]	770
+u_tile/u_shade/plane_addr_w [3]	u_tile/u_shade/N191[3]	770
+u_tile/u_shade/plane_addr_w [1]	u_tile/u_shade/N191[1]	770
+u_tile/u_shade/plane_addr_w [0]	u_tile/u_shade/N191[0]	770
+u_tile/u_shade/upd_w	u_tile/u_shade/N283	549
+
+DMR rows outside this high-fanout table do not expose an exact count here; do not infer one from same-name family or path endpoint aliases.

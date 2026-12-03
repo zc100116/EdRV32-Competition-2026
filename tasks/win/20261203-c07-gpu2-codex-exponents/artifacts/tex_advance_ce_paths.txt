@@ -1,0 +1,26 @@
+Texture advance_w to texture CE; Slow setup top-2000 only, worst path per exact endpoint family.
+endpoint family	count	worst slack	levels	route-delay sum	start->end
+u_tile/u_tex/u_addr/a4_block_r[31]	1	+0.497	9	3.115	u_tile/u_tex/u_tags/u_miss/read_bin_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a4_block_r[31]/opit_0_AQQ_perm/CE
+u_tile/u_tex/u_addr/a1p_t1_r[19]	1	+0.513	3	4.026	u_tile/u_tex/u_tags/u_miss/read_bin_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a1p_t1_r[19]/opit_0_AQ_perm/CE
+u_tile/u_tex/u_addr/a5_valid_r	1	+0.531	4	3.968	u_tile/u_tex/u_tags/u_miss/read_bin_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a5_valid_r/opit_0_inv_L5Q_perm/CE
+u_tile/u_tex/u_addr/a1_valid_r	1	+0.536	4	3.963	u_tile/u_tex/u_tags/u_miss/read_bin_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a1_valid_r/opit_0_inv_L6QL5Q_perm/CE
+u_tile/u_tex/u_addr/a2_valid_r	1	+0.536	4	3.963	u_tile/u_tex/u_tags/u_miss/read_bin_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a2_valid_r/opit_0_inv_L6QL5Q_perm/CE
+u_tile/u_tex/u_addr/a3_tap_x_r[6]	1	+0.540	10	2.930	u_tile/u_tex/u_tags/u_miss/read_bin_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a3_tap_x_r[6]/opit_0_srl/CE
+u_tile/u_tex/u_addr/a3_tap_x_r[7]	1	+0.540	10	2.930	u_tile/u_tex/u_tags/u_miss/read_bin_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a3_tap_x_r[7]/opit_0_srl/CE
+u_tile/u_tex/u_addr/a3_tap_x_r[33]	1	+0.544	9	3.089	u_tile/u_tex/u_tags/u_miss/read_bin_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a3_tap_x_r[33]/opit_0_srl/CE
+u_tile/u_tex/u_addr/a5_taps_r[126]	1	+0.544	9	3.089	u_tile/u_tex/u_tags/u_miss/read_bin_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a5_taps_r[126]/opit_0_AQ_perm/CE
+u_tile/u_tex/u_addr/a3_tap_x_r[35]	1	+0.586	10	2.902	u_tile/u_tex/u_tags/u_miss/read_bin_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a3_tap_x_r[35]/opit_0_srl/CE
+u_tile/u_tex/u_addr/a3_tap_x_r[37]	1	+0.586	10	2.902	u_tile/u_tex/u_tags/u_miss/read_bin_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a3_tap_x_r[37]/opit_0_srl/CE
+u_tile/u_tex/u_addr/a1p_t0_r[12]	1	+0.614	5	3.760	u_tile/u_tex/u_tags/u_miss/read_bin_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a1p_t0_r[12]/opit_0_AQ_perm/CE
+u_tile/u_tex/u_addr/a5_fy_r[6]	1	+0.614	5	3.760	u_tile/u_tex/u_tags/u_miss/read_bin_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a5_fy_r[6]/opit_0/CE
+u_tile/u_tex/u_addr/a5_fy_r[7]	1	+0.614	5	3.760	u_tile/u_tex/u_tags/u_miss/read_bin_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a5_fy_r[7]/opit_0/CE
+u_tile/u_tex/u_addr/a1p_t1_r[9]	1	+0.629	3	3.907	u_tile/u_tex/u_tags/u_miss/read_bin_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a1p_t1_r[9]/opit_0_AQ_perm/CE
+u_tile/u_tex/u_addr/a4_block_r[28]	1	+0.642	8	3.115	u_tile/u_tex/u_tags/u_miss/read_bin_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a4_block_r[28]/opit_0_AQQ_perm/CE
+u_tile/u_tex/u_addr/a1p_t1_r[11]	1	+0.669	3	3.868	u_tile/u_tex/u_tags/u_miss/read_bin_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a1p_t1_r[11]/opit_0_AQ_perm/CE
+u_tile/u_tex/u_addr/a4_block_r[73]	1	+0.685	9	2.930	u_tile/u_tex/u_tags/u_miss/read_bin_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a4_block_r[73]/opit_0_AQQ_perm/CE
+u_tile/u_tex/u_addr/a4_block_r[115]	1	+0.685	9	2.944	u_tile/u_tex/u_tags/u_miss/read_bin_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a4_block_r[115]/opit_0_AQQ_perm/CE
+u_tile/u_tex/u_addr/a5_taps_r[125]	1	+0.689	8	3.089	u_tile/u_tex/u_tags/u_miss/read_bin_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a5_taps_r[125]/opit_0_AQ_perm/CE
+u_tile/u_tex/u_addr/a1p_t1_r[17]	1	+0.698	3	3.840	u_tile/u_tex/u_tags/u_miss/read_bin_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a1p_t1_r[17]/opit_0_AQ_perm/CE
+u_tile/u_tex/u_addr/a3_tap_x_r[38]	1	+0.702	8	3.080	u_tile/u_tex/u_tags/u_miss/read_bin_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a3_tap_x_r[38]/opit_0_srl/CE
+u_tile/u_tex/u_addr/a5_taps_r[173]	1	+0.702	8	3.080	u_tile/u_tex/u_tags/u_miss/read_bin_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a5_taps_r[173]/opit_0_AQ_perm/CE
+u_tile/u_tex/u_addr/a4_block_r[157]	1	+0.731	9	2.902	u_tile/u_tex/u_tags/u_miss/read_bin_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_addr/a4_block_r[157]/opit_0_AQQ_perm/CE
