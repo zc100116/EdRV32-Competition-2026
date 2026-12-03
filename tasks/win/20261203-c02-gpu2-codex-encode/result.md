@@ -11,15 +11,16 @@
 - Slow setup WNS/TNS −0.057/−0.103 ns（2/83,539 endpoints）；Slow hold WHS/THS +0.140/0 ns；Fast setup WNS/TNS +2.272/0 ns；Fast hold WHS/THS +0.100/0 ns。四角汇总见 `artifacts/timing_summary.txt`。
 - `critical_path_diff_worst_slack: -233 ps (place 176 ps, route -57 ps)`；非指定关注路径，不替代 setup/perspective 路径数据。
 
-- setup 前 200、前 20 详细、hold 前 20 和 setup/perspective 关注路径见 `artifacts/setup_top200.txt`、`setup_top20_detail.txt`、`hold_top20.txt`、`module_worst.txt`。模块 worst 的统计范围是原生报告返回的 Slow setup top-2000。
+- setup 前 200、前 20 详细、hold 前 20 和 setup/perspective 关注路径见 `artifacts/setup_top200.txt`、`setup_top20_detail.txt`、`hold_top20.txt`、`module_worst.txt`。Slow setup top-2000 范围内，perspective 最差入站 +0.164 ns（7 级），p1_ep 最差入站 +0.023 ns（8 级）；s2 length endpoint 未出现在该范围内。
 
 ## 资源
 
 - Device map 层次摘要已保存 `artifacts/resource_hier.txt`；顶层：25,011 LUT、21,784 FF、2,834 distributed RAM、46 APM、17.5 DRM。T 本体：24,867 LUT、20,376 FF。
-- PDS setup：u_setup 8,178 LUT / 5,046 FF；perspective：u_shade/u_persp 1,166 LUT / 1,078 FF。子模块资源见 `artifacts/module_resources_focus.txt`。器件级 CLMA 7,364/30,075（25%）、CLMS 2,354/9,875（24%），见 `artifacts/clm.txt`。
+- PDS setup：u_setup 8,221 LUT / 5,087 FF；perspective：u_shade/u_persp 1,166 LUT / 1,078 FF。子模块资源见 `artifacts/module_resources_focus.txt`。器件级 CLMA 7,364/30,075（25%）、CLMS 2,354/9,875（24%），见 `artifacts/clm.txt`。
 - 两修改模块 Yosys 估算（非 PDS）：perspective 1430 LUT / 1018 FF；setup_attr 10822 LUT / 5054 FF；与各自基线合计变化 +11 LUT / −9 FF。
 
 ## 阶段与结论
 
 - PNR 用时 7m07s；report_timing 用时 38s；compile 到 report_timing 总实际用时 10m12s。精简日志见 `artifacts/stages.log`。
 - 测量流程完成；候选未达到 165 MHz。是否采用需结合资源、时序和性能证据评估。
+
