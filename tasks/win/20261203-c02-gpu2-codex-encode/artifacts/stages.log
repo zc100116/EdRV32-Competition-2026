@@ -1,100 +1,158 @@
-|  HCKB dataused                    | 0         | 120           | 0                  
-| Use of HCKMUX_TEST                | 0         | 10            | 0                  
-| Use of HSSTLP                     | 0         | 2             | 0                  
-| Use of IO                         | 3         | 400           | 1                  
-|   IOBD                            | 3         | 192           | 2                  
-|   IOBS                            | 0         | 208           | 0                  
-| Use of IOCKB                      | 0         | 40            | 0                  
-| Use of IOCKMUX_TEST               | 0         | 10            | 0                  
-| Use of IOLHR                      | 3         | 500           | 1                  
-| Use of KEYRAM                     | 0         | 1             | 0                  
-| Use of MFG_TEST                   | 0         | 1             | 0                  
-| Use of MRCKB                      | 0         | 20            | 0                  
-| Use of MRCKMUX_TEST               | 0         | 10            | 0                  
-| Use of MRPOSTMUX_TEST             | 0         | 10            | 0                  
-| Use of PCIE                       | 0         | 1             | 0                  
-| Use of PCKMUX_TEST                | 0         | 20            | 0                  
-| Use of PLLMRMUX_TEST              | 0         | 10            | 0                  
-| Use of PLLREFMUX_TEST             | 0         | 10            | 0                  
-| Use of POSTGMUXLR_TEST            | 0         | 4             | 0                  
-| Use of PPLL                       | 0         | 10            | 0                  
-| Use of PREGMUXC_TEST              | 0         | 3             | 0                  
-| Use of PREGMUXC_X16_200H_TEST     | 0         | 4             | 0                  
-| Use of PREGMUXLR_TEST             | 0         | 10            | 0                  
-| Use of RCKB                       | 0         | 40            | 0                  
-|  RCKB dataused                    | 0         | 40            | 0                  
-| Use of RCKMUX_TEST                | 0         | 10            | 0                  
-| Use of SCANCHAIN                  | 0         | 1             | 0                  
-| Use of SCKMUX_TEST                | 0         | 20            | 0                  
-| Use of SFB                        | 0         | 5075          | 0                  
-| Use of SPAD                       | 0         | 8             | 0                  
-| Use of TSERDES                    | 0         | 80            | 0                  
-| Use of USCM                       | 1         | 32            | 4                  
-|  USCM dataused                    | 0         | 32            | 0                  
-| Use of USCMMUX_TEST               | 0         | 32            | 0                  
-+-------------------------------------------------------------------------------------+
-
-Constructing timing graph ...
+﻿EDRV32_STAGE BEGIN project
+Executing : set_arch -family Logos2 -device PG2L200H -speedgrade -6 -package FBB676 successfully.
+EDRV32_STAGE END project
+EDRV32_STAGE BEGIN ip_generate
+EDRV32_STAGE BEGIN ip:ip_lutram_gpu2_tile_16x32
+Executing : add_design G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile/ipcore/ip_lutram_gpu2_tile_16x32/ip_lutram_gpu2_tile_16x32.idf successfully.
+EDRV32_STAGE END ip:ip_lutram_gpu2_tile_16x32
+EDRV32_STAGE BEGIN ip:ip_lutram_gpu2_tile_32x32
+Executing : add_design G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile/ipcore/ip_lutram_gpu2_tile_32x32/ip_lutram_gpu2_tile_32x32.idf successfully.
+EDRV32_STAGE END ip:ip_lutram_gpu2_tile_32x32
+EDRV32_STAGE BEGIN ip:ip_lutram_gpu2_tile_64x32
+Executing : add_design G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile/ipcore/ip_lutram_gpu2_tile_64x32/ip_lutram_gpu2_tile_64x32.idf successfully.
+EDRV32_STAGE END ip:ip_lutram_gpu2_tile_64x32
+EDRV32_STAGE BEGIN ip:ip_ram_gpu2_sdp36
+Executing : add_design G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile/ipcore/ip_ram_gpu2_sdp36/ip_ram_gpu2_sdp36.idf successfully.
+EDRV32_STAGE END ip:ip_ram_gpu2_sdp36
+EDRV32_STAGE BEGIN ip:ip_rom_gpu2_tile_p18
+Executing : add_design G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile/ipcore/ip_rom_gpu2_tile_p18/ip_rom_gpu2_tile_p18.idf successfully.
+EDRV32_STAGE END ip:ip_rom_gpu2_tile_p18
+EDRV32_STAGE END ip_generate
+EDRV32_STAGE BEGIN compile
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/tech/edrv32_ram_gpu2_tile_16x32.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/tech/edrv32_apm_gpu2_tile_s25xs18.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/tech/edrv32_ram_gpu2_tile_32x32.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/tech/edrv32_rom_gpu2_tile_p18.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/tech/edrv32_apm_gpu2_geom_s18xs18.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/tech/edrv32_ram_gpu2_tile_64x32.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/tech/edrv32_ram_gpu2_sdp36.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/common/edrv32_sync_fifo_ram.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_fetch.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_vram.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_front.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_geom.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_setup_attr.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_norm48.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_plus48.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_fixed_conv.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_setup_offset.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_shade.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_raster.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_persp.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_lod.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_lod_delta.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_log8.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_tex.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_tex_level.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_tex_addr.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_tex_axis_shift.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_tex_axis.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_tex_axis_rect.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_tex_tags.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_tex_tagram.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_lram64x128.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_tex_data.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_tex_decode.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_tex_filter.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_output.v successfully.
+Executing : add_design C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/fpga/rtl/edrv32_fpga_probe_gpu2_tile_top.v successfully.
+Executing : add_constraint G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/fpga/constraints/edrv32_fpga_probe_gpu2_tile_top.fdc successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/tech/edrv32_ram_gpu2_tile_16x32.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/tech/edrv32_apm_gpu2_tile_s25xs18.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/tech/edrv32_ram_gpu2_tile_32x32.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/tech/edrv32_rom_gpu2_tile_p18.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/tech/edrv32_apm_gpu2_geom_s18xs18.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/tech/edrv32_ram_gpu2_tile_64x32.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/tech/edrv32_ram_gpu2_sdp36.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/common/edrv32_sync_fifo_ram.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_fetch.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_vram.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_front.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_geom.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_setup_attr.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_norm48.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_plus48.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_fixed_conv.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_setup_offset.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_shade.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_raster.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_persp.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_lod.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_lod_delta.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_log8.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_tex.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_tex_level.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_tex_addr.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_tex_axis_shift.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_tex_axis.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_tex_axis_rect.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_tex_tags.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_tex_tagram.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_lram64x128.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_tex_data.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_tex_decode.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_tex_filter.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_output.v successfully.
+Executing : .rtl_analyze -work work -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/fpga/rtl/edrv32_fpga_probe_gpu2_tile_top.v successfully.
+Executing : .rtl_analyze -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile/ipcore/ip_lutram_gpu2_tile_16x32/rtl/ipm_distributed_sdpram_v1_3_ip_lutram_gpu2_tile_16x32.v successfully.
+Executing : .rtl_analyze -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile/ipcore/ip_lutram_gpu2_tile_16x32/ip_lutram_gpu2_tile_16x32.v successfully.
+Executing : .rtl_analyze -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile/ipcore/ip_lutram_gpu2_tile_32x32/rtl/ipm_distributed_sdpram_v1_3_ip_lutram_gpu2_tile_32x32.v successfully.
+Executing : .rtl_analyze -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile/ipcore/ip_lutram_gpu2_tile_32x32/ip_lutram_gpu2_tile_32x32.v successfully.
+Executing : .rtl_analyze -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile/ipcore/ip_lutram_gpu2_tile_64x32/rtl/ipm_distributed_sdpram_v1_3_ip_lutram_gpu2_tile_64x32.v successfully.
+Executing : .rtl_analyze -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile/ipcore/ip_lutram_gpu2_tile_64x32/ip_lutram_gpu2_tile_64x32.v successfully.
+Executing : .rtl_analyze -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile/ipcore/ip_ram_gpu2_sdp36/rtl/ipm2l_sdpram_v1_10_ip_ram_gpu2_sdp36.v successfully.
+Executing : .rtl_analyze -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile/ipcore/ip_ram_gpu2_sdp36/ip_ram_gpu2_sdp36.v successfully.
+Executing : .rtl_analyze -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile/ipcore/ip_rom_gpu2_tile_p18/rtl/ipm2l_dpram_v1_9_ip_rom_gpu2_tile_p18.v successfully.
+Executing : .rtl_analyze -include_path {{G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include} {G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile}} G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile/ipcore/ip_rom_gpu2_tile_p18/ip_rom_gpu2_tile_p18.v successfully.
+Executing : rtl-analyze successfully. Time elapsed: 1.617s wall, 0.000s user + 0.000s system = 0.000s CPU (n/a%)
+Executing : rtl-elaborate successfully. Time elapsed: 0.278s wall, 0.000s user + 0.000s system = 0.000s CPU (n/a%)
+Executing : rtl-prep successfully. Time elapsed: 0.352s wall, 0.016s user + 0.000s system = 0.016s CPU (4.4%)
+Executing : DFF-inference successfully.
+Executing : rtl-infer successfully. Time elapsed: 3.742s wall, 0.156s user + 0.094s system = 0.250s CPU (6.7%)
+Executing : rtl-control-opt successfully. Time elapsed: 0.283s wall, 0.000s user + 0.000s system = 0.000s CPU (n/a%)
+Executing : rtl-data-opt successfully. Time elapsed: 1.219s wall, 0.125s user + 0.000s system = 0.125s CPU (10.3%)
+Executing : FSM inference successfully. Time elapsed: 0.129s wall, 0.000s user + 0.000s system = 0.000s CPU (n/a%)
+Executing : sdm2adm successfully. Time elapsed: 1.213s wall, 0.047s user + 0.000s system = 0.047s CPU (3.9%)
+Action from compile to compile: Total Real Time elapsed is 0h:0m:17s
+Executing : compile -top_module edrv32_fpga_probe_gpu2_tile_top -include_path G:/orca/gpu2-codex-c02/EdRV32-Competition-2026/rtl/include -compiler_directives FPGA_MODE successfully.
+EDRV32_STAGE END compile
+EDRV32_STAGE BEGIN synthesize
+Reading design from compile DB successfully.
+Executing : get_ports clk_i successfully.
+Executing : create_clock -name clk_gpu2_tile [get_ports clk_i] -period 6.061 -waveform {0.000 3.030} successfully.
+Executing : pre-mapping successfully. Time elapsed: 2.821s wall, 0.484s user + 0.062s system = 0.547s CPU (19.4%)
+Executing : mod-gen successfully. Time elapsed: 7.787s wall, 0.672s user + 0.109s system = 0.781s CPU (10.0%)
+Executing : logic-optimization successfully. Time elapsed: 20.049s wall, 0.594s user + 0.203s system = 0.797s CPU (4.0%)
+Executing : tech-mapping phase 1 successfully. Time elapsed: 2.530s wall, 0.609s user + 0.000s system = 0.609s CPU (24.1%)
+Executing : tech-mapping phase 2 successfully. Time elapsed: 22.579s wall, 2.188s user + 0.234s system = 2.422s CPU (10.7%)
+Executing : tech-optimization successfully. Time elapsed: 6.982s wall, 0.391s user + 0.016s system = 0.406s CPU (5.8%)
+Executing : phys-optimization successfully. Time elapsed: 0.001s wall, 0.000s user + 0.000s system = 0.000s CPU (n/a%)
+Executing : restore-hierarchy successfully. Time elapsed: 5.767s wall, 0.578s user + 0.000s system = 0.578s CPU (10.0%)
+Design 'edrv32_fpga_probe_gpu2_tile_top' has been successfully synthesized to architecture-specific objects.
 Timing graph has been constructed successfully
-W: Timing-4087: Port 'fold_o' is not constrained, it is treated as combinational output.
-W: Timing-4086: Port 'rst_n_i' is not constrained, it is treated as combinational input.
+Action from compile to synthesize: Total Real Time elapsed is 0h:2m:1s
+Executing : synthesize -ads successfully.
+EDRV32_STAGE END synthesize
+EDRV32_STAGE BEGIN dev_map
+Design 'edrv32_fpga_probe_gpu2_tile_top' has been successfully mapped to architecture-specific objects.
+Action from compile to dev_map: Total Real Time elapsed is 0h:2m:27s
+Executing : dev_map -detail successfully.
+EDRV32_STAGE END dev_map
+EDRV32_STAGE BEGIN pnr
+Timing graph has been constructed successfully
 I: critical_path_diff_worst_slack: -233 ps. (place 176 ps, route -57 ps)
 I: critical_path_diff_same_rate: 5.00%. (route 100, same 5)
-Finished routing.
 Design 'edrv32_fpga_probe_gpu2_tile_top' has been placed and routed successfully.
-Saving design to DB.
-Finished placement and routing.
 Action pnr: Real time elapsed is 0h:7m:7s
-Action pnr: CPU time elapsed is 0h:1m:15s
-Action pnr: Process CPU time elapsed is 0h:1m:45s
-Current time: Thu Dec  3 19:20:55 2026
-Action pnr: Peak memory pool usage is 3,371 MB
 Action from compile to pnr: Total Real Time elapsed is 0h:9m:34s
-Action from compile to pnr: Total CPU time elapsed is 0h:1m:22s
-Action from compile to pnr: Total Process CPU Time elapsed is 0h:1m:52s
-Process "Place & Route" done.
 Executing : pnr -plc_decongestion 4 -slack_weight 10 -pin_cost_increasing_speed 600 -logic_optimize_lut6d_combing_strategy 0 -dc_duplication FALSE -dump_router_congestion_plot TRUE -report_timing -generate_bitstream FALSE successfully.
 EDRV32_STAGE END pnr
 EDRV32_STAGE BEGIN report_timing
-
-
-Executing : report_timing -force_to_run -delay_type min_max -max_path 2000 -nworst 1 -input_pins TRUE
-
-
-Process "Report Timing" started.
-Current time: Thu Dec  3 19:20:57 2026
-Compiling architecture definition.
-Analyzing project file 'G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile/gpu2_tile.pds'.
-Compiling verification operator library.
-Compiling common defs.
-Compiling prim grid devices.
-Compiling gate devices.
-Compiling gate operators.
-Building architecture model.
-Loading device packaging model.
-Reading design from pnr DB.
-Start Report Post-PnR timing.
-NOTE: The technology fpga was specified.
-NOTE: delay_model specified was generic_cmos.
-NOTE: Using the fpga syntax tables...
-Totals:
- Calls to malloc = 0
- Calls to calloc = 5993935
-
-Constructing timing graph ...
 Timing graph has been constructed successfully
-W: Timing-4087: Port 'fold_o' is not constrained, it is treated as combinational output.
-W: Timing-4086: Port 'rst_n_i' is not constrained, it is treated as combinational input.
 Report timing is finished successfully.
 Action report_timing: Real time elapsed is 0h:0m:38s
-Action report_timing: CPU time elapsed is 0h:0m:6s
-Action report_timing: Process CPU time elapsed is 0h:0m:7s
-Current time: Thu Dec  3 19:21:34 2026
-Action report_timing: Peak memory pool usage is 2,637 MB
 Action from compile to report_timing: Total Real Time elapsed is 0h:10m:12s
-Action from compile to report_timing: Total CPU time elapsed is 0h:1m:28s
-Action from compile to report_timing: Total Process CPU Time elapsed is 0h:1m:59s
-Process "Report Timing" done.
 Executing : report_timing -force_to_run -delay_type min_max -max_path 2000 -nworst 1 -input_pins TRUE successfully.
 EDRV32_STAGE END report_timing
-edrv32: probe edrv32_fpga_probe_gpu2_tile_top completed through timing; native reports in G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile
