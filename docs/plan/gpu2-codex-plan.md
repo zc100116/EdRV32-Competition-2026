@@ -98,7 +98,7 @@ CLMA/CLMS；以 PDS 实测判定面积和时序，Yosys 只作估算。整 GPU �
 - [x] C03-B，RTL `4faf85302`：报告 `e31fd6647` 回收，slow WNS/TNS
   −0.137/−0.473 ns，10个负端点（纹理地址6、setup p1_ep 2、矩形walk 2），
   hold通过，原生估算161.3424 MHz。探针map 27662 LUT/23851 FF，47 APM/18 DRM；
-  post-PNR site LUT31429，CLMA7940/CLMS2789。报告分类/CLMA文字修正中。
+  post-PNR site LUT31429，CLMA7940/CLMS2789。报告分类/CLMA文字已按原文修正（1c24e2276）。
 - [ ] C03-D未运行：用户要求先停下核清方向，已停止后续轮次；原先关/开比较未完成，
   不恢复实验。C03-B沿用原固定流程的复制关闭设置。
 - [~] C04 `67ef98174`：CN01–CN04均通过，setup同条件代理+74 LUT/+1 FF。
