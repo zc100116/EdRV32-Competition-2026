@@ -81,12 +81,13 @@ module edrv32_gpu2_tile_lod (
     reg [31:0] op_b_r [0:1];
     reg [31:0] pix_next_w [0:3][0:1];
     integer c2;
+    integer c3;
     integer p2;
     always @(*) begin
         for (p2 = 0; p2 < 4; p2 = p2 + 1) begin
-            for (c2 = 0; c2 < 2; c2 = c2 + 1) begin
-                pix_next_w[p2][c2] = (s1_valid_r && s1_index_r == p2[1:0]) ? s1_cur_r[c2] :
-                    pix_r[p2][c2];
+            for (c3 = 0; c3 < 2; c3 = c3 + 1) begin
+                pix_next_w[p2][c3] = (s1_valid_r && s1_index_r == p2[1:0]) ? s1_cur_r[c3] :
+                    pix_r[p2][c3];
             end
         end
     end

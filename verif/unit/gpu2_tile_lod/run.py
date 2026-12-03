@@ -11,7 +11,8 @@ output = ROOT / 'build/gpu2rw/lod'
 case = output / f'seed{seed}'
 case.mkdir(parents=True, exist_ok=True)
 print('vectors', generate(case, seed, count))
-sources = ['rtl/gpu2/edrv32_gpu2_tile_lod.v', 'rtl/gpu2/edrv32_gpu2_tile_lod_delta.v',
+sources = ['rtl/gpu2/edrv32_gpu2_tile_msb.v',
+           'rtl/gpu2/edrv32_gpu2_tile_lod.v', 'rtl/gpu2/edrv32_gpu2_tile_lod_delta.v',
            'rtl/gpu2/edrv32_gpu2_tile_log8.v']
 subprocess.run(['verilator', '--binary', '--timing', '-j', '1', '-Wno-fatal', '-Wno-lint',
                 '-Wno-style', '-DSIM_MODE', '-Irtl/include', '--top-module', 'tb', '--Mdir',
