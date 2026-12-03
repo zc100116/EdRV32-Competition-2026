@@ -1,7 +1,8 @@
 # C10阶段证据：tag控制解耦与setup算术候选
 
 A+B已集成cc0faae54，组合源码与worker已测fd8e2b9c7的rtl/verif/fpga/tools一致。
-全部原周期/数值保持，交叉评审ctx_32f844af8535进行中；尚无C10物理测量结果。
+全部原周期/数值保持，交叉评审ctx_32f844af8535完成、无新增功能/周期缺陷发现；
+尚无C10物理测量结果。
 
 ## A：完成并集成
 
@@ -122,8 +123,13 @@ rect.log及*-detail.log、baseline导出源码。远端同相对路径，未修�
 
 ## 已准备的联合物理任务与代理复现
 
-任务卡tasks/win/20261203-c10-gpu2-codex-signed/task.md，尚未下发；组合交叉源码
-评审ctx_32f844af8535 / task_9ea5851f6052进行中。不新增测试或重跑PDS。
+任务卡tasks/win/20261203-c10-gpu2-codex-signed/task.md已冻结进入下发阶段。
+组合交叉源码评审ctx_32f844af8535 / task_9ea5851f6052完成，无具体新增功能/周期
+缺陷发现：覆盖tag forward/tail所有权、Qm预留守恒与stop契约，signed68/frame、
+signed52/旁路、signed N48编码/舍入/符号扩展/指数模语义、2/4沿II1，以及新单位
+测试独立整数期望和依赖。原报告保留于
+`/home/workspace/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c08-tag/build/codex173/c10/review.md`。
+评审未重复运行lint/仿真/代理；新N1及背压路径的物理效果仍待测量。
 该卡src保存原代理脚本副本；在具有相应源码提交的sim-vm隔离检出复现：
 
 ```sh

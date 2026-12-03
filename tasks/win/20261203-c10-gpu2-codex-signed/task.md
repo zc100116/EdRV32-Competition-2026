@@ -25,7 +25,8 @@ B提交fd8e2b9c7从含A的冻结02640a5dd实施。整T严格lint/style通过，N
 S10=16、F10=3048图元/13450属性均PASS，原triangle三个变体24242/14295/14295拍、
 首268、dense3584/7168；rect8880pixels/9327拍、warm143/142、steady1792/3584保持。
 因此该回归已是A+B组合证据，不重复跑相同回归。协调者git对照确认集成代码与该
-测试提交rtl/verif/fpga/tools无差异；交叉源码评审结论在上述报告补齐后才下发。
+测试提交rtl/verif/fpga/tools无差异；交叉源码评审ctx_32f844af8535完成，无新增
+功能/周期缺陷发现，报告记录已补齐。
 Windows不重跑Linux测试。
 
 sim-vm Yosys0.67+94的完整一级父模块周边代理（黑盒内部LUT/FF不计）：
