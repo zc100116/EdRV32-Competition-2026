@@ -148,9 +148,19 @@ CLMA/CLMS；以 PDS 实测判定面积和时序，Yosys 只作估算。整 GPU �
   均通过，整包周期与C05一致；严格lint/风格零告警，独立评审ctx_c0c54b369eb2无发现。
   配对Yosys相对C05 +30 LUT/+6 FF，RAM/APM不变；证据见C07 perf报告，
   sim-vm隔离目录 `/tmp/gpu2-codex-c07`。保留评审worker。
-- [~] C07固定PDS测量：已下发 `tasks/win/20261203-c07-gpu2-codex-exponents/task.md`，
+- [x] C07固定PDS测量：已下发 `tasks/win/20261203-c07-gpu2-codex-exponents/task.md`，
   以C05为主基线，联合比较setup指数、plane共享读地址、其他近临界族及资源。
   RTL冻结4f593b861，下发d7ef99aed已推送；Dispatch `ctx_10b16e25e57f`、
   Task `task_7ac87576da9c`复用C06 Windows worker，新工程
   `G:/orca/gpu2-codex-c07/EdRV32-FPGA/gpu2_tile`，仅一次固定流程。
+  结果0d3637cf4已集成f6499cfcc；耗时文档修正a3c99eb37已集成0ffa98bac，无重跑。
+  Slow WNS/TNS +0.128/0ns、0负端点，原生168.5488MHz；slow hold+0.121ns、
+  fast setup+2.484ns/hold+0.099ns，四角通过。map27660/24399、PNR31414/24399。
+  相对C05 PNR +498 LUT/+6 FF、周期不变；相对完整矩形C03-B PNR −15 LUT/+548 FF。
+  采用C07为本分支三角形/矩形165MHz基线，保留C05面积对照；不代表main或全GPU验收。
+  报告 `../reports/2026-12-03-timing-gpu2-codex-c07.md`。Windows worker保留。
+- [~] width1点线端到端结构准备：确认front仅识别矩形、geom仅三角形、输出coverage
+  固定255，setup点线单元测试不等于整包已支持。只读设计评审Dispatch
+  `ctx_630ed5ae49f1`、Task `task_487db8ba0987`梳理上下文/作业/载荷字段、
+  已定数值规则和硬件复用；不修改C07、不启动PDS。大点G2-13属于后续G侧，分开处理。
 - 证据：`docs/reports/2026-12-03-timing-gpu2-codex-card173-lod.md`。

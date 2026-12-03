@@ -301,3 +301,20 @@ subnormal前导位、相邻值和最小normal边界（CN08），独立模型不�
 三角形三个变体和矩形8880像素均通过，整包周期与C05一致；独立评审
 ctx_c0c54b369eb2无发现。资源与验证条件见C07 perf报告。
 状态：C07功能/代理验证完成，准备固定PDS测量。
+
+## C07 采用结论
+
+同条件固定PDS结果0d3637cf4：Slow WNS/TNS +0.128/0ns，0负端点，
+Estimated Frequency168.5488MHz；slow hold+0.121ns、fast setup+2.484ns、
+fast hold+0.099ns，四角均无违例。map27660 LUT/24399 FF，PNR31414 LUT/24399 FF。
+相对C05为PNR +498 LUT/+6 FF；相对完整矩形C03-B为PNR −15 LUT/+548 FF。
+RAM/APM不变。功能及周期继承已验证C07，无新增修改，不重复仿真或PDS。
+
+采用C07为本独立分支的三角形/矩形物理基线。理由是多个相关族同时取得正裕量，
+且资源与完整矩形起点基本相当，稳态目标保持；C05仍保留为较小面积的未闭合对照。
+这种采用不表示全局最小面积，也不能把Yosys +30 LUT当作PDS成本。
+不因只有0.128ns裕量自动另跑种子/复制开关；后续功能扩展仍联合验证性能、资源、时序。
+
+当前端到端width1点线尚未实现：front忽略非矩形primitive kind，geom为triangle，
+coverage输出固定255。下一步按已定§2.7/附表A补这条路径；large point/COORD_REPLACE
+G2-13属于G侧，不能借width1实施擅自定稿。C07通过不替代G/P或完整GPU验收。
