@@ -64,8 +64,8 @@ edrv32_stage report_timing {
     # PDS User Guide 6.7.1: min_max = setup + hold, max_path is per path group;
     # 9.14: -input_pins displays input pins. Native reports stay in the project.
     # Windows report_timing help confirms -force_to_run; no output-file option.
-    report_timing -force_to_run -delay_type min_max -max_path 200 -nworst 1 -input_pins TRUE
-    # Keep one min_max report with 200 paths per group, including details;
+    report_timing -force_to_run -delay_type min_max -max_path 2000 -nworst 1 -input_pins TRUE
+    # Keep one min_max report with 2000 paths per group, including details;
     # repeated max/min calls could overwrite it. Windows worker extracts the
     # top-200 setup rows, top-20 setup details and top-20 hold from this report.
     # Card 115 extracted the artifacts from this single native report with the
