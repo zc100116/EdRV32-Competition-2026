@@ -19,6 +19,7 @@
 - PDS setup：u_setup 8,221 LUT / 5,087 FF；perspective：u_shade/u_persp 1,166 LUT / 1,078 FF。子模块资源见 `artifacts/module_resources_focus.txt`。器件级 CLMA 7,364/30,075（25%）、CLMS 2,354/9,875（24%），见 `artifacts/clm.txt`。
 - 两修改模块 Yosys 估算（非 PDS）：perspective 1430 LUT / 1018 FF；setup_attr 10822 LUT / 5054 FF；与各自基线合计变化 +11 LUT / −9 FF。
 - Whole-structure path grouping and ranked recurrent non-clock nets are in `artifacts/whole_structure_paths.txt`; it covers all 2,000 Slow setup paths, includes positive slack, lists all destination submodule/register-family groups, and ranks the top 180 of 667 recurring non-clock nets by fanout then routed net delay. Clock/reset nets are excluded as replication candidates.
+- Installed PDS/ADS fanout controls, manual pages, command-help extracts, and documented-vs-unverified semantics are summarized in `artifacts/fanout_controls.txt`; no synthesis/PNR settings were changed or run for this review.
 
 ## 阶段与结论
 

@@ -1,0 +1,33 @@
+﻿# C02 fanout control references
+
+Read-only review for PDS 2022.2-SP6.1 build 138931. No synthesis/PNR action was run; the existing C02 flow uses `pnr -dc_duplication FALSE`. Official manuals are installed under `G:/Program/pango/PDS_2022.2-SP6.1/doc/`.
+
+## ADS synthesis attributes
+
+| Control | Official manual evidence | What it documents | Limits / status |
+|---|---|---|---|
+| `syn_maxfan` | `ADS_Synthesis_User_Guide.pdf`, §5.13, printed p.87 (PDF p.88). | Per-object integer fanout target; valid objects: module, port, net, instance, register. Text: “使用 buffering 去减少输入端口的 fanout，通过复制逻辑减少被寄存器或组合逻辑驱动的 net.” Syntax explicitly supports Verilog `/* synthesis syn_maxfan = value */` and FDC `define_attribute {object} {syn_maxfan} {value}`; global form is `define_global_attribute { syn_maxfan } {value}`. | Documented synthesis control that can request fanout reduction by buffering or logic replication. It does not guarantee which instances/nets are replicated or the achieved fanout. No project-level run has tested a chosen value. Most directly relevant attribute for q_row/plane_addr/phase-type nets. |
+| `syn_keep` | Same manual, §5.11, printed p.83 (PDF p.84). | Preserve a net from optimization by inserting a `keepbuf`; keep its name in synthesis results. Value 1 preserves, 0 permits optimization. | Net preservation/name retention, not a fanout cap and not a promise to replicate drivers. It may inhibit optimization; not a substitute for `syn_maxfan`. |
+| `syn_preserve` | Same manual, §5.15, printed p.91 (PDF p.92). | Controls whether sequential registers otherwise optimized during synthesis are retained; value 1 preserves, 0 does not. | Preserves registers; no anti-merging guarantee and no fanout target. Repo evidence notes retained register behavior but explicitly says equivalence merging is not promised (`docs/debug/2026-11-30-gpu2-geom-r2-control-fanout.md`). |
+| `syn_srlstyle="registers"` | Same manual, §5.19, printed p.103 (PDF p.104). | Selects registers as implementation for inferred shift registers (alternatives include block_ram and lut_ram). | SRL implementation choice, not generic fanout replication. |
+
+The ADS guide describes `syn_maxfan` FDC syntax. However, the repository’s later PDS experiment reported `ConstraintEditor-0046` (“invalid attribute”) for external-FDC `syn_preserve`/`syn_keep` (`tasks/win/20261028-04-media-cpu-probes/result.md`, § validation notes). Thus the attribute semantics are documented, but that external-FDC application path has contradictory local evidence; do not assume FDC binding works without a small targeted compile check. Inline Verilog syntax is directly documented. No new FDC syntax or attribute was tried here.
+
+## Command options and duplication semantics
+
+- `ADS_Synthesis_User_Guide.pdf`, §4.2, printed p.51 (PDF p.52), describes `synthesize -fanout_guide <integer>` as “设置 fanout 最大值”. Installed PDS shell help independently reports `synthesize [-fanout_guide integer_number]` / “Fanout Guide” (`help synthesize`, PDS 2022.2-SP6.1 build 138931). This is a documented global synthesis fanout guide; its exact relation/precedence versus per-object `syn_maxfan` and replication results are not specified in the help excerpt.
+- Installed shell help (`help pnr`, same build) reports `-dc_duplication Boolean_value (TRUE/FALSE)` with description “Design Cells Duplication”. The PDS User Guide, §9.12, printed p.251 (PDF p.252), says checked means “自适应插入和复制逻辑单元”, unchecked means no processing. Earlier description at §4 placement controls, printed p.112 (PDF p.113), calls it an adaptive insertion/copying algorithm for placement timing optimization; PG2L200H default is enabled in the settings table, §4, printed p.118 (PDF p.119).
+- The manuals/help describe adaptive placement-time logic-cell insertion/duplication, but do not state that it is a general high-fanout data/control replication pass, identify eligible net classes, expose a per-net fanout threshold, or promise replication for particular q_row/plane_addr/phase nets. So it is a broad placement timing optimizer; whether it addresses general data/control fanout in this design is not established by these extracts. C02 explicitly disabled it, so current C02 PNR results do not measure its effect.
+- Installed `help compile` lists source/compile options only and no `syn_*` or fanout control. ADS semantics belong to synthesis; compile help neither confirms nor rejects RTL synthesis attributes.
+
+## Evidence distinction / actionable conclusion
+
+1. **Documented and directly relevant:** ADS `syn_maxfan` and global `synthesize -fanout_guide`; the former explicitly describes both buffering and replication for register/combination-driven nets.
+2. **Documented but different purpose:** `syn_keep` retains a net; `syn_preserve` retains a register; `syn_srlstyle` selects shift-register implementation.
+3. **Documented but broad, not net-targeted:** `pnr -dc_duplication TRUE` enables adaptive insertion/copying of logic cells for timing placement. Specific general-data/control coverage is unverified; it is not equivalent to an explicit `syn_maxfan` request.
+4. No attribute value/flag change is recommended or applied in this report. To evaluate copies, next use an isolated controlled synthesis/PNR comparison with a documented `syn_maxfan` or `-fanout_guide` value and inspect mapped copies, fanout and timing; first validate FDC object binding if using external FDC. This task intentionally performed no such run.
+
+## Reproducible help commands
+
+- `pds_shell.exe -file <read-only Tcl containing: help compile; help pnr; help synthesize; exit>`
+- Installed results were saved temporarily during inspection; only this summary is retained in the C02 artifacts.
