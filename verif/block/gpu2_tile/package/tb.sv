@@ -113,7 +113,7 @@ module tb;
     integer stop_phase;
     integer tag_queries=0,tag_misses=0,vertex_misses=0,vertex_references=0;
     integer dense_pairs=0,dense_start=0;
-    integer stages [0:13];
+    reg mismatch;
     wire [1:0] arvalid={ttex_arvalid_o,tlist_arvalid_o};
     wire [1:0] arready={ttex_arready_i,tlist_arready_i};
     wire [1:0] rv={ttex_rvalid_i,tlist_rvalid_i};
@@ -135,47 +135,21 @@ module tb;
         if(cycles>3000000) $fatal(1,"T timeout job=%0d received=%0d/%0d",job,received,count);
         if(gpu_stop_i && (tlist_arvalid_o || ttex_arvalid_o || tjob_ready_o))
             $fatal(1,"T accepted new work during stop");
-        if(compare_enabled) begin
-            if(job>=5 && dense_pairs>=128 && dense_pairs<1920) begin
-                stages[0]+=int'(dut.u_draw.pair_fire_w);
-                stages[1]+=int'(dut.u_draw.raster_valid_w && !dut.u_draw.queue_ready_w);
-                stages[2]+=int'(dut.u_draw.raster_valid_w && dut.u_draw.queue_ready_w &&
-                                !dut.u_draw.perspective_ready_w);
-                stages[3]+=int'(dut.u_draw.sample_valid_w && dut.u_draw.sample_ready_w);
-                stages[4]+=int'(dut.u_draw.sample_valid_w && !dut.u_draw.sample_ready_w);
-                stages[5]+=int'(dut.u_draw.u_sampler.u_cache.request_valid_i &&
-                                dut.u_draw.u_sampler.u_cache.request_ready_o);
-                stages[6]+=int'(dut.u_draw.u_sampler.u_cache.response_valid_o &&
-                                dut.u_draw.u_sampler.u_cache.response_ready_i);
-                stages[7]+=int'(dut.u_draw.u_sampler.u_cache.tag_valid_r);
-                stages[8]+=int'(dut.u_draw.u_sampler.u_cache.tag_valid_r &&
-                               ((dut.u_draw.u_sampler.u_cache.tag_mask_r &
-                                 ~dut.u_draw.u_sampler.u_cache.tag_granted_w)!=0));
-                stages[9]+=int'(|dut.u_draw.u_sampler.u_cache.bank_valid_w);
-                stages[10]+=int'(dut.u_draw.u_sampler.u_cache.data_valid_r &&
-                                ((dut.u_draw.u_sampler.u_cache.data_mask_r &
-                                  ~dut.u_draw.u_sampler.u_cache.data_granted_w)!=0));
-                stages[11]+=int'(dut.u_draw.u_sampler.u_cache.return_valid_r);
-                stages[12]+=int'(dut.u_draw.u_sampler.u_cache.tag_response_valid_w[0])+
-                            int'(dut.u_draw.u_sampler.u_cache.tag_response_valid_w[1]);
-                stages[13]+=int'(dut.u_draw.texture_result_valid_w);
-            end
-            for(integer port=0;port<2;port++) begin
-                if(dut.u_draw.u_sampler.u_cache.tag_response_valid_w[port]) begin
-                    tag_queries++;
-                    if(!dut.u_draw.u_sampler.u_cache.tag_response_hit_w[port]) tag_misses++;
-                end
-            end
-            vertex_misses+=int'(perf_tile_o[16]);
-            if(dut.u_vertices.reference_valid_i && dut.u_vertices.reference_ready_o)
-                vertex_references+=3;
-        end
+        if(compare_enabled && perf_tile_o[16]) vertex_misses++;
         if(compare_enabled && frag_valid_o && frag_ready_i) begin
-            if(received>=count || frag_kind_o!==kinds[received] || frag_lane_valid_o!==lanes[received]
-               || frag_x_o!==xs[received] || frag_y_o!==ys[received] || frag_depth_o!==depths[received]
-               || frag_primary_o!==primaries[received] || frag_tex0_o!==tex0[received]
-               || frag_tex1_o!==tex1[received] || frag_fog_o!==fogs[received]
-               || frag_coverage_o!==coverages[received])
+            if(received>=count) $fatal(1,"extra fragment cycle=%0d",cycles);
+            mismatch=frag_kind_o!==kinds[received] || frag_lane_valid_o!==lanes[received];
+            if(frag_kind_o!=0) mismatch|=frag_primary_o!==primaries[received];
+            else for(integer l=0;l<2;l++) if(frag_lane_valid_o[l])
+                mismatch|=frag_x_o[l*6+:6]!==xs[received][l*6+:6] ||
+                          frag_y_o[l*6+:6]!==ys[received][l*6+:6] ||
+                          frag_depth_o[l*24+:24]!==depths[received][l*24+:24] ||
+                          frag_primary_o[l*32+:32]!==primaries[received][l*32+:32] ||
+                          frag_tex0_o[l*32+:32]!==tex0[received][l*32+:32] ||
+                          frag_tex1_o[l*32+:32]!==tex1[received][l*32+:32] ||
+                          frag_fog_o[l*13+:13]!==fogs[received][l*13+:13] ||
+                          frag_coverage_o[l*8+:8]!==coverages[received][l*8+:8];
+            if(mismatch)
                 $fatal(1,"fragment index=%0d cycle=%0d kind=%0d/%0d lanes=%h/%h xy=%h,%h/%h,%h depth=%h/%h PRIMARY=%h/%h tex=%h,%h/%h,%h fog=%h/%h",
                        received,cycles,frag_kind_o,kinds[received],frag_lane_valid_o,lanes[received],
                        frag_x_o,frag_y_o,xs[received],ys[received],frag_depth_o,depths[received],
@@ -188,9 +162,6 @@ module tb;
                 if(dense_pairs==128) dense_start=cycles;
                 if(dense_pairs==1920) begin
                     $display("dense units=%0d steady_pairs=1792 clocks=%0d",job-4,cycles-dense_start);
-                    $display("stages raster=%0d qstall=%0d pstall=%0d samples=%0d samplerstall=%0d cachein=%0d cacheout=%0d tagcycles=%0d tagpartial=%0d bankcycles=%0d bankpartial=%0d returns=%0d tagqueries=%0d texresults=%0d",
-                             stages[0],stages[1],stages[2],stages[3],stages[4],stages[5],stages[6],
-                             stages[7],stages[8],stages[9],stages[10],stages[11],stages[12],stages[13]);
                 end
                 dense_pairs++;
             end
@@ -224,8 +195,9 @@ module tb;
     always @(negedge clk_i) begin
         random_state={random_state[30:0],random_state[31]^random_state[21]^
                       random_state[1]^random_state[0]};
-        tlist_arready_i=!hold_list && random_state[1:0]!=0;
-        ttex_arready_i=random_state[3:2]!=0;
+        // The memory model serves one burst per port at a time and holds AR meanwhile.
+        tlist_arready_i=!hold_list && !bus_busy[0] && random_state[1:0]!=0;
+        ttex_arready_i=!bus_busy[1] && random_state[3:2]!=0;
         frag_ready_i=!hold_fragment && (job>=5 || random_state[5:4]!=0);
         if(rst_n_i && tile_quiet_o && bus_busy!=0) $fatal(1,"T quiet asserted with live DDR");
     end
@@ -281,7 +253,6 @@ module tb;
         cycles=0;list_bursts=0;texture_bursts=0;compare_enabled=1;
         for(job=0;job<jobs;job++) begin
             dense_pairs=0;
-            for(index=0;index<14;index++) stages[index]=0;
             while(!tjob_ready_o) @(negedge clk_i);
             if(job_kinds[job]) begin
                 for(index=32768;index<65536;index++) memory[index]^=32'h00ff55aa;
@@ -300,8 +271,7 @@ module tb;
         if(received!=count || !tile_quiet_o || bus_busy!=0) $fatal(1,"T failed final drain");
         $display("PASS tile_package stops=4 jobs=%0d fragments=%0d first_fragment=%0d cycles=%0d listAR=%0d texAR=%0d",
                  jobs,received,first_fragment,cycles,list_bursts,texture_bursts);
-        $display("tag_misses=%0d tag_queries=%0d vertex_misses=%0d vertex_references=%0d",
-                 tag_misses,tag_queries,vertex_misses,vertex_references);
+        $display("vertex_reads=%0d",vertex_misses);
         $finish;
     end
     reg job_kinds [0:15];

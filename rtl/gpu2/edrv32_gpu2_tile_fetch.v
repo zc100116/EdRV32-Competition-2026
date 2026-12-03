@@ -202,6 +202,21 @@ module edrv32_gpu2_tile_fetch (
 
     assign tjob_ready_o = pstate_r == P_IDLE && can_write_w && !gpu_stop_i;
 
+    // Stop (unit interfaces 4.4): the parser drops its work and a read not yet accepted is
+    // withdrawn; R beats of accepted reads still route, then the ring restarts empty.
+    reg [4:0] reads_r;
+    wire ar_fire_w;
+    assign ar_fire_w = ar_valid_r && tlist_arready_i && !gpu_stop_i;
+    wire last_read_beat_w;
+    wire flush_done_w;
+    assign flush_done_w = gpu_stop_i && reads_r == 5'd0;
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin
+            reads_r <= 5'd0;
+        end else begin
+            reads_r <= reads_r + {4'b0, ar_fire_w} - {4'b0, last_read_beat_w};
+        end
+    end
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             pstate_r <= P_IDLE;
@@ -216,11 +231,21 @@ module edrv32_gpu2_tile_fetch (
             slot_alloc_r <= 2'd0;
             state_wait_r <= 1'b0;
             vertex_r <= 2'd0;
+        end else if (gpu_stop_i) begin
+            pstate_r <= P_IDLE;
+            rec_we_r <= 1'b0;
+            ar_valid_r <= 1'b0;
+            wp_r <= flush_done_w ? 5'd0 : wp_r + {4'b0, rec_we_r};
+            wp_vis_r <= flush_done_w ? 5'd0 : wp_r;
+            prefetched_r <= 1'b0;
+            slots_used_r <= 3'd0;
+            slot_alloc_r <= 2'd0;
+            state_wait_r <= 1'b0;
         end else begin
             rec_we_r <= 1'b0;
             wp_r <= wp_r + {4'b0, rec_we_r};
             wp_vis_r <= wp_r;
-            if (ar_valid_r && tlist_arready_i) ar_valid_r <= 1'b0;
+            if (ar_fire_w) ar_valid_r <= 1'b0;
             slots_used_r <= slots_used_r + {2'b0, vertex_issue_w && vertex_r == 2'd0} -
                 {2'b0, vram_free_i};
             if (state_capture_done_w) state_wait_r <= 1'b0;
@@ -356,7 +381,7 @@ module edrv32_gpu2_tile_fetch (
             first_addr_r <= tjob_bin_base_i + {14'b0, tile_index_w, 6'b0};
         end
     end
-    assign tlist_arvalid_o = ar_valid_r;
+    assign tlist_arvalid_o = ar_valid_r && !gpu_stop_i;
     assign tlist_araddr_o = ar_addr_r;
     assign tlist_arlen_o = ar_len_r;
 
@@ -381,10 +406,16 @@ module edrv32_gpu2_tile_fetch (
     assign rp_route_next_w = rp_route_r + {4'b0, route_done_w};
     assign tlist_rready_o = route_valid_w && route_data_w;
     assign state_capture_done_w = last_beat_w && route_type_w == T_STATE;
+    assign last_read_beat_w = last_beat_w;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             rp_route_r <= 5'd0;
             beat_r <= 2'd0;
+            buf_full_r <= 2'b0;
+            ready_pipe_r <= 2'b0;
+        end else if (gpu_stop_i) begin
+            rp_route_r <= flush_done_w ? 5'd0 : rp_route_next_w;
+            if (beat_w) beat_r <= last_beat_w ? 2'd0 : beat_r + 2'd1;
             buf_full_r <= 2'b0;
             ready_pipe_r <= 2'b0;
         end else begin
@@ -469,6 +500,8 @@ module edrv32_gpu2_tile_fetch (
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             state_token_r <= 1'b0;
+        end else if (gpu_stop_i) begin
+            state_token_r <= 1'b0;
         end else begin
             if (state_capture_done_w) state_token_r <= 1'b1;
             if (tok_fire_w && emit_rec_w[2:0] == T_STATE) state_token_r <= 1'b0;
@@ -508,11 +541,13 @@ module edrv32_gpu2_tile_fetch (
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             rp_emit_r <= 5'd0;
+        end else if (gpu_stop_i) begin
+            rp_emit_r <= flush_done_w ? 5'd0 : rp_route_r;
         end else begin
             rp_emit_r <= rp_emit_next_w;
         end
     end
-    assign tok_valid_o = emit_valid_w && emit_token_w;
+    assign tok_valid_o = emit_valid_w && emit_token_w && !gpu_stop_i;
     assign tok_type_o = emit_rec_w[2:0];
     assign tok_kind_o = emit_rec_w[11:10];
     assign tok_provoking_o = emit_rec_w[9:8];
@@ -542,14 +577,6 @@ module edrv32_gpu2_tile_fetch (
     wire [33:0] unused_rec_w;
     assign unused_rec_w = {emit_rec_w[31:22], emit_rec_w[4:3], route_rec_w[31:10]};
 
-    // No bus read in flight (every read has a record that routes on its last beat).
-    reg quiet_r;
-    always @(posedge clk_i or negedge rst_n_i) begin
-        if (!rst_n_i) begin
-            quiet_r <= 1'b1;
-        end else begin
-            quiet_r <= rp_route_r == wp_r && !rec_we_r && !ar_valid_r;
-        end
-    end
-    assign quiet_o = quiet_r;
+    // No bus read in flight (registered by the package top).
+    assign quiet_o = reads_r == 5'd0 && !ar_valid_r;
 endmodule

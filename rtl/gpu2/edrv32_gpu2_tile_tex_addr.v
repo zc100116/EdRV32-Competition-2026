@@ -9,6 +9,8 @@ module edrv32_gpu2_tile_tex_addr (
     // Clock, reset and the shared address-pipeline advance.
     input wire clk_i,
     input wire rst_n_i,
+    // Stop: drop all work in flight (unit interfaces 4.4).
+    input wire flush_i,
     input wire advance_i,
 
     // Pass presented by the front; loaded into A1 on advance.
@@ -58,6 +60,8 @@ module edrv32_gpu2_tile_tex_addr (
 
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
+            a1_valid_r <= 1'b0;
+        end else if (flush_i) begin
             a1_valid_r <= 1'b0;
         end else if (advance_i) begin
             a1_valid_r <= pass_valid_i;
@@ -171,7 +175,8 @@ module edrv32_gpu2_tile_tex_addr (
     assign block_h_log2_w = (a1_bytes_code_w == 2'd0) ? 4'd3 : 4'd2;
     wire [3:0] blocks_w_w;
     wire [3:0] blocks_h_w;
-    assign blocks_w_w = (a1_width_log2_w > block_w_log2_w) ? a1_width_log2_w - block_w_log2_w : 4'd0;
+    assign blocks_w_w = (a1_width_log2_w > block_w_log2_w) ?
+        a1_width_log2_w - block_w_log2_w : 4'd0;
     assign blocks_h_w = (a1_height_log2_w > block_h_log2_w) ?
                         a1_height_log2_w - block_h_log2_w : 4'd0;
     wire [3:0] blocks_hi_w;
@@ -219,6 +224,8 @@ module edrv32_gpu2_tile_tex_addr (
 
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
+            a2_valid_r <= 1'b0;
+        end else if (flush_i) begin
             a2_valid_r <= 1'b0;
         end else if (advance_i) begin
             a2_valid_r <= a1_valid_r;
@@ -313,8 +320,8 @@ module edrv32_gpu2_tile_tex_addr (
                 default: bx_idx = {bx_y[2:1], bx_x[2:1]};
             endcase
             a2_block_w[t*42 +: 42] = {bx_by[0], bx_bx[0],
-                                      bx_by[4:1] ^ a2_hash_y_w, bx_bx[4:1] ^ a2_base_w,
-                                      bx_line, bx_y[0], bx_x[0], bx_idx};
+                bx_by[4:1] ^ a2_hash_y_w, bx_bx[4:1] ^ a2_base_w,
+                    bx_line, bx_y[0], bx_x[0], bx_idx};
         end
     end
 
@@ -334,6 +341,8 @@ module edrv32_gpu2_tile_tex_addr (
 
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
+            a3_valid_r <= 1'b0;
+        end else if (flush_i) begin
             a3_valid_r <= 1'b0;
         end else if (advance_i) begin
             a3_valid_r <= a2_valid_r;
@@ -372,6 +381,8 @@ module edrv32_gpu2_tile_tex_addr (
 
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
+            a4_valid_r <= 1'b0;
+        end else if (flush_i) begin
             a4_valid_r <= 1'b0;
         end else if (advance_i) begin
             a4_valid_r <= a3_valid_r;
@@ -436,11 +447,8 @@ module edrv32_gpu2_tile_tex_addr (
                 2'd1: lin_addr = lin_start + {21'b0, lin_x, 1'b0};
                 default: lin_addr = lin_start + {22'b0, lin_x};
             endcase
-            case (a4_bytes_code_w)
-                2'd2: lin_pos = {2'b0, lin_addr[4:2]};
-                2'd1: lin_pos = {1'b0, lin_addr[4:1]};
-                default: lin_pos = lin_addr[4:0];
-            endcase
+            lin_pos = (a4_bytes_code_w == 2'd2) ? {2'b0, lin_addr[4:2]} :
+                (a4_bytes_code_w == 2'd1) ? {1'b0, lin_addr[4:1]} : lin_addr[4:0];
             blk = a4_block_r[u*42 +: 42];
             if (a4_linear_w) begin
                 tap_tb = {lin_y[0], lin_addr[5]};
@@ -468,9 +476,9 @@ module edrv32_gpu2_tile_tex_addr (
     assign same_line_w = tap0_w[45:6] == tap1_w[45:6];
     wire a4_conflict_w;
     assign a4_conflict_w = a4_pair_r &&
-                           ((tap0_w[45:44] == tap1_w[45:44] && !same_line_w) ||
+        ((tap0_w[45:44] == tap1_w[45:44] && !same_line_w) ||
                             (tap0_w[5:4] == tap1_w[5:4] &&
-                             !(same_line_w && tap0_w[3:0] == tap1_w[3:0])));
+                                !(same_line_w && tap0_w[3:0] == tap1_w[3:0])));
 
     // ------------------------------------------------------------------
     // A5: output register.
@@ -484,6 +492,8 @@ module edrv32_gpu2_tile_tex_addr (
 
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
+            a5_valid_r <= 1'b0;
+        end else if (flush_i) begin
             a5_valid_r <= 1'b0;
         end else if (advance_i) begin
             a5_valid_r <= a4_valid_r;

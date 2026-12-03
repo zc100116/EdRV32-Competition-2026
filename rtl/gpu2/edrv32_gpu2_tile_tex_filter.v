@@ -10,6 +10,8 @@ module edrv32_gpu2_tile_tex_filter (
     // Clock and reset.
     input wire clk_i,
     input wire rst_n_i,
+    // Stop: drop all work in flight (unit interfaces 4.4).
+    input wire flush_i,
 
     // Decoded taps (RGBA8, R in [7:0]) and pass fields from the data stage.
     input wire taps_valid_i,
@@ -23,7 +25,10 @@ module edrv32_gpu2_tile_tex_filter (
     output wire result_valid_o,
     output wire [1:0] result_lanes_o,
     output wire result_unit_o,
-    output wire [63:0] result_color_o
+    output wire [63:0] result_color_o,
+
+    // Work held in this stage (stop drain).
+    output wire busy_o
 );
     // ------------------------------------------------------------------
     // X lerps: two rows x four channels.
@@ -63,7 +68,7 @@ module edrv32_gpu2_tile_tex_filter (
         if (!rst_n_i) begin
             f_valid_r <= 2'b0;
         end else begin
-            f_valid_r <= {f_valid_r[0], taps_valid_i};
+            f_valid_r <= flush_i ? 2'b0 : {f_valid_r[0], taps_valid_i};
         end
     end
     always @(posedge clk_i) begin
@@ -94,7 +99,7 @@ module edrv32_gpu2_tile_tex_filter (
         if (!rst_n_i) begin
             f3_valid_r <= 1'b0;
         end else begin
-            f3_valid_r <= f_valid_r[1];
+            f3_valid_r <= f_valid_r[1] && !flush_i;
         end
     end
     always @(posedge clk_i) begin
@@ -134,7 +139,7 @@ module edrv32_gpu2_tile_tex_filter (
         if (!rst_n_i) begin
             g_valid_r <= 2'b0;
         end else begin
-            g_valid_r <= {g_valid_r[0], f3_valid_r};
+            g_valid_r <= flush_i ? 2'b0 : {g_valid_r[0], f3_valid_r};
         end
     end
     always @(posedge clk_i) begin
@@ -167,7 +172,7 @@ module edrv32_gpu2_tile_tex_filter (
         if (!rst_n_i) begin
             h_valid_r <= 1'b0;
         end else begin
-            h_valid_r <= g_valid_r[1];
+            h_valid_r <= g_valid_r[1] && !flush_i;
         end
     end
     always @(posedge clk_i) begin
@@ -218,7 +223,7 @@ module edrv32_gpu2_tile_tex_filter (
         if (!rst_n_i) begin
             m_valid_r <= 2'b0;
         end else begin
-            m_valid_r <= {m_valid_r[0], h_valid_r};
+            m_valid_r <= flush_i ? 2'b0 : {m_valid_r[0], h_valid_r};
         end
     end
     always @(posedge clk_i) begin
@@ -245,8 +250,8 @@ module edrv32_gpu2_tile_tex_filter (
     // Low sum bits are discarded by the >>16 and >>8 roundings.
     wire [95:0] unused_sum_w;
     assign unused_sum_w = {sum_w[87:72], sum_w[63:48], sum_w[39:24], sum_w[15:0],
-                           mix_sum_w[55:48], mix_sum_w[39:32], mix_sum_w[23:16],
-                           mix_sum_w[7:0]};
+        mix_sum_w[55:48], mix_sum_w[39:32], mix_sum_w[23:16],
+            mix_sum_w[7:0]};
     wire [7:0] unused_info_w;
     assign unused_info_w = m2_info_r[10:3];
 
@@ -254,6 +259,8 @@ module edrv32_gpu2_tile_tex_filter (
     wire [1:0] m2_lane_role_w;
     assign m2_lane_role_w = m2_info_r[12:11];
     wire m2_output_w;
+    assign busy_o = |f_valid_r || f3_valid_r || |g_valid_r || h_valid_r || |m_valid_r ||
+        out_valid_r;
     assign m2_output_w = m_valid_r[1] && m2_info_r[2:1] != 2'd1 && m2_lane_role_w != 2'd1;
     reg [31:0] held_lane0_r;
     always @(posedge clk_i) begin
@@ -270,7 +277,7 @@ module edrv32_gpu2_tile_tex_filter (
         if (!rst_n_i) begin
             out_valid_r <= 1'b0;
         end else begin
-            out_valid_r <= m2_output_w;
+            out_valid_r <= m2_output_w && !flush_i;
         end
     end
     always @(posedge clk_i) begin

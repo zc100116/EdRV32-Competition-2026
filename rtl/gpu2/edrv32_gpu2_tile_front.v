@@ -13,6 +13,8 @@ module edrv32_gpu2_tile_front (
     // Clock and reset.
     input wire clk_i,
     input wire rst_n_i,
+    // Stop: drop all work (unit interfaces 4.4).
+    input wire flush_i,
 
     // Tokens from the list fetch.
     input wire tok_valid_i,
@@ -147,11 +149,12 @@ module edrv32_gpu2_tile_front (
     wire tok_prim_w;
     assign tok_prim_w = tok_type_i == 3'd0;
     wire a_read_w;
-    assign a_read_w = tok_valid_i && tok_prim_w && !a_pending_r && !g_busy_r && attr_ready_i;
+    assign a_read_w = tok_valid_i && tok_prim_w && !a_pending_r && !g_busy_r && attr_ready_i &&
+        !flush_i;
     // Other tokens wait until no primitive is pending anywhere in front.
     wire other_w;
     assign other_w = tok_valid_i && !tok_prim_w && !a_pending_r && !g_busy_r && !b_busy_r &&
-        job_space_w;
+        job_space_w && !flush_i;
     assign tok_ready_o = a_read_w || other_w;
 
     // ---------------------------------------------------------------- stage B: issue
@@ -166,7 +169,7 @@ module edrv32_gpu2_tile_front (
     reg b_read_r;
     wire b_bank_free_w;
     assign b_bank_free_w = !setup_busy_i[b_bank_r];
-    assign accept_w = geom_out_valid_i && !b_busy_r &&
+    assign accept_w = geom_out_valid_i && !b_busy_r && !flush_i &&
         (geom_out_empty_i || (b_bank_free_w && job_space_w));
     wire accept_prim_w;
     assign accept_prim_w = accept_w && !geom_out_empty_i;
@@ -205,7 +208,7 @@ module edrv32_gpu2_tile_front (
     end
     // Stage B reads on the clock before an issue clock; the issue uses the read data.
     wire b_read_w;
-    assign b_read_w = b_busy_r && b_todo_r != 12'd0 && !attr_ready_i;
+    assign b_read_w = b_busy_r && b_todo_r != 12'd0 && !attr_ready_i && !flush_i;
     reg [2:0] lane_r;
     reg [3:0] issue_tag_r;
     reg last_r;
@@ -217,10 +220,17 @@ module edrv32_gpu2_tile_front (
         end
     end
     wire issue_w;
-    assign issue_w = b_read_r && attr_ready_i;
+    assign issue_w = b_read_r && attr_ready_i && !flush_i;
 
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
+            a_pending_r <= 1'b0;
+            g_busy_r <= 1'b0;
+            b_busy_r <= 1'b0;
+            b_bank_r <= 1'b0;
+            b_todo_r <= 12'd0;
+            b_read_r <= 1'b0;
+        end else if (flush_i) begin
             a_pending_r <= 1'b0;
             g_busy_r <= 1'b0;
             b_busy_r <= 1'b0;
@@ -370,6 +380,10 @@ module edrv32_gpu2_tile_front (
     reg [COMMIT:1] commit_r;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
+            commit_r <= {COMMIT{1'b0}};
+            job_count_r <= 5'd0;
+            job_idx_r <= 4'd0;
+        end else if (flush_i) begin
             commit_r <= {COMMIT{1'b0}};
             job_count_r <= 5'd0;
             job_idx_r <= 4'd0;

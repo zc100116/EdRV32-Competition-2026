@@ -11,6 +11,8 @@ module edrv32_gpu2_tile_tex_data (
     // Clock and reset.
     input wire clk_i,
     input wire rst_n_i,
+    // Stop: drop all work in flight (unit interfaces 4.4).
+    input wire flush_i,
 
     // Pass FIFO input from the tag stage.
     input wire pass_valid_i,
@@ -32,7 +34,10 @@ module edrv32_gpu2_tile_tex_data (
     output wire [127:0] taps_o,
     output wire [7:0] fx_o,
     output wire [7:0] fy_o,
-    output wire [12:0] info_o
+    output wire [12:0] info_o,
+
+    // Work held in this stage (stop drain).
+    output wire busy_o
 );
     // ------------------------------------------------------------------
     // Pass FIFO (64 deep, distributed RAM).
@@ -170,21 +175,26 @@ module edrv32_gpu2_tile_tex_data (
         endcase
     end
     wire fill_write_w;
-    assign fill_write_w = filling_w && beat_valid_w;
+    assign fill_write_w = filling_w && beat_valid_w && !flush_i;
     // Blocked lines pop each beat; linear segments write two halves from one beat.
-    assign beat_pop_o = fill_write_w && (!d0_linear_w || half_r);
+    assign beat_pop_o = (fill_write_w && (!d0_linear_w || half_r)) || (flush_i && beat_valid_w);
     wire fill_done_w;
     assign fill_done_w = fill_write_w && half_r;
 
     wire read_w;
-    assign read_w = d0_valid_r && miss_left_r == 4'd0 && (issue_allow_i || !d0_output_w);
+    assign read_w = d0_valid_r && miss_left_r == 4'd0 && (issue_allow_i || !d0_output_w) &&
+        !flush_i;
     assign issue_out_o = read_w && d0_output_w;
     wire d0_free_w;
     assign d0_free_w = !d0_valid_r || read_w;
-    assign pass_head_pop_w = d0_free_w && pass_head_valid_w;
+    assign pass_head_pop_w = (d0_free_w || flush_i) && pass_head_valid_w;
 
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
+            d0_valid_r <= 1'b0;
+            miss_left_r <= 4'd0;
+            half_r <= 1'b0;
+        end else if (flush_i) begin
             d0_valid_r <= 1'b0;
             miss_left_r <= 4'd0;
             half_r <= 1'b0;
@@ -215,28 +225,29 @@ module edrv32_gpu2_tile_tex_data (
     // (1 B texels interleave their 32-bit quarters).
     // ------------------------------------------------------------------
     function [63:0] pattern;
-        input [255:0] beat;
-        input py;
-        input px;
-        input [1:0] bytes;
+        input [255:0] beat_i;
+        input py_i;
+        input px_i;
+        input [1:0] bytes_i;
         integer i;
         reg [2:0] j;
         begin
             pattern = 64'd0;
-            case (bytes)
+            case (bytes_i)
                 2'd2: begin
-                    pattern = {beat[{py, 1'b1, px}*32 +: 32], beat[{py, 1'b0, px}*32 +: 32]};
+                    pattern = {beat_i[{py_i, 1'b1, px_i}*32 +: 32],
+                        beat_i[{py_i, 1'b0, px_i}*32 +: 32]};
                 end
                 2'd1: begin
                     for (i = 0; i < 4; i = i + 1) begin
                         j = i[2:0];
-                        pattern[i*16 +: 16] = beat[{py, j[1:0], px}*16 +: 16];
+                        pattern[i*16 +: 16] = beat_i[{py_i, j[1:0], px_i}*16 +: 16];
                     end
                 end
                 default: begin
                     for (i = 0; i < 8; i = i + 1) begin
                         j = i[2:0];
-                        pattern[i*8 +: 8] = beat[{j[2], py, j[1:0], px}*8 +: 8];
+                        pattern[i*8 +: 8] = beat_i[{j[2], py_i, j[1:0], px_i}*8 +: 8];
                     end
                 end
             endcase
@@ -326,7 +337,7 @@ module edrv32_gpu2_tile_tex_data (
         if (!rst_n_i) begin
             r1_valid_r <= 1'b0;
         end else begin
-            r1_valid_r <= read_w;
+            r1_valid_r <= read_w && !flush_i;
         end
     end
     always @(posedge clk_i) begin
@@ -376,7 +387,7 @@ module edrv32_gpu2_tile_tex_data (
         if (!rst_n_i) begin
             r2_valid_r <= 1'b0;
         end else begin
-            r2_valid_r <= r1_valid_r;
+            r2_valid_r <= r1_valid_r && !flush_i;
         end
     end
     always @(posedge clk_i) begin
@@ -415,7 +426,7 @@ module edrv32_gpu2_tile_tex_data (
         if (!rst_n_i) begin
             r3_valid_r <= 1'b0;
         end else begin
-            r3_valid_r <= r2_valid_r;
+            r3_valid_r <= r2_valid_r && !flush_i;
         end
     end
     always @(posedge clk_i) begin
@@ -428,6 +439,8 @@ module edrv32_gpu2_tile_tex_data (
     end
 
     assign taps_valid_o = r3_valid_r;
+    assign busy_o = pass_head_valid_w || beat_valid_w || d0_valid_r || r1_valid_r ||
+        r2_valid_r || r3_valid_r;
     assign taps_o = r3_tap_r;
     assign fx_o = r3_fx_r;
     assign fy_o = r3_fy_r;

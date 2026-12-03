@@ -11,6 +11,8 @@ module edrv32_gpu2_tile_tex (
     // Clock and reset.
     input wire clk_i,
     input wire rst_n_i,
+    // Stop: drop all work, absorb read data of accepted reads (unit interfaces 4.4).
+    input wire flush_i,
 
     // Requests. kind 0 sample, 1 state load, 2 invalidate.
     input wire req_valid_i,
@@ -49,7 +51,10 @@ module edrv32_gpu2_tile_tex (
     input wire [255:0] ttex_rdata_i,
 
     // PERF5 line misses this clock.
-    output wire [2:0] perf_miss_o
+    output wire [2:0] perf_miss_o,
+
+    // Nothing held and no read in flight.
+    output wire idle_o
 );
     localparam [5:0] RESULT_DEPTH = 6'd32;
 
@@ -121,7 +126,7 @@ module edrv32_gpu2_tile_tex (
     assign f_mix_role_w = !f_trilinear_r ? 2'd0 : f_second_w ? 2'd2 : 2'd1;
     wire [1:0] f_lane_role_w;
     assign f_lane_role_w = !f_pair_r ? 2'd0 : !f_split_r ? 2'd3 :
-                           !f_lane_final_w ? 2'd0 : f_lane_w ? 2'd2 : 2'd1;
+        !f_lane_final_w ? 2'd0 : f_lane_w ? 2'd2 : 2'd1;
     // {log2 H, log2 W} of the request unit.
     wire [7:0] f_sizes_w;
     assign f_sizes_w = f_unit_r ? state1_r[42:35] : state0_r[42:35];
@@ -148,6 +153,9 @@ module edrv32_gpu2_tile_tex (
 
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
+            f_valid_r <= 1'b0;
+            f_pass_r <= 2'd0;
+        end else if (flush_i) begin
             f_valid_r <= 1'b0;
             f_pass_r <= 2'd0;
         end else begin
@@ -200,6 +208,7 @@ module edrv32_gpu2_tile_tex (
     edrv32_gpu2_tile_tex_addr u_addr (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
+        .flush_i(flush_i),
         .advance_i(advance_w),
         .pass_valid_i(f_sample_w),
         .pass_info_i({f_lane_role_w, f_fraction_r, f_mix_role_w, f_unit_r}),
@@ -236,6 +245,7 @@ module edrv32_gpu2_tile_tex (
     edrv32_gpu2_tile_tex_tags u_tags (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
+        .flush_i(flush_i),
         .a5_valid_i(a5_valid_w),
         .a5_info_i(a5_info_w),
         .a5_fx_i(a5_fx_w),
@@ -251,6 +261,7 @@ module edrv32_gpu2_tile_tex (
         .beat_pop_i(beat_pop_w),
         .invalidate_i(req_apply_w && req_kind_i == 2'd2),
         .sweep_busy_o(sweep_busy_w),
+        .busy_o(tags_busy_w),
         .ttex_arvalid_o(ttex_arvalid_o),
         .ttex_arready_i(ttex_arready_i),
         .ttex_araddr_o(ttex_araddr_o),
@@ -262,6 +273,9 @@ module edrv32_gpu2_tile_tex (
     // Data stage and filter.
     // ------------------------------------------------------------------
     reg [5:0] outstanding_r;
+    wire tags_busy_w;
+    wire data_busy_w;
+    wire filter_busy_w;
     wire issue_out_w;
     wire taps_valid_w;
     wire [127:0] taps_w;
@@ -272,6 +286,7 @@ module edrv32_gpu2_tile_tex (
     edrv32_gpu2_tile_tex_data u_data (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
+        .flush_i(flush_i),
         .pass_valid_i(pass_valid_w),
         .pass_ready_o(pass_ready_w),
         .pass_data_i(pass_data_w),
@@ -285,7 +300,8 @@ module edrv32_gpu2_tile_tex (
         .taps_o(taps_w),
         .fx_o(fx_w),
         .fy_o(fy_w),
-        .info_o(info_w)
+        .info_o(info_w),
+        .busy_o(data_busy_w)
     );
 
     wire result_valid_w;
@@ -295,6 +311,7 @@ module edrv32_gpu2_tile_tex (
     edrv32_gpu2_tile_tex_filter u_filter (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
+        .flush_i(flush_i),
         .taps_valid_i(taps_valid_w),
         .taps_i(taps_w),
         .fx_i(fx_w),
@@ -303,7 +320,8 @@ module edrv32_gpu2_tile_tex (
         .result_valid_o(result_valid_w),
         .result_lanes_o(result_lanes_w),
         .result_unit_o(result_unit_w),
-        .result_color_o(result_color_w)
+        .result_color_o(result_color_w),
+        .busy_o(filter_busy_w)
     );
 
     // ------------------------------------------------------------------
@@ -314,11 +332,14 @@ module edrv32_gpu2_tile_tex (
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             outstanding_r <= 6'd0;
+        end else if (flush_i) begin
+            outstanding_r <= 6'd0;
         end else begin
             outstanding_r <= outstanding_r + {5'b0, issue_out_w} - {5'b0, res_pop_w};
         end
     end
 
+    wire res_head_valid_w;
     wire unused_result_ready_w;
     wire res_wr_en_w;
     wire [4:0] res_wr_addr_w;
@@ -336,8 +357,8 @@ module edrv32_gpu2_tile_tex (
         .valid_i(result_valid_w),
         .ready_o(unused_result_ready_w),
         .data_i({result_lanes_w, result_unit_w, result_color_w}),
-        .valid_o(res_valid_o),
-        .ready_i(res_ready_i),
+        .valid_o(res_head_valid_w),
+        .ready_i(res_ready_i || flush_i),
         .data_o(res_head_w),
         .wr_en_o(res_wr_en_w),
         .wr_addr_o(res_wr_addr_w),
@@ -357,7 +378,21 @@ module edrv32_gpu2_tile_tex (
         .rd_addr_i({1'b0, res_rd_addr_w}),
         .rd_data_o(res_rd_data_w)
     );
+    assign res_valid_o = res_head_valid_w && !flush_i;
     assign res_lanes_o = res_head_w[66:65];
     assign res_unit_o = res_head_w[64];
     assign res_color_o = res_head_w[63:0];
+
+    // Read beats still due from accepted texture reads (a stop waits for them).
+    reg [6:0] beats_r;
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin
+            beats_r <= 7'd0;
+        end else begin
+            beats_r <= beats_r + ((ttex_arvalid_o && ttex_arready_i) ?
+                {3'b0, ttex_arlen_o} + 7'd1 : 7'd0) - {6'b0, ttex_rvalid_i && ttex_rready_o};
+        end
+    end
+    assign idle_o = !f_valid_r && !addr_busy_w && !tags_busy_w && !data_busy_w &&
+        !filter_busy_w && !res_head_valid_w && beats_r == 7'd0;
 endmodule

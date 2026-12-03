@@ -42,7 +42,18 @@ def triangle_packets(memory,addresses,provoking,state,origin,width,height,bits):
                               anchor,origin) for a,values in attrs.items()}
     def value(attr,x,y):return setup.evaluate(planes[attr],origin,x,y)
     def uv(unit,x,y):return persp.coordinates(*(value(4+unit*3+c,x,y) for c in range(3)))
-    gx,gy=(pixel.exact(setup.BF(v,planes[2][3])) for v in planes[2][1:3])
+    # gpu-v2-spec 2.6.11 (model tile.primitive): Q16 fixed planes, PolygonOffset terms
+    # rounded separately and added to the Z start.
+    depth_max=(1<<bits)-1
+    offset=0
+    if state.flags&64:
+        gx,gy=(pixel.exact(setup.BF(v,planes[2][3])) for v in planes[2][1:3])
+        offset=(pixel.nearest(max(abs(gx),abs(gy))*state.factor*depth_max*(1<<setup.FIXED_BITS))
+                +pixel.nearest(state.units*(1<<setup.FIXED_BITS)))
+    fixed={2:setup.fixed_plane(planes[2],depth_max,42,offset)}
+    fixed.update({10+c:setup.fixed_plane(planes[10+c],255,26) for c in range(4)})
+    if 14 in planes:fixed[14]=setup.fixed_plane(planes[14],4096,31)
+    def out(attr,x,y,maximum):return setup.fixed_output(fixed[attr],origin,x,y,maximum)
     for yy in range(0,64,2):
         for xx in range(0,64,2):
             lods={}
@@ -56,12 +67,9 @@ def triangle_packets(memory,addresses,provoking,state,origin,width,height,bits):
                 depths=[];primaries=[];texels=[[],[]];fogs=[]
                 for lane in (0,1):
                     x,y=origin[0]+xx+lane,origin[1]+yy+row
-                    primaries.append(rgba(tuple(setup.quantize(value(10+c,x,y),8) for c in range(4))))
-                    z=pixel.exact(value(2,x,y))
-                    depths.append(pixel.depth(z,gx,gy,state.factor,state.units,bits) if state.flags&64
-                                  else pixel.quantize(z,bits))
-                    fogs.append(min(4096,max(0,pixel.nearest(pixel.exact(value(14,x,y))*4096)))
-                                if state.flags&1024 else 0)
+                    primaries.append(rgba(tuple(out(10+c,x,y,255) for c in range(4))))
+                    depths.append(out(2,x,y,depth_max))
+                    fogs.append(out(14,x,y,4096) if state.flags&1024 else 0)
                     for unit,t in enumerate(state.textures):
                         if not t.enabled:texels[unit].append(0);continue
                         if unit not in lods:

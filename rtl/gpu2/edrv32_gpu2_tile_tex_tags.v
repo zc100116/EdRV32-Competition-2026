@@ -11,6 +11,8 @@ module edrv32_gpu2_tile_tex_tags (
     // Clock and reset.
     input wire clk_i,
     input wire rst_n_i,
+    // Stop: drop all work in flight (unit interfaces 4.4).
+    input wire flush_i,
 
     // A5 pass from the address pipeline.
     input wire a5_valid_i,
@@ -36,6 +38,8 @@ module edrv32_gpu2_tile_tex_tags (
     // Whole-cache invalidate request (pipeline empty) and sweep in progress.
     input wire invalidate_i,
     output wire sweep_busy_o,
+    // Work held in this stage (stop drain).
+    output wire busy_o,
 
     // Texture read port (gpu-v2 unit interfaces 4.5): INCR, 32 B beats.
     output wire ttex_arvalid_o,
@@ -64,9 +68,9 @@ module edrv32_gpu2_tile_tex_tags (
     // Only tap 0's fields and the active bits change; inactive tap fields are ignored.
     wire [187:0] taps_w;
     assign taps_w = {!splitting_w && a5_taps_i[187], a5_taps_i[186:141],
-                     !splitting_w && a5_taps_i[140], a5_taps_i[139:94],
-                     !splitting_w && a5_taps_i[93], a5_taps_i[92:47],
-                     (splitting_w && split_r) ? tap1_w : tap0_w};
+        !splitting_w && a5_taps_i[140], a5_taps_i[139:94],
+            !splitting_w && a5_taps_i[93], a5_taps_i[92:47],
+                (splitting_w && split_r) ? tap1_w : tap0_w};
     wire [1:0] lane_role_w;
     assign lane_role_w = !splitting_w ? a5_info_i[12:11] : split_r ? 2'd2 : 2'd1;
 
@@ -132,6 +136,9 @@ module edrv32_gpu2_tile_tex_tags (
         if (!rst_n_i) begin
             t1_valid_r <= 1'b0;
             split_r <= 1'b0;
+        end else if (flush_i) begin
+            t1_valid_r <= 1'b0;
+            split_r <= 1'b0;
         end else begin
             if (t1_free_w) begin
                 t1_valid_r <= a5_valid_i && !sweep_r;
@@ -145,6 +152,10 @@ module edrv32_gpu2_tile_tex_tags (
     // Reset and TEX_INVALIDATE clear all valid bits, one set of every bank per clock.
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
+            sweep_r <= 1'b1;
+            sweep_set_r <= 8'd0;
+        end else if (flush_i) begin
+            // Fills may have been dropped: invalidate the whole cache.
             sweep_r <= 1'b1;
             sweep_set_r <= 8'd0;
         end else if (sweep_r) begin
@@ -217,9 +228,9 @@ module edrv32_gpu2_tile_tex_tags (
             assign stored_w = tag_q_w[g*32 +: 31];
             assign unused_q_w = tag_q_w[g*32+31];
             assign current_w = (fwd_valid_r[g] && fwd_set_r[g*8 +: 8] == t1_set_r[g*8 +: 8]) ?
-                               {1'b1, fwd_tag_r[g*30 +: 30]} : stored_w;
+                {1'b1, fwd_tag_r[g*30 +: 30]} : stored_w;
             assign miss_w[g] = t1_need_r[g] &&
-                               !(current_w[30] && current_w[29:0] == t1_tag_r[g*30 +: 30]);
+                !(current_w[30] && current_w[29:0] == t1_tag_r[g*30 +: 30]);
         end
     endgenerate
 
@@ -270,17 +281,19 @@ module edrv32_gpu2_tile_tex_tags (
 
     assign pass_valid_o = t1_leave_w;
     assign pass_data_o = {t1_decode_r, t1_info_r, t1_fy_r, t1_fx_r, t1_tapdb_r, t1_idx_r,
-                          t1_tbsel_r, t1_rd_r, t1_bytes_w, t1_linear_w, t1_set_r, miss_w};
+        t1_tbsel_r, t1_rd_r, t1_bytes_w, t1_linear_w, t1_set_r, miss_w};
 
     // Beat reservation: each blocked line 2 beats, linear segment 1 beat.
     wire [2:0] miss_count_w;
     assign miss_count_w = {2'b0, miss_w[0]} + {2'b0, miss_w[1]} + {2'b0, miss_w[2]} +
-                          {2'b0, miss_w[3]};
+        {2'b0, miss_w[3]};
     wire [3:0] reserve_w;
     assign reserve_w = t1_leave_w ? (t1_linear_w ? {1'b0, miss_count_w} :
-                                     {miss_count_w, 1'b0}) : 4'd0;
+        {miss_count_w, 1'b0}) : 4'd0;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
+            reserved_r <= 7'd0;
+        end else if (flush_i) begin
             reserved_r <= 7'd0;
         end else begin
             reserved_r <= reserved_r + {3'b0, reserve_w} - {6'b0, beat_pop_i};
@@ -357,11 +370,14 @@ module edrv32_gpu2_tile_tex_tags (
     reg [31:0] ar_addr_r;
     reg ar_linear_r;
     wire ar_load_w;
-    assign ar_load_w = miss_valid_w && (!ar_valid_r || ttex_arready_i);
-    assign miss_pop_w = ar_load_w && left_w == pick_w;
+    assign ar_load_w = miss_valid_w && (!ar_valid_r || ttex_arready_i) && !flush_i;
+    assign miss_pop_w = (ar_load_w && left_w == pick_w) || (flush_i && miss_valid_w);
 
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
+            ar_valid_r <= 1'b0;
+            issued_r <= 4'd0;
+        end else if (flush_i) begin
             ar_valid_r <= 1'b0;
             issued_r <= 4'd0;
         end else begin
@@ -383,7 +399,8 @@ module edrv32_gpu2_tile_tex_tags (
         end
     end
 
-    assign ttex_arvalid_o = ar_valid_r;
+    assign ttex_arvalid_o = ar_valid_r && !flush_i;
+    assign busy_o = t1_valid_r || miss_valid_w || ar_valid_r;
     assign ttex_araddr_o = ar_addr_r;
     assign ttex_arlen_o = ar_linear_r ? 4'd0 : 4'd1;
 endmodule

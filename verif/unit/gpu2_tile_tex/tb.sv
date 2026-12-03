@@ -37,6 +37,7 @@ module tb;
     edrv32_gpu2_tile_tex dut (
         .clk_i(clk),
         .rst_n_i(rst_n),
+        .flush_i(1'b0),
         .req_valid_i(req_valid),
         .req_ready_o(req_ready),
         .req_kind_i(req_kind),
@@ -64,7 +65,8 @@ module tb;
         .ttex_rvalid_i(rvalid),
         .ttex_rready_o(rready),
         .ttex_rdata_i(rdata),
-        .perf_miss_o(perf_miss)
+        .perf_miss_o(perf_miss),
+        .idle_o()
     );
 
     reg [255:0] memory [0:262143];

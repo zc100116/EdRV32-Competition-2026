@@ -1,14 +1,16 @@
 // File: edrv32_gpu2_tile.v
-// Spec: gpu-v2-spec 2.2-2.9; frozen unit-interfaces 4.2-4.7.
-// Description: Ordered tile/list consumption, source48 triangle setup and two-lane fragments.
-//              State/clear/invalidation barriers and both native read ports terminate here.
+// Spec: gpu-v2-spec 2.2-2.11; unit interfaces 4.2-4.7 (T package ports).
+// Description: T package: list fetch -> front (geometry, setup issue) -> setup planes ->
+//              shade (raster, interpolation, perspective, LOD, sample requests) -> texture
+//              -> fragment output. A stop drops all work; tile_quiet_o rises once no list
+//              or texture read is in flight and nothing is held.
 // Clock domain: clk_gpu.
-module edrv32_gpu2_tile #(
-    parameter MAX_TEXTURE_SIZE = 256,
-    parameter TEXTURE_CACHE_KIB = 64
-) (
+module edrv32_gpu2_tile (
+    // Clock and reset.
     input wire clk_i,
     input wire rst_n_i,
+
+    // Tile jobs (4.2).
     input wire tjob_valid_i,
     output wire tjob_ready_o,
     input wire tjob_kind_i,
@@ -18,6 +20,8 @@ module edrv32_gpu2_tile #(
     input wire [11:0] tjob_target_w_i,
     input wire [11:0] tjob_target_h_i,
     input wire tjob_depth24_i,
+
+    // Fragments (4.3).
     output wire frag_valid_o,
     input wire frag_ready_i,
     output wire [2:0] frag_kind_o,
@@ -30,9 +34,13 @@ module edrv32_gpu2_tile #(
     output wire [63:0] frag_tex1_o,
     output wire [25:0] frag_fog_o,
     output wire [15:0] frag_coverage_o,
+
+    // Control and performance events (4.4, 4.7).
     input wire gpu_stop_i,
     output wire tile_quiet_o,
     output wire [19:0] perf_tile_o,
+
+    // T list read port (4.5).
     output wire tlist_arvalid_o,
     input wire tlist_arready_i,
     output wire [31:0] tlist_araddr_o,
@@ -42,6 +50,8 @@ module edrv32_gpu2_tile #(
     input wire [255:0] tlist_rdata_i,
     input wire [1:0] tlist_rresp_i,
     input wire tlist_rlast_i,
+
+    // T texture read port (4.5).
     output wire ttex_arvalid_o,
     input wire ttex_arready_i,
     output wire [31:0] ttex_araddr_o,
@@ -52,197 +62,47 @@ module edrv32_gpu2_tile #(
     input wire [1:0] ttex_rresp_i,
     input wire ttex_rlast_i
 );
-    wire reference_ready_w;
-    wire setup_reference_ready_w;
-    wire vertex_reference_ready_w;
-    wire triangle_reference_w;
-    wire [15:0] attribute_mask_w;
-    wire frontend_quiet_w;
-    wire vertex_quiet_w;
-    wire vertex_miss_w;
-    wire setup_busy_w;
-    wire raster_busy_w;
-    wire texture_busy_w;
-    wire texture_miss_w;
-    wire fragment_idle_w;
-    wire emit_valid_w;
-    wire emit_ready_w;
-    wire draw_emit_valid_w;
-    wire draw_emit_ready_w;
-    wire reference_done_w;
-    wire list_arvalid_w;
-    wire list_arready_w;
-    reg list_pending_r;
-    reg texture_pending_r;
-    reg quiet_r;
-    wire list_ar_fire_w;
-    wire list_last_fire_w;
-    wire texture_ar_fire_w;
-    wire texture_last_fire_w;
-    wire next_list_pending_w;
-    wire next_texture_pending_w;
-    reg [19:0] perf_r;
-    wire tile_begin_w;
-    wire [4:0] tile_x_w;
-    wire [4:0] tile_y_w;
-    wire [11:0] target_w_w;
-    wire [11:0] target_h_w;
-    wire depth24_w;
-    wire reference_valid_w;
-    wire [1:0] reference_kind_w;
-    wire [1:0] reference_provoking_w;
-    wire [31:0] reference_addr0_w;
-    wire [31:0] reference_addr1_w;
-    wire [31:0] reference_addr2_w;
-    wire state_valid_w;
-    wire state_ready_w;
-    wire [10:0] state_flags_w;
-    wire [11:0] state_scissor_x_w;
-    wire [11:0] state_scissor_y_w;
-    wire [11:0] state_scissor_w_w;
-    wire [11:0] state_scissor_h_w;
-    wire [31:0] state_offset_factor_w;
-    wire [31:0] state_offset_units_w;
-    wire [24:0] state_texture0_w;
-    wire [31:0] state_texture0_base_w;
-    wire [24:0] state_texture1_w;
-    wire [31:0] state_texture1_base_w;
-    wire control_valid_w;
-    wire control_ready_w;
-    wire [2:0] control_kind_w;
-    wire [31:0] control_address_w;
-    wire invalidate_valid_w;
-    wire invalidate_ready_w;
-    wire invalidate_done_w;
-    wire vertex_arvalid_w;
-    wire vertex_arready_w;
-    wire [31:0] vertex_araddr_w;
-    wire [3:0] vertex_arlen_w;
-    wire vertex_rvalid_w;
-    wire vertex_rready_w;
-    wire [255:0] vertex_rdata_w;
-    wire [1:0] vertex_rresp_w;
-    wire vertex_rlast_w;
-    wire [3:0] reference_context_w;
-    wire orientation_valid_w;
-    wire [3:0] orientation_context_w;
-    wire orientation_back_w;
-    wire orientation_degenerate_w;
-    wire header_valid_w;
-    wire header_ready_w;
-    wire [3:0] header_context_w;
-    wire [17:0] header_dx1_w;
-    wire [17:0] header_dy1_w;
-    wire [17:0] header_dx2_w;
-    wire [17:0] header_dy2_w;
-    wire [17:0] header_offset_x_w;
-    wire [17:0] header_offset_y_w;
-    wire [6:0] header_tile_x_w;
-    wire [6:0] header_tile_y_w;
-    wire header_clockwise_w;
-    wire request_valid_w;
-    wire request_ready_w;
-    wire [5:0] request_slot_w;
-    wire [3:0] request_attribute_w;
-    wire request_last_w;
-    wire source_valid_w;
-    wire source_last_w;
-    wire [5:0] source_slot_w;
-    wire [3:0] source_attribute_w;
-    wire [95:0] source_values_w;
-    wire offset_valid_w;
-    wire offset_ready_w;
-    wire [3:0] offset_context_w;
-    wire [48:0] offset_a_w;
-    wire [32:0] offset_b_w;
-    wire offset_result_valid_w;
-    wire [81:0] offset_product_w;
-    wire head_valid_w;
-    wire head_ready_w;
-    wire head_degenerate_w;
-    wire [3:0] head_context_w;
-    wire [13:0] head_tile_relative_w;
-    wire [36:0] edge0_w;
-    wire [21:0] step_x0_w;
-    wire [21:0] step_y0_w;
-    wire [36:0] edge1_w;
-    wire [21:0] step_x1_w;
-    wire [21:0] step_y1_w;
-    wire [36:0] edge2_w;
-    wire [21:0] step_x2_w;
-    wire [21:0] step_y2_w;
-    wire [2:0] top_left_w;
-    wire plane_query_valid_w;
-    wire [3:0] plane_query_attribute_w;
-    wire plane_response_valid_w;
-    wire [3:0] plane_response_attribute_w;
-    wire [47:0] plane_response_start_w;
-    wire [47:0] plane_response_gx_w;
-    wire [47:0] plane_response_gy_w;
-    wire [9:0] plane_response_exponent_w;
-    wire [1:0] draw_emit_lane_valid_w;
-    wire [11:0] draw_emit_x_w;
-    wire [11:0] draw_emit_y_w;
-    wire [47:0] draw_emit_depth_w;
-    wire [63:0] draw_emit_primary_w;
-    wire [63:0] draw_emit_tex0_w;
-    wire [63:0] draw_emit_tex1_w;
-    wire [25:0] draw_emit_fog_w;
-    wire [2:0] emit_kind_w;
-    wire [1:0] emit_lane_valid_w;
-    wire [11:0] emit_x_w;
-    wire [11:0] emit_y_w;
-    wire [47:0] emit_depth_w;
-    wire [63:0] emit_primary_w;
-    wire [63:0] emit_tex0_w;
-    wire [63:0] emit_tex1_w;
-    wire [25:0] emit_fog_w;
-    wire [15:0] emit_coverage_w;
-    assign triangle_reference_w = reference_kind_w == 2'd0;
-    // G2-09 width-one point/line integration follows triangle resource convergence.
-    assign reference_ready_w = setup_reference_ready_w && vertex_reference_ready_w &&
-        triangle_reference_w;
-    assign attribute_mask_w = 16'h3c04 | (state_flags_w[10] ? 16'h4000 : 16'b0) |
-        (state_texture0_w[0] ? 16'h0070 : 16'b0) |
-        (state_texture1_w[0] ? 16'h0380 : 16'b0);
-    assign tlist_arvalid_o = list_arvalid_w && !gpu_stop_i;
-    assign list_arready_w = tlist_arready_i && !gpu_stop_i;
-    assign control_ready_w = emit_ready_w;
-    assign draw_emit_ready_w = emit_ready_w && !control_valid_w;
-    assign emit_valid_w = (control_valid_w || draw_emit_valid_w) && !gpu_stop_i;
-    assign emit_kind_w = control_valid_w ? control_kind_w : 3'b0;
-    assign emit_lane_valid_w = control_valid_w ? 2'b01 : draw_emit_lane_valid_w;
-    assign emit_x_w = control_valid_w ? 12'b0 : draw_emit_x_w;
-    assign emit_y_w = control_valid_w ? 12'b0 : draw_emit_y_w;
-    assign emit_depth_w = control_valid_w ? 48'b0 : draw_emit_depth_w;
-    assign emit_primary_w = control_valid_w ? {32'b0,control_address_w} : draw_emit_primary_w;
-    assign emit_tex0_w = control_valid_w ? 64'b0 : draw_emit_tex0_w;
-    assign emit_tex1_w = control_valid_w ? 64'b0 : draw_emit_tex1_w;
-    assign emit_fog_w = control_valid_w ? 26'b0 : draw_emit_fog_w;
-    assign emit_coverage_w = control_valid_w ? 16'b0 : 16'hffff;
-    assign list_ar_fire_w = tlist_arvalid_o && tlist_arready_i;
-    assign list_last_fire_w = tlist_rvalid_i && tlist_rready_o && tlist_rlast_i;
-    assign texture_ar_fire_w = ttex_arvalid_o && ttex_arready_i;
-    assign texture_last_fire_w = ttex_rvalid_i && ttex_rready_o && ttex_rlast_i;
-    assign next_list_pending_w = (list_pending_r && !list_last_fire_w) || list_ar_fire_w;
-    assign next_texture_pending_w = (texture_pending_r &&
-            !texture_last_fire_w) || texture_ar_fire_w;
-    assign tile_quiet_o = quiet_r;
-    assign perf_tile_o = perf_r;
-    always @(posedge clk_i or negedge rst_n_i) begin
-        if (!rst_n_i) begin
-            list_pending_r <= 1'b0; texture_pending_r <= 1'b0; quiet_r <= 1'b1;
-            perf_r <= 20'b0;
-        end else begin
-            list_pending_r <= next_list_pending_w;
-            texture_pending_r <= next_texture_pending_w;
-            quiet_r <= !next_list_pending_w && !next_texture_pending_w;
-            perf_r <= {3'b0,vertex_miss_w && !gpu_stop_i,
-                3'b0,texture_busy_w && !gpu_stop_i,3'b0,raster_busy_w && !gpu_stop_i,
-                3'b0,setup_busy_w && !gpu_stop_i,3'b0,texture_miss_w && !gpu_stop_i};
-        end
-    end
-    edrv32_gpu2_tile_frontend u_frontend (
+    // Read responses are checked by P's arbiter (spec 6); beats are counted per record.
+    wire [5:0] unused_resp_w;
+    assign unused_resp_w = {tlist_rresp_i, tlist_rlast_i, ttex_rresp_i, ttex_rlast_i};
+
+    // ---------------------------------------------------------------- fetch
+    wire vram_wr_en_w;
+    wire [1:0] vram_wr_pos_w;
+    wire [1:0] vram_wr_slot_w;
+    wire [1:0] vram_wr_beat_w;
+    wire [255:0] vram_wr_data_w;
+    wire vram_free_w;
+    wire tok_valid_w;
+    wire tok_ready_w;
+    wire [2:0] tok_type_w;
+    wire [1:0] tok_kind_w;
+    wire [1:0] tok_provoking_w;
+    wire [1:0] tok_slot_w;
+    wire tok_ext_w;
+    wire [31:0] tok_addr_w;
+    wire [31:0] tok_flags_w;
+    wire [23:0] tok_scissor_xy_w;
+    wire [23:0] tok_scissor_wh_w;
+    wire [31:0] tok_factor_w;
+    wire [31:0] tok_units_w;
+    wire [31:0] tok_tex0_cfg_w;
+    wire [31:0] tok_tex0_base_w;
+    wire [31:0] tok_tex1_cfg_w;
+    wire [31:0] tok_tex1_base_w;
+    wire [3:0] tok_tex0_ext_w;
+    wire [3:0] tok_tex1_ext_w;
+    wire [19:0] tok_tex0_size_w;
+    wire [19:0] tok_tex1_size_w;
+    wire [15:0] tok_tex0_pitch_w;
+    wire [15:0] tok_tex1_pitch_w;
+    wire [4:0] tok_tile_x_w;
+    wire [4:0] tok_tile_y_w;
+    wire [11:0] tok_target_w_w;
+    wire [11:0] tok_target_h_w;
+    wire tok_depth24_w;
+    wire fetch_quiet_w;
+    edrv32_gpu2_tile_fetch u_fetch (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
         .tjob_valid_i(tjob_valid_i),
@@ -254,281 +114,479 @@ module edrv32_gpu2_tile #(
         .tjob_target_w_i(tjob_target_w_i),
         .tjob_target_h_i(tjob_target_h_i),
         .tjob_depth24_i(tjob_depth24_i),
-        .tile_begin_o(tile_begin_w),
-        .tile_x_o(tile_x_w),
-        .tile_y_o(tile_y_w),
-        .target_w_o(target_w_w),
-        .target_h_o(target_h_w),
-        .depth24_o(depth24_w),
-        .reference_valid_o(reference_valid_w),
-        .reference_ready_i(reference_ready_w),
-        .reference_done_i(reference_done_w),
-        .reference_kind_o(reference_kind_w),
-        .reference_provoking_o(reference_provoking_w),
-        .reference_addr0_o(reference_addr0_w),
-        .reference_addr1_o(reference_addr1_w),
-        .reference_addr2_o(reference_addr2_w),
-        .state_valid_o(state_valid_w),
-        .state_ready_i(state_ready_w),
-        .state_flags_o(state_flags_w),
-        .state_scissor_x_o(state_scissor_x_w),
-        .state_scissor_y_o(state_scissor_y_w),
-        .state_scissor_w_o(state_scissor_w_w),
-        .state_scissor_h_o(state_scissor_h_w),
-        .state_offset_factor_o(state_offset_factor_w),
-        .state_offset_units_o(state_offset_units_w),
-        .state_texture0_o(state_texture0_w),
-        .state_texture0_base_o(state_texture0_base_w),
-        .state_texture1_o(state_texture1_w),
-        .state_texture1_base_o(state_texture1_base_w),
-        .control_valid_o(control_valid_w),
-        .control_ready_i(control_ready_w),
-        .control_kind_o(control_kind_w),
-        .control_address_o(control_address_w),
-        .invalidate_valid_o(invalidate_valid_w),
-        .invalidate_ready_i(invalidate_ready_w),
-        .invalidate_done_i(invalidate_done_w),
-        .vertex_arvalid_i(vertex_arvalid_w),
-        .vertex_arready_o(vertex_arready_w),
-        .vertex_araddr_i(vertex_araddr_w),
-        .vertex_arlen_i(vertex_arlen_w),
-        .vertex_rvalid_o(vertex_rvalid_w),
-        .vertex_rready_i(vertex_rready_w),
-        .vertex_rdata_o(vertex_rdata_w),
-        .vertex_rresp_o(vertex_rresp_w),
-        .vertex_rlast_o(vertex_rlast_w),
-        .tlist_arvalid_o(list_arvalid_w),
-        .tlist_arready_i(list_arready_w),
+        .tlist_arvalid_o(tlist_arvalid_o),
+        .tlist_arready_i(tlist_arready_i),
         .tlist_araddr_o(tlist_araddr_o),
         .tlist_arlen_o(tlist_arlen_o),
         .tlist_rvalid_i(tlist_rvalid_i),
         .tlist_rready_o(tlist_rready_o),
         .tlist_rdata_i(tlist_rdata_i),
-        .tlist_rresp_i(tlist_rresp_i),
-        .tlist_rlast_i(tlist_rlast_i),
+        .vram_wr_en_o(vram_wr_en_w),
+        .vram_wr_pos_o(vram_wr_pos_w),
+        .vram_wr_slot_o(vram_wr_slot_w),
+        .vram_wr_beat_o(vram_wr_beat_w),
+        .vram_wr_data_o(vram_wr_data_w),
+        .vram_free_i(vram_free_w),
+        .tok_valid_o(tok_valid_w),
+        .tok_ready_i(tok_ready_w),
+        .tok_type_o(tok_type_w),
+        .tok_kind_o(tok_kind_w),
+        .tok_provoking_o(tok_provoking_w),
+        .tok_slot_o(tok_slot_w),
+        .tok_ext_o(tok_ext_w),
+        .tok_addr_o(tok_addr_w),
+        .tok_flags_o(tok_flags_w),
+        .tok_scissor_xy_o(tok_scissor_xy_w),
+        .tok_scissor_wh_o(tok_scissor_wh_w),
+        .tok_factor_o(tok_factor_w),
+        .tok_units_o(tok_units_w),
+        .tok_tex0_cfg_o(tok_tex0_cfg_w),
+        .tok_tex0_base_o(tok_tex0_base_w),
+        .tok_tex1_cfg_o(tok_tex1_cfg_w),
+        .tok_tex1_base_o(tok_tex1_base_w),
+        .tok_tex0_ext_o(tok_tex0_ext_w),
+        .tok_tex1_ext_o(tok_tex1_ext_w),
+        .tok_tex0_size_o(tok_tex0_size_w),
+        .tok_tex1_size_o(tok_tex1_size_w),
+        .tok_tex0_pitch_o(tok_tex0_pitch_w),
+        .tok_tex1_pitch_o(tok_tex1_pitch_w),
+        .tok_tile_x_o(tok_tile_x_w),
+        .tok_tile_y_o(tok_tile_y_w),
+        .tok_target_w_o(tok_target_w_w),
+        .tok_target_h_o(tok_target_h_w),
+        .tok_depth24_o(tok_depth24_w),
         .gpu_stop_i(gpu_stop_i),
-        .quiet_o(frontend_quiet_w)
+        .quiet_o(fetch_quiet_w)
     );
-    edrv32_gpu2_tile_vertices u_vertices (
+
+    // ---------------------------------------------------------------- vertex RAM
+    wire vram_rd_en_w;
+    wire [1:0] vram_rd_slot_w;
+    wire [1:0] vram_rd_beat_w;
+    wire [767:0] vram_rd_data_w;
+    edrv32_gpu2_tile_vram u_vram (
+        .clk_i(clk_i),
+        .wr_en_i(vram_wr_en_w),
+        .wr_pos_i(vram_wr_pos_w),
+        .wr_slot_i(vram_wr_slot_w),
+        .wr_beat_i(vram_wr_beat_w),
+        .wr_data_i(vram_wr_data_w),
+        .rd_en_i(vram_rd_en_w),
+        .rd_slot_i(vram_rd_slot_w),
+        .rd_beat_i(vram_rd_beat_w),
+        .rd_data_o(vram_rd_data_w)
+    );
+
+    // ---------------------------------------------------------------- front
+    wire geom_valid_w;
+    wire geom_ready_w;
+    wire [31:0] geom_ax_w;
+    wire [31:0] geom_ay_w;
+    wire [31:0] geom_bx_w;
+    wire [31:0] geom_by_w;
+    wire [31:0] geom_cx_w;
+    wire [31:0] geom_cy_w;
+    wire [11:0] geom_tile_x_w;
+    wire [11:0] geom_tile_y_w;
+    wire [11:0] geom_target_w_w;
+    wire [11:0] geom_target_h_w;
+    wire geom_scissor_en_w;
+    wire [11:0] geom_scissor_x_w;
+    wire [11:0] geom_scissor_y_w;
+    wire [11:0] geom_scissor_w_w;
+    wire [11:0] geom_scissor_h_w;
+    wire g_valid_w;
+    wire g_ready_w;
+    wire g_empty_w;
+    wire g_swap_w;
+    wire [17:0] g_dx1_w;
+    wire [17:0] g_dy1_w;
+    wire [17:0] g_dx2_w;
+    wire [17:0] g_dy2_w;
+    wire [32:0] g_inv_m_w;
+    wire [11:0] g_inv_e_w;
+    wire g_ox_sign_w;
+    wire [17:0] g_ox_mag_w;
+    wire g_oy_sign_w;
+    wire [17:0] g_oy_mag_w;
+    wire [12:0] g_rx_tex_w;
+    wire [12:0] g_ry_tex_w;
+    wire [12:0] g_rx_fix_w;
+    wire [12:0] g_ry_fix_w;
+    wire [4:0] g_qx0_w;
+    wire [4:0] g_qy0_w;
+    wire [4:0] g_qx1_w;
+    wire [4:0] g_qy1_w;
+    wire [5:0] g_clip_x0_w;
+    wire [5:0] g_clip_y0_w;
+    wire [5:0] g_clip_x1_w;
+    wire [5:0] g_clip_y1_w;
+    wire [110:0] g_edge_w;
+    wire [65:0] g_step_x_w;
+    wire [65:0] g_step_y_w;
+    wire ctx_we_w;
+    wire ctx_bank_w;
+    wire [3:0] ctx_slot_w;
+    wire ctx_offset_en_w;
+    wire [31:0] ctx_factor_w;
+    wire [31:0] ctx_units_w;
+    wire [1:0] setup_busy_w;
+    wire attr_ready_w;
+    wire attr_valid_w;
+    wire attr_bank_w;
+    wire [2:0] attr_kind_w;
+    wire [3:0] attr_tag_w;
+    wire [31:0] attr_f0_w;
+    wire [31:0] attr_f1_w;
+    wire [31:0] attr_f2_w;
+    wire job_we_w;
+    wire [3:0] job_wr_idx_w;
+    wire [319:0] job_wr_data_w;
+    wire job_commit_w;
+    wire job_release_w;
+    edrv32_gpu2_tile_front u_front (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
-        .tile_begin_i(tile_begin_w),
-        .tile_x_i(tile_x_w),
-        .tile_y_i(tile_y_w),
-        .reference_valid_i(reference_valid_w && setup_reference_ready_w && triangle_reference_w),
-        .reference_ready_o(vertex_reference_ready_w),
-        .reference_context_i(reference_context_w),
-        .reference_provoking_i(reference_provoking_w),
-        .reference_addr0_i(reference_addr0_w),
-        .reference_addr1_i(reference_addr1_w),
-        .reference_addr2_i(reference_addr2_w),
-        .flat_i(state_flags_w[7]),
-        .double_i(state_flags_w[8]),
-        .clockwise_i(state_flags_w[9]),
-        .orientation_valid_i(orientation_valid_w),
-        .orientation_context_i(orientation_context_w),
-        .orientation_back_i(orientation_back_w),
-        .orientation_degenerate_i(orientation_degenerate_w),
-        .header_valid_o(header_valid_w),
-        .header_ready_i(header_ready_w),
-        .header_context_o(header_context_w),
-        .header_dx1_o(header_dx1_w),
-        .header_dy1_o(header_dy1_w),
-        .header_dx2_o(header_dx2_w),
-        .header_dy2_o(header_dy2_w),
-        .header_offset_x_o(header_offset_x_w),
-        .header_offset_y_o(header_offset_y_w),
-        .header_tile_x_o(header_tile_x_w),
-        .header_tile_y_o(header_tile_y_w),
-        .header_clockwise_o(header_clockwise_w),
-        .request_valid_i(request_valid_w),
-        .request_ready_o(request_ready_w),
-        .request_slot_i(request_slot_w),
-        .request_attribute_i(request_attribute_w),
-        .request_last_i(request_last_w),
-        .source_valid_o(source_valid_w),
-        .source_last_o(source_last_w),
-        .source_slot_o(source_slot_w),
-        .source_attribute_o(source_attribute_w),
-        .source_values_o(source_values_w),
-        .arvalid_o(vertex_arvalid_w),
-        .arready_i(vertex_arready_w),
-        .araddr_o(vertex_araddr_w),
-        .arlen_o(vertex_arlen_w),
-        .rvalid_i(vertex_rvalid_w),
-        .rready_o(vertex_rready_w),
-        .rdata_i(vertex_rdata_w),
-        .rresp_i(vertex_rresp_w),
-        .rlast_i(vertex_rlast_w),
-        .miss_o(vertex_miss_w),
-        .gpu_stop_i(gpu_stop_i),
-        .quiet_o(vertex_quiet_w)
+        .flush_i(gpu_stop_i),
+        .tok_valid_i(tok_valid_w),
+        .tok_ready_o(tok_ready_w),
+        .tok_type_i(tok_type_w),
+        .tok_kind_i(tok_kind_w),
+        .tok_provoking_i(tok_provoking_w),
+        .tok_slot_i(tok_slot_w),
+        .tok_ext_i(tok_ext_w),
+        .tok_addr_i(tok_addr_w),
+        .tok_flags_i(tok_flags_w),
+        .tok_scissor_xy_i(tok_scissor_xy_w),
+        .tok_scissor_wh_i(tok_scissor_wh_w),
+        .tok_factor_i(tok_factor_w),
+        .tok_units_i(tok_units_w),
+        .tok_tex0_cfg_i(tok_tex0_cfg_w),
+        .tok_tex0_base_i(tok_tex0_base_w),
+        .tok_tex1_cfg_i(tok_tex1_cfg_w),
+        .tok_tex1_base_i(tok_tex1_base_w),
+        .tok_tex0_ext_i(tok_tex0_ext_w),
+        .tok_tex1_ext_i(tok_tex1_ext_w),
+        .tok_tex0_size_i(tok_tex0_size_w),
+        .tok_tex1_size_i(tok_tex1_size_w),
+        .tok_tex0_pitch_i(tok_tex0_pitch_w),
+        .tok_tex1_pitch_i(tok_tex1_pitch_w),
+        .tok_tile_x_i(tok_tile_x_w),
+        .tok_tile_y_i(tok_tile_y_w),
+        .tok_target_w_i(tok_target_w_w),
+        .tok_target_h_i(tok_target_h_w),
+        .tok_depth24_i(tok_depth24_w),
+        .vram_rd_en_o(vram_rd_en_w),
+        .vram_rd_slot_o(vram_rd_slot_w),
+        .vram_rd_beat_o(vram_rd_beat_w),
+        .vram_rd_data_i(vram_rd_data_w),
+        .vram_free_o(vram_free_w),
+        .geom_valid_o(geom_valid_w),
+        .geom_ready_i(geom_ready_w),
+        .geom_ax_o(geom_ax_w),
+        .geom_ay_o(geom_ay_w),
+        .geom_bx_o(geom_bx_w),
+        .geom_by_o(geom_by_w),
+        .geom_cx_o(geom_cx_w),
+        .geom_cy_o(geom_cy_w),
+        .geom_tile_x_o(geom_tile_x_w),
+        .geom_tile_y_o(geom_tile_y_w),
+        .geom_target_w_o(geom_target_w_w),
+        .geom_target_h_o(geom_target_h_w),
+        .geom_scissor_en_o(geom_scissor_en_w),
+        .geom_scissor_x_o(geom_scissor_x_w),
+        .geom_scissor_y_o(geom_scissor_y_w),
+        .geom_scissor_w_o(geom_scissor_w_w),
+        .geom_scissor_h_o(geom_scissor_h_w),
+        .geom_out_valid_i(g_valid_w),
+        .geom_out_ready_o(g_ready_w),
+        .geom_out_empty_i(g_empty_w),
+        .geom_out_swap_i(g_swap_w),
+        .geom_out_qx0_i(g_qx0_w),
+        .geom_out_qy0_i(g_qy0_w),
+        .geom_out_qx1_i(g_qx1_w),
+        .geom_out_qy1_i(g_qy1_w),
+        .geom_out_clip_x0_i(g_clip_x0_w),
+        .geom_out_clip_y0_i(g_clip_y0_w),
+        .geom_out_clip_x1_i(g_clip_x1_w),
+        .geom_out_clip_y1_i(g_clip_y1_w),
+        .geom_out_edge_i(g_edge_w),
+        .geom_out_step_x_i(g_step_x_w),
+        .geom_out_step_y_i(g_step_y_w),
+        .ctx_we_o(ctx_we_w),
+        .ctx_bank_o(ctx_bank_w),
+        .ctx_slot_o(ctx_slot_w),
+        .ctx_offset_en_o(ctx_offset_en_w),
+        .ctx_factor_o(ctx_factor_w),
+        .ctx_units_o(ctx_units_w),
+        .setup_busy_i(setup_busy_w),
+        .attr_ready_i(attr_ready_w),
+        .attr_valid_o(attr_valid_w),
+        .attr_bank_o(attr_bank_w),
+        .attr_kind_o(attr_kind_w),
+        .attr_tag_o(attr_tag_w),
+        .attr_f0_o(attr_f0_w),
+        .attr_f1_o(attr_f1_w),
+        .attr_f2_o(attr_f2_w),
+        .job_we_o(job_we_w),
+        .job_wr_idx_o(job_wr_idx_w),
+        .job_wr_data_o(job_wr_data_w),
+        .job_commit_o(job_commit_w),
+        .job_release_i(job_release_w)
     );
-    edrv32_gpu2_tile_setup u_setup (
+
+    // ---------------------------------------------------------------- geometry
+    edrv32_gpu2_tile_geom u_geom (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
-        .reference_valid_i(reference_valid_w && vertex_reference_ready_w && triangle_reference_w),
-        .reference_ready_o(setup_reference_ready_w),
-        .reference_attributes_i(attribute_mask_w),
-        .reference_context_o(reference_context_w),
-        .header_valid_i(header_valid_w),
-        .header_ready_o(header_ready_w),
-        .header_context_i(header_context_w),
-        .header_dx1_i(header_dx1_w),
-        .header_dy1_i(header_dy1_w),
-        .header_dx2_i(header_dx2_w),
-        .header_dy2_i(header_dy2_w),
-        .header_offset_x_i(header_offset_x_w),
-        .header_offset_y_i(header_offset_y_w),
-        .header_tile_x_i(header_tile_x_w),
-        .header_tile_y_i(header_tile_y_w),
-        .header_clockwise_i(header_clockwise_w),
-        .offset_valid_i(offset_valid_w),
-        .offset_ready_o(offset_ready_w),
-        .offset_context_i(offset_context_w),
-        .offset_a_i(offset_a_w),
-        .offset_b_i(offset_b_w),
-        .offset_result_valid_o(offset_result_valid_w),
-        .offset_product_o(offset_product_w),
-        .request_valid_o(request_valid_w),
-        .request_ready_i(request_ready_w),
-        .request_slot_o(request_slot_w),
-        .request_attribute_o(request_attribute_w),
-        .request_last_o(request_last_w),
-        .source_valid_i(source_valid_w),
-        .source_last_i(source_last_w),
-        .source_slot_i(source_slot_w),
-        .source_attribute_i(source_attribute_w),
-        .source_values_i(source_values_w),
-        .orientation_valid_o(orientation_valid_w),
-        .orientation_context_o(orientation_context_w),
-        .orientation_back_o(orientation_back_w),
-        .orientation_degenerate_o(orientation_degenerate_w),
-        .head_valid_o(head_valid_w),
-        .head_ready_o(head_ready_w),
-        .head_degenerate_o(head_degenerate_w),
-        .head_context_o(head_context_w),
-        .head_tile_relative_o(head_tile_relative_w),
-        .head_retire_i(reference_done_w),
-        .edge0_o(edge0_w),
-        .step_x0_o(step_x0_w),
-        .step_y0_o(step_y0_w),
-        .edge1_o(edge1_w),
-        .step_x1_o(step_x1_w),
-        .step_y1_o(step_y1_w),
-        .edge2_o(edge2_w),
-        .step_x2_o(step_x2_w),
-        .step_y2_o(step_y2_w),
-        .top_left_o(top_left_w),
-        .plane_read_valid_i(plane_query_valid_w),
-        .plane_read_attribute_i(plane_query_attribute_w),
-        .plane_read_valid_o(plane_response_valid_w),
-        .plane_read_attribute_o(plane_response_attribute_w),
-        .plane_read_start_o(plane_response_start_w),
-        .plane_read_gx_o(plane_response_gx_w),
-        .plane_read_gy_o(plane_response_gy_w),
-        .plane_read_exponent_o(plane_response_exponent_w),
+        .flush_i(gpu_stop_i),
+        .in_valid_i(geom_valid_w),
+        .in_ready_o(geom_ready_w),
+        .ax_i(geom_ax_w),
+        .ay_i(geom_ay_w),
+        .bx_i(geom_bx_w),
+        .by_i(geom_by_w),
+        .cx_i(geom_cx_w),
+        .cy_i(geom_cy_w),
+        .tile_x_i(geom_tile_x_w),
+        .tile_y_i(geom_tile_y_w),
+        .target_w_i(geom_target_w_w),
+        .target_h_i(geom_target_h_w),
+        .scissor_en_i(geom_scissor_en_w),
+        .scissor_x_i(geom_scissor_x_w),
+        .scissor_y_i(geom_scissor_y_w),
+        .scissor_w_i(geom_scissor_w_w),
+        .scissor_h_i(geom_scissor_h_w),
+        .out_valid_o(g_valid_w),
+        .out_ready_i(g_ready_w),
+        .out_empty_o(g_empty_w),
+        .out_swap_o(g_swap_w),
+        .out_dx1_o(g_dx1_w),
+        .out_dy1_o(g_dy1_w),
+        .out_dx2_o(g_dx2_w),
+        .out_dy2_o(g_dy2_w),
+        .out_inv_m_o(g_inv_m_w),
+        .out_inv_e_o(g_inv_e_w),
+        .out_ox_sign_o(g_ox_sign_w),
+        .out_ox_mag_o(g_ox_mag_w),
+        .out_oy_sign_o(g_oy_sign_w),
+        .out_oy_mag_o(g_oy_mag_w),
+        .out_rx_tex_o(g_rx_tex_w),
+        .out_ry_tex_o(g_ry_tex_w),
+        .out_rx_fix_o(g_rx_fix_w),
+        .out_ry_fix_o(g_ry_fix_w),
+        .out_qx0_o(g_qx0_w),
+        .out_qy0_o(g_qy0_w),
+        .out_qx1_o(g_qx1_w),
+        .out_qy1_o(g_qy1_w),
+        .out_clip_x0_o(g_clip_x0_w),
+        .out_clip_y0_o(g_clip_y0_w),
+        .out_clip_x1_o(g_clip_x1_w),
+        .out_clip_y1_o(g_clip_y1_w),
+        .out_edge_o(g_edge_w),
+        .out_step_x_o(g_step_x_w),
+        .out_step_y_o(g_step_y_w)
+    );
+
+    // ---------------------------------------------------------------- setup
+    wire grad_valid_w;
+    wire [2:0] grad_kind_w;
+    wire [3:0] grad_tag_w;
+    wire [3:0] grad_slot_w;
+    wire [47:0] grad_x_w;
+    wire [47:0] grad_y_w;
+    wire [9:0] grad_exp_w;
+    wire tex_start_valid_w;
+    wire [3:0] tex_start_tag_w;
+    wire [3:0] tex_start_slot_w;
+    wire [61:0] tex_start_w;
+    wire fix_grad_valid_w;
+    wire [3:0] fix_grad_tag_w;
+    wire [3:0] fix_grad_slot_w;
+    wire [41:0] fix_grad_x_w;
+    wire [41:0] fix_grad_y_w;
+    wire fix_start_valid_w;
+    wire [3:0] fix_start_tag_w;
+    wire [3:0] fix_start_slot_w;
+    wire [41:0] fix_start_w;
+    edrv32_gpu2_tile_setup_attr u_setup (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .flush_i(gpu_stop_i),
+        .ctx_we_i(ctx_we_w),
+        .ctx_bank_i(ctx_bank_w),
+        .ctx_dx1_i(g_dx1_w),
+        .ctx_dy1_i(g_dy1_w),
+        .ctx_dx2_i(g_dx2_w),
+        .ctx_dy2_i(g_dy2_w),
+        .ctx_inv_m_i(g_inv_m_w),
+        .ctx_inv_e_i(g_inv_e_w),
+        .ctx_ox_sign_i(g_ox_sign_w),
+        .ctx_ox_mag_i(g_ox_mag_w),
+        .ctx_oy_sign_i(g_oy_sign_w),
+        .ctx_oy_mag_i(g_oy_mag_w),
+        .ctx_rx_tex_i(g_rx_tex_w),
+        .ctx_ry_tex_i(g_ry_tex_w),
+        .ctx_rx_fix_i(g_rx_fix_w),
+        .ctx_ry_fix_i(g_ry_fix_w),
+        .ctx_qx0_i(g_qx0_w),
+        .ctx_qy0_i(g_qy0_w),
+        .ctx_slot_i(ctx_slot_w),
+        .ctx_offset_en_i(ctx_offset_en_w),
+        .ctx_factor_i(ctx_factor_w),
+        .ctx_units_i(ctx_units_w),
         .busy_o(setup_busy_w),
-        .gpu_stop_i(gpu_stop_i)
+        .attr_ready_o(attr_ready_w),
+        .attr_valid_i(attr_valid_w),
+        .attr_bank_i(attr_bank_w),
+        .attr_kind_i(attr_kind_w),
+        .attr_tag_i(attr_tag_w),
+        .attr_f0_i(attr_f0_w),
+        .attr_f1_i(attr_f1_w),
+        .attr_f2_i(attr_f2_w),
+        .grad_valid_o(grad_valid_w),
+        .grad_kind_o(grad_kind_w),
+        .grad_tag_o(grad_tag_w),
+        .grad_slot_o(grad_slot_w),
+        .grad_x_o(grad_x_w),
+        .grad_y_o(grad_y_w),
+        .grad_exp_o(grad_exp_w),
+        .tex_start_valid_o(tex_start_valid_w),
+        .tex_start_tag_o(tex_start_tag_w),
+        .tex_start_slot_o(tex_start_slot_w),
+        .tex_start_o(tex_start_w),
+        .fix_grad_valid_o(fix_grad_valid_w),
+        .fix_grad_tag_o(fix_grad_tag_w),
+        .fix_grad_slot_o(fix_grad_slot_w),
+        .fix_grad_x_o(fix_grad_x_w),
+        .fix_grad_y_o(fix_grad_y_w),
+        .fix_start_valid_o(fix_start_valid_w),
+        .fix_start_tag_o(fix_start_tag_w),
+        .fix_start_slot_o(fix_start_slot_w),
+        .fix_start_o(fix_start_w)
     );
-    edrv32_gpu2_tile_draw #(
-        .MAX_TEXTURE_SIZE(MAX_TEXTURE_SIZE),
-        .TEXTURE_CACHE_KIB(TEXTURE_CACHE_KIB)
-    ) u_draw (
+    // Texture plane tags (6-11) are texture kind; the kind is implied by the tag.
+    wire [2:0] unused_kind_w;
+    assign unused_kind_w = grad_kind_w;
+
+    // ---------------------------------------------------------------- shade
+    wire req_valid_w;
+    wire req_ready_w;
+    wire [1:0] req_kind_w;
+    wire req_unit_w;
+    wire [32:0] req_s_w;
+    wire [32:0] req_t_w;
+    wire [10:0] req_amount_s_w;
+    wire [10:0] req_amount_t_w;
+    wire [12:0] req_lod_w;
+    wire [97:0] req_state0_w;
+    wire [97:0] req_state1_w;
+    wire pay_we_w;
+    wire [319:0] pay_data_w;
+    wire pay_pop_w;
+    wire raster_busy_w;
+    edrv32_gpu2_tile_shade u_shade (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
-        .head_valid_i(head_valid_w),
-        .head_ready_i(head_ready_w),
-        .head_degenerate_i(head_degenerate_w),
-        .head_context_i(head_context_w),
-        .head_tile_relative_i(head_tile_relative_w),
-        .head_retire_o(reference_done_w),
-        .attribute_mask_i(attribute_mask_w),
-        .edge0_i(edge0_w),
-        .step_x0_i(step_x0_w),
-        .step_y0_i(step_y0_w),
-        .edge1_i(edge1_w),
-        .step_x1_i(step_x1_w),
-        .step_y1_i(step_y1_w),
-        .edge2_i(edge2_w),
-        .step_x2_i(step_x2_w),
-        .step_y2_i(step_y2_w),
-        .top_left_i(top_left_w),
-        .tile_x_i(tile_x_w),
-        .tile_y_i(tile_y_w),
-        .target_w_i(target_w_w),
-        .target_h_i(target_h_w),
-        .depth24_i(depth24_w),
-        .state_valid_i(state_valid_w),
-        .state_ready_o(state_ready_w),
-        .state_flags_i(state_flags_w),
-        .state_scissor_x_i(state_scissor_x_w),
-        .state_scissor_y_i(state_scissor_y_w),
-        .state_scissor_w_i(state_scissor_w_w),
-        .state_scissor_h_i(state_scissor_h_w),
-        .state_offset_factor_i(state_offset_factor_w),
-        .state_offset_units_i(state_offset_units_w),
-        .state_texture0_base_i(state_texture0_base_w),
-        .state_texture1_base_i(state_texture1_base_w),
-        .state_texture0_i(state_texture0_w),
-        .state_texture1_i(state_texture1_w),
-        .plane_read_valid_o(plane_query_valid_w),
-        .plane_read_attribute_o(plane_query_attribute_w),
-        .plane_read_valid_i(plane_response_valid_w),
-        .plane_read_attribute_i(plane_response_attribute_w),
-        .plane_read_start_i(plane_response_start_w),
-        .plane_read_gx_i(plane_response_gx_w),
-        .plane_read_gy_i(plane_response_gy_w),
-        .plane_read_exponent_i(plane_response_exponent_w),
-        .offset_valid_o(offset_valid_w),
-        .offset_ready_i(offset_ready_w),
-        .offset_context_o(offset_context_w),
-        .offset_a_o(offset_a_w),
-        .offset_b_o(offset_b_w),
-        .offset_result_valid_i(offset_result_valid_w),
-        .offset_product_i(offset_product_w),
-        .emit_valid_o(draw_emit_valid_w),
-        .emit_ready_i(draw_emit_ready_w),
-        .emit_lane_valid_o(draw_emit_lane_valid_w),
-        .emit_x_o(draw_emit_x_w),
-        .emit_y_o(draw_emit_y_w),
-        .emit_depth_o(draw_emit_depth_w),
-        .emit_primary_o(draw_emit_primary_w),
-        .emit_tex0_o(draw_emit_tex0_w),
-        .emit_tex1_o(draw_emit_tex1_w),
-        .emit_fog_o(draw_emit_fog_w),
-        .arvalid_o(ttex_arvalid_o),
-        .arready_i(ttex_arready_i),
-        .araddr_o(ttex_araddr_o),
-        .arlen_o(ttex_arlen_o),
-        .rvalid_i(ttex_rvalid_i),
-        .rready_o(ttex_rready_o),
-        .rdata_i(ttex_rdata_i),
-        .rresp_i(ttex_rresp_i),
-        .rlast_i(ttex_rlast_i),
-        .invalidate_valid_i(invalidate_valid_w),
-        .invalidate_ready_o(invalidate_ready_w),
-        .invalidate_done_o(invalidate_done_w),
-        .raster_busy_o(raster_busy_w),
-        .texture_busy_o(texture_busy_w),
-        .miss_o(texture_miss_w),
-        .gpu_stop_i(gpu_stop_i)
+        .flush_i(gpu_stop_i),
+        .job_we_i(job_we_w),
+        .job_wr_idx_i(job_wr_idx_w),
+        .job_wr_data_i(job_wr_data_w),
+        .job_commit_i(job_commit_w),
+        .job_release_o(job_release_w),
+        .grad_valid_i(grad_valid_w),
+        .grad_tag_i(grad_tag_w),
+        .grad_slot_i(grad_slot_w),
+        .grad_x_i(grad_x_w),
+        .grad_y_i(grad_y_w),
+        .grad_exp_i(grad_exp_w),
+        .tex_start_valid_i(tex_start_valid_w),
+        .tex_start_tag_i(tex_start_tag_w),
+        .tex_start_slot_i(tex_start_slot_w),
+        .tex_start_i(tex_start_w),
+        .fix_grad_valid_i(fix_grad_valid_w),
+        .fix_grad_tag_i(fix_grad_tag_w),
+        .fix_grad_slot_i(fix_grad_slot_w),
+        .fix_grad_x_i(fix_grad_x_w),
+        .fix_grad_y_i(fix_grad_y_w),
+        .fix_start_valid_i(fix_start_valid_w),
+        .fix_start_tag_i(fix_start_tag_w),
+        .fix_start_slot_i(fix_start_slot_w),
+        .fix_start_i(fix_start_w),
+        .req_valid_o(req_valid_w),
+        .req_ready_i(req_ready_w),
+        .req_kind_o(req_kind_w),
+        .req_unit_o(req_unit_w),
+        .req_s_o(req_s_w),
+        .req_t_o(req_t_w),
+        .req_amount_s_o(req_amount_s_w),
+        .req_amount_t_o(req_amount_t_w),
+        .req_lod_o(req_lod_w),
+        .req_state0_o(req_state0_w),
+        .req_state1_o(req_state1_w),
+        .pay_we_o(pay_we_w),
+        .pay_data_o(pay_data_w),
+        .pay_pop_i(pay_pop_w),
+        .raster_busy_o(raster_busy_w)
     );
-    edrv32_gpu2_tile_fragments u_fragments (
+
+    // ---------------------------------------------------------------- texture
+    wire res_valid_w;
+    wire res_ready_w;
+    wire [1:0] res_lanes_w;
+    wire res_unit_w;
+    wire [63:0] res_color_w;
+    wire [2:0] perf_miss_w;
+    wire tex_idle_w;
+    edrv32_gpu2_tile_tex u_tex (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
-        .emit_valid_i(emit_valid_w),
-        .emit_ready_o(emit_ready_w),
-        .emit_kind_i(emit_kind_w),
-        .emit_lane_valid_i(emit_lane_valid_w),
-        .emit_x_i(emit_x_w),
-        .emit_y_i(emit_y_w),
-        .emit_depth_i(emit_depth_w),
-        .emit_primary_i(emit_primary_w),
-        .emit_tex0_i(emit_tex0_w),
-        .emit_tex1_i(emit_tex1_w),
-        .emit_fog_i(emit_fog_w),
-        .emit_coverage_i(emit_coverage_w),
+        .flush_i(gpu_stop_i),
+        .req_valid_i(req_valid_w),
+        .req_ready_o(req_ready_w),
+        .req_kind_i(req_kind_w),
+        .req_unit_i(req_unit_w),
+        .req_pair_i(1'b0),
+        .req_s0_i(req_s_w),
+        .req_t0_i(req_t_w),
+        .req_s1_i(33'd0),
+        .req_t1_i(33'd0),
+        .req_amount_s_i(req_amount_s_w),
+        .req_amount_t_i(req_amount_t_w),
+        .req_normalized_i(1'b1),
+        .req_lod_i(req_lod_w),
+        .req_state0_i(req_state0_w),
+        .req_state1_i(req_state1_w),
+        .res_valid_o(res_valid_w),
+        .res_ready_i(res_ready_w),
+        .res_lanes_o(res_lanes_w),
+        .res_unit_o(res_unit_w),
+        .res_color_o(res_color_w),
+        .ttex_arvalid_o(ttex_arvalid_o),
+        .ttex_arready_i(ttex_arready_i),
+        .ttex_araddr_o(ttex_araddr_o),
+        .ttex_arlen_o(ttex_arlen_o),
+        .ttex_rvalid_i(ttex_rvalid_i),
+        .ttex_rready_o(ttex_rready_o),
+        .ttex_rdata_i(ttex_rdata_i),
+        .perf_miss_o(perf_miss_w),
+        .idle_o(tex_idle_w)
+    );
+    // Triangle samples are single-lane; results return in request order.
+    wire [34:0] unused_res_w;
+    assign unused_res_w = {res_lanes_w, res_unit_w, res_color_w[63:32]};
+
+    // ---------------------------------------------------------------- output
+    edrv32_gpu2_tile_output u_output (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .flush_i(gpu_stop_i),
+        .pay_we_i(pay_we_w),
+        .pay_data_i(pay_data_w),
+        .pay_pop_o(pay_pop_w),
+        .res_valid_i(res_valid_w),
+        .res_ready_o(res_ready_w),
+        .res_color_i(res_color_w[31:0]),
         .frag_valid_o(frag_valid_o),
         .frag_ready_i(frag_ready_i),
         .frag_kind_o(frag_kind_o),
@@ -540,10 +598,27 @@ module edrv32_gpu2_tile #(
         .frag_tex0_o(frag_tex0_o),
         .frag_tex1_o(frag_tex1_o),
         .frag_fog_o(frag_fog_o),
-        .frag_coverage_o(frag_coverage_o),
-        .gpu_stop_i(gpu_stop_i),
-        .idle_o(fragment_idle_w)
+        .frag_coverage_o(frag_coverage_o)
     );
-    wire unused_w;
-    assign unused_w = ^reference_provoking_w ^ frontend_quiet_w ^ vertex_quiet_w ^ fragment_idle_w;
+
+    // ---------------------------------------------------------------- quiet and events
+    reg quiet_r;
+    reg [19:0] perf_r;
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin
+            quiet_r <= 1'b1;
+            perf_r <= 20'd0;
+        end else begin
+            quiet_r <= fetch_quiet_w && tex_idle_w;
+            // 4.7: PERF5 texture line misses, PERF9 setup, PERF10 raster, PERF11 texture
+            // busy cycles, PERF14 vertex record reads.
+            perf_r <= {3'b0, vram_wr_en_w && vram_wr_beat_w == 2'd0,
+                       3'b0, !tex_idle_w,
+                       3'b0, raster_busy_w,
+                       3'b0, setup_busy_w != 2'b00,
+                       1'b0, perf_miss_w};
+        end
+    end
+    assign tile_quiet_o = quiet_r;
+    assign perf_tile_o = perf_r;
 endmodule
