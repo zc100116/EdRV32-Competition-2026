@@ -1,0 +1,491 @@
+Device Utilization Summary :
++-------------------------------------------------------------------------------------+
+| Logic Utilization                 | Used      | Available     | Utilization(%)     
++-------------------------------------------------------------------------------------+
+| Use of ADC                        | 0         | 1             | 0                  
+| Use of ANALOG                     | 0         | 1             | 0                  
+| Use of APM                        | 47        | 740           | 7                  
+| Use of BKCL                       | 0         | 10            | 0                  
+| Use of CCS                        | 1         | 1             | 100                
+| Use of CLMA                       | 7940      | 30075         | 27                 
+|   FF                              | 15667     | 240600        | 7                  
+|   LUT                             | 23303     | 120300        | 20                 
+|   LUT-FF pairs                    | 6402      | 120300        | 6                  
+| Use of CLMS                       | 2789      | 9875          | 29                 
+|   FF                              | 8184      | 79000         | 11                 
+|   LUT                             | 8126      | 39500         | 21                 
+|   LUT-FF pairs                    | 4210      | 39500         | 11                 
+|   Distributed RAM                 | 2882      | 39500         | 8                  
+| Use of DDRPHY_CPD                 | 0         | 20            | 0                  
+| Use of DDRPHY_IOCLK_DIV           | 0         | 10            | 0                  
+| Use of DDR_PHY                    | 0         | 40            | 0                  
+| Use of DRM                        | 18        | 415           | 5                  
+| Use of GCLK_INBUF_SYN             | 0         | 40            | 0                  
+| Use of GPLL                       | 0         | 10            | 0                  
+| Use of GSEB                       | 0         | 512           | 0                  
+| Use of HARD0                      | 2903      | 25050         | 12                 
+| Use of HCKB                       | 6         | 120           | 5                  
+|  HCKB dataused                    | 0         | 120           | 0                  
+| Use of HCKMUX_TEST                | 0         | 10            | 0                  
+| Use of HSSTLP                     | 0         | 2             | 0                  
+| Use of IO                         | 3         | 400           | 1                  
+|   IOBD                            | 2         | 192           | 2                  
+|   IOBS                            | 1         | 208           | 1                  
+| Use of IOCKB                      | 0         | 40            | 0                  
+| Use of IOCKMUX_TEST               | 0         | 10            | 0                  
+| Use of IOLHR                      | 3         | 500           | 1                  
+| Use of KEYRAM                     | 0         | 1             | 0                  
+| Use of MFG_TEST                   | 0         | 1             | 0                  
+| Use of MRCKB                      | 0         | 20            | 0                  
+| Use of MRCKMUX_TEST               | 0         | 10            | 0                  
+| Use of MRPOSTMUX_TEST             | 0         | 10            | 0                  
+| Use of PCIE                       | 0         | 1             | 0                  
+| Use of PCKMUX_TEST                | 0         | 20            | 0                  
+| Use of PLLMRMUX_TEST              | 0         | 10            | 0                  
+| Use of PLLREFMUX_TEST             | 0         | 10            | 0                  
+| Use of POSTGMUXLR_TEST            | 0         | 4             | 0                  
+| Use of PPLL                       | 0         | 10            | 0                  
+| Use of PREGMUXC_TEST              | 0         | 3             | 0                  
+| Use of PREGMUXC_X16_200H_TEST     | 0         | 4             | 0                  
+| Use of PREGMUXLR_TEST             | 0         | 10            | 0                  
+| Use of RCKB                       | 0         | 40            | 0                  
+|  RCKB dataused                    | 0         | 40            | 0                  
+| Use of RCKMUX_TEST                | 0         | 10            | 0                  
+| Use of SCANCHAIN                  | 0         | 1             | 0                  
+| Use of SCKMUX_TEST                | 0         | 20            | 0                  
+| Use of SFB                        | 0         | 5075          | 0                  
+| Use of SPAD                       | 0         | 8             | 0                  
+| Use of TSERDES                    | 0         | 80            | 0                  
+| Use of USCM                       | 1         | 32            | 4                  
+|  USCM dataused                    | 0         | 32            | 0                  
+| Use of USCMMUX_TEST               | 0         | 32            | 0                  
++-------------------------------------------------------------------------------------+
+
+
+SYNTHESIS CONTROLSETS
+Generated by Fabric Compiler ( version 2022.2-SP6.1 <build 138931> ) at Thu Dec  3 19:39:47 2026
+
+Number of unique control sets : 199
+  CLK(nt_clk_i)                                    : 9585
+  CLK(nt_clk_i), CE(u_tile.u_front.rect_start_w)   : 2
+  CLK(nt_clk_i), CE(u_tile.u_shade.alloc_w)        : 3
+  CLK(nt_clk_i), CE(u_tile.u_shade.N184)           : 4
+  CLK(nt_clk_i), CE(u_tile.u_shade._N217)          : 4
+  CLK(nt_clk_i), CE(u_tile.u_shade._N9490)         : 4
+  CLK(nt_clk_i), CE(u_tile.u_shade._N9491)         : 4
+  CLK(nt_clk_i), CE(u_tile.u_shade._N9492)         : 4
+  CLK(nt_clk_i), CE(u_tile.u_front.a_read_w)       : 5
+  CLK(nt_clk_i), CE(u_tile.u_shade._N9410)         : 5
+  CLK(nt_clk_i), CE(u_tile.u_shade._N9411)         : 5
+  CLK(nt_clk_i), CE(u_tile.u_shade._N9412)         : 5
+  CLK(nt_clk_i), CE(u_tile.u_shade._N9413)         : 5
+  CLK(nt_clk_i), CE(u_tile.u_shade._N9414)         : 5
+  CLK(nt_clk_i), CE(u_tile.u_shade._N9415)         : 5
+  CLK(nt_clk_i), CE(u_tile.u_shade._N9416)         : 5
+  CLK(nt_clk_i), CE(u_tile.u_shade._N9417)         : 5
+  CLK(nt_clk_i), CE(u_tile.ctx_we_w)               : 6
+  CLK(nt_clk_i), CE(u_tile.u_setup.v_r[31])        : 7
+  CLK(nt_clk_i), CE(u_tile.u_shade._N9282)         : 13
+  CLK(nt_clk_i), CE(u_tile.u_shade._N9283)         : 13
+  CLK(nt_clk_i), CE(u_tile.u_shade._N9284)         : 13
+  CLK(nt_clk_i), CE(u_tile.u_shade._N9285)         : 13
+  CLK(nt_clk_i), CE(u_tile.u_shade._N9286)         : 13
+  CLK(nt_clk_i), CE(u_tile.u_shade._N9287)         : 13
+  CLK(nt_clk_i), CE(u_tile.u_shade._N9288)         : 13
+  CLK(nt_clk_i), CE(u_tile.u_shade._N9289)         : 13
+  CLK(nt_clk_i), CE(u_tile.u_shade.u_raster.step_w)      : 16
+  CLK(nt_clk_i), CE(u_tile.u_shade.q_take_w)       : 17
+  CLK(nt_clk_i), CE(u_tile.u_front.b_read_w)       : 20
+  CLK(nt_clk_i), CE(u_tile.u_fetch.N1659)          : 22
+  CLK(nt_clk_i), CE(u_tile.u_front.u_rect.N255)    : 24
+  CLK(nt_clk_i), CE(u_tile.u_tex.u_tags.ar_load_w)       : 28
+  CLK(nt_clk_i), CE(u_tile.u_geom.N1151)           : 31
+  CLK(nt_clk_i), CE(u_tile.u_fetch.N1719)          : 32
+  CLK(nt_clk_i), CE(u_tile.u_fetch.pstate_r_reg[0])      : 32
+  CLK(nt_clk_i), CE(u_tile.u_front.u_rect.N936)    : 32
+  CLK(nt_clk_i), CE(u_tile.u_geom.N777)            : 32
+  CLK(nt_clk_i), CE(u_tile.u_output.N122)          : 32
+  CLK(nt_clk_i), CE(u_tile.u_output.N130)          : 32
+  CLK(nt_clk_i), CE(u_tile.u_output.N139)          : 32
+  CLK(nt_clk_i), CE(u_tile.u_output.N147)          : 32
+  CLK(nt_clk_i), CE(u_tile.u_output.N156)          : 32
+  CLK(nt_clk_i), CE(u_tile.u_output.N164)          : 32
+  CLK(nt_clk_i), CE(u_tile.u_output.N173)          : 32
+  CLK(nt_clk_i), CE(u_tile.u_output.N181)          : 32
+  CLK(nt_clk_i), CE(u_tile.u_tex.u_filter.N205)    : 32
+  CLK(nt_clk_i), CE(u_tile.u_tex.u_filter.N316)    : 32
+  CLK(nt_clk_i), CE(u_tile.u_fetch.N1791)          : 34
+  CLK(nt_clk_i), CE(u_tile.u_front.N404)           : 35
+  CLK(nt_clk_i), CE(u_tile.u_geom.N345)            : 37
+  CLK(nt_clk_i), CE(u_tile.u_geom.N327)            : 38
+  CLK(nt_clk_i), CE(u_tile.u_tex.u_tags.N547)      : 38
+  CLK(nt_clk_i), CE(u_tile.u_tex.u_tags.N562)      : 38
+  CLK(nt_clk_i), CE(u_tile.u_tex.u_tags.N577)      : 38
+  CLK(nt_clk_i), CE(u_tile.u_tex.u_tags.N592)      : 38
+  CLK(nt_clk_i), CE(u_tile.u_front.u_rect.N805)    : 48
+  CLK(nt_clk_i), CE(u_tile.u_front.u_rect.N782)    : 57
+  CLK(nt_clk_i), CE(u_tile.u_front.u_rect.state_r_reg[5])      : 57
+  CLK(nt_clk_i), CE(u_tile.u_setup.v_r[25])        : 57
+  CLK(nt_clk_i), CE(u_tile.u_setup.u_g_hi.rd_en_i)       : 60
+  CLK(nt_clk_i), CE(u_tile.u_tex.u_data.read_w)    : 60
+  CLK(nt_clk_i), CE(u_tile.u_shade.u_lod.N409)     : 64
+  CLK(nt_clk_i), CE(u_tile.u_shade.u_lod.N43)      : 64
+  CLK(nt_clk_i), CE(u_tile.u_shade.u_lod.N445)     : 64
+  CLK(nt_clk_i), CE(u_tile.u_tex.res_rd_en_w)      : 64
+  CLK(nt_clk_i), CE(u_tile.u_tex.u_result_fifo.head_load_w)    : 64
+  CLK(nt_clk_i), CE(u_tile.u_shade.u_rect_walk.N257)     : 66
+  CLK(nt_clk_i), CE(u_tile.u_shade.u_rect_walk.N267)     : 66
+  CLK(nt_clk_i), CE(u_tile.u_shade.N1728)          : 69
+  CLK(nt_clk_i), CE(u_tile.u_shade.N1741)          : 69
+  CLK(nt_clk_i), CE(u_tile.u_shade.N1745)          : 69
+  CLK(nt_clk_i), CE(u_tile.u_shade.u_rect_walk.N236)     : 71
+  CLK(nt_clk_i), CE(u_tile.u_shade.u_rect_walk.N246)     : 72
+  CLK(nt_clk_i), CE(u_tile.u_geom.N339)            : 75
+  CLK(nt_clk_i), CE(u_tile.u_fetch.N688)           : 80
+  CLK(nt_clk_i), CE(u_tile.u_geom.N333)            : 81
+  CLK(nt_clk_i), CE(u_tile.u_fetch.N1906)          : 88
+  CLK(nt_clk_i), CE(u_tile.u_tex.u_data.pass_head_pop_w)       : 105
+  CLK(nt_clk_i), CE(u_tile.u_tex.u_data.pass_rd_en_w)    : 109
+  CLK(nt_clk_i), CE(u_tile.u_tex.u_data.u_pass_fifo.head_load_w)     : 109
+  CLK(nt_clk_i), CE(u_tile.u_geom.N124)            : 112
+  CLK(nt_clk_i), CE(u_tile.u_tex.u_tags.miss_rd_en_w)    : 113
+  CLK(nt_clk_i), CE(u_tile.u_tex.u_tags.u_miss.head_load_w)    : 113
+  CLK(nt_clk_i), CE(u_tile.u_fetch.N679)           : 114
+  CLK(nt_clk_i), CE(u_tile.u_shade.u_raster.N184)  : 116
+  CLK(nt_clk_i), CE(u_tile.u_shade.u_raster.N190)  : 116
+  CLK(nt_clk_i), CE(u_tile.u_fetch.N669)           : 118
+  CLK(nt_clk_i), CE(u_tile.u_fetch.N661)           : 119
+  CLK(nt_clk_i), CE(u_tile.u_shade.u_rect_walk.g_unit[1].load_w)     : 141
+  CLK(nt_clk_i), CE(u_tile.u_tex.u_data.r2_valid_r)      : 156
+  CLK(nt_clk_i), CE(u_tile.u_front.u_rect.N846)    : 160
+  CLK(nt_clk_i), CE(u_tile.u_front.u_rect.state_r_reg[2])      : 164
+  CLK(nt_clk_i), CE(u_tile.u_tex.u_data.r1_valid_r)      : 170
+  CLK(nt_clk_i), CE(u_tile.u_shade.prim_take_w)    : 171
+  CLK(nt_clk_i), CE(u_tile.u_tex.req_take_w)       : 176
+  CLK(nt_clk_i), CE(u_tile.u_geom.N259)            : 189
+  CLK(nt_clk_i), CE(u_tile.u_shade.g_tex[5].upd_out_w)   : 216
+  CLK(nt_clk_i), CE(u_tile.u_geom.N870)            : 220
+  CLK(nt_clk_i), CE(u_tile.u_shade.u_rect_walk.g_unit[0].load_w)     : 229
+  CLK(nt_clk_i), CE(u_tile.u_shade.tok_state_pay_w)      : 237
+  CLK(nt_clk_i), CE(u_tile.u_geom.N215)            : 238
+  CLK(nt_clk_i), CE(u_tile.u_setup.N2117)          : 241
+  CLK(nt_clk_i), CE(u_tile.u_setup.N2177)          : 241
+  CLK(nt_clk_i), CE(u_tile.u_tex.u_data.fill_rd_en_w)    : 256
+  CLK(nt_clk_i), CE(u_tile.u_tex.u_data.u_fill_fifo.head_load_w)     : 256
+  CLK(nt_clk_i), CE(u_tile.u_geom.start_w)         : 275
+  CLK(nt_clk_i), CE(u_tile.u_output.emit_w)        : 282
+  CLK(nt_clk_i), CE(u_tile.u_shade.g_tex[2].upd_out_w)   : 393
+  CLK(nt_clk_i), CE(u_tile.u_shade.N1636)          : 549
+  CLK(nt_clk_i), CE(u_tile.u_shade.upd_w)          : 549
+  CLK(nt_clk_i), CE(u_tile.u_tex.u_tags.t1_load_w)       : 722
+  CLK(nt_clk_i), CE(u_tile.vram_rd_en_w)           : 768
+  CLK(nt_clk_i), CE(u_tile.u_tex.advance_w)        : 1131
+  CLK(nt_clk_i), CP(~nt_rst_n_i)                   : 1446
+      CLK(nt_clk_i), C(~nt_rst_n_i)                : 903
+      CLK(nt_clk_i), P(~nt_rst_n_i)                : 543
+  CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_fetch.N1411)      : 2
+  CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_fetch.N1555)      : 2
+  CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_fetch.beat_w)     : 2
+  CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_output.N391)      : 2
+  CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_tex.N227)   : 2
+  CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_fetch.N1356)      : 3
+  CLK(nt_clk_i), CP(~nt_rst_n_i), CE(u_tile.u_front.u_rect.N769)           : 3
+      CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_front.u_rect.N769)  : 2
+      CLK(nt_clk_i), P(~nt_rst_n_i), CE(u_tile.u_front.u_rect.N769)  : 1
+  CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_shade.N1620)      : 3
+  CLK(nt_clk_i), CP(~nt_rst_n_i), CE(u_tile.u_shade.u_rect_walk.N280)      : 3
+      CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_shade.u_rect_walk.N280)   : 2
+      CLK(nt_clk_i), P(~nt_rst_n_i), CE(u_tile.u_shade.u_rect_walk.N280)   : 1
+  CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_tex.u_data.N4359)       : 4
+  CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_tex.u_tags.N872)  : 4
+  CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_tex.u_tags.N893)  : 4
+  CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_geom.N1138)       : 5
+  CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_setup.N2181)      : 5
+  CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_setup.N2184)      : 5
+  CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_setup.N2191)      : 5
+  CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_setup.N2194)      : 5
+  CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_setup.N2202)      : 5
+  CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_setup.N2205)      : 5
+  CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_tex.res_rd_en_w)  : 6
+  CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_tex.u_addr.N880)  : 6
+  CLK(nt_clk_i), CP(~nt_rst_n_i), CE(u_tile.u_fetch.N1092)           : 7
+      CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_fetch.N1092)  : 6
+      CLK(nt_clk_i), P(~nt_rst_n_i), CE(u_tile.u_fetch.N1092)  : 1
+  CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_tex.u_data.fill_rd_en_w)      : 7
+  CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_tex.u_data.pass_rd_en_w)      : 7
+  CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_tex.u_tags.miss_rd_en_w)      : 7
+  CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_output.N384)      : 8
+  CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_tex.u_tags.N868)  : 8
+  CLK(nt_clk_i), CP(~nt_rst_n_i), CE(u_tile.u_front.u_rect.N741)           : 10
+      CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_front.u_rect.N741)  : 9
+      CLK(nt_clk_i), P(~nt_rst_n_i), CE(u_tile.u_front.u_rect.N741)  : 1
+  CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_front.N713)       : 12
+  CLK(nt_clk_i), C(~nt_rst_n_i), CE(u_tile.u_shade.u_lod.N426)       : 32
+  CLK(nt_clk_i), S(u_tile.u_setup.u_na.N3738)      : 2
+  CLK(nt_clk_i), S(u_tile.u_setup.u_na._N57355)    : 2
+  CLK(nt_clk_i), S(u_tile.u_setup.u_nc.N3738)      : 2
+  CLK(nt_clk_i), S(u_tile.u_setup.u_nc._N57329)    : 2
+  CLK(nt_clk_i), R(u_tile.u_setup.u_plus._N56576_inv_1)  : 2
+  CLK(nt_clk_i), S(u_tile.u_setup.u_plus.u_norm._N57125)       : 2
+  CLK(nt_clk_i), S(u_tile.u_shade.u_persp.s12_w_zero_r)  : 2
+  CLK(nt_clk_i), R(u_tile.u_shade.u_lod.g_delta[0].u_delta.diff_w[13])     : 3
+  CLK(nt_clk_i), R(u_tile.u_shade.u_lod.g_delta[1].u_delta.diff_w[13])     : 3
+  CLK(nt_clk_i), R(~u_tile.u_shade.u_lod.g_delta[0].u_delta.diff_w[13])    : 3
+  CLK(nt_clk_i), R(~u_tile.u_shade.u_lod.g_delta[1].u_delta.diff_w[13])    : 3
+  CLK(nt_clk_i), RS(u_tile.u_setup.u_plus.s2_bypass_mag_r[46])       : 6
+      CLK(nt_clk_i), R(u_tile.u_setup.u_plus.s2_bypass_mag_r[46])    : 1
+      CLK(nt_clk_i), S(u_tile.u_setup.u_plus.s2_bypass_mag_r[46])    : 5
+  CLK(nt_clk_i), R(u_tile.u_setup._N56653_inv)     : 7
+  CLK(nt_clk_i), R(u_tile.u_setup._N56654_inv)     : 7
+  CLK(nt_clk_i), R(u_tile.u_setup._N56655_inv)     : 7
+  CLK(nt_clk_i), RS(u_tile.u_setup.g_mag_r[80])          : 7
+      CLK(nt_clk_i), R(u_tile.u_setup.g_mag_r[80])       : 4
+      CLK(nt_clk_i), S(u_tile.u_setup.g_mag_r[80])       : 3
+  CLK(nt_clk_i), RS(u_tile.u_setup.u_c1.N35)       : 8
+      CLK(nt_clk_i), R(u_tile.u_setup.u_c1.N35)    : 5
+      CLK(nt_clk_i), S(u_tile.u_setup.u_c1.N35)    : 3
+  CLK(nt_clk_i), RS(u_tile.u_setup.u_c2.N35)       : 8
+      CLK(nt_clk_i), R(u_tile.u_setup.u_c2.N35)    : 5
+      CLK(nt_clk_i), S(u_tile.u_setup.u_c2.N35)    : 3
+  CLK(nt_clk_i), R(u_tile.u_shade.N1121[25])       : 8
+  CLK(nt_clk_i), R(u_tile.u_shade.N1131[25])       : 8
+  CLK(nt_clk_i), R(u_tile.u_shade.N1141[25])       : 8
+  CLK(nt_clk_i), R(u_tile.u_shade.N1151[25])       : 8
+  CLK(nt_clk_i), R(~u_tile.u_setup.u_offset._N56574)     : 8
+  CLK(nt_clk_i), R(u_tile.u_setup.u_offset.N48)    : 11
+  CLK(nt_clk_i), R(u_tile.u_shade.u_persp.N1627)   : 11
+  CLK(nt_clk_i), R(u_tile.u_shade._N56577_inv)     : 12
+  CLK(nt_clk_i), R(u_tile.u_shade.u_persp.N1613)   : 12
+  CLK(nt_clk_i), R(u_tile.u_shade.u_persp.N1620)   : 12
+  CLK(nt_clk_i), R(u_tile.u_shade.u_lod.zero_r)    : 13
+  CLK(nt_clk_i), R(u_tile.u_shade.u_persp.s13_zero_r[0])       : 13
+  CLK(nt_clk_i), R(u_tile.u_shade.u_persp.s13_zero_r[1])       : 13
+  CLK(nt_clk_i), R(u_tile.u_setup._N56414_inv)     : 16
+  CLK(nt_clk_i), R(u_tile.u_setup._N56415_inv)     : 16
+  CLK(nt_clk_i), R(u_tile.u_setup._N56416_inv)     : 16
+  CLK(nt_clk_i), R(u_tile.u_shade.u_persp.N2045[17])     : 16
+  CLK(nt_clk_i), R(u_tile.u_shade.u_persp.N1932)   : 17
+  CLK(nt_clk_i), R(u_tile.u_shade.u_persp.N1975)   : 17
+  CLK(nt_clk_i), R(u_tile.u_shade.u_persp.N1992)   : 17
+  CLK(nt_clk_i), R(u_tile.u_shade.u_persp.N2004)   : 17
+  CLK(nt_clk_i), R(u_tile.u_shade.u_persp.N2010)   : 17
+  CLK(nt_clk_i), R(u_tile.u_shade.z_round_w[41])   : 24
+  CLK(nt_clk_i), R(u_tile.u_setup.p2_zero_r[0])    : 25
+  CLK(nt_clk_i), R(u_tile.u_setup.p2_zero_r[1])    : 25
+  CLK(nt_clk_i), R(u_tile.u_setup.p2_zero_r[2])    : 25
+  CLK(nt_clk_i), R(u_tile.u_shade.u_lod.g_delta[0].u_delta.N267)     : 31
+  CLK(nt_clk_i), R(u_tile.u_shade.u_lod.g_delta[1].u_delta.N267)     : 31
+  CLK(nt_clk_i), R(~u_tile.u_tex.u_filter.m2_info_r[12])       : 32
+  CLK(nt_clk_i), R(u_tile.u_setup.u_offset.N177)   : 43
+  CLK(nt_clk_i), R(u_tile.u_setup.u_na.N363)       : 59
+  CLK(nt_clk_i), R(u_tile.u_setup.u_nb.N363)       : 59
+  CLK(nt_clk_i), R(u_tile.u_setup.u_nc.N363)       : 59
+  CLK(nt_clk_i), R(u_tile.u_setup.u_plus.u_norm.N363)    : 59
+  CLK(nt_clk_i), R(u_tile.u_front.u_rect.load_w), CE(u_tile.u_front.u_rect.N894)       : 2
+  CLK(nt_clk_i), R(u_tile.u_front.u_rect.load_w), CE(u_tile.u_front.u_rect.N910)       : 5
+
+
+Number of DFF:CE Signals : 141
+  u_tile.u_fetch.N1411(from GTP_LUT6:Z)            : 2
+  u_tile.u_fetch.N1555(from GTP_LUT6D:Z)           : 2
+  u_tile.u_fetch.beat_w(from GTP_LUT6D:Z5)         : 2
+  u_tile.u_front.rect_start_w(from GTP_LUT4:Z)     : 2
+  u_tile.u_front.u_rect.N894(from GTP_LUT6D:Z)     : 2
+  u_tile.u_output.N391(from GTP_LUT3:Z)            : 2
+  u_tile.u_tex.N227(from GTP_LUT6D:Z)              : 2
+  u_tile.u_fetch.N1356(from GTP_LUT6:Z)            : 3
+  u_tile.u_front.u_rect.N769(from GTP_LUT6:Z)      : 3
+  u_tile.u_shade.N1620(from GTP_LUT6D:Z5)          : 3
+  u_tile.u_shade.alloc_w(from GTP_LUT6D:Z5)        : 3
+  u_tile.u_shade.u_rect_walk.N280(from GTP_LUT6:Z)       : 3
+  u_tile.u_shade.N184(from GTP_LUT6D:Z)            : 4
+  u_tile.u_shade._N217(from GTP_LUT6D:Z5)          : 4
+  u_tile.u_shade._N9490(from GTP_LUT6D:Z)          : 4
+  u_tile.u_shade._N9491(from GTP_LUT6D:Z)          : 4
+  u_tile.u_shade._N9492(from GTP_LUT6D:Z5)         : 4
+  u_tile.u_tex.u_data.N4359(from GTP_LUT5:Z)       : 4
+  u_tile.u_tex.u_tags.N872(from GTP_LUT6D:Z5)      : 4
+  u_tile.u_tex.u_tags.N893(from GTP_LUT6D:Z)       : 4
+  u_tile.u_front.a_read_w(from GTP_LUT5:Z)         : 5
+  u_tile.u_front.u_rect.N910(from GTP_LUT6D:Z5)    : 5
+  u_tile.u_geom.N1138(from GTP_LUT6D:Z)            : 5
+  u_tile.u_setup.N2181(from GTP_LUT6D:Z5)          : 5
+  u_tile.u_setup.N2184(from GTP_LUT6D:Z)           : 5
+  u_tile.u_setup.N2191(from GTP_LUT6D:Z)           : 5
+  u_tile.u_setup.N2194(from GTP_LUT6D:Z)           : 5
+  u_tile.u_setup.N2202(from GTP_LUT6D:Z5)          : 5
+  u_tile.u_setup.N2205(from GTP_LUT6D:Z)           : 5
+  u_tile.u_shade._N9410(from GTP_LUT6D:Z)          : 5
+  u_tile.u_shade._N9411(from GTP_LUT6D:Z)          : 5
+  u_tile.u_shade._N9412(from GTP_LUT6D:Z)          : 5
+  u_tile.u_shade._N9413(from GTP_LUT6D:Z5)         : 5
+  u_tile.u_shade._N9414(from GTP_LUT6D:Z)          : 5
+  u_tile.u_shade._N9415(from GTP_LUT6D:Z5)         : 5
+  u_tile.u_shade._N9416(from GTP_LUT6D:Z)          : 5
+  u_tile.u_shade._N9417(from GTP_LUT6D:Z5)         : 5
+  u_tile.ctx_we_w(from GTP_LUT4:Z)                 : 6
+  u_tile.u_tex.u_addr.N880(from GTP_LUT6D:Z)       : 6
+  u_tile.u_fetch.N1092(from GTP_LUT6:Z)            : 7
+  u_tile.u_setup.v_r[31](from GTP_DFF_C:Q)         : 7
+  u_tile.u_output.N384(from GTP_LUT3:Z)            : 8
+  u_tile.u_tex.u_tags.N868(from GTP_LUT6D:Z)       : 8
+  u_tile.u_front.u_rect.N741(from GTP_LUT6D:Z)     : 10
+  u_tile.u_front.N713(from GTP_LUT6D:Z)            : 12
+  u_tile.u_shade._N9282(from GTP_LUT6D:Z)          : 13
+  u_tile.u_shade._N9283(from GTP_LUT6D:Z)          : 13
+  u_tile.u_shade._N9284(from GTP_LUT6D:Z)          : 13
+  u_tile.u_shade._N9285(from GTP_LUT6D:Z)          : 13
+  u_tile.u_shade._N9286(from GTP_LUT6D:Z5)         : 13
+  u_tile.u_shade._N9287(from GTP_LUT6D:Z5)         : 13
+  u_tile.u_shade._N9288(from GTP_LUT6D:Z5)         : 13
+  u_tile.u_shade._N9289(from GTP_LUT6D:Z)          : 13
+  u_tile.u_shade.u_raster.step_w(from GTP_LUT6D:Z)       : 16
+  u_tile.u_shade.q_take_w(from GTP_LUT6D:Z)        : 17
+  u_tile.u_front.b_read_w(from GTP_LUT6:Z)         : 20
+  u_tile.u_fetch.N1659(from GTP_LUT6:Z)            : 22
+  u_tile.u_front.u_rect.N255(from GTP_LUT6D:Z)     : 24
+  u_tile.u_tex.u_tags.ar_load_w(from GTP_LUT6D:Z5)       : 28
+  u_tile.u_geom.N1151(from GTP_LUT6:Z)             : 31
+  u_tile.u_fetch.N1719(from GTP_LUT5:Z)            : 32
+  u_tile.u_fetch.pstate_r_reg[0](from GTP_DFF_PE:Q)      : 32
+  u_tile.u_front.u_rect.N936(from GTP_LUT6:Z)      : 32
+  u_tile.u_geom.N777(from GTP_LUT6:Z)              : 32
+  u_tile.u_output.N122(from GTP_LUT5:Z)            : 32
+  u_tile.u_output.N130(from GTP_LUT5:Z)            : 32
+  u_tile.u_output.N139(from GTP_LUT5:Z)            : 32
+  u_tile.u_output.N147(from GTP_LUT5:Z)            : 32
+  u_tile.u_output.N156(from GTP_LUT5:Z)            : 32
+  u_tile.u_output.N164(from GTP_LUT5:Z)            : 32
+  u_tile.u_output.N173(from GTP_LUT6:Z)            : 32
+  u_tile.u_output.N181(from GTP_LUT6:Z)            : 32
+  u_tile.u_shade.u_lod.N426(from GTP_LUT6D:Z)      : 32
+  u_tile.u_tex.u_filter.N205(from GTP_LUT6D:Z)     : 32
+  u_tile.u_tex.u_filter.N316(from GTP_LUT5:Z)      : 32
+  u_tile.u_fetch.N1791(from GTP_LUT6:Z)            : 34
+  u_tile.u_front.N404(from GTP_LUT6D:Z5)           : 35
+  u_tile.u_geom.N345(from GTP_LUT6:Z)              : 37
+  u_tile.u_geom.N327(from GTP_LUT6:Z)              : 38
+  u_tile.u_tex.u_tags.N547(from GTP_LUT6D:Z)       : 38
+  u_tile.u_tex.u_tags.N562(from GTP_LUT6D:Z)       : 38
+  u_tile.u_tex.u_tags.N577(from GTP_LUT6D:Z)       : 38
+  u_tile.u_tex.u_tags.N592(from GTP_LUT6D:Z)       : 38
+  u_tile.u_front.u_rect.N805(from GTP_LUT6D:Z)     : 48
+  u_tile.u_front.u_rect.N782(from GTP_LUT6D:Z5)    : 57
+  u_tile.u_front.u_rect.state_r_reg[5](from GTP_DFF_CE:Q)      : 57
+  u_tile.u_setup.v_r[25](from GTP_DFF_C:Q)         : 57
+  u_tile.u_setup.u_g_hi.rd_en_i(from GTP_LUT6D:Z)  : 60
+  u_tile.u_tex.u_data.read_w(from GTP_LUT5:Z)      : 60
+  u_tile.u_shade.u_lod.N409(from GTP_LUT6D:Z)      : 64
+  u_tile.u_shade.u_lod.N43(from GTP_LUT6D:Z)       : 64
+  u_tile.u_shade.u_lod.N445(from GTP_LUT6D:Z)      : 64
+  u_tile.u_tex.u_result_fifo.head_load_w(from GTP_LUT6D:Z)     : 64
+  u_tile.u_shade.u_rect_walk.N257(from GTP_LUT2:Z)       : 66
+  u_tile.u_shade.u_rect_walk.N267(from GTP_LUT6D:Z5)     : 66
+  u_tile.u_shade.N1728(from GTP_LUT6D:Z5)          : 69
+  u_tile.u_shade.N1741(from GTP_LUT3:Z)            : 69
+  u_tile.u_shade.N1745(from GTP_LUT6D:Z)           : 69
+  u_tile.u_tex.res_rd_en_w(from GTP_LUT6D:Z)       : 70
+  u_tile.u_shade.u_rect_walk.N236(from GTP_LUT6D:Z)      : 71
+  u_tile.u_shade.u_rect_walk.N246(from GTP_LUT6D:Z)      : 72
+  u_tile.u_geom.N339(from GTP_LUT6:Z)              : 75
+  u_tile.u_fetch.N688(from GTP_LUT6:Z)             : 80
+  u_tile.u_geom.N333(from GTP_LUT6:Z)              : 81
+  u_tile.u_fetch.N1906(from GTP_LUT6D:Z)           : 88
+  u_tile.u_tex.u_data.pass_head_pop_w(from GTP_LUT6D:Z)  : 105
+  u_tile.u_tex.u_data.u_pass_fifo.head_load_w(from GTP_LUT6D:Z5)     : 109
+  u_tile.u_geom.N124(from GTP_LUT6:Z)              : 112
+  u_tile.u_tex.u_tags.u_miss.head_load_w(from GTP_LUT6D:Z)     : 113
+  u_tile.u_fetch.N679(from GTP_LUT6:Z)             : 114
+  u_tile.u_shade.u_raster.N184(from GTP_LUT6D:Z)   : 116
+  u_tile.u_shade.u_raster.N190(from GTP_LUT6D:Z)   : 116
+  u_tile.u_tex.u_data.pass_rd_en_w(from GTP_LUT6:Z)      : 116
+  u_tile.u_fetch.N669(from GTP_LUT6:Z)             : 118
+  u_tile.u_fetch.N661(from GTP_LUT2:Z)             : 119
+  u_tile.u_tex.u_tags.miss_rd_en_w(from GTP_LUT6D:Z)     : 120
+  u_tile.u_shade.u_rect_walk.g_unit[1].load_w(from GTP_LUT2:Z)       : 141
+  u_tile.u_tex.u_data.r2_valid_r(from GTP_DFF_C:Q)       : 156
+  u_tile.u_front.u_rect.N846(from GTP_LUT3:Z)      : 160
+  u_tile.u_front.u_rect.state_r_reg[2](from GTP_DFF_CE:Q)      : 164
+  u_tile.u_tex.u_data.r1_valid_r(from GTP_DFF_C:Q)       : 170
+  u_tile.u_shade.prim_take_w(from GTP_LUT6:Z)      : 171
+  u_tile.u_tex.req_take_w(from GTP_LUT5:Z)         : 176
+  u_tile.u_geom.N259(from GTP_LUT6:Z)              : 189
+  u_tile.u_shade.g_tex[5].upd_out_w(from GTP_LUT5:Z)     : 216
+  u_tile.u_geom.N870(from GTP_LUT6:Z)              : 220
+  u_tile.u_shade.u_rect_walk.g_unit[0].load_w(from GTP_LUT2:Z)       : 229
+  u_tile.u_shade.tok_state_pay_w(from GTP_LUT4:Z)  : 237
+  u_tile.u_geom.N215(from GTP_LUT6:Z)              : 238
+  u_tile.u_setup.N2117(from GTP_LUT2:Z)            : 241
+  u_tile.u_setup.N2177(from GTP_LUT2:Z)            : 241
+  u_tile.u_tex.u_data.u_fill_fifo.head_load_w(from GTP_LUT3:Z)       : 256
+  u_tile.u_tex.u_data.fill_rd_en_w(from GTP_LUT4:Z)      : 263
+  u_tile.u_geom.start_w(from GTP_LUT2:Z)           : 275
+  u_tile.u_output.emit_w(from GTP_LUT4:Z)          : 282
+  u_tile.u_shade.g_tex[2].upd_out_w(from GTP_LUT2:Z)     : 393
+  u_tile.u_shade.N1636(from GTP_LUT3:Z)            : 549
+  u_tile.u_shade.upd_w(from GTP_LUT3:Z)            : 549
+  u_tile.u_tex.u_tags.t1_load_w(from GTP_LUT3:Z)   : 722
+  u_tile.vram_rd_en_w(from GTP_LUT6:Z)             : 768
+  u_tile.u_tex.advance_w(from GTP_LUT6:Z)          : 1131
+
+Number of DFF:CLK Signals : 1
+  nt_clk_i(from GTP_INBUF:O)                       : 23979
+
+Number of DFF:CP Signals : 1
+  ~nt_rst_n_i(from GTP_INV:Z)                      : 1625
+
+Number of DFF:RS Signals : 53
+  u_tile.u_setup.u_na.N3738(from GTP_LUT6:Z)       : 2
+  u_tile.u_setup.u_na._N57355(from GTP_LUT6:Z)     : 2
+  u_tile.u_setup.u_nc.N3738(from GTP_LUT3:Z)       : 2
+  u_tile.u_setup.u_nc._N57329(from GTP_LUT6:Z)     : 2
+  u_tile.u_setup.u_plus._N56576_inv_1(from GTP_LUT3:Z)   : 2
+  u_tile.u_setup.u_plus.u_norm._N57125(from GTP_LUT6:Z)  : 2
+  u_tile.u_shade.u_persp.s12_w_zero_r(from GTP_DFF:Q)    : 2
+  u_tile.u_shade.u_lod.g_delta[0].u_delta.diff_w[13](from GTP_LUT6CARRY:Z)       : 3
+  u_tile.u_shade.u_lod.g_delta[1].u_delta.diff_w[13](from GTP_LUT6CARRY:Z)       : 3
+  ~u_tile.u_shade.u_lod.g_delta[0].u_delta.diff_w[13](from GTP_INV:Z)      : 3
+  ~u_tile.u_shade.u_lod.g_delta[1].u_delta.diff_w[13](from GTP_INV:Z)      : 3
+  u_tile.u_setup.u_plus.s2_bypass_mag_r[46](from GTP_DFF:Q)    : 6
+  u_tile.u_front.u_rect.load_w(from GTP_DFF_CE:Q)  : 7
+  u_tile.u_setup._N56653_inv(from GTP_LUT3:Z)      : 7
+  u_tile.u_setup._N56654_inv(from GTP_LUT3:Z)      : 7
+  u_tile.u_setup._N56655_inv(from GTP_LUT3:Z)      : 7
+  u_tile.u_setup.g_mag_r[80](from GTP_DFF:Q)       : 7
+  u_tile.u_setup.u_c1.N35(from GTP_LUT6:Z)         : 8
+  u_tile.u_setup.u_c2.N35(from GTP_LUT6:Z)         : 8
+  u_tile.u_shade.N1121[25](from GTP_LUT6CARRY:Z)   : 8
+  u_tile.u_shade.N1131[25](from GTP_LUT6CARRY:Z)   : 8
+  u_tile.u_shade.N1141[25](from GTP_LUT6CARRY:Z)   : 8
+  u_tile.u_shade.N1151[25](from GTP_LUT6CARRY:Z)   : 8
+  ~u_tile.u_setup.u_offset._N56574(from GTP_INV:Z)       : 8
+  u_tile.u_setup.u_offset.N48(from GTP_LUT6CARRY:Z)      : 11
+  u_tile.u_shade.u_persp.N1627(from GTP_LUT6:Z)    : 11
+  u_tile.u_shade._N56577_inv(from GTP_LUT2:Z)      : 12
+  u_tile.u_shade.u_persp.N1613(from GTP_LUT6:Z)    : 12
+  u_tile.u_shade.u_persp.N1620(from GTP_LUT6:Z)    : 12
+  u_tile.u_shade.u_lod.zero_r(from GTP_DFF:Q)      : 13
+  u_tile.u_shade.u_persp.s13_zero_r[0](from GTP_DFF_S:Q)       : 13
+  u_tile.u_shade.u_persp.s13_zero_r[1](from GTP_DFF_S:Q)       : 13
+  u_tile.u_setup._N56414_inv(from GTP_LUT2:Z)      : 16
+  u_tile.u_setup._N56415_inv(from GTP_LUT2:Z)      : 16
+  u_tile.u_setup._N56416_inv(from GTP_LUT2:Z)      : 16
+  u_tile.u_shade.u_persp.N2045[17](from GTP_LUT6CARRY:Z)       : 16
+  u_tile.u_shade.u_persp.N1932(from GTP_LUT2:Z)    : 17
+  u_tile.u_shade.u_persp.N1975(from GTP_LUT2:Z)    : 17
+  u_tile.u_shade.u_persp.N1992(from GTP_LUT2:Z)    : 17
+  u_tile.u_shade.u_persp.N2004(from GTP_LUT2:Z)    : 17
+  u_tile.u_shade.u_persp.N2010(from GTP_LUT2:Z)    : 17
+  u_tile.u_shade.z_round_w[41](from GTP_LUT6CARRY:Z)     : 24
+  u_tile.u_setup.p2_zero_r[0](from GTP_DFF:Q)      : 25
+  u_tile.u_setup.p2_zero_r[1](from GTP_DFF:Q)      : 25
+  u_tile.u_setup.p2_zero_r[2](from GTP_DFF:Q)      : 25
+  u_tile.u_shade.u_lod.g_delta[0].u_delta.N267(from GTP_LUT6:Z)      : 31
+  u_tile.u_shade.u_lod.g_delta[1].u_delta.N267(from GTP_LUT6:Z)      : 31
+  ~u_tile.u_tex.u_filter.m2_info_r[12](from GTP_INV:Z)   : 32
+  u_tile.u_setup.u_offset.N177(from GTP_LUT6CARRY:Z)     : 43
+  u_tile.u_setup.u_na.N363(from GTP_LUT4:Z)        : 59
+  u_tile.u_setup.u_nb.N363(from GTP_LUT5:Z)        : 59
+  u_tile.u_setup.u_nc.N363(from GTP_LUT4:Z)        : 59
+  u_tile.u_setup.u_plus.u_norm.N363(from GTP_LUT6:Z)     : 59
+
