@@ -1,0 +1,9 @@
+Module hierarchy resource comparison from committed C07/C09 result artifacts and C10 native hierarchy. LUT/FF/DRAM/APM/DRM are the printed per-module columns; do not sum parent and child rows.
+module	C07 LUT/FF/DRAM/APM/DRM	C09 LUT/FF/DRAM/APM/DRM	C10 LUT/FF/DRAM/APM/DRM
+u_tile	27516/22991/2882/47/18	26529/22496/2386/47/22	26524/22452/2386/47/22
+u_front	1836/824/0/0/0	1750/816/0/0.5/0	1739/816/0/0/0.5
+u_output	659/863/148/0/0	656/863/148/0/0	654/863/148/0/0
+u_setup	8083/5087/63/18/0	8271/5090/63/18/0	8316/5046/63/18/0
+u_shade	8022/7672/982/4/1	7509/7678/982/4/1	7498/7678/982/4/1
+u_tex	6072/5307/1038/18/16	5467/4811/542/18/20	5453/4811/542/18/20
+C10 further hierarchy is in resource_hier.txt, resource_hier_map.txt and resource_hier_pnr.txt; u_na/u_nb/u_nc/u_offset/u_plus/u_norm, tags/miss RAM, raster/rect_walk/LOD/perspective and every g_fix/g_tex instance are retained there. Fractional shared primitive values in native hierarchy (e.g. 0.5) are preserved as printed and not rounded or summed.

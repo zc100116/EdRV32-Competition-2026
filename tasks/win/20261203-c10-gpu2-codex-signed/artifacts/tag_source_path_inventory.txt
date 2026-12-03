@@ -1,0 +1,16 @@
+Source-token path inventory over Slow setup top-2000; token hits identify where a native token appears in the timing detail.
+t1_need	0	NOT RETURNED IN SLOW TOP-2000
+needed	0	NOT RETURNED IN SLOW TOP-2000
+t1_leave	0	NOT RETURNED IN SLOW TOP-2000
+leave_w	0	NOT RETURNED IN SLOW TOP-2000
+miss_ready	0	NOT RETURNED IN SLOW TOP-2000
+miss_push_w	0	NOT RETURNED IN SLOW TOP-2000
+t1_go_w	0	NOT RETURNED IN SLOW TOP-2000
+advance_w	0	NOT RETURNED IN SLOW TOP-2000
+step_w	269	worst +0.271ns	u_tile/u_tex/u_addr/a5_conflict_r/opit_0_AQ_perm/CLK -> u_tile/u_shade/u_rect_walk/g_unit[0].row_t_r[25]/opit_0_L6QL5Q_perm/CE
+pair_valid	1	worst +0.361ns	u_tile/u_shade/u_rect_walk/g_unit[0].t_r[28]/opit_0_L6QL5Q_perm/CLK -> u_tile/u_shade/u_rect_walk/pair_valid_r/opit_0_inv_L6Q_perm/I2
+wr_w	0	NOT RETURNED IN SLOW TOP-2000
+read_r	342	worst +0.193ns	u_tile/u_vram/g_lane[7].u_lane/read_r[3]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_setup/p1_ep_r[0][0]/opit_0_L6Q_perm/I4
+write_bin_r	5	worst +0.197ns	u_tile/u_tex/u_tags/g_bank[1].u_tag/u_tag/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp36/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/CLKB -> u_tile/u_tex/u_tags/u_miss/write_bin_r[2]/opit_0_inv_L6QL5Q_perm/I1
+WEA	0	NOT RETURNED IN SLOW TOP-2000
+DRM QB clock-to-output data arc	13	worst +0.197ns	u_tile/u_tex/u_tags/g_bank[1].u_tag/u_tag/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp36/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/CLKB -> u_tile/u_tex/u_tags/u_miss/write_bin_r[2]/opit_0_inv_L6QL5Q_perm/I1

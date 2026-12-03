@@ -1,0 +1,104 @@
+Native PNR routing and congestion evidence; iteration count/snapshot count alone is not treated as a congestion verdict.
+Initial/final route progress rows:
+Unrouted general nets at iteration 2 (MT total route time: 6.830 sec): 36404(overused: 249034)
+Unrouted general nets at iteration 38 (MT total route time: 0.136 sec): 7(overused: 8)
+Unrouted general nets at iteration 39 (MT total route time: 0.135 sec): 7(overused: 14)
+Unrouted general nets at iteration 40 (MT total route time: 0.142 sec): 11(overused: 22)
+Unrouted general nets at iteration 41 (MT total route time: 0.136 sec): 5(overused: 14)
+Unrouted general nets at iteration 42 (MT total route time: 0.138 sec): 0(overused: 0)
+
+Critical path delta rows:
+I: critical_path_diff_worst_slack: -269 ps. (place 383 ps, route 114 ps)
+I: critical_path_diff_same_rate: 2.00%. (route 100, same 2)
+
+CongestionNetInfo snapshots: 41; first=CongestionNetInfo_0.txt; last=CongestionNetInfo_40.txt.
+CongestionPlot snapshots: 41; first=CongestionPlotMT_0.txt; last=CongestionPlotMT_40.txt.
+last plot=CongestionPlotMT_40.txt, bytes=69633, numeric token counts: {'0': 25050, '-1': 6315}
+
+Tag/N48 focus records actually present in native NetInfo snapshots:
+CongestionNetInfo_0.txt: congestion value : 155, drive info : CLMS_645_499:Y1, design net name : u_tile/u_tex/u_tags/N4
+CongestionNetInfo_0.txt: congestion value : 134, drive info : CLMA_93_504:CR2, design net name : u_tile/u_setup/u_nb/s1_length_r [1]
+CongestionNetInfo_0.txt: congestion value : 118, drive info : CLMS_177_481:Q1, design net name : u_tile/u_setup/u_na/s1_length_r [1]
+CongestionNetInfo_0.txt: congestion value : 116, drive info : CLMA_663_427:CR1, design net name : u_tile/u_tex/u_tags/miss_rd_addr_w [1]
+CongestionNetInfo_0.txt: congestion value : 115, drive info : CLMA_663_427:Q0, design net name : u_tile/u_tex/u_tags/miss_rd_addr_w [2]
+CongestionNetInfo_0.txt: congestion value : 99, drive info : CLMS_87_349:Q0, design net name : u_tile/u_setup/u_plus/u_norm/s1_length_r [1]
+CongestionNetInfo_0.txt: congestion value : 98, drive info : CLMA_663_427:CR0, design net name : u_tile/u_tex/u_tags/miss_rd_addr_w [3]
+CongestionNetInfo_0.txt: congestion value : 95, drive info : CLMA_651_438:CR0, design net name : u_tile/u_tex/u_tags/u_miss/head_valid_r
+CongestionNetInfo_0.txt: congestion value : 94, drive info : CLMA_615_516:Y0, design net name : u_tile/u_tex/u_tags/t1_load_w
+CongestionNetInfo_0.txt: congestion value : 94, drive info : CLMA_663_427:Q1, design net name : u_tile/u_tex/u_tags/miss_rd_addr_w [4]
+CongestionNetInfo_0.txt: congestion value : 92, drive info : CLMA_651_451:Q0, design net name : u_tile/u_tex/u_tags/miss_rd_addr_w [5]
+CongestionNetInfo_0.txt: congestion value : 88, drive info : CLMA_663_427:Q2, design net name : u_tile/u_tex/u_tags/miss_rd_addr_w [0]
+CongestionNetInfo_0.txt: congestion value : 81, drive info : CLMA_99_396:CR3, design net name : u_tile/u_setup/u_plus/u_norm/s1_coeff_r [51]
+CongestionNetInfo_0.txt: congestion value : 78, drive info : CLMA_87_498:Q3, design net name : u_tile/u_setup/u_nb/s1_length_r [0]
+CongestionNetInfo_0.txt: congestion value : 75, drive info : CLMA_183_516:CR3, design net name : u_tile/u_setup/u_na/s1_coeff_r [67]
+CongestionNetInfo_0.txt: congestion value : 74, drive info : CLMS_81_427:CR1, design net name : u_tile/u_setup/u_nc/s1_length_r [0]
+CongestionNetInfo_0.txt: congestion value : 72, drive info : CLMA_93_432:CR2, design net name : u_tile/u_setup/u_nc/s1_length_r [1]
+CongestionNetInfo_0.txt: congestion value : 69, drive info : CLMA_165_468:Q3, design net name : u_tile/u_setup/u_na/s1_length_r [0]
+CongestionNetInfo_0.txt: congestion value : 68, drive info : CLMA_105_492:Q0, design net name : u_tile/u_setup/u_nb/s1_length_r [2]
+CongestionNetInfo_0.txt: congestion value : 60, drive info : CLMA_651_438:Y0, design net name : u_tile/u_tex/u_tags/miss_rd_en_w
+CongestionNetInfo_0.txt: congestion value : 58, drive info : CLMS_93_373:Q3, design net name : u_tile/u_setup/u_plus/u_norm/s1_length_r [0]
+CongestionNetInfo_0.txt: congestion value : 51, drive info : CLMA_153_492:Q0, design net name : u_tile/u_setup/u_na/s1_length_r [2]
+CongestionNetInfo_0.txt: congestion value : 51, drive info : CLMS_87_337:Q1, design net name : u_tile/u_setup/u_plus/u_norm/s1_length_r [2]
+CongestionNetInfo_0.txt: congestion value : 49, drive info : CLMA_183_516:Q3, design net name : u_tile/u_setup/n_coeff_r [67]
+CongestionNetInfo_0.txt: congestion value : 49, drive info : CLMA_99_396:Q3, design net name : u_tile/u_setup/u_plus/s2_coeff_r [51]
+CongestionNetInfo_0.txt: congestion value : 49, drive info : CLMA_627_468:Q0, design net name : u_tile/u_tex/u_tags/miss_wr_addr_w [1]
+CongestionNetInfo_0.txt: congestion value : 48, drive info : CLMA_627_468:CR0, design net name : u_tile/u_tex/u_tags/miss_wr_addr_w [2]
+CongestionNetInfo_0.txt: congestion value : 48, drive info : CLMA_627_468:Q1, design net name : u_tile/u_tex/u_tags/miss_wr_addr_w [4]
+CongestionNetInfo_0.txt: congestion value : 46, drive info : CLMA_627_468:Q3, design net name : u_tile/u_tex/u_tags/miss_wr_addr_w [3]
+CongestionNetInfo_0.txt: congestion value : 45, drive info : CLMA_651_438:Y1, design net name : u_tile/u_tex/u_tags/u_miss/head_load_w
+CongestionNetInfo_0.txt: congestion value : 44, drive info : CLMA_627_468:CR1, design net name : u_tile/u_tex/u_tags/miss_wr_addr_w [5]
+CongestionNetInfo_0.txt: congestion value : 42, drive info : CLMA_627_468:CR2, design net name : u_tile/u_tex/u_tags/miss_wr_addr_w [0]
+CongestionNetInfo_0.txt: congestion value : 37, drive info : CLMS_681_445:Y1, design net name : u_tile/u_tex/u_tags/N381
+CongestionNetInfo_0.txt: congestion value : 37, drive info : CLMS_681_433:Y0, design net name : u_tile/u_tex/u_tags/N468
+CongestionNetInfo_0.txt: congestion value : 37, drive info : CLMA_651_462:Y3, design net name : u_tile/u_tex/u_tags/miss_ram_wr_en_w
+CongestionNetInfo_0.txt: congestion value : 37, drive info : CLMS_681_445:CR0, design net name : u_tile/u_tex/u_tags/N349
+CongestionNetInfo_0.txt: congestion value : 36, drive info : CLMA_687_444:Y2, design net name : u_tile/u_tex/u_tags/N262
+CongestionNetInfo_0.txt: congestion value : 35, drive info : CLMS_681_445:Y0, design net name : u_tile/u_tex/u_tags/N320
+CongestionNetInfo_0.txt: congestion value : 34, drive info : CLMA_675_469:CR0, design net name : u_tile/u_tex/u_tags/N172
+CongestionNetInfo_0.txt: congestion value : 34, drive info : CLMA_687_444:CR2, design net name : u_tile/u_tex/u_tags/N291
+CongestionNetInfo_0.txt: congestion value : 33, drive info : CLMA_675_480:CR0, design net name : u_tile/u_tex/u_tags/N24
+CongestionNetInfo_0.txt: congestion value : 33, drive info : CLMA_675_469:Y1, design net name : u_tile/u_tex/u_tags/N201
+CongestionNetInfo_0.txt: congestion value : 32, drive info : CLMA_675_469:Y0, design net name : u_tile/u_tex/u_tags/N143
+CongestionNetInfo_0.txt: congestion value : 31, drive info : CLMS_681_445:Y3, design net name : u_tile/u_tex/u_tags/N410
+CongestionNetInfo_0.txt: congestion value : 31, drive info : CLMA_675_463:CR0, design net name : u_tile/u_tex/u_tags/N111
+CongestionNetInfo_0.txt: congestion value : 29, drive info : CLMA_675_463:Y0, design net name : u_tile/u_tex/u_tags/N82
+CongestionNetInfo_0.txt: congestion value : 28, drive info : CLMA_645_408:Y0, design net name : u_tile/u_tex/u_tags/left_w [2]
+CongestionNetInfo_0.txt: congestion value : 28, drive info : CLMS_681_445:Y2, design net name : u_tile/u_tex/u_tags/N439
+CongestionNetInfo_0.txt: congestion value : 28, drive info : CLMA_675_469:CR1, design net name : u_tile/u_tex/u_tags/N230
+CongestionNetInfo_0.txt: congestion value : 28, drive info : CLMA_675_486:CR0, design net name : u_tile/u_tex/u_tags/N53
+CongestionNetInfo_0.txt: congestion value : 26, drive info : CLMA_651_402:Y2, design net name : u_tile/u_tex/u_tags/left_w [3]
+CongestionNetInfo_0.txt: congestion value : 24, drive info : CLMA_609_522:Y1, design net name : u_tile/u_tex/u_tags/N901
+CongestionNetInfo_0.txt: congestion value : 24, drive info : CLMA_651_402:Y3, design net name : u_tile/u_tex/u_tags/left_w [0]
+CongestionNetInfo_0.txt: congestion value : 24, drive info : CLMA_645_414:Y0, design net name : u_tile/u_tex/u_tags/left_w [1]
+CongestionNetInfo_0.txt: congestion value : 22, drive info : CLMS_645_445:CR0, design net name : u_tile/u_tex/u_tags/N881
+CongestionNetInfo_0.txt: congestion value : 16, drive info : CLMA_651_480:CR0, design net name : u_tile/u_tex/u_tags/N905
+CongestionNetInfo_0.txt: congestion value : 12, drive info : CLMA_93_522:Q0, design net name : u_tile/u_setup/u_nb/s1_length_r [5]
+CongestionNetInfo_0.txt: congestion value : 12, drive info : CLMA_99_396:Q2, design net name : u_tile/u_setup/u_plus/s2_coeff_r [50]
+CongestionNetInfo_0.txt: congestion value : 11, drive info : CLMA_117_432:Q3, design net name : u_tile/u_setup/u_nc/s1_length_r [2]
+CongestionNetInfo_0.txt: congestion value : 11, drive info : CLMA_627_433:Y1, design net name : u_tile/u_tex/u_tags/ar_load_w
+CongestionNetInfo_0.txt: congestion value : 11, drive info : CLMA_105_492:CR0, design net name : u_tile/u_setup/u_nb/s1_length_r [3]
+CongestionNetInfo_0.txt: congestion value : 11, drive info : CLMA_93_522:CR0, design net name : u_tile/u_setup/u_nb/s1_length_r [6]
+CongestionNetInfo_0.txt: congestion value : 11, drive info : CLMA_651_480:CR1, design net name : u_tile/u_tex/u_tags/N877
+CongestionNetInfo_0.txt: congestion value : 10, drive info : CLMS_93_337:Q3, design net name : u_tile/u_setup/u_plus/u_norm/s1_length_r [3]
+CongestionNetInfo_0.txt: congestion value : 10, drive info : CLMA_627_463:CR1, design net name : u_tile/u_tex/u_tags/sweep_set_r [3]
+CongestionNetInfo_0.txt: congestion value : 9, drive info : CLMA_99_396:Q1, design net name : u_tile/u_setup/u_plus/s2_coeff_r [49]
+CongestionNetInfo_0.txt: congestion value : 9, drive info : CLMA_675_480:Y0, design net name : u_tile/u_tex/u_tags/_N54881
+CongestionNetInfo_0.txt: congestion value : 9, drive info : CLMA_675_486:Y0, design net name : u_tile/u_tex/u_tags/_N54882
+CongestionNetInfo_0.txt: congestion value : 8, drive info : CLMA_99_324:Q3, design net name : u_tile/u_setup/u_plus/s2_coeff_r [3]
+CongestionNetInfo_0.txt: congestion value : 8, drive info : CLMA_99_372:Q3, design net name : u_tile/u_setup/u_plus/s2_coeff_r [35]
+CongestionNetInfo_0.txt: congestion value : 8, drive info : CLMA_93_522:Q1, design net name : u_tile/u_setup/u_nb/s1_length_r [4]
+CongestionNetInfo_0.txt: congestion value : 8, drive info : CLMA_99_396:Q0, design net name : u_tile/u_setup/u_plus/s2_coeff_r [48]
+CongestionNetInfo_0.txt: congestion value : 8, drive info : CLMA_627_469:CR1, design net name : u_tile/u_tex/u_tags/sweep_set_r [2]
+CongestionNetInfo_0.txt: congestion value : 8, drive info : CLMA_627_463:Q0, design net name : u_tile/u_tex/u_tags/sweep_set_r [5]
+CongestionNetInfo_0.txt: congestion value : 8, drive info : CLMA_627_481:CR1, design net name : u_tile/u_tex/u_tags/sweep_set_r [1]
+CongestionNetInfo_0.txt: congestion value : 8, drive info : CLMA_627_481:CR0, design net name : u_tile/u_tex/u_tags/sweep_set_r [0]
+CongestionNetInfo_0.txt: congestion value : 7, drive info : CLMA_171_468:Q2, design net name : u_tile/u_setup/n_coeff_r [10]
+CongestionNetInfo_0.txt: congestion value : 7, drive info : CLMA_99_384:Q3, design net name : u_tile/u_setup/u_plus/s2_coeff_r [43]
+CongestionNetInfo_0.txt: congestion value : 7, drive info : CLMA_183_504:Q2, design net name : u_tile/u_setup/n_coeff_r [58]
+CongestionNetInfo_0.txt: congestion value : 7, drive info : CLMA_99_390:Q1, design net name : u_tile/u_setup/u_plus/s2_coeff_r [45]
+
+Complete route counts and snapshot comparison from native artifacts:
+C07: general iteration 2 = 37824 unrouted / 265841 overused; detail iteration 47 = 1 unrouted in its retained excerpt; reported routed nets 42645/42645; snapshots 45/45; final grid 25050 zero and 6315 -1.
+C09: general iteration 2 = 36766 / 257007; general final iteration 59 = 0/0; detail iteration 62 = 0; routed nets 41740/41740; snapshots 58/58; final grid 25050 zero and 6315 -1; critical path delta -235 ps (place 235, route 0).
+C10: general iteration 2 = 36404 / 249034; general final iteration 42 = 0/0; detail iteration 45 = 0; routed nets 41530/41530; snapshots 41/41; final NetInfo bytes 0; final grid 25050 zero and 6315 -1; critical path delta -269 ps (place 383, route 114).
+These counts show the reported route progress and snapshots. Snapshot counts and raw grid values alone do not establish comparative congestion severity.

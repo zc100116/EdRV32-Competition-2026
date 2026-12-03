@@ -1,0 +1,43 @@
+Focus endpoint and source-path families; counts/ranges are restricted to this native Slow setup top-2000.
+N48 and signed arithmetic:
+APM/product reconstruction -> n_coeff	0	NOT RETURNED IN SLOW TOP-2000
+setup u_na N1 coeff/exp/length/span/sign registers	2	worst +0.412ns; levels 6-6; logic 1.643..1.643ns; route 3.331..3.726ns; skew -0.077..-0.062ns; worst u_tile/u_setup/u_na/s1_coeff_r[23]/opit_0_AQQ_perm/CLK -> u_tile/u_setup/u_na/s1_length_r[1]/opit_0_L6Q_perm/I3
+setup u_na N2 round/sign/magnitude/exponent registers	2	worst +0.455ns; levels 7-8; logic 1.848..1.954ns; route 3.409..3.409ns; skew -0.078..-0.077ns; worst u_tile/u_setup/u_na/s1_coeff_r[15]/opit_0_AQQ_perm/CLK -> u_tile/u_setup/u_na/exp_r[8]/opit_0_AQ_perm/CIN
+plus s2_coeff/s2_exp input registers	0	NOT RETURNED IN SLOW TOP-2000
+plus u_norm N1 coeff/exp/length/span/sign registers	1	worst +0.750ns; levels 7-7; logic 1.880..1.880ns; route 3.211..3.211ns; skew -0.023..-0.023ns; worst u_tile/u_setup/u_plus/u_norm/s1_coeff_r[47]/opit_0_AQQ_perm/CLK -> u_tile/u_setup/u_plus/u_norm/s1_span_r/opit_0_AQ_perm/I4
+plus u_norm N2 round/sign/magnitude/exponent registers	3	worst +0.523ns; levels 5-7; logic 1.246..1.623ns; route 3.644..3.866ns; skew -0.105..-0.104ns; worst u_tile/u_setup/u_plus/u_norm/s1_length_r[2]/opit_0_AQ_perm/CLK -> u_tile/u_setup/u_plus/u_norm/exp_r[8]/opit_0_AQ_perm/CIN
+plus q/r and bypass endpoints	64	worst +0.114ns; levels 5-7; logic 1.347..2.106ns; route 3.015..3.885ns; skew -0.056..-0.030ns; worst u_tile/u_setup/v_r[26]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_setup/u_plus/s1_q_r[20]/opit_0_L6Q_perm/I0
+Exact N48 register families:
+setup u_na.s1_coeff_r	0	NOT RETURNED IN SLOW TOP-2000
+setup u_na.s1_exp_r	0	NOT RETURNED IN SLOW TOP-2000
+setup u_na.s1_length_r	2	worst +0.412ns; levels 6-6; logic 1.643..1.643ns; route 3.331..3.726ns; skew -0.077..-0.062ns; worst u_tile/u_setup/u_na/s1_coeff_r[23]/opit_0_AQQ_perm/CLK -> u_tile/u_setup/u_na/s1_length_r[1]/opit_0_L6Q_perm/I3
+setup u_na.s1_span_r	0	NOT RETURNED IN SLOW TOP-2000
+setup u_na.s1_sign_r	0	NOT RETURNED IN SLOW TOP-2000
+setup u_na.mag_r	0	NOT RETURNED IN SLOW TOP-2000
+setup u_na.exp_r	2	worst +0.455ns; levels 7-8; logic 1.848..1.954ns; route 3.409..3.409ns; skew -0.078..-0.077ns; worst u_tile/u_setup/u_na/s1_coeff_r[15]/opit_0_AQQ_perm/CLK -> u_tile/u_setup/u_na/exp_r[8]/opit_0_AQ_perm/CIN
+setup u_na.sign_r	0	NOT RETURNED IN SLOW TOP-2000
+plus u_norm.s1_coeff_r	0	NOT RETURNED IN SLOW TOP-2000
+plus u_norm.s1_exp_r	0	NOT RETURNED IN SLOW TOP-2000
+plus u_norm.s1_length_r	0	NOT RETURNED IN SLOW TOP-2000
+plus u_norm.s1_span_r	1	worst +0.750ns; levels 7-7; logic 1.880..1.880ns; route 3.211..3.211ns; skew -0.023..-0.023ns; worst u_tile/u_setup/u_plus/u_norm/s1_coeff_r[47]/opit_0_AQQ_perm/CLK -> u_tile/u_setup/u_plus/u_norm/s1_span_r/opit_0_AQ_perm/I4
+plus u_norm.s1_sign_r	0	NOT RETURNED IN SLOW TOP-2000
+plus u_norm.mag_r	1	worst +0.655ns; levels 5-5; logic 1.246..1.246ns; route 3.866..3.866ns; skew -0.104..-0.104ns; worst u_tile/u_setup/u_plus/u_norm/s1_length_r[2]/opit_0_AQ_perm/CLK -> u_tile/u_setup/u_plus/u_norm/mag_r[46]/opit_0_AQ_perm/I4
+plus u_norm.exp_r	2	worst +0.523ns; levels 6-7; logic 1.541..1.623ns; route 3.644..3.644ns; skew -0.105..-0.104ns; worst u_tile/u_setup/u_plus/u_norm/s1_length_r[2]/opit_0_AQ_perm/CLK -> u_tile/u_setup/u_plus/u_norm/exp_r[8]/opit_0_AQ_perm/CIN
+plus u_norm.sign_r	0	NOT RETURNED IN SLOW TOP-2000
+
+Tag/backpressure and dispatch:
+tag DRM QB data -> forwarding D/CE	0	NOT RETURNED IN SLOW TOP-2000
+tag DRM QB data -> miss RAM WE/CE	0	NOT RETURNED IN SLOW TOP-2000
+tag DRM QB data -> tag-bank WEA	0	NOT RETURNED IN SLOW TOP-2000
+tag DRM QB data -> reserved_r data endpoint	6	worst +0.299ns; levels 6-7; logic 2.691..3.037ns; route 2.329..2.489ns; skew -0.080..-0.078ns; worst u_tile/u_tex/u_tags/g_bank[1].u_tag/u_tag/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp36/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/CLKB -> u_tile/u_tex/u_tags/reserved_r[4]/opit_0_inv_L6Q_perm/I5
+needed/leave/readiness -> forwarding or RAM control	0	NOT RETURNED IN SLOW TOP-2000
+rect pair/step endpoints with relevant token match (not causal attribution)	142	worst +0.305ns; levels 4-5; logic 0.950..1.163ns; route 3.806..4.237ns; skew -0.294..-0.241ns; worst u_tile/u_tex/u_addr/a5_conflict_r/opit_0_AQ_perm/CLK -> u_tile/u_shade/u_rect_walk/pair_t1_r[60]/opit_0_AQ_perm/CE
+
+Other named endpoint families:
+front p1 fields	49	worst +0.193ns; levels 3-7; logic 0.596..1.363ns; route 3.657..4.550ns; skew -0.313..-0.110ns; worst u_tile/u_vram/g_lane[7].u_lane/read_r[3]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_setup/p1_ep_r[0][0]/opit_0_L6Q_perm/I4
+front p2 fields	0	NOT RETURNED IN SLOW TOP-2000
+interpolation g_fix/g_tex non-CE data/port endpoints	345	worst +0.152ns; levels 1-18; logic 0.339..2.640ns; route 2.528..5.315ns; skew -0.354..0.003ns; worst u_tile/u_shade/g_fix[2].g_brick[0].u_gx/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[13]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_shade/g_fix[2].r_r[18]/opit_0/D
+interpolation g_fix/g_tex CE endpoints	151	worst +0.345ns; levels 3-4; logic 0.714..0.902ns; route 3.978..4.475ns; skew -0.247..-0.030ns; worst u_tile/u_shade/s_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_shade/g_tex[1].r_r[4]/opit_0/CE
+LOD/perspective	15	worst +0.491ns; levels 5-12; logic 1.270..2.022ns; route 3.140..3.939ns; skew -0.082..-0.036ns; worst u_tile/u_shade/u_persp/s2_mag_r[1][43]/opit_0_AQQ_perm/CLK -> u_tile/u_shade/u_persp/s3_st_r[57]/opit_0_AQ_perm/CIN
+texture coordinate/address	45	worst +0.236ns; levels 3-15; logic 0.754..2.531ns; route 2.693..4.113ns; skew -0.251..-0.016ns; worst u_tile/u_tex/u_addr/a0_amount_t_r[6]/opit_0_AQ_perm/CLK -> u_tile/u_tex/u_addr/a1_t0_r[20]/opit_0_AQ_perm/CIN
+shade job/output payload read addresses	293	worst +0.143ns; levels 2-6; logic 0.479..1.569ns; route 3.513..5.071ns; skew -0.235..0.046ns; worst u_tile/u_fetch/rp_emit_r[0]/opit_0_inv_L6Q_perm/CLK -> u_tile/u_shade/g_job[1].u_job/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[25]/opit_0_32X2DL6QL5Q/DIL

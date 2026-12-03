@@ -1,0 +1,15 @@
+Whole-structure comparisons from the same native Slow setup top-2000 parser on C07/C09/C10 .rtr reports. All missing entries are limited to that report window.
+path family	C07 count/worst ns	C09 count/worst ns	C10 count/worst ns	C10 native interpretation
+fwd_tag_r CE	16/+0.507	102/+0.071	not returned	QB clock-to-output data arcs are counted as data paths when present; C10 has no fwd D/CE endpoint in window.
+miss write_bin_r	6/+0.199	1/+0.616	5/+0.197	C10 worst: CLKB -> DRM QB0[2] tco -> tag_q_w[34] -> N570 compare carry -> pass_data_w[1] -> miss_count_w_sum0 -> write_bin_r[2] data input.
+reserved_r data endpoint	6/+0.150	6/+0.242	6/+0.299	C10 worst: CLKB -> DRM QB0[2] tco -> tag_q_w[34] -> N570 compare carry -> pass_data_w[1] -> miss_count_w[0] -> N679 -> reserved_r[4] data endpoint.
+miss RAM WE	30/+0.370	56/+0.131	0/not returned	Read_r CE counts are 24/6/0; C09 combined read_r-family total 62 splits by actual endpoint pin.
+tag-bank DRM WEA	See full family compare	2/+0.548	0/not returned	CLKB is only the timing startpoint; QB data output is classified separately if returned.
+rect pair_t1_r CE	7/+0.564	34/+0.082	21/+0.305	C10 worst start is a5_conflict_r to pair_t1_r[60]/CE; it is not evidence of direct go launch.
+rect pair_t0_r CE	11/+0.600	60/+0.117	47/+0.388	Positive slack in each reported window.
+rect pair_s0_r CE	6/+0.610	61/+0.173	45/+0.403	Positive slack in each reported window.
+rect pair_s1_r CE	1/+0.622	33/+0.225	28/+0.388	Positive slack in each reported window.
+plus s1_q_r family	See full family compare	See full family compare	62/+0.114	This is C10 global worst family; exact path in setup_top20_detail.txt.
+C10 signed N48 endpoint families	Not present in C07/C09 RTL	Not present in C07/C09 RTL	See focus_paths.txt	Each N1/N2 endpoint is enumerated separately; missing entries mean outside top-2000 only.
+
+Mapped DMR high-fanout comparison: u_tile/u_tex/advance_w is 1,346 in C07, 1,347 in C09, and 1,347 in C10. C10 also reports u_tile/u_shade/u_rect_walk/step_w fanout 282; routed path segments and DMR rows remain in fanout.txt/focus_fanout.txt. These are report values, not isolated causal attribution.

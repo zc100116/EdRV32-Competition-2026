@@ -1,0 +1,81 @@
+PDS action stage elapsed:
+Action compile: Real time elapsed is 0h:0m:16s
+Action synthesize: Real time elapsed is 0h:1m:33s
+Action dev_map: Real time elapsed is 0h:0m:25s
+Action pnr: Real time elapsed is 0h:5m:47s
+Action report_timing: Real time elapsed is 0h:0m:35s
+Action from compile to report_timing: Total Real Time elapsed is 0h:8m:36s
+Action from compile to report_timing: Total CPU time elapsed is 0h:1m:13s
+Action from compile to report_timing: Total Process CPU Time elapsed is 0h:1m:35s
+
+Startup/errors from captured console:
+E: Flow-0048: The format of file {G:/orca/gpu2-codex-c10/EdRV32-FPGA/gpu2_tile/ipcore/ip_lutram_gpu2_tile_16x32/ip_lutram_gpu2_tile_16x32.idf} is not supported.
+E:
+E: Flow-0163: Failed to parse file "G:/orca/gpu2-codex-c10/EdRV32-FPGA/gpu2_tile/run_tile.tcl" at line 4. Check if the command options or arguments are valid.
+Done: 0 error(s), 0 warning(s)
+Done: 0 error(s), 0 warning(s)
+Done: 0 error(s), 0 warning(s)
+Done: 0 error(s), 0 warning(s)
+Done: 0 error(s), 0 warning(s)
+
+Warning summary (counts by native code, with one sample per code; full log retained locally):
+Adm-4021: 1; sample: W: Adm-4021: The attribute 'PAP_RAM_STYLE' of object 'edrv32_fpga_probe_gpu2_tile_top' is overwritten by new value.
+ConstraintEditor-4019: 9; sample: W: ConstraintEditor-4019: Port 'clk_i' unspecified I/O constraint.
+Public-4008: 790; sample: W: Public-4008: Instance 'index_r[7:0]' of 'bmsWIDEDFFRSE' unit is dangling and will be cleaned.
+Public-4030: 6; sample: W: Public-4030: File 'G:/orca/gpu2-codex-c10/EdRV32-Competition-2026/rtl/include/edrv32_build_mode.vh' has been added. It is skipped.
+Removed bmsWIDEDFFCPE inst perf_r[19: 1; sample: W: Removed bmsWIDEDFFCPE inst perf_r[19:0] at 3 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst a3_active_r[3: 1; sample: W: Removed bmsWIDEDFFRSE inst a3_active_r[3:0] at 0 that is stuck at constant 1.
+Removed bmsWIDEDFFRSE inst a4_active_r[3: 1; sample: W: Removed bmsWIDEDFFRSE inst a4_active_r[3:0] at 0 that is stuck at constant 1.
+Removed bmsWIDEDFFRSE inst a5_taps_r[187: 1; sample: W: Removed bmsWIDEDFFRSE inst a5_taps_r[187:0] at 46 that is stuck at constant 1.
+Removed bmsWIDEDFFRSE inst anchor_x_r[18: 1; sample: W: Removed bmsWIDEDFFRSE inst anchor_x_r[18:0] at 0 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst anchor_y_r[18: 1; sample: W: Removed bmsWIDEDFFRSE inst anchor_y_r[18:0] at 0 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst ar_addr_r[31: 1; sample: W: Removed bmsWIDEDFFRSE inst ar_addr_r[31:0] at 0 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst ar_len_r[3: 1; sample: W: Removed bmsWIDEDFFRSE inst ar_len_r[3:0] at 2 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst kind_r[2: 1; sample: W: Removed bmsWIDEDFFRSE inst kind_r[2:0] at 2 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst out_lanes_r[1: 1; sample: W: Removed bmsWIDEDFFRSE inst out_lanes_r[1:0] at 0 that is stuck at constant 1.
+Removed bmsWIDEDFFRSE inst s10_w_low_r[16: 1; sample: W: Removed bmsWIDEDFFRSE inst s10_w_low_r[16:0] at 0 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst s1_big_r[49: 1; sample: W: Removed bmsWIDEDFFRSE inst s1_big_r[49:0] at 0 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst step_x_r[65: 1; sample: W: Removed bmsWIDEDFFRSE inst step_x_r[65:0] at 44 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst step_y_r[65: 1; sample: W: Removed bmsWIDEDFFRSE inst step_y_r[65:0] at 0 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst u_tile/u_geom/rx_fix_r[12: 6; sample: W: Removed bmsWIDEDFFRSE inst u_tile/u_geom/rx_fix_r[12:0] at 0 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst u_tile/u_geom/rx_tex_r[12: 1; sample: W: Removed bmsWIDEDFFRSE inst u_tile/u_geom/rx_tex_r[12:0] at 0 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst u_tile/u_geom/ry_fix_r[12: 6; sample: W: Removed bmsWIDEDFFRSE inst u_tile/u_geom/ry_fix_r[12:0] at 0 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst u_tile/u_geom/ry_tex_r[12: 1; sample: W: Removed bmsWIDEDFFRSE inst u_tile/u_geom/ry_tex_r[12:0] at 0 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst u_tile/u_geom/step_x_r[65: 8; sample: W: Removed bmsWIDEDFFRSE inst u_tile/u_geom/step_x_r[65:0] at 0 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst u_tile/u_geom/step_y_r[65: 8; sample: W: Removed bmsWIDEDFFRSE inst u_tile/u_geom/step_y_r[65:0] at 22 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst u_tile/u_geom/tx_r[11: 7; sample: W: Removed bmsWIDEDFFRSE inst u_tile/u_geom/tx_r[11:0] at 0 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst u_tile/u_geom/ty_r[11: 7; sample: W: Removed bmsWIDEDFFRSE inst u_tile/u_geom/ty_r[11:0] at 0 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst u_tile/u_setup/inv_e_r[0][11: 1; sample: W: Removed bmsWIDEDFFRSE inst u_tile/u_setup/inv_e_r[0][11:0] at 7 that is stuck at constant 1.
+Removed bmsWIDEDFFRSE inst u_tile/u_setup/inv_e_r[1][11: 1; sample: W: Removed bmsWIDEDFFRSE inst u_tile/u_setup/inv_e_r[1][11:0] at 7 that is stuck at constant 1.
+Removed bmsWIDEDFFRSE inst u_tile/u_setup/inv_m_r[0][32: 2; sample: W: Removed bmsWIDEDFFRSE inst u_tile/u_setup/inv_m_r[0][32:0] at 31 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst u_tile/u_setup/inv_m_r[1][32: 2; sample: W: Removed bmsWIDEDFFRSE inst u_tile/u_setup/inv_m_r[1][32:0] at 31 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst u_tile/u_setup/rx_fix_r[0][12: 6; sample: W: Removed bmsWIDEDFFRSE inst u_tile/u_setup/rx_fix_r[0][12:0] at 0 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst u_tile/u_setup/rx_fix_r[1][12: 6; sample: W: Removed bmsWIDEDFFRSE inst u_tile/u_setup/rx_fix_r[1][12:0] at 0 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst u_tile/u_setup/rx_tex_r[0][12: 1; sample: W: Removed bmsWIDEDFFRSE inst u_tile/u_setup/rx_tex_r[0][12:0] at 0 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst u_tile/u_setup/rx_tex_r[1][12: 1; sample: W: Removed bmsWIDEDFFRSE inst u_tile/u_setup/rx_tex_r[1][12:0] at 0 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst u_tile/u_setup/ry_fix_r[0][12: 6; sample: W: Removed bmsWIDEDFFRSE inst u_tile/u_setup/ry_fix_r[0][12:0] at 0 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst u_tile/u_setup/ry_fix_r[1][12: 6; sample: W: Removed bmsWIDEDFFRSE inst u_tile/u_setup/ry_fix_r[1][12:0] at 0 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst u_tile/u_setup/ry_tex_r[0][12: 1; sample: W: Removed bmsWIDEDFFRSE inst u_tile/u_setup/ry_tex_r[0][12:0] at 0 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst u_tile/u_setup/ry_tex_r[1][12: 1; sample: W: Removed bmsWIDEDFFRSE inst u_tile/u_setup/ry_tex_r[1][12:0] at 0 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst u_tile/u_setup/u_nc/s1_mag_r[80: 16; sample: W: Removed bmsWIDEDFFRSE inst u_tile/u_setup/u_nc/s1_mag_r[80:0] at 65 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst u_tile/u_setup/u_plus/u_norm/s1_length_r[6: 1; sample: W: Removed bmsWIDEDFFRSE inst u_tile/u_setup/u_plus/u_norm/s1_length_r[6:0] at 6 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst u_tile/u_shade/u_rect_walk/x_r[5: 1; sample: W: Removed bmsWIDEDFFRSE inst u_tile/u_shade/u_rect_walk/x_r[5:0] at 0 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst u_tile/u_tex/u_addr/a1_level_mask_r[17: 1; sample: W: Removed bmsWIDEDFFRSE inst u_tile/u_tex/u_addr/a1_level_mask_r[17:0] at 0 that is stuck at constant 0.
+Removed bmsWIDEDFFRSE inst x_r[11: 1; sample: W: Removed bmsWIDEDFFRSE inst x_r[11:0] at 0 that is stuck at constant 0.
+Sdm-2014: 11; sample: W: Sdm-2014: [C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_fetch.v(line number: 102)] Feedback mux created for signal 'rec_r'. It is possible a async set/reset assignment for this is signal missing. To improve timing and area, specify a set/reset value.
+Timing-4086: 3; sample: W: Timing-4086: Port 'rst_n_i' is not constrained, it is treated as combinational input.
+Timing-4087: 3; sample: W: Timing-4087: Port 'fold_o' is not constrained, it is treated as combinational output.
+Verilog-2008: 96; sample: W: Verilog-2008: [G:/orca/gpu2-codex-c10/EdRV32-FPGA/gpu2_tile/ipcore/ip_ram_gpu2_sdp36/rtl/ipm2l_sdpram_v1_10_ip_ram_gpu2_sdp36.v(line number: 290)] Ignore 'system task' $display
+Verilog-2021: 2; sample: W: Verilog-2021: [C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/rtl/gpu2/edrv32_gpu2_tile_tex_data.v(line number: 232)] Net pattern.i_1 in edrv32_gpu2_tile_tex_data(original module edrv32_gpu2_tile_tex_data) does not have a driver, tie it to 0
+Verilog-2038: 30; sample: W: Verilog-2038: [G:/orca/gpu2-codex-c10/EdRV32-FPGA/gpu2_tile/ipcore/ip_rom_gpu2_tile_p18/rtl/ipm2l_dpram_v1_9_ip_rom_gpu2_tile_p18.v(line number: 401)] Case condition never applies
+Verilog-2039: 7; sample: W: Verilog-2039: [G:/orca/gpu2-codex-c10/EdRV32-FPGA/gpu2_tile/ipcore/ip_rom_gpu2_tile_p18/rtl/ipm2l_dpram_v1_9_ip_rom_gpu2_tile_p18.v(line number: 388)] Repeat multiplier in concatenation evaluates to 0
+[C: 58; sample: W: [C:/Users/86183/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c02/fpga/rtl/edrv32_fpga_probe_gpu2_tile_top.v(line number: 17)] The value of attribute PAP_KEEP is invalid, ignore it.
+
+IP generation logs:
+ip_lutram_gpu2_tile_16x32: success; Invoke 'pds_shell.exe'; Action 'synthesize': finished normally; Done: 0 error(s), 0 warning(s)
+ip_lutram_gpu2_tile_32x32: success; Invoke 'pds_shell.exe'; Action 'synthesize': finished normally; Done: 0 error(s), 0 warning(s)
+ip_lutram_gpu2_tile_64x32: success; Invoke 'pds_shell.exe'; Action 'synthesize': finished normally; Done: 0 error(s), 0 warning(s)
+ip_ram_gpu2_sdp36: success; Invoke 'pds_shell.exe'; Action 'synthesize': finished normally; Done: 0 error(s), 0 warning(s)
+ip_rom_gpu2_tile_p18: success; Invoke 'pds_shell.exe'; Action 'synthesize': finished normally; Done: 0 error(s), 0 warning(s)
+
+Native root log: G:\orca\gpu2-codex-c10\EdRV32-FPGA\gpu2_tile\run_tile.log

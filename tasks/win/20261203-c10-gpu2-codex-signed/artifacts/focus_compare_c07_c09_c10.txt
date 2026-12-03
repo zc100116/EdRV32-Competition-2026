@@ -1,0 +1,53 @@
+Same native parser; absent means outside that candidate report's returned Slow top-2000.
+[fwd_tag_r]
+C07: count=16 worst=+0.507ns levels=5-6 logic=1.453..1.520ns route=3.493..3.728ns skew=-0.079..-0.027ns; worst u_tile/u_tex/u_tags/g_bank[0].u_tag/g_part[3].u_part/read_r[18]/opit_0_64X1DQ/CLK -> u_tile/u_tex/u_tags/fwd_tag_r[17]/opit_0/CE
+C09: count=102 worst=+0.071ns levels=3-5 logic=2.313..2.718ns route=2.239..2.957ns skew=-0.246..-0.190ns; worst u_tile/u_tex/u_tags/g_bank[2].u_tag/u_tag/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp36/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/CLKB -> u_tile/u_tex/u_tags/fwd_tag_r[76]/opit_0/CE
+C10: not in top-2000
+[write_bin_r]
+C07: count=6 worst=+0.199ns levels=6-7 logic=1.467..1.580ns route=3.511..3.829ns skew=-0.320..-0.313ns; worst u_tile/u_tex/u_tags/t1_tag_r[64]/opit_0_L6Q_perm/CLK -> u_tile/u_tex/u_tags/u_miss/write_bin_r[6]/opit_0_inv_L6Q_perm/I5
+C09: count=1 worst=+0.616ns levels=6-6 logic=2.680..2.680ns route=2.349..2.349ns skew=-0.081..-0.081ns; worst u_tile/u_tex/u_tags/g_bank[1].u_tag/u_tag/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp36/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/CLKB -> u_tile/u_tex/u_tags/u_miss/write_bin_r[5]/opit_0_inv_L6Q_perm/I0
+C10: count=5 worst=+0.197ns levels=5-5 logic=2.692..2.692ns route=2.768..2.914ns skew=-0.036..-0.035ns; worst u_tile/u_tex/u_tags/g_bank[1].u_tag/u_tag/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp36/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/CLKB -> u_tile/u_tex/u_tags/u_miss/write_bin_r[2]/opit_0_inv_L6QL5Q_perm/I1
+[reserved_r]
+C07: count=6 worst=+0.150ns levels=7-8 logic=1.450..1.796ns route=3.336..3.495ns skew=-0.305..-0.300ns; worst u_tile/u_tex/u_tags/t1_tag_r[64]/opit_0_L6Q_perm/CLK -> u_tile/u_tex/u_tags/reserved_r[5]/opit_0_inv_L6QL5Q_perm/I0
+C09: count=6 worst=+0.242ns levels=7-8 logic=3.107..3.429ns route=1.976..2.109ns skew=-0.109..-0.108ns; worst u_tile/u_tex/u_tags/g_bank[2].u_tag/u_tag/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp36/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/CLKB -> u_tile/u_tex/u_tags/reserved_r[5]/opit_0_inv_L6Q_perm/I5
+C10: count=6 worst=+0.299ns levels=6-7 logic=2.691..3.037ns route=2.329..2.489ns skew=-0.080..-0.078ns; worst u_tile/u_tex/u_tags/g_bank[1].u_tag/u_tag/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp36/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/CLKB -> u_tile/u_tex/u_tags/reserved_r[4]/opit_0_inv_L6Q_perm/I5
+[miss_ram]
+C07: count=54 worst=+0.250ns levels=4-6 logic=1.191..1.467ns route=3.701..4.287ns skew=-0.316..-0.009ns; worst g_stimulus[9].lfsr_r[1]/opit_0_inv_L6QQ_perm/CLK -> u_tile/u_tex/u_tags/u_miss_ram/g_part[0].u_part/read_r[18]/opit_0_64X1DQ/CE
+C09: count=62 worst=+0.131ns levels=4-6 logic=0.897..2.724ns route=2.663..4.074ns skew=-0.235..-0.095ns; worst u_tile/u_tex/u_tags/g_bank[3].u_tag/u_tag/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp36/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/CLKB -> u_tile/u_tex/u_tags/u_miss_ram/g_part[0].u_part/read_r[6]/opit_0_64X1DQ/WE
+C10: not in top-2000
+[n_mag_r]
+C07: count=6 worst=+0.257ns levels=12-12 logic=2.217..2.217ns route=2.853..3.336ns skew=-0.063..-0.044ns; worst u_tile/u_setup/u_m2_lo/u_apm/gopapm/CLK -> u_tile/u_setup/n_mag_r[3]/opit_0_L6QL5Q_perm/I4
+C09: count=66 worst=+0.000ns levels=4-12 logic=1.460..2.268ns route=2.766..3.304ns skew=-0.344..-0.178ns; worst u_tile/u_setup/u_m2_lo/u_apm/gopapm/CLK -> u_tile/u_setup/n_mag_r[39]/opit_0_L6QL5Q_perm/I0
+C10: not in top-2000
+[n_coeff_r]
+C07: not in top-2000
+C09: not in top-2000
+C10: not in top-2000
+[s2_mag_r]
+C07: not in top-2000
+C09: not in top-2000
+C10: not in top-2000
+[s2_coeff_r]
+C07: not in top-2000
+C09: not in top-2000
+C10: not in top-2000
+[pair_t1_r]
+C07: count=7 worst=+0.564ns levels=5-5 logic=1.302..1.302ns route=3.715..3.837ns skew=-0.080..-0.070ns; worst u_tile/u_tex/u_tags/u_miss/read_bin_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_shade/u_rect_walk/pair_t1_r[62]/opit_0_AQ_perm/CE
+C09: count=34 worst=+0.082ns levels=6-6 logic=1.069..1.069ns route=4.070..4.515ns skew=-0.121..-0.100ns; worst u_tile/u_tex/u_tags/reserved_r[2]/opit_0_inv_L6Q_perm/CLK -> u_tile/u_shade/u_rect_walk/pair_t1_r[64]/opit_0_AQ_perm/CE
+C10: count=21 worst=+0.305ns levels=4-4 logic=0.950..0.950ns route=3.864..4.237ns skew=-0.281..-0.267ns; worst u_tile/u_tex/u_addr/a5_conflict_r/opit_0_AQ_perm/CLK -> u_tile/u_shade/u_rect_walk/pair_t1_r[60]/opit_0_AQ_perm/CE
+[pair_t0_r]
+C07: count=11 worst=+0.600ns levels=5-5 logic=1.302..1.302ns route=3.699..3.811ns skew=-0.076..-0.060ns; worst u_tile/u_tex/u_tags/u_miss/read_bin_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_shade/u_rect_walk/pair_t0_r[27]/opit_0/CE
+C09: count=60 worst=+0.117ns levels=6-6 logic=1.069..1.069ns route=4.013..4.479ns skew=-0.145..-0.094ns; worst u_tile/u_tex/u_tags/reserved_r[2]/opit_0_inv_L6Q_perm/CLK -> u_tile/u_shade/u_rect_walk/pair_t0_r[18]/opit_0/CE
+C10: count=47 worst=+0.388ns levels=4-4 logic=0.950..0.950ns route=3.806..4.179ns skew=-0.294..-0.254ns; worst u_tile/u_tex/u_addr/a5_conflict_r/opit_0_AQ_perm/CLK -> u_tile/u_shade/u_rect_walk/pair_t0_r[51]/opit_0/CE
+[pair_s0_r]
+C07: count=6 worst=+0.610ns levels=5-5 logic=1.302..1.302ns route=3.715..3.799ns skew=-0.071..-0.062ns; worst u_tile/u_tex/u_tags/u_miss/read_bin_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_shade/u_rect_walk/pair_s0_r[25]/opit_0/CE
+C09: count=61 worst=+0.173ns levels=6-6 logic=1.069..1.069ns route=3.896..4.419ns skew=-0.145..-0.102ns; worst u_tile/u_tex/u_tags/reserved_r[2]/opit_0_inv_L6Q_perm/CLK -> u_tile/u_shade/u_rect_walk/pair_s0_r[53]/opit_0/CE
+C10: count=45 worst=+0.403ns levels=4-4 logic=0.950..0.950ns route=3.810..4.178ns skew=-0.265..-0.241ns; worst u_tile/u_tex/u_addr/a5_conflict_r/opit_0_AQ_perm/CLK -> u_tile/u_shade/u_rect_walk/pair_s0_r[0]/opit_0/CE
+[pair_s1_r]
+C07: count=1 worst=+0.622ns levels=5-5 logic=1.302..1.302ns route=3.778..3.778ns skew=-0.071..-0.071ns; worst u_tile/u_tex/u_tags/u_miss/read_bin_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_shade/u_rect_walk/pair_s1_r[56]/opit_0_AQ_perm/CE
+C09: count=33 worst=+0.225ns levels=6-6 logic=1.069..1.069ns route=4.036..4.364ns skew=-0.133..-0.112ns; worst u_tile/u_tex/u_tags/reserved_r[2]/opit_0_inv_L6Q_perm/CLK -> u_tile/u_shade/u_rect_walk/pair_s1_r[11]/opit_0_AQ_perm/CE
+C10: count=28 worst=+0.388ns levels=4-4 logic=0.950..0.950ns route=3.844..4.179ns skew=-0.260..-0.248ns; worst u_tile/u_tex/u_addr/a5_conflict_r/opit_0_AQ_perm/CLK -> u_tile/u_shade/u_rect_walk/pair_s1_r[54]/opit_0_AQ_perm/CE
+[pair_valid_r]
+C07: count=1 worst=+0.650ns levels=6-6 logic=1.298..1.298ns route=3.853..3.853ns skew=-0.057..-0.057ns; worst u_tile/u_shade/height0_r[3]/opit_0_AQ_perm/CLK -> u_tile/u_shade/u_rect_walk/pair_valid_r/opit_0_inv_L6Q_perm/I3
+C09: count=1 worst=+0.637ns levels=6-6 logic=1.367..1.367ns route=3.808..3.808ns skew=-0.041..-0.041ns; worst u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[29]/opit_0/CLK -> u_tile/u_shade/u_rect_walk/pair_valid_r/opit_0_inv_L6Q_perm/I3
+C10: count=1 worst=+0.361ns levels=5-5 logic=1.163..1.163ns route=4.016..4.016ns skew=-0.243..-0.243ns; worst u_tile/u_shade/u_rect_walk/g_unit[0].t_r[28]/opit_0_L6QL5Q_perm/CLK -> u_tile/u_shade/u_rect_walk/pair_valid_r/opit_0_inv_L6Q_perm/I2

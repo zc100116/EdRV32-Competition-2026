@@ -1,0 +1,14 @@
+Exact DMR high-fanout entries for task nets/fields; DMR list is threshold-limited, so no row means not in this native high-fanout table.
+| u_tile/u_tex/advance_w                           | u_tile/u_tex/u_tags/N509_3                                                                          | 1347
+| u_tile/u_shade/plane_addr_w [2]                  | u_tile/u_shade/N193[2]                                                                              | 770
+| u_tile/u_shade/plane_addr_w [1]                  | u_tile/u_shade/N193[1]                                                                              | 770
+| u_tile/u_shade/plane_addr_w [0]                  | u_tile/u_shade/N193[0]                                                                              | 770
+| u_tile/u_shade/plane_addr_w [3]                  | u_tile/u_shade/N193[3]                                                                              | 770
+| u_tile/u_shade/start_r                           | u_tile/u_shade/start_r                                                                              | 735
+| u_tile/u_shade/rsel_r                            | u_tile/u_shade/rsel_r                                                                               | 549
+| u_tile/u_shade/bsel_r                            | u_tile/u_shade/bsel_r                                                                               | 507
+| u_tile/u_shade/double_r                          | u_tile/u_shade/double_r                                                                             | 465
+| u_tile/u_shade/u_rect_walk/step_w                | u_tile/u_shade/u_rect_walk/N150_0                                                                   | 282
+| u_tile/u_shade/ysel_r                            | u_tile/u_shade/ysel_r                                                                               | 245
+
+Routed per-path segment ranking (top 200 entries) is in fanout.txt; all counts are per individual net/bit and clock/reset nets are excluded there.

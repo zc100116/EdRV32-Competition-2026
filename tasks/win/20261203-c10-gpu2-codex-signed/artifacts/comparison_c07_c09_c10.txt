@@ -1,0 +1,8 @@
+C07/C09/C10 matched device and timing summary (native report values plus previous committed reports).
+candidate	map_probe_LUT/FF	map_u_tile_LUT/FF	post_PNR_LUT/FF	distributed_RAM/APM/DRM/IO	Slow_setup_WNS/TNS_ns	Estimated_MHz
+C07	27660/24399	27516/22991	31414/24399	2882/47/18/3	+0.128/0	168.5488
+C09	26673/23904	26529/22496	30588/23904	2386/47/22/3	+0.000/0	164.9893
+C10	26668/23860	26524/22452	30555/23860	2386/47/22/3	+0.114/0	168.1520
+C10 module detail: CLMA cells/LUT/FF=7769/23114/16095; CLMS=2575/7441/7765. Native hierarchy rows are in resource_hier.txt (map and post-PNR tables).
+C10 tag endpoint check vs C09: fwd_tag D/CE, miss RAM WE, and tag-bank WEA are absent from C10 Slow top-2000; C09 returned 102/62/2 respectively. C10 reserved_r D is 6 paths, worst +0.299 ns, and is reported as a QB clock-to-output data arc, not a clock-network problem.
+C10 PNR route evidence is in route_congestion.txt; native fanout and congestion values are in fanout.txt, focus_fanout.txt and congestion_focus.txt. No causal congestion inference is made.

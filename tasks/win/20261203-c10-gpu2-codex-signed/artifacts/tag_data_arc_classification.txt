@@ -1,0 +1,59 @@
+Scope: native Slow setup top-2000. Counts are endpoint/pin families. CLKB in Startpoint is the launch clock pin; the QB tco arc is the data-launch point after the clock arrival. Do not classify the path as a clock-network path.
+forward D endpoints: 0; forwarding CE endpoints: 0.
+miss RAM WE endpoints: 0.
+miss logical write-pointer data path: 5; worst +0.197 ns; 5 levels; logic 2.692 ns; route 2.768-2.914 ns; skew -0.036..-0.035 ns.
+Worst write-pointer path:
+Endpoint    : u_tile/u_tex/u_tags/u_miss/write_bin_r[2]/opit_0_inv_L6QL5Q_perm/I1
+Clock Skew  :    -0.036  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+DRM_622_522/CLKB[0]                                                       r       u_tile/u_tex/u_tags/g_bank[1].u_tag/u_tag/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp36/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/CLKB
+DRM_622_522/QB0[2]                tco                   1.644       5.469 r       u_tile/u_tex/u_tags/g_bank[1].u_tag/u_tag/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp36/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/QB[2]
+net (fanout=1)        0.988       6.457         u_tile/u_tex/u_tags/tag_q_w [34]
+CLMA_603_529/B4                                                                   u_tile/u_tex/u_tags/N570.eq_1/gateop_perm/I4
+CLMA_603_529/COUT                 td                    0.295       6.752 f       u_tile/u_tex/u_tags/N570.eq_3/gateop_perm/COUT
+net (fanout=1)        0.000       6.752         u_tile/u_tex/u_tags/N570.co [6]
+CLMA_603_535/CIN                                                                  u_tile/u_tex/u_tags/N570.eq_4/gateop_perm/CIN
+CLMA_603_535/COUT                 td                    0.090       6.842 f       u_tile/u_tex/u_tags/N570.eq_7/gateop_perm/COUT
+net (fanout=1)        0.000       6.842         u_tile/u_tex/u_tags/N570.co [14]
+CLMA_603_541/CIN                                                                  u_tile/u_tex/u_tags/N570.eq_8/gateop_perm/CIN
+CLMA_603_541/COUT                 td                    0.090       6.932 f       u_tile/u_tex/u_tags/N570.eq_11/gateop_perm/COUT
+net (fanout=1)        0.000       6.932         u_tile/u_tex/u_tags/N570.co [22]
+CLMA_603_547/CIN                                                                  u_tile/u_tex/u_tags/N570.eq_12/gateop_perm/CIN
+CLMA_603_547/Y3                   td                    0.224       7.156 r       u_tile/u_tex/u_tags/N570.eq_15/gateop_perm/Y
+CLMA_603_504/C1                                                                   u_tile/u_tex/u_tags/miss_count_w_sum0/LUT6D_inst_perm/I1
+CLMA_603_504/CR2                  td                    0.349       8.458 r       u_tile/u_tex/u_tags/miss_count_w_sum0/LUT6D_inst_perm/L5
+CLMA_627_468/A1                                                           r       u_tile/u_tex/u_tags/u_miss/write_bin_r[2]/opit_0_inv_L6QL5Q_perm/I1
+Logic: 2.692ns(48.963%), Route: 2.806ns(51.037%)
+CLMA_627_468/CLK                                                          r       u_tile/u_tex/u_tags/u_miss/write_bin_r[2]/opit_0_inv_L6QL5Q_perm/CLK
+tag-bank DRM WEA endpoints: 0.
+reserved_r data endpoint paths: 6; worst +0.299 ns; levels 6-7; logic 2.691-3.037 ns; route 2.329-2.489 ns; skew -0.080..-0.078 ns.
+Worst reserved_r path:
+Endpoint    : u_tile/u_tex/u_tags/reserved_r[4]/opit_0_inv_L6Q_perm/I5
+Clock Skew  :    -0.079  (Capture Clock Delay - Launch Clock Delay + Clock Pessimism Removal)
+DRM_622_522/CLKB[0]                                                       r       u_tile/u_tex/u_tags/g_bank[1].u_tag/u_tag/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp36/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/CLKB
+DRM_622_522/QB0[2]                tco                   1.644       5.469 r       u_tile/u_tex/u_tags/g_bank[1].u_tag/u_tag/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp36/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/QB[2]
+net (fanout=1)        0.988       6.457         u_tile/u_tex/u_tags/tag_q_w [34]
+CLMA_603_529/B4                                                                   u_tile/u_tex/u_tags/N570.eq_1/gateop_perm/I4
+CLMA_603_529/COUT                 td                    0.295       6.752 f       u_tile/u_tex/u_tags/N570.eq_3/gateop_perm/COUT
+net (fanout=1)        0.000       6.752         u_tile/u_tex/u_tags/N570.co [6]
+CLMA_603_535/CIN                                                                  u_tile/u_tex/u_tags/N570.eq_4/gateop_perm/CIN
+CLMA_603_535/COUT                 td                    0.090       6.842 f       u_tile/u_tex/u_tags/N570.eq_7/gateop_perm/COUT
+net (fanout=1)        0.000       6.842         u_tile/u_tex/u_tags/N570.co [14]
+CLMA_603_541/CIN                                                                  u_tile/u_tex/u_tags/N570.eq_8/gateop_perm/CIN
+CLMA_603_541/COUT                 td                    0.090       6.932 f       u_tile/u_tex/u_tags/N570.eq_11/gateop_perm/COUT
+net (fanout=1)        0.000       6.932         u_tile/u_tex/u_tags/N570.co [22]
+CLMA_603_547/CIN                                                                  u_tile/u_tex/u_tags/N570.eq_12/gateop_perm/CIN
+CLMA_603_547/Y3                   td                    0.224       7.156 r       u_tile/u_tex/u_tags/N570.eq_15/gateop_perm/Y
+net (fanout=8)        0.953       8.109         u_tile/u_tex/pass_data_w [1]
+CLMA_603_504/C1                                                                   u_tile/u_tex/u_tags/miss_count_w_sum0/LUT6D_inst_perm/I1
+CLMA_603_504/Y2                   td                    0.235       8.344 r       u_tile/u_tex/u_tags/miss_count_w_sum0/LUT6D_inst_perm/L6
+net (fanout=1)        0.263       8.607         u_tile/u_tex/u_tags/miss_count_w [0]
+CLMA_615_504/B3                                                                   u_tile/u_tex/u_tags/N679_1_1/gateop_perm/I3
+CLMA_615_504/COUT                 td                    0.302       8.909 f       u_tile/u_tex/u_tags/N679_1_3/gateop_perm/COUT
+CLMA_615_510/CIN                                                                  u_tile/u_tex/u_tags/N679_1_4/gateop_perm/CIN
+CLMA_615_510/Y1                   td                    0.142       9.051 r       u_tile/u_tex/u_tags/N679_1_5/gateop_perm/Y
+net (fanout=1)        0.283       9.334         u_tile/u_tex/u_tags/N679 [4]
+CLMA_615_505/C5                                                           r       u_tile/u_tex/u_tags/reserved_r[4]/opit_0_inv_L6Q_perm/I5
+Logic: 3.022ns(54.856%), Route: 2.487ns(45.144%)
+CLMA_615_505/CLK                                                          r       u_tile/u_tex/u_tags/reserved_r[4]/opit_0_inv_L6Q_perm/CLK
+needed/t1_leave/miss_ready -> forwarding CE or RAM WE tokens were not returned in top-2000 traces; see tag_source_path_inventory.txt.
+public t1_go/advance_w tokens were not returned in top-2000 traces. step_w appears in timing traces and DMR; that alone does not prove a causal go launch. Rect pair/step destination families are in focus_paths.txt.
