@@ -1311,6 +1311,8 @@ module edrv32_cpu2_backend2 #(
     wire w_ready_w;
     wire w_go_w;
     wire w_slow_w;
+    wire dev_in_m_w;
+    wire dev_in_w_w;
     wire w_csr_commit_w;
     wire trace_csr_valid_w;
     wire [11:0] trace_csr_addr_w;
@@ -1335,6 +1337,11 @@ module edrv32_cpu2_backend2 #(
     assign w_trap_w = w_exc_w || w_irq_w;
     // Slow path: memory not completed by the pipeline lookup.
     assign w_slow_w = mw0_mem_r && !mw0_done_r;
+    // spec 5.2/5.5: a load younger than a device access in M or W must not finish on its
+    // pipeline hit; it takes the W path, which the D$ orders after a maintenance command
+    // that the device store has just started. Memory accesses use pipe 0 only.
+    assign dev_in_m_w = em0_valid_r && em0_mem_r && !em0_cacheable_r;
+    assign dev_in_w_w = mw0_valid_r && mw0_mem_r && !mw0_cacheable_r;
     assign w_ready_w = !mw0_v_w || (!w_slow_w &&
         !(mw0_store_r && mw0_cacheable_r && dc_sq_full_i) && !fp_conflict_w &&
         !(w_fence_w && !dc_sq_empty_i) &&
@@ -1680,7 +1687,8 @@ module edrv32_cpu2_backend2 #(
             em0_fwd_r <= de0_early_r ? dc_e_data_i : e0_res_w;
             em1_res_r <= e1_res_w;
             em1_fwd_r <= e1_res_w;
-            em0_done_r <= !e_mem_w || (de0_early_r && dc_e_hit_i);
+            em0_done_r <= !e_mem_w ||
+                (de0_early_r && dc_e_hit_i && !dev_in_m_w && !dev_in_w_w);
             em0_late_r <= de0_mul_r || de0_csr_r || de0_zbb_r || de0_fps_r;
             em0_fps_r <= de0_fps_r;
             em0_zbb_sel_r <= e0_zbb_sel_w;
@@ -1779,7 +1787,7 @@ module edrv32_cpu2_backend2 #(
             if (em0_mem_r && !em0_done_r) begin
                 // spec 5.2: an access not done in E completes in M only on a clean hit.
                 mw0_res_r <= dc_m_data_i;
-                mw0_done_r <= em0_cacheable_r && dc_m_hit_i;
+                mw0_done_r <= em0_cacheable_r && dc_m_hit_i && !(em0_load_r && dev_in_w_w);
             end else begin
                 mw0_res_r <= em0_fps_r ? fp_result_w : m0_res_w;
                 mw0_done_r <= em0_done_r;

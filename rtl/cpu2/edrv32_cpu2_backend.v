@@ -849,6 +849,8 @@ module edrv32_cpu2_backend #(
     wire w_wfi_w;
     wire w_ready_w;
     wire w_slow_w;
+    wire dev_in_m_w;
+    wire dev_in_w_w;
     wire w_sys_w;
     wire w_csr_commit_w;
     wire trace_csr_valid_o_w;
@@ -869,6 +871,11 @@ module edrv32_cpu2_backend #(
     assign w_trap_w = w_exc_w || w_irq_w;
     // Slow path: memory not completed by the pipeline lookup.
     assign w_slow_w = mw_mem_r && !mw_done_r;
+    // spec 5.2/5.5: a load younger than a device access in M or W must not finish on its
+    // pipeline hit; it takes the W path, which the D$ orders after a maintenance command
+    // that the device store has just started.
+    assign dev_in_m_w = em_valid_r && em_mem_r && !em_cacheable_r;
+    assign dev_in_w_w = mw_valid_r && mw_mem_r && !mw_cacheable_r;
     assign w_ready_w = !w_slow_w &&
         !(mw_store_r && mw_cacheable_r && dc_sq_full_i) && !fp_conflict_w &&
         !(w_fence_w && !dc_sq_empty_i) &&
@@ -1157,7 +1164,8 @@ module edrv32_cpu2_backend #(
             em_cf_r <= e_cf_w;
             em_res_r <= de_early_r ? dc_e_data_i : e_res_w;
             em_fwd_r <= de_early_r ? dc_e_data_i : e_res_w;
-            em_done_r <= !e_mem_w || (de_early_r && dc_e_hit_i);
+            em_done_r <= !e_mem_w ||
+                (de_early_r && dc_e_hit_i && !dev_in_m_w && !dev_in_w_w);
             em_addr_r <= e_addr_w;
             em_sdata_r <= de_fsw_r ? fp_store_w : e_src2_w;
             em_sys_r <= de_sys_r;
@@ -1224,7 +1232,7 @@ module edrv32_cpu2_backend #(
             if (em_mem_r && !em_done_r) begin
                 // spec 5.2: an access not done in E completes in M only on a clean hit.
                 mw_res_r <= dc_m_data_i;
-                mw_done_r <= em_cacheable_r && dc_m_hit_i;
+                mw_done_r <= em_cacheable_r && dc_m_hit_i && !(em_load_r && dev_in_w_w);
             end else begin
                 mw_res_r <= em_fps_r ? fp_result_w : m_res_w;
                 mw_done_r <= em_done_r;

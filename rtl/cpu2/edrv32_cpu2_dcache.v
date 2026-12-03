@@ -370,9 +370,13 @@ module edrv32_cpu2_dcache #(
     // registered low address bits; e_hit_o still compares the whole address.
     assign e_rd_w = e_shared_w && (e_port_i || (e_valid_i && (!e_fresh_r ||
         (last_drain_valid_r && last_drain_addr_r[7:3] == e_early_addr_i[7:3]))));
-    assign e_hit_o = e_fresh_r && lk_hit_w && !e_conflict_w;
+    // spec 5.5: cacheable hits wait from the maintenance request until it finishes;
+    // maint_active_r covers the scan, the other two terms the cycles before it.
+    assign e_hit_o = e_fresh_r && lk_hit_w && !e_conflict_w && !maint_req_valid_i &&
+        state_r != S_MDRAIN;
     assign e_data_o = lk_data_w;
-    assign m_hit_o = m_fresh_r && !maint_active_r && (m_store_i ? |st_way_hit_w :
+    assign m_hit_o = m_fresh_r && !maint_active_r && !maint_req_valid_i &&
+        state_r != S_MDRAIN && (m_store_i ? |st_way_hit_w :
         |lk_way_hit_w && !m_conflict_w && !m_conflict_r);
     assign m_way_o = st_way_hit_w[1];
     assign m_data_o = lk_data_w;
@@ -470,6 +474,10 @@ module edrv32_cpu2_dcache #(
     reg relookup_r;
     reg fencei_done_r;
     reg maint_fencei_r;
+    // The backend pulses fencei_req_i once; hold it until S_IDLE takes it, since the
+    // D$ may still be finishing a fill or writeback in that cycle.
+    reg fencei_pend_r;
+    wire fencei_w;
     reg [2:0] maint_cmd_r;
     reg [26:0] maint_first_r;
     reg [26:0] maint_last_r;
@@ -519,12 +527,15 @@ module edrv32_cpu2_dcache #(
         (way_line_w[1] >= maint_first_r && way_line_w[1] <= maint_last_r);
     assign tag_change_w = state_r == S_FTAG || state_r == S_MUPD || state_r == S_MDRAIN;
     assign relookup_o = relookup_r;
-    assign maint_req_ready_o = state_r == S_IDLE && !wreq_valid_i && !fencei_req_i &&
-        !w_pair_i;
+    assign fencei_w = fencei_req_i || fencei_pend_r;
+    // spec 5.5: a maintenance command goes ahead of a waiting cacheable W request (which is
+    // always younger than the device store that started it); device accesses go first.
+    assign maint_req_ready_o = state_r == S_IDLE && !(wreq_valid_i && !wreq_cacheable_i) &&
+        !fencei_w && !w_pair_i;
     // S_IDLE moves to S_MDRAIN on an accepted command that is not an empty range, or on
     // FENCE.I (the ready signal already excludes FENCE.I).
     assign maint_enter_w = state_r == S_IDLE && ((maint_req_valid_i && maint_req_ready_o &&
-        !(maint_cmd_i != 3'd4 && maint_size_i == 32'd0)) || fencei_req_i);
+        !(maint_cmd_i != 3'd4 && maint_size_i == 32'd0)) || fencei_w);
     assign maint_busy_o = maint_active_r || state_r == S_MDRAIN;
     assign fencei_done_o = fencei_done_r;
     assign wb_err_o = wb_err_r;
@@ -547,6 +558,7 @@ module edrv32_cpu2_dcache #(
             miss_event_r <= 1'b0;
             relookup_r <= 1'b0;
             fencei_done_r <= 1'b0;
+            fencei_pend_r <= 1'b0;
             seg_dirty_r <= 32'b0;
         end else begin
             done_r <= 1'b0;
@@ -555,6 +567,8 @@ module edrv32_cpu2_dcache #(
             fencei_done_r <= 1'b0;
             if (sq_drain_w)
                 seg_dirty_r[sq_head_addr_w[13:9]] <= 1'b1;
+            if (fencei_req_i && state_r != S_IDLE)
+                fencei_pend_r <= 1'b1;
             case (state_r)
                 S_INIT: begin
                     init_idx_r <= init_idx_r + 9'd1;
@@ -573,7 +587,8 @@ module edrv32_cpu2_dcache #(
                             state_r <= S_IDLE;
                         else
                             state_r <= S_MDRAIN;
-                    end else if (fencei_req_i) begin
+                    end else if (fencei_w) begin
+                        fencei_pend_r <= 1'b0;
                         maint_fencei_r <= 1'b1;
                         maint_cmd_r <= 3'd4;
                         state_r <= S_MDRAIN;
