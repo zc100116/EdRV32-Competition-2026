@@ -136,15 +136,28 @@ module edrv32_gpu2_tile_geom (
     end
 
     // ---------------------------------------------------------------- cycle 0: bbox, anchor
-    // Same-primitive coordinate differences fit signed18 (spec 2.1).
+    // Same-primitive coordinate differences fit signed18 (spec 2.1), so the edge deltas
+    // d1 = b-a, d2 = c-a, d3 = c-b also order the coordinates (ties pick equal values).
+    wire [17:0] dx1_w;
+    wire [17:0] dy1_w;
+    wire [17:0] dx2_w;
+    wire [17:0] dy2_w;
+    wire [17:0] dx3_w;
+    wire [17:0] dy3_w;
+    assign dx1_w = bx_r[17:0] - ax_r[17:0];
+    assign dy1_w = by_r[17:0] - ay_r[17:0];
+    assign dx2_w = cx_r[17:0] - ax_r[17:0];
+    assign dy2_w = cy_r[17:0] - ay_r[17:0];
+    assign dx3_w = cx_r[17:0] - bx_r[17:0];
+    assign dy3_w = cy_r[17:0] - by_r[17:0];
     wire signed [31:0] min_x_w;
     wire signed [31:0] max_x_w;
     wire signed [31:0] min_y_w;
     wire signed [31:0] max_y_w;
-    assign min_x_w = (ax_r < bx_r) ? ((ax_r < cx_r) ? ax_r : cx_r) : ((bx_r < cx_r) ? bx_r : cx_r);
-    assign max_x_w = (ax_r > bx_r) ? ((ax_r > cx_r) ? ax_r : cx_r) : ((bx_r > cx_r) ? bx_r : cx_r);
-    assign min_y_w = (ay_r < by_r) ? ((ay_r < cy_r) ? ay_r : cy_r) : ((by_r < cy_r) ? by_r : cy_r);
-    assign max_y_w = (ay_r > by_r) ? ((ay_r > cy_r) ? ay_r : cy_r) : ((by_r > cy_r) ? by_r : cy_r);
+    assign min_x_w = !dx1_w[17] ? (!dx2_w[17] ? ax_r : cx_r) : (!dx3_w[17] ? bx_r : cx_r);
+    assign max_x_w = dx1_w[17] ? (dx2_w[17] ? ax_r : cx_r) : (dx3_w[17] ? bx_r : cx_r);
+    assign min_y_w = !dy1_w[17] ? (!dy2_w[17] ? ay_r : cy_r) : (!dy3_w[17] ? by_r : cy_r);
+    assign max_y_w = dy1_w[17] ? (dy2_w[17] ? ay_r : cy_r) : (dy3_w[17] ? by_r : cy_r);
     // Pixel-center bbox: x0 = ceil((min-8)/16), x1 = floor((max-8)/16).
     wire signed [31:0] bx0_full_w;
     wire signed [31:0] bx1_full_w;
@@ -203,6 +216,8 @@ module edrv32_gpu2_tile_geom (
     reg [17:0] dy1_r;
     reg [17:0] dx2_r;
     reg [17:0] dy2_r;
+    reg [17:0] dx3_r;
+    reg [17:0] dy3_r;
     always @(posedge clk_i) begin
         if (busy_r && cycle_r == 5'd0) begin
             clip_x0_r <= smax(smax(bx0_w, tile_x0_w), sc_x0_w);
@@ -212,10 +227,12 @@ module edrv32_gpu2_tile_geom (
             // anchor*16 = floor(min/1024)*1024.
             anchor_x_r <= {min_x_w[18:10], 10'b0};
             anchor_y_r <= {min_y_w[18:10], 10'b0};
-            dx1_r <= bx_r[17:0] - ax_r[17:0];
-            dy1_r <= by_r[17:0] - ay_r[17:0];
-            dx2_r <= cx_r[17:0] - ax_r[17:0];
-            dy2_r <= cy_r[17:0] - ay_r[17:0];
+            dx1_r <= dx1_w;
+            dy1_r <= dy1_w;
+            dx2_r <= dx2_w;
+            dy2_r <= dy2_w;
+            dx3_r <= dx3_w;
+            dy3_r <= dy3_w;
         end
     end
     // Arithmetic shifts of signed32 Q4 leave four sign copies on top.
@@ -281,7 +298,8 @@ module edrv32_gpu2_tile_geom (
     assign unused_clip_w = {cx0_w[27:6], cy1_w[27:6]} ^ {cy0_w[27:6], cx1_w[27:6]};
 
     // ---------------------------------------------------------------- cycles 2-5: products
-    // Pairs: area (dx1*dy2, dy1*dx2), then E_ab, E_bc, E_ca as (wx-vx)(py-vy), (wy-vy)(px-vx).
+    // Pairs: area (dx1*dy2, dy1*dx2), then E_ab, E_bc, E_ca as (wx-vx)(py-vy), (wy-vy)(px-vx);
+    // E_ca = (px-cx)*dy2 - (py-cy)*dx2.
     reg [18:0] pa_x_w;
     reg [17:0] pa_y_w;
     reg [18:0] pb_x_w;
@@ -302,15 +320,15 @@ module edrv32_gpu2_tile_geom (
             end
             2'd0: begin
                 pa_x_w = pyb_r;
-                pa_y_w = cx_r[17:0] - bx_r[17:0];
+                pa_y_w = dx3_r;
                 pb_x_w = pxb_r;
-                pb_y_w = cy_r[17:0] - by_r[17:0];
+                pb_y_w = dy3_r;
             end
             default: begin
-                pa_x_w = pyc_r;
-                pa_y_w = ax_r[17:0] - cx_r[17:0];
-                pb_x_w = pxc_r;
-                pb_y_w = ay_r[17:0] - cy_r[17:0];
+                pa_x_w = pxc_r;
+                pa_y_w = dy2_r;
+                pb_x_w = pyc_r;
+                pb_y_w = dx2_r;
             end
         endcase
     end
@@ -507,54 +525,61 @@ module edrv32_gpu2_tile_geom (
     wire [1:0] unused_n_round_w;
     assign unused_n_round_w = n_round_w[32:31];
 
-    // ---------------------------------------------------------------- cycle 20: outputs
+    // ---------------------------------------------------------------- cycle 8: edges
+    // Positive order: (a,b,c) or (a,c,b) when the area is negative; then the edges are
+    // a->c = -E_ca, c->b = -E_bc, b->a = -E_ab. Edge v->w with delta D = w-v is top-left when
+    // Dy < 0 or (Dy = 0 and Dx > 0); its steps are x -16*Dy, y 16*Dx.
+    //   edge 0: D = d1 (swap: d2); edge 1: D = d3 (swap: -d3); edge 2: D = -d2 (swap: -d1).
     function top_left;
-        input signed [31:0] vx_i;
-        input signed [31:0] vy_i;
-        input signed [31:0] wx_i;
-        input signed [31:0] wy_i;
+        input [17:0] dx_i;
+        input [17:0] dy_i;
+        input neg_i;
         begin
-            top_left = wy_i < vy_i || (wy_i == vy_i && wx_i > vx_i);
+            if (dy_i == 18'd0) begin
+                top_left = dx_i != 18'd0 && (dx_i[17] == neg_i);
+            end else begin
+                top_left = dy_i[17] != neg_i;
+            end
         end
     endfunction
-    // Positive order: (a,b,c) or (a,c,b) when the area is negative; then the edges are
-    // a->c = -E_ca, c->b = -E_bc, b->a = -E_ab.
-    wire [36:0] e0_w;
-    wire [36:0] e1_w;
-    wire [36:0] e2_w;
+    wire [17:0] ex0_w;
+    wire [17:0] ey0_w;
+    wire [17:0] ex2_w;
+    wire [17:0] ey2_w;
+    assign ex0_w = swap_w ? dx2_r : dx1_r;
+    assign ey0_w = swap_w ? dy2_r : dy1_r;
+    assign ex2_w = swap_w ? dx1_r : dx2_r;
+    assign ey2_w = swap_w ? dy1_r : dy2_r;
     wire tl0_w;
     wire tl1_w;
     wire tl2_w;
-    assign e0_w = swap_w ? (37'd0 - eca_r[36:0]) : eab_r[36:0];
-    assign e1_w = swap_w ? (37'd0 - ebc_r[36:0]) : ebc_r[36:0];
-    assign e2_w = swap_w ? (37'd0 - eab_r[36:0]) : eca_r[36:0];
-    assign tl0_w = swap_w ? top_left(ax_r, ay_r, cx_r, cy_r) : top_left(ax_r, ay_r, bx_r, by_r);
-    assign tl1_w = swap_w ? top_left(cx_r, cy_r, bx_r, by_r) : top_left(bx_r, by_r, cx_r, cy_r);
-    assign tl2_w = swap_w ? top_left(bx_r, by_r, ax_r, ay_r) : top_left(cx_r, cy_r, ax_r, ay_r);
+    assign tl0_w = top_left(ex0_w, ey0_w, 1'b0);
+    assign tl1_w = top_left(dx3_r, dy3_r, swap_w);
+    assign tl2_w = top_left(ex2_w, ey2_w, 1'b1);
+    // E - !tl, or -E - !tl = ~E + tl under swap.
+    wire [36:0] e0_w;
+    wire [36:0] e1_w;
+    wire [36:0] e2_w;
+    assign e0_w = swap_w ? (~eca_r[36:0] + {36'b0, tl0_w}) : (eab_r[36:0] + {37{!tl0_w}});
+    assign e1_w = swap_w ? (~ebc_r[36:0] + {36'b0, tl1_w}) : (ebc_r[36:0] + {37{!tl1_w}});
+    assign e2_w = swap_w ? (~eab_r[36:0] + {36'b0, tl2_w}) : (eca_r[36:0] + {37{!tl2_w}});
     wire [2:0] unused_edge_w;
     assign unused_edge_w = {eab_r[37], ebc_r[37], eca_r[37]};
-    // Steps of edge v->w: x -16*(wy-vy), y 16*(wx-vx).
-    wire [17:0] ex0_w;
-    wire [17:0] ey0_w;
-    wire [17:0] ex1_w;
-    wire [17:0] ey1_w;
-    wire [17:0] ex2_w;
-    wire [17:0] ey2_w;
-    assign ex0_w = swap_w ? (cx_r[17:0] - ax_r[17:0]) : dx1_r;
-    assign ey0_w = swap_w ? (cy_r[17:0] - ay_r[17:0]) : dy1_r;
-    assign ex1_w = swap_w ? (bx_r[17:0] - cx_r[17:0]) : (cx_r[17:0] - bx_r[17:0]);
-    assign ey1_w = swap_w ? (by_r[17:0] - cy_r[17:0]) : (cy_r[17:0] - by_r[17:0]);
-    assign ex2_w = swap_w ? (ax_r[17:0] - bx_r[17:0]) : (ax_r[17:0] - cx_r[17:0]);
-    assign ey2_w = swap_w ? (ay_r[17:0] - by_r[17:0]) : (ay_r[17:0] - cy_r[17:0]);
+    wire [21:0] dx3_neg_w;
+    wire [21:0] dy3_neg_w;
+    assign dx3_neg_w = 22'd0 - {dx3_r, 4'b0};
+    assign dy3_neg_w = 22'd0 - {dy3_r, 4'b0};
     reg [110:0] edge_r;
     reg [65:0] step_x_r;
     reg [65:0] step_y_r;
     reg swap_r;
     always @(posedge clk_i) begin
         if (busy_r && cycle_r == 5'd8) begin
-            edge_r <= {e2_w - {36'b0, !tl2_w}, e1_w - {36'b0, !tl1_w}, e0_w - {36'b0, !tl0_w}};
-            step_x_r <= {22'd0 - {ey2_w, 4'b0}, 22'd0 - {ey1_w, 4'b0}, 22'd0 - {ey0_w, 4'b0}};
-            step_y_r <= {ex2_w, 4'b0, ex1_w, 4'b0, ex0_w, 4'b0};
+            edge_r <= {e2_w, e1_w, e0_w};
+            step_x_r <= {ey2_w, 4'b0, swap_w ? {dy3_r, 4'b0} : dy3_neg_w,
+                22'd0 - {ey0_w, 4'b0}};
+            step_y_r <= {22'd0 - {ex2_w, 4'b0}, swap_w ? dx3_neg_w : {dx3_r, 4'b0}, ex0_w,
+                4'b0};
             swap_r <= swap_w;
         end
     end
