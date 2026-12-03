@@ -7,7 +7,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-from tools.gpu.model.v2 import setup
+from tools.gpu.model.v2 import pixel, setup
+from tools.gpu.model.v2 import tile as model_tile
 from tools.gpu.model.v2.raster import edge
 
 WIDTH = {1: 26, 2: 31, 3: 42, 4: 42}
@@ -81,6 +82,9 @@ def generate(output, seed, count):
         tile = tuple(anchor[k] + 64 * rng.randrange(0, 100) for k in (0, 1))
         qx0, qy0 = rng.randrange(32), rng.randrange(32)
         order, ctx, _ = context(vertices, tile, qx0, qy0)
+        offset_en = len(vertices) == 3 and rng.randrange(2)
+        factor = fp32(rng) if rng.randrange(3) else 0x3f800000
+        units = fp32(rng) if rng.randrange(3) else 0xbf800000
         attrs = []
         for tag in range(rng.randrange(1, 9)):
             kind = rng.choice((0, 0, 1, 1, 2, 3, 4))
@@ -97,14 +101,20 @@ def generate(output, seed, count):
                 w = WIDTH[kind]
                 ps, pgx, pgy, _ = setup.fixed_plane(setup.relocate(record, anchor, tile),
                                                     SCALE[kind], w)
-                first = (ps + 2 * qx0 * pgx + 2 * qy0 * pgy) & ((1 << w) - 1)
+                first = ps + 2 * qx0 * pgx + 2 * qy0 * pgy
+                if offset_en and kind in (3, 4):
+                    g = max(abs(pixel.exact(setup.BF(v, e))) for v in (gx, gy))
+                    first += (pixel.nearest(g * model_tile.fp_exact(factor) * SCALE[kind] * 65536)
+                              + pixel.nearest(model_tile.fp_exact(units) * 65536))
+                first &= (1 << w) - 1
                 expect += [0, pgx, pgy, first]
             attrs.append([kind, tag] + ordered + expect)
         fields = [ctx[k] for k in ('dx1', 'dy1', 'dx2', 'dy2')]
         fields = [f & 0x3ffff for f in fields]
         fields += [ctx['inv_m'], ctx['inv_e'] & 0xfff, 1 if ctx['ox'] < 0 else 0, abs(ctx['ox']),
                    1 if ctx['oy'] < 0 else 0, abs(ctx['oy']), ctx['rx_tex'], ctx['ry_tex'],
-                   ctx['rx_fix'], ctx['ry_fix'], qx0, qy0, len(attrs)]
+                   ctx['rx_fix'], ctx['ry_fix'], qx0, qy0, offset_en, factor, units,
+                   len(attrs)]
         lines.append(' '.join(f'{f:x}' for f in fields))
         for a in attrs:
             lines.append(' '.join(f'{f:x}' for f in a))

@@ -37,6 +37,10 @@ module edrv32_gpu2_tile_setup_attr (
     input wire [4:0] ctx_qx0_i,
     input wire [4:0] ctx_qy0_i,
     input wire [3:0] ctx_slot_i,
+    // PolygonOffset (triangles only): enable and the FP32 factor/units words.
+    input wire ctx_offset_en_i,
+    input wire [31:0] ctx_factor_i,
+    input wire [31:0] ctx_units_i,
     // A bank is busy while any of its attributes is in flight.
     output wire [1:0] busy_o,
 
@@ -113,6 +117,9 @@ module edrv32_gpu2_tile_setup_attr (
     reg [4:0] qx0_r [0:1];
     reg [4:0] qy0_r [0:1];
     reg [3:0] slot_r [0:1];
+    reg offset_en_r [0:1];
+    reg [31:0] factor_r [0:1];
+    reg [31:0] units_r [0:1];
     always @(posedge clk_i) begin
         if (ctx_we_i) begin
             dx1_r[ctx_bank_i] <= ctx_dx1_i;
@@ -130,6 +137,9 @@ module edrv32_gpu2_tile_setup_attr (
             qx0_r[ctx_bank_i] <= ctx_qx0_i;
             qy0_r[ctx_bank_i] <= ctx_qy0_i;
             slot_r[ctx_bank_i] <= ctx_slot_i;
+            offset_en_r[ctx_bank_i] <= ctx_offset_en_i;
+            factor_r[ctx_bank_i] <= ctx_factor_i;
+            units_r[ctx_bank_i] <= ctx_units_i;
         end
     end
 
@@ -846,9 +856,25 @@ module edrv32_gpu2_tile_setup_attr (
         .scale_i(scale(kind_r[37])),
         .fixed_o(c2_w)
     );
+    // PolygonOffset of the Z attribute: its gradients enter at stage 32, the offset is
+    // ready at stage 40.
+    wire [41:0] offset_w;
+    edrv32_gpu2_tile_setup_offset u_offset (
+        .clk_i(clk_i),
+        .gx_i(q_gx_r),
+        .gy_i(q_gy_r),
+        .exp_i(q_e_r),
+        .depth24_i(q_kind_w == 3'd4),
+        .factor_i(factor_r[bank_r[32]]),
+        .units_i(units_r[bank_r[32]]),
+        .offset_o(offset_w)
+    );
+    wire offset_add_w;
+    assign offset_add_w = (kind_r[40] == 3'd3 || kind_r[40] == 3'd4) &&
+        offset_en_r[bank_r[40]];
     reg [41:0] fix_start_r;
     always @(posedge clk_i) begin
-        fix_start_r <= c2_w + f_sum_r[40];
+        fix_start_r <= c2_w + f_sum_r[40] + (offset_add_w ? offset_w : 42'd0);
     end
     assign fix_start_valid_o = v_r[41] && kind_r[41] != 3'd0;
     assign fix_start_tag_o = tag_r[41];

@@ -13,6 +13,7 @@ case.mkdir(parents=True, exist_ok=True)
 print('vectors', generate(case, seed, count))
 sources = ['rtl/gpu2/edrv32_gpu2_tile_setup_attr.v', 'rtl/gpu2/edrv32_gpu2_tile_norm48.v',
            'rtl/gpu2/edrv32_gpu2_tile_plus48.v', 'rtl/gpu2/edrv32_gpu2_tile_fixed_conv.v',
+           'rtl/gpu2/edrv32_gpu2_tile_setup_offset.v',
            'rtl/tech/edrv32_apm_gpu2_tile_s25xs18.v', 'rtl/tech/edrv32_ram_gpu2_tile_32x32.v']
 subprocess.run(['verilator', '--binary', '--timing', '-j', '1', '-Wno-fatal', '-Wno-lint',
                 '-Wno-style', '-DSIM_MODE', '-Irtl/include', '--top-module', 'tb', '--Mdir',

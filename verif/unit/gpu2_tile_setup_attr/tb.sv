@@ -25,6 +25,9 @@ module tb;
     reg [4:0] qx0;
     reg [4:0] qy0;
     reg [3:0] slot;
+    reg offset_en;
+    reg [31:0] factor;
+    reg [31:0] units;
     wire [1:0] busy;
     wire attr_ready;
     reg attr_valid = 1'b0;
@@ -77,6 +80,9 @@ module tb;
         .ctx_qx0_i(qx0),
         .ctx_qy0_i(qy0),
         .ctx_slot_i(slot),
+        .ctx_offset_en_i(offset_en),
+        .ctx_factor_i(factor),
+        .ctx_units_i(units),
         .busy_o(busy),
         .attr_ready_o(attr_ready),
         .attr_valid_i(attr_valid),
@@ -122,7 +128,7 @@ module tb;
     integer n;
     integer seed;
     integer checked;
-    reg [63:0] c [0:16];
+    reg [63:0] c [0:19];
     reg [63:0] t [0:11];
     reg [41:0] wmask;
     string dir;
@@ -148,7 +154,7 @@ module tb;
         rst_n = 1'b1;
         @(negedge clk);
         for (p = 0; p < count; p = p + 1) begin
-            for (a = 0; a < 17; a = a + 1) begin
+            for (a = 0; a < 20; a = a + 1) begin
                 if ($fscanf(file, "%h", c[a]) != 1) $fatal(1, "FAIL bad primitive %0d", p);
             end
             while (busy[p % 2]) @(negedge clk);
@@ -171,9 +177,12 @@ module tb;
             qx0 <= c[14][4:0];
             qy0 <= c[15][4:0];
             slot <= p % 16;
+            offset_en <= c[16][0];
+            factor <= c[17][31:0];
+            units <= c[18][31:0];
             @(negedge clk);
             ctx_we <= 1'b0;
-            for (a = 0; a < c[16]; a = a + 1) begin
+            for (a = 0; a < c[19]; a = a + 1) begin
                 for (n = 0; n < 12; n = n + 1) begin
                     if ($fscanf(file, "%h", t[n]) != 1) $fatal(1, "FAIL bad attribute %0d", p);
                 end
