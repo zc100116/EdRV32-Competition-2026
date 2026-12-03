@@ -101,8 +101,19 @@ module edrv32_gpu2_tile_output (
     assign out_free_w = !out_valid_r || frag_ready_i;
     wire [1:0] row_need_w;
     assign row_need_w = {mask_w[3] | mask_w[2], mask_w[1] | mask_w[0]};
+    // A row may leave on the clock its last result arrives (that result bypasses hold).
+    wire [7:0] rem_after_w;
+    assign rem_after_w = rem_w & ~(take_w ? (8'd1 << pos_w) : 8'd0);
     wire [1:0] row_ready_w;
-    assign row_ready_w = {(rem_w & 8'b1100_1100) == 8'd0, (rem_w & 8'b0011_0011) == 8'd0};
+    assign row_ready_w = {(rem_after_w & 8'b1100_1100) == 8'd0,
+        (rem_after_w & 8'b0011_0011) == 8'd0};
+    reg [31:0] color_w [0:7];
+    integer b;
+    always @(*) begin
+        for (b = 0; b < 8; b = b + 1) begin
+            color_w[b] = (take_w && pos_w == b[2:0]) ? res_color_i : hold_r[b];
+        end
+    end
     // Row 0 goes first; a row leaves once all of its results are held.
     wire emit0_w;
     assign emit0_w = valid_w && quad_w && row_need_w[0] && !emitted_r[0] && row_ready_w[0];
@@ -177,9 +188,9 @@ module edrv32_gpu2_tile_output (
                 depth_r <= {pb_w[23:0], pa_w[23:0]};
                 primary_r <= {pb_w[55:24], pa_w[55:24]};
                 tex0_r <= units_w[0] ?
-                    {hold_r[{1'b0, row_w, 1'b1}], hold_r[{1'b0, row_w, 1'b0}]} : 64'd0;
+                    {color_w[{1'b0, row_w, 1'b1}], color_w[{1'b0, row_w, 1'b0}]} : 64'd0;
                 tex1_r <= units_w[1] ?
-                    {hold_r[{1'b1, row_w, 1'b1}], hold_r[{1'b1, row_w, 1'b0}]} : 64'd0;
+                    {color_w[{1'b1, row_w, 1'b1}], color_w[{1'b1, row_w, 1'b0}]} : 64'd0;
                 fog_r <= {pb_w[68:56], pa_w[68:56]};
                 coverage_r <= 16'hffff;
             end else begin

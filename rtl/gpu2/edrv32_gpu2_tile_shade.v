@@ -386,13 +386,15 @@ module edrv32_gpu2_tile_shade (
             wire [127:0] grad_w;
             wire [127:0] grad_in_w;
             assign grad_in_w = {22'b0, grad_exp_i, grad_y_i, grad_x_i};
+            wire [63:0] start_in_w;
+            assign start_in_w = {2'b0, tex_start_i};
             genvar b;
             for (b = 0; b < 2; b = b + 1) begin : g_start
                 edrv32_ram_gpu2_tile_16x32 u_start (
                     .clk_i(clk_i),
                     .wr_en_i(tex_start_valid_i && tex_start_tag_i == t + 6),
                     .wr_addr_i(tex_start_slot_i),
-                    .wr_data_i({2'b0, tex_start_i}[b*32 +: 32]),
+                    .wr_data_i(start_in_w[b*32 +: 32]),
                     .rd_en_i(1'b1),
                     .rd_addr_i(plane_addr_w),
                     .rd_data_o(start_w[b*32 +: 32])
