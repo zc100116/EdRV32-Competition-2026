@@ -194,19 +194,20 @@ module edrv32_gpu2_tile_setup_attr (
     reg [23:0] p1_mag_r [0:2];
     reg [9:0] p1_er_r [0:2];
     reg [9:0] p1_ep_r [0:2];
-    function [3:0] length8;
+    function [6:0] biased_length8;
         input [7:0] value_i;
+        input [6:0] base_i;
         begin
             casez (value_i)
-                8'b1???????: length8 = 4'd8;
-                8'b01??????: length8 = 4'd7;
-                8'b001?????: length8 = 4'd6;
-                8'b0001????: length8 = 4'd5;
-                8'b00001???: length8 = 4'd4;
-                8'b000001??: length8 = 4'd3;
-                8'b0000001?: length8 = 4'd2;
-                8'b00000001: length8 = 4'd1;
-                default: length8 = 4'd0;
+                8'b1???????: biased_length8 = base_i + 7'd8;
+                8'b01??????: biased_length8 = base_i + 7'd7;
+                8'b001?????: biased_length8 = base_i + 7'd6;
+                8'b0001????: biased_length8 = base_i + 7'd5;
+                8'b00001???: biased_length8 = base_i + 7'd4;
+                8'b000001??: biased_length8 = base_i + 7'd3;
+                8'b0000001?: biased_length8 = base_i + 7'd2;
+                8'b00000001: biased_length8 = base_i + 7'd1;
+                default: biased_length8 = base_i;
             endcase
         end
     endfunction
@@ -226,15 +227,17 @@ module edrv32_gpu2_tile_setup_attr (
             assign normal_w = value_w[30:23] != 8'd0;
             assign mag_w[u1] = {normal_w, value_w[22:0]};
             assign er_w[u1] = {2'b0, normal_w ? value_w[30:23] : 8'd1} - 10'd150;
-            wire [4:0] sub_length_w;
-            assign sub_length_w = (|value_w[22:16]) ?
-                5'd16 + {1'b0, length8({1'b0, value_w[22:16]})} :
-                (|value_w[15:8]) ? 5'd8 + {1'b0, length8(value_w[15:8])} :
-                {1'b0, length8(value_w[7:0])};
+            // Each byte encoder emits the biased exponent directly. Its base is
+            // constant, so no carry chain follows the highest-byte selection.
+            wire [6:0] sub_exp_w;
+            assign sub_exp_w = (|value_w[22:16]) ?
+                biased_length8({1'b0, value_w[22:16]}, 7'd76) :
+                (|value_w[15:8]) ? biased_length8(value_w[15:8], 7'd68) :
+                biased_length8(value_w[7:0], 7'd60);
             // Normal: (exp-150)+24-47 = exp-173; subnormal: -149+length-47.
             // Compute these candidates directly instead of chaining er + length - 47.
             assign ep_w[u1] = normal_w ? {2'b0, value_w[30:23]} - 10'd173 :
-                {5'b0, sub_length_w} - 10'd196;
+                {3'b110, sub_exp_w};
             wire unused_sign_w;
             assign unused_sign_w = value_w[31];
         end
@@ -682,28 +685,35 @@ module edrv32_gpu2_tile_setup_attr (
     assign field_w[0] = {plus_sign_w, plus_exp_w, plus_mag_w};
     assign field_w[1] = gx_held_r;
     assign field_w[2] = gy_fifo_w;
-    // key = e + L for nonzero fields; common = max key - 47.
+    // Compare normalized exponents directly; gx and gy already have length 47.
     wire [2:0] nonzero_w;
     assign nonzero_w = {gy_fifo_w[46:0] != 47'd0, gx_held_r[46:0] != 47'd0,
         plus_len_w != 6'd0};
-    reg [12:0] key_w [0:2];
-    reg [12:0] common_key_w;
-    reg common_have_w;
-    integer i30;
-    always @(*) begin
-        key_w[0] = {plus_exp_w[11], plus_exp_w} + {7'b0, plus_len_w};
-        key_w[1] = {gx_held_r[58], gx_held_r[58:47]} + 13'd47;
-        key_w[2] = {gy_fifo_w[58], gy_fifo_w[58:47]} + 13'd47;
-        common_key_w = 13'd47;
-        common_have_w = 1'b0;
-        for (i30 = 0; i30 < 3; i30 = i30 + 1) begin
-            if (nonzero_w[i30] &&
-                (!common_have_w || $signed(key_w[i30]) > $signed(common_key_w))) begin
-                common_key_w = key_w[i30];
-                common_have_w = 1'b1;
-            end
-        end
-    end
+    wire [6:0] start_adjust_w;
+    assign start_adjust_w = {1'b0, plus_len_w} - 7'd47;
+    wire [12:0] exponent_w [0:2];
+    assign exponent_w[0] = {plus_exp_w[11], plus_exp_w} +
+        {{6{start_adjust_w[6]}}, start_adjust_w};
+    assign exponent_w[1] = {gx_held_r[58], gx_held_r[58:47]};
+    assign exponent_w[2] = {gy_fifo_w[58], gy_fifo_w[58:47]};
+    // Three parallel comparisons, then a one-hot maximum; ties prefer the first field.
+    wire ge01_w;
+    wire ge02_w;
+    wire ge12_w;
+    assign ge01_w = $signed(exponent_w[0]) >= $signed(exponent_w[1]);
+    assign ge02_w = $signed(exponent_w[0]) >= $signed(exponent_w[2]);
+    assign ge12_w = $signed(exponent_w[1]) >= $signed(exponent_w[2]);
+    wire [2:0] common_sel_w;
+    assign common_sel_w[0] = nonzero_w[0] && (!nonzero_w[1] || ge01_w) &&
+        (!nonzero_w[2] || ge02_w);
+    assign common_sel_w[1] = nonzero_w[1] && (!nonzero_w[0] || !ge01_w) &&
+        (!nonzero_w[2] || ge12_w);
+    assign common_sel_w[2] = nonzero_w[2] && (!nonzero_w[0] || !ge02_w) &&
+        (!nonzero_w[1] || !ge12_w);
+    wire [12:0] common_exp_w;
+    assign common_exp_w = ({13{common_sel_w[0]}} & exponent_w[0]) |
+        ({13{common_sel_w[1]}} & exponent_w[1]) |
+        ({13{common_sel_w[2]}} & exponent_w[2]);
     reg [46:0] q1_mag_r [0:2];
     reg [2:0] q1_sign_r;
     reg [12:0] q1_shift_r [0:2];
@@ -714,10 +724,10 @@ module edrv32_gpu2_tile_setup_attr (
             q1_mag_r[k31] <= field_w[k31][46:0];
             q1_sign_r[k31] <= field_w[k31][59];
             // Right shift common - e (negative only for the start: left by 47 - L).
-            q1_shift_r[k31] <= common_key_w - 13'd47 -
+            q1_shift_r[k31] <= common_exp_w -
                 {field_w[k31][58], field_w[k31][58:47]};
         end
-        q1_common_r <= common_key_w - 13'd47;
+        q1_common_r <= common_exp_w;
     end
     reg [47:0] quant_w [0:2];
     reg [47:0] quant_round_w [0:2];

@@ -131,7 +131,7 @@ CLMA/CLMS；以 PDS 实测判定面积和时序，Yosys 只作估算。整 GPU �
   既有texture4000请求、三角形三个变体和矩形8880像素全部通过，周期与C05相同。
   严格RTL lint/风格零告警，独立评审ctx_d20fff7fa672无发现，保留该worker。
   证据 `../reports/2026-12-03-perf-gpu2-codex-c06.md`，sim-vm `/tmp/gpu2-codex-c06`。
-- [~] C06固定PDS测量：已下发 `tasks/win/20261203-c06-gpu2-codex-readaddr/task.md`，
+- [x] C06固定PDS测量：已下发 `tasks/win/20261203-c06-gpu2-codex-readaddr/task.md`，
   与C05比较整个握手/读地址家族和近临界族，同时评价map/PNR资源。
   RTL冻结f54a1f8f8，下发3cfb72f93已推送；Dispatch `ctx_96b1f3204aa8`、
   Task `task_9f2cf3c61853`复用C05 Windows worker，新工程
@@ -139,5 +139,15 @@ CLMA/CLMS；以 PDS 实测判定面积和时序，Yosys 只作估算。整 GPU �
   worker状态回报：已完成report_timing，PDS进程已结束；初值162.2060MHz，
   Slow WNS/TNS −0.104/−0.115ns、2个负端点，hold +0.139/0ns，
   map27417 LUT/24409 FF。相对C05为+264 LUT/+16 FF且WNS退化0.077ns，
-  暂不采用C06；保持C05基线。完整路径族、post-PNR和提交仍待worker整理回传。
+  不采用C06整体；保持C05基线。完整结果80231288b已集成263b932ca，PNR31206 LUT/
+  24409 FF。坐标RAM读地址族+0.422ns，负路径转为front→setup p1_ep，
+  q1_shift和shade plane RAM共享控制也接近临界。Windows worker保留供后续测量。
+- [x] C07结构化简：保留C06末pass/坐标后继6位，撤回job/output后继10位；
+  setup subnormal直接偏置编码、末端公共指数并行比较，shade plane RAM预读
+  脱离当拍握手。setup3000图元/13354属性（含24组边界）和完整三角形/矩形包
+  均通过，整包周期与C05一致；严格lint/风格零告警，独立评审ctx_c0c54b369eb2无发现。
+  配对Yosys相对C05 +30 LUT/+6 FF，RAM/APM不变；证据见C07 perf报告，
+  sim-vm隔离目录 `/tmp/gpu2-codex-c07`。保留评审worker。
+- [~] C07固定PDS测量：准备下发 `tasks/win/20261203-c07-gpu2-codex-exponents/task.md`，
+  以C05为主基线，联合比较setup指数、plane共享读地址、其他近临界族及资源。
 - 证据：`docs/reports/2026-12-03-timing-gpu2-codex-card173-lod.md`。

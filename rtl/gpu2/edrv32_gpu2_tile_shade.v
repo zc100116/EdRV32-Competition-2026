@@ -68,12 +68,10 @@ module edrv32_gpu2_tile_shade (
 );
     // ---------------------------------------------------------------- job queue
     reg [3:0] head_r;
-    reg [3:0] head_ahead_r;
     reg [4:0] committed_r;
     wire job_pop_w;
     wire [3:0] head_next_w;
-    // Keep the successor ready before the late pop selects the RAM read address.
-    assign head_next_w = job_pop_w ? head_ahead_r : head_r;
+    assign head_next_w = head_r + {3'b0, job_pop_w};
     wire [319:0] job_w;
     genvar j;
     generate
@@ -278,14 +276,17 @@ module edrv32_gpu2_tile_shade (
     assign prim_done_w = q_done_w && q_last_r;
     wire alloc_w;
     assign alloc_w = proceed_w && !q_empty_w && pass_start_w && pass_tex_w;
-    // Plane store read address: the new triangle's slot as its first quad is taken.
+    // Pre-read the next triangle when the current quad can no longer use its planes.
+    // The last step (3 or 7) never waits for payload/bank space; RAM changes after that edge.
     wire [3:0] plane_addr_w;
-    assign plane_addr_w = (q_take_w && first_next_r) ? sq_r[sq_rp_r[1:0]] : cur_slot_r;
+    wire plane_next_w;
+    assign plane_next_w = first_next_r &&
+        (!q_valid_r || q_empty_w || s_r == {dual_w, 2'b11});
+    assign plane_addr_w = plane_next_w ? sq_r[sq_rp_r[1:0]] : cur_slot_r;
 
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             head_r <= 4'd0;
-            head_ahead_r <= 4'd1;
             committed_r <= 5'd0;
             sq_wp_r <= 3'd0;
             sq_rp_r <= 3'd0;
@@ -296,7 +297,6 @@ module edrv32_gpu2_tile_shade (
             pay_count_r <= 6'd0;
         end else if (flush_i) begin
             head_r <= 4'd0;
-            head_ahead_r <= 4'd1;
             committed_r <= 5'd0;
             sq_wp_r <= 3'd0;
             sq_rp_r <= 3'd0;
@@ -307,7 +307,6 @@ module edrv32_gpu2_tile_shade (
             pay_count_r <= 6'd0;
         end else begin
             head_r <= head_next_w;
-            if (job_pop_w) head_ahead_r <= head_ahead_r + 4'd1;
             committed_r <= committed_r + {4'b0, job_commit_i} - {4'b0, job_pop_w};
             sq_wp_r <= sq_wp_r + {2'b0, prim_take_w};
             sq_rp_r <= sq_rp_r + {2'b0, q_take_w && first_next_r};

@@ -19,7 +19,7 @@
 | NPU 优化 | Q6 + OPT2 已合入并推送 b3 `92b38fd2`（OPT2 RTL `a7306e22`）；按既定收窄范围审阅已有日志，未重复仿真。详见 `plan/board-plan.md` T-NPU-OPT2 |
 | 等待 Windows | 卡 43 `tasks/win/20261102-43-npu-rnd1-boards` 已推送：实验分支 `zc100116/b3f-rnd1-npu-opt`，固定提交 `13a17403ef38b27aedbfa9a816d5103aff1dce8d`；B3N、B3VN、B3F-RND1-N、去 PIX/GEO 的 B3F-VRN-RND1-N 一起下发，等待实现及上板结果。新版 BIOS/ETH/NPU/视频软件本轮重建，RND v1 沿用卡 21/39 配套程序 |
 | 阻塞 | 无 |
-| GPU v2 Codex 独立比较（2026-12-03） | 分支 `zc100116/gpu2-codex`，不代表 main；C05 slow WNS −0.027 ns、1个负端点，map27153 LUT/24393 FF，较C03-B少509 LUT、多542 FF，165MHz尚未通过。C06握手/读地址整族优化已通过既有回归、周期与C05相同，Yosys配对+91 LUT/+16 FF，固定PDS已下发ctx_96b1f3204aa8；C04组合不采用，C03-D不恢复。详见 `plan/gpu2-codex-plan.md` |
+| GPU v2 Codex 独立比较（2026-12-03） | 分支 `zc100116/gpu2-codex`，不代表 main；C05仍为基线（WNS −0.027ns、map27153 LUT/24393 FF）。C06完整回收，WNS −0.104ns、PNR31206 LUT，整体不采用。C07精简指数/共享读地址，既有回归通过且整包周期保持，配对代理+30 LUT/+6 FF，准备固定PDS；165MHz尚未通过。详见 `plan/gpu2-codex-plan.md` |
 
 ---
 

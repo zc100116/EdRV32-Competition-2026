@@ -76,7 +76,7 @@ def primitive(rng):
 def generate(output, seed, count):
     rng = random.Random(seed)
     lines = []
-    for _ in range(count):
+    for primitive_index in range(count):
         vertices = primitive(rng)
         anchor = setup.anchor(vertices)
         tile = tuple(anchor[k] + 64 * rng.randrange(0, 100) for k in (0, 1))
@@ -89,6 +89,12 @@ def generate(output, seed, count):
         for tag in range(rng.randrange(1, 9)):
             kind = rng.choice((0, 0, 1, 1, 2, 3, 4))
             words = [fp32(rng) for _ in vertices]
+            # Cover every subnormal leading bit and the smallest normal, including
+            # adjacent values. Keep the same RNG draws and use the independent model.
+            if primitive_index < 24 and tag == 0:
+                power = 1 << primitive_index
+                sign = (primitive_index & 1) << 31
+                words = [(value | sign) for value in (power, power - 1, power + 1)[:len(vertices)]]
             values = [setup.from_fp32(w) for w in words]
             record = setup.source48(vertices, values)
             s, gx, gy, e = record
