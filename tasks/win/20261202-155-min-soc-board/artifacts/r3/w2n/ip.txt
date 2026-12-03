@@ -1,0 +1,168 @@
+Round 3 IP verification; native PDS 2022.2-SP6.1 build 138931
+Template source cd39b9bc/89ed94be; IP versions/parameter sets use local index.xml.
+PLL installed index.xml and original IDF are version 1.4 (corrects earlier 1.5 statement).
+ip_ddr3: PASS GUI IDF native version 1.10, unchanged settings.
+ip_lutram_cpu2_btb: PASS width=59, depth=64, output register=0, latency=0, byte write=0, init=0
+  input    wire     [DATA_WIDTH-1:0]       wr_data               ;
+  input    wire     [ADDR_WIDTH-1:0]       wr_addr               ;
+  input    wire     [ADDR_WIDTH-1:0]       rd_addr               ;
+  input    wire                            wr_clk                ;
+  input    wire                            rd_clk                ;
+  input    wire                            wr_en                 ;
+  input    wire                            rst                   ;
+  output   wire     [DATA_WIDTH-1:0]       rd_data               ;
+  localparams: ADDR_WIDTH=6, DATA_WIDTH=59, RST_TYPE=ASYNC, OUT_REG=0, INIT_ENABLE=0, INIT_FILE=NONE, FILE_FORMAT=HEX
+ip_lutram_cpu2_rf: PASS width=32, depth=32, output register=0, latency=0, byte write=0, init=0
+  input    wire     [DATA_WIDTH-1:0]       wr_data               ;
+  input    wire     [ADDR_WIDTH-1:0]       wr_addr               ;
+  input    wire     [ADDR_WIDTH-1:0]       rd_addr               ;
+  input    wire                            wr_clk                ;
+  input    wire                            rd_clk                ;
+  input    wire                            wr_en                 ;
+  input    wire                            rst                   ;
+  output   wire     [DATA_WIDTH-1:0]       rd_data               ;
+  localparams: ADDR_WIDTH=5, DATA_WIDTH=32, RST_TYPE=ASYNC, OUT_REG=0, INIT_ENABLE=0, INIT_FILE=NONE, FILE_FORMAT=HEX
+ip_lutram_mem_xbar_w: PASS width=144, depth=16, output register=0, latency=0, byte write=0, init=0
+  input    wire     [DATA_WIDTH-1:0]       wr_data               ;
+  input    wire     [ADDR_WIDTH-1:0]       wr_addr               ;
+  input    wire     [ADDR_WIDTH-1:0]       rd_addr               ;
+  input    wire                            wr_clk                ;
+  input    wire                            rd_clk                ;
+  input    wire                            wr_en                 ;
+  input    wire                            rst                   ;
+  output   wire     [DATA_WIDTH-1:0]       rd_data               ;
+  localparams: ADDR_WIDTH=4, DATA_WIDTH=144, RST_TYPE=ASYNC, OUT_REG=0, INIT_ENABLE=0, INIT_FILE=NONE, FILE_FORMAT=BIN
+ip_pll_cpu150: PASS 27 MHz; I=1 M=2 F=15.625 O0=5.625; VCO=843.75 MHz; output=150 MHz; phase0=0; duty request=50%; no buffers/reset; lock present.
+  output wire clkout0,
+  input wire clkin1,
+  output wire lock
+  localparams: CLKIN_FREQ=27, LOCK_MODE=0, STATIC_RATIOI=1, STATIC_RATIOM=2, STATIC_RATIO0=5.625, STATIC_RATIO1=1, STATIC_RATIO2=1, STATIC_RATIO3=1, STATIC_RATIO4=1, STATIC_RATIO5=1, STATIC_RATIO6=1, STATIC_RATIOF=15.625, STATIC_RATIOPHY=1, STATIC_DUTY0=5, STATIC_DUTY1=24, STATIC_DUTY2=24, STATIC_DUTY3=24, STATIC_DUTY4=24, STATIC_DUTY5=24, STATIC_DUTY6=24, STATIC_DUTYF=24, STATIC_DUTYPHY=24, STATIC_PHASE=0, STATIC_PHASE0=0, STATIC_PHASE1=0, STATIC_PHASE2=0, STATIC_PHASE3=0, STATIC_PHASE4=0, STATIC_PHASE5=0, STATIC_PHASE6=0, STATIC_PHASEF=0, STATIC_PHASEPHY=0, STATIC_CPHASE0=0, STATIC_CPHASE1=0, STATIC_CPHASE2=0, STATIC_CPHASE3=0, STATIC_CPHASE4=0, STATIC_CPHASE5=0, STATIC_CPHASE6=0, STATIC_CPHASEF=0, STATIC_CPHASEPHY=0, CLK_DPS0_EN=FALSE, CLK_DPS1_EN=FALSE, CLK_DPS2_EN=FALSE, CLK_DPS3_EN=FALSE, CLK_DPS4_EN=FALSE, CLK_DPS5_EN=FALSE, CLK_DPS6_EN=FALSE, CLK_DPSF_EN=FALSE, CLK_CAS5_EN=FALSE, CLKOUT0_SYN_EN=FALSE, CLKOUT1_SYN_EN=FALSE, CLKOUT2_SYN_EN=FALSE, CLKOUT3_SYN_EN=FALSE, CLKOUT4_SYN_EN=FALSE, CLKOUT5_SYN_EN=FALSE, CLKOUT6_SYN_EN=FALSE, CLKOUTF_SYN_EN=FALSE, CLKOUTPHY_SYN_EN=FALSE, SSC_MODE=DISABLE, SSC_FREQ=25, INTERNAL_FB=CLKOUTF, EXTERNAL_FB=DISABLE, BANDWIDTH=OPTIMIZED
+ip_ram_cpu2_base: PASS width=2, depth=2048, output register=0, latency=1, byte write=0, init=1 G:/orca/p155/EdRV32-FPGA/w1n/ipcore/ip_ram_cpu2_base/ip_ram_cpu2_base.dat
+  input  [WR_DATA_WIDTH-1:0]    wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+  input  [WR_ADDR_WIDTH-1:0]    wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+  input                         wr_en          ; //input write enable
+  input                         wr_clk         ; //input write clock
+  input                         wr_rst         ; //input write reset
+  output [RD_DATA_WIDTH-1:0]    rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+  input  [RD_ADDR_WIDTH-1:0]    rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+  input                         rd_clk         ; //input read clock
+  input                         rd_clk_en      ; //input read clock enable
+  input                         rd_rst         ; //input read reset
+  localparams: CAS_MODE=18K, POWER_OPT=0, RESET_TYPE=ASYNC, SAMEWIDTH_EN=1, WR_BYTE_EN=0, BYTE_SIZE=8, WR_ADDR_WIDTH=11, WR_DATA_WIDTH=2, BE_WIDTH=1, WR_CLK_EN=0, WR_ADDR_STROBE_EN=0, RD_ADDR_WIDTH=11, RD_DATA_WIDTH=2, RD_BE_WIDTH=1, RD_CLK_EN=1, RD_ADDR_STROBE_EN=0, OUTPUT_REG=0, RD_OCE_EN=0, RD_CLK_OR_POL_INV=0, FAB_REG=0, INIT_EN=1, INIT_FILE=G:/orca/p155/EdRV32-FPGA/w1n/ipcore/ip_ram_cpu2_base/ip_ram_cpu2_base.dat, INIT_FORMAT=HEX, RST_VAL_EN=0
+ip_ram_cpu2_base_train: PASS width=2, depth=4096, output register=0, latency=1, byte write=0, init=1 G:/orca/p155/EdRV32-FPGA/w1n/ipcore/ip_ram_cpu2_base_train/ip_ram_cpu2_base_train.dat
+  input  [WR_DATA_WIDTH-1:0]    wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+  input  [WR_ADDR_WIDTH-1:0]    wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+  input                         wr_en          ; //input write enable
+  input                         wr_clk         ; //input write clock
+  input                         wr_rst         ; //input write reset
+  output [RD_DATA_WIDTH-1:0]    rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+  input  [RD_ADDR_WIDTH-1:0]    rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+  input                         rd_clk         ; //input read clock
+  input                         rd_clk_en      ; //input read clock enable
+  input                         rd_rst         ; //input read reset
+  localparams: CAS_MODE=18K, POWER_OPT=0, RESET_TYPE=ASYNC, SAMEWIDTH_EN=1, WR_BYTE_EN=0, BYTE_SIZE=8, WR_ADDR_WIDTH=12, WR_DATA_WIDTH=2, BE_WIDTH=1, WR_CLK_EN=0, WR_ADDR_STROBE_EN=0, RD_ADDR_WIDTH=12, RD_DATA_WIDTH=2, RD_BE_WIDTH=1, RD_CLK_EN=1, RD_ADDR_STROBE_EN=0, OUTPUT_REG=0, RD_OCE_EN=0, RD_CLK_OR_POL_INV=0, FAB_REG=0, INIT_EN=1, INIT_FILE=G:/orca/p155/EdRV32-FPGA/w1n/ipcore/ip_ram_cpu2_base_train/ip_ram_cpu2_base_train.dat, INIT_FORMAT=HEX, RST_VAL_EN=0
+ip_ram_cpu2_cache_data64: PASS width=64, depth=2048, output register=0, latency=1, byte write=1, init=0
+  input  [WR_DATA_WIDTH-1:0]    wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+  input  [WR_ADDR_WIDTH-1:0]    wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+  input                         wr_en          ; //input write enable
+  input                         wr_clk         ; //input write clock
+  input                         wr_rst         ; //input write reset
+  input  [BE_WIDTH-1:0]         wr_byte_en     ; //input write reset
+  output [RD_DATA_WIDTH-1:0]    rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+  input  [RD_ADDR_WIDTH-1:0]    rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+  input                         rd_clk         ; //input read clock
+  input                         rd_clk_en      ; //input read clock enable
+  input                         rd_rst         ; //input read reset
+  localparams: CAS_MODE=18K, POWER_OPT=0, RESET_TYPE=ASYNC, SAMEWIDTH_EN=1, WR_BYTE_EN=1, BYTE_SIZE=8, WR_ADDR_WIDTH=11, WR_DATA_WIDTH=64, BE_WIDTH=8, WR_CLK_EN=0, WR_ADDR_STROBE_EN=0, RD_ADDR_WIDTH=11, RD_DATA_WIDTH=64, RD_BE_WIDTH=8, RD_CLK_EN=1, RD_ADDR_STROBE_EN=0, OUTPUT_REG=0, RD_OCE_EN=0, RD_CLK_OR_POL_INV=0, FAB_REG=0, INIT_EN=0, INIT_FILE=NONE, INIT_FORMAT=HEX, RST_VAL_EN=0
+ip_ram_cpu2_cache_dirty: PASS width=16, depth=512, output register=0, latency=1, byte write=1, init=0
+  input  [WR_DATA_WIDTH-1:0]    wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+  input  [WR_ADDR_WIDTH-1:0]    wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+  input                         wr_en          ; //input write enable
+  input                         wr_clk         ; //input write clock
+  input                         wr_rst         ; //input write reset
+  input  [BE_WIDTH-1:0]         wr_byte_en     ; //input write reset
+  output [RD_DATA_WIDTH-1:0]    rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+  input  [RD_ADDR_WIDTH-1:0]    rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+  input                         rd_clk         ; //input read clock
+  input                         rd_clk_en      ; //input read clock enable
+  input                         rd_rst         ; //input read reset
+  localparams: CAS_MODE=18K, POWER_OPT=0, RESET_TYPE=ASYNC, SAMEWIDTH_EN=1, WR_BYTE_EN=1, BYTE_SIZE=8, WR_ADDR_WIDTH=9, WR_DATA_WIDTH=16, BE_WIDTH=2, WR_CLK_EN=0, WR_ADDR_STROBE_EN=0, RD_ADDR_WIDTH=9, RD_DATA_WIDTH=16, RD_BE_WIDTH=2, RD_CLK_EN=1, RD_ADDR_STROBE_EN=0, OUTPUT_REG=0, RD_OCE_EN=0, RD_CLK_OR_POL_INV=0, FAB_REG=0, INIT_EN=0, INIT_FILE=NONE, INIT_FORMAT=HEX, RST_VAL_EN=0
+ip_ram_cpu2_cache_lru: PASS width=1, depth=512, output register=0, latency=1, byte write=0, init=0
+  input  [WR_DATA_WIDTH-1:0]    wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+  input  [WR_ADDR_WIDTH-1:0]    wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+  input                         wr_en          ; //input write enable
+  input                         wr_clk         ; //input write clock
+  input                         wr_rst         ; //input write reset
+  output [RD_DATA_WIDTH-1:0]    rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+  input  [RD_ADDR_WIDTH-1:0]    rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+  input                         rd_clk         ; //input read clock
+  input                         rd_clk_en      ; //input read clock enable
+  input                         rd_rst         ; //input read reset
+  localparams: CAS_MODE=18K, POWER_OPT=0, RESET_TYPE=ASYNC, SAMEWIDTH_EN=1, WR_BYTE_EN=0, BYTE_SIZE=8, WR_ADDR_WIDTH=9, WR_DATA_WIDTH=1, BE_WIDTH=1, WR_CLK_EN=0, WR_ADDR_STROBE_EN=0, RD_ADDR_WIDTH=9, RD_DATA_WIDTH=1, RD_BE_WIDTH=1, RD_CLK_EN=1, RD_ADDR_STROBE_EN=0, OUTPUT_REG=0, RD_OCE_EN=0, RD_CLK_OR_POL_INV=0, FAB_REG=0, INIT_EN=0, INIT_FILE=NONE, INIT_FORMAT=HEX, RST_VAL_EN=0
+ip_ram_cpu2_cache_tag: PASS width=19, depth=512, output register=0, latency=1, byte write=0, init=0
+  input  [WR_DATA_WIDTH-1:0]    wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+  input  [WR_ADDR_WIDTH-1:0]    wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+  input                         wr_en          ; //input write enable
+  input                         wr_clk         ; //input write clock
+  input                         wr_rst         ; //input write reset
+  output [RD_DATA_WIDTH-1:0]    rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+  input  [RD_ADDR_WIDTH-1:0]    rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+  input                         rd_clk         ; //input read clock
+  input                         rd_clk_en      ; //input read clock enable
+  input                         rd_rst         ; //input read reset
+  localparams: CAS_MODE=18K, POWER_OPT=0, RESET_TYPE=ASYNC, SAMEWIDTH_EN=1, WR_BYTE_EN=0, BYTE_SIZE=8, WR_ADDR_WIDTH=9, WR_DATA_WIDTH=19, BE_WIDTH=1, WR_CLK_EN=0, WR_ADDR_STROBE_EN=0, RD_ADDR_WIDTH=9, RD_DATA_WIDTH=19, RD_BE_WIDTH=1, RD_CLK_EN=1, RD_ADDR_STROBE_EN=0, OUTPUT_REG=0, RD_OCE_EN=0, RD_CLK_OR_POL_INV=0, FAB_REG=0, INIT_EN=0, INIT_FILE=NONE, INIT_FORMAT=HEX, RST_VAL_EN=0
+ip_ram_cpu2_tage: PASS width=16, depth=512, output register=0, latency=1, byte write=0, init=1 G:/orca/p155/EdRV32-FPGA/w1n/ipcore/ip_ram_cpu2_tage/ip_ram_cpu2_tage.dat
+  input  [WR_DATA_WIDTH-1:0]    wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+  input  [WR_ADDR_WIDTH-1:0]    wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+  input                         wr_en          ; //input write enable
+  input                         wr_clk         ; //input write clock
+  input                         wr_rst         ; //input write reset
+  output [RD_DATA_WIDTH-1:0]    rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+  input  [RD_ADDR_WIDTH-1:0]    rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+  input                         rd_clk         ; //input read clock
+  input                         rd_clk_en      ; //input read clock enable
+  input                         rd_rst         ; //input read reset
+  localparams: CAS_MODE=18K, POWER_OPT=0, RESET_TYPE=ASYNC, SAMEWIDTH_EN=1, WR_BYTE_EN=0, BYTE_SIZE=8, WR_ADDR_WIDTH=9, WR_DATA_WIDTH=16, BE_WIDTH=1, WR_CLK_EN=0, WR_ADDR_STROBE_EN=0, RD_ADDR_WIDTH=9, RD_DATA_WIDTH=16, RD_BE_WIDTH=1, RD_CLK_EN=1, RD_ADDR_STROBE_EN=0, OUTPUT_REG=0, RD_OCE_EN=0, RD_CLK_OR_POL_INV=0, FAB_REG=0, INIT_EN=1, INIT_FILE=G:/orca/p155/EdRV32-FPGA/w1n/ipcore/ip_ram_cpu2_tage/ip_ram_cpu2_tage.dat, INIT_FORMAT=HEX, RST_VAL_EN=0
+ip_ram_cpu2_tage_train: PASS width=16, depth=512, output register=0, latency=1, byte write=0, init=1 G:/orca/p155/EdRV32-FPGA/w1n/ipcore/ip_ram_cpu2_tage_train/ip_ram_cpu2_tage_train.dat
+  input  [WR_DATA_WIDTH-1:0]    wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+  input  [WR_ADDR_WIDTH-1:0]    wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+  input                         wr_en          ; //input write enable
+  input                         wr_clk         ; //input write clock
+  input                         wr_rst         ; //input write reset
+  output [RD_DATA_WIDTH-1:0]    rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+  input  [RD_ADDR_WIDTH-1:0]    rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+  input                         rd_clk         ; //input read clock
+  input                         rd_clk_en      ; //input read clock enable
+  input                         rd_rst         ; //input read reset
+  localparams: CAS_MODE=18K, POWER_OPT=0, RESET_TYPE=ASYNC, SAMEWIDTH_EN=1, WR_BYTE_EN=0, BYTE_SIZE=8, WR_ADDR_WIDTH=9, WR_DATA_WIDTH=16, BE_WIDTH=1, WR_CLK_EN=0, WR_ADDR_STROBE_EN=0, RD_ADDR_WIDTH=9, RD_DATA_WIDTH=16, RD_BE_WIDTH=1, RD_CLK_EN=1, RD_ADDR_STROBE_EN=0, OUTPUT_REG=0, RD_OCE_EN=0, RD_CLK_OR_POL_INV=0, FAB_REG=0, INIT_EN=1, INIT_FILE=G:/orca/p155/EdRV32-FPGA/w1n/ipcore/ip_ram_cpu2_tage_train/ip_ram_cpu2_tage_train.dat, INIT_FORMAT=HEX, RST_VAL_EN=0
+ip_ram_mem_xbar_r: PASS width=259, depth=512, output register=0, latency=1, byte write=0, init=0
+  input  [WR_DATA_WIDTH-1:0]    wr_data        ; //input write data    [WR_DATA_WIDTH-1:0]
+  input  [WR_ADDR_WIDTH-1:0]    wr_addr        ; //input write address [WR_ADDR_WIDTH-1:0]
+  input                         wr_en          ; //input write enable
+  input                         wr_clk         ; //input write clock
+  input                         wr_rst         ; //input write reset
+  output [RD_DATA_WIDTH-1:0]    rd_data        ; //output read data    [C_RD_DATA_WIDTH-1:0]
+  input  [RD_ADDR_WIDTH-1:0]    rd_addr        ; //input read address [RD_ADDR_WIDTH-1:0]
+  input                         rd_clk         ; //input read clock
+  input                         rd_clk_en      ; //input read clock enable
+  input                         rd_rst         ; //input read reset
+  localparams: CAS_MODE=18K, POWER_OPT=0, RESET_TYPE=ASYNC, SAMEWIDTH_EN=1, WR_BYTE_EN=0, BYTE_SIZE=8, WR_ADDR_WIDTH=9, WR_DATA_WIDTH=259, BE_WIDTH=1, WR_CLK_EN=0, WR_ADDR_STROBE_EN=0, RD_ADDR_WIDTH=9, RD_DATA_WIDTH=259, RD_BE_WIDTH=1, RD_CLK_EN=1, RD_ADDR_STROBE_EN=0, OUTPUT_REG=0, RD_OCE_EN=0, RD_CLK_OR_POL_INV=0, FAB_REG=0, INIT_EN=0, INIT_FILE=NONE, INIT_FORMAT=BIN, RST_VAL_EN=0
+ip_ram_sram128: PASS width=64, depth=16384, output register=0, latency=1, byte write=1, init=1 G:/orca/p155/EdRV32-Competition-2026/tasks/win/20261202-155-min-soc-board/src/w2_none/ip_ram_sram128.dat
+  input  [ADDR_WIDTH-1 : 0]   addr        ;
+  input  [DATA_WIDTH-1 : 0]   wr_data     ;
+  output [DATA_WIDTH-1 : 0]   rd_data     ;
+  input                       wr_en       ;
+  input                       clk         ;
+  input                       clk_en      ;
+  input  [BE_WIDTH-1 : 0]     wr_byte_en  ;
+  input                       rst         ;
+  localparams: CAS_MODE=36K, POWER_OPT=0, WRITE_MODE=NORMAL_WRITE, WR_BYTE_EN=1, BYTE_SIZE=8, ADDR_WIDTH=14, DATA_WIDTH=64, BE_WIDTH=8, CLK_EN=1, ADDR_STROBE_EN=0, RD_OCE_EN=0, OUTPUT_REG=0, CLK_OR_POL_INV=0, FAB_REG=0, RESET_TYPE=ASYNC, INIT_EN=1, INIT_FILE=G:/orca/p155/EdRV32-Competition-2026/tasks/win/20261202-155-min-soc-board/src/w2_none/ip_ram_sram128.dat, INIT_FORMAT=HEX, RST_VAL_EN=0
+ip_rom_boot: PASS width=64, depth=2048, output register=0, latency=1, byte write=0, init=1 G:/orca/p155/EdRV32-Competition-2026/tasks/win/20261202-155-min-soc-board/src/ip_rom_boot.dat
+  input  [ADDR_WIDTH-1 : 0]     addr        ;
+  output [DATA_WIDTH-1 : 0]     rd_data     ;
+  input                         clk         ;
+  input                         clk_en      ;
+  input                         rst         ;
+  localparams: CAS_MODE=36K, POWER_OPT=0, ADDR_WIDTH=11, DATA_WIDTH=64, CLK_EN=1, ADDR_STROBE_EN=0, RD_OCE_EN=0, OUTPUT_REG=0, CLK_OR_POL_INV=0, FAB_REG=0, RESET_TYPE=ASYNC, INIT_EN=1, INIT_FILE=G:/orca/p155/EdRV32-Competition-2026/tasks/win/20261202-155-min-soc-board/src/ip_rom_boot.dat, INIT_FORMAT=HEX, RST_VAL_EN=0
+
+Round 3 source: G:/orca/p155/EdRV32-FPGA/w1n/ipcore round 2 IDFs; ROM uses unchanged src/ip_rom_boot.dat; SRAM uses current per-config src DAT. All IP regeneration completed normally.

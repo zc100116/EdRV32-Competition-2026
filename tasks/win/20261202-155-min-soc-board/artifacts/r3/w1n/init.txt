@@ -1,0 +1,41 @@
+ip_rom_boot BLOCK_X=0 BLOCK_Y=0: PASS all 2048 words, no x; samples 0=0x1197, 1=0x0117, 1118=0x0808
+ip_rom_boot BLOCK_X=1 BLOCK_Y=0: PASS all 2048 words, no x; samples 0=0x1000, 1=0x1002, 1118=0x0808
+ip_rom_boot BLOCK_X=2 BLOCK_Y=0: PASS all 2048 words, no x; samples 0=0x8193, 1=0x0113, 1117=0x0808
+ip_rom_boot BLOCK_X=3 BLOCK_Y=0: PASS all 2048 words, no x; samples 0=0x8001, 1=0xff81, 1117=0x0808
+ip_ram_sram128 BLOCK_X=0 BLOCK_Y=0: PASS all 2048 words, no x; samples 0=0xa197, 1=0x0117, 2047=0xa783
+ip_ram_sram128 BLOCK_X=1 BLOCK_Y=0: PASS all 2048 words, no x; samples 0=0x0000, 1=0x0002, 2047=0x0007
+ip_ram_sram128 BLOCK_X=2 BLOCK_Y=0: PASS all 2048 words, no x; samples 0=0x8193, 1=0x0113, 2047=0x8d93
+ip_ram_sram128 BLOCK_X=3 BLOCK_Y=0: PASS all 2048 words, no x; samples 0=0xcb81, 1=0xff81, 2047=0x001d
+ip_ram_sram128 BLOCK_X=0 BLOCK_Y=1: PASS all 2048 words, no x; samples 2048=0x8863, 2049=0x8d93, 4094=0x696c
+ip_ram_sram128 BLOCK_X=1 BLOCK_Y=1: PASS all 2048 words, no x; samples 2048=0x0407, 2049=0x0023, 4094=0x6164
+ip_ram_sram128 BLOCK_X=2 BLOCK_Y=1: PASS all 2048 words, no x; samples 2048=0xa783, 2049=0x8263, 4095=0x255b
+ip_ram_sram128 BLOCK_X=3 BLOCK_Y=1: PASS all 2048 words, no x; samples 2048=0x0007, 2049=0x0407, 4095=0x5d75
+ip_ram_sram128 BLOCK_X=0 BLOCK_Y=2: PASS all 2048 words, no x; samples 4096=0x5245, 4097=0x7245, 4758=0x2710
+ip_ram_sram128 BLOCK_X=1 BLOCK_Y=2: PASS all 2048 words, no x; samples 4096=0x4f52, 4097=0x6f72, 4757=0x0808
+ip_ram_sram128 BLOCK_X=2 BLOCK_Y=2: PASS all 2048 words, no x; samples 4096=0x2152, 4097=0x7372, 4758=0x0066
+ip_ram_sram128 BLOCK_X=3 BLOCK_Y=2: PASS all 2048 words, no x; samples 4096=0x0000, 4097=0x6420, 4756=0x0808
+ip_ram_sram128 BLOCK_X=0 BLOCK_Y=3: PASS all 2048 words, no x; samples 6144=0x0000, 6145=0x0000, 8191=0x0000 (all zero bank)
+ip_ram_sram128 BLOCK_X=1 BLOCK_Y=3: PASS all 2048 words, no x; samples 6144=0x0000, 6145=0x0000, 8191=0x0000 (all zero bank)
+ip_ram_sram128 BLOCK_X=2 BLOCK_Y=3: PASS all 2048 words, no x; samples 6144=0x0000, 6145=0x0000, 8191=0x0000 (all zero bank)
+ip_ram_sram128 BLOCK_X=3 BLOCK_Y=3: PASS all 2048 words, no x; samples 6144=0x0000, 6145=0x0000, 8191=0x0000 (all zero bank)
+ip_ram_sram128 BLOCK_X=0 BLOCK_Y=4: PASS all 2048 words, no x; samples 8192=0x0000, 8193=0x0000, 10239=0x0000 (all zero bank)
+ip_ram_sram128 BLOCK_X=1 BLOCK_Y=4: PASS all 2048 words, no x; samples 8192=0x0000, 8193=0x0000, 10239=0x0000 (all zero bank)
+ip_ram_sram128 BLOCK_X=2 BLOCK_Y=4: PASS all 2048 words, no x; samples 8192=0x0000, 8193=0x0000, 10239=0x0000 (all zero bank)
+ip_ram_sram128 BLOCK_X=3 BLOCK_Y=4: PASS all 2048 words, no x; samples 8192=0x0000, 8193=0x0000, 10239=0x0000 (all zero bank)
+ip_ram_sram128 BLOCK_X=0 BLOCK_Y=5: PASS all 2048 words, no x; samples 10240=0x0000, 10241=0x0000, 12287=0x0000 (all zero bank)
+ip_ram_sram128 BLOCK_X=1 BLOCK_Y=5: PASS all 2048 words, no x; samples 10240=0x0000, 10241=0x0000, 12287=0x0000 (all zero bank)
+ip_ram_sram128 BLOCK_X=2 BLOCK_Y=5: PASS all 2048 words, no x; samples 10240=0x0000, 10241=0x0000, 12287=0x0000 (all zero bank)
+ip_ram_sram128 BLOCK_X=3 BLOCK_Y=5: PASS all 2048 words, no x; samples 10240=0x0000, 10241=0x0000, 12287=0x0000 (all zero bank)
+ip_ram_sram128 BLOCK_X=0 BLOCK_Y=6: PASS all 2048 words, no x; samples 12288=0x0000, 12289=0x0000, 14335=0x0000 (all zero bank)
+ip_ram_sram128 BLOCK_X=1 BLOCK_Y=6: PASS all 2048 words, no x; samples 12288=0x0000, 12289=0x0000, 14335=0x0000 (all zero bank)
+ip_ram_sram128 BLOCK_X=2 BLOCK_Y=6: PASS all 2048 words, no x; samples 12288=0x0000, 12289=0x0000, 14335=0x0000 (all zero bank)
+ip_ram_sram128 BLOCK_X=3 BLOCK_Y=6: PASS all 2048 words, no x; samples 12288=0x0000, 12289=0x0000, 14335=0x0000 (all zero bank)
+ip_ram_sram128 BLOCK_X=0 BLOCK_Y=7: PASS all 2048 words, no x; samples 14336=0x0000, 14337=0x0000, 16383=0x0000 (all zero bank)
+ip_ram_sram128 BLOCK_X=1 BLOCK_Y=7: PASS all 2048 words, no x; samples 14336=0x0000, 14337=0x0000, 16383=0x0000 (all zero bank)
+ip_ram_sram128 BLOCK_X=2 BLOCK_Y=7: PASS all 2048 words, no x; samples 14336=0x0000, 14337=0x0000, 16383=0x0000 (all zero bank)
+ip_ram_sram128 BLOCK_X=3 BLOCK_Y=7: PASS all 2048 words, no x; samples 14336=0x0000, 14337=0x0000, 16383=0x0000 (all zero bank)
+PLL synthesized GTP_GPLL PASS I=1 M=2 F=15.625 O0=5.625; VCO=843.75 MHz; output=150 MHz
+
+Exhaustive match includes requested 64-bit address samples:
+ip_rom_boot.dat: 0=0x8001819310001197, 1=0xff81011310020117, 2=0xff0101135c0000ef, 3=0x0121202300812423
+w1_none/ip_ram_sram128.dat: 0=0xcb8181930000a197, 1=0xff81011300020117, 2=0x49c2829300009297, 3=0x4a03031300009317, 8192=0x0000000000000000

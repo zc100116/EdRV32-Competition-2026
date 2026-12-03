@@ -92,3 +92,21 @@ w2d | 79 / 155 / 31 / 546 / 58 / 56
 - ??? G:/orca/p155/bitstreams/min_soc_w1_none_r2.sbit?9,188,552 ?????? 2026-12-04 00:04:10????? w1n/run_full_r2.log????????????? w1n/synthesize ? w1n/report_timing?
 - ??????add_design IDF ?? Flow-0048 ? Flow-0163???????????????????????????? IP ???????????????? PLL ????????????????
 - ??????????? r2 ???
+
+## 第 3 轮
+- Source HEAD: eb45e3c6341656f72fd53d657ea3d37191fb1ab7; rebased onto f51394f1003e7d27b8bb59084a6d7dde71cd812f.
+- Preserved existing uncommitted round 2 results in a commit before rebase; no RTL, constraints or repository scripts changed.
+- All 16 IPs regenerated from round 2 w1n IDFs; only SRAM INIT_FILE varies per configuration; IDFs archived under artifacts/r3/idf.
+- ROM 2048 and SRAM 16384 64-bit words compared exhaustively against synthesis DRM INIT data: PASS, including first four words and midpoint.
+- PLL: 150 MHz, VCO 843.75 MHz, I=1 M=2 F=15.625 O0=5.625.
+Project | Bitstream | sys WNS/TNS ns | mem WNS/TNS ns | sys/mem estimated MHz | LUT/FF/DRM | Init
+---|---|---|---|---|---|---
+w1n | G:/orca/p155/bitstreams/min_soc_w1_none_r3.sbit | 0.010/0.000 | 0.939/0.000 | 150.2255/141.6230 | 14757/13526/64.0 | PASS
+w1f | G:/orca/p155/bitstreams/min_soc_w1_f_r3.sbit | 0.063/0.000 | 0.794/0.000 | 151.4313/138.7732 | 16728/14566/64.0 | PASS
+w1d | G:/orca/p155/bitstreams/min_soc_w1_fd_r3.sbit | -0.073/-0.277 | 0.611/0.000 | 148.3753/135.3363 | 19750/16461/64.0 | PASS
+w2n | G:/orca/p155/bitstreams/min_soc_w2_none_r3.sbit | 0.018/0.000 | 0.945/0.000 | 150.4063/141.7434 | 16792/14056/65.0 | PASS
+w2f | G:/orca/p155/bitstreams/min_soc_w2_f_r3.sbit | 0.007/0.000 | 1.042/0.000 | 150.1578/143.7195 | 18656/15101/65.0 | PASS
+w2d | G:/orca/p155/bitstreams/min_soc_w2_fd_r3.sbit | -0.173/-0.699 | 0.800/0.000 | 146.2057/138.8889 | 21739/16993/65.0 | PASS
+- Native hierarchy LUT/FF totals and control set counts: unavailable; native per-instance APM/DRM/distributed RAM mappings retained in resource_hier.txt. Timing violations, if any, are retained in the table and timing_summary.txt.
+- Board instructions updated locally for _r3 bitstreams, W2 ~11 s / W1 ~17 s CoreMark, and RUN/details/time_us/TEST output. No board download performed.
+- Stage times and detailed timing/resource/IP reports: artifacts/r3/<project>/.
