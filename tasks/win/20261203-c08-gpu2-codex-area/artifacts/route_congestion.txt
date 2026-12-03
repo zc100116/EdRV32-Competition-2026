@@ -1,0 +1,36 @@
+C08 native evidence; congestion values remain tool-reported integers without a claimed unit or causal interpretation.
+CongestionNetInfo snapshots: 42 under G:\orca\gpu2-codex-c08\EdRV32-FPGA\gpu2_tile\place_route\CongestionNetInfo
+CongestionPlot snapshots: 42 under G:\orca\gpu2-codex-c08\EdRV32-FPGA\gpu2_tile\place_route\CongestionPlot
+First native NetInfo: G:\orca\gpu2-codex-c08\EdRV32-FPGA\gpu2_tile\place_route\CongestionNetInfo\CongestionNetInfo_0.txt
+First 20 entries:
+1020	CLMA_213_769:CR0	u_tile/u_shade/s_r [0]
+987	CLMA_219_756:Q3	u_tile/u_shade/s_r [1]
+964	CLMA_183_799:CR0	u_tile/u_shade/q_row_r
+910	CLMA_273_781:Q1	u_tile/u_shade/q_first_r
+767	CLMS_267_787:Y0	u_tile/u_shade/plane_addr_w [2]
+752	CLMS_267_769:Y3	u_tile/u_shade/plane_addr_w [1]
+709	CLMS_267_787:Y1	u_tile/u_shade/plane_addr_w [0]
+581	CLMS_261_781:Y0	u_tile/u_shade/plane_addr_w [3]
+539	CLMA_297_739:Y0	u_tile/u_shade/pass_start_w
+383	CLMA_303_859:Y1	u_tile/vram_rd_slot_w [0]
+382	CLMA_303_858:Y1	u_tile/vram_rd_beat_w [1]
+375	CLMA_303_853:Y2	u_tile/vram_rd_beat_w [0]
+365	CLMA_237_757:Y0	u_tile/u_output/quad_w
+354	CLMA_303_852:Y2	u_tile/vram_rd_slot_w [1]
+347	CLMA_231_786:Y0	u_tile/u_shade/upd_w
+326	CLMA_297_577:CR0	u_tile/u_tex/u_data/u_fill_fifo/head_valid_r
+292	IOLHR_724_990:DI_TO_CLK	nt_rst_n_i
+278	CLMA_303_666:Y1	u_tile/u_tex/advance_w
+274	CLMA_297_853:Y0	u_tile/u_front/rect_job_w
+268	CLMA_243_1128:Q1	u_tile/u_geom/area_r [37]
+
+Native routing iteration samples:
+Unrouted general nets at iteration 2 (MT total route time: 7.411 sec): 36621(overused: 262819)
+Unrouted general nets at iteration 3 (MT total route time: 7.500 sec): 32310(overused: 200438)
+Unrouted general nets at iteration 43 (MT total route time: 0.197 sec): 0(overused: 0)
+Unrouted nets at iteration 44 (0.701 sec): 1
+Unrouted nets at iteration 45 (0.295 sec): 1
+Unrouted nets at iteration 46 (0.957 sec): 0
+Full router log: G:\orca\gpu2-codex-c08\EdRV32-FPGA\gpu2_tile/place_route/run.log
+Native PNR report states all 41,580 nets routed successfully; PNR route critical path ?106 ps (place +362 ps), see native run log.
+C07 reference: 45 CongestionNetInfo and 45 CongestionPlot snapshots. C07 first NetInfo values include q_row_r 741, plane_addr_w bits 638/634/603/586, s_r[0]/[1] 634/629; C08 first snapshot lists q_row_r 964, plane_addr_w [0..3] 709/767/752/581, s_r[0]/[1] 1020/987. This compares tool numbers only; placement/cell changes and ranking effects prevent a single-cause inference.

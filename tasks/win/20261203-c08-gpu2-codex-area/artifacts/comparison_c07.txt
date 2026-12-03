@@ -1,0 +1,12 @@
+Metric	C07	C08	Delta C08-C07
+Measured RTL	4f593b86161dbeeac3803fa5281bdb60923daa9b	0a61e7fe47d84bbd2c3abe1dfff8633097a30d4e	A shared interpolation + C tag-bank combination
+Slow setup WNS/TNS ns	+0.128 / 0	-0.106 / -0.106	-0.234 WNS
+Slow setup failing / total endpoints	0 / 92859	1 / 86730	counts differ with mapped design
+Slow hold WHS/THS ns	+0.121 / 0	+0.141 / 0	+0.020 WHS
+Fast setup WNS/TNS ns	+2.484 / 0	+2.362 / 0	-0.122 WNS
+Fast hold WHS/THS ns	+0.099 / 0	+0.100 / 0	+0.001 WHS
+Estimated frequency MHz	168.5488	162.1534	-6.3954
+Device map LUT/FF	27660 / 24399	27271 / 23903	-389 / -496
+Post-PNR LUT/FF (CLMA+CLMS used LUT / FF)	31414 / 24399	31144 / 23903	-270 / -496
+Distributed RAM/APM/DRM	2882 / 47 / 18	2386 / 47 / 22	-496 / 0 / +4
+Post-PNR CLMA/CLMS units	8047 / 2608	8084 / 2423	+37 / -185
