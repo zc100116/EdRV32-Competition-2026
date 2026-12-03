@@ -63,10 +63,10 @@ q_s_r	1	+0.703ns; L5; logic 1.417ns; route 3.528ns; skew -0.083ns; u_tile/u_setu
 
 ## Tag DRM and plane/texture address families
 family	count	worst path
-tag DRM input ports	2	+0.548ns; L6; logic 2.560ns; route 2.890ns; skew -0.035ns; u_tile/u_tex/u_tags/g_bank[3].u_tag/u_tag/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp36/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/CLKB -> u_tile/u_tex/u_tags/g_bank[3].u_tag/u_tag/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp36/ADDR_LOOP[0].DATA_LOOP[1].U_GTP_DRM18K_E1/gopdrm_18k/WEA
-tag DRM output->fwd CE	0	not returned in Slow top-2000
+DRM QB data -> tag-bank WEA	2	+0.548ns; L4-6; logic 2.560-2.561ns; route 2.809-2.890ns; skew -0.035..-0.028ns; worst: DRM_226_1194/QB0[7] -> tag_q_w[103] -> N601.eq carry -> N605_1 -> pass_data_w[3] -> N593_1 -> g_bank[3].wr_w -> DRM_226_1164/WEA[0]
+tag DRM QB data -> fwd_tag_r CE	102	+0.071ns; L5; logic 2.718ns; route 2.759ns; skew -0.225ns; worst: DRM_226_1164/QB1[2] -> tag_q_w[66] -> N586.eq carry -> N577 LUT6 -> fwd_tag_r[76]/CE
 tag DRM output->fwd D	0	not returned in Slow top-2000
-tag DRM CLKB->fwd CE	102	+0.071ns; L5; logic 2.718ns; route 2.759ns; skew -0.225ns; u_tile/u_tex/u_tags/g_bank[2].u_tag/u_tag/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp36/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/CLKB -> u_tile/u_tex/u_tags/fwd_tag_r[76]/opit_0/CE
+CLKB timing startpoint note: the path is classified by its native clock-to-output data arc from the DRM QB pin, not as an independent clock-network path; see the arc summaries below.
 plane address -> RAM endpoint	0	not returned in Slow top-2000
 tex advance/ready -> coordinate RAM	0	not returned in Slow top-2000
 
@@ -119,3 +119,14 @@ u_tile/u_shade/u_rect_walk	g_unit[].row_s_r[]	3	+0.654	6-6	1.069-1.069	3.899-3.9
 u_tile/u_shade/u_rect_walk	g_unit[].dx_s_r[]	3	+0.675	4-4	0.903-1.025	3.926-4.040	-0.147..-0.147	u_tile/u_shade/prims_r[4]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_shade/u_rect_walk/g_unit[0].dx_s_r[21]/opit_0/CE
 u_tile/u_shade/u_rect_walk	g_unit[].dx_t_r[]	3	+0.675	4-4	0.903-1.025	3.926-4.023	-0.147..-0.143	u_tile/u_shade/prims_r[4]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[12]/opit_0/CE
 u_tile/u_shade/u_rect_walk	g_unit[].dy_s_r[]	3	+0.678	4-4	0.903-0.903	4.017-4.049	-0.148..-0.143	u_tile/u_shade/prims_r[4]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_shade/u_rect_walk/g_unit[1].dy_s_r[23]/opit_0/CE
+
+
+## Tag DRM clock-to-output data arcs (Slow setup top-2000)
+
+Classification uses the native timing arc after the DRM clock pin. The Startpoint field is CLKB, followed by the DRM QB output tco arc, which launches the combinational data path. The upstream clock tree to CLKB and capture CLK remain clock arrival paths; they are not described as data logic.
+
+Forwarding CE: 102 paths, worst slack +0.071 ns, 5 levels, logic 2.718 ns, route 2.759 ns, skew -0.225 ns. The native top-20 path is DRM_226_1164/CLKB[1] -> QB1[2] (tco 1.644 ns) -> tag_q_w[66] -> N586.eq_* carry chain -> N577/LUT6 -> fwd_tag_r[76]/CE. The destination family ranges are 3-5 levels, logic 2.313-2.718 ns, route 2.239-2.957 ns, skew -0.246..-0.190 ns. fwd_tag_r D/data endpoint count is 0 in this window.
+
+Miss RAM WE: 62 paths total, g_part[0..3] counts 21/16/15/10; worst slack +0.131 ns, 4-6 levels, logic 0.897-2.724 ns, route 2.663-4.074 ns, skew -0.235..-0.095 ns. A native top-20 path is DRM_226_1194/CLKB[0] -> QB0[7] (tco 1.644 ns) -> tag_q_w[103] -> N601.eq_* carry chain -> N605_1/L6 -> pass_data_w[3] -> write_bin_r[0] -> miss_push_w -> g_part[0].read_r[6]/WE; miss_push_w has native net fanout 113.
+
+Tag-bank DRM WEA: 2 paths, worst slack +0.548 ns, 4-6 levels, logic 2.560-2.561 ns, route 2.809-2.890 ns, skew -0.035..-0.028 ns. Worst native path: DRM_226_1194/CLKB[0] -> QB0[7] (tco 1.644 ns) -> tag_q_w[103] -> N601.eq_* carry chain -> N605_1/L6 -> pass_data_w[3] -> N593_1/L6 -> g_bank[3].wr_w -> DRM_226_1164/WEA[0]. These are data arcs terminating at CE/WE/WEA control pins, despite the CLKB startpoint field.
