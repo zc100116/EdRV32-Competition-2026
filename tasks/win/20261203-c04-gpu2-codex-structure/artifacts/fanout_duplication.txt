@@ -1,0 +1,248 @@
+C04 RTL HEAD 67ef98174; PDS 2022.2-SP6.1 build 138931.
+Inline syn_maxfan=128 RTL objects: q_row_r; s_r[2:0]; plane_addr_w[3:0]; upd_w; out0_w; out1_w; vram_rd_en_w; vram_rd_slot_w[1:0]; vram_rd_beat_w[1:0]; grad_slot_w[3:0]; emit_w; fill_rd_en_w; fill_rd_addr_w[5:0].
+ADS synthesize/run.log: 424 syn_maxfan warnings, each says a lutcarry net fanout >10000 "but wasn't replicated". The warnings identify carry resources/nets, not a one-to-one disposition for each RTL annotation. No explicit ignored/unsupported attribute warning for the named RTL objects was found.
+Exact annotation-name matches in DMR high-fanout table (net/bit, driver, fanout):
+q_row_r: no exact-name mapped row; mapping may rename/absorb the RTL signal, disposition not individually established
+s_r: no exact-name mapped row; mapping may rename/absorb the RTL signal, disposition not individually established
+plane_addr_w: no exact-name mapped row; mapping may rename/absorb the RTL signal, disposition not individually established
+upd_w: no exact-name mapped row; mapping may rename/absorb the RTL signal, disposition not individually established
+out0_w: no exact-name mapped row; mapping may rename/absorb the RTL signal, disposition not individually established
+out1_w: no exact-name mapped row; mapping may rename/absorb the RTL signal, disposition not individually established
+vram_rd_en_w: no exact-name mapped row; mapping may rename/absorb the RTL signal, disposition not individually established
+vram_rd_slot_w: no exact-name mapped row; mapping may rename/absorb the RTL signal, disposition not individually established
+vram_rd_beat_w: no exact-name mapped row; mapping may rename/absorb the RTL signal, disposition not individually established
+grad_slot_w: no exact-name mapped row; mapping may rename/absorb the RTL signal, disposition not individually established
+emit_w: no exact-name mapped row; mapping may rename/absorb the RTL signal, disposition not individually established
+fill_rd_en_w: no exact-name mapped row; mapping may rename/absorb the RTL signal, disposition not individually established
+fill_rd_addr_w: no exact-name mapped row; mapping may rename/absorb the RTL signal, disposition not individually established
+
+Top 25 non-clock entries from DMR Other High Fanout Signal; entries remain exact mapped net/bit names.
+N0_0	N0_0	1519
+u_tile/u_tex/advance_w	u_tile/u_tex/u_tags/N510_5	1154
+u_tile/u_tex/u_tags/t1_load_w	u_tile/u_tex/u_tags/N502	723
+u_tile/u_shade/N1449_inv	u_tile/u_shade/N1449	551
+u_tile/u_shade/N1636	u_tile/u_shade/N1636	549
+u_tile/u_shade/g_tex[2].upd_out_w	u_tile/u_shade/N281	394
+u_tile/vram_wr_beat_w [1]	u_tile/u_fetch/beat_r[1]	392
+u_tile/vram_wr_beat_w [0]	u_tile/u_fetch/beat_r[0]	392
+u_tile/vram_wr_slot_w [0]	u_tile/u_fetch/u_rec_route/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[6]	384
+u_tile/vram_wr_slot_w [1]	u_tile/u_fetch/u_rec_route/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[7]	384
+u_tile/u_tex/u_data/u_fill_fifo/head_valid_r	u_tile/u_tex/u_data/u_fill_fifo/head_valid_r	345
+u_tile/u_geom/area_r [37]	u_tile/u_geom/area_r[37]	334
+u_tile/u_shade/u_rect_walk/g_unit[0].load_w	u_tile/u_shade/u_rect_walk/N8	308
+u_tile/u_shade/prim_take_w	u_tile/u_shade/N52_5	302
+u_tile/u_shade/quad_pay_w	u_tile/u_shade/N1177	298
+u_tile/u_shade/rect_pay_w	u_tile/u_shade/u_rect_walk/N163_4	296
+u_tile/u_front/rect_job_w	u_tile/u_front/u_rect/N507	284
+u_tile/u_geom/start_w	u_tile/u_geom/N1	277
+u_tile/u_output/emit0_w	u_tile/u_output/N190_6	273
+u_tile/u_front/other_w	u_tile/u_front/N7_2	269
+u_tile/u_tex/N185	u_tile/u_tex/N185	266
+u_tile/u_tex/u_data/half_r	u_tile/u_tex/u_data/half_r	264
+u_tile/u_tex/u_data/fill_wr_addr_w [2]	u_tile/u_tex/u_data/u_fill_fifo/write_bin_r[2]	263
+u_tile/u_tex/u_data/fill_wr_addr_w [3]	u_tile/u_tex/u_data/u_fill_fifo/write_bin_r[3]	262
+u_tile/u_tex/u_data/fill_wr_addr_w [1]	u_tile/u_tex/u_data/u_fill_fifo/write_bin_r[1]	262
+
+P&R explicit Place-6001 replication messages: 61 (origins), physical additions catalogued below. This is actual placement replication evidence; it does not attribute replication to a particular syn_maxfan annotation.
+I: Place-6001: Add the new LUT instances CLMA_567_852(/devDL6) replicated by the LUT instance CLMS_609_871(/devAL6_S).
+  Origin u_tile/u_shade/u_rect_walk/N151_3/LUT6_inst replicates:
+  CLMA_567_852(/devDL6) : u_tile/u_shade/u_rect_walk/N151_3/LUT6_inst_1(gopLUT6)
+I: Place-6001: Add the new LUT instances CLMA_597_792(/devCL6) CLMA_609_870(/devBL6) replicated by the LUT instance CLMS_573_847(/devAL6_S).
+  Origin u_tile/u_tex/N57/gateop replicates:
+  CLMA_597_792(/devCL6) : u_tile/u_tex/N57/gateop_1(gopLUT6)
+  CLMA_609_870(/devBL6) : u_tile/u_tex/N57/gateop_2(gopLUT6)
+I: Place-6001: Add the new LUT instances CLMS_579_853(/devBL6L5Q_S) replicated by the LUT instance CLMA_567_744(/devDL6L5Q).
+  Origin u_tile/u_shade/N1201[139]/LUT6D_inst replicates:
+  CLMS_579_853(/devBL6L5Q_S) : u_tile/u_shade/N1201[139]/LUT6D_inst_1(gopLUT6L5)
+I: Place-6001: Add the new LUT instances CLMA_555_703(/devCL6) CLMA_555_727(/devCL6) replicated by the LUT instance CLMS_543_697(/devCL6_S).
+  Origin u_tile/u_output/N190_6/gateop replicates:
+  CLMA_555_703(/devCL6) : u_tile/u_output/N190_6/gateop_1(gopLUT6)
+  CLMA_555_727(/devCL6) : u_tile/u_output/N190_6/gateop_2(gopLUT6)
+I: Place-6001: Add the new LUT instances CLMA_555_697(/devAL6) replicated by the LUT instance CLMA_555_793(/devCL6).
+  Origin u_tile/u_output/N209/LUT6_inst replicates:
+  CLMA_555_697(/devAL6) : u_tile/u_output/N209/LUT6_inst_1(gopLUT6)
+I: Place-6001: Add the new FF instances CLMA_663_828(/FF0/FF) CLMA_663_852(/FFAPP1/FF) replicated by the FF instance CLMA_687_894(/FFAPP3/FF) .
+  Origin u_tile/u_tex/state0_r[33]/opit_0 replicates:
+  CLMA_663_828(/FF0/FF)  : u_tile/u_tex/state0_r[33]/opit_1(gopQ)
+  CLMA_663_852(/FFAPP1/FF)  : u_tile/u_tex/state0_r[33]/opit_2(gopQ)
+I: Place-6001: Add the new FF instances CLMA_447_618(/FF3/FF) replicated by the FF instance CLMA_465_642(/FF0/FF) .
+  Origin u_tile/u_front/sel2_r[0]/opit_0 replicates:
+  CLMA_447_618(/FF3/FF)  : u_tile/u_front/sel2_r[0]/opit_1(gopQ)
+I: Place-6001: Add the new LUT instances CLMA_591_900(/devDL6) replicated by the LUT instance CLMA_603_894(/devDL6).
+  Origin u_tile/u_shade/N1268_0[1]_1/LUT6_inst replicates:
+  CLMA_591_900(/devDL6) : u_tile/u_shade/N1268_0[1]_1/LUT6_inst_1(gopLUT6)
+I: Place-6001: Add the new FF instances CLMA_351_630(/FFAPP3/FF) replicated by the FF instance CLMA_327_624(/FF2/FF) .
+  Origin u_tile/u_geom/tx_r[6]/opit_0 replicates:
+  CLMA_351_630(/FFAPP3/FF)  : u_tile/u_geom/tx_r[6]/opit_1(gopQ)
+I: Place-6001: Add the new LUT instances CLMA_183_876(/devBL6) replicated by the LUT instance CLMA_153_846(/devCL6).
+  Origin u_tile/u_setup/u_nb/N345_1_17/LUT6_inst replicates:
+  CLMA_183_876(/devBL6) : u_tile/u_setup/u_nb/N345_1_17/LUT6_inst_1(gopLUT6)
+I: Place-6001: Add the new LUT instances CLMA_579_894(/devCL6) replicated by the LUT instance CLMA_603_889(/devCL6).
+  Origin u_tile/u_shade/N1268_0[4]_1/LUT6_inst replicates:
+  CLMA_579_894(/devCL6) : u_tile/u_shade/N1268_0[4]_1/LUT6_inst_1(gopLUT6)
+I: Place-6001: Add the new LUT instances CLMA_267_738(/devL7L6CD) replicated by the LUT instance CLMA_327_744(/devL7L6AB).
+  Origin u_tile/u_setup/N1467_9_muxf7 replicates:
+  CLMA_267_738(/devL7L6CD) : u_tile/u_setup/N1467_9_muxf7_1(gopLUT7L6AB)
+I: Place-6001: Add the new LUT instances CLMA_579_894(/devDL6) replicated by the LUT instance CLMA_597_894(/devCL6).
+  Origin u_tile/u_shade/N1268_0[0]/gateop replicates:
+  CLMA_579_894(/devDL6) : u_tile/u_shade/N1268_0[0]/gateop_1(gopLUT6)
+I: Place-6001: Add the new FF instances CLMS_291_733(/FF0/FF) CLMA_327_745(/FFAPP2/FF) replicated by the FF instance CLMA_315_738(/FF2/FF) .
+  Origin u_tile/u_setup/u_plus/bypass_len_r[1][0]/opit_0 replicates:
+  CLMS_291_733(/FF0/FF)  : u_tile/u_setup/u_plus/bypass_len_r[1][0]/opit_1(gopQ)
+  CLMA_327_745(/FFAPP2/FF)  : u_tile/u_setup/u_plus/bypass_len_r[1][0]/opit_2(gopQ)
+I: Place-6001: Add the new LUT instances CLMA_153_847(/devDL6) replicated by the LUT instance CLMA_183_877(/devAL6).
+  Origin u_tile/u_setup/u_nb/N345_1_13/LUT6_inst replicates:
+  CLMA_153_847(/devDL6) : u_tile/u_setup/u_nb/N345_1_13/LUT6_inst_1(gopLUT6)
+I: Place-6001: Add the new FF instances CLMA_507_612(/FF0/FF) replicated by the FF instance CLMA_483_648(/FFAPP2/FF) .
+  Origin u_tile/u_front/sel1_r[2]/opit_0 replicates:
+  CLMA_507_612(/FF0/FF)  : u_tile/u_front/sel1_r[2]/opit_1(gopQ)
+I: Place-6001: Add the new LUT instances CLMA_591_780(/devAL6L5Q) CLMA_591_786(/devDL6L5Q) replicated by the LUT instance CLMS_597_787(/devBL6L5Q_S).
+  Origin u_tile/u_tex/N54_3/LUT6D_inst replicates:
+  CLMA_591_780(/devAL6L5Q) : u_tile/u_tex/N54_3/LUT6D_inst_1(gopLUT6L5)
+  CLMA_591_786(/devDL6L5Q) : u_tile/u_tex/N54_3/LUT6D_inst_2(gopLUT6L5)
+I: Place-6001: Add the new FF instances CLMA_507_612(/FFAPP1/FF) replicated by the FF instance CLMA_483_648(/FF1/FF) .
+  Origin u_tile/u_front/sel1_r[1]/opit_0 replicates:
+  CLMA_507_612(/FFAPP1/FF)  : u_tile/u_front/sel1_r[1]/opit_1(gopQ)
+I: Place-6001: Add the new FF instances CLMS_447_613(/FFAPP0/FF) replicated by the FF instance CLMA_465_636(/FF2/FF) .
+  Origin u_tile/u_front/sel1_r[0]/opit_0 replicates:
+  CLMS_447_613(/FFAPP0/FF)  : u_tile/u_front/sel1_r[0]/opit_1(gopQ)
+I: Place-6001: Add the new LUT instances CLMS_669_829(/devBL6L5Q_S) replicated by the LUT instance CLMA_669_810(/devBL6L5Q).
+  Origin u_tile/u_tex/u_addr/N690_4[14]/LUT6D_inst replicates:
+  CLMS_669_829(/devBL6L5Q_S) : u_tile/u_tex/u_addr/N690_4[14]/LUT6D_inst_1(gopLUT6L5)
+I: Place-6001: Add the new LUT instances CLMA_543_810(/devDL6) CLMS_573_823(/devCL6_S) replicated by the LUT instance CLMS_543_847(/devDL6_S).
+  Origin u_tile/u_shade/N2_0[1]_1/LUT6_inst replicates:
+  CLMA_543_810(/devDL6) : u_tile/u_shade/N2_0[1]_1/LUT6_inst_1(gopLUT6)
+  CLMS_573_823(/devCL6_S) : u_tile/u_shade/N2_0[1]_1/LUT6_inst_2(gopLUT6)
+I: Place-6001: Add the new LUT instances CLMS_177_853(/devDL6_S) replicated by the LUT instance CLMA_147_870(/devAL6).
+  Origin u_tile/u_setup/u_nb/N345_1_21/LUT6_inst replicates:
+  CLMS_177_853(/devDL6_S) : u_tile/u_setup/u_nb/N345_1_21/LUT6_inst_1(gopLUT6)
+I: Place-6001: Add the new FF instances CLMA_615_822(/FF2/FF) replicated by the FF instance CLMS_579_823(/FF2/FF) .
+  Origin u_tile/u_tex/state0_r[9]/opit_0 replicates:
+  CLMA_615_822(/FF2/FF)  : u_tile/u_tex/state0_r[9]/opit_1(gopQ)
+I: Place-6001: Add the new FF instances CLMA_639_744(/FFAPP2/FF) CLMA_663_708(/FFAPP2/FF) CLMA_663_786(/FFAPP2/FF) replicated by the FF instance CLMA_663_768(/FFAPP1/FF) .
+  Origin u_tile/u_tex/u_tags/u_miss/write_bin_r[0]/opit_0_inv_L5Q replicates:
+  CLMA_639_744(/FFAPP2/FF)  : u_tile/u_tex/u_tags/u_miss/write_bin_r[0]/opit_0_inv_L5Q_1(gopLUT6L5Q)
+  CLMA_663_708(/FFAPP2/FF)  : u_tile/u_tex/u_tags/u_miss/write_bin_r[0]/opit_0_inv_L5Q_2(gopLUT6L5Q)
+  CLMA_663_786(/FFAPP2/FF)  : u_tile/u_tex/u_tags/u_miss/write_bin_r[0]/opit_0_inv_L5Q_3(gopLUT6L5Q)
+I: Place-6001: Add the new LUT instances CLMS_195_751(/devBL6_S) replicated by the LUT instance CLMA_183_775(/devBL6).
+  Origin u_tile/u_setup/u_plus/u_norm/N345_1_13/LUT6_inst replicates:
+  CLMS_195_751(/devBL6_S) : u_tile/u_setup/u_plus/u_norm/N345_1_13/LUT6_inst_1(gopLUT6)
+I: Place-6001: Add the new LUT instances CLMS_543_823(/devCL6_S) CLMA_573_822(/devDL6) replicated by the LUT instance CLMA_543_840(/devDL6).
+  Origin u_tile/u_shade/N2_0[2]_1/LUT6_inst replicates:
+  CLMS_543_823(/devCL6_S) : u_tile/u_shade/N2_0[2]_1/LUT6_inst_1(gopLUT6)
+  CLMA_573_822(/devDL6) : u_tile/u_shade/N2_0[2]_1/LUT6_inst_2(gopLUT6)
+I: Place-6001: Add the new FF instances CLMA_351_637(/FF0/FF) replicated by the FF instance CLMA_327_630(/FF0/FF) .
+  Origin u_tile/u_geom/tx_r[10]/opit_0 replicates:
+  CLMA_351_637(/FF0/FF)  : u_tile/u_geom/tx_r[10]/opit_1(gopQ)
+I: Place-6001: Add the new LUT instances CLMS_543_823(/devDL6_S) replicated by the LUT instance CLMA_555_817(/devCL6).
+  Origin u_tile/u_shade/N2_0[0]/gateop replicates:
+  CLMS_543_823(/devDL6_S) : u_tile/u_shade/N2_0[0]/gateop_1(gopLUT6)
+I: Place-6001: Add the new FF instances CLMA_387_709(/FF2/FF) replicated by the FF instance CLMA_399_733(/FF0/FF) .
+  Origin u_tile/u_front/scissor_xy_r[14]/opit_0 replicates:
+  CLMA_387_709(/FF2/FF)  : u_tile/u_front/scissor_xy_r[14]/opit_1(gopQ)
+I: Place-6001: Add the new LUT instances CLMA_543_810(/devCL6) CLMA_579_828(/devDL6) replicated by the LUT instance CLMA_555_799(/devBL6).
+  Origin u_tile/u_shade/N2_0[3]_1/LUT6_inst replicates:
+  CLMA_543_810(/devCL6) : u_tile/u_shade/N2_0[3]_1/LUT6_inst_1(gopLUT6)
+  CLMA_579_828(/devDL6) : u_tile/u_shade/N2_0[3]_1/LUT6_inst_2(gopLUT6)
+I: Place-6001: Add the new FF instances CLMA_615_823(/FFAPP0/FF) replicated by the FF instance CLMA_645_816(/FF0/FF) .
+  Origin u_tile/u_tex/state0_r[10]/opit_0 replicates:
+  CLMA_615_823(/FFAPP0/FF)  : u_tile/u_tex/state0_r[10]/opit_1(gopQ)
+I: Place-6001: Add the new LUT instances CLMS_495_901(/devAL6_S) CLMA_501_936(/devBL6) replicated by the LUT instance CLMA_537_852(/devCL6).
+  Origin u_tile/u_shade/N186_copy[1]_1/gateop replicates:
+  CLMS_495_901(/devAL6_S) : u_tile/u_shade/N186_copy[1]_1/gateop_1(gopLUT6)
+  CLMA_501_936(/devBL6) : u_tile/u_shade/N186_copy[1]_1/gateop_2(gopLUT6)
+I: Place-6001: Add the new LUT instances CLMA_495_648(/devCL6L5Q) replicated by the LUT instance CLMS_513_655(/devDL6L5Q_S).
+  Origin u_tile/u_front/N241_1/LUT6D_inst replicates:
+  CLMA_495_648(/devCL6L5Q) : u_tile/u_front/N241_1/LUT6D_inst_1(gopLUT6L5)
+I: Place-6001: Add the new FF instances CLMA_573_828(/FF0/FF) replicated by the FF instance CLMA_555_858(/FFAPP2/FF) .
+  Origin u_tile/u_shade/tex_en_r[1]/opit_0 replicates:
+  CLMA_573_828(/FF0/FF)  : u_tile/u_shade/tex_en_r[1]/opit_1(gopQ)
+I: Place-6001: Add the new FF instances CLMA_615_823(/FFAPP3/FF) replicated by the FF instance CLMA_645_816(/FF1/FF) .
+  Origin u_tile/u_tex/state1_r[10]/opit_0 replicates:
+  CLMA_615_823(/FFAPP3/FF)  : u_tile/u_tex/state1_r[10]/opit_1(gopQ)
+I: Place-6001: Add the new FF instances CLMA_369_625(/FF3/FF) replicated by the FF instance CLMA_387_618(/FF2/FF) .
+  Origin u_tile/u_geom/ty_r[6]/opit_0 replicates:
+  CLMA_369_625(/FF3/FF)  : u_tile/u_geom/ty_r[6]/opit_1(gopQ)
+I: Place-6001: Add the new LUT instances CLMA_507_852(/devCL6) CLMA_519_931(/devDL6) replicated by the LUT instance CLMA_537_847(/devDL6).
+  Origin u_tile/u_shade/N186_copy[0]_2/gateop replicates:
+  CLMA_507_852(/devCL6) : u_tile/u_shade/N186_copy[0]_2/gateop_1(gopLUT6)
+  CLMA_519_931(/devDL6) : u_tile/u_shade/N186_copy[0]_2/gateop_2(gopLUT6)
+I: Place-6001: Add the new LUT instances CLMS_495_865(/devCL6_S) CLMA_519_936(/devCL6) replicated by the LUT instance CLMA_537_847(/devCL6).
+  Origin u_tile/u_shade/N186_copy[1]_2/gateop replicates:
+  CLMS_495_865(/devCL6_S) : u_tile/u_shade/N186_copy[1]_2/gateop_1(gopLUT6)
+  CLMA_519_936(/devCL6) : u_tile/u_shade/N186_copy[1]_2/gateop_2(gopLUT6)
+I: Place-6001: Add the new FF instances CLMA_429_721(/FF0/FF) replicated by the FF instance CLMA_471_703(/FF2/FF) .
+  Origin u_tile/u_front/scissor_wh_r[23]/opit_0 replicates:
+  CLMA_429_721(/FF0/FF)  : u_tile/u_front/scissor_wh_r[23]/opit_1(gopQ)
+I: Place-6001: Add the new LUT instances CLMS_195_769(/devDL6_S) replicated by the LUT instance CLMS_195_757(/devDL6_S).
+  Origin u_tile/u_setup/u_plus/u_norm/N345_1_5/LUT6_inst replicates:
+  CLMS_195_769(/devDL6_S) : u_tile/u_setup/u_plus/u_norm/N345_1_5/LUT6_inst_1(gopLUT6)
+I: Place-6001: Add the new LUT instances CLMA_507_690(/devAL6) CLMA_507_708(/devDL6) replicated by the LUT instance CLMA_537_702(/devDL6).
+  Origin u_tile/u_fetch/N709_sum3/gateop replicates:
+  CLMA_507_690(/devAL6) : u_tile/u_fetch/N709_sum3/gateop_1(gopLUT6)
+  CLMA_507_708(/devDL6) : u_tile/u_fetch/N709_sum3/gateop_2(gopLUT6)
+I: Place-6001: Add the new FF instances CLMA_537_870(/FFAPP0/FF) replicated by the FF instance CLMA_531_864(/FFAPP1/FF) .
+  Origin u_tile/u_shade/tex_en_r[0]/opit_0 replicates:
+  CLMA_537_870(/FFAPP0/FF)  : u_tile/u_shade/tex_en_r[0]/opit_1(gopQ)
+I: Place-6001: Add the new FF instances CLMA_369_619(/FF1/FF) replicated by the FF instance CLMA_387_618(/FF1/FF) .
+  Origin u_tile/u_geom/ty_r[7]/opit_0 replicates:
+  CLMA_369_619(/FF1/FF)  : u_tile/u_geom/ty_r[7]/opit_1(gopQ)
+I: Place-6001: Add the new LUT instances CLMS_495_901(/devCL6_S) CLMA_501_937(/devBL6) replicated by the LUT instance CLMA_537_852(/devAL6).
+  Origin u_tile/u_shade/N186_copy[0]_1/gateop replicates:
+  CLMS_495_901(/devCL6_S) : u_tile/u_shade/N186_copy[0]_1/gateop_1(gopLUT6)
+  CLMA_501_937(/devBL6) : u_tile/u_shade/N186_copy[0]_1/gateop_2(gopLUT6)
+I: Place-6001: Add the new FF instances CLMA_615_828(/FF3/FF) replicated by the FF instance CLMS_639_871(/FF0/FF) .
+  Origin u_tile/u_tex/state1_r[11]/opit_0 replicates:
+  CLMA_615_828(/FF3/FF)  : u_tile/u_tex/state1_r[11]/opit_1(gopQ)
+I: Place-6001: Add the new LUT instances CLMA_675_949(/devAL6L5Q) replicated by the LUT instance CLMS_711_943(/devBL6L5Q_S).
+  Origin u_tile/u_tex/u_addr/N72[3]/LUT6D_inst replicates:
+  CLMA_675_949(/devAL6L5Q) : u_tile/u_tex/u_addr/N72[3]/LUT6D_inst_1(gopLUT6L5)
+I: Place-6001: Add the new FF instances CLMA_369_630(/FFAPP1/FF) replicated by the FF instance CLMA_387_618(/FF3/FF) .
+  Origin u_tile/u_geom/ty_r[8]/opit_0 replicates:
+  CLMA_369_630(/FFAPP1/FF)  : u_tile/u_geom/ty_r[8]/opit_1(gopQ)
+I: Place-6001: Add the new LUT instances CLMA_177_798(/devCL6) replicated by the LUT instance CLMA_201_775(/devAL6).
+  Origin u_tile/u_setup/u_plus/u_norm/N345_1_8/LUT6_inst replicates:
+  CLMA_177_798(/devCL6) : u_tile/u_setup/u_plus/u_norm/N345_1_8/LUT6_inst_1(gopLUT6)
+I: Place-6001: Add the new LUT instances CLMA_501_1008(/devBL6) CLMS_507_997(/devBL6_S) replicated by the LUT instance CLMA_507_1026(/devAL6).
+  Origin u_tile/u_shade/u_persp/N956_1_44/LUT6_inst replicates:
+  CLMA_501_1008(/devBL6) : u_tile/u_shade/u_persp/N956_1_44/LUT6_inst_1(gopLUT6)
+  CLMS_507_997(/devBL6_S) : u_tile/u_shade/u_persp/N956_1_44/LUT6_inst_2(gopLUT6)
+I: Place-6001: Add the new LUT instances CLMA_501_864(/devBL6) CLMA_555_822(/devCL6) CLMA_537_870(/devBL6) replicated by the LUT instance CLMA_519_828(/devAL6).
+  Origin u_tile/u_shade/N186_copy[0]_6/gateop replicates:
+  CLMA_501_864(/devBL6) : u_tile/u_shade/N186_copy[0]_6/gateop_1(gopLUT6)
+  CLMA_555_822(/devCL6) : u_tile/u_shade/N186_copy[0]_6/gateop_2(gopLUT6)
+  CLMA_537_870(/devBL6) : u_tile/u_shade/N186_copy[0]_6/gateop_3(gopLUT6)
+I: Place-6001: Add the new LUT instances CLMA_495_876(/devDL6) replicated by the LUT instance CLMA_519_864(/devCL6).
+  Origin u_tile/u_shade/N186_copy[3]_1/gateop replicates:
+  CLMA_495_876(/devDL6) : u_tile/u_shade/N186_copy[3]_1/gateop_1(gopLUT6)
+I: Place-6001: Add the new LUT instances CLMA_501_870(/devDL6) replicated by the LUT instance CLMA_531_858(/devBL6).
+  Origin u_tile/u_shade/N186_copy[2]_1/gateop replicates:
+  CLMA_501_870(/devDL6) : u_tile/u_shade/N186_copy[2]_1/gateop_1(gopLUT6)
+I: Place-6001: Add the new LUT instances CLMA_519_907(/devDL6) replicated by the LUT instance CLMA_537_846(/devAL6).
+  Origin u_tile/u_shade/N186_copy[2]_4/gateop replicates:
+  CLMA_519_907(/devDL6) : u_tile/u_shade/N186_copy[2]_4/gateop_1(gopLUT6)
+I: Place-6001: Add the new LUT instances CLMA_537_906(/devCL6) replicated by the LUT instance CLMA_537_846(/devCL6).
+  Origin u_tile/u_shade/N186_copy[0]_4/gateop replicates:
+  CLMA_537_906(/devCL6) : u_tile/u_shade/N186_copy[0]_4/gateop_1(gopLUT6)
+I: Place-6001: Add the new LUT instances CLMA_519_625(/devCL6) replicated by the LUT instance CLMA_555_666(/devBL6).
+  Origin u_tile/u_output/N181/LUT6_inst replicates:
+  CLMA_519_625(/devCL6) : u_tile/u_output/N181/LUT6_inst_1(gopLUT6)
+I: Place-6001: Add the new FF instances CLMA_627_828(/FF0/FF) replicated by the FF instance CLMS_669_829(/FF2/FF) .
+  Origin u_tile/u_tex/state1_r[13]/opit_0 replicates:
+  CLMA_627_828(/FF0/FF)  : u_tile/u_tex/state1_r[13]/opit_1(gopQ)
+I: Place-6001: Add the new LUT instances CLMA_219_709(/devCL6) replicated by the LUT instance CLMA_231_720(/devAL6).
+  Origin u_tile/u_setup/u_plus/N11[23]/LUT6_inst replicates:
+  CLMA_219_709(/devCL6) : u_tile/u_setup/u_plus/N11[23]/LUT6_inst_1(gopLUT6)
+I: Place-6001: Add the new FF instances CLMA_591_834(/FF1/FF) replicated by the FF instance CLMA_615_840(/FF0/FF) .
+  Origin u_tile/u_tex/state0_r[19]/opit_0 replicates:
+  CLMA_591_834(/FF1/FF)  : u_tile/u_tex/state0_r[19]/opit_1(gopQ)
+I: Place-6001: Add the new FF instances CLMA_387_679(/FFAPP1/FF) replicated by the FF instance CLMA_405_690(/FF1/FF) .
+  Origin u_tile/u_front/target_h_r[2]/opit_0 replicates:
+  CLMA_387_679(/FFAPP1/FF)  : u_tile/u_front/target_h_r[2]/opit_1(gopQ)
+I: Place-6001: Add the new LUT instances CLMA_687_967(/devAL6L5Q) replicated by the LUT instance CLMS_699_955(/devCL6L5Q_S).
+  Origin u_tile/u_tex/u_addr/N134_sum3_2/LUT6D_inst replicates:
+  CLMA_687_967(/devAL6L5Q) : u_tile/u_tex/u_addr/N134_sum3_2/LUT6D_inst_1(gopLUT6L5)
+I: Place-6001: Add the new LUT instances CLMA_501_900(/devDL6) CLMA_537_877(/devBL6) replicated by the LUT instance CLMA_537_834(/devCL6).
+  Origin u_tile/u_shade/N186_copy[2]_5/gateop replicates:
+  CLMA_501_900(/devDL6) : u_tile/u_shade/N186_copy[2]_5/gateop_1(gopLUT6)
+  CLMA_537_877(/devBL6) : u_tile/u_shade/N186_copy[2]_5/gateop_2(gopLUT6)
