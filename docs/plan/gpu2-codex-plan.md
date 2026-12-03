@@ -8,10 +8,14 @@
 
 | C08子任务 | 执行者 | 依赖 | 验收 | 状态 |
 |---|---|---|---|---|
-| A：每平面共享组/像素步进加法器 | Codex Sol high | 冻结C08结构 | 严格lint、配对代理，原package周期不变 | 准备派发 |
-| B：定点转换尾零舍入判定 | Codex Sol high | 冻结C08结构 | B08/B09、严格lint、配对代理 | 准备派发 |
-| C：仅四个tag bank替换现有DRM | Codex Sol high | 冻结C08结构 | tex4000、RAM时序、严格lint、+4DRM清单 | 准备派发 |
+| A：每平面共享组/像素步进加法器 | Codex Sol high | 冻结C08结构 | 严格lint、配对代理，原package周期不变 | ctx_9a6d7bd9fd35进行中 |
+| B：定点转换尾零舍入判定 | Codex Sol high | 冻结C08结构 | B08/B09、严格lint、配对代理 | ctx_39a1b8315cba进行中 |
+| C：仅四个tag bank替换现有DRM | Codex Sol high | 冻结C08结构 | tex4000、RAM时序、严格lint、+4DRM清单 | ctx_4b66cbd80d83进行中 |
 | D：组合候选评审/整包/物理测量 | 协调者 | A/B/C产物 | C07同条件性能、资源、时序与拥塞联合比较 | 待集成 |
+
+三项从c602046b6并行派发，同属run_d24f29cbc0b0；task分别为task_5d3e7941586a、
+task_0083510aa11d、task_7f25ed613e82。回执launch.effective均确认gpt-6.1-sol/high。
+仿真/代理使用sim-vm的/tmp/gpu2-codex-c08-shade、-fixed、-tag隔离目录。
 
 ## 1. 目标与比较条件
 
