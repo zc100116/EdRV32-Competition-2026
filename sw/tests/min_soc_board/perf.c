@@ -72,7 +72,7 @@ int test_fp_perf(void)
 #if MIN_FMT != 0
     for (unsigned index = 0; index < sizeof(workloads) / sizeof(workloads[0]); ++index) {
         uint32_t actual = execute_workload(index);
-        pass &= compare(workloads[index].name, expected_perf[index], actual);
+        pass &= check(workloads[index].name, expected_perf[index], actual);
         print_perf(workloads[index].name, perf_cycles, perf_instret);
     }
 #endif

@@ -200,8 +200,38 @@ int compare(const char *name, uint32_t expected, uint32_t actual)
     return 0;
 }
 
+/* min-soc-spec 7.1: RUN line before each item, indented detail lines, item time. */
+static uint64_t test_begin;
+
+uint32_t board_us(uint64_t cycles)
+{
+    return (uint32_t)(cycles * 1000000u / sysctrl_read(SYSCTRL_CLK_SYS_HZ));
+}
+
+int check(const char *name, uint32_t expected, uint32_t actual)
+{
+    int pass = compare(name, expected, actual);
+    ee_printf("  %s: expected=0x%08x actual=0x%08x %s\n", name, expected, actual,
+              pass ? "OK" : "FAIL");
+    return pass;
+}
+
+void print_rate(const char *label, uint32_t accesses, uint64_t cycles)
+{
+    uint32_t us = board_us(cycles);
+    ee_printf("  %s: accesses=%u time_us=%u ns_per_access=%u\n", label, accesses, us,
+              (uint32_t)((uint64_t)us * 1000u / accesses));
+}
+
+void begin_test(unsigned number, const char *name)
+{
+    ee_printf("RUN %u %s\n", number, name);
+    test_begin = board_cycles();
+}
+
 void print_test(unsigned number, const char *name, int pass)
 {
+    ee_printf("  time_us=%u\n", board_us(board_cycles() - test_begin));
     if (pass) ee_printf("TEST %u %s PASS\n", number, name);
     else ee_printf("TEST %u %s FAIL expected=0x%08x actual=0x%08x check=%s\n",
                    number, name, failure_expected, failure_actual, failure_check);

@@ -99,8 +99,8 @@ SECTIONS {{
         . = ALIGN(8); __bss_end = .;
     }} > {region} :bss
     __stack_top = ORIGIN({region}) + LENGTH({region});
-    __stack_bottom = __stack_top - 8192;
-    ASSERT(__bss_end <= __stack_bottom, "image plus 8192-byte stack exceeds memory")
+    __stack_bottom = __stack_top - 4096;
+    ASSERT(__bss_end <= __stack_bottom, "image plus 4096-byte stack exceeds memory")
     /DISCARD/ : {{ *(.comment .eh_frame .riscv.attributes) }}
 }}
 '''

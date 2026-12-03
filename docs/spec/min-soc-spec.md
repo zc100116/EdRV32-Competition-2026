@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | v0.1 |
+| 版本 | v0.2 |
 | 日期 | 2026-12-02 |
 | 状态 | 草案（组成、六种配置、SRAM 128 KiB、clk_sys 150 MHz、统一测试程序初始化进 SRAM、沿用 BIOS v0.18、CoreMark 最佳编译选项均由用户 2026-12-02 决定） |
 | 范围 | `edrv32_min_soc_top` 及其内部、板级顶层 `edrv32_fpga_board_min_top` 和六个配置顶层、板级统一测试程序 |
@@ -120,12 +120,15 @@ PDS 约束：clk_sys 6.667 ns，clk_mem 8.000 ns；两域之间只有第 4.3 节
 
 ### 7.1 结构
 
-程序在 `sw/tests/min_soc_board/`，链接到 SRAM，由 BIOS 的“Boot SRAM”进入。按 7.2 的顺序依次运行各项，每项输出一行，最后一行汇总。程序只依赖本项目的地址映射头文件和 `sw/bsp`、`sw/drivers`。
+程序在 `sw/tests/min_soc_board/`，链接到 SRAM，由 BIOS 的“Boot SRAM”进入。按 7.2 的顺序依次运行各项。每项开始前输出 `RUN` 行，运行中输出缩进两格的明细行（每个检查点的期望值和实际值、各阶段用时和每次访问的平均时间、陷入的 mcause/mepc/mtval、HPM 计数值、不匹配向量），结束时输出该项用时和 `TEST` 行，最后输出栈最高用量和汇总行。栈预留 4 KiB。程序只依赖本项目的地址映射头文件和 `sw/bsp`、`sw/drivers`。
 
 输出格式（UART0，115200 8N1，行尾 CR LF）：
 
 ```text
 MIN-SOC CPU2 W<宽度> <NONE|F|FD> CLK_SYS_HZ=<值> CHIP_ID=0x<8位>
+RUN <编号> <名称>
+  <明细>
+  time_us=<数>
 TEST <编号> <名称> PASS|FAIL [<说明>]
 PERF <名称> cycles=<数> instret=<数> [<其他 键=值>]
 SUMMARY pass=<数> fail=<数>
@@ -180,3 +183,4 @@ SUMMARY pass=<数> fail=<数>
 | 日期 | 版本 | 变更 |
 |---|---|---|
 | 2026-12-02 | v0.1 | 初稿，按用户 2026-12-02 的决定编写 |
+| 2026-12-03 | v0.2 | 7.1：每项前输出 RUN 行和明细行、每项用时、栈最高用量；栈预留改为 4 KiB。原因：上板卡在 TEST 4 时无法看出执行到哪一步（用户 2026-12-03 要求能看到内部测试数据） |

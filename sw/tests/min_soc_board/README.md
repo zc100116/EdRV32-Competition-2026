@@ -57,7 +57,7 @@ BIOS 源码没有修改。其 ETH 菜单项保留，按最小 SoC 规格在本 S
   第 7 项无输入输出规定的 SKIP，不计入 pass/fail。
 - 每完成一项翻转 GPIO bit4（LED0）；结束后无失败点亮 bit5（LED1），
   有失败点亮 bit6（LED2）。LED3/4 不使用；结果经 SYSCTRL `SIM_EXIT` 上报。
-- SRAM 测试范围为 `__bss_end` 到 `__stack_bottom`；顶部预留 8192 字节栈。
+- SRAM 测试范围为 `__bss_end` 到 `__stack_bottom`；顶部预留 4096 字节栈，结束时打印栈的最高用量 stack_used。
   所有 cache 维护只通过 BSP 接口；FENCE.I 使用架构指令。
 
 离线参考值：

@@ -79,7 +79,7 @@ def build(width, fmt, simulation):
     base = int(next(r['base'] for r in json.loads(
         (ROOT / 'rtl/include/min_soc_address_map.json').read_text())['regions']
                     if r['name'] == 'SRAM'), 0)
-    used = symbols['__bss_end'] - base + 8192
+    used = symbols['__bss_end'] - base + 4096
     remaining = symbols['__stack_bottom'] - symbols['__bss_end']
     size = subprocess.check_output(['riscv-none-elf-size', str(elf)], text=True)
     print(size, end='')
