@@ -212,8 +212,9 @@ def primitive(ddr, addresses, provoking, state, target, origin, buffer):
     offset = 0
     if len(vertices) == 3 and state.flags & 64:
         gx, gy = (pixel.exact(setup.BF(v, z[3])) for v in z[1:3])
-        offset = pixel.nearest((max(abs(gx), abs(gy)) * state.factor * depth_max + state.units)
-                               * (1 << setup.FIXED_BITS))
+        offset = (pixel.nearest(max(abs(gx), abs(gy)) * state.factor * depth_max
+                                * (1 << setup.FIXED_BITS))
+                  + pixel.nearest(state.units * (1 << setup.FIXED_BITS)))
     fixed = {'z': setup.fixed_plane(z, depth_max, 42, offset)}
     fixed.update({f'c{c}': setup.fixed_plane(planes[f'c{c}'], 255, 26) for c in range(4)})
     if 'fog' in planes:

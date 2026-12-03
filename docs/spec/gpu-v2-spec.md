@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | v0.41 |
+| 版本 | v0.42 |
 | 日期 | 2026-12-03 |
 | 状态 | 草案（重写版，用户 2026-12-02 授权按推荐项定稿后开工）；不替代已上板的 gpu-spec v0.6 |
 | 范围 | GPU v2 IP、原生命令、ES 1.1 驱动及桌面 GL 1.x 兼容层的边界 |
@@ -255,7 +255,7 @@ bin 必须覆盖裁后图元 bbox 与目标/scissor 相交的 64×64 tile，边�
 9. 透视后归一化算术初值沿用 v0.6 §2.13 第8–12条的18位幅值、signed10指数、3保护位对齐、倒数和每次 N 舍入位置，输入平面改为上述 T/e；Q8 UV 输出不得饱和。零值规则同第3–5条：选择对齐指数时不看零值，一个加数为 0 时结果等于另一个加数。像素处 q 平面为 0 时，该纹理单元的 s/q、t/q 输出 0；负分母按符号正常计算，不丢弃像素。输入为第7条的 T/e，不再经过 FP32。
 10. LOD 必须在屏幕偶数对齐 2×2 组计算；覆盖组内四 helper 均参与，包括目标/scissor 外点。必须取四对相邻像素的 U/V 差绝对值最大值作为跨度，按 v0.6 Q16 差分和 Q8 log2 表定义计算。深度/颜色输出必须在指定输出点量化到目标位宽，输出比例 M：D16 为 65535，D24 为 2^24−1，RGBA8 为 255。三角形、线和点的 Z、RGBA、雾按第 11 条定点求值；矩形的常量 Z（2.11）必须把 FP32 精确值乘 M 后一次 R 再夹至 [0,M]。颜色的输出点和量化见 2.9：从该点的值一次 R 到目标位宽，不得在输出点之后再插入一次 8 位量化。
 
-11. Z、RGBA、雾必须在得到 tile 原点平面 `(S',gx,gy,e)` 后转为每图元 Q16 定点平面：输出比例 M 为 RGBA 255、雾 4096、Z 2^D−1；对 X∈{S',gx,gy} 取 `P_X=R(X*M*2^(e+16))`（e+16≥0 时为精确左移），只保留低 W 位，W 为 RGBA 26、雾 31、Z 42。三角形启用 PolygonOffset 时 P_S 再加 `R((max(abs(gx),abs(gy))*2^e*M*factor+units)*2^16)`，factor、units 为像素包 w3、w4 的精确值。像素值 `T=P_S+(x−tx)*P_gx+(y−ty)*P_gy` 按 W 位回绕求和后作有符号数，输出为 `floor((T+2^15)/2^16)` 夹到 [0,M]；雾的输出即 Q12 雾因子。helper 像素不求这些值。与按第 6–7 条精确求和再一次 R 相比，只有离舍入点不到约 2^−10 LSB 的值可能差 1（模型实测约 0.02% 像素，设计记录 2026-12-03-gpu2-fixed-planes）。
+11. Z、RGBA、雾必须在得到 tile 原点平面 `(S',gx,gy,e)` 后转为每图元 Q16 定点平面：输出比例 M 为 RGBA 255、雾 4096、Z 2^D−1；对 X∈{S',gx,gy} 取 `P_X=R(X*M*2^(e+16))`（e+16≥0 时为精确左移），只保留低 W 位，W 为 RGBA 26、雾 31、Z 42。三角形启用 PolygonOffset 时 P_S 再加 `R(max(abs(gx),abs(gy))*2^e*M*factor*2^16)+R(units*2^16)`（两项分别舍入），factor、units 为像素包 w3、w4 的精确值。像素值 `T=P_S+(x−tx)*P_gx+(y−ty)*P_gy` 按 W 位回绕求和后作有符号数，输出为 `floor((T+2^15)/2^16)` 夹到 [0,M]；雾的输出即 Q12 雾因子。helper 像素不求这些值。与按第 6–7 条精确求和再一次 R 相比，只有离舍入点不到约 2^−10 LSB 的值可能差 1（模型实测约 0.02% 像素，设计记录 2026-12-03-gpu2-fixed-planes）。
 
 setup 的乘法器数量、在途三角形数和暂存组织由实现决定，吞吐见第 7 节。能力必须容纳一般纹理投影和双面所需属性；11/16 属性仅是性能计费样本，不得删除完整 ES 属性。
 
@@ -312,7 +312,7 @@ COMBINE 的表达式必须分别为REPLACE=a0、MODULATE=a0*a1、ADD=a0+a1、ADD
 7. 转换至目标表示后执行16种 logic op：CLEAR/AND/AND_REVERSE/COPY/AND_INVERTED/NOOP/XOR/OR/NOR/EQUIV/INVERT/OR_REVERSE/COPY_INVERTED/OR_INVERTED/NAND/SET；logic 开启必须旁路 blend。dither 初值恒等，但 enable 必须保存/查询且默认开启。
 8. RGBA 各通道 mask 合并旧存储值。RGB565 的 A mask 无写效果。连续同像素/同目标字的 RMW 必须保持上述顺序。
 
-PolygonOffset 必须在深度比较前加 `max(abs(dz/dx),abs(dz/dy))*factor+r*units`；r 必须为 1/(2^D−1)，D 为目标深度位数。偏移量按 2.6 第 11 条以 Q16 加到 Z 定点平面的起点，随像素输出一次 R，再夹到 [0,2^D−1]。clear 必须遵守 scissor、RGBA/depth/stencil mask，且必须保留未写通道。
+PolygonOffset 必须在深度比较前加 `max(abs(dz/dx),abs(dz/dy))*factor+r*units`；r 必须为 1/(2^D−1)，D 为目标深度位数。偏移量按 2.6 第 11 条以 Q16（斜率项和 units 项各一次 R）加到 Z 定点平面的起点，随像素输出一次 R，再夹到 [0,2^D−1]。clear 必须遵守 scissor、RGBA/depth/stencil mask，且必须保留未写通道。
 
 ### 2.10 tile load/store、ReadPixels 与可选功能
 
@@ -551,5 +551,6 @@ ABORT 必须停止取新命令，同时放弃全部未完成的列表（最多�
 | 2026-11-30 | v0.34 | G2-09 定稿：线覆盖改按 d²（只用共享 RCP、不求平方根）查 TL，TP/TL 表值与运算顺序写入附表 A；smooth 点与线的 bbox 扩 16 Q4（防止跨 tile 漏覆盖）。依据 G-M07（0a42a0c99，报告 docs/reports/2026-11-29-precision-gpu2-points-lines.md） |
 | 2026-11-30 | v0.35 | 几何包 w12[17] 增加 POINT_SMOOTH 副本，供 bin 按 v0.34 扩展 smooth 点 bbox；G 不必为一位标志额外读取像素包（G-RG 提出） |
 | 2026-12-03 | v0.41 | 用户 2026-12-03 选择定点：三角形/线/点的 Z、RGBA、雾在 tile 原点平面后转为每图元 Q16 定点（2.6 第 11 条，PolygonOffset 并入定点起点），纹理坐标保持块浮点；输出仅在舍入点附近约 0.02% 像素差 1 LSB；省去逐像素 62 位求和与可变位置量化。依据 docs/design/2026-12-03-gpu2-fixed-planes.md |
+| 2026-12-03 | v0.42 | 用户 2026-12-03 选择：PolygonOffset 的 Q16 偏移改为斜率项与 units 项分别舍入后相加（2.6 第 11 条、2.9），与一次舍入至多差 1 个 Q16 单位；省去约 125 位对齐加法与舍入移位（估计约 550 LUT）。依据 docs/design/2026-12-03-gpu2-fixed-planes.md |
 | 2026-12-02 | v0.40 | 重写版（用户 2026-12-02 决定由 Claude 亲自重写全部 RTL，目标为保持性能下资源最少、时序最好）：第 7 节改为顶点 2.5M/s、setup 5M/s、三角形 1 像素/拍、矩形和像素后端 2 像素/拍，加参考场景 S1–S5（720p 目标 30 fps）；删除内部结构的强制条款（上下文数、setup 池、双光栅 lane、静态排程控制字、SFU II4、cache 组织），由微架构记录给出；范围定为 ES 1.1 + 2D GUI 加速，不做 ES 2.0：新增 DRAW_RECT（取代 DRAW_QUAD）、COPY_RECT、线性存储纹理、R/B 交换、MIRRORED_REPEAT、混合方程、stencil 回绕、COMBINE 交叉源（2.11）；纹理上限 1024，aliased 点 1–64；后处理 AA 本轮不做。依据：本会话的负载评估（上板视频 v1 实测与 GLQuake 级估算）和 docs/design/2026-12-02-gpu2-rewrite-microarch.md |
 | 2026-11-30 | v0.36 | 用户决定 clk_gpu 设计频率由 200 MHz 改为 150 MHz（与 CPU 统一，探针约束 165 MHz）：性能指标本就按 150 MHz 定义；按 220 MHz 约束继续切逻辑、复制会让 FF 和拥塞一起上涨（卡 118 第 2 轮 143 MHz、卡 120 资源失控） |
