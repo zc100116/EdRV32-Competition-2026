@@ -406,17 +406,24 @@ module edrv32_gpu2_tile_shade (
             wire [W-1:0] gy_v_w;
             assign gx_v_w = gx_w[W-1:0];
             assign gy_v_w = gy_w[W-1:0];
+            // Base updates and pixel steps share one W-bit adder before the existing enables.
+            wire [W-1:0] add_lhs_w;
+            wire [W-1:0] add_rhs_w;
+            wire [W-1:0] sum_w;
+            assign add_lhs_w = (op_w == 2'd0) ? (q_row_r ? r_r : b_r) :
+                (op_w == 2'd2 ? b_r : out_r);
+            assign add_rhs_w = (op_w == 2'd0) ?
+                ({q_row_r ? gy_v_w : gx_v_w} << 1) :
+                (op_w == 2'd2 ? gy_v_w : gx_v_w);
+            assign sum_w = add_lhs_w + add_rhs_w;
             wire [W-1:0] base_w;
-            assign base_w = q_first_r ? start_w[W-1:0] :
-                (q_row_r ? r_r : b_r) + ({q_row_r ? gy_v_w : gx_v_w} << 1);
-            wire [W-1:0] step_w;
-            assign step_w = (op_w == 2'd2 ? b_r : out_r) + (op_w == 2'd2 ? gy_v_w : gx_v_w);
+            assign base_w = q_first_r ? start_w[W-1:0] : sum_w;
             always @(posedge clk_i) begin
                 if (upd_w) begin
                     b_r <= base_w;
                     if (q_first_r || q_row_r) r_r <= base_w;
                 end
-                if (out0_w) out_r <= (op_w == 2'd0) ? base_w : step_w;
+                if (out0_w) out_r <= (op_w == 2'd0) ? base_w : sum_w;
             end
             if (t == 0) begin : g_z
                 assign z_out_w = out_r;
@@ -477,18 +484,25 @@ module edrv32_gpu2_tile_shade (
             reg [61:0] r_r;
             reg [61:0] out_r;
             reg [9:0] exp_r;
+            // Base updates and pixel steps share one 62-bit adder, independent of proceed.
+            wire [61:0] add_lhs_w;
+            wire [61:0] add_rhs_w;
+            wire [61:0] sum_w;
+            assign add_lhs_w = (op_w == 2'd0) ? (q_row_r ? r_r : b_r) :
+                (op_w == 2'd2 ? b_r : out_r);
+            assign add_rhs_w = (op_w == 2'd0) ?
+                ({q_row_r ? gy_v_w : gx_v_w} << 1) :
+                (op_w == 2'd2 ? gy_v_w : gx_v_w);
+            assign sum_w = add_lhs_w + add_rhs_w;
             wire [61:0] base_w;
-            assign base_w = q_first_r ? start_w[61:0] :
-                (q_row_r ? r_r : b_r) + ({q_row_r ? gy_v_w : gx_v_w} << 1);
-            wire [61:0] step_w;
-            assign step_w = (op_w == 2'd2 ? b_r : out_r) + (op_w == 2'd2 ? gy_v_w : gx_v_w);
+            assign base_w = q_first_r ? start_w[61:0] : sum_w;
             always @(posedge clk_i) begin
                 if (upd_w) begin
                     b_r <= base_w;
                     if (q_first_r || q_row_r) r_r <= base_w;
                 end
                 if (upd_out_w) begin
-                    out_r <= (op_w != 2'd0) ? step_w : s_r[2] ? b_r : base_w;
+                    out_r <= (op_w != 2'd0) ? sum_w : s_r[2] ? b_r : base_w;
                     exp_r <= grad_w[105:96];
                 end
             end
