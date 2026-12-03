@@ -2,7 +2,7 @@
 // Spec: gpu-v2-spec 2.8 (texture cache: misses never change results; TEX_INVALIDATE);
 //       design/2026-12-02-gpu2-rewrite-microarch 5.4 (in-order miss handling).
 // Description: Tag stage T1 of the in-order texture cache. Four direct-mapped tag banks
-//              (line classes), 256 sets each in distributed RAM. A miss rewrites the tag at once and
+//              (line classes), 256 sets each in one DRM. A miss rewrites the tag at once and
 //              queues the fill; the data stage applies fills in pass order, so a replaced
 //              line is always read by earlier passes before its new data lands.
 //              Also aggregates taps per tag bank / data bank and splits conflicting pairs.
@@ -124,7 +124,9 @@ module edrv32_gpu2_tile_tex_tags (
     wire t1_load_w;
     wire t1_leave_w;
 
-    assign t1_go_w = pass_ready_i && miss_ready_w && reserved_r <= BEATS_MARGIN;
+    // In normal work, queued misses reserve future beats until their last AR is loaded.
+    // Thus Qm <= reserved; the 56-beat margin guarantees space in the 64-entry miss FIFO.
+    assign t1_go_w = pass_ready_i && reserved_r <= BEATS_MARGIN;
     assign t1_free_w = !t1_valid_r || t1_go_w;
     assign t1_load_w = t1_free_w && a5_valid_i;
     assign t1_leave_w = t1_valid_r && t1_go_w;
@@ -247,10 +249,11 @@ module edrv32_gpu2_tile_tex_tags (
     end
 
     integer f;
+    // A needed hit also names an installed tag; unused banks and validity keep their rules.
     always @(posedge clk_i) begin
         if (t1_leave_w) begin
             for (f = 0; f < 4; f = f + 1) begin
-                if (miss_w[f]) begin
+                if (t1_need_r[f]) begin
                     fwd_set_r[f*8 +: 8] <= t1_set_r[f*8 +: 8];
                     fwd_tag_r[f*30 +: 30] <= t1_tag_r[f*30 +: 30];
                 end
@@ -316,7 +319,10 @@ module edrv32_gpu2_tile_tex_tags (
     wire miss_valid_w;
     wire miss_pop_w;
     wire [112:0] miss_head_w;
-    wire miss_wr_en_w;
+    wire unused_miss_wr_en_w;
+    wire miss_ram_wr_en_w;
+    // A non-full tail is unowned. Hit writes stay unpublished and cannot be prefetched.
+    assign miss_ram_wr_en_w = t1_leave_w && miss_ready_w;
     wire [5:0] miss_wr_addr_w;
     wire [112:0] miss_wr_data_w;
     wire miss_rd_en_w;
@@ -334,7 +340,7 @@ module edrv32_gpu2_tile_tex_tags (
         .valid_o(miss_valid_w),
         .ready_i(miss_pop_w),
         .data_o(miss_head_w),
-        .wr_en_o(miss_wr_en_w),
+        .wr_en_o(unused_miss_wr_en_w),
         .wr_addr_o(miss_wr_addr_w),
         .wr_data_o(miss_wr_data_w),
         .rd_en_o(miss_rd_en_w),
@@ -345,7 +351,7 @@ module edrv32_gpu2_tile_tex_tags (
     assign unused_miss_rd_w = miss_rd_data_w[127:113];
     edrv32_gpu2_tile_lram64x128 u_miss_ram (
         .clk_i(clk_i),
-        .wr_en_i(miss_wr_en_w),
+        .wr_en_i(miss_ram_wr_en_w),
         .wr_addr_i(miss_wr_addr_w),
         .wr_data_i({15'b0, miss_wr_data_w}),
         .rd_en_i(miss_rd_en_w),
