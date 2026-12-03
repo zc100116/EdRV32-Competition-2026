@@ -1,0 +1,100 @@
+|  HCKB dataused                    | 0         | 120           | 0                  
+| Use of HCKMUX_TEST                | 0         | 10            | 0                  
+| Use of HSSTLP                     | 0         | 2             | 0                  
+| Use of IO                         | 3         | 400           | 1                  
+|   IOBD                            | 3         | 192           | 2                  
+|   IOBS                            | 0         | 208           | 0                  
+| Use of IOCKB                      | 0         | 40            | 0                  
+| Use of IOCKMUX_TEST               | 0         | 10            | 0                  
+| Use of IOLHR                      | 3         | 500           | 1                  
+| Use of KEYRAM                     | 0         | 1             | 0                  
+| Use of MFG_TEST                   | 0         | 1             | 0                  
+| Use of MRCKB                      | 0         | 20            | 0                  
+| Use of MRCKMUX_TEST               | 0         | 10            | 0                  
+| Use of MRPOSTMUX_TEST             | 0         | 10            | 0                  
+| Use of PCIE                       | 0         | 1             | 0                  
+| Use of PCKMUX_TEST                | 0         | 20            | 0                  
+| Use of PLLMRMUX_TEST              | 0         | 10            | 0                  
+| Use of PLLREFMUX_TEST             | 0         | 10            | 0                  
+| Use of POSTGMUXLR_TEST            | 0         | 4             | 0                  
+| Use of PPLL                       | 0         | 10            | 0                  
+| Use of PREGMUXC_TEST              | 0         | 3             | 0                  
+| Use of PREGMUXC_X16_200H_TEST     | 0         | 4             | 0                  
+| Use of PREGMUXLR_TEST             | 0         | 10            | 0                  
+| Use of RCKB                       | 0         | 40            | 0                  
+|  RCKB dataused                    | 0         | 40            | 0                  
+| Use of RCKMUX_TEST                | 0         | 10            | 0                  
+| Use of SCANCHAIN                  | 0         | 1             | 0                  
+| Use of SCKMUX_TEST                | 0         | 20            | 0                  
+| Use of SFB                        | 0         | 5075          | 0                  
+| Use of SPAD                       | 0         | 8             | 0                  
+| Use of TSERDES                    | 0         | 80            | 0                  
+| Use of USCM                       | 1         | 32            | 4                  
+|  USCM dataused                    | 0         | 32            | 0                  
+| Use of USCMMUX_TEST               | 0         | 32            | 0                  
++-------------------------------------------------------------------------------------+
+
+Constructing timing graph ...
+Timing graph has been constructed successfully
+W: Timing-4087: Port 'fold_o' is not constrained, it is treated as combinational output.
+W: Timing-4086: Port 'rst_n_i' is not constrained, it is treated as combinational input.
+I: critical_path_diff_worst_slack: -233 ps. (place 176 ps, route -57 ps)
+I: critical_path_diff_same_rate: 5.00%. (route 100, same 5)
+Finished routing.
+Design 'edrv32_fpga_probe_gpu2_tile_top' has been placed and routed successfully.
+Saving design to DB.
+Finished placement and routing.
+Action pnr: Real time elapsed is 0h:7m:7s
+Action pnr: CPU time elapsed is 0h:1m:15s
+Action pnr: Process CPU time elapsed is 0h:1m:45s
+Current time: Thu Dec  3 19:20:55 2026
+Action pnr: Peak memory pool usage is 3,371 MB
+Action from compile to pnr: Total Real Time elapsed is 0h:9m:34s
+Action from compile to pnr: Total CPU time elapsed is 0h:1m:22s
+Action from compile to pnr: Total Process CPU Time elapsed is 0h:1m:52s
+Process "Place & Route" done.
+Executing : pnr -plc_decongestion 4 -slack_weight 10 -pin_cost_increasing_speed 600 -logic_optimize_lut6d_combing_strategy 0 -dc_duplication FALSE -dump_router_congestion_plot TRUE -report_timing -generate_bitstream FALSE successfully.
+EDRV32_STAGE END pnr
+EDRV32_STAGE BEGIN report_timing
+
+
+Executing : report_timing -force_to_run -delay_type min_max -max_path 2000 -nworst 1 -input_pins TRUE
+
+
+Process "Report Timing" started.
+Current time: Thu Dec  3 19:20:57 2026
+Compiling architecture definition.
+Analyzing project file 'G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile/gpu2_tile.pds'.
+Compiling verification operator library.
+Compiling common defs.
+Compiling prim grid devices.
+Compiling gate devices.
+Compiling gate operators.
+Building architecture model.
+Loading device packaging model.
+Reading design from pnr DB.
+Start Report Post-PnR timing.
+NOTE: The technology fpga was specified.
+NOTE: delay_model specified was generic_cmos.
+NOTE: Using the fpga syntax tables...
+Totals:
+ Calls to malloc = 0
+ Calls to calloc = 5993935
+
+Constructing timing graph ...
+Timing graph has been constructed successfully
+W: Timing-4087: Port 'fold_o' is not constrained, it is treated as combinational output.
+W: Timing-4086: Port 'rst_n_i' is not constrained, it is treated as combinational input.
+Report timing is finished successfully.
+Action report_timing: Real time elapsed is 0h:0m:38s
+Action report_timing: CPU time elapsed is 0h:0m:6s
+Action report_timing: Process CPU time elapsed is 0h:0m:7s
+Current time: Thu Dec  3 19:21:34 2026
+Action report_timing: Peak memory pool usage is 2,637 MB
+Action from compile to report_timing: Total Real Time elapsed is 0h:10m:12s
+Action from compile to report_timing: Total CPU time elapsed is 0h:1m:28s
+Action from compile to report_timing: Total Process CPU Time elapsed is 0h:1m:59s
+Process "Report Timing" done.
+Executing : report_timing -force_to_run -delay_type min_max -max_path 2000 -nworst 1 -input_pins TRUE successfully.
+EDRV32_STAGE END report_timing
+edrv32: probe edrv32_fpga_probe_gpu2_tile_top completed through timing; native reports in G:/orca/gpu2-codex-c02/EdRV32-FPGA/gpu2_tile
