@@ -43,6 +43,6 @@ Successor-pointer data feedback endpoints and several specific p1_mag/p2_shift e
 ## Congestion, runtime and completion
 
 - Native congestion products: 45 plot snapshots and 45 CongestionNetInfo snapshots. `artifacts/route_congestion.txt` contains the actual first-snapshot values and route-iteration counts, with native Windows paths; no undocumented unit or cause is assigned.
-- Stage times: compile 17 s; ADS synthesize 1m52s; dev_map 27 s; PNR 7m18s; report_timing 45 s; compile through report_timing 11m05s. Stage excerpt: `artifacts/stages.log`; full run log: `G:/orca/gpu2-codex-c07/EdRV32-FPGA/gpu2_tile/run_tile.log`.
+- Stage times (native `run_tile.log`): compile 18 s; ADS synthesize 1m58s; dev_map 31 s; PNR 7m33s; report_timing 45 s; compile through report_timing 11m05s. Stage excerpt: `artifacts/stages.log`; full run log: `G:/orca/gpu2-codex-c07/EdRV32-FPGA/gpu2_tile/run_tile.log`.
 - Required artifacts: four-corner summary `timing_summary.txt`; setup top 200 `setup_top200.txt`; setup top 20 details `setup_top20_detail.txt`; hold top 20 `hold_top20.txt`; resource summaries `resource_map_summary.txt` and `resource_pnr_clm.txt`.
 - The single fixed measurement completed successfully and met the 165 MHz target; adoption remains the coordinator’s joint decision.
