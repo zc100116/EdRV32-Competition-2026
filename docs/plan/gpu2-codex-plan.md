@@ -78,12 +78,19 @@ CLMA/CLMS；以 PDS 实测判定面积和时序，Yosys 只作估算。整 GPU �
 - [x] fetch 首地址计算拆到现有两个寄存边界，提交 `5337f66c4`；
   package 三变体通过，首片元、总周期、稳态吞吐和读请求数均不变。
 - [x] fetch/LOD 同条件 Yosys 对照：C01 驱动合计 +45 LUT、−115 FF（代理估算）。
-- [~] C01 同时测量新版 LOD/fetch 的 PDS 资源和时序，作为综合优化基线。
+- [x] C01 同时测量新版 LOD/fetch 的 PDS 资源和时序，作为综合优化基线。
   用户已澄清按实测综合优化，不把 T 的 20500 LUT 预估当成停止派卡的硬限制。
-  Orca Run `run_d24f29cbc0b0`，Dispatch `ctx_91da872de329`；PDS 已完成，提取报告中。
+  Orca Run `run_d24f29cbc0b0`，Dispatch `ctx_91da872de329`；报告及路径分类修正已回收。
+  探针 24938 LUT/21796 FF，slow WNS/TNS −0.194/−0.300 ns，165 MHz 未通过。
+  LOD 1188 LUT/884 FF；两个确切 fetch 首地址路径不在 slow 前 2000 条范围内。
 - [~] C02 `0f68a3a19`：setup/perspective 分组编码与指数化简，逐位和 package
-  回归通过，Yosys +11 LUT/−9 FF；Dispatch `ctx_32a36ad0753b` 正在同条件 PDS 测量。
+  回归通过，Yosys +11 LUT/−9 FF；Dispatch `ctx_32a36ad0753b` PDS 完成：
+  探针 25011 LUT/21784 FF，slow WNS/TNS −0.057/−0.103 ns，仍未过 165 MHz。
+  对 C01 为 +73 LUT/−12 FF、WNS 改善 0.137 ns；缺失路径明细和模块汇总由
+  后续 Dispatch `ctx_d3a7b36cf051` 从现有报告补齐，再判断具体结构收益。
 - [x] 矩形前端 `083933454`：RC01–RC05 共 520 例/346 作业通过；修复 scissor
   signed 位宽和空记录遗留 Z 运算。尚未接入 T 包，不能计为矩形功能完成。
-- fetch 矩形 token 仍为继承的在制改动；后续与 front/shade/output 一起接通。
+- [~] 矩形 fetch/front/shade/output 已在工作区接通，顶层 lint 通过；正在 sim-vm
+  回归原三角形 package。独立验证 Dispatch `ctx_1b24837ff8be` 依据 RC06–RC08
+  编写整包功能、混合列表和最近点/线性吞吐测试；尚无矩形整包通过结论。
 - 证据：`docs/reports/2026-12-03-timing-gpu2-codex-card173-lod.md`。
