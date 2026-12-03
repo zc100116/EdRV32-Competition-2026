@@ -80,8 +80,10 @@ CLMA/CLMS；以 PDS 实测判定面积和时序，Yosys 只作估算。整 GPU �
 - [x] fetch/LOD 同条件 Yosys 对照：C01 驱动合计 +45 LUT、−115 FF（代理估算）。
 - [~] C01 同时测量新版 LOD/fetch 的 PDS 资源和时序，作为综合优化基线。
   用户已澄清按实测综合优化，不把 T 的 20500 LUT 预估当成停止派卡的硬限制。
+  Orca Run `run_d24f29cbc0b0`，Dispatch `ctx_91da872de329`；PDS 已完成，提取报告中。
 - [~] C02 `0f68a3a19`：setup/perspective 分组编码与指数化简，逐位和 package
-  回归通过，Yosys +11 LUT/−9 FF；同条件 PDS 配对比较待测。
-- [~] 矩形前端单元验证：补充 RC01–RC05，先验证继承的在制实现再接通整包。
-- fetch 矩形 token 与 rect 文件仍为继承的在制改动，本轮不提交。
+  回归通过，Yosys +11 LUT/−9 FF；Dispatch `ctx_32a36ad0753b` 正在同条件 PDS 测量。
+- [x] 矩形前端 `083933454`：RC01–RC05 共 520 例/346 作业通过；修复 scissor
+  signed 位宽和空记录遗留 Z 运算。尚未接入 T 包，不能计为矩形功能完成。
+- fetch 矩形 token 仍为继承的在制改动；后续与 front/shade/output 一起接通。
 - 证据：`docs/reports/2026-12-03-timing-gpu2-codex-card173-lod.md`。
