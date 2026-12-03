@@ -19,7 +19,7 @@
 | NPU 优化 | Q6 + OPT2 已合入并推送 b3 `92b38fd2`（OPT2 RTL `a7306e22`）；按既定收窄范围审阅已有日志，未重复仿真。详见 `plan/board-plan.md` T-NPU-OPT2 |
 | 等待 Windows | 卡 43 `tasks/win/20261102-43-npu-rnd1-boards` 已推送：实验分支 `zc100116/b3f-rnd1-npu-opt`，固定提交 `13a17403ef38b27aedbfa9a816d5103aff1dce8d`；B3N、B3VN、B3F-RND1-N、去 PIX/GEO 的 B3F-VRN-RND1-N 一起下发，等待实现及上板结果。新版 BIOS/ETH/NPU/视频软件本轮重建，RND v1 沿用卡 21/39 配套程序 |
 | 阻塞 | 无 |
-| GPU v2 Codex 独立比较（2026-12-03） | C07 RTL4f593b861通过165MHz，WNS +0.128ns/TNS0、map27660 LUT/24399 FF、PNR31414/24399；三角形/矩形周期保持。用户授权以C07开展C08联合面积/时序优化，分支 `zc100116/gpu2-codex-c08`：插值共享加法器、定点转换舍入化简、仅四个tag bank增加4DRM三项并行，结果待集成测量。width1在制修改已保存于原分支29f0daf3a及stash7ddc6a2f7，保持暂停。G/P尚未集成，不代表main或整个GPU验收。详见 `plan/gpu2-codex-plan.md` |
+| GPU v2 Codex 独立比较（2026-12-03） | C07 RTL4f593b861通过165MHz，WNS +0.128ns/TNS0、map27660 LUT/24399 FF、PNR31414/24399；三角形/矩形周期保持。C08分支 `zc100116/gpu2-codex-c08` 已集成插值共享f4df6bf8f：代理−705 LUT6、FF/存储/周期不变；舍入实验父模块−8 LUT6/+14 FF，本轮不纳入；仅四个tag bank的DRM调整仍待回收。组合验证/全T物理测量未完成。width1在制修改保存于原分支29f0daf3a及stash7ddc6a2f7，保持暂停。G/P尚未集成，不代表main或整个GPU验收。详见 `plan/gpu2-codex-plan.md` |
 
 ---
 
