@@ -110,9 +110,14 @@ CLMA/CLMS；以 PDS 实测判定面积和时序，Yosys 只作估算。整 GPU �
   确认纹理地址运算/长布线、front 高扇出选择、矩形数据到握手反馈三类负路径，
   同时纳入正裕量的 raster 串联加法、norm48、共享控制/存储分发；不将布线占比
   当作拥塞证据。结论见 `../design/2026-12-03-gpu2-codex-joint-optimization.md`。
-- [~] 用户要求继续，C05 整体候选实施：纹理新增 A1p 内部级（worker
-  `ctx_d9af832227e4`），矩形 pair 槽、front 提前译码、raster 步长预加（协调者）。
-  保留 norm48 化简，去掉 C04 扇出提示，统一验证/估算后使用 C03-B 固定 PDS 流程。
-  包接口与规格性能不变，内部延迟增量须记录。仿真目录 `/tmp/gpu2-codex-c05`，
-  worker 独立 `/tmp/gpu2-codex-c05-tex`。
+- [x] C05 整体候选 `14081c66c`：纹理 A1p（worker `ctx_d9af832227e4`，
+  提交8ed4ba730，集成331acbfa8）、矩形 pair 槽、front 共享lane选择/vertex分发、
+  raster步长预加。保留norm48化简、移除C04扇出提示。轴6000组、纹理4000请求、
+  rect_walk20例/两种flush、三角形三个变体及矩形8880像素全部通过。
+  稳态吞吐保持；矩形包总周期+0.50%、暖首片元+2–3拍。配对代理净+48 LUT/+550 FF，
+  RAM/APM不增。详见 `../reports/2026-12-03-perf-gpu2-codex-c05.md`。
+  只读评审 `ctx_0e85a00210bf` 无发现，保留该worker供必要的后续审查。
+  仿真目录 `/tmp/gpu2-codex-c05`，worker隔离目录 `/tmp/gpu2-codex-c05-tex`。
+- [~] C05 Windows测量：`tasks/win/20261203-c05-gpu2-codex-pipeline/task.md`，
+  源冻结14081c66c，使用C03-B固定流程，一次性比较整体路径族、资源、四角时序。
 - 证据：`docs/reports/2026-12-03-timing-gpu2-codex-card173-lod.md`。
