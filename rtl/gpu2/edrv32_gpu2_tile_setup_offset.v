@@ -142,12 +142,10 @@ module edrv32_gpu2_tile_setup_offset (
 
     // Edge 5: V = GF * M (95 bits).
     reg [94:0] v_r;
+    wire [94:0] gf_shift_w;
+    assign gf_shift_w = depth24_r[4] ? {gf_r, 24'b0} : {8'b0, gf_r, 16'b0};
     always @(posedge clk_i) begin
-        if (depth24_r[4]) begin
-            v_r <= {gf_r, 24'b0} - {24'b0, gf_r};
-        end else begin
-            v_r <= {8'b0, gf_r, 16'b0} - {24'b0, gf_r};
-        end
+        v_r <= gf_shift_w - {24'b0, gf_r};
     end
 
     // Edge 6: q = floor(V * 2^(n+1)) low 43 bits, n+1 clamped to [-96, 44].

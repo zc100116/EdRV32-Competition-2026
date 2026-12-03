@@ -689,10 +689,12 @@ module edrv32_gpu2_tile_setup_attr (
     integer i32;
     always @(*) begin
         quant_left_w = 13'd0;
+        // Only the start can shift left: a nonzero gx/gy has key e+47 <= common key, and a
+        // zero field quantizes to 0 either way.
         for (i32 = 0; i32 < 3; i32 = i32 + 1) begin
             quant_round_w[i32] = 48'd0;
             quant_left_w = 13'd0 - q1_shift_r[i32];
-            if (q1_shift_r[i32][12]) begin
+            if (i32 == 0 && q1_shift_r[i32][12]) begin
                 quant_w[i32] = {1'b0, q1_mag_r[i32]} << quant_left_w[5:0];
             end else if (q1_shift_r[i32] <= 13'd48) begin
                 quant_round_w[i32] = ({1'b0, q1_mag_r[i32]} << 1 >> q1_shift_r[i32][5:0]) +

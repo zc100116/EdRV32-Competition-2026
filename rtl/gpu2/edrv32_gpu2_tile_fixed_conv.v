@@ -19,15 +19,18 @@ module edrv32_gpu2_tile_fixed_conv (
     // Edge 1: Y = X*M (signed87) and the net left shift n+1 = e+17, clamped to [-88, 44].
     wire [86:0] value_w;
     assign value_w = {{25{value_i[61]}}, value_i};
-    reg [86:0] scaled_w;
+    // M = 2^k - 1 (k = 8, 16, 24) or 2^12: one subtractor after the shift select.
+    reg [86:0] shifted_w;
     always @(*) begin
         case (scale_i)
-            2'd0: scaled_w = (value_w << 8) - value_w;
-            2'd1: scaled_w = value_w << 12;
-            2'd2: scaled_w = (value_w << 16) - value_w;
-            default: scaled_w = (value_w << 24) - value_w;
+            2'd0: shifted_w = value_w << 8;
+            2'd1: shifted_w = value_w << 12;
+            2'd2: shifted_w = value_w << 16;
+            default: shifted_w = value_w << 24;
         endcase
     end
+    wire [86:0] scaled_w;
+    assign scaled_w = shifted_w - ((scale_i == 2'd1) ? 87'd0 : value_w);
     wire [11:0] shift_w;
     assign shift_w = {{2{exp_i[9]}}, exp_i} + 12'd17;
     reg [86:0] s1_scaled_r;

@@ -72,7 +72,16 @@ module edrv32_gpu2_tile_plus48 (
         s1_bypass_exp_r <= b_zero_w ? a_exp_i : b_exp_i;
     end
 
-    // Edge 2: signed sum as sign/magnitude.
+    // Edge 2: signed sum as sign/magnitude. One adder gives a+b or a-b; when a-b borrows,
+    // the magnitude is b-a.
+    wire sub_w;
+    assign sub_w = s1_a_sign_r != s1_b_sign_r;
+    wire [50:0] sum_w;
+    assign sum_w = {1'b0, s1_a_r} + ({1'b0, s1_b_r} ^ {51{sub_w}}) + {50'b0, sub_w};
+    wire [49:0] back_w;
+    assign back_w = s1_b_r - s1_a_r;
+    wire borrow_w;
+    assign borrow_w = sub_w && sum_w[50];
     reg s2_sign_r;
     reg [50:0] s2_mag_r;
     reg [11:0] s2_exp_r;
@@ -81,16 +90,8 @@ module edrv32_gpu2_tile_plus48 (
     reg [46:0] s2_bypass_mag_r;
     reg [11:0] s2_bypass_exp_r;
     always @(posedge clk_i) begin
-        if (s1_a_sign_r == s1_b_sign_r) begin
-            s2_sign_r <= s1_a_sign_r;
-            s2_mag_r <= {1'b0, s1_a_r} + {1'b0, s1_b_r};
-        end else if (s1_a_r >= s1_b_r) begin
-            s2_sign_r <= s1_a_sign_r;
-            s2_mag_r <= {1'b0, s1_a_r - s1_b_r};
-        end else begin
-            s2_sign_r <= s1_b_sign_r;
-            s2_mag_r <= {1'b0, s1_b_r - s1_a_r};
-        end
+        s2_sign_r <= borrow_w ? s1_b_sign_r : s1_a_sign_r;
+        s2_mag_r <= borrow_w ? {1'b0, back_w} : (sub_w ? {1'b0, sum_w[49:0]} : sum_w);
         s2_exp_r <= s1_exp_r;
         s2_bypass_r <= s1_bypass_r;
         s2_bypass_sign_r <= s1_bypass_sign_r;
