@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | v0.42 |
+| 版本 | v0.43 |
 | 日期 | 2026-12-03 |
 | 状态 | 草案（重写版，用户 2026-12-02 授权按推荐项定稿后开工）；不替代已上板的 gpu-spec v0.6 |
 | 范围 | GPU v2 IP、原生命令、ES 1.1 驱动及桌面 GL 1.x 兼容层的边界 |
@@ -312,6 +312,8 @@ COMBINE 的表达式必须分别为REPLACE=a0、MODULATE=a0*a1、ADD=a0+a1、ADD
 7. 转换至目标表示后执行16种 logic op：CLEAR/AND/AND_REVERSE/COPY/AND_INVERTED/NOOP/XOR/OR/NOR/EQUIV/INVERT/OR_REVERSE/COPY_INVERTED/OR_INVERTED/NAND/SET；logic 开启必须旁路 blend。dither 初值恒等，但 enable 必须保存/查询且默认开启。
 8. RGBA 各通道 mask 合并旧存储值。RGB565 的 A mask 无写效果。连续同像素/同目标字的 RMW 必须保持上述顺序。
 
+提前深度/模板测试：alpha test 关闭（或 alpha 函数为 ALWAYS）时，片元必须在纹理采样之前完成第 3～5 步的 stencil/depth 测试和写入；未通过的像素不得发起纹理采样，也不进入后续颜色步骤。可见结果必须与上面的串行顺序逐位一致。alpha test 开启时，深度和模板写入依赖纹理之后的 alpha，必须在 alpha test 之后按串行顺序执行；同一 tile 内从这种状态切回提前测试时，后面的片元必须等此前片元的深度和模板写入完成后再测试。
+
 PolygonOffset 必须在深度比较前加 `max(abs(dz/dx),abs(dz/dy))*factor+r*units`；r 必须为 1/(2^D−1)，D 为目标深度位数。偏移量按 2.6 第 11 条以 Q16（斜率项和 units 项各一次 R）加到 Z 定点平面的起点，随像素输出一次 R，再夹到 [0,2^D−1]。clear 必须遵守 scissor、RGBA/depth/stencil mask，且必须保留未写通道。
 
 ### 2.10 tile load/store、ReadPixels 与可选功能
@@ -452,6 +454,7 @@ ABORT 必须停止取新命令，同时放弃全部未完成的列表（最多�
 | 三角形像素 | 无纹理和单纹理双线性 1 像素/拍；双纹理或三线性 0.5 像素/拍 | 覆盖满的 2×2 组 |
 | 矩形像素 | 无纹理或 NEAREST 2 像素/拍；LINEAR 1 像素/拍 | 单纹理 |
 | 像素后端 | 2 像素/拍，混合、深度、模板、logic 全开不降速 | |
+| 提前剔除 | 被提前深度/模板测试剔除的像素 1 像素/拍，不占纹理采样 | alpha test 关闭，覆盖满的 2×2 组 |
 | COPY_RECT | DDR 不受限时每拍读、写各 ≥16 B | |
 
 **参考场景**（GPU 帧时间：从帧的第一条命令到最后一个目标写响应；RTL 仿真一次、上板一次）：
@@ -551,6 +554,7 @@ ABORT 必须停止取新命令，同时放弃全部未完成的列表（最多�
 | 2026-11-30 | v0.34 | G2-09 定稿：线覆盖改按 d²（只用共享 RCP、不求平方根）查 TL，TP/TL 表值与运算顺序写入附表 A；smooth 点与线的 bbox 扩 16 Q4（防止跨 tile 漏覆盖）。依据 G-M07（0a42a0c99，报告 docs/reports/2026-11-29-precision-gpu2-points-lines.md） |
 | 2026-11-30 | v0.35 | 几何包 w12[17] 增加 POINT_SMOOTH 副本，供 bin 按 v0.34 扩展 smooth 点 bbox；G 不必为一位标志额外读取像素包（G-RG 提出） |
 | 2026-12-03 | v0.41 | 用户 2026-12-03 选择定点：三角形/线/点的 Z、RGBA、雾在 tile 原点平面后转为每图元 Q16 定点（2.6 第 11 条，PolygonOffset 并入定点起点），纹理坐标保持块浮点；输出仅在舍入点附近约 0.02% 像素差 1 LSB；省去逐像素 62 位求和与可变位置量化。依据 docs/design/2026-12-03-gpu2-fixed-planes.md |
+| 2026-12-03 | v0.43 | 用户 2026-12-03 批准提前深度/模板测试（2.9、第 7 节）：alpha test 关闭时深度/模板测试移到纹理采样之前，剔除的像素不占纹理采样。S2 在 1280×720 按重绘 3 倍估算需 36.9 ms，超过 33.3 ms；随机绘制顺序下约 22.5 ms。采用把像素后端的深度/模板测试前移的做法，不另存深度副本（DRM 不增加），随像素后端重写实现。依据 docs/design/2026-12-03-gpu2-early-depth.md |
 | 2026-12-03 | v0.42 | 用户 2026-12-03 选择：PolygonOffset 的 Q16 偏移改为斜率项与 units 项分别舍入后相加（2.6 第 11 条、2.9），与一次舍入至多差 1 个 Q16 单位；省去约 125 位对齐加法与舍入移位（估计约 550 LUT）。依据 docs/design/2026-12-03-gpu2-fixed-planes.md |
 | 2026-12-02 | v0.40 | 重写版（用户 2026-12-02 决定由 Claude 亲自重写全部 RTL，目标为保持性能下资源最少、时序最好）：第 7 节改为顶点 2.5M/s、setup 5M/s、三角形 1 像素/拍、矩形和像素后端 2 像素/拍，加参考场景 S1–S5（720p 目标 30 fps）；删除内部结构的强制条款（上下文数、setup 池、双光栅 lane、静态排程控制字、SFU II4、cache 组织），由微架构记录给出；范围定为 ES 1.1 + 2D GUI 加速，不做 ES 2.0：新增 DRAW_RECT（取代 DRAW_QUAD）、COPY_RECT、线性存储纹理、R/B 交换、MIRRORED_REPEAT、混合方程、stencil 回绕、COMBINE 交叉源（2.11）；纹理上限 1024，aliased 点 1–64；后处理 AA 本轮不做。依据：本会话的负载评估（上板视频 v1 实测与 GLQuake 级估算）和 docs/design/2026-12-02-gpu2-rewrite-microarch.md |
 | 2026-11-30 | v0.36 | 用户决定 clk_gpu 设计频率由 200 MHz 改为 150 MHz（与 CPU 统一，探针约束 165 MHz）：性能指标本就按 150 MHz 定义；按 220 MHz 约束继续切逻辑、复制会让 FF 和拥塞一起上涨（卡 118 第 2 轮 143 MHz、卡 120 资源失控） |
