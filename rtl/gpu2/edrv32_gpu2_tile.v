@@ -236,9 +236,13 @@ module edrv32_gpu2_tile (
     wire attr_bank_w;
     wire [2:0] attr_kind_w;
     wire [3:0] attr_tag_w;
-    wire [31:0] attr_f0_w;
-    wire [31:0] attr_f1_w;
-    wire [31:0] attr_f2_w;
+    wire [31:0] attr_raw0_w;
+    wire [31:0] attr_raw1_w;
+    wire [31:0] attr_raw2_w;
+    wire [2:0] attr_vertex0_w;
+    wire [2:0] attr_vertex1_w;
+    wire [2:0] attr_vertex2_w;
+    wire attr_flat_w;
     wire job_we_w;
     wire [3:0] job_wr_idx_w;
     wire [319:0] job_wr_data_w;
@@ -325,9 +329,13 @@ module edrv32_gpu2_tile (
         .attr_bank_o(attr_bank_w),
         .attr_kind_o(attr_kind_w),
         .attr_tag_o(attr_tag_w),
-        .attr_f0_o(attr_f0_w),
-        .attr_f1_o(attr_f1_w),
-        .attr_f2_o(attr_f2_w),
+        .attr_raw0_o(attr_raw0_w),
+        .attr_raw1_o(attr_raw1_w),
+        .attr_raw2_o(attr_raw2_w),
+        .attr_vertex0_o(attr_vertex0_w),
+        .attr_vertex1_o(attr_vertex1_w),
+        .attr_vertex2_o(attr_vertex2_w),
+        .attr_flat_o(attr_flat_w),
         .job_we_o(job_we_w),
         .job_wr_idx_o(job_wr_idx_w),
         .job_wr_data_o(job_wr_data_w),
@@ -441,9 +449,13 @@ module edrv32_gpu2_tile (
         .attr_bank_i(attr_bank_w),
         .attr_kind_i(attr_kind_w),
         .attr_tag_i(attr_tag_w),
-        .attr_f0_i(attr_f0_w),
-        .attr_f1_i(attr_f1_w),
-        .attr_f2_i(attr_f2_w),
+        .attr_raw0_i(attr_raw0_w),
+        .attr_raw1_i(attr_raw1_w),
+        .attr_raw2_i(attr_raw2_w),
+        .attr_vertex0_i(attr_vertex0_w),
+        .attr_vertex1_i(attr_vertex1_w),
+        .attr_vertex2_i(attr_vertex2_w),
+        .attr_flat_i(attr_flat_w),
         .grad_valid_o(grad_valid_w),
         .grad_kind_o(grad_kind_w),
         .grad_tag_o(grad_tag_w),

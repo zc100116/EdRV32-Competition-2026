@@ -52,9 +52,14 @@ module edrv32_gpu2_tile_setup_attr (
     input wire attr_bank_i,
     input wire [2:0] attr_kind_i,
     input wire [3:0] attr_tag_i,
-    input wire [31:0] attr_f0_i,
-    input wire [31:0] attr_f1_i,
-    input wire [31:0] attr_f2_i,
+    // Raw physical vertices and the logical ordering, captured together at p1.
+    input wire [31:0] attr_raw0_i,
+    input wire [31:0] attr_raw1_i,
+    input wire [31:0] attr_raw2_i,
+    input wire [2:0] attr_vertex0_i,
+    input wire [2:0] attr_vertex1_i,
+    input wire [2:0] attr_vertex2_i,
+    input wire attr_flat_i,
 
     // Quantized gradients of every attribute (stage 32): signed48 gx, gy, exponent e.
     output wire grad_valid_o,
@@ -192,8 +197,13 @@ module edrv32_gpu2_tile_setup_attr (
     reg [2:0] p1_zero_r;
     reg [2:0] p1_sign_r;
     reg [23:0] p1_mag_r [0:2];
-    reg [9:0] p1_er_r [0:2];
-    reg [9:0] p1_ep_r [0:2];
+    // Local FP32 ranges: er [-149,105], ep [-196,82], both exact signed9.
+    reg [8:0] p1_er_r [0:2];
+    reg [8:0] p1_ep_r [0:2];
+    reg [2:0] p1_vertex0_r;
+    reg [2:0] p1_vertex1_r;
+    reg [2:0] p1_vertex2_r;
+    reg p1_flat_r;
     function [6:0] biased_length8;
         input [7:0] value_i;
         input [6:0] base_i;
@@ -212,12 +222,12 @@ module edrv32_gpu2_tile_setup_attr (
         end
     endfunction
     wire [31:0] word_w [0:2];
-    assign word_w[0] = attr_f0_i;
-    assign word_w[1] = attr_f1_i;
-    assign word_w[2] = attr_f2_i;
+    assign word_w[0] = attr_raw0_i;
+    assign word_w[1] = attr_raw1_i;
+    assign word_w[2] = attr_raw2_i;
     wire [23:0] mag_w [0:2];
-    wire [9:0] er_w [0:2];
-    wire [9:0] ep_w [0:2];
+    wire [8:0] er_w [0:2];
+    wire [8:0] ep_w [0:2];
     genvar u1;
     generate
         for (u1 = 0; u1 < 3; u1 = u1 + 1) begin : g_unpack
@@ -226,7 +236,7 @@ module edrv32_gpu2_tile_setup_attr (
             wire normal_w;
             assign normal_w = value_w[30:23] != 8'd0;
             assign mag_w[u1] = {normal_w, value_w[22:0]};
-            assign er_w[u1] = {2'b0, normal_w ? value_w[30:23] : 8'd1} - 10'd150;
+            assign er_w[u1] = {1'b0, normal_w ? value_w[30:23] : 8'd1} - 9'd150;
             // Each byte encoder emits the biased exponent directly. Its base is
             // constant, so no carry chain follows the highest-byte selection.
             wire [6:0] sub_exp_w;
@@ -236,8 +246,8 @@ module edrv32_gpu2_tile_setup_attr (
                 biased_length8(value_w[7:0], 7'd60);
             // Normal: (exp-150)+24-47 = exp-173; subnormal: -149+length-47.
             // Compute these candidates directly instead of chaining er + length - 47.
-            assign ep_w[u1] = normal_w ? {2'b0, value_w[30:23]} - 10'd173 :
-                {3'b110, sub_exp_w};
+            assign ep_w[u1] = normal_w ? {1'b0, value_w[30:23]} - 9'd173 :
+                {2'b10, sub_exp_w};
             wire unused_sign_w;
             assign unused_sign_w = value_w[31];
         end
@@ -250,41 +260,76 @@ module edrv32_gpu2_tile_setup_attr (
             p1_er_r[k1] <= er_w[k1];
             p1_ep_r[k1] <= ep_w[k1];
         end
-        p1_sign_r <= {attr_f2_i[31], attr_f1_i[31], attr_f0_i[31]};
+        p1_sign_r <= {attr_raw2_i[31], attr_raw1_i[31], attr_raw0_i[31]};
+        p1_vertex0_r <= attr_vertex0_i;
+        p1_vertex1_r <= attr_vertex1_i;
+        p1_vertex2_r <= attr_vertex2_i;
+        p1_flat_r <= attr_flat_i;
     end
 
     // ---------------------------------------------------------------- stage 2: common e
     // e = max over nonzero values (0 if all zero); net shift of the 24-bit mantissa er-e.
-    reg [9:0] e_w;
-    reg have_w;
-    integer i2;
-    always @(*) begin
-        e_w = 10'd0;
-        have_w = 1'b0;
-        for (i2 = 0; i2 < 3; i2 = i2 + 1) begin
-            if (!p1_zero_r[i2] && (!have_w || $signed(p1_ep_r[i2]) > $signed(e_w))) begin
-                e_w = p1_ep_r[i2];
-                have_w = 1'b1;
-            end
+    // Smooth order is a permutation. Flat's repeated provoking vertex is the only
+    // eligible physical value, so unrelated large exponents cannot affect its rounding.
+    wire [2:0] eligible_w;
+    assign eligible_w = ~p1_zero_r & ({3{!p1_flat_r}} | p1_vertex0_r);
+    wire p1_ge01_w;
+    wire p1_ge02_w;
+    wire p1_ge12_w;
+    assign p1_ge01_w = $signed(p1_ep_r[0]) >= $signed(p1_ep_r[1]);
+    assign p1_ge02_w = $signed(p1_ep_r[0]) >= $signed(p1_ep_r[2]);
+    assign p1_ge12_w = $signed(p1_ep_r[1]) >= $signed(p1_ep_r[2]);
+    wire [2:0] winner_w;
+    assign winner_w[0] = eligible_w[0] && (!eligible_w[1] || p1_ge01_w) &&
+        (!eligible_w[2] || p1_ge02_w);
+    assign winner_w[1] = eligible_w[1] && (!eligible_w[0] || !p1_ge01_w) &&
+        (!eligible_w[2] || p1_ge12_w);
+    assign winner_w[2] = eligible_w[2] && (!eligible_w[0] || !p1_ge02_w) &&
+        (!eligible_w[1] || !p1_ge12_w);
+    wire [8:0] e_w;
+    assign e_w = ({9{winner_w[0]}} & p1_ep_r[0]) |
+        ({9{winner_w[1]}} & p1_ep_r[1]) | ({9{winner_w[2]}} & p1_ep_r[2]);
+    // Three 35-bit one-hot selectors, before the shift subtractors: 105 bit functions.
+    wire [34:0] physical_w [0:2];
+    wire [34:0] ordered_w [0:2];
+    wire [2:0] vertex_w [0:2];
+    assign vertex_w[0] = p1_vertex0_r;
+    assign vertex_w[1] = p1_vertex1_r;
+    assign vertex_w[2] = p1_vertex2_r;
+    genvar u2;
+    generate
+        for (u2 = 0; u2 < 3; u2 = u2 + 1) begin : g_order
+            assign physical_w[u2] = {p1_zero_r[u2], p1_sign_r[u2], p1_mag_r[u2], p1_er_r[u2]};
+            assign ordered_w[u2] = ({35{vertex_w[u2][0]}} & physical_w[0]) |
+                ({35{vertex_w[u2][1]}} & physical_w[1]) |
+                ({35{vertex_w[u2][2]}} & physical_w[2]);
         end
-    end
+    endgenerate
     reg [2:0] p2_zero_r;
     reg [2:0] p2_sign_r;
     reg [23:0] p2_mag_r [0:2];
-    reg [10:0] p2_shift_r [0:2];
+    reg [8:0] p2_shift_r [0:2];
     reg [9:0] p2_e_r;
     integer k2;
     always @(posedge clk_i) begin
         for (k2 = 0; k2 < 3; k2 = k2 + 1) begin
-            p2_mag_r[k2] <= p1_mag_r[k2];
-            p2_shift_r[k2] <= {p1_er_r[k2][9], p1_er_r[k2]} - {e_w[9], e_w};
+            p2_mag_r[k2] <= ordered_w[k2][32:9];
+            p2_sign_r[k2] <= ordered_w[k2][33];
+            p2_zero_r[k2] <= ordered_w[k2][34];
+            // Only selected logical vertices have er-common in [-231,46].
+            p2_shift_r[k2] <= ordered_w[k2][8:0] - e_w;
         end
-        p2_zero_r <= p1_zero_r;
-        p2_sign_r <= p1_sign_r;
-        p2_e_r <= e_w;
+        p2_e_r <= {e_w[8], e_w};
     end
 
     // ---------------------------------------------------------------- stage 3: align
+    wire [10:0] align_shift_w [0:2];
+    genvar u3;
+    generate
+        for (u3 = 0; u3 < 3; u3 = u3 + 1) begin : g_shift_extend
+            assign align_shift_w[u3] = {{2{p2_shift_r[u3][8]}}, p2_shift_r[u3]};
+        end
+    endgenerate
     reg [47:0] aligned_w [0:2];
     reg [25:0] round_w [0:2];
     reg [10:0] right_w;
@@ -293,11 +338,11 @@ module edrv32_gpu2_tile_setup_attr (
         right_w = 11'd0;
         for (i3 = 0; i3 < 3; i3 = i3 + 1) begin
             round_w[i3] = 26'd0;
-            right_w = 11'd0 - p2_shift_r[i3];
+            right_w = 11'd0 - align_shift_w[i3];
             if (p2_zero_r[i3]) begin
                 aligned_w[i3] = 48'd0;
-            end else if (!p2_shift_r[i3][10]) begin
-                aligned_w[i3] = {24'b0, p2_mag_r[i3]} << p2_shift_r[i3][5:0];
+            end else if (!align_shift_w[i3][10]) begin
+                aligned_w[i3] = {24'b0, p2_mag_r[i3]} << align_shift_w[i3][5:0];
             end else if (right_w <= 11'd25) begin
                 round_w[i3] = ({2'b0, p2_mag_r[i3]} << 1 >> right_w[4:0]) + 26'd1;
                 aligned_w[i3] = {23'b0, round_w[i3][25:1]};

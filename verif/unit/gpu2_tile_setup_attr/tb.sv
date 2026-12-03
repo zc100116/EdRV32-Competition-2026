@@ -37,6 +37,10 @@ module tb;
     reg [31:0] f0;
     reg [31:0] f1;
     reg [31:0] f2;
+    reg [2:0] vertex0;
+    reg [2:0] vertex1;
+    reg [2:0] vertex2;
+    reg flat_color;
     wire grad_valid;
     wire [2:0] grad_kind;
     wire [3:0] grad_tag;
@@ -90,9 +94,13 @@ module tb;
         .attr_bank_i(attr_bank),
         .attr_kind_i(attr_kind),
         .attr_tag_i(attr_tag),
-        .attr_f0_i(f0),
-        .attr_f1_i(f1),
-        .attr_f2_i(f2),
+        .attr_raw0_i(f0),
+        .attr_raw1_i(f1),
+        .attr_raw2_i(f2),
+        .attr_vertex0_i(vertex0),
+        .attr_vertex1_i(vertex1),
+        .attr_vertex2_i(vertex2),
+        .attr_flat_i(flat_color),
         .grad_valid_o(grad_valid),
         .grad_kind_o(grad_kind),
         .grad_tag_o(grad_tag),
@@ -130,7 +138,7 @@ module tb;
     integer seed;
     integer checked;
     reg [63:0] c [0:19];
-    reg [63:0] t [0:11];
+    reg [63:0] t [0:15];
     reg [41:0] wmask;
     string dir;
 
@@ -184,10 +192,11 @@ module tb;
             @(negedge clk);
             ctx_we <= 1'b0;
             for (a = 0; a < c[19]; a = a + 1) begin
-                for (n = 0; n < 12; n = n + 1) begin
+                for (n = 0; n < 16; n = n + 1) begin
                     if ($fscanf(file, "%h", t[n]) != 1) $fatal(1, "FAIL bad attribute %0d", p);
                 end
-                while (!attr_ready || $urandom % 3 == 0) begin
+                // Preserve old random gaps; appended F09 RGBA/fog pairs issue at full rate.
+                while (!attr_ready || (p < count - 48 && $urandom % 3 == 0)) begin
                     attr_valid <= 1'b0;
                     @(negedge clk);
                 end
@@ -198,6 +207,10 @@ module tb;
                 f0 <= t[2][31:0];
                 f1 <= t[3][31:0];
                 f2 <= t[4][31:0];
+                vertex0 = t[12][2:0];
+                vertex1 = t[13][2:0];
+                vertex2 = t[14][2:0];
+                flat_color = t[15][0];
                 q_grad.push_back({4'(p % 16), t[1][3:0], t[5][47:0], t[6][47:0], 2'b0,
                                   t[7][9:0], t[0][3:0]});
                 if (t[0] == 0) begin

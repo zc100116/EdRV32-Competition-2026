@@ -114,7 +114,7 @@ def generate(output, seed, count):
                               + pixel.nearest(model_tile.fp_exact(units) * 65536))
                 first &= (1 << w) - 1
                 expect += [0, pgx, pgy, first]
-            attrs.append([kind, tag] + ordered + expect)
+            attrs.append([kind, tag] + ordered + expect + [1, 2, 4, 0])
         fields = [ctx[k] for k in ('dx1', 'dy1', 'dx2', 'dy2')]
         fields = [f & 0x3ffff for f in fields]
         fields += [ctx['inv_m'], ctx['inv_e'] & 0xfff, 1 if ctx['ox'] < 0 else 0, abs(ctx['ox']),
@@ -124,5 +124,43 @@ def generate(output, seed, count):
         lines.append(' '.join(f'{f:x}' for f in fields))
         for a in attrs:
             lines.append(' '.join(f'{f:x}' for f in a))
-    (output / 'vectors.txt').write_text(f'{count}\n' + '\n'.join(lines) + '\n')
-    return count
+    # Append the frozen F09 cases without consuming the original RNG stream.
+    raw_groups = ((0, 0x80000000, 0), (1, 0x3f800000, 0x7f7fffff),
+                  (0x007fffff, 0x00800000, 0x00800001),
+                  (0x80000001, 0xbf800000, 0x3f800000),
+                  (0x3f000000, 0, 0x80000000),
+                  (0x00800000, 0x00000100, 0x00010000))
+    for raw in raw_groups:
+        for provoking in (None, 0, 1, 2):
+            for swap in (False, True):
+                vertices = [(16, 16), (528, 32), (32, 528)]
+                if swap:
+                    vertices[1], vertices[2] = vertices[2], vertices[1]
+                order, ctx, anchor = context(vertices, (0, 0), 1, 2)
+                attrs = []
+                for kind, tag in ((1, 1), (2, 5)):
+                    flat = kind == 1 and provoking is not None
+                    mapping = [provoking] * 3 if flat else order
+                    # The model receives values in original geometric/list order.
+                    # It performs its own positive-area permutation inside source48.
+                    words = [raw[provoking]] * 3 if flat else raw
+                    record = setup.source48(vertices, [setup.from_fp32(w) for w in words])
+                    _, gx, gy, exponent = record
+                    ps, pgx, pgy, _ = setup.fixed_plane(
+                        setup.relocate(record, anchor, (0, 0)), SCALE[kind], WIDTH[kind])
+                    first = (ps + 2 * pgx + 4 * pgy) & ((1 << WIDTH[kind]) - 1)
+                    expect = [gx & ((1 << 48) - 1), gy & ((1 << 48) - 1),
+                              exponent & 0x3ff, 0, pgx, pgy, first]
+                    attrs.append([kind, tag] + list(raw) + expect +
+                                 [1 << vertex for vertex in mapping] + [int(flat)])
+                fields = [ctx[k] & 0x3ffff for k in ('dx1', 'dy1', 'dx2', 'dy2')]
+                fields += [ctx['inv_m'], ctx['inv_e'] & 0xfff,
+                           int(ctx['ox'] < 0), abs(ctx['ox']),
+                           int(ctx['oy'] < 0), abs(ctx['oy']), ctx['rx_tex'], ctx['ry_tex'],
+                           ctx['rx_fix'], ctx['ry_fix'], 1, 2, 0, 0, 0, len(attrs)]
+                lines.append(' '.join(f'{field:x}' for field in fields))
+                for attr in attrs:
+                    lines.append(' '.join(f'{field:x}' for field in attr))
+    total = count + 48
+    (output / 'vectors.txt').write_text(f'{total}\n' + '\n'.join(lines) + '\n')
+    return total
