@@ -2,6 +2,17 @@
 
 日期：2026-12-03。状态：用户已授权开始；卡 173 路径定位和 LOD 恢复验证完成。
 
+最新任务：用户在暂停后授权C08整体资源优化，同时要求避免大量DRM导致拥塞。
+当前分支zc100116/gpu2-codex-c08，以9167a9193/C07为基线，独立保存width1在制工作。
+设计docs/design/2026-12-03-gpu2-codex-c08-area.md，验证docs/testplan/gpu2-codex-c08-testplan.md。
+
+| C08子任务 | 执行者 | 依赖 | 验收 | 状态 |
+|---|---|---|---|---|
+| A：每平面共享组/像素步进加法器 | Codex Sol high | 冻结C08结构 | 严格lint、配对代理，原package周期不变 | 准备派发 |
+| B：定点转换尾零舍入判定 | Codex Sol high | 冻结C08结构 | B08/B09、严格lint、配对代理 | 准备派发 |
+| C：仅四个tag bank替换现有DRM | Codex Sol high | 冻结C08结构 | tex4000、RAM时序、严格lint、+4DRM清单 | 准备派发 |
+| D：组合候选评审/整包/物理测量 | 协调者 | A/B/C产物 | C07同条件性能、资源、时序与拥塞联合比较 | 待集成 |
+
 ## 1. 目标与比较条件
 
 用户要求 Codex 与会话 `da687ca3-ebf0-4d89-af0a-5ac22f83d1ec` 的 Claude
