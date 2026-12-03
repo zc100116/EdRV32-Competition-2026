@@ -226,14 +226,16 @@ def generate(output,aligned=False,native_layout=True):
         # Empty after clipping (box ends before the first pixel center).
         (5,rect((16,16,16+8,64),.5,0xffffffff),0)]
     # Aliased lines (diamond-exit, half-open end) and size-1 points (2.7): shallow, steep,
-    # 45-degree, axis-aligned, lattice-aligned ties, reversed, across x=64, zero length.
+    # 45-degree, axis-aligned, lattice-aligned ties (also on pixel borders), reversed, across
+    # x=64, zero length.
     def line(p,q):return vertices((p,q,(0,0)),True,True,True,True)[:2]+(0,)
     def point(p):return vertices((p,(0,0),(0,0)),True,True,True,True)[:1]+(0,0)
     lines=[(1,line((24,40),(400,170)),0),(1,line((300,30),(260,500)),0),
            (1,line((40,600),(360,280)),0),(1,line((520,88),(520,88)),0),
            (1,line((16,24),(16,24+16*9)),0),(1,line((8*13,8*5),(8*61,8*5)),0),
            (1,line((8*3,8*3),(8*40,8*40)),0),(1,line((8*70,8*9),(8*9,8*70)),0),
-           (1,line((600,700),(1100,500)),0),(1,line((1010,30),(1040,980)),0)]
+           (1,line((600,700),(1100,500)),0),(1,line((1010,30),(1040,980)),0),
+           (1,line((8*3,16*4),(8*50,16*4)),0),(1,line((16*3,16*20),(16*3,16*2)),0)]
     points=[(2,point((100,100)),0),(2,point((1023,8)),0),(2,point((16*5,16*60+15)),0),
             (2,point((16*70,16*3)),0)]
     smooth=[(2,point(p),0) for p in ((100,100),(16*20,16*7+8),(16*9+3,16*30+13),(1023,8),

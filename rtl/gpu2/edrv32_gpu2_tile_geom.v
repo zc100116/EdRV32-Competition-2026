@@ -181,13 +181,14 @@ module edrv32_gpu2_tile_geom (
     assign min_y_w = !dy1_w[17] ? (!dy2_w[17] ? ay_r : cy_r) : (!dy3_w[17] ? by_r : cy_r);
     assign max_y_w = dy1_w[17] ? (dy2_w[17] ? ay_r : cy_r) : (dy3_w[17] ? by_r : cy_r);
     // Pixel-center bbox: triangle x0 = ceil((min-8)/16), x1 = floor((max-8)/16); line
-    // centers lie within 8 (exclusive) of the segment: x0 = floor(min/16),
-    // x1 = floor((max-1)/16); point: its pixel floor(a/16); smooth point (q < 256 needs
-    // |16x+8-a| <= 15): x0 = floor((a-8)/16), x1 = floor((a+7)/16).
+    // centers lie within 8 of the segment, inclusive because the diamond perturbation takes
+    // ties on pixel borders: x0 = floor((min-1)/16), x1 = floor(max/16); point: its pixel
+    // floor(a/16); smooth point (q < 256 needs |16x+8-a| <= 15): x0 = floor((a-8)/16),
+    // x1 = floor((a+7)/16).
     wire signed [31:0] lo_add_w;
     wire signed [31:0] hi_add_w;
-    assign lo_add_w = smooth_r ? -32'sd8 : (line_r || point_r) ? 32'sd0 : 32'sd7;
-    assign hi_add_w = smooth_r ? 32'sd7 : point_r ? 32'sd0 : line_r ? -32'sd1 : -32'sd8;
+    assign lo_add_w = smooth_r ? -32'sd8 : line_r ? -32'sd1 : point_r ? 32'sd0 : 32'sd7;
+    assign hi_add_w = smooth_r ? 32'sd7 : (line_r || point_r) ? 32'sd0 : -32'sd8;
     wire signed [31:0] bx0_full_w;
     wire signed [31:0] bx1_full_w;
     wire signed [31:0] by0_full_w;
