@@ -1,0 +1,207 @@
+C02 whole-structure grouping from 2000 Slow setup paths (native top-2000); includes positive slack.
+Family tuple: count,worst slack ns,logic-level min-max,max summed route delay ns,clock-skew range ns. All observed families listed.
+
+DESTINATION SUBMODULE / REGISTER FAMILIES
+u_tile/quiet_r	quiet_r(1,+0.595,3-3,4.471,-0.234..-0.234)
+u_tile/u_fetch	vaddr_r(29,+0.202,5-5,4.474,-0.289..-0.021); st_base1_r(2,+0.445,4-4,4.224,-0.148..-0.140); st_cfg1_r(3,+0.445,4-4,4.224,-0.141..-0.140); st_units_r(15,+0.461,4-4,4.299,-0.152..-0.136); ar_valid_r(1,+0.465,5-5,3.909,-0.067..-0.067); st_flags_r(1,+0.481,4-4,4.253,-0.162..-0.162); st_sxy_r(1,+0.481,4-4,4.253,-0.162..-0.162); prim_prov_r(2,+0.521,5-5,4.026,-0.206..-0.206); X(1,+0.539,2-2,2.246,-0.039..-0.039); ar_addr_r(3,+0.564,7-8,3.139,-0.077..-0.029); st_pitch0_r(1,+0.564,4-4,4.176,-0.144..-0.144); st_pitch1_r(1,+0.564,4-4,4.176,-0.144..-0.144)
+u_tile/u_geom	clip_y1_r(28,+0.260,11-11,2.843,-0.083..-0.031); edge_r(9,+0.271,9-14,3.339,-0.022..+0.012); k0_r(3,+0.300,12-16,3.224,-0.081..-0.081); bx1_r(3,+0.334,7-9,3.903,-0.046..-0.044); clip_x1_r(25,+0.345,13-13,3.005,-0.069..-0.030); ADB(2,+0.421,11-11,3.866,-0.027..-0.027); bx0_r(2,+0.463,7-8,3.679,-0.050..-0.049); ADA(1,+0.617,11-11,3.680,-0.026..-0.026)
+u_tile/u_output	tex0_r(81,+0.098,5-7,4.093,-0.247..-0.205); tex1_r(80,+0.198,5-7,3.976,-0.249..-0.023); mem_doreg(150,+0.253,7-7,4.222,-0.067..-0.020); primary_r(3,+0.576,7-7,3.774,-0.207..-0.046); popped_r(2,+0.596,8-8,3.596,-0.076..-0.026)
+u_tile/u_setup	n_mag_r(72,-0.057,4-17,3.533,-0.341..-0.174); p1_ep_r(28,+0.023,4-9,4.201,-0.183..-0.110); s1_q_r(62,+0.111,4-10,3.973,-0.095..-0.064); q_gx_r(12,+0.119,10-14,3.541,-0.056..-0.052); n_sign_r(2,+0.155,12-17,2.971,-0.341..-0.336); units_r(30,+0.171,2-2,4.833,-0.155..-0.128); I1(1,+0.188,9-9,3.329,-0.077..-0.077); q1_shift_r(17,+0.224,7-10,3.807,-0.108..-0.097); I3(1,+0.258,9-9,3.796,-0.077..-0.077); s1_r_r(2,+0.274,9-9,3.751,-0.087..-0.087); s_held_r(4,+0.316,12-15,3.104,-0.051..-0.047); s1_scaled_r(4,+0.320,14-17,3.356,-0.091..-0.088); q_gy_r(7,+0.321,10-13,3.341,-0.042..-0.039); exp_r(2,+0.329,16-17,3.162,-0.033..-0.032); inv_m_r(20,+0.336,2-2,4.654,-0.146..-0.129); factor_r(7,+0.404,2-2,4.569,-0.159..-0.152); I4(1,+0.519,5-5,3.775,-0.060..-0.060); inv_e_r(3,+0.537,2-2,4.435,-0.160..-0.137); s1_g_r(5,+0.541,13-13,2.949,-0.324..-0.320); p2_shift_r(1,+0.564,8-8,3.377,-0.108..-0.108); units_q_r(1,+0.574,6-6,3.763,-0.059..-0.059); busy_r(1,+0.622,3-3,4.331,-0.230..-0.230)
+u_tile/u_setup/u_na	exp_r(4,+0.012,17-19,2.988,-0.189..-0.187); s1_length_r(5,+0.329,6-10,4.008,-0.254..-0.247)
+u_tile/u_setup/u_nb	exp_r(3,+0.274,15-17,2.803,-0.101..-0.099); mag_r(3,+0.572,15-15,2.868,-0.066..-0.058)
+u_tile/u_setup/u_nc	exp_r(4,+0.231,16-18,2.953,-0.139..-0.137); mag_r(17,+0.408,16-16,3.169,-0.137..-0.106)
+u_tile/u_shade	g_tex(201,+0.019,1-17,4.578,-0.301..-0.025); mem_doreg(435,+0.187,1-6,5.228,-0.371..-0.040); g_fix(117,+0.257,3-13,4.547,-0.261..-0.075); px2_pix_r(1,+0.614,8-8,3.527,-0.190..-0.190)
+u_tile/u_shade/u_lod	mag_r(13,+0.395,9-12,3.293,-0.069..-0.058); s1_a_r(2,+0.575,12-13,2.974,-0.090..-0.066); max_r(1,+0.582,4-4,3.887,-0.015..-0.015); s1_b_r(2,+0.595,12-13,2.978,-0.088..-0.067)
+u_tile/u_shade/u_persp	s3_q_exp_r(4,+0.164,5-7,3.616,-0.028..-0.026); s3_st_r(7,+0.399,6-7,3.737,-0.071..-0.063); s10_w_exp_r(1,+0.528,6-6,3.477,-0.294..-0.294)
+u_tile/u_shade/u_raster	cur_e_r(3,+0.486,4-4,4.367,-0.013..-0.009)
+u_tile/u_tex	read_r(221,+0.225,2-7,4.798,-0.302..+0.073); r2_texel_r(10,+0.246,1-2,3.468,-0.264..-0.214); a2_xa1_r(15,+0.248,7-8,3.521,-0.094..-0.081); X(10,+0.267,7-9,3.848,-0.066..-0.066); reserved_r(3,+0.292,6-7,4.288,-0.159..-0.143); I3(3,+0.358,7-8,3.581,-0.085..-0.061); a1_level_mask_r(18,+0.389,6-7,4.250,-0.109..-0.083); I2(5,+0.447,8-8,3.424,-0.068..-0.060); DA(2,+0.469,3-3,4.686,-0.098..-0.093); fwd_tag_r(6,+0.491,5-5,4.097,-0.004..-0.001); f_level0_r(2,+0.498,3-4,3.901,-0.056..-0.056); f_amount_s_r(3,+0.506,5-5,3.991,-0.199..-0.197); fwd_set_r(2,+0.529,6-6,3.851,-0.078..-0.078); a4_block_r(2,+0.530,8-9,3.464,-0.083..-0.081); f_level1_r(2,+0.559,4-4,3.859,-0.061..-0.059); I4(1,+0.606,6-6,3.979,-0.081..-0.081); head_data_r(2,+0.616,5-5,3.840,+0.000..+0.000)
+u_tile/u_vram	read_r(137,+0.238,3-4,4.783,-0.294..-0.108)
+
+RECURRING NON-CLOCK NETS (count >=2), rank max fanout then max net delay; clocks/resets excluded.
+net/resource	fanout	delay_ns	count	sink families	example path
+u_tile/u_shade/q_row_r	780	1.924	49	u_tile/u_shade/g_tex, u_tile/u_shade/g_fix	u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_tex[2].r_r[53]/opit_0/D
+u_tile/u_shade/plane_addr_w	770	2.640	224	u_tile/u_shade/mem_doreg	u_tile/u_shade/s_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_shade/g_tex[5].g_start[1].u_start/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[25]/opit_0_32X2DL6QL5Q/RADDR[1]
+u_tile/u_shade/s_r	556	1.542	471	u_tile/u_shade/mem_doreg, u_tile/u_shade/g_tex, u_tile/u_shade/g_fix	u_tile/u_shade/s_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_shade/g_tex[3].out_r[60]/opit_0_L6Q_perm/CE
+u_tile/u_shade/N1574	545	1.715	50	u_tile/u_shade/g_tex, u_tile/u_shade/g_fix	u_tile/u_shade/s_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_shade/g_tex[1].r_r[39]/opit_0/CE
+u_tile/u_shade/upd_w	544	1.804	51	u_tile/u_shade/g_tex, u_tile/u_shade/g_fix	u_tile/u_shade/s_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_shade/g_tex[1].r_r[39]/opit_0/CE
+u_tile/u_tex/advance_w	521	0.291	3	u_tile/u_tex/f_amount_s_r	u_tile/u_tex/u_tags/reserved_r[6]/opit_0_inv_AQ_perm/CLK -> u_tile/u_tex/f_amount_s_r[4]/opit_0_AQ_perm/CE
+u_tile/u_shade/g_tex[2].upd_out_w	390	2.106	181	u_tile/u_shade/g_tex, u_tile/u_shade/g_fix	u_tile/u_shade/s_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_shade/g_tex[3].out_r[60]/opit_0_L6Q_perm/CE
+u_tile/vram_rd_beat_w	384	2.282	39	u_tile/u_vram/read_r	g_stimulus[9].lfsr_r[1]/opit_0_inv_L6QQ_perm/CLK -> u_tile/u_vram/g_lane[12].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/RADDR[0]
+u_tile/vram_rd_slot_w	384	2.058	60	u_tile/u_vram/read_r	g_stimulus[9].lfsr_r[1]/opit_0_inv_L6QQ_perm/CLK -> u_tile/u_vram/g_lane[3].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/RADDR[2]
+u_tile/vram_rd_en_w	381	1.964	33	u_tile/u_vram/read_r	g_stimulus[9].lfsr_r[1]/opit_0_inv_L6QQ_perm/CLK -> u_tile/u_vram/g_lane[19].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/CE
+u_tile/u_geom/area_r	337	0.805	3	u_tile/u_geom/k0_r	u_tile/u_geom/area_r[37]/opit_0_AQ_perm/CLK -> u_tile/u_geom/k0_r[1]/opit_0_L6Q_perm/I2
+u_tile/grad_slot_w	318	2.761	107	u_tile/u_shade/mem_doreg	u_tile/u_setup/bank_r[31]/opit_0_srl/CLK -> u_tile/u_shade/g_tex[2].g_grad[0].u_grad/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[25]/opit_0_32X2DL6QL5Q/WADDR[3]
+u_tile/u_output/emit_w	279	1.460	110	u_tile/u_output/tex0_r, u_tile/u_output/tex1_r, u_tile/u_output/primary_r	u_tile/u_output/g_pay[0].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[13]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_output/tex0_r[34]/opit_0_L6Q_perm/CE
+u_tile/u_tex/u_data/fill_rd_en_w	260	2.689	34	u_tile/u_tex/read_r	u_tile/u_tex/u_data/u_fill_fifo/fetch_bin_r[4]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_tex/u_data/g_fill_ram[0].u_ram/g_part[0].u_part/read_r[7]/opit_0_64X1DQ/CE
+u_tile/u_tex/u_data/fill_rd_addr_w	259	1.598	34	u_tile/u_tex/read_r	u_tile/u_tex/u_data/u_fill_fifo/fetch_bin_r[4]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_tex/u_data/g_fill_ram[0].u_ram/g_part[0].u_part/read_r[7]/opit_0_64X1DQ/CE
+u_tile/u_fetch/N13	239	2.097	157	u_tile/u_vram/read_r, u_tile/u_tex/read_r, u_tile/u_tex/head_data_r	g_stimulus[9].lfsr_r[1]/opit_0_inv_L6QQ_perm/CLK -> u_tile/u_vram/g_lane[19].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/CE
+u_tile/u_shade/N1388	233	1.550	12	u_tile/u_shade/g_fix, u_tile/u_shade/g_tex	u_tile/u_shade/s_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_shade/g_tex[5].out_r[54]/opit_0_L6Q_perm/I4
+u_tile/u_shade/g_tex[5].upd_out_w	215	1.819	79	u_tile/u_shade/g_tex	u_tile/u_shade/s_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_shade/g_tex[3].out_r[60]/opit_0_L6Q_perm/CE
+u_tile/u_front/other_w	210	1.634	6	u_tile/u_shade/mem_doreg	u_tile/u_front/job_count_r[0]/opit_0_inv_L6Q_perm/CLK -> u_tile/u_shade/g_job[8].u_job/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[17]/opit_0_32X2DL6QL5Q/DIH
+u_tile/u_setup/N2177	209	2.593	60	u_tile/u_setup/units_r, u_tile/u_setup/inv_m_r, u_tile/u_setup/factor_r	g_stimulus[9].lfsr_r[1]/opit_0_inv_L6QQ_perm/CLK -> u_tile/u_setup/units_r[0][4]/opit_0/CE
+u_tile/u_tex/a5_taps_w	160	2.260	38	u_tile/u_tex/read_r	u_tile/u_tex/u_addr/a5_taps_r[185]/opit_0_L6QL5Q1_perm/CLK -> u_tile/u_tex/u_tags/g_bank[0].u_tag/g_part[2].u_part/read_r[15]/opit_0_64X1DQ/RADDR[1]
+u_tile/u_setup/u_plus/diff_w	150	1.239	62	u_tile/u_setup/s1_q_r, u_tile/u_setup/s1_r_r, u_tile/u_setup/I1	u_tile/u_setup/u_v0_hi/read_r[15]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_setup/u_plus/s1_q_r[31]/opit_0_L6Q_perm/I3
+u_tile/u_output/rp_next_w	148	1.515	150	u_tile/u_output/mem_doreg	u_tile/u_output/g_pay[0].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[13]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_output/g_pay[1].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[5]/opit_0_32X2DL6QL5Q/RADDR[0]
+u_tile/u_output/_N63170	144	0.470	41	u_tile/u_output/tex1_r, u_tile/u_output/tex0_r	u_tile/u_output/g_pay[0].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[13]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_output/tex1_r[52]/opit_0_L6Q_perm/I2
+u_tile/u_output/_N63169	144	0.421	262	u_tile/u_output/mem_doreg, u_tile/u_output/tex0_r, u_tile/u_output/tex1_r	u_tile/u_output/g_pay[0].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[13]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_output/tex0_r[34]/opit_0_L6Q_perm/CE
+u_tile/u_output/emit0_w	130	1.637	41	u_tile/u_output/tex1_r, u_tile/u_output/tex0_r	u_tile/u_output/g_pay[0].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[13]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_output/tex1_r[52]/opit_0_L6Q_perm/I2
+u_tile/u_vram/N148	128	2.023	4	u_tile/u_vram/read_r	u_tile/u_fetch/rp_route_r[3]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_vram/g_lane[16].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/WE
+u_tile/u_front/N355	128	0.818	2	u_tile/u_shade/mem_doreg	u_tile/u_front/job_count_r[0]/opit_0_inv_L6Q_perm/CLK -> u_tile/u_shade/g_job[6].u_job/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[13]/opit_0_32X2DL6QL5Q/DIL
+u_tile/u_tex/u_tags/set_w	124	2.086	38	u_tile/u_tex/read_r	u_tile/u_tex/u_addr/a5_taps_r[185]/opit_0_L6QL5Q1_perm/CLK -> u_tile/u_tex/u_tags/g_bank[0].u_tag/g_part[2].u_part/read_r[15]/opit_0_64X1DQ/RADDR[1]
+u_tile/u_tex/pass_valid_w	119	1.400	78	u_tile/u_tex/read_r, u_tile/u_tex/fwd_tag_r	u_tile/u_tex/u_tags/reserved_r[6]/opit_0_inv_AQ_perm/CLK -> u_tile/u_tex/u_tags/g_bank[1].u_tag/g_part[1].u_part/read_r[9]/opit_0_64X1DQ/WE
+u_tile/u_fetch/N662	118	1.882	17	u_tile/u_fetch/st_units_r, u_tile/u_fetch/st_flags_r, u_tile/u_fetch/st_sxy_r	u_tile/u_fetch/rp_route_r[3]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_fetch/st_units_r[6]/opit_0/CE
+u_tile/u_tex/u_tags/miss_rd_en_w	118	1.413	22	u_tile/u_tex/read_r	g_stimulus[9].lfsr_r[1]/opit_0_inv_L6QQ_perm/CLK -> u_tile/u_tex/u_tags/u_miss_ram/g_part[0].u_part/read_r[16]/opit_0_64X1DQ/CE
+u_tile/u_tex/u_tags/miss_push_w	118	1.203	2	u_tile/u_tex/read_r	u_tile/u_tex/u_tags/g_bank[3].u_tag/rd_part_r[0]/opit_0_L6Q_perm/CLK -> u_tile/u_tex/u_tags/u_miss_ram/g_part[0].u_part/read_r[16]/opit_0_64X1DQ/WE
+u_tile/u_fetch/N672	114	2.316	5	u_tile/u_fetch/st_cfg1_r, u_tile/u_fetch/st_base1_r	u_tile/u_fetch/rp_route_r[3]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_fetch/st_base1_r[9]/opit_0/CE
+u_tile/u_tex/u_tags/u_miss/head_load_w	114	1.242	2	u_tile/u_tex/head_data_r	g_stimulus[9].lfsr_r[1]/opit_0_inv_L6QQ_perm/CLK -> u_tile/u_tex/u_tags/u_miss/head_data_r[58]/opit_0/CE
+u_tile/u_tex/u_data/pass_wr_addr_w	113	1.204	19	u_tile/u_tex/read_r	u_tile/u_tex/u_data/u_pass_fifo/write_bin_r[2]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_data/u_pass_ram/g_part[0].u_part/read_r[11]/opit_0_64X1DQ/CE
+u_tile/u_setup/bank_r	112	2.630	107	u_tile/u_shade/mem_doreg	u_tile/u_setup/bank_r[31]/opit_0_srl/CLK -> u_tile/u_shade/g_tex[2].g_grad[0].u_grad/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[25]/opit_0_32X2DL6QL5Q/WADDR[3]
+u_tile/u_tex/u_data/pass_rd_en_w	111	2.394	19	u_tile/u_tex/read_r	u_tile/u_tex/u_data/u_pass_fifo/write_bin_r[2]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_tex/u_data/u_pass_ram/g_part[0].u_part/read_r[11]/opit_0_64X1DQ/CE
+stimulus_w[9]	109	1.771	217	u_tile/u_vram/read_r, u_tile/u_setup/units_r, u_tile/u_tex/read_r	g_stimulus[9].lfsr_r[1]/opit_0_inv_L6QQ_perm/CLK -> u_tile/u_setup/units_r[0][4]/opit_0/CE
+u_tile/u_tex/u_data/d0_r	99	1.072	2	u_tile/u_tex/DA	u_tile/u_tex/u_data/d0_r[37]/opit_0_L6QL5Q_perm/CLK -> u_tile/u_tex/u_data/g_bank[2].g_lane[3].u_ram/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp36/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/DA[6]
+u_tile/u_shade/u_lod/g_delta[0].u_delta/diff_w	99	0.808	2	u_tile/u_shade/u_lod/s1_a_r, u_tile/u_shade/u_lod/s1_b_r	u_tile/u_shade/u_lod/op_a_r[0][2]/opit_0_L6Q_perm/CLK -> u_tile/u_shade/u_lod/g_delta[0].u_delta/s1_a_r[18]/opit_0_L6Q_perm/I3
+u_tile/u_shade/u_lod/g_delta[1].u_delta/diff_w	99	0.755	2	u_tile/u_shade/u_lod/s1_b_r, u_tile/u_shade/u_lod/s1_a_r	u_tile/u_shade/u_lod/op_a_r[1][5]/opit_0_L6Q_perm/CLK -> u_tile/u_shade/u_lod/g_delta[1].u_delta/s1_b_r[18]/opit_0_L6Q_perm/I5
+u_tile/u_front/sel0_r	96	1.361	4	u_tile/u_setup/p1_ep_r	u_tile/u_front/sel0_r[0]/opit_0_L6Q_perm/CLK -> u_tile/u_setup/p1_ep_r[0][8]/opit_0_AQ_perm/CIN
+u_tile/u_tex/u_data/N270	96	1.264	2	u_tile/u_tex/DA	u_tile/u_tex/u_data/d0_r[37]/opit_0_L6QL5Q_perm/CLK -> u_tile/u_tex/u_data/g_bank[2].g_lane[3].u_ram/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp36/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/DA[6]
+u_tile/u_fetch/N1896	85	1.765	31	u_tile/u_fetch/vaddr_r, u_tile/u_fetch/prim_prov_r	u_tile/u_fetch/g_block[3].u_lo/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[29]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_fetch/vaddr_r[2][8]/opit_0_L6Q_perm/CE
+u_tile/u_setup/u_na/s1_length_r	82	0.591	4	u_tile/u_setup/u_na/exp_r	u_tile/u_setup/u_na/s1_length_r[1]/opit_0_L6Q_perm/CLK -> u_tile/u_setup/u_na/exp_r[8]/opit_0_AQ_perm/CIN
+u_tile/u_fetch/N681	80	2.268	2	u_tile/u_fetch/st_pitch0_r, u_tile/u_fetch/st_pitch1_r	u_tile/u_fetch/rp_route_r[3]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_fetch/st_pitch0_r[13]/opit_0/CE
+u_tile/u_tex/req_take_w	76	1.652	3	u_tile/u_tex/f_amount_s_r	u_tile/u_tex/u_tags/reserved_r[6]/opit_0_inv_AQ_perm/CLK -> u_tile/u_tex/f_amount_s_r[4]/opit_0_AQ_perm/CE
+u_tile/u_shade/u_raster/N184	62	0.994	3	u_tile/u_shade/u_raster/cur_e_r	u_tile/u_shade/s_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_shade/u_raster/cur_e_r[82]/opit_0_L6QL5Q_perm/CE
+u_tile/u_fetch/_N34652	57	0.696	3	u_tile/u_fetch/ar_addr_r	u_tile/u_fetch/wp_vis_r[4]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_fetch/ar_addr_r[11]/opit_0_L6Q_perm/I2
+_N4	56	0.467	25	u_tile/u_geom/clip_x1_r	u_tile/u_geom/bx1_r[2]/opit_0_AQ_perm/CLK -> u_tile/u_geom/clip_x1_r[5]/opit_0_L6Q_perm/I4
+_N7	56	0.263	28	u_tile/u_geom/clip_y1_r	u_tile/u_geom/ty_r[8]/opit_0/CLK -> u_tile/u_geom/clip_y1_r[5]/opit_0_L6Q_perm/I2
+u_tile/u_setup/q1_shift_r[1]	54	1.194	12	u_tile/u_setup/q_gx_r	u_tile/u_setup/q1_shift_r[1][3]/opit_0_AQ_perm/CLK -> u_tile/u_setup/q_gx_r[45]/opit_0_AQ_perm/CIN
+u_tile/u_geom/dx3_w	50	1.347	5	u_tile/u_geom/bx1_r, u_tile/u_geom/bx0_r	u_tile/u_geom/cx_r[0]/opit_0/CLK -> u_tile/u_geom/bx1_r[27]/opit_0_AQ_perm/CIN
+u_tile/u_geom/k0_r	50	0.563	3	u_tile/u_geom/ADB, u_tile/u_geom/ADA	u_tile/u_geom/k0_r[1]/opit_0_L6Q_perm/CLK -> u_tile/u_geom/seed_w_1/gopdrm_18k/ADB[7]
+u_tile/u_output/N118	49	2.047	7	u_tile/u_output/tex0_r	u_tile/u_output/g_pay[0].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[13]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_output/tex0_r[48]/opit_0_L6Q_perm/I3
+u_tile/u_output/N158	49	1.695	44	u_tile/u_output/tex1_r, u_tile/u_output/tex0_r	u_tile/u_output/g_pay[0].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[13]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_output/tex1_r[52]/opit_0_L6Q_perm/I2
+u_tile/u_setup/u_na/rounded_w	49	1.222	4	u_tile/u_setup/u_na/exp_r	u_tile/u_setup/u_na/s1_length_r[1]/opit_0_L6Q_perm/CLK -> u_tile/u_setup/u_na/exp_r[8]/opit_0_AQ_perm/CIN
+u_tile/u_setup/u_plus/N18	49	1.007	2	u_tile/u_setup/s1_q_r	u_tile/u_setup/u_v0_hi/read_r[15]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_setup/u_plus/s1_q_r[1]/opit_0_L6Q_perm/I1
+u_tile/u_setup/u_plus/u_norm/rounded_w	49	0.865	2	u_tile/u_setup/exp_r	u_tile/u_setup/u_plus/u_norm/s1_mag_r[2]/opit_0_L6QQ_perm/CLK -> u_tile/u_setup/u_plus/u_norm/exp_r[8]/opit_0_AQ_perm/CIN
+u_tile/u_setup/u_nc/rounded_w	49	0.863	21	u_tile/u_setup/u_nc/mag_r, u_tile/u_setup/u_nc/exp_r	u_tile/u_setup/u_nc/s1_mag_r[32]/opit_0_AQQ_perm/CLK -> u_tile/u_setup/u_nc/exp_r[8]/opit_0_AQ_perm/CIN
+u_tile/u_setup/u_nb/rounded_w	49	0.816	6	u_tile/u_setup/u_nb/exp_r, u_tile/u_setup/u_nb/mag_r	u_tile/u_setup/u_nb/s1_mag_r[27]/opit_0_AQQ_perm/CLK -> u_tile/u_setup/u_nb/exp_r[8]/opit_0_AQ_perm/CIN
+u_tile/u_setup/u_plus/N15	49	0.595	3	u_tile/u_setup/s1_q_r	u_tile/u_setup/u_v0_hi/read_r[15]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_setup/u_plus/s1_q_r[6]/opit_0_L7Q_perm/B3
+u_tile/u_output/N108	48	1.361	2	u_tile/u_output/tex0_r	u_tile/u_output/g_pay[0].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[13]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_output/tex0_r[29]/opit_0_L6Q_perm/I1
+_N8	48	0.469	28	u_tile/u_geom/clip_y1_r	u_tile/u_geom/ty_r[8]/opit_0/CLK -> u_tile/u_geom/clip_y1_r[5]/opit_0_L6Q_perm/I2
+_N5	48	0.454	25	u_tile/u_geom/clip_x1_r	u_tile/u_geom/bx1_r[2]/opit_0_AQ_perm/CLK -> u_tile/u_geom/clip_x1_r[5]/opit_0_L6Q_perm/I4
+_N14	47	0.620	5	u_tile/u_setup/s1_g_r	u_tile/u_setup/q_gx_r[4]/opit_0_AQ_perm/CLK -> u_tile/u_setup/u_offset/s1_g_r[6]/opit_0_L5Q_perm/I1
+u_tile/u_shade/ib_r	42	1.559	4	u_tile/u_tex/f_level0_r, u_tile/u_tex/f_level1_r	u_tile/u_shade/sq_rp_r[0]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_tex/f_level0_r[2]/opit_0_AQ_perm/I2
+u_tile/u_tex/u_tags/N577	42	1.144	13	u_tile/u_tex/read_r, u_tile/u_tex/fwd_set_r	u_tile/u_tex/u_tags/g_bank[2].u_tag/g_part[1].u_part/read_r[8]/opit_0_64X1DQ/CLK -> u_tile/u_tex/u_tags/g_bank[2].u_tag/g_part[0].u_part/read_r[26]/opit_0_64X1DQ/WE
+u_tile/u_tex/u_tags/N547	42	1.086	26	u_tile/u_tex/read_r, u_tile/u_tex/fwd_tag_r	u_tile/u_tex/u_tags/reserved_r[6]/opit_0_inv_AQ_perm/CLK -> u_tile/u_tex/u_tags/g_bank[0].u_tag/g_part[1].u_part/read_r[7]/opit_0_64X1DQ/WE
+u_tile/u_tex/u_tags/N562	42	0.483	52	u_tile/u_tex/read_r	u_tile/u_tex/u_tags/reserved_r[6]/opit_0_inv_AQ_perm/CLK -> u_tile/u_tex/u_tags/g_bank[1].u_tag/g_part[1].u_part/read_r[9]/opit_0_64X1DQ/WE
+u_tile/u_tex/u_tags/N592	42	0.452	22	u_tile/u_tex/read_r	u_tile/u_tex/u_tags/g_bank[3].u_tag/rd_part_r[0]/opit_0_L6Q_perm/CLK -> u_tile/u_tex/u_tags/g_bank[3].u_tag/g_part[3].u_part/read_r[19]/opit_0_64X1DQ/WE
+u_tile/u_tex/u_tags/g_bank[3].u_tag/rd_part_r	38	1.103	27	u_tile/u_tex/read_r, u_tile/u_tex/reserved_r	u_tile/u_tex/u_tags/g_bank[3].u_tag/rd_part_r[0]/opit_0_L6Q_perm/CLK -> u_tile/u_tex/u_tags/reserved_r[3]/opit_0_inv_AQ_perm/CIN
+u_tile/u_setup/diff12_w	35	0.831	55	u_tile/u_setup/n_mag_r, u_tile/u_setup/n_sign_r	u_tile/u_setup/u_m2_hi/u_apm/gopapm/CLK -> u_tile/u_setup/n_mag_r[65]/opit_0_L6QL5Q_perm/I1
+u_tile/u_shade/N582	31	3.749	9	u_tile/u_shade/mem_doreg	u_tile/u_setup/v_r[37]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_shade/g_tex[0].g_start[1].u_start/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[25]/opit_0_32X2DL6QL5Q/WE
+u_tile/u_shade/N740	31	3.283	5	u_tile/u_shade/mem_doreg	u_tile/u_setup/v_r[37]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_shade/g_tex[2].g_start[0].u_start/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[29]/opit_0_32X2DL6QL5Q/WE
+u_tile/u_shade/N819	31	3.123	15	u_tile/u_shade/mem_doreg	u_tile/u_setup/v_r[37]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_shade/g_tex[3].g_start[1].u_start/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[1]/opit_0_32X2DL6QL5Q/WE
+u_tile/u_shade/N899	31	2.921	15	u_tile/u_shade/mem_doreg	u_tile/u_setup/v_r[37]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_shade/g_tex[4].g_start[0].u_start/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[29]/opit_0_32X2DL6QL5Q/WE
+u_tile/u_shade/rd_ptr_w	31	1.454	53	u_tile/u_shade/mem_doreg	u_tile/u_tex/u_tags/reserved_r[6]/opit_0_inv_AQ_perm/CLK -> u_tile/u_shade/u_uword/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[3]/opit_0_32X2DL6QL5Q/RADDR[1]
+u_tile/u_tex/u_tags/g_bank[3].u_tag/N11	31	1.342	3	u_tile/u_tex/read_r	u_tile/u_tex/u_tags/g_bank[3].u_tag/rd_part_r[0]/opit_0_L6Q_perm/CLK -> u_tile/u_tex/u_tags/g_bank[3].u_tag/g_part[1].u_part/read_r[27]/opit_0_64X1DQ/WE
+u_tile/u_tex/u_tags/g_bank[3].u_tag/N18	31	1.297	3	u_tile/u_tex/read_r	u_tile/u_tex/u_tags/g_bank[3].u_tag/rd_part_r[0]/opit_0_L6Q_perm/CLK -> u_tile/u_tex/u_tags/g_bank[3].u_tag/g_part[2].u_part/read_r[14]/opit_0_64X1DQ/WE
+u_tile/u_tex/u_tags/g_bank[2].u_tag/N4	31	1.244	5	u_tile/u_tex/read_r	u_tile/u_tex/u_tags/g_bank[2].u_tag/g_part[1].u_part/read_r[8]/opit_0_64X1DQ/CLK -> u_tile/u_tex/u_tags/g_bank[2].u_tag/g_part[0].u_part/read_r[26]/opit_0_64X1DQ/WE
+u_tile/u_tex/u_tags/g_bank[3].u_tag/N25	31	1.207	16	u_tile/u_tex/read_r	u_tile/u_tex/u_tags/g_bank[3].u_tag/rd_part_r[0]/opit_0_L6Q_perm/CLK -> u_tile/u_tex/u_tags/g_bank[3].u_tag/g_part[3].u_part/read_r[19]/opit_0_64X1DQ/WE
+u_tile/u_tex/u_tags/g_bank[1].u_tag/N25	31	1.200	15	u_tile/u_tex/read_r	u_tile/u_tex/u_tags/reserved_r[6]/opit_0_inv_AQ_perm/CLK -> u_tile/u_tex/u_tags/g_bank[1].u_tag/g_part[3].u_part/read_r[9]/opit_0_64X1DQ/WE
+u_tile/u_tex/u_tags/g_bank[2].u_tag/N25	31	1.181	3	u_tile/u_tex/read_r	u_tile/u_tex/u_tags/g_bank[2].u_tag/g_part[1].u_part/read_r[8]/opit_0_64X1DQ/CLK -> u_tile/u_tex/u_tags/g_bank[2].u_tag/g_part[3].u_part/read_r[25]/opit_0_64X1DQ/WE
+u_tile/u_tex/u_tags/g_bank[2].u_tag/N11	31	1.163	3	u_tile/u_tex/read_r	u_tile/u_tex/u_tags/g_bank[2].u_tag/g_part[1].u_part/read_r[8]/opit_0_64X1DQ/CLK -> u_tile/u_tex/u_tags/g_bank[2].u_tag/g_part[1].u_part/read_r[22]/opit_0_64X1DQ/WE
+u_tile/u_tex/u_tags/g_bank[1].u_tag/N4	31	1.136	14	u_tile/u_tex/read_r	u_tile/u_tex/u_tags/reserved_r[6]/opit_0_inv_AQ_perm/CLK -> u_tile/u_tex/u_tags/g_bank[1].u_tag/g_part[0].u_part/read_r[23]/opit_0_64X1DQ/WE
+u_tile/u_tex/u_tags/g_bank[1].u_tag/N18	31	1.116	14	u_tile/u_tex/read_r	u_tile/u_tex/u_tags/reserved_r[6]/opit_0_inv_AQ_perm/CLK -> u_tile/u_tex/u_tags/g_bank[1].u_tag/g_part[2].u_part/read_r[21]/opit_0_64X1DQ/WE
+u_tile/u_tex/u_tags/g_bank[0].u_tag/N11	31	1.020	7	u_tile/u_tex/read_r	u_tile/u_tex/u_tags/reserved_r[6]/opit_0_inv_AQ_perm/CLK -> u_tile/u_tex/u_tags/g_bank[0].u_tag/g_part[1].u_part/read_r[7]/opit_0_64X1DQ/WE
+u_tile/u_tex/u_tags/g_bank[0].u_tag/N18	31	0.982	3	u_tile/u_tex/read_r	u_tile/u_tex/u_tags/reserved_r[6]/opit_0_inv_AQ_perm/CLK -> u_tile/u_tex/u_tags/g_bank[0].u_tag/g_part[2].u_part/read_r[6]/opit_0_64X1DQ/WE
+u_tile/u_tex/u_tags/g_bank[1].u_tag/N11	31	0.972	9	u_tile/u_tex/read_r	u_tile/u_tex/u_tags/reserved_r[6]/opit_0_inv_AQ_perm/CLK -> u_tile/u_tex/u_tags/g_bank[1].u_tag/g_part[1].u_part/read_r[9]/opit_0_64X1DQ/WE
+u_tile/u_tex/u_tags/g_bank[0].u_tag/N4	31	0.838	7	u_tile/u_tex/read_r	u_tile/u_tex/u_tags/reserved_r[6]/opit_0_inv_AQ_perm/CLK -> u_tile/u_tex/u_tags/g_bank[0].u_tag/g_part[0].u_part/read_r[2]/opit_0_64X1DQ/WE
+u_tile/u_tex/u_tags/g_bank[0].u_tag/N25	31	0.815	3	u_tile/u_tex/read_r	u_tile/u_tex/u_tags/reserved_r[6]/opit_0_inv_AQ_perm/CLK -> u_tile/u_tex/u_tags/g_bank[0].u_tag/g_part[3].u_part/read_r[7]/opit_0_64X1DQ/WE
+u_tile/u_tex/u_tags/ar_load_w	31	0.126	24	u_tile/u_tex/read_r, u_tile/u_tex/head_data_r	g_stimulus[9].lfsr_r[1]/opit_0_inv_L6QQ_perm/CLK -> u_tile/u_tex/u_tags/u_miss_ram/g_part[0].u_part/read_r[16]/opit_0_64X1DQ/CE
+u_tile/u_shade/N955	30	1.621	3	u_tile/u_shade/g_tex	u_tile/u_shade/g_tex[4].g_grad[1].u_grad/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[15]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_shade/g_tex[4].out_r[52]/opit_0_L6Q_perm/I3
+u_tile/u_shade/N1035	30	1.454	2	u_tile/u_shade/g_tex	u_tile/u_shade/s_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_shade/g_tex[5].out_r[54]/opit_0_L6Q_perm/I4
+u_tile/u_tex/u_addr/N832_inv	30	0.679	2	u_tile/u_tex/a4_block_r	u_tile/u_tex/state1_r[33]/opit_0/CLK -> u_tile/u_tex/u_addr/a4_block_r[29]/opit_0_AQQ_perm/CIN
+u_tile/u_shade/N708	28	2.159	8	u_tile/u_shade/g_tex	u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_tex[1].r_r[52]/opit_0/D
+u_tile/u_shade/N1027	28	1.079	10	u_tile/u_shade/g_tex	u_tile/u_shade/g_tex[5].g_grad[2].u_grad/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[31]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_shade/g_tex[5].r_r[57]/opit_0/D
+_N6	28	0.588	25	u_tile/u_geom/clip_x1_r	u_tile/u_geom/bx1_r[2]/opit_0_AQ_perm/CLK -> u_tile/u_geom/clip_x1_r[5]/opit_0_L6Q_perm/I4
+_N9	28	0.458	28	u_tile/u_geom/clip_y1_r	u_tile/u_geom/ty_r[8]/opit_0/CLK -> u_tile/u_geom/clip_y1_r[5]/opit_0_L6Q_perm/I2
+u_tile/u_setup/u_plus/_N51917	27	0.641	16	u_tile/u_setup/s1_q_r	u_tile/u_setup/u_v0_hi/read_r[15]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_setup/u_plus/s1_q_r[16]/opit_0_L6Q_perm/I3
+u_tile/u_front/b_read_w	26	0.422	33	u_tile/u_vram/read_r	g_stimulus[9].lfsr_r[1]/opit_0_inv_L6QQ_perm/CLK -> u_tile/u_vram/g_lane[19].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/CE
+u_tile/u_geom/_N52218	25	0.595	2	u_tile/u_geom/k0_r	u_tile/u_geom/area_r[37]/opit_0_AQ_perm/CLK -> u_tile/u_geom/k0_r[1]/opit_0_L6Q_perm/I2
+u_tile/u_setup/u_plus/N26	23	0.670	25	u_tile/u_setup/s1_q_r	u_tile/u_setup/u_v0_hi/read_r[15]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_setup/u_plus/s1_q_r[16]/opit_0_L6Q_perm/I3
+u_tile/u_tex/u_addr/N64	22	0.468	7	u_tile/u_tex/a1_level_mask_r, u_tile/u_tex/I3	u_tile/u_tex/state1_r[32]/opit_0/CLK -> u_tile/u_tex/u_addr/a1_level_mask_r[15]/opit_0_L6Q_perm/I1
+u_tile/u_tex/u_addr/blocks_h_w	21	0.624	12	u_tile/u_tex/a1_level_mask_r, u_tile/u_tex/I4	u_tile/u_tex/state1_r[41]/opit_0/CLK -> u_tile/u_tex/u_addr/a1_level_mask_r[10]/opit_0_L6Q_perm/I3
+u_tile/u_geom/tl0_w	21	0.596	5	u_tile/u_geom/edge_r	u_tile/u_geom/dx2_r[7]/opit_0_AQ_perm/CLK -> u_tile/u_geom/edge_r[35]/opit_0_AQ_perm/CIN
+u_tile/u_geom/_N56862_1	20	1.262	4	u_tile/u_geom/edge_r	u_tile/u_geom/dy2_r[11]/opit_0_AQ_perm/CLK -> u_tile/u_geom/edge_r[109]/opit_0_AQ_perm/CIN
+u_tile/u_geom/m_round_w	20	0.945	3	u_tile/u_geom/ADB, u_tile/u_geom/ADA	u_tile/u_geom/k0_r[1]/opit_0_L6Q_perm/CLK -> u_tile/u_geom/seed_w_1/gopdrm_18k/ADB[7]
+u_tile/u_tex/u_addr/_N60416_3	19	0.613	2	u_tile/u_tex/a1_level_mask_r	u_tile/u_tex/state1_r[32]/opit_0/CLK -> u_tile/u_tex/u_addr/a1_level_mask_r[10]/opit_0_L6Q_perm/I0
+u_tile/u_shade/u_raster/step_w	18	0.843	3	u_tile/u_shade/u_raster/cur_e_r	u_tile/u_shade/s_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_shade/u_raster/cur_e_r[82]/opit_0_L6QL5Q_perm/CE
+u_tile/ctx_we_w	18	0.469	60	u_tile/u_setup/units_r, u_tile/u_setup/inv_m_r, u_tile/u_setup/factor_r	g_stimulus[9].lfsr_r[1]/opit_0_inv_L6QQ_perm/CLK -> u_tile/u_setup/units_r[0][4]/opit_0/CE
+u_tile/u_shade/u_persp/N2010	17	0.415	5	u_tile/u_shade/u_persp/s3_st_r	u_tile/u_shade/u_persp/s2_mag_r[0][19]/opit_0_AQQ_perm/CLK -> u_tile/u_shade/u_persp/s3_st_r[14]/opit_0_AQ_perm/RS
+u_tile/_N60853	16	0.507	4	u_tile/u_fetch/ar_addr_r, u_tile/u_fetch/ar_valid_r	u_tile/u_fetch/wp_vis_r[4]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_fetch/ar_valid_r/opit_0_inv_L6Q_perm/I0
+u_tile/pay_pop_w	16	0.269	2	u_tile/u_output/popped_r	u_tile/u_output/g_pay[0].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[13]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_output/popped_r[0]/opit_0_inv_L6Q_perm/CE
+_N20	15	0.653	4	u_tile/u_tex/f_level0_r, u_tile/u_tex/f_level1_r	u_tile/u_shade/sq_rp_r[0]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_tex/f_level0_r[2]/opit_0_AQ_perm/I2
+u_tile/u_setup/N866	15	0.454	17	u_tile/u_setup/q1_shift_r	u_tile/u_setup/gx_held_r[43]/opit_0_srl/CLK -> u_tile/u_setup/q1_shift_r[1][12]/opit_0_AQ_perm/CIN
+u_tile/u_fetch/can_read_w	14	0.819	4	u_tile/u_fetch/ar_addr_r, u_tile/u_fetch/ar_valid_r	u_tile/u_fetch/wp_vis_r[4]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_fetch/ar_valid_r/opit_0_inv_L6Q_perm/I0
+u_tile/u_geom/ty_r	14	0.738	28	u_tile/u_geom/clip_y1_r	u_tile/u_geom/ty_r[8]/opit_0/CLK -> u_tile/u_geom/clip_y1_r[5]/opit_0_L6Q_perm/I2
+u_tile/u_tex/u_addr/N292	14	0.662	4	u_tile/u_tex/a1_level_mask_r, u_tile/u_tex/I4	u_tile/u_tex/state1_r[41]/opit_0/CLK -> u_tile/u_tex/u_addr/a1_level_mask_r[10]/opit_0_L6Q_perm/I3
+u_tile/u_shade/u_lod/key_v_w	14	0.619	2	u_tile/u_shade/u_lod/max_r	u_tile/u_shade/u_lod/g_delta[1].u_delta/mag_r[0]/opit_0_L6Q_perm/CLK -> u_tile/u_shade/u_lod/max_r[5]/opit_0_L6Q_perm/I1
+u_tile/u_tex/res_pop_w	14	0.586	316	u_tile/u_output/mem_doreg, u_tile/u_output/tex0_r, u_tile/u_output/tex1_r	u_tile/u_output/g_pay[0].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[13]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_output/tex0_r[34]/opit_0_L6Q_perm/CE
+u_tile/u_tex/u_addr/a1_level_r	13	0.745	17	u_tile/u_tex/X, u_tile/u_tex/I2, u_tile/u_tex/I3	u_tile/u_tex/u_addr/a1_level_r[0]/opit_0_srl/CLK -> u_tile/u_tex/u_addr/u_row_a/u_apm/gopapm/X[6]
+u_tile/u_tex/u_addr/N242	13	0.651	5	u_tile/u_tex/a1_level_mask_r	u_tile/u_tex/state1_r[41]/opit_0/CLK -> u_tile/u_tex/u_addr/a1_level_mask_r[5]/opit_0_L6Q_perm/I0
+u_tile/u_output/N202	13	0.288	112	u_tile/u_output/tex0_r, u_tile/u_output/tex1_r, u_tile/u_output/primary_r	u_tile/u_output/g_pay[0].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[13]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_output/tex0_r[34]/opit_0_L6Q_perm/CE
+u_tile/u_output/entry_w	13	0.267	316	u_tile/u_output/mem_doreg, u_tile/u_output/tex0_r, u_tile/u_output/tex1_r	u_tile/u_output/g_pay[0].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[13]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_output/tex0_r[34]/opit_0_L6Q_perm/CE
+u_tile/u_setup/ps_mag_r	12	1.053	4	u_tile/u_setup/s_held_r	u_tile/u_setup/ps_mag_r[24]/opit_0_L6QL5Q_perm/CLK -> u_tile/u_setup/s_held_r[33][45]/opit_0_AQQ_perm/CIN
+u_tile/u_shade/_N51722	12	0.903	227	u_tile/u_shade/mem_doreg, u_tile/u_shade/u_raster/cur_e_r	u_tile/u_shade/s_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_shade/g_tex[5].g_start[1].u_start/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[25]/opit_0_32X2DL6QL5Q/RADDR[1]
+u_tile/u_tex/u_addr/a0_height_log2_w	12	0.877	12	u_tile/u_tex/a1_level_mask_r, u_tile/u_tex/I4	u_tile/u_tex/state1_r[41]/opit_0/CLK -> u_tile/u_tex/u_addr/a1_level_mask_r[10]/opit_0_L6Q_perm/I3
+u_tile/u_front/a_read_w	12	0.832	99	u_tile/u_vram/read_r	g_stimulus[9].lfsr_r[1]/opit_0_inv_L6QQ_perm/CLK -> u_tile/u_vram/g_lane[12].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/RADDR[0]
+u_tile/u_tex/state1_r	12	0.797	20	u_tile/u_tex/a1_level_mask_r, u_tile/u_tex/a4_block_r, u_tile/u_tex/I3	u_tile/u_tex/state1_r[32]/opit_0/CLK -> u_tile/u_tex/u_addr/a1_level_mask_r[15]/opit_0_L6Q_perm/I1
+u_tile/u_tex/u_addr/block_h_log2_w	12	0.788	8	u_tile/u_tex/a1_level_mask_r, u_tile/u_tex/I3	u_tile/u_tex/state1_r[32]/opit_0/CLK -> u_tile/u_tex/u_addr/a1_level_mask_r[15]/opit_0_L6Q_perm/I1
+u_tile/u_setup/N1249_inv	12	0.631	4	u_tile/u_setup/p1_ep_r	u_tile/u_vram/g_lane[6].u_lane/read_r[27]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_setup/p1_ep_r[2][4]/opit_0_AQ_perm/I3
+u_tile/u_setup/N875	12	0.453	9	u_tile/u_setup/q1_shift_r	u_tile/u_setup/gx_held_r[43]/opit_0_srl/CLK -> u_tile/u_setup/q1_shift_r[0][11]/opit_0_AQ_perm/CIN
+u_tile/u_setup/N1151_inv	12	0.395	4	u_tile/u_setup/p1_ep_r	u_tile/u_vram/g_lane[21].u_lane/read_r[31]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_setup/p1_ep_r[0][4]/opit_0_AQ_perm/I5
+u_tile/u_tex/u_addr/u_axis_s0/position1_w	12	0.265	15	u_tile/u_tex/a2_xa1_r	u_tile/u_tex/u_addr/a1_s0_r[3]/opit_0_AQ_perm/CLK -> u_tile/u_tex/u_addr/a2_xa1_r[3]/opit_0_L7Q_perm/B3
+u_tile/u_fetch/beat_w	11	1.015	29	u_tile/u_fetch/st_units_r, u_tile/u_vram/read_r, u_tile/u_fetch/st_cfg1_r	u_tile/u_fetch/rp_route_r[3]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_fetch/st_base1_r[9]/opit_0/CE
+u_tile/u_shade/u_lod/g_delta[0].u_delta/s2_raw_r	11	0.758	13	u_tile/u_shade/u_lod/mag_r	u_tile/u_shade/u_lod/g_delta[0].u_delta/s2_raw_r[18]/opit_0_AQ_perm/CLK -> u_tile/u_shade/u_lod/g_delta[0].u_delta/mag_r[17]/opit_0_L6Q_perm/I5
+u_tile/u_tex/state0_r	11	0.479	2	u_tile/u_tex/a1_level_mask_r	u_tile/u_tex/state0_r[39]/opit_0/CLK -> u_tile/u_tex/u_addr/a1_level_mask_r[14]/opit_0_L6Q_perm/I2
+u_tile/grad_x_w	10	1.346	9	u_tile/u_setup/s1_g_r, u_tile/u_setup/s1_scaled_r	u_tile/u_setup/q_gx_r[12]/opit_0_AQ_perm/CLK -> u_tile/u_setup/u_c1/s1_scaled_r[84]/opit_0_AQ_perm/CIN
+u_tile/u_output/N207	10	0.762	150	u_tile/u_output/mem_doreg	u_tile/u_output/g_pay[0].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[13]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_output/g_pay[1].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[5]/opit_0_32X2DL6QL5Q/RADDR[0]
+u_tile/u_tex/u_addr/u_axis_s0/N46	10	0.618	7	u_tile/u_tex/I2, u_tile/u_tex/I3	u_tile/u_tex/u_addr/a1_level_r[0]/opit_0_srl/CLK -> u_tile/u_tex/u_addr/u_axis_s0/N66_13[6]_1/gateop_perm/I3
+_N30547	10	0.481	5	u_tile/u_tex/a2_xa1_r	u_tile/u_tex/u_addr/a1_s0_r[3]/opit_0_AQ_perm/CLK -> u_tile/u_tex/u_addr/a2_xa1_r[2]/opit_0_L7Q_perm/A1
+u_tile/u_tex/u_addr/u_axis_t0/N46	10	0.460	7	u_tile/u_tex/X	u_tile/u_tex/u_addr/a1_level_r[0]/opit_0_srl/CLK -> u_tile/u_tex/u_addr/u_row_a/u_apm/gopapm/X[6]
+u_tile/u_tex/u_addr/u_axis_s0/N57	10	0.447	10	u_tile/u_tex/a2_xa1_r	u_tile/u_tex/u_addr/a1_s0_r[3]/opit_0_AQ_perm/CLK -> u_tile/u_tex/u_addr/a2_xa1_r[3]/opit_0_L7Q_perm/B3
+u_tile/u_tex/u_addr/a1_lw_w	10	0.429	7	u_tile/u_tex/I2, u_tile/u_tex/I3	u_tile/u_tex/u_addr/a1_level_r[0]/opit_0_srl/CLK -> u_tile/u_tex/u_addr/u_axis_s0/N66_13[6]_1/gateop_perm/I3
+u_tile/u_geom/cx_r	9	0.978	5	u_tile/u_geom/bx1_r, u_tile/u_geom/bx0_r	u_tile/u_geom/cx_r[0]/opit_0/CLK -> u_tile/u_geom/bx1_r[27]/opit_0_AQ_perm/CIN
+u_tile/u_setup/N87	9	0.447	4	u_tile/u_setup/p1_ep_r	u_tile/u_front/sel0_r[0]/opit_0_L6Q_perm/CLK -> u_tile/u_setup/p1_ep_r[0][8]/opit_0_AQ_perm/CIN
+u_tile/u_setup/u_plus/small_w	8	1.351	18	u_tile/u_setup/s1_q_r, u_tile/u_setup/I1, u_tile/u_setup/I3	u_tile/u_setup/u_v0_hi/read_r[15]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_setup/u_plus/N36_17[0]/gateop_perm/I1
+u_tile/u_fetch/rp_emit_r	8	0.798	4	u_tile/u_fetch/ar_addr_r, u_tile/u_fetch/ar_valid_r	u_tile/u_fetch/wp_vis_r[4]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_fetch/ar_valid_r/opit_0_inv_L6Q_perm/I0
+u_tile/u_tex/u_addr/_N51978	8	0.788	3	u_tile/u_tex/a1_level_mask_r, u_tile/u_tex/I3	u_tile/u_tex/state1_r[32]/opit_0/CLK -> u_tile/u_tex/u_addr/a1_level_mask_r[15]/opit_0_L6Q_perm/I1
+u_tile/u_output/N377	8	0.670	2	u_tile/u_output/popped_r	u_tile/u_output/g_pay[0].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[13]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_output/popped_r[0]/opit_0_inv_L6Q_perm/CE
+u_tile/u_tex/u_addr/_N63477	8	0.669	2	u_tile/u_tex/a1_level_mask_r	u_tile/u_tex/state0_r[39]/opit_0/CLK -> u_tile/u_tex/u_addr/a1_level_mask_r[14]/opit_0_L6Q_perm/I2
+u_tile/u_tex/u_addr/N111	8	0.448	5	u_tile/u_tex/a1_level_mask_r, u_tile/u_tex/I3	u_tile/u_tex/state1_r[32]/opit_0/CLK -> u_tile/u_tex/u_addr/a1_level_mask_r[15]/opit_0_L6Q_perm/I1
+u_tile/u_tex/u_addr/N311	8	0.437	3	u_tile/u_tex/a1_level_mask_r	u_tile/u_tex/state0_r[39]/opit_0/CLK -> u_tile/u_tex/u_addr/a1_level_mask_r[14]/opit_0_L6Q_perm/I2
+u_tile/u_shade/u_lod/g_delta[0].u_delta/_N52074	8	0.127	13	u_tile/u_shade/u_lod/mag_r	u_tile/u_shade/u_lod/g_delta[0].u_delta/s2_raw_r[18]/opit_0_AQ_perm/CLK -> u_tile/u_shade/u_lod/g_delta[0].u_delta/mag_r[17]/opit_0_L6Q_perm/I5
+u_tile/u_tex/pass_data_w	7	2.392	41	u_tile/u_tex/read_r, u_tile/u_tex/reserved_r, u_tile/u_tex/fwd_set_r	u_tile/u_tex/u_tags/g_bank[3].u_tag/rd_part_r[0]/opit_0_L6Q_perm/CLK -> u_tile/u_tex/u_tags/reserved_r[3]/opit_0_inv_AQ_perm/CIN
+u_tile/u_geom/dy2_r	7	1.245	4	u_tile/u_geom/edge_r	u_tile/u_geom/dy2_r[11]/opit_0_AQ_perm/CLK -> u_tile/u_geom/edge_r[109]/opit_0_AQ_perm/CIN
+u_tile/u_setup/u_plus/N9	7	0.819	30	u_tile/u_setup/s1_q_r	u_tile/u_setup/u_v0_hi/read_r[15]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_setup/u_plus/s1_q_r[16]/opit_0_L6Q_perm/I3
+u_tile/u_tex/u_addr/blocks_hi_w	7	0.685	10	u_tile/u_tex/a1_level_mask_r, u_tile/u_tex/I4	u_tile/u_tex/state1_r[41]/opit_0/CLK -> u_tile/u_tex/u_addr/a1_level_mask_r[10]/opit_0_L6Q_perm/I3
+u_tile/u_tex/u_tags/N143	7	0.638	23	u_tile/u_tex/read_r	u_tile/u_tex/u_addr/a4_active_r[1]/opit_0_srl/CLK -> u_tile/u_tex/u_tags/g_bank[0].u_tag/g_part[1].u_part/read_r[15]/opit_0_64X1DQ/RADDR[5]
+u_tile/u_output/N317	7	0.393	316	u_tile/u_output/mem_doreg, u_tile/u_output/tex0_r, u_tile/u_output/tex1_r	u_tile/u_output/g_pay[0].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[13]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_output/tex0_r[34]/opit_0_L6Q_perm/CE
+u_tile/u_geom/dx2_r	6	1.462	5	u_tile/u_geom/edge_r	u_tile/u_geom/dx2_r[7]/opit_0_AQ_perm/CLK -> u_tile/u_geom/edge_r[35]/opit_0_AQ_perm/CIN
+u_tile/attr_f2_w	6	1.015	10	u_tile/u_setup/p1_ep_r	u_tile/u_vram/g_lane[1].u_lane/read_r[9]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_setup/p1_ep_r[2][8]/opit_0_AQ_perm/CIN
+u_tile/u_tex/u_addr/N369	6	0.842	2	u_tile/u_tex/X	u_tile/u_tex/u_addr/a1_level_r[0]/opit_0_srl/CLK -> u_tile/u_tex/u_addr/u_row_a/u_apm/gopapm/X[9]
+u_tile/u_fetch/N424_inv	6	0.825	29	u_tile/u_fetch/st_units_r, u_tile/u_vram/read_r, u_tile/u_fetch/st_cfg1_r	u_tile/u_fetch/rp_route_r[3]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_fetch/st_base1_r[9]/opit_0/CE
+u_tile/u_tex/u_addr/_N51979	6	0.687	2	u_tile/u_tex/a1_level_mask_r	u_tile/u_tex/state1_r[32]/opit_0/CLK -> u_tile/u_tex/u_addr/a1_level_mask_r[2]/opit_0_L6Q_perm/I2
+u_tile/u_setup/N885	6	0.623	17	u_tile/u_setup/q1_shift_r	u_tile/u_setup/gx_held_r[43]/opit_0_srl/CLK -> u_tile/u_setup/q1_shift_r[1][12]/opit_0_AQ_perm/CIN
+u_tile/u_setup/u_plus/u_norm/_N25083	6	0.599	2	u_tile/u_setup/exp_r	u_tile/u_setup/u_plus/u_norm/s1_mag_r[2]/opit_0_L6QQ_perm/CLK -> u_tile/u_setup/u_plus/u_norm/exp_r[8]/opit_0_AQ_perm/CIN
+u_tile/u_tex/u_addr/N67	6	0.449	10	u_tile/u_tex/a1_level_mask_r, u_tile/u_tex/I4	u_tile/u_tex/state1_r[41]/opit_0/CLK -> u_tile/u_tex/u_addr/a1_level_mask_r[10]/opit_0_L6Q_perm/I3
+u_tile/u_shade/u_lod/g_delta[0].u_delta/_N63060	6	0.441	13	u_tile/u_shade/u_lod/mag_r	u_tile/u_shade/u_lod/g_delta[0].u_delta/s2_raw_r[18]/opit_0_AQ_perm/CLK -> u_tile/u_shade/u_lod/g_delta[0].u_delta/mag_r[17]/opit_0_L6Q_perm/I5
+u_tile/u_setup/u_na/_N52606	6	0.438	3	u_tile/u_setup/u_na/s1_length_r	u_tile/u_setup/n_mag_r[35]/opit_0_L6QL5Q_perm/CLK -> u_tile/u_setup/u_na/s1_length_r[1]/opit_0_L6Q_perm/I5
+u_tile/attr_f1_w	6	0.296	8	u_tile/u_setup/p1_ep_r	u_tile/u_vram/g_lane[10].u_lane/read_r[9]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_setup/p1_ep_r[1][8]/opit_0_AQ_perm/CIN
+u_tile/u_shade/advance_w	6	0.291	53	u_tile/u_shade/mem_doreg	u_tile/u_tex/u_tags/reserved_r[6]/opit_0_inv_AQ_perm/CLK -> u_tile/u_shade/u_uword/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[3]/opit_0_32X2DL6QL5Q/RADDR[1]
+u_tile/u_setup/u_plus/_N24719	6	0.283	2	u_tile/u_setup/s1_q_r, u_tile/u_setup/I4	u_tile/u_setup/u_v0_hi/read_r[9]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_setup/u_plus/s1_q_r[32]/opit_0_L6Q_perm/I5
+u_tile/u_shade/u_persp/_N11496	6	0.127	4	u_tile/u_shade/u_persp/s3_q_exp_r	u_tile/u_shade/u_persp/s2_mag_r[2][39]/opit_0_AQQ_perm/CLK -> u_tile/u_shade/u_persp/s3_q_exp_r[10:0]_1[8]/opit_0_AQ_perm/CIN
+u_tile/u_tex/u_tags/miss_pop_w	6	0.127	24	u_tile/u_tex/read_r, u_tile/u_tex/head_data_r	g_stimulus[9].lfsr_r[1]/opit_0_inv_L6QQ_perm/CLK -> u_tile/u_tex/u_tags/u_miss_ram/g_part[0].u_part/read_r[16]/opit_0_64X1DQ/CE
+u_tile/u_setup/v_r	5	1.451	45	u_tile/u_shade/mem_doreg	u_tile/u_setup/v_r[37]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_shade/g_tex[3].g_start[1].u_start/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[1]/opit_0_32X2DL6QL5Q/WE
+u_tile/u_setup/n_mag_r	5	1.154	5	u_tile/u_setup/u_na/s1_length_r	u_tile/u_setup/n_mag_r[63]/opit_0_L6QL5Q_perm/CLK -> u_tile/u_setup/u_na/s1_length_r[0]/opit_0_L6Q_perm/I1
+u_tile/attr_f0_w	5	1.115	10	u_tile/u_setup/p1_ep_r	u_tile/u_front/sel0_r[0]/opit_0_L6Q_perm/CLK -> u_tile/u_setup/p1_ep_r[0][8]/opit_0_AQ_perm/CIN
+u_tile/u_tex/u_addr/u_axis_s0/offset_w	5	1.089	15	u_tile/u_tex/a2_xa1_r	u_tile/u_tex/u_addr/a1_s0_r[3]/opit_0_AQ_perm/CLK -> u_tile/u_tex/u_addr/a2_xa1_r[3]/opit_0_L7Q_perm/B3
+
+Only the top 180 recurring non-clock nets are listed, ranked by max fanout then max reported net delay; 667 recurring nets exist in this Slow top-2000 path set.
+INTERPRETATION
+Repeated address/index/selector/mask/enable-like families and shared data/control nets are observable recurrence candidates; carry/subtract/compare/exponent/fraction families indicate arithmetic datapaths. These are report/name associations, not causal claims or a guarantee replication improves timing.
