@@ -11,6 +11,8 @@
 ../gpu2/edrv32_gpu2_tile_fetch.v
 ../gpu2/edrv32_gpu2_tile_vram.v
 ../gpu2/edrv32_gpu2_tile_front.v
+../gpu2/edrv32_gpu2_tile_rect.v
+../gpu2/edrv32_gpu2_tile_rect_walk.v
 ../gpu2/edrv32_gpu2_tile_geom.v
 ../gpu2/edrv32_gpu2_tile_setup_attr.v
 ../gpu2/edrv32_gpu2_tile_norm48.v

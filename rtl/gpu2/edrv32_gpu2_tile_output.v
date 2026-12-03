@@ -6,6 +6,7 @@
 //              pixel (unit 0's pixels, then unit 1's, in pixel order) and leaves as up to
 //              two fragment items, row 0 first. State, clear and tile-end entries leave as
 //              one item with the record address in slot 0's PRIMARY field.
+//              Rectangles consume two texture lanes together and emit one pair per entry.
 // Clock domain: clk_gpu.
 module edrv32_gpu2_tile_output (
     // Clock and reset.
@@ -18,10 +19,10 @@ module edrv32_gpu2_tile_output (
     input wire [319:0] pay_data_i,
     output wire pay_pop_o,
 
-    // Texture results in request order (one lane each).
+    // Texture results in request order (one lane for triangles, a pair for rectangles).
     input wire res_valid_i,
     output wire res_ready_o,
-    input wire [31:0] res_color_i,
+    input wire [63:0] res_color_i,
 
     // Fragment port (unit interfaces 4.3).
     output wire frag_valid_o,
@@ -66,6 +67,8 @@ module edrv32_gpu2_tile_output (
     assign type_w = entry_w[1:0];
     wire quad_w;
     assign quad_w = type_w == 2'd0;
+    wire pair_w;
+    assign pair_w = entry_w[294];
     wire [3:0] mask_w;
     assign mask_w = entry_w[15:12];
     wire [1:0] units_w;
@@ -75,9 +78,13 @@ module edrv32_gpu2_tile_output (
     // Position u*4+p: unit u, pixel p (0 p00, 1 p10, 2 p01, 3 p11).
     reg [7:0] popped_r;
     reg [1:0] emitted_r;
-    reg [31:0] hold_r [0:7];
+    reg [31:0] hold_even_r [0:3];
+    reg [31:0] hold_odd_r [0:3];
+    wire [3:0] sample_mask_w;
+    assign sample_mask_w = pair_w ? 4'b0011 : mask_w;
     wire [7:0] needed_w;
-    assign needed_w = {units_w[1] ? mask_w : 4'd0, units_w[0] ? mask_w : 4'd0};
+    assign needed_w = {units_w[1] ? sample_mask_w : 4'd0,
+        units_w[0] ? sample_mask_w : 4'd0};
     wire [7:0] rem_w;
     assign rem_w = needed_w & ~popped_r;
     reg [2:0] pos_w;
@@ -92,7 +99,10 @@ module edrv32_gpu2_tile_output (
     assign take_w = valid_w && quad_w && rem_w != 8'd0 && res_valid_i && !flush_i;
     assign res_ready_o = valid_w && quad_w && rem_w != 8'd0 && !flush_i;
     always @(posedge clk_i) begin
-        if (take_w) hold_r[pos_w] <= res_color_i;
+        if (take_w && (!pos_w[0] || pair_w)) hold_even_r[pos_w[2:1]] <= res_color_i[31:0];
+        if (take_w && (pos_w[0] || pair_w)) begin
+            hold_odd_r[pos_w[2:1]] <= pair_w ? res_color_i[63:32] : res_color_i[31:0];
+        end
     end
 
     // ---------------------------------------------------------------- emission
@@ -103,17 +113,23 @@ module edrv32_gpu2_tile_output (
     assign row_need_w = {mask_w[3] | mask_w[2], mask_w[1] | mask_w[0]};
     // A row may leave on the clock its last result arrives (that result bypasses hold).
     wire [7:0] rem_after_w;
-    assign rem_after_w = rem_w & ~(take_w ? (8'd1 << pos_w) : 8'd0);
+    wire [7:0] taken_w;
+    assign taken_w = (pair_w ? 8'd3 : 8'd1) << pos_w;
+    assign rem_after_w = rem_w & ~(take_w ? taken_w : 8'd0);
     wire [1:0] row_ready_w;
     assign row_ready_w = {(rem_after_w & 8'b1100_1100) == 8'd0,
         (rem_after_w & 8'b0011_0011) == 8'd0};
-    reg [31:0] color_w [0:7];
-    integer b;
-    always @(*) begin
-        for (b = 0; b < 8; b = b + 1) begin
-            color_w[b] = (take_w && pos_w == b[2:0]) ? res_color_i : hold_r[b];
+    wire [31:0] color_w [0:7];
+    genvar b;
+    generate
+        for (b = 0; b < 4; b = b + 1) begin : g_color
+            assign color_w[2*b] = (take_w && pos_w[2:1] == b[1:0] &&
+                (!pos_w[0] || pair_w)) ? res_color_i[31:0] : hold_even_r[b];
+            assign color_w[2*b+1] = (take_w && pos_w[2:1] == b[1:0] &&
+                (pos_w[0] || pair_w)) ? (pair_w ? res_color_i[63:32] : res_color_i[31:0]) :
+                hold_odd_r[b];
         end
-    end
+    endgenerate
     // Row 0 goes first; a row leaves once all of its results are held.
     wire emit0_w;
     assign emit0_w = valid_w && quad_w && row_need_w[0] && !emitted_r[0] && row_ready_w[0];
@@ -151,7 +167,7 @@ module edrv32_gpu2_tile_output (
                 popped_r <= 8'd0;
                 emitted_r <= 2'b0;
             end else begin
-                if (take_w) popped_r <= popped_r | (8'd1 << pos_w);
+                if (take_w) popped_r <= popped_r | taken_w;
                 if (emit_w) emitted_r[row_w] <= 1'b1;
             end
             if (out_free_w) out_valid_r <= emit_w;
@@ -184,7 +200,8 @@ module edrv32_gpu2_tile_output (
                 kind_r <= 3'd0;
                 lanes_r <= row_w ? mask_w[3:2] : mask_w[1:0];
                 x_r <= {qx_w, 1'b1, qx_w, 1'b0};
-                y_r <= {qy_w, row_w, qy_w, row_w};
+                y_r <= {qy_w, pair_w ? entry_w[295] : row_w,
+                    qy_w, pair_w ? entry_w[295] : row_w};
                 depth_r <= {pb_w[23:0], pa_w[23:0]};
                 primary_r <= {pb_w[55:24], pa_w[55:24]};
                 tex0_r <= units_w[0] ?
@@ -218,6 +235,6 @@ module edrv32_gpu2_tile_output (
     assign frag_tex1_o = tex1_r;
     assign frag_fog_o = fog_r;
     assign frag_coverage_o = coverage_r;
-    wire [25:0] unused_w;
-    assign unused_w = entry_w[319:294];
+    wire [23:0] unused_w;
+    assign unused_w = entry_w[319:296];
 endmodule
