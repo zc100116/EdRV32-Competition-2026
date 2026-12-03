@@ -61,4 +61,5 @@ tex-unit.log、package-detail.log、rect-package-detail.log。完整网表在上
 主要目的为缩短forward CE、miss RAM WE与公共go依赖，不把−3代理LUT当物理收益。
 hit周期增加未发布tail物理写，开关活动可能增加；未测功耗。tag真实WE、miss数据/
 逻辑写指针、reserved D仍依赖比较；全局advance扇出不会自动消失。
-setup整族方案仍在分析，尚无C10 PDS结果；组合方案统一验证/测量前不启动PDS。
+setup整族提案已审查冻结，02640a5dd下发ctx_27d0f4aeb116实施；输入包含已完成A，
+其原package/rect回归将作为A+B组合证据。尚无C10-B测量或C10 PDS结果。

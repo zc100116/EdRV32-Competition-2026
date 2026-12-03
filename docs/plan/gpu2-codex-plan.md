@@ -23,8 +23,8 @@
 | L：setup宽算术/归一化整族结构提案 | 原B Codex Sol high | C09物理族与固定RTL | 同周期代数/边沿/资源推导，只读不跑流程 | [x] ctx_e4017ea669bd完成，协调者审查后冻结单向差/单和+两处signed N48，名义−49FF、0新增APM/RAM |
 | M：tag/texture至shade背压整族结构提案 | 原A Codex Sol high | C09数据/CE与扇出证据 | 同周期全链路、局部控制/算术成本，明确真实复制可行性 | [x] ctx_26033dcc2946完成，协调者核对forward/tail所有权及Qm≤reserved证明，C10-A三项组合冻结，0新增FF/RAM/APM |
 | N：DRM数据launch分类和时序口径校正 | 原Windows worker | C09已有报告 | 逐级数据弧纠正，不重跑PDS | [x] 59ff848aa集成b73fb03e6；QB→fwd CE102条、miss RAM WE62条、tag WEA2条；worker保留 |
-| O：C10-A tex_tags同周期控制解耦 | 原A Codex Sol high | M及C10设计/验证冻结 | tex/triangle/rect原周期/字段、严格lint、完整tex配对代理，0新增FF/存储 | [x] a07af08c1审查集成c819fc3a4；原tex/package/rect周期和流量保持，代理6312→6309LUT6/4293FF不变，存储不变；B提案继续，尚无C10 PDS |
-| P：C10-B signed算术/两拍归一化实施 | 原B Codex Sol high | L及C10结构/测试冻结 | N10/S10边界、F10原3048图元、P10/R10原周期、完整setup代理 | [~] 准备派发；协调者预置共享filelist，新模块由B实施后补齐 |
+| O：C10-A tex_tags同周期控制解耦 | 原A Codex Sol high | M及C10设计/验证冻结 | tex/triangle/rect原周期/字段、严格lint、完整tex配对代理，0新增FF/存储 | [x] a07af08c1审查集成c819fc3a4；原tex/package/rect周期和流量保持，代理6312→6309LUT6/4293FF不变，存储不变；B已冻结派实施，尚无C10 PDS |
+| P：C10-B signed算术/两拍归一化实施 | 原B Codex Sol high | L及C10结构/测试冻结 | N10/S10边界、F10原3048图元、P10/R10原周期、完整setup代理 | [~] 冻结02640a5dd已派task_014e223e3671 / ctx_27d0f4aeb116；共享filelist已预置，新模块由B补齐，输入含A，包级回归即A+B组合证据 |
 
 三项从c602046b6并行派发，同属run_d24f29cbc0b0；task分别为task_5d3e7941586a、
 task_0083510aa11d、task_7f25ed613e82。回执launch.effective均确认gpt-6.1-sol/high。

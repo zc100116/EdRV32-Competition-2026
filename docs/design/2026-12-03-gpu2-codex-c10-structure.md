@@ -155,6 +155,6 @@ A提案由ctx_26033dcc2946完成，协调者核对FIFO所有权、beat预留及s
 冻结上述三项；只读报告保留于原shade worker的build/codex173/c09/backpressure-review.md。
 A从冻结cc125d75e实施完成a07af08c1，协调者审查集成c819fc3a4；严格RTL lint及
 tex/triangle/rect原周期/数值/流量通过，完整tex同轮代理6312→6309LUT6、4293FF
-及全部存储/APM不变。物理收益尚未测量；A保留，B提案继续，组合完成前不启动
-下一轮PDS。B提案已审查并按本节冻结，准备派发；证据见
+及全部存储/APM不变。物理收益尚未测量；A保留，B进入实施，组合完成前不启动
+下一轮PDS。B提案已审查并按本节冻结，从02640a5dd派ctx_27d0f4aeb116实施；证据见
 docs/reports/2026-12-03-resource-gpu2-codex-c10.md。
