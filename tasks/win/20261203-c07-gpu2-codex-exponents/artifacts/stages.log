@@ -1,0 +1,30 @@
+EDRV32_STAGE BEGIN project
+EDRV32_STAGE END project
+EDRV32_STAGE BEGIN ip_generate
+EDRV32_STAGE BEGIN ip:ip_lutram_gpu2_tile_16x32
+EDRV32_STAGE END ip:ip_lutram_gpu2_tile_16x32
+EDRV32_STAGE BEGIN ip:ip_lutram_gpu2_tile_32x32
+EDRV32_STAGE END ip:ip_lutram_gpu2_tile_32x32
+EDRV32_STAGE BEGIN ip:ip_lutram_gpu2_tile_64x32
+EDRV32_STAGE END ip:ip_lutram_gpu2_tile_64x32
+EDRV32_STAGE BEGIN ip:ip_ram_gpu2_sdp36
+EDRV32_STAGE END ip:ip_ram_gpu2_sdp36
+EDRV32_STAGE BEGIN ip:ip_rom_gpu2_tile_p18
+EDRV32_STAGE END ip:ip_rom_gpu2_tile_p18
+EDRV32_STAGE END ip_generate
+EDRV32_STAGE BEGIN compile
+Action compile: Real time elapsed is 0h:0m:18s
+EDRV32_STAGE END compile
+EDRV32_STAGE BEGIN synthesize
+Action synthesize: Real time elapsed is 0h:1m:58s
+EDRV32_STAGE END synthesize
+EDRV32_STAGE BEGIN dev_map
+Action dev_map: Real time elapsed is 0h:0m:31s
+EDRV32_STAGE END dev_map
+EDRV32_STAGE BEGIN pnr
+Action pnr: Real time elapsed is 0h:7m:33s
+EDRV32_STAGE END pnr
+EDRV32_STAGE BEGIN report_timing
+Action report_timing: Real time elapsed is 0h:0m:45s
+EDRV32_STAGE END report_timing
+edrv32: probe edrv32_fpga_probe_gpu2_tile_top completed through timing; native reports in G:/orca/gpu2-codex-c07/EdRV32-FPGA/gpu2_tile
