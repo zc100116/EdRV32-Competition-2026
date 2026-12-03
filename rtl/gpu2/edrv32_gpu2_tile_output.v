@@ -42,9 +42,11 @@ module edrv32_gpu2_tile_output (
     reg [5:0] wp_r;
     reg [5:0] wp_vis_r;
     reg [5:0] rp_r;
+    reg [5:0] rp_ahead_r;
     wire pop_w;
     wire [5:0] rp_next_w;
-    assign rp_next_w = rp_r + {5'b0, pop_w};
+    // Precompute the successor so output readiness only selects the read address.
+    assign rp_next_w = pop_w ? rp_ahead_r : rp_r;
     wire [319:0] entry_w;
     genvar j;
     generate
@@ -149,6 +151,7 @@ module edrv32_gpu2_tile_output (
             wp_r <= 6'd0;
             wp_vis_r <= 6'd0;
             rp_r <= 6'd0;
+            rp_ahead_r <= 6'd1;
             popped_r <= 8'd0;
             emitted_r <= 2'b0;
             out_valid_r <= 1'b0;
@@ -156,6 +159,7 @@ module edrv32_gpu2_tile_output (
             wp_r <= 6'd0;
             wp_vis_r <= 6'd0;
             rp_r <= 6'd0;
+            rp_ahead_r <= 6'd1;
             popped_r <= 8'd0;
             emitted_r <= 2'b0;
             out_valid_r <= 1'b0;
@@ -164,6 +168,7 @@ module edrv32_gpu2_tile_output (
             wp_vis_r <= wp_r;
             rp_r <= rp_next_w;
             if (pop_w) begin
+                rp_ahead_r <= rp_ahead_r + 6'd1;
                 popped_r <= 8'd0;
                 emitted_r <= 2'b0;
             end else begin

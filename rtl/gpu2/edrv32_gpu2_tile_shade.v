@@ -68,10 +68,12 @@ module edrv32_gpu2_tile_shade (
 );
     // ---------------------------------------------------------------- job queue
     reg [3:0] head_r;
+    reg [3:0] head_ahead_r;
     reg [4:0] committed_r;
     wire job_pop_w;
     wire [3:0] head_next_w;
-    assign head_next_w = head_r + {3'b0, job_pop_w};
+    // Keep the successor ready before the late pop selects the RAM read address.
+    assign head_next_w = job_pop_w ? head_ahead_r : head_r;
     wire [319:0] job_w;
     genvar j;
     generate
@@ -283,6 +285,7 @@ module edrv32_gpu2_tile_shade (
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             head_r <= 4'd0;
+            head_ahead_r <= 4'd1;
             committed_r <= 5'd0;
             sq_wp_r <= 3'd0;
             sq_rp_r <= 3'd0;
@@ -293,6 +296,7 @@ module edrv32_gpu2_tile_shade (
             pay_count_r <= 6'd0;
         end else if (flush_i) begin
             head_r <= 4'd0;
+            head_ahead_r <= 4'd1;
             committed_r <= 5'd0;
             sq_wp_r <= 3'd0;
             sq_rp_r <= 3'd0;
@@ -303,6 +307,7 @@ module edrv32_gpu2_tile_shade (
             pay_count_r <= 6'd0;
         end else begin
             head_r <= head_next_w;
+            if (job_pop_w) head_ahead_r <= head_ahead_r + 4'd1;
             committed_r <= committed_r + {4'b0, job_commit_i} - {4'b0, job_pop_w};
             sq_wp_r <= sq_wp_r + {2'b0, prim_take_w};
             sq_rp_r <= sq_rp_r + {2'b0, q_take_w && first_next_r};
@@ -670,6 +675,7 @@ module edrv32_gpu2_tile_shade (
     // bank's requests issue once its LOD is known, uncovered pixels skipped.
     reg [2:0] ib_r;
     reg [1:0] ip_r;
+    reg [4:0] issue_ahead_r;
     reg [2:0] lb_r;
     reg [7:0] lod_ready_r;
     reg [12:0] bank_lod_r [0:7];
@@ -687,7 +693,7 @@ module edrv32_gpu2_tile_shade (
     assign advance_w = bank_ready_w && (!cov_w || req_ready_i);
     wire bank_done_w;
     assign bank_done_w = advance_w && ip_r == 2'd3;
-    assign rd_ptr_w = {ib_r, ip_r} + {4'b0, advance_w};
+    assign rd_ptr_w = advance_w ? issue_ahead_r : {ib_r, ip_r};
     wire [31:0] u_word_w;
     wire [31:0] v_word_w;
     edrv32_ram_gpu2_tile_32x32 u_uword (
@@ -713,6 +719,7 @@ module edrv32_gpu2_tile_shade (
             ab_r <= 3'd0;
             ib_r <= 3'd0;
             ip_r <= 2'd0;
+            issue_ahead_r <= 5'd1;
             lb_r <= 3'd0;
             lod_ready_r <= 8'd0;
             banks_used_r <= 4'd0;
@@ -720,12 +727,14 @@ module edrv32_gpu2_tile_shade (
             ab_r <= 3'd0;
             ib_r <= 3'd0;
             ip_r <= 2'd0;
+            issue_ahead_r <= 5'd1;
             lb_r <= 3'd0;
             lod_ready_r <= 8'd0;
             banks_used_r <= 4'd0;
         end else begin
             ab_r <= ab_r + {2'b0, alloc_w};
             {ib_r, ip_r} <= rd_ptr_w;
+            if (advance_w) issue_ahead_r <= issue_ahead_r + 5'd1;
             lb_r <= lb_r + {2'b0, lod_valid_w};
             if (lod_valid_w) lod_ready_r[lb_r] <= 1'b1;
             if (bank_done_w) lod_ready_r[ib_r] <= 1'b0;

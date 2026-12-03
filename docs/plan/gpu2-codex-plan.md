@@ -118,8 +118,19 @@ CLMA/CLMS；以 PDS 实测判定面积和时序，Yosys 只作估算。整 GPU �
   RAM/APM不增。详见 `../reports/2026-12-03-perf-gpu2-codex-c05.md`。
   只读评审 `ctx_0e85a00210bf` 无发现，保留该worker供必要的后续审查。
   仿真目录 `/tmp/gpu2-codex-c05`，worker隔离目录 `/tmp/gpu2-codex-c05-tex`。
-- [~] C05 Windows测量：`tasks/win/20261203-c05-gpu2-codex-pipeline/task.md`，
+- [x] C05 Windows测量：`tasks/win/20261203-c05-gpu2-codex-pipeline/task.md`，
   源冻结14081c66c，使用C03-B固定流程，一次性比较整体路径族、资源、四角时序。
   下发9da4fd3a8已推送；Dispatch `ctx_5c9743be63eb`、Task `task_cd76daf6f603`
   由原C04 Windows worker执行，独立工程 `G:/orca/gpu2-codex-c05/EdRV32-FPGA/gpu2_tile`。
+  结果d54d0c6eb已集成28b97cb26：slow WNS/TNS −0.027/−0.027 ns，1个负端点，
+  原生频率164.2576MHz；map27153/24393、PNR30916/24393 LUT/FF。相对C03-B
+  LUT减少509/513，FF增加542，RAM/APM不变。保留为继续优化基线，165MHz未通过。
+- [x] C06握手与读地址结构：预先寄存纹理pass结束标志，以及shade坐标/job队列、
+  output payload队列的后继指针；后到的ready/pop只选择地址，不参与地址进位链。
+  配对Yosys合计+91 LUT/+16 FF、RAM/APM不变，无数据缓冲/接口拍数变化。
+  既有texture4000请求、三角形三个变体和矩形8880像素全部通过，周期与C05相同。
+  严格RTL lint/风格零告警，独立评审ctx_d20fff7fa672无发现，保留该worker。
+  证据 `../reports/2026-12-03-perf-gpu2-codex-c06.md`，sim-vm `/tmp/gpu2-codex-c06`。
+- [~] C06固定PDS测量：准备下发 `tasks/win/20261203-c06-gpu2-codex-readaddr/task.md`，
+  与C05比较整个握手/读地址家族和近临界族，同时评价map/PNR资源。
 - 证据：`docs/reports/2026-12-03-timing-gpu2-codex-card173-lod.md`。

@@ -86,6 +86,7 @@ module edrv32_gpu2_tile_tex (
     reg f_trilinear_r;
     reg [7:0] f_fraction_r;
     reg [1:0] f_pass_r;
+    reg f_last_r;
 
     wire [7:0] req_filter_state_w;
     assign req_filter_state_w = req_unit_i ? state1_r[90:83] : state0_r[90:83];
@@ -120,8 +121,6 @@ module edrv32_gpu2_tile_tex (
     assign f_second_w = f_trilinear_r && f_pass_r[0];
     wire f_lane_final_w;
     assign f_lane_final_w = !f_trilinear_r || f_pass_r[0];
-    wire f_last_w;
-    assign f_last_w = f_lane_final_w && (!f_split_r || f_lane_w);
     wire [3:0] f_level_w;
     assign f_level_w = f_second_w ? f_level1_r : f_level0_r;
     wire [1:0] f_mix_role_w;
@@ -146,7 +145,7 @@ module edrv32_gpu2_tile_tex (
     // State and invalidate requests are applied straight from the input once the front
     // is free and the address/tag pipeline is empty; only samples enter the front.
     wire f_free_w;
-    assign f_free_w = !f_valid_r || (f_sample_w && advance_w && f_last_w);
+    assign f_free_w = !f_valid_r || (advance_w && f_last_r);
     wire req_apply_w;
     assign req_apply_w = req_valid_i && req_kind_i != 2'd0 && !f_valid_r && f_quiet_w;
     assign req_ready_o = req_kind_i == 2'd0 ? f_free_w : req_apply_w;
@@ -188,6 +187,14 @@ module edrv32_gpu2_tile_tex (
             f_trilinear_r <= level_trilinear_w;
             f_fraction_r <= level_fraction_w;
         end
+    end
+
+    // Form the last-pass flag ahead of the ready path: one, two or four passes.
+    always @(posedge clk_i) begin
+        if (req_take_w)
+            f_last_r <= !(level_trilinear_w || (req_pair_i && level_filter_w));
+        else if (advance_w)
+            f_last_r <= !(f_split_r && f_trilinear_r) || f_pass_r == 2'd2;
     end
 
     always @(posedge clk_i) begin

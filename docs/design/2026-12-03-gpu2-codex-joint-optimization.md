@@ -211,3 +211,53 @@ C04 回收：报告提交 `e8631d807`，本分支集成 `dfb5ac2e6`。Slow WNS/T
 该组合未取得整体收益，不作为后续整体基线，不需要恢复 C03-D 才能作出这个结论。
 其负路径仍集中于纹理地址、rect→tex 握手反馈与 front→setup，支持 C05 的结构范围。
 报告的单因素归因限制仍保留；不能由这组结果推出所有局部复制都无效。
+
+## C05 物理结论与 C06 控制/读地址结构
+
+C05 RTL `14081c66c`，结果 `d54d0c6eb`（集成28b97cb26），同C03-B固定流程。
+Slow WNS/TNS −0.027/−0.027 ns，1个负端点；map27153 LUT/24393 FF，post-PNR
+30916 LUT/24393 FF，分别比C03-B少509/513 LUT、多542 FF，RAM/APM不变。
+front减少183 LUT、setup减少270 LUT、tex减少177 LUT，shade增加132 LUT；
+这些是物理映射的模块变化，不是Yosys差值。保持功能和稳态吞吐的前提下，
+以约0.50%的矩形测试包周期增量换取整体资源/时序改善，保留为后续基线。
+165MHz仍未通过，不标记时序闭合。
+
+原有结构改善已覆盖整个家族：rect pair_valid最差+0.194ns、9级，raster out_mask
+在报告窗口内为+0.603ns、4级；front lane→p1_ep为+0.111ns、8级，纹理A1p
+入站为+0.512ns、4级，直接A1p→A2/APM未进入Slow前2000条，不能据此宣称确切裕量。
+
+当前最紧路径是 `tex/f_trilinear → f_last/free → shade/advance → bank_done →
+rd_ptr → u_uword/u_vword RAM RADDR`：6级，逻辑1.203ns、布线4.423ns、skew
+−0.265ns，最差−0.027ns，同族多条正裕量也在+0.028～+0.2ns附近。
+这属于跨模块握手与同步RAM预读地址的组合串联，不能仅凭只有一个负端点当作偶然。
+路由最终0 unrouted/0 overused表示布线合法，不证明没有布局/路由竞争；报告中没有
+足够依据将该族直接归为拥塞故障。
+
+整T同类排查：shade job队列、坐标队列、output payload队列均以晚到的pop/ready
+作为指针加法操作数，再驱动RAM读口；job/payload地址家族也出现在窗口内，布线
+延迟约1.56ns、约150负载。fetch的同类读口负载更小、裕量较宽，且stop会将emit
+指针追平route，不在本轮扩大修改。公用sync_fifo_ram已经从寄存的fetch指针读RAM，
+setup metadata/gradient读口也从寄存指针发出，均无需套用本轮改动。
+
+C06 固定结构（不加宽数据槽、不增加接口延迟）：
+
+1. tex front新增一个 `f_last_r`，接收请求时根据1/2/4 pass模式初始化。
+   推进非末pass时，四pass模式在旧pass=2时置末标志，两pass模式推进一次即为末。
+   f_free只读已形成的末标志和advance，不再当拍组合trilinear/split/pass来决定ready。
+   不复位这个受f_valid覆盖的数据位；同拍末pass退休/新请求接收由新请求优先写入。
+2. shade坐标队列保存5位后继指针（当前{bank,pixel}+1），shade job队列保存4位
+   后继指针（head+1），output payload保存6位后继指针（含wrap）。三者初始值均1，
+   reset/flush与当前指针同时恢复；每次消费时后继指针自身+1，其余时间保持。
+   RAM地址由pop/advance在当前与已寄存的后继之间选择，移除握手之后的进位链。
+   仍在消费沿读下一记录，没有增加读延迟或改变FIFO容量。
+3. 增加寄存位估算 `1+5+4+6=16`，无新RAM/APM，目标LUT增量数十以内；
+   同一候选一起评估tex、shade、output的功能、周期、资源与路径族。目标是
+   后到握手至RAM地址不经过加法链，不把某个报表中的单比特裕量作为唯一验收。
+
+实测代理：C06相对同轮C05基线为shade +57 LUT/+9 FF、tex +22/+1、output +12/+6，
+合计+91 LUT/+16 FF，RAM/APM不变。估算LUT成本约百个，物理代价待PDS；
+没有为压低这个小幅增量而恢复握手后的地址进位链。现有texture和完整三角形/矩形
+包均通过，所有记录的周期与C05一致；独立源代码评审ctx_d20fff7fa672无发现。
+条件、命令及日志见 `docs/reports/2026-12-03-perf-gpu2-codex-c06.md`。
+
+状态：C05测量完成并保留；C06实现/功能/代理验证完成，准备固定物理测量。

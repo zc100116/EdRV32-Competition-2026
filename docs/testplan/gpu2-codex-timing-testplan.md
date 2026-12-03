@@ -22,6 +22,7 @@ setup/raster 的发射排程和延迟保持不变。
 | CN04 | 独立矩形RC06–RC08 | 8880像素正确，NEAREST/LINEAR 1792对为1792/3584拍；full |
 | CN05 | 复用 tex_axis 和 texture 单元既有向量；逐位轴转换、wrap/clamp、cache/背压 | 数值和顺序正确，纹理新增内部级统一暂停/清除；full |
 | CN06 | 复用 rect_walk RC09 及 CN03/CN04 中 raster/front 覆盖；RC09 增加 pair 等待发送及双单元首请求已发送时的 flush | pair 暂存下请求/payload 对齐，双单元/空pair/尾pair无丢失，flush 丢弃在途；front flat/swap及覆盖结果正确；full |
+| CN07 | C06复用既有texture4000请求和完整三角形/矩形包，涵盖1/2/4 pass、背压、连续请求、环形队列回绕、stop | 数值/顺序/吞吐通过；相对C05无新接口延迟，现有场景周期应保持；full |
 
 ## 4. 参考模型
 
