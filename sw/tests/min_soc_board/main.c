@@ -200,12 +200,17 @@ static int csr_counters(void)
         WRITE_CSR(mhpmcounter6, 0);
         cache_clean_invalidate(EDRV32_DDR_BASE, 64);
         WRITE_CSR(mcountinhibit, 0);
-        /* Cold I/D misses, a load-use dependency, control changes and device wait. */
-        __asm__ volatile ("fence.i\nli t0, 17\n1:\n"
+        /* Cold I/D misses, a load-use dependency, control changes and device wait.
+         * The JALR target alternates every iteration, so the BTB's last target is
+         * always wrong and event 16 counts even after the loop exit is learned. */
+        __asm__ volatile ("fence.i\nli t0, 17\nla t3, 2f\nla t4, 3f\n1:\n"
                           "lw t1, 0(%0)\nadd t1, t1, t1\n"
-                          "lw t2, 0(%1)\naddi t0, t0, -1\nbnez t0, 1b"
+                          "lw t2, 0(%1)\njalr zero, 0(t3)\n"
+                          "2:\nmv t5, t3\nmv t3, t4\nmv t4, t5\nj 4f\n"
+                          "3:\nmv t5, t3\nmv t3, t4\nmv t4, t5\n"
+                          "4:\naddi t0, t0, -1\nbnez t0, 1b"
                           :: "r"(EDRV32_DDR_BASE), "r"(EDRV32_SYSCTRL_BASE + SYSCTRL_ID)
-                          : "t0", "t1", "t2", "memory");
+                          : "t0", "t1", "t2", "t3", "t4", "t5", "memory");
         WRITE_CSR(mcountinhibit, 0x78u);
         uint32_t values[] = {READ_CSR(mhpmcounter3), READ_CSR(mhpmcounter4),
                              READ_CSR(mhpmcounter5), READ_CSR(mhpmcounter6)};
