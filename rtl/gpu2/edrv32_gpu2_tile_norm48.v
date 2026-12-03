@@ -18,32 +18,31 @@ module edrv32_gpu2_tile_norm48 (
     output wire [46:0] mag_o,
     output wire [11:0] exp_o
 );
-    // Edge 1: bit length.
-    reg [6:0] length_w;
-    integer b;
-    always @(*) begin
-        length_w = 7'd0;
-        for (b = 0; b < 81; b = b + 1) begin
-            if (mag_i[b]) begin
-                length_w = b[6:0] + 7'd1;
-            end
-        end
-    end
+    // Edge 1: most significant one (tree), L = index+1.
+    wire nonzero_w;
+    wire [6:0] index_w;
+    edrv32_gpu2_tile_msb u_msb (
+        .value_i({47'b0, mag_i}),
+        .nonzero_o(nonzero_w),
+        .index_o(index_w)
+    );
     reg s1_sign_r;
     reg [80:0] s1_mag_r;
     reg [11:0] s1_exp_r;
-    reg [6:0] s1_length_r;
+    reg s1_nonzero_r;
+    reg [6:0] s1_index_r;
     always @(posedge clk_i) begin
         s1_sign_r <= sign_i;
         s1_mag_r <= mag_i;
         s1_exp_r <= exp_i;
-        s1_length_r <= length_w;
+        s1_nonzero_r <= nonzero_w;
+        s1_index_r <= index_w;
     end
 
     // Edge 2: t = floor(m*2^(48-L)) has its leading one at bit 47; R = (t+1)>>1; a carry to
     // 2^47 means R(m*2^(46-L)) = 2^46 (model normal() second pass).
     wire [80:0] window_w;
-    assign window_w = s1_mag_r << (7'd81 - s1_length_r);
+    assign window_w = s1_mag_r << (7'd80 - s1_index_r);
     wire [47:0] rounded_w;
     assign rounded_w = {1'b0, window_w[80:34]} + {47'b0, window_w[33]};
     wire [32:0] unused_window_w;
@@ -52,16 +51,16 @@ module edrv32_gpu2_tile_norm48 (
     reg [46:0] mag_r;
     reg [11:0] exp_r;
     always @(posedge clk_i) begin
-        sign_r <= s1_sign_r && s1_length_r != 7'd0;
-        if (s1_length_r == 7'd0) begin
+        sign_r <= s1_sign_r && s1_nonzero_r;
+        if (!s1_nonzero_r) begin
             mag_r <= 47'd0;
             exp_r <= 12'd0;
         end else if (rounded_w[47]) begin
             mag_r <= 47'h400000000000;
-            exp_r <= s1_exp_r + {5'b0, s1_length_r} - 12'd46;
+            exp_r <= s1_exp_r + {5'b0, s1_index_r} - 12'd45;
         end else begin
             mag_r <= rounded_w[46:0];
-            exp_r <= s1_exp_r + {5'b0, s1_length_r} - 12'd47;
+            exp_r <= s1_exp_r + {5'b0, s1_index_r} - 12'd46;
         end
     end
     assign sign_o = sign_r;

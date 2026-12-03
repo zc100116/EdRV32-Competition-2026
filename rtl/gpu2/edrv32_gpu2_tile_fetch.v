@@ -149,8 +149,8 @@ module edrv32_gpu2_tile_fetch (
     localparam P_TOKEN = 3'd4;
     localparam P_NEXT = 3'd5;
     localparam P_END = 3'd6;
+    localparam P_ADDR = 3'd7;
     reg [2:0] pstate_r;
-    reg [31:0] first_addr_r;
     reg [31:0] ar_addr_r;
     reg [3:0] ar_len_r;
 
@@ -187,12 +187,16 @@ module edrv32_gpu2_tile_fetch (
     wire state_capture_done_w;
     wire tok_fire_w;
 
-    // Tiles per row and the tile's first block (bin base + 64 * tile index).
+    // Tiles per row and the tile's first block (bin base + 64 * tile index), from the job
+    // fields registered while idle: P_ADDR forms the tile index, P_FIRST the address.
+    reg [31:0] job_base_r;
+    reg [4:0] job_tile_x_r;
+    reg [4:0] job_tile_y_r;
+    reg [11:0] job_target_w_r;
+    reg [11:0] tile_index_r;
     wire [6:0] tiles_per_row_w;
-    assign tiles_per_row_w = {1'b0, tjob_target_w_i[11:6]} +
-        {6'b0, tjob_target_w_i[5:0] != 6'd0};
-    wire [11:0] tile_index_w;
-    assign tile_index_w = tjob_tile_y_i * tiles_per_row_w + {7'b0, tjob_tile_x_i};
+    assign tiles_per_row_w = {1'b0, job_target_w_r[11:6]} +
+        {6'b0, job_target_w_r[5:0] != 6'd0};
 
     // The block at cur_buf_r is readable two edges after it is full (RAM read, count_r).
     wire block_ok_w;
@@ -259,17 +263,18 @@ module edrv32_gpu2_tile_fetch (
                             rec_r <= {10'b0, tjob_tile_y_i, tjob_tile_x_i, 9'b0, T_BEGIN};
                             rec_addr_r <= {7'b0, tjob_depth24_i, tjob_target_h_i,
                                 tjob_target_w_i};
-                            pstate_r <= P_FIRST;
+                            pstate_r <= P_ADDR;
                             entry_r <= 3'd0;
                             cur_buf_r <= 1'b0;
                             prefetched_r <= 1'b0;
                         end
                     end
                 end
+                P_ADDR: pstate_r <= P_FIRST;
                 P_FIRST: begin
                     if (can_read_w) begin
                         ar_valid_r <= 1'b1;
-                        ar_addr_r <= first_addr_r;
+                        ar_addr_r <= job_base_r + {14'b0, tile_index_r, 6'b0};
                         ar_len_r <= 4'd1;
                         rec_we_r <= 1'b1;
                         rec_r <= {26'b0, 1'b0, 2'd1, R_BLOCK};
@@ -378,7 +383,13 @@ module edrv32_gpu2_tile_fetch (
     end
     always @(posedge clk_i) begin
         if (pstate_r == P_IDLE) begin
-            first_addr_r <= tjob_bin_base_i + {14'b0, tile_index_w, 6'b0};
+            job_base_r <= tjob_bin_base_i;
+            job_tile_x_r <= tjob_tile_x_i;
+            job_tile_y_r <= tjob_tile_y_i;
+            job_target_w_r <= tjob_target_w_i;
+        end
+        if (pstate_r == P_ADDR) begin
+            tile_index_r <= job_tile_y_r * tiles_per_row_w + {7'b0, job_tile_x_r};
         end
     end
     assign tlist_arvalid_o = ar_valid_r && !gpu_stop_i;

@@ -14,13 +14,19 @@ module edrv32_fpga_probe_gpu2_tile_top (
     generate
         for (stream = 0; stream < 34; stream = stream+1) begin : g_stimulus
             localparam [31:0] SEED = 32'h39ac718d ^ (32'h10204081 * (stream+1));
-            (* keep = "true", syn_preserve = 1, syn_srlstyle = "registers" *) reg [31:0] lfsr_r;
+            (* keep = "true", syn_preserve = 1 *) reg [31:0] lfsr_r;
             always @(posedge clk_i or negedge rst_n_i) begin
                 if (!rst_n_i) lfsr_r <= SEED;
                 else lfsr_r <= {lfsr_r[30:0],
                     lfsr_r[31] ^ lfsr_r[21] ^ lfsr_r[1] ^ lfsr_r[0]};
             end
-            assign stimulus_w[stream] = lfsr_r;
+            // Output stage: a mixed (non-shift) copy, so the stimulus seen by the T package
+            // always leaves a flip-flop even when the LFSR becomes a LUT shift register.
+            (* keep = "true", syn_preserve = 1 *) reg [31:0] stimulus_r;
+            always @(posedge clk_i) begin
+                stimulus_r <= lfsr_r ^ {lfsr_r[0], lfsr_r[31:1]};
+            end
+            assign stimulus_w[stream] = stimulus_r;
         end
     endgenerate
     wire tjob_valid_w;

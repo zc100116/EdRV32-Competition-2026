@@ -30,8 +30,11 @@ module edrv32_gpu2_tile_lod_delta (
     assign diff_w = {a_exp_i[12], a_exp_i} - {b_exp_i[12], b_exp_i};
     wire a_big_w;
     assign a_big_w = !diff_w[13];
+    // Both differences in parallel: no negation after the compare.
+    wire [13:0] diff_ba_w;
+    assign diff_ba_w = {b_exp_i[12], b_exp_i} - {a_exp_i[12], a_exp_i};
     wire [13:0] distance_w;
-    assign distance_w = a_big_w ? diff_w : (14'd0 - diff_w);
+    assign distance_w = a_big_w ? diff_w : diff_ba_w;
     wire [17:0] small_w;
     assign small_w = a_big_w ? b_mag_i : a_mag_i;
     reg [20:0] small_aligned_w;
@@ -89,23 +92,21 @@ module edrv32_gpu2_tile_lod_delta (
     end
 
     // Edge 3: N18 of the raw magnitude (at most 22 bits).
-    reg [4:0] length_w;
-    integer b;
-    always @(*) begin
-        length_w = 5'd0;
-        for (b = 0; b < 22; b = b + 1) begin
-            if (s2_raw_r[b]) begin
-                length_w = b[4:0] + 5'd1;
-            end
-        end
-    end
+    // Most significant one (tree), L = index+1.
+    wire nonzero_w;
+    wire [6:0] index_w;
+    edrv32_gpu2_tile_msb u_msb (
+        .value_i({106'b0, s2_raw_r}),
+        .nonzero_o(nonzero_w),
+        .index_o(index_w)
+    );
     // Window with the leading one at bit 18: floor(raw*2^(19-L)).
     wire [40:0] window_w;
-    assign window_w = {s2_raw_r, 19'b0} >> length_w;
+    assign window_w = {1'b0, s2_raw_r, 18'b0} >> index_w[4:0];
     wire [17:0] rounded_w;
     assign rounded_w = window_w[18:1] + {17'b0, window_w[0]};
-    wire [21:0] unused_window_w;
-    assign unused_window_w = window_w[40:19];
+    wire [23:0] unused_window_w;
+    assign unused_window_w = {window_w[40:19], index_w[6:5]};
     // The rounding carries out only when the 19 bits from the leading one are all ones
     // (a shorter value has a zero rounding bit); found from the raw bits, beside the shift.
     wire overflow_w;
@@ -119,15 +120,15 @@ module edrv32_gpu2_tile_lod_delta (
         if (s2_bypass_r) begin
             mag_r <= s2_bypass_mag_r;
             exp_r <= s2_bypass_exp_r;
-        end else if (length_w == 5'd0) begin
+        end else if (!nonzero_w) begin
             mag_r <= 18'd0;
             exp_r <= 13'd0;
         end else if (overflow_w) begin
             mag_r <= 18'h20000;
-            exp_r <= s2_exp_r + {8'b0, length_w} - 13'd17;
+            exp_r <= s2_exp_r + {8'b0, index_w[4:0]} - 13'd16;
         end else begin
             mag_r <= rounded_w[17:0];
-            exp_r <= s2_exp_r + {8'b0, length_w} - 13'd18;
+            exp_r <= s2_exp_r + {8'b0, index_w[4:0]} - 13'd17;
         end
     end
     assign mag_o = mag_r;

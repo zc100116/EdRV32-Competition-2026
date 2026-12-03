@@ -13,6 +13,7 @@
 ../gpu2/edrv32_gpu2_tile_front.v
 ../gpu2/edrv32_gpu2_tile_geom.v
 ../gpu2/edrv32_gpu2_tile_setup_attr.v
+../gpu2/edrv32_gpu2_tile_msb.v
 ../gpu2/edrv32_gpu2_tile_norm48.v
 ../gpu2/edrv32_gpu2_tile_plus48.v
 ../gpu2/edrv32_gpu2_tile_fixed_conv.v

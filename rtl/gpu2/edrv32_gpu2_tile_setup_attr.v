@@ -194,33 +194,34 @@ module edrv32_gpu2_tile_setup_attr (
     reg [23:0] p1_mag_r [0:2];
     reg [9:0] p1_er_r [0:2];
     reg [9:0] p1_ep_r [0:2];
-    reg [23:0] mag_w [0:2];
-    reg [4:0] len_w [0:2];
-    reg [9:0] er_w [0:2];
-    reg [31:0] word_w;
-    integer i1;
-    integer b1;
-    always @(*) begin
-        for (i1 = 0; i1 < 3; i1 = i1 + 1) begin
-            word_w = (i1 == 0) ? attr_f0_i : ((i1 == 1) ? attr_f1_i : attr_f2_i);
-            mag_w[i1] = {word_w[30:23] != 8'd0, word_w[22:0]};
-            er_w[i1] = {2'b0, (word_w[30:23] == 8'd0) ? 8'd1 : word_w[30:23]} - 10'd150;
-            len_w[i1] = 5'd0;
-            for (b1 = 0; b1 < 24; b1 = b1 + 1) begin
-                if (mag_w[i1][b1]) len_w[i1] = b1[4:0] + 5'd1;
-            end
+    // ep = er + L - 47 with L the mantissa bit length: a normal word has L = 24, so
+    // ep = e - 173; a denormal (er = -149) has ep = index - 195 from its fraction's most
+    // significant one (tree, in parallel with the exponent path).
+    wire [31:0] word_w [0:2];
+    assign word_w[0] = attr_f0_i;
+    assign word_w[1] = attr_f1_i;
+    assign word_w[2] = attr_f2_i;
+    wire [2:0] frac_nonzero_w;
+    wire [6:0] frac_index_w [0:2];
+    genvar g1;
+    generate
+        for (g1 = 0; g1 < 3; g1 = g1 + 1) begin : g_frac_msb
+            edrv32_gpu2_tile_msb u_msb (
+                .value_i({105'b0, word_w[g1][22:0]}),
+                .nonzero_o(frac_nonzero_w[g1]),
+                .index_o(frac_index_w[g1])
+            );
         end
-    end
-    // Signs are taken from the input words directly.
-    wire unused_word_w;
-    assign unused_word_w = word_w[31];
+    endgenerate
     integer k1;
     always @(posedge clk_i) begin
         for (k1 = 0; k1 < 3; k1 = k1 + 1) begin
-            p1_zero_r[k1] <= mag_w[k1] == 24'd0;
-            p1_mag_r[k1] <= mag_w[k1];
-            p1_er_r[k1] <= er_w[k1];
-            p1_ep_r[k1] <= er_w[k1] + {5'b0, len_w[k1]} - 10'd47;
+            p1_zero_r[k1] <= word_w[k1][30:23] == 8'd0 && !frac_nonzero_w[k1];
+            p1_mag_r[k1] <= {word_w[k1][30:23] != 8'd0, word_w[k1][22:0]};
+            p1_er_r[k1] <= {2'b0, (word_w[k1][30:23] == 8'd0) ? 8'd1 : word_w[k1][30:23]} -
+                10'd150;
+            p1_ep_r[k1] <= (word_w[k1][30:23] != 8'd0) ? {2'b0, word_w[k1][30:23]} - 10'd173 :
+                {3'b0, frac_index_w[k1]} - 10'd195;
         end
         p1_sign_r <= {attr_f2_i[31], attr_f1_i[31], attr_f0_i[31]};
     end

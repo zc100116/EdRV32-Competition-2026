@@ -36,8 +36,11 @@ module edrv32_gpu2_tile_plus48 (
     assign diff_w = {a_exp_i[11], a_exp_i} - {b_exp_i[11], b_exp_i};
     wire a_big_w;
     assign a_big_w = !diff_w[12];
+    // Both differences in parallel: no negation after the compare.
+    wire [12:0] diff_ba_w;
+    assign diff_ba_w = {b_exp_i[11], b_exp_i} - {a_exp_i[11], a_exp_i};
     wire [12:0] distance_w;
-    assign distance_w = a_big_w ? diff_w : (13'd0 - diff_w);
+    assign distance_w = a_big_w ? diff_w : diff_ba_w;
     wire [46:0] small_w;
     assign small_w = a_big_w ? b_mag_i : a_mag_i;
     wire [46:0] big_w;
@@ -139,14 +142,17 @@ module edrv32_gpu2_tile_plus48 (
     reg [46:0] bypass_mag_r [0:1];
     (* syn_srlstyle = "registers" *) reg [11:0] bypass_exp_r [0:1];
     // Lengths: the bypass operand may be unnormalized; a normalized sum has 47 bits.
-    reg [5:0] bypass_len_w;
-    integer b;
-    always @(*) begin
-        bypass_len_w = 6'd0;
-        for (b = 0; b < 47; b = b + 1) begin
-            if (s2_bypass_mag_r[b]) bypass_len_w = b[5:0] + 6'd1;
-        end
-    end
+    wire bypass_nonzero_w;
+    wire [6:0] bypass_index_w;
+    edrv32_gpu2_tile_msb u_msb (
+        .value_i({81'b0, s2_bypass_mag_r}),
+        .nonzero_o(bypass_nonzero_w),
+        .index_o(bypass_index_w)
+    );
+    wire [5:0] bypass_len_w;
+    assign bypass_len_w = bypass_nonzero_w ? bypass_index_w[5:0] + 6'd1 : 6'd0;
+    wire unused_bypass_index_w;
+    assign unused_bypass_index_w = bypass_index_w[6];
     reg [5:0] bypass_len_r [0:1];
     reg [1:0] norm_zero_r;
     always @(posedge clk_i) begin

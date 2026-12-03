@@ -66,8 +66,11 @@ module edrv32_gpu2_tile_shade (
     reg [3:0] head_r;
     reg [4:0] committed_r;
     wire job_pop_w;
+    // Read address: the head or the precomputed head+1, chosen by the pop (no adder on the
+    // address path of the job RAMs).
+    reg [3:0] head_inc_r;
     wire [3:0] head_next_w;
-    assign head_next_w = head_r + {3'b0, job_pop_w};
+    assign head_next_w = job_pop_w ? head_inc_r : head_r;
     wire [319:0] job_w;
     genvar j;
     generate
@@ -196,7 +199,6 @@ module edrv32_gpu2_tile_shade (
     reg q_first_r;
     reg [2:0] s_r;
     reg first_next_r;
-    reg [3:0] cur_slot_r;
     reg [2:0] ab_r;
     reg [2:0] cur_bank_r;
     wire q_empty_w;
@@ -216,7 +218,10 @@ module edrv32_gpu2_tile_shade (
     assign proceed_w = q_valid_r && !flush_i && (q_empty_w || !pass_start_w ||
         ((s_r[2] || pay_ok_w) && (!pass_tex_w || bank_free_w)));
     wire q_done_w;
-    assign q_done_w = proceed_w && (q_empty_w || s_r == {dual_w, 2'b11});
+    // Equal to proceed && (empty || last step): an empty quad and a non-start step proceed
+    // unconditionally, so the credit and bank terms do not reach the take and the plane
+    // read address.
+    assign q_done_w = q_valid_r && !flush_i && (q_empty_w || s_r == {dual_w, 2'b11});
     assign quad_ready_w = (!q_valid_r || q_done_w) && !flush_i &&
         (!first_next_r || sq_any_w);
     wire q_take_w;
@@ -226,12 +231,20 @@ module edrv32_gpu2_tile_shade (
     wire alloc_w;
     assign alloc_w = proceed_w && !q_empty_w && pass_start_w && pass_tex_w;
     // Plane store read address: the new triangle's slot as its first quad is taken.
-    wire [3:0] plane_addr_w;
-    assign plane_addr_w = (q_take_w && first_next_r) ? sq_r[sq_rp_r[1:0]] : cur_slot_r;
+    // One registered current-slot copy per plane group keeps each address net local.
+    wire take_first_w;
+    assign take_first_w = q_take_w && first_next_r;
+    wire [3:0] next_slot_w;
+    assign next_slot_w = sq_r[sq_rp_r[1:0]];
+    (* keep = "true", syn_preserve = 1 *) reg [47:0] cur_slot_copy_r;
+    always @(posedge clk_i) begin
+        if (take_first_w) cur_slot_copy_r <= {12{next_slot_w}};
+    end
 
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             head_r <= 4'd0;
+            head_inc_r <= 4'd1;
             committed_r <= 5'd0;
             sq_wp_r <= 3'd0;
             sq_rp_r <= 3'd0;
@@ -242,6 +255,7 @@ module edrv32_gpu2_tile_shade (
             pay_count_r <= 6'd0;
         end else if (flush_i) begin
             head_r <= 4'd0;
+            head_inc_r <= 4'd1;
             committed_r <= 5'd0;
             sq_wp_r <= 3'd0;
             sq_rp_r <= 3'd0;
@@ -252,6 +266,7 @@ module edrv32_gpu2_tile_shade (
             pay_count_r <= 6'd0;
         end else begin
             head_r <= head_next_w;
+            head_inc_r <= head_next_w + 4'd1;
             committed_r <= committed_r + {4'b0, job_commit_i} - {4'b0, job_pop_w};
             sq_wp_r <= sq_wp_r + {2'b0, prim_take_w};
             sq_rp_r <= sq_rp_r + {2'b0, q_take_w && first_next_r};
@@ -277,7 +292,6 @@ module edrv32_gpu2_tile_shade (
             q_row_r <= quad_row_w;
             q_last_r <= quad_last_w;
             q_first_r <= first_next_r;
-            if (first_next_r) cur_slot_r <= sq_r[sq_rp_r[1:0]];
         end
         if (alloc_w) cur_bank_r <= ab_r;
     end
@@ -308,6 +322,8 @@ module edrv32_gpu2_tile_shade (
             wire [N*32-1:0] start_w;
             wire [N*32-1:0] gx_w;
             wire [N*32-1:0] gy_w;
+            wire [3:0] addr_w;
+            assign addr_w = take_first_w ? next_slot_w : cur_slot_copy_r[t*4 +: 4];
             wire [N*32-1:0] start_in_w;
             wire [N*32-1:0] gx_in_w;
             wire [N*32-1:0] gy_in_w;
@@ -322,7 +338,7 @@ module edrv32_gpu2_tile_shade (
                     .wr_addr_i(fix_start_slot_i),
                     .wr_data_i(start_in_w[b*32 +: 32]),
                     .rd_en_i(1'b1),
-                    .rd_addr_i(plane_addr_w),
+                    .rd_addr_i(addr_w),
                     .rd_data_o(start_w[b*32 +: 32])
                 );
                 edrv32_ram_gpu2_tile_16x32 u_gx (
@@ -331,7 +347,7 @@ module edrv32_gpu2_tile_shade (
                     .wr_addr_i(fix_grad_slot_i),
                     .wr_data_i(gx_in_w[b*32 +: 32]),
                     .rd_en_i(1'b1),
-                    .rd_addr_i(plane_addr_w),
+                    .rd_addr_i(addr_w),
                     .rd_data_o(gx_w[b*32 +: 32])
                 );
                 edrv32_ram_gpu2_tile_16x32 u_gy (
@@ -340,7 +356,7 @@ module edrv32_gpu2_tile_shade (
                     .wr_addr_i(fix_grad_slot_i),
                     .wr_data_i(gy_in_w[b*32 +: 32]),
                     .rd_en_i(1'b1),
-                    .rd_addr_i(plane_addr_w),
+                    .rd_addr_i(addr_w),
                     .rd_data_o(gy_w[b*32 +: 32])
                 );
             end
@@ -382,6 +398,8 @@ module edrv32_gpu2_tile_shade (
     wire [9:0] tex_exp_w [0:5];
     generate
         for (t = 0; t < 6; t = t + 1) begin : g_tex
+            wire [3:0] addr_w;
+            assign addr_w = take_first_w ? next_slot_w : cur_slot_copy_r[(t+6)*4 +: 4];
             wire [63:0] start_w;
             wire [127:0] grad_w;
             wire [127:0] grad_in_w;
@@ -396,7 +414,7 @@ module edrv32_gpu2_tile_shade (
                     .wr_addr_i(tex_start_slot_i),
                     .wr_data_i(start_in_w[b*32 +: 32]),
                     .rd_en_i(1'b1),
-                    .rd_addr_i(plane_addr_w),
+                    .rd_addr_i(addr_w),
                     .rd_data_o(start_w[b*32 +: 32])
                 );
             end
@@ -407,7 +425,7 @@ module edrv32_gpu2_tile_shade (
                     .wr_addr_i(grad_slot_i),
                     .wr_data_i(grad_in_w[b*32 +: 32]),
                     .rd_en_i(1'b1),
-                    .rd_addr_i(plane_addr_w),
+                    .rd_addr_i(addr_w),
                     .rd_data_o(grad_w[b*32 +: 32])
                 );
             end

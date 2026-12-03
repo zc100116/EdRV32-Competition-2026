@@ -372,14 +372,17 @@ module edrv32_gpu2_tile_geom (
     assign swap_w = area_r[37];
     wire [37:0] abs_area_w;
     assign abs_area_w = swap_w ? (38'd0 - area_r) : area_r;
-    reg [5:0] k_w;
-    integer b;
-    always @(*) begin
-        k_w = 6'd0;
-        for (b = 0; b < 38; b = b + 1) begin
-            if (abs_area_w[b]) k_w = b[5:0];
-        end
-    end
+    // k = index of the most significant one (tree), 0 for zero.
+    wire [6:0] k_index_w;
+    wire [1:0] unused_k_w;
+    edrv32_gpu2_tile_msb u_msb (
+        .value_i({90'b0, abs_area_w}),
+        .nonzero_o(unused_k_w[0]),
+        .index_o(k_index_w)
+    );
+    wire [5:0] k_w;
+    assign k_w = k_index_w[5:0];
+    assign unused_k_w[1] = k_index_w[6];
     // |A| and k at cycle 5; m and the final k at cycle 6.
     reg [37:0] abs_area_r;
     reg [5:0] k0_r;

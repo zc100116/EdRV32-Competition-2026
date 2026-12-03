@@ -58,33 +58,36 @@ module edrv32_gpu2_tile_persp (
         s1_exp_r[2] <= q_exp_i;
     end
 
-    // Edge 2: bit lengths (0 for zero).
-    reg [5:0] length_w [0:2];
-    integer c;
-    integer b;
-    always @(*) begin
-        for (c = 0; c < 3; c = c + 1) begin
-            length_w[c] = 6'd0;
-            for (b = 0; b < 62; b = b + 1) begin
-                if (s1_mag_r[c][b]) begin
-                    length_w[c] = b[5:0] + 6'd1;
-                end
-            end
+    // Edge 2: most significant ones (tree), L = index+1.
+    wire [2:0] nonzero_w;
+    wire [6:0] index_w [0:2];
+    genvar g2;
+    generate
+        for (g2 = 0; g2 < 3; g2 = g2 + 1) begin : g_msb
+            edrv32_gpu2_tile_msb u_msb (
+                .value_i({66'b0, s1_mag_r[g2]}),
+                .nonzero_o(nonzero_w[g2]),
+                .index_o(index_w[g2])
+            );
         end
-    end
+    endgenerate
     reg [61:0] s2_mag_r [0:2];
-    reg [5:0] s2_length_r [0:2];
+    reg [2:0] s2_nonzero_r;
+    reg [5:0] s2_index_r [0:2];
     reg [2:0] s2_sign_r;
     reg [9:0] s2_exp_r [0:2];
     integer k2;
     always @(posedge clk_i) begin
         for (k2 = 0; k2 < 3; k2 = k2 + 1) begin
             s2_mag_r[k2] <= s1_mag_r[k2];
-            s2_length_r[k2] <= length_w[k2];
+            s2_index_r[k2] <= index_w[k2][5:0];
             s2_exp_r[k2] <= s1_exp_r[k2];
         end
+        s2_nonzero_r <= nonzero_w;
         s2_sign_r <= s1_sign_r;
     end
+    wire unused_index_w;
+    assign unused_index_w = index_w[0][6] | index_w[1][6] | index_w[2][6];
 
     // Edge 3: N18. t = floor(|T|*2^(19-L)) has its leading one at bit 18; rounding half
     // away from zero on the magnitude is (t+1)>>1; 2^18 renormalizes to 2^17 (model normal).
@@ -95,19 +98,19 @@ module edrv32_gpu2_tile_persp (
     integer k3;
     always @(*) begin
         for (k3 = 0; k3 < 3; k3 = k3 + 1) begin
-            aligned_w = s2_mag_r[k3] << (6'd62 - s2_length_r[k3]);
+            aligned_w = s2_mag_r[k3] << (6'd61 - s2_index_r[k3]);
             rounded_w = {1'b0, aligned_w[61:44]} + {18'b0, aligned_w[43]};
-            if (s2_length_r[k3] == 6'd0) begin
+            if (!s2_nonzero_r[k3]) begin
                 normal_mag_w[k3] = 18'd0;
                 normal_exp_w[k3] = 11'd0;
             end else if (rounded_w[18]) begin
                 normal_mag_w[k3] = 18'h20000;
                 normal_exp_w[k3] = {s2_exp_r[k3][9], s2_exp_r[k3]} +
-                    {5'b0, s2_length_r[k3]} - 11'd17;
+                    {5'b0, s2_index_r[k3]} - 11'd16;
             end else begin
                 normal_mag_w[k3] = rounded_w[17:0];
                 normal_exp_w[k3] = {s2_exp_r[k3][9], s2_exp_r[k3]} +
-                    {5'b0, s2_length_r[k3]} - 11'd18;
+                    {5'b0, s2_index_r[k3]} - 11'd17;
             end
         end
     end
