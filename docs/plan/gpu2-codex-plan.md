@@ -131,6 +131,9 @@ CLMA/CLMS；以 PDS 实测判定面积和时序，Yosys 只作估算。整 GPU �
   既有texture4000请求、三角形三个变体和矩形8880像素全部通过，周期与C05相同。
   严格RTL lint/风格零告警，独立评审ctx_d20fff7fa672无发现，保留该worker。
   证据 `../reports/2026-12-03-perf-gpu2-codex-c06.md`，sim-vm `/tmp/gpu2-codex-c06`。
-- [~] C06固定PDS测量：准备下发 `tasks/win/20261203-c06-gpu2-codex-readaddr/task.md`，
+- [~] C06固定PDS测量：已下发 `tasks/win/20261203-c06-gpu2-codex-readaddr/task.md`，
   与C05比较整个握手/读地址家族和近临界族，同时评价map/PNR资源。
+  RTL冻结f54a1f8f8，下发3cfb72f93已推送；Dispatch `ctx_96b1f3204aa8`、
+  Task `task_9f2cf3c61853`复用C05 Windows worker，新工程
+  `G:/orca/gpu2-codex-c06/EdRV32-FPGA/gpu2_tile`，仅一次固定流程。
 - 证据：`docs/reports/2026-12-03-timing-gpu2-codex-card173-lod.md`。
