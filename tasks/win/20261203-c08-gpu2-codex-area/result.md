@@ -60,3 +60,19 @@ PDS 原生 wall time：compile 18 s；synthesize 1m53s；dev_map 30 s；PNR 8m39
 | `resource_map_summary.txt` / `resource_pnr_clm.txt` / `resource_hier_focus.txt` | map、PNR CLMA/CLMS 和模块层次 |
 | `path_families_fanout.txt` / `focus_paths.txt` / `fanout.txt` / `focus_fanout.txt` | top-2000 路径族和精确 fanout 摘要 |
 | `route_congestion.txt` / `comparison_c07.txt` / `stages.log` | 原生拥塞证据、C07 对照、阶段时间 |
+
+## C07/C08 原生物理对照复核
+
+C08 尚未采用；以下只补充现存物理报告证据，不改变 RTL，也不重跑流程。`artifacts/path_families_fanout.txt` 的数据行实数为 **178 组 / 2,000 条**；`artifacts/extraction_scope.txt` 已统一为 178。
+
+Shade map 父级为 C07 `8022/7672/982/4/1`、C08 `8098/7672/982/4/1`（LUT/FF/DRAM/APM/DRM）。73 个直接子实例合计 LUT 4710→4842；父级减子项后的剩余量为 LUT 3312→3256、FF 2389→2389，DRAM/APM/DRM 均为 0。这个剩余项包含插值、RAM 与控制等父级逻辑，不能称作纯加法器。`physical_comparison.txt` 列出全部直接子实例、逐项两版资源与差值；原生层次没有单独的 g_fix/g_tex 聚合行，文件另列其可见 g_brick/g_grad/g_start 子行汇总并保留原实例读数。
+
+插值 D/data 与 CE 的 top-2000 最差和数量已逐族分开，完整原生 worst path blocks 在 `physical_comparison.txt`：C08 `g_fix.r_r` D/data 77 条、最差 +0.033 ns，CE 126 条、+0.097 ns；`g_fix.b_r` 为 20/+0.304 与 60/+0.273，`g_fix.out_r` 为 39/+0.278 与 6/+0.484。`g_tex.b_r` 为 11/+0.457、CE 在窗口内未取得；`g_tex.r_r` 为 57/+0.213 与 2/+0.678；`g_tex.out_r` 为 26/+0.311、CE 在窗口内未取得。C07 对应族以及各自的 logic/route/skew、具体端点 pin 和原始路径详情均在该 artifact 的逐族表与详情块中。
+
+Tag DRM 输入在 C08 Slow top-2000 有 25 条，最差 endpoint 为 ADB[6]、+0.184 ns；DOA/DOB 到 forwarding D/CE 在窗口内未取得。C08 另有 DRM CLKB→fwd_tag_r CE 118 条、最差 +0.073 ns，作为独立 clock-pin 路径报告；C07 没有 banked tag DRM 端口族。窗口缺失不代表窗口外为正裕量。
+
+lane_sel_r[5]→p1_ep 的 C07/C08 家族 worst 分别为 +0.128/−0.106 ns，logic 1.557/1.700 ns、route 3.968/3.987 ns、skew −0.206/−0.311 ns；family worst 差值为 slack −0.234 ns、logic +0.143 ns、route +0.019 ns、skew −0.105 ns。具体端点不同：C07 为 `p1_ep_r[2][0]/I3`，C08 为 `p1_ep_r[1][0]/I5`，不能当作同一位路径的严格 A/B 对比。
+
+路由证据：C07 在 iteration 49、C08 在 iteration 46 结束时均为 0 unrouted，最终报告分别 routed 42645/42645 和 41580/41580 nets；最后一个 congestion plot 的原始值分布两版均为 25,050 个 0 与 6,315 个 −1，末尾 NetInfo 文件均为空。快照总数 C07 45、C08 42 不作为拥塞程度结论；详细 route iteration、初始 overuse、最后样本与 PNR critical-path delta 已列于 `physical_comparison.txt`，不据此推断拥塞变化的单因果。
+
+新增对照 artifact：`artifacts/physical_comparison.txt`。
