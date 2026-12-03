@@ -162,6 +162,10 @@ module tb;
                 if(dense_pairs==128) dense_start=cycles;
                 if(dense_pairs==1920) begin
                     $display("dense units=%0d steady_pairs=1792 clocks=%0d",job-4,cycles-dense_start);
+                    // Spec 7: warm dense quads sustain 1 pixel/clock, or 0.5 with two units.
+                    if(cycles-dense_start != 3584*(job-4))
+                        $fatal(1,"dense throughput: expected %0d clocks, got %0d at cycle %0d",
+                               3584*(job-4),cycles-dense_start,cycles);
                 end
                 dense_pairs++;
             end
