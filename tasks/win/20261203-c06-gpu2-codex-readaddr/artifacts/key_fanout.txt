@@ -1,0 +1,26 @@
+Exact net/bit rows from native DMR Other High Fanout Signal; clock/reset excluded, no same-name bit summation.
+net/bit	driver	fanout
+u_tile/u_tex/advance_w	u_tile/u_tex/u_tags/N510_3	1347
+u_tile/u_shade/q_row_r	u_tile/u_shade/q_row_r	780
+u_tile/u_shade/plane_addr_w [2]	u_tile/u_shade/N184[2]	770
+u_tile/u_shade/plane_addr_w [1]	u_tile/u_shade/N184[1]	770
+u_tile/u_shade/plane_addr_w [0]	u_tile/u_shade/N184[0]	770
+u_tile/u_shade/plane_addr_w [3]	u_tile/u_shade/N184[3]	770
+u_tile/vram_rd_en_w	u_tile/u_front/N322_7	768
+u_tile/u_shade/s_r [1]	u_tile/u_shade/s_r[1]	601
+u_tile/u_shade/s_r [0]	u_tile/u_shade/s_r[0]	601
+u_tile/u_shade/upd_w	u_tile/u_shade/N283	550
+u_tile/vram_rd_slot_w [1]	u_tile/u_front/vram_rd_slot_o_3[1]	384
+u_tile/vram_rd_slot_w [0]	u_tile/u_front/vram_rd_slot_o_3[0]	384
+u_tile/vram_rd_beat_w [0]	u_tile/u_front/vram_rd_beat_o_12_or[0]_3	384
+u_tile/vram_rd_beat_w [1]	u_tile/u_front/vram_rd_beat_o_12_or[1]	384
+u_tile/u_tex/u_data/fill_rd_en_w	u_tile/u_tex/u_data/u_fill_fifo/N7	263
+u_tile/u_tex/u_data/fill_rd_addr_w [0]	u_tile/u_tex/u_data/u_fill_fifo/fetch_bin_r[0]	261
+u_tile/u_tex/u_data/fill_rd_addr_w [3]	u_tile/u_tex/u_data/u_fill_fifo/fetch_bin_r[3]	260
+u_tile/u_tex/u_data/fill_rd_addr_w [1]	u_tile/u_tex/u_data/u_fill_fifo/fetch_bin_r[1]	260
+u_tile/u_tex/u_data/fill_rd_addr_w [2]	u_tile/u_tex/u_data/u_fill_fifo/fetch_bin_r[2]	260
+u_tile/u_tex/u_data/fill_rd_addr_w [4]	u_tile/u_tex/u_data/u_fill_fifo/fetch_bin_r[4]	259
+u_tile/u_tex/u_data/fill_rd_addr_w [5]	u_tile/u_tex/u_data/u_fill_fifo/fetch_bin_r[5]	259
+u_tile/u_shade/s_r [2]	u_tile/u_shade/s_r[2]	195
+
+Fanout targets not listed in the DMR high-fanout table have no exact fanout value available here; names are not inferred from aliases. Full table is at G:/orca/gpu2-codex-c06/EdRV32-FPGA/gpu2_tile/device_map/edrv32_fpga_probe_gpu2_tile_top.dmr.

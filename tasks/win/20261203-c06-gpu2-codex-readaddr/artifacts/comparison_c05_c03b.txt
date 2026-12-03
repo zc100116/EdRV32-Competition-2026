@@ -1,0 +1,37 @@
+C05 is primary comparator; C03-B is historical reference. Same device and 6.061 ns flow, dc_duplication FALSE. Parent and child module rows are not added together.
+Stage	C03-B	C05	C06	C06-C05	C06-C03-B
+Map LUT	27662	27153	27417	+264	-245
+Map FF	23851	24393	24409	+16	+558
+Map DistRAM	2882	2882	2882	+0	+0
+Map APM	47	47	47	+0	+0
+Map DRM	18	18	18	+0	+0
+Post-PNR LUT	31429	30916	31206	+290	-223
+Post-PNR FF	23851	24393	24409	+16	+558
+Post-PNR DistRAM	2882	2882	2882	+0	+0
+Post-PNR APM	47	47	47	+0	+0
+Post-PNR DRM	18	18	18	+0	+0
+C03-B CLMA LUT/FF (23303, 15667); CLMS LUT/FF (8126, 8184)
+C05 CLMA LUT/FF (23059, 16062); CLMS LUT/FF (7857, 8331)
+C06 CLMA LUT/FF (22996, 15873); CLMS LUT/FF (8210, 8536)
+
+Mapped hierarchy rows LUT/FF/DistRAM/APM/DRM
+module	C03-B	C05	C06	Delta C06-C05
+u_tile/u_front	1995/823/0/0/0.5	1812/823/0/0/0.5	1814/824/0/0/0.5	+2/+1
+u_tile/u_front/u_rect	952/570/0/0/0.5	951/570/0/0/0.5	951/570/0/0/0.5	+0/+0
+u_tile/u_setup	8212/5087/63/18/0	7942/5087/63/18/0	8028/5087/63/18/0	+86/+0
+u_tile/u_setup/u_plus/u_norm	405/181/0/0/0	342/181/0/0/0	347/181/0/0/0	+5/+0
+u_tile/u_shade	7782/7320/982/4/1	7914/7667/982/4/1	7957/7676/982/4/1	+43/+9
+u_tile/u_shade/u_rect_walk	548/649/0/0/0	604/927/0/0/0	605/927/0/0/0	+1/+0
+u_tile/u_shade/u_raster	703/422/0/0/0	774/491/0/0/0	773/491/0/0/0	-1/+0
+u_tile/u_shade/u_persp	1166/1078/30/4/0.5	1166/1078/30/4/0.5	1166/1078/30/4/0.5	+0/+0
+u_tile/u_shade/u_lod	1176/884/0/0/0.5	1191/884/0/0/0.5	1198/884/0/0/0.5	+7/+0
+u_tile/u_tex	6116/5112/1038/18/16	5939/5308/1038/18/16	5979/5307/1038/18/16	+40/-1
+u_tile/u_tex/u_addr	2074/1137/0/2/0	1935/1331/0/2/0	1972/1331/0/2/0	+37/+0
+u_tile/u_tex/u_tags	1417/1178/609/0/0	1413/1178/609/0/0	1414/1178/609/0/0	+1/+0
+u_tile/u_tex/u_data	1834/1277/365/0/16	1836/1277/365/0/16	1834/1277/365/0/16	-2/+0
+u_tile/u_tex/u_filter	454/985/0/16/0	454/985/0/16/0	455/985/0/16/0	+1/+0
+
+Timing native summaries, estimated MHz and Slow WNS/TNS/failing/total; hold and Fast corner available in timing_summary.txt.
+C03-B	requested=164.9893MHz	estimated=161.3424MHz	period_slack=-0.137ns	Slow WNS/TNS=-0.137/-0.473ns, failing=10/89944
+C05	requested=164.9893MHz	estimated=164.2576MHz	period_slack=-0.027ns	Slow WNS/TNS=-0.027/-0.027ns, failing=1/91580
+C06	requested=164.9893MHz	estimated=162.2060MHz	period_slack=-0.104ns	Slow WNS/TNS=-0.104/-0.115ns, failing=2/93111
