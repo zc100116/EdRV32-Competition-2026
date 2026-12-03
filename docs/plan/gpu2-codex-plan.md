@@ -14,7 +14,7 @@
 | D：组合候选评审/整包/物理测量 | 协调者/Windows worker | A/B/C产物 | C07同条件性能、资源、时序与拥塞联合比较 | [x] 94fcabac结果集成2879c9615；PNR−270LUT/−496FF、+4DRM，WNS−0.106未过165MHz，未采用 |
 | E：插值整族控制/共享结构复核 | 原A Codex Sol high | C08物理证据 | 只读推荐方案，明确信号/寄存器/周期/资源，不跑流程 | [x] ctx_3fa3e67d04d6完成，剩余层次−56LUT；19FF分组提案存在等价合并缺口 |
 | E2：预译码分组等价合并复核 | 原A Codex Sol high | E提案及已有PDS文档 | 比较7FF单份/真正不同的消费者控制/局部保留依据，无代码或流程 | [x] 复核完成，撤回19位副本，推荐单份7位；C09-A已冻结 |
-| H：C09-A单份7位预译码实现 | 原A Codex Sol high | E2及C09设计/测试冻结 | 原package周期/数值、严格lint、配对代理 | [~] 准备派发 |
+| H：C09-A单份7位预译码实现 | 原A Codex Sol high | E2及C09设计/测试冻结 | 原package周期/数值、严格lint、配对代理 | [~] ctx_cb51cc92de96/task_3f6b0b87ec5d已派发，输入cc67ee766 |
 | F：front/setup选择和编码整族复核 | 原B Codex Sol high | C08物理证据 | 只读方案，保持原周期/数值并比较复制/retime成本 | [~] ctx_a8cf3b249759/task_fa3e0d0fb79b已派发 |
 | G：原生物理证据补全 | 原Windows worker | C07/C08已有报告 | 同口径层次剩余资源、D/CE族拆分、修正组数，无PDS重跑 | [~] ctx_26bfd6c63417/task_e553f5693700已派发 |
 
