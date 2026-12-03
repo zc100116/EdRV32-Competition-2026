@@ -1,0 +1,10 @@
+top: tb_gpu2_tile_tex_tagram
+files: files.f
+simulator: verilator
+defines: SIM_MODE
+parameters:
+software:
+timeout: 600
+pass: PASS
+tier: full
+verilator_flags: -Wall
