@@ -95,7 +95,34 @@ PDS 2022.2-SP6.1（`G:\Program\pango\PDS_2022.2-SP6.1\bin`），PG2L200H-6 FBB67
 2. 用 PDS Fabric Configuration 经 JTAG 下载 `G:\orca\p155\bitstreams\min_soc_<配置>.sbit`。启动时不要按 KEY1（BIOS 启动后 100 ms 内检测到 KEY1 会进入菜单）。
 3. 期望输出依次为：BIOS logo 和系统信息（时钟 150000000、`SRAM bytes` 131072），`Boot SRAM`，然后测试程序首行 `MIN-SOC CPU2 W<1|2> <NONE|F|FD> CLK_SYS_HZ=150000000 CHIP_ID=0xed320003`，之后每项一行 `TEST <n> <名称> PASS|FAIL`。
 4. 出现 `INPUT irq_plic: send one character within 5 s` 时，在串口终端敲任意一个字符；不敲则该项输出 SKIP，不计失败。
-5. CoreMark 运行 10000 次迭代：W2 约 110 秒，W1 约 170 秒，期间没有输出属正常。结束后输出官方结果行和 `PERF coremark cycles= instret=`；F/FD 配置还有 fp_perf 的 `PERF` 行。
+5. CoreMark 运行 10000 次迭代：W2 约 11 秒，W1 约 17 秒，期间没有输出属正常。结束后输出官方结果行和 `PERF coremark cycles= instret=`；F/FD 配置还有 fp_perf 的 `PERF` 行。
 6. 最后一行 `SUMMARY pass=<n> fail=<m>`：全部通过时 NONE 为 pass=12、F/FD 为 pass=13（irq_plic SKIP 时少 1），fail=0。
 7. LED：运行中 LED0（led_o[0]）每完成一项翻转一次；结束后全部通过 LED1 亮，有失败 LED2 亮。
 8. 每个配置保存完整串口日志为 `uart/<配置>.log`。
+
+## 11. 第 3 轮（2026-12-03）：修复 CPU 后重建六个比特流
+
+### 11.1 背景
+第 2 轮的 W1/NONE 比特流上板后停在 TEST 4。仿真定位到两个 CPU 缺陷，已在 RTL 中修复：
+- FENCE.I 请求在 D$ 忙时丢失，见 `docs/debug/2026-12-03-cpu2-fencei-dropped-req.md`；
+- 设备 store 之后的 load 越过 cache 维护，造成 TEST 9 失败，见 `docs/debug/2026-12-03-cpu2-dev-load-maint-order.md`。
+
+测试程序同时改为逐项打印明细（`RUN`、期望值/实际值、耗时、栈用量）。所以六个工程的 RTL 和 SRAM 初始化文件都要换新。
+
+### 11.2 步骤
+全部由 Windows Codex 完成。
+
+| 步骤 | 内容 |
+|---|---|
+| 1 | 在共享检出 `git fetch origin`，按第 2 节的方法找到本卡最新提交。在 `G:/orca/p155/EdRV32-Competition-2026` 中执行 `git rebase <本卡最新提交>`，记录 HEAD。这个分支只有本卡的结果提交 |
+| 2 | 六个工程的 IDF 以 `G:/orca/p155/EdRV32-FPGA/w1n/ipcore` 中第 2 轮的 IDF 为准：它们按厂商格式编写（格式参考 `src/vendor_idf/`），第 2 轮上板已经能够启动。把它们复制到另外五个工程。`artifacts/idf/` 是第 1 轮的备份，不要使用。`ip_ram_sram128` 的初始化文件指向本工程配置的新 `src/<配置>/ip_ram_sram128.dat`，`ip_rom_boot` 指向 `src/ip_rom_boot.dat`，都用绝对路径。其余 IP 同第 4 节 |
+| 3 | 每个工程重新生成 IP，从头跑完整流程（第 5 节步骤 2～5）。批次同第 2 节，但开始每一批之前先数这台机器上正在运行的 PDS 进程，包括其他工作的进程，保证总数不超过 3 个，不够就等 |
+| 4 | 每个工程在综合后网表或报告中核对初始化内容：<br>- ROM：地址 0 起前 4 个字；<br>- SRAM：地址 0 起前 4 个字，以及 `.dat` 中间任取一行。<br>与对应 `.dat` 不一致时，该工程停下，用 ask 报告 |
+| 5 | 比特流复制为 `G:/orca/p155/bitstreams/min_soc_<配置>_r3.sbit`，旧文件保留 |
+| 6 | 改正 `G:/orca/p155/上板测试说明.md`：比特流文件名改为 `_r3`；CoreMark 等待时间改为 W2 约 11 秒、W1 约 17 秒；补充新的输出格式，每项先打印 `RUN <n> <名称>`，再打印明细行和 `time_us=`，最后打印 `TEST <n> ... PASS/FAIL` |
+| 7 | `result.md` 增加"第 3 轮"一节：每个工程一行，写比特流路径、clk_sys/clk_mem 的 WNS、估算频率、LUT/FF/DRM、初始化核对结论。产物放在 `artifacts/r3/<工程名>/`，内容同第 6 节；另把六个工程实际使用的 IDF 备份到 `artifacts/r3/idf/<工程名>/`。提交信息 `win: 155 round 3 results`，只推送本卡分支，然后立即发 worker_done |
+
+### 11.3 通过判据
+- 六个比特流全部生成；
+- ROM 和 SRAM 初始化核对一致；
+- 时序有违例时照常出比特流，在 result.md 中如实写明。

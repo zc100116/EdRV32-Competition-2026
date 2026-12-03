@@ -19,8 +19,12 @@
 | MS-R | RTL：`edrv32_min_soc_top`、`edrv32_sys_subsys_min`、`edrv32_periph_sysctrl_min`、`edrv32_soc_reset_ctrl_min`、`edrv32_ram_sram128`；板级 `edrv32_fpga_board_min_top` 和六个配置顶层；`rtl/filelists/min_soc.f`；IP 说明 `ip_ram_sram128.md`、`ip_pll_cpu150.md`；约束 `edrv32_fpga_board_min_top.fdc`；六个导入脚本 | Codex（gpt-6.1-sol） | MS-A | lint、风格 0 告警；MS07 | [x] |
 | MS-S | 统一测试程序 `sw/tests/min_soc_board/`、Spike 期望值生成脚本、`SOC=min` 构建、六份 SRAM 初始化文件和 ROM 初始化文件 | Codex（gpt-6.1-sol） | MS-A | `-Wall -Wextra -Werror` 0 告警；镜像大小；期望值脚本可复现 | [x] |
 | MS-V | `verif/soc/min_soc/`：MS01 启动冒烟，只跑 W2/FD 一个配置（用户 2026-12-02：完整系统上板验证） | Codex，仿真机 | MS-R、MS-S | MS01 通过 | [x] W2/FD 205.4 ms 仿真时间，墙钟 343 s，至 TEST 2 mem_ddr PASS |
-| MS-W | Windows 任务卡：生成 IP、六个工程综合/布局布线/bitstream，汇报位置和测试方法 | Windows worker | MS-V | 150 MHz 无违例；bitstream 路径 | [~] 卡 155 |
-| MS-B | 上板：六份 UART 日志、CoreMark 成绩、测量报告 | 用户 + Windows worker | MS-W | `SUMMARY fail=0` | [ ] |
+| MS-W | Windows 任务卡：生成 IP、六个工程综合/布局布线/bitstream，汇报位置和测试方法 | Windows worker | MS-V | 150 MHz 无违例；bitstream 路径 | [x] 卡 155：六个比特流已生成（G:/orca/p155/bitstreams），clk_sys 均有小违例 WNS −0.097～−0.371 ns（142～148 MHz），clk_mem 无违例；违例主因为 SRAM128 读出经多块 DRM 选择进 CPU cache |
+| MS-V2 | 全程序仿真 W1/NONE，定位上板停在 TEST 4 的原因 | Codex，仿真机 | MS-W | 给出卡住的指令和证据 | [x] FENCE.I 请求在 D$ 忙时丢失（docs/debug/2026-12-03-cpu2-fencei-dropped-req.md） |
+| MS-V3 | 验证 FENCE.I 修复：W1/NONE、W2/FD 全程序，ISA，CoreMark | Codex，仿真机 | MS-V2 | 不再卡住；ISA 全过；CoreMark 周期不变 | [x] ISA 82/82（W1、W2），CoreMark 周期不变；暴露 TEST 9 失败 |
+| MS-V4/V5 | TEST 9 cache_maint：定位维护顺序问题，验证修复 | Codex，仿真机 | MS-V3 | W1/NONE、W2/FD `SUMMARY fail=0`；ISA 全过 | [x] 根因：设备 store 后的 load 提前命中（docs/debug/2026-12-03-cpu2-dev-load-maint-order.md）；MS-V5：W1/NONE pass=12、W2/FD pass=13，fail=0；ISA 82/82×2；CoreMark 周期不变 |
+| MS-W2 | 卡 155 第 3 轮：用修复后的 RTL、厂商格式 IDF 和新程序重建六个比特流，核对 ROM/SRAM 初始化 | Windows worker | MS-V4/V5 | 六个比特流；初始化与 .dat 一致 | [~] 卡 155 第 3 轮 |
+| MS-B | 上板：六份 UART 日志、CoreMark 成绩、测量报告 | 用户 + Windows worker | MS-W2 | `SUMMARY fail=0` | [ ] |
 
 ## 3. 规格定稿项
 
