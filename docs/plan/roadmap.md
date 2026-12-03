@@ -19,7 +19,7 @@
 | NPU 优化 | Q6 + OPT2 已合入并推送 b3 `92b38fd2`（OPT2 RTL `a7306e22`）；按既定收窄范围审阅已有日志，未重复仿真。详见 `plan/board-plan.md` T-NPU-OPT2 |
 | 等待 Windows | 卡 43 `tasks/win/20261102-43-npu-rnd1-boards` 已推送：实验分支 `zc100116/b3f-rnd1-npu-opt`，固定提交 `13a17403ef38b27aedbfa9a816d5103aff1dce8d`；B3N、B3VN、B3F-RND1-N、去 PIX/GEO 的 B3F-VRN-RND1-N 一起下发，等待实现及上板结果。新版 BIOS/ETH/NPU/视频软件本轮重建，RND v1 沿用卡 21/39 配套程序 |
 | 阻塞 | 无 |
-| GPU v2 Codex 独立比较（2026-12-03） | C07保留为正余量基线：WNS+0.128ns、PNR31414LUT/24399FF、18DRM。C09 RTL1c1cb9f18已完成组合验证/评审，原triangle/rect全部周期保持；固定结果88559a5f4集成049e1e2ea，map26673/23904、PNR30588/23904（相对C07−826LUT/−495FF）、22DRM。实际6.061ns约束All Constraints Met、四角无负端点、Slow WNS显示0.000ns；精确165MHz余量证据不足，不能把约束取整差当物理违例。C09作为低资源继续优化起点；setup算术整族提案ctx_e4017ea669bd继续；tag/背压提案已审查，C10-A冻结forward数据写、空闲tail物理写及冗余miss-ready删除的0新增FF组合，准备实施，之后联合验证，DRM数据弧校正59ff848aa已集成b73fb03e6，确认QB→forward CE/miss WE真实数据路径，未重跑PDS。width1在原分支29f0daf3a/stash7ddc6a2f7保持暂停；G/P尚未集成，不代表main或整个GPU验收。详见 `plan/gpu2-codex-plan.md` |
+| GPU v2 Codex 独立比较（2026-12-03） | C07保留为正余量基线：WNS+0.128ns、PNR31414LUT/24399FF、18DRM。C09 RTL1c1cb9f18已完成组合验证/评审，原triangle/rect全部周期保持；固定结果88559a5f4集成049e1e2ea，map26673/23904、PNR30588/23904（相对C07−826LUT/−495FF）、22DRM。实际6.061ns约束All Constraints Met、四角无负端点、Slow WNS显示0.000ns；精确165MHz余量证据不足，不能把约束取整差当物理违例。C09作为低资源继续优化起点；setup算术整族提案ctx_e4017ea669bd继续；tag/背压提案已审查，C10-A冻结forward数据写、空闲tail物理写及冗余miss-ready删除的0新增FF组合，已派ctx_0ca9d4caa518实施，之后联合验证，DRM数据弧校正59ff848aa已集成b73fb03e6，确认QB→forward CE/miss WE真实数据路径，未重跑PDS。width1在原分支29f0daf3a/stash7ddc6a2f7保持暂停；G/P尚未集成，不代表main或整个GPU验收。详见 `plan/gpu2-codex-plan.md` |
 
 ---
 

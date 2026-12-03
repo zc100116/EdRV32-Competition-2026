@@ -80,4 +80,4 @@ sim-vm隔离目录，-j1顺序运行。无需重跑未改tagram单元。
 
 A提案由ctx_26033dcc2946完成，协调者核对FIFO所有权、beat预留及stop电平契约后
 冻结上述三项；只读报告保留于原shade worker的build/codex173/c09/backpressure-review.md。
-A准备派实施，B提案继续；组合完成前不启动下一轮PDS。
+A已从冻结cc125d75e派ctx_0ca9d4caa518实施，B提案继续；组合完成前不启动下一轮PDS。
