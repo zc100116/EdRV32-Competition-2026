@@ -15,14 +15,15 @@
 | E：插值整族控制/共享结构复核 | 原A Codex Sol high | C08物理证据 | 只读推荐方案，明确信号/寄存器/周期/资源，不跑流程 | [x] ctx_3fa3e67d04d6完成，剩余层次−56LUT；19FF分组提案存在等价合并缺口 |
 | E2：预译码分组等价合并复核 | 原A Codex Sol high | E提案及已有PDS文档 | 比较7FF单份/真正不同的消费者控制/局部保留依据，无代码或流程 | [x] 复核完成，撤回19位副本，推荐单份7位；C09-A已冻结 |
 | H：C09-A单份7位预译码实现 | 原A Codex Sol high | E2及C09设计/测试冻结 | 原package周期/数值、严格lint、配对代理 | [~] ctx_cb51cc92de96/task_3f6b0b87ec5d已派发，输入cc67ee766 |
-| F：front/setup选择和编码整族复核 | 原B Codex Sol high | C08物理证据 | 只读方案，保持原周期/数值并比较复制/retime成本 | [~] ctx_a8cf3b249759/task_fa3e0d0fb79b已派发 |
-| G：原生物理证据补全 | 原Windows worker | C07/C08已有报告 | 同口径层次剩余资源、D/CE族拆分、修正组数，无PDS重跑 | [~] ctx_26bfd6c63417/task_e553f5693700已派发 |
+| F：front/setup选择和编码整族复核 | 原B Codex Sol high | C08物理证据 | 只读方案，保持原周期/数值并比较复制/retime成本 | [x] ctx_a8cf3b249759完成；选择跨p1搬顶点重排+局部signed9+三并行比较 |
+| G：原生物理证据补全 | 原Windows worker | C07/C08已有报告 | 同口径层次剩余资源、D/CE族拆分、修正组数，无PDS重跑 | [x] a1430ee6集成fa148b480；178族，全部直接子项扣除剩余3312→3256LUT，两版全路由 |
+| I：C09-B front/setup重排实现 | 原B Codex Sol high | F及C09-B接口/结构/测试冻结 | 旧3000+48mapping图元、原package周期、严格RTL lint及联合代理 | [~] 准备派发 |
 
 三项从c602046b6并行派发，同属run_d24f29cbc0b0；task分别为task_5d3e7941586a、
 task_0083510aa11d、task_7f25ed613e82。回执launch.effective均确认gpt-6.1-sol/high。
 仿真/代理使用sim-vm的/tmp/gpu2-codex-c08-shade、-fixed、-tag隔离目录。
-A/B和Windows worker复用作上述只读复核，C worker保留。C08联合结果不采用，C07仍是
-已验证物理基线；以C08源码开展C09候选，单份7位预译码结构已冻结，其他整族分析继续，不启动PDS。
+A/B worker复用实施C09两项不重叠候选；C与Windows worker保留。C08联合结果不采用，C07仍是
+已验证物理基线；C09单份7位预译码及front/setup重排均已冻结，组合验证前不启动PDS。
 C09设计docs/design/2026-12-03-gpu2-codex-c09-control.md，验证docs/testplan/gpu2-codex-c09-testplan.md。
 已回收的证据见docs/reports/2026-12-03-resource-gpu2-codex-c08.md。
 

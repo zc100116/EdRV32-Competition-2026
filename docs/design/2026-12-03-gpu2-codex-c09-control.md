@@ -60,17 +60,65 @@ s4只读旧b，不重复base更新。emptyquad仍在s0更新全部base，输出�
 两个宽运算；当前数据操作数选择不得依赖晚到的proceed/ready。必须报告FF与选择器
 代价及所有既有周期，不擅自改成12/19位或新增复制提示。
 
-### 其他整族改动（尚未冻结）
+### B：front/setup跨p1搬移顶点重排（已冻结，可实施）
 
-front/setup选择/编码复核及原生D/CE/DRM证据补全仍在并行进行。tag存储暂保留C08
-作为候选输入，不新增DRM。待回收这些证据后决定其余联合结构，不因A完成立即跑PDS。
+选择复核中的F1及三并行比较器：不增加级数，保持3个32位8:1字选择器、3套FP32
+译码和9个byte编码器。将原p1之前的3个32位3:1顶点重排移到p1→p2，p1按物理
+顶点保存，p2恢复原逻辑顺序。不改变读口、VRAM、APM、meta/valid/bank、issue节奏
+或COMMIT=43。后段n_mag、norm48、common/量化全部保持，不能为p1改善挪占其边界。
+
+内部接口冻结如下，外部tile端口与规格不改；不保留旧/新双接口或兼容模式：
+
+| front输出 / setup输入（tile同词干wire） | 宽度 | 含义/采样 |
+|---|---:|---|
+| attr_raw0/1/2_o / _i | 各32 | 物理顶点0/1/2的当前FP32原字，未flat/swap |
+| attr_vertex0/1/2_o / _i | 各3 | 逻辑顶点0/1/2分别选择哪个物理顶点的one-hot |
+| attr_flat_o / _i | 1 | 本次为flat颜色属性 |
+
+删除原attr_f0/1/2及front九位vertex_sel寄存器；lane_sel八位仍在b_read边沿捕获。
+front的mapping在issue相位由issue_tag_r（不是已推进的next_tag_w）、flags_r[7]、
+b_prov_r、b_swap_r形成：flat仅RGBA tag1..4，三个sel均选原列表provoking；非flat
+sel0=001，sel1/2按swap取010/100或100/010。raw0/1/2直接取selected_w三个32位字，
+不在front重排。back-color的beat/lane选择保持原实现。
+
+setup在原p1捕获边沿同时保存9位mapping和1位flat（数据寄存器无reset/valid副本）。
+原front九位移到这里，保守控制成本净+1FF。R读边沿→I=R+1 issue/p1→I+1 p2→
+I+2 p3全部保持。I边沿后的b_bank释放、下一属性读等不得改变本属性p1 mapping。
+
+输入段局部范围（包括所有8位E模式的保守电路范围，不扩展规格数值域）：
+
+- er=max(E,1)−150，范围[−149,105]；ep的normal为E−173，subnormal为L−196，
+  zero仍编码−196，总范围[−196,82]。p1_er/p1_ep均改为signed9载体，三套译码不变。
+- eligible[j]=!p1_zero[j] && (!p1_flat || p1_vertex0[j])。flat必须排除非provoking
+  顶点，即便它们指数更大；所有eligible为0时common=0。其余最大值对swap不变。
+- 三个signed9比较ge01/ge02/ge12并行，再用eligible和比较形成one-hot winner，
+  同值按物理0/1/2优先；common9由三项与或选择。不得串行扫描winner。
+- p1后的mag24/er9/sign1/zero1各按mapping做3:1，三顶点共105个位函数；不重排ep。
+  必须先选择ordered_er，再计算ordered_er−common；不能先算三个physical_shift。
+- 被选择的非零项有common≥er+L−47，所以shift≤46，下界≥−231；零的er=−149
+  也满足此界。因此p2_shift用signed9。flat的未选择物理项不满足这个上界，不能
+  错把它的shift窄化后再选。p2_e仍10位，由common9符号扩展；p3对齐入口将shift9
+  明确符号扩展为原11位参与right计算/符号判断，原舍入和48位输出不改。
+
+范围化简名义少12位数据FF，mapping迁移后新增flat1位，合计声明净−11FF，但工具
+可能早已优化冗余符号位，保守成本按+1控制FF评价。3:1位函数96→105，比较器由
+2×10位串行变3×9位并行；不把这些结构数字当作净LUT承诺。front+setup配对代理
+目标接近或低于C08合计13008LUT6/5883周边FF，允许为明确减少一层输入mux付出小量
+逻辑，但必须完整报告差值，不隐藏在单模块或黑盒统计中。RAM/APM新增0。
+
+原生C08补充证据a1430ee6（本地fa148b480）确认输入族回退含logic/skew和后续网段
+变化；C07/C08最终均全路由，未证明DRM引起拥塞。C09暂保留四个tag DRM，不进一步
+迁移存储。A/B合并验证后才下发一次固定PDS，关注p1全部字段、p2映射/shift/zero、
+n_mag/norm/common/量化、插值D/CE和tag路径族，不仅看新最差端点。
 
 ## 影响和验证
 
-只涉及shade内部结构，不改规格、端口和周期。验证见gpu2-codex-c09-testplan.md。
+涉及shade内部控制及front/setup/tile内部连线，不改外部规格、端口和周期。
+验证见gpu2-codex-c09-testplan.md。
 所有仿真/Yosys在sim-vm隔离目录、-j1，本地仅lint/风格。沿用原独立package与rect
 package，禁止改模型/期望来适配实现。新候选是联合物理评估的输入，不是采用结论。
 
 ## 状态
 
-2026-12-03：A结构和测试冻结，准备复用原shade worker实施；其他部分仍在分析。
+2026-12-03：A已派发实施；B内部接口、结构和测试已冻结，准备复用front/setup复核
+worker实施。Windows worker完成原生证据补充后保留，尚无新PDS任务。
