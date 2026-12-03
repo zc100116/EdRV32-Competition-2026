@@ -201,8 +201,13 @@ module edrv32_gpu2_tile_rect (
         .index_i(span_r[30:23]),
         .fraction_o(lod_fraction_w)
     );
-    wire [12:0] lod_w;
-    assign lod_w = (span_r == 32'd0) ? 13'd0 : {5'd15 - lod_count_r, lod_fraction_w};
+    // Registered before the job write data leaves the module (class 6).
+    reg [12:0] lod_r;
+    always @(posedge clk_i) begin
+        if (lod_state_r == 2'd2) begin
+            lod_r <= (span_r == 32'd0) ? 13'd0 : {5'd15 - lod_count_r, lod_fraction_w};
+        end
+    end
 
     // ---------------------------------------------------------------- control
     wire unit_done_w;
@@ -251,11 +256,12 @@ module edrv32_gpu2_tile_rect (
                 lod_state_r <= 2'd0;
             end else if (state_r == S_UNIT) begin
                 if (!acc_done_r && acc_pass_r && acc_last_w) acc_done_r <= 1'b1;
-                // 0: maximum over four words, 1: normalize, 3: done.
+                // 0: maximum over four words, 1: normalize, 2: table into lod_r, 3: done.
                 if (lod_state_r == 2'd0 && lod_idx_r == 2'd3) lod_state_r <= 2'd1;
                 if (lod_state_r == 2'd1 && (span_r == 32'd0 || span_r[31])) begin
-                    lod_state_r <= 2'd3;
+                    lod_state_r <= 2'd2;
                 end
+                if (lod_state_r == 2'd2) lod_state_r <= 2'd3;
             end
         end
     end
@@ -359,7 +365,7 @@ module edrv32_gpu2_tile_rect (
 
     // Job entries.
     wire [206:0] unit_w;
-    assign unit_w = {lod_w, word_w[5], word_w[4], word_w[3], word_w[2], acc_t_r, acc_s_r};
+    assign unit_w = {lod_r, word_w[5], word_w[4], word_w[3], word_w[2], acc_t_r, acc_s_r};
     wire [96:0] head_w;
     assign head_w = {fog_r, primary_r, z_r, hi_y_r[5:0], hi_x_r[5:0], lo_y_r[5:0],
         lo_x_r[5:0], 3'd6};
