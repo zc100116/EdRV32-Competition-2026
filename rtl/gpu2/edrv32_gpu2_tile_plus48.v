@@ -26,8 +26,7 @@ module edrv32_gpu2_tile_plus48 (
     // Edge 1: align. The larger exponent shifts left by 3; the other left by 3-d or right by
     // d-3 with rounding half away from zero (nothing survives beyond 48 places). A right
     // shift keeps the floor q and the first dropped bit r; the rounded value is q + r, and r
-    // enters the edge-2 adders as a carry. Edge 1 also negates the larger operand for the
-    // reverse difference.
+    // enters the edge-2 signed adder as a carry.
     wire a_zero_w;
     wire b_zero_w;
     assign a_zero_w = a_mag_i == 47'd0;
@@ -61,26 +60,22 @@ module edrv32_gpu2_tile_plus48 (
     end
     wire [53:0] unused_align_w;
     assign unused_align_w = {distance_w[12:6], small_drop_w[47:1]};
-    reg s1_a_big_r;
+    reg s1_sub_r;
+    reg s1_big_sign_r;
     reg [49:0] s1_big_r;
-    reg [50:0] s1_neg_big_r;
     reg [49:0] s1_q_r;
     reg s1_r_r;
-    reg s1_a_sign_r;
-    reg s1_b_sign_r;
     reg [11:0] s1_exp_r;
     reg s1_bypass_r;
     reg s1_bypass_sign_r;
     reg [46:0] s1_bypass_mag_r;
     reg [11:0] s1_bypass_exp_r;
     always @(posedge clk_i) begin
-        s1_a_big_r <= a_big_w;
+        s1_sub_r <= a_sign_i ^ b_sign_i;
+        s1_big_sign_r <= a_big_w ? a_sign_i : b_sign_i;
         s1_big_r <= {big_w, 3'b0};
-        s1_neg_big_r <= {48'd0 - {1'b0, big_w}, 3'b0};
         s1_q_r <= small_q_w;
         s1_r_r <= small_r_w;
-        s1_a_sign_r <= a_sign_i;
-        s1_b_sign_r <= b_sign_i;
         s1_exp_r <= (a_big_w ? a_exp_i : b_exp_i) - 12'd3;
         s1_bypass_r <= a_zero_w || b_zero_w;
         s1_bypass_sign_r <= b_zero_w ? a_sign_i : b_sign_i;
@@ -88,30 +83,21 @@ module edrv32_gpu2_tile_plus48 (
         s1_bypass_exp_r <= b_zero_w ? a_exp_i : b_exp_i;
     end
 
-    // Edge 2: the signed sum as sign/magnitude, small value v = q + r. Forward adder:
-    // big + v (equal signs) or big - v = big + ~q + !r; reverse adder: v - big. The operand
-    // order a, b decides which difference is a - b, as in the model.
-    wire sub_w;
-    assign sub_w = s1_a_sign_r != s1_b_sign_r;
-    wire [50:0] sum_w;
-    assign sum_w = {1'b0, s1_big_r} + ({1'b0, s1_q_r} ^ {51{sub_w}}) +
-        {50'b0, sub_w ^ s1_r_r};
-    wire [50:0] back_w;
-    assign back_w = {1'b0, s1_q_r} + s1_neg_big_r + {50'b0, s1_r_r};
-    wire borrow_w;
-    assign borrow_w = sub_w && (s1_a_big_r ? sum_w[50] : back_w[50]);
-    wire forward_w;
-    assign forward_w = s1_a_big_r ^ borrow_w;
-    reg s2_sign_r;
-    reg [50:0] s2_mag_r;
+    // Edge 2: one signed52 coefficient. The big operand supplies the sign frame.
+    // Equal signs give B+Q+r; opposite signs give B-Q-r, including cancellation.
+    wire [51:0] sum_w;
+    assign sum_w = {2'b0, s1_big_r} + ({2'b0, s1_q_r} ^ {52{s1_sub_r}}) +
+        {51'b0, s1_sub_r ^ s1_r_r};
+    reg s2_frame_sign_r;
+    reg signed [51:0] s2_coeff_r;
     reg [11:0] s2_exp_r;
     reg s2_bypass_r;
     reg s2_bypass_sign_r;
     reg [46:0] s2_bypass_mag_r;
     reg [11:0] s2_bypass_exp_r;
     always @(posedge clk_i) begin
-        s2_sign_r <= borrow_w ? s1_b_sign_r : s1_a_sign_r;
-        s2_mag_r <= !sub_w ? sum_w : {1'b0, forward_w ? sum_w[49:0] : back_w[49:0]};
+        s2_frame_sign_r <= s1_big_sign_r;
+        s2_coeff_r <= sum_w;
         s2_exp_r <= s1_exp_r;
         s2_bypass_r <= s1_bypass_r;
         s2_bypass_sign_r <= s1_bypass_sign_r;
@@ -123,10 +109,10 @@ module edrv32_gpu2_tile_plus48 (
     wire norm_sign_w;
     wire [46:0] norm_mag_w;
     wire [11:0] norm_exp_w;
-    edrv32_gpu2_tile_norm48 u_norm (
+    edrv32_gpu2_tile_norm48_signed u_norm (
         .clk_i(clk_i),
-        .sign_i(s2_sign_r),
-        .mag_i({30'b0, s2_mag_r}),
+        .frame_sign_i(s2_frame_sign_r),
+        .coeff_i({{29{s2_coeff_r[51]}}, s2_coeff_r}),
         .exp_i(s2_exp_r),
         .sign_o(norm_sign_w),
         .mag_o(norm_mag_w),
@@ -152,7 +138,7 @@ module edrv32_gpu2_tile_plus48 (
     always @(posedge clk_i) begin
         bypass_len_r[0] <= bypass_len_w;
         bypass_len_r[1] <= bypass_len_r[0];
-        norm_zero_r <= {norm_zero_r[0], s2_mag_r == 51'd0};
+        norm_zero_r <= {norm_zero_r[0], s2_coeff_r == 52'd0};
     end
     always @(posedge clk_i) begin
         bypass_r <= {bypass_r[0], s2_bypass_r};

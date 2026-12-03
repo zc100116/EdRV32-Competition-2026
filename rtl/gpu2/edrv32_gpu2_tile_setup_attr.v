@@ -478,26 +478,24 @@ module edrv32_gpu2_tile_setup_attr (
     assign p1_w = {m1_hi_w[42], m1_hi_w, 24'b0} + {{25{m1_lo_w[42]}}, m1_lo_w};
     assign p2_w = {m2_hi_w[42], m2_hi_w, 24'b0} + {{25{m2_lo_w[42]}}, m2_lo_w};
     wire [67:0] diff12_w;
-    wire [67:0] diff21_w;
     assign diff12_w = p1_w - p2_w;
-    assign diff21_w = p2_w - p1_w;
-    reg n_sign_r;
-    reg [67:0] n_mag_r;
+    reg n_frame_sign_r;
+    reg signed [67:0] n_coeff_r;
     reg [11:0] n_exp_r;
     always @(posedge clk_i) begin
-        // Products of stage 6 (x) or stage 7 (y); |nx| = |ny| form either difference.
-        n_mag_r <= diff12_w[67] ? diff21_w : diff12_w;
-        n_sign_r <= v_r[7] ? diff21_w[67] : diff12_w[67];
+        // Keep the full signed difference; the y phase reverses its mathematical frame.
+        n_coeff_r <= diff12_w;
+        n_frame_sign_r <= v_r[7];
         n_exp_r <= {{2{e_r[6][9]}}, e_r[6]} + 12'd4;
         if (v_r[7]) n_exp_r <= {{2{e_r[7][9]}}, e_r[7]} + 12'd4;
     end
     wire na_sign_w;
     wire [46:0] na_mag_w;
     wire [11:0] na_exp_w;
-    edrv32_gpu2_tile_norm48 u_na (
+    edrv32_gpu2_tile_norm48_signed u_na (
         .clk_i(clk_i),
-        .sign_i(n_sign_r),
-        .mag_i({13'b0, n_mag_r}),
+        .frame_sign_i(n_frame_sign_r),
+        .coeff_i({{13{n_coeff_r[67]}}, n_coeff_r}),
         .exp_i(n_exp_r),
         .sign_o(na_sign_w),
         .mag_o(na_mag_w),
