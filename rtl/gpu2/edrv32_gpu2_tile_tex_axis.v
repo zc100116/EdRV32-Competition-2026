@@ -1,8 +1,10 @@
 // File: edrv32_gpu2_tile_tex_axis.v
-// Spec: gpu-v2-spec 2.8 (Q8 texel coordinate, nearest/linear taps, wrap), 2.11 (mirror).
+// Spec: gpu-v2-spec 2.8 (Q8 texel coordinate, nearest/linear taps, wrap), 2.11 (mirror,
+//       rectangle coordinates).
 // Description: One texture axis: R-shift of the coordinate mantissa to Q8 texels, linear
 //              half-texel offset, tap pair and fraction, REPEAT/MIRRORED_REPEAT/CLAMP.
-//              Combinational; the caller registers the result.
+//              Input contract: normalized coordinates have |m| < 2^18 (any amount);
+//              rectangle coordinates are signed32 with amounts 8..18. Combinational.
 // Clock domain: none (combinational).
 module edrv32_gpu2_tile_tex_axis (
     // Coordinate m*2^e; amount = -e-8-log2(level size). Positive amounts shift right with
@@ -25,43 +27,50 @@ module edrv32_gpu2_tile_tex_axis (
     output wire [7:0] fraction_o
 );
     wire sign_w;
-    wire [32:0] magnitude_w;
+    wire [31:0] magnitude_w;
+    // Mantissas are at least -2^31, whose 32-bit negation is the magnitude 2^31.
     assign sign_w = mantissa_i[32];
-    assign magnitude_w = sign_w ? (~mantissa_i + 33'd1) : mantissa_i;
+    assign magnitude_w = sign_w ? (~mantissa_i[31:0] + 32'd1) : mantissa_i[31:0];
 
-    // amount > 0: (|m| + 2^(A-1)) >> A; amounts above 34 always give zero.
-    wire right_mode_w;
-    assign right_mode_w = !amount_i[10] && amount_i != 11'd0;
+    // Amounts outside [-20, 19] give the same low 20 bits and clamp decision (contract).
+    wire [5:0] amount_w;
+    assign amount_w = (amount_i[10] && amount_i < 11'h7ec) ? 6'h2c :
+                      (!amount_i[10] && amount_i > 11'd19) ? 6'd19 : amount_i[5:0];
+    // T = floor(|m| * 2^(1-A)) from {|m|, 21 zeros} >> (A+20); c = (T+1) >> 1.
     wire [5:0] right_w;
-    assign right_w = (amount_i[9:0] > 10'd34) ? 6'd34 : amount_i[5:0];
-    wire [34:0] half_w;
-    assign half_w = 35'd1 << (right_w - 6'd1);
-    wire [34:0] sum_w;
-    assign sum_w = {2'b0, magnitude_w} + half_w;
-    wire [34:0] right_result_w;
-    assign right_result_w = sum_w >> right_w;
+    assign right_w = amount_w + 6'd20;
+    wire [52:0] spread_w;
+    assign spread_w = {magnitude_w, 21'b0} >> right_w;
+    wire [22:0] rounded_w;
+    assign rounded_w = {1'b0, spread_w[21:0]} + 23'd1;
+    wire [21:0] value_w;
+    assign value_w = rounded_w[22:1];
+    // T bits above 21 are covered by beyond_w; bit 0 of T+1 is dropped by the >>1.
+    wire [31:0] unused_spread_w;
+    assign unused_spread_w = {spread_w[52:22], rounded_w[0]};
 
-    // amount <= 0: keep the low 40 bits exactly and flag any bit beyond them.
-    wire [10:0] left_amount_w;
-    assign left_amount_w = ~amount_i + 11'd1;
-    wire [5:0] left_w;
-    assign left_w = (left_amount_w > 11'd40) ? 6'd40 : left_amount_w[5:0];
-    wire [79:0] left_full_w;
-    assign left_full_w = {47'b0, magnitude_w} << left_w;
-    wire left_overflow_w;
-    assign left_overflow_w = (|left_full_w[79:40]) || (left_amount_w > 11'd40 && |magnitude_w);
+    // Bits of T at 22 and above exist iff msb(|m|) >= A + 21.
+    reg [5:0] msb_w;
+    integer b;
+    always @(*) begin
+        msb_w = 6'd0;
+        for (b = 0; b < 32; b = b + 1) begin
+            if (magnitude_w[b]) begin
+                msb_w = b[5:0];
+            end
+        end
+    end
+    wire beyond_w;
+    assign beyond_w = magnitude_w != 32'd0 &&
+                      {msb_w[5], msb_w} >= {amount_w[5], amount_w} + 7'd21;
 
-    wire [39:0] shifted_w;
-    assign shifted_w = right_mode_w ? {5'b0, right_result_w} : left_full_w[39:0];
-
-    // Signed Q8 coordinate modulo 2^41; "huge" marks values beyond any clamp decision.
-    wire [40:0] coordinate_w;
-    assign coordinate_w = sign_w ? (~{1'b0, shifted_w} + 41'd1) : {1'b0, shifted_w};
-    wire [40:0] offset_w;
-    assign offset_w = filter_linear_i ? coordinate_w - 41'd128 : coordinate_w;
+    // Signed Q8 coordinate modulo 2^23; "huge" marks values beyond any clamp decision.
+    wire [22:0] coordinate_w;
+    assign coordinate_w = sign_w ? (~{1'b0, value_w} + 23'd1) : {1'b0, value_w};
+    wire [22:0] offset_w;
+    assign offset_w = filter_linear_i ? coordinate_w - 23'd128 : coordinate_w;
     wire huge_w;
-    assign huge_w = (!right_mode_w && left_overflow_w) ||
-                    (offset_w[40:19] != {22{offset_w[40]}});
+    assign huge_w = beyond_w || (offset_w[22:19] != {4{offset_w[22]}});
     wire negative0_w;
     wire negative1_w;
 

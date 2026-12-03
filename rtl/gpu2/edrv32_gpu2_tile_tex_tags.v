@@ -19,7 +19,7 @@ module edrv32_gpu2_tile_tex_tags (
     input wire [7:0] a5_fy_i,
     input wire [187:0] a5_taps_i,
     input wire a5_conflict_i,
-    // Decode fields of the A5 pass unit: {format[2:0], swap, base_format[2:0]}.
+    // Decode fields of the A5 pass unit: {base_format[2:0], swap, format[2:0]}.
     input wire [6:0] a5_decode_i,
     // Address-pipeline advance (A1..A5 and the front).
     output wire advance_o,
@@ -61,9 +61,12 @@ module edrv32_gpu2_tile_tex_tags (
     // Split first half keeps lane 0; second half moves lane 1 into tap 0.
     wire splitting_w;
     assign splitting_w = a5_conflict_i;
+    // Only tap 0's fields and the active bits change; inactive tap fields are ignored.
     wire [187:0] taps_w;
-    assign taps_w = !splitting_w ? a5_taps_i :
-                    split_r ? {94'b0, 47'b0, tap1_w} : {94'b0, 47'b0, tap0_w};
+    assign taps_w = {!splitting_w && a5_taps_i[187], a5_taps_i[186:141],
+                     !splitting_w && a5_taps_i[140], a5_taps_i[139:94],
+                     !splitting_w && a5_taps_i[93], a5_taps_i[92:47],
+                     (splitting_w && split_r) ? tap1_w : tap0_w};
     wire [1:0] lane_role_w;
     assign lane_role_w = !splitting_w ? a5_info_i[12:11] : split_r ? 2'd2 : 2'd1;
 
@@ -286,7 +289,7 @@ module edrv32_gpu2_tile_tex_tags (
     assign perf_miss_o = t1_leave_w ? miss_count_w : 3'd0;
 
     // ------------------------------------------------------------------
-    // Miss FIFO (one entry per missing pass) and the registered AR issuer.
+    // Miss FIFO (one entry per missing pass, distributed RAM) and the registered AR issuer.
     // ------------------------------------------------------------------
     wire miss_push_w;
     assign miss_push_w = t1_leave_w && miss_w != 4'd0;
@@ -297,9 +300,15 @@ module edrv32_gpu2_tile_tex_tags (
     wire miss_valid_w;
     wire miss_pop_w;
     wire [112:0] miss_head_w;
-    edrv32_sync_fifo #(
+    wire miss_wr_en_w;
+    wire [5:0] miss_wr_addr_w;
+    wire [112:0] miss_wr_data_w;
+    wire miss_rd_en_w;
+    wire [5:0] miss_rd_addr_w;
+    wire [127:0] miss_rd_data_w;
+    edrv32_sync_fifo_ram #(
         .WIDTH(113),
-        .DEPTH(8)
+        .DEPTH(64)
     ) u_miss (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
@@ -308,7 +317,24 @@ module edrv32_gpu2_tile_tex_tags (
         .data_i(miss_in_w),
         .valid_o(miss_valid_w),
         .ready_i(miss_pop_w),
-        .data_o(miss_head_w)
+        .data_o(miss_head_w),
+        .wr_en_o(miss_wr_en_w),
+        .wr_addr_o(miss_wr_addr_w),
+        .wr_data_o(miss_wr_data_w),
+        .rd_en_o(miss_rd_en_w),
+        .rd_addr_o(miss_rd_addr_w),
+        .rd_data_i(miss_rd_data_w[112:0])
+    );
+    wire [14:0] unused_miss_rd_w;
+    assign unused_miss_rd_w = miss_rd_data_w[127:113];
+    edrv32_gpu2_tile_lram64x128 u_miss_ram (
+        .clk_i(clk_i),
+        .wr_en_i(miss_wr_en_w),
+        .wr_addr_i(miss_wr_addr_w),
+        .wr_data_i({15'b0, miss_wr_data_w}),
+        .rd_en_i(miss_rd_en_w),
+        .rd_addr_i(miss_rd_addr_w),
+        .rd_data_o(miss_rd_data_w)
     );
 
     reg [3:0] issued_r;

@@ -1,7 +1,8 @@
-"""texture.py — gpu-v2-spec §2.8: decoded, unpremultiplied texture sampling.
+"""texture.py — gpu-v2-spec §2.8, §2.11: decoded, unpremultiplied texture sampling.
 Host integer model, no clock domain. Coordinates are per-level Q8 texel units.
 MIN/MAG c and mip-nearest tie follow the provisional G2-10 initial values.
-DDR images use the §2.2 64-byte block layout and little-endian texel fields.
+DDR images use the §2.2 64-byte block layout or the §2.11 linear layout, with
+little-endian texel fields; swap selects the §2.11 R/B order of 32-bit formats.
 """
 
 FORMATS = ('RGBA8', 'RGB8', 'LA88', 'L8', 'A8', 'RGB565', 'RGBA4444', 'RGBA5551')
@@ -19,18 +20,35 @@ def texel_address(base, width, height, format, level, x, y):
     return base + block * 64 + ((y % bh) * bw + x % bw) * b
 
 
-def read_texel(ddr, base, width, height, format, level, x, y):
-    address = texel_address(base, width, height, format, level, x, y)
+def texel_address_linear(base, pitch, format, x, y):
+    return base + y * pitch + x * BYTES[FORMATS.index(format)]
+
+
+def texel_value(ddr, address, format, swap=False):
     data = ddr.read(address, BYTES[FORMATS.index(format)])
+    if swap and format in ('RGBA8', 'RGB8'):
+        data = bytes((data[2], data[1], data[0], data[3]))
     value = (tuple(data[:3]) if format == 'RGB8' else tuple(data) if format == 'RGBA8'
              else int.from_bytes(data, 'little'))
     return decode(format, value)
 
 
-def read_levels(ddr, base, width, height, format, count):
-    return tuple(tuple(tuple(read_texel(ddr, base, width, height, format, k, x, y)
+def read_texel(ddr, base, width, height, format, level, x, y, swap=False):
+    address = texel_address(base, width, height, format, level, x, y)
+    return texel_value(ddr, address, format, swap)
+
+
+def read_levels(ddr, base, width, height, format, count, swap=False):
+    return tuple(tuple(tuple(read_texel(ddr, base, width, height, format, k, x, y, swap)
                              for x in range(max(1, width >> k)))
                        for y in range(max(1, height >> k))) for k in range(count))
+
+
+def read_linear(ddr, base, pitch, width, height, format, swap=False):
+    """One-level image of a §2.11 linear-layout texture (any size up to 1024)."""
+    return (tuple(tuple(texel_value(ddr, texel_address_linear(base, pitch, format, x, y),
+                                    format, swap)
+                        for x in range(width)) for y in range(height)),)
 
 
 def decode(format, value):
@@ -60,6 +78,9 @@ def mip_dimensions(width, height):
 
 
 def address(index, size, wrap):
+    if wrap == 'MIRRORED_REPEAT':
+        index %= 2 * size
+        return index if index < size else 2 * size - 1 - index
     return {'REPEAT': lambda: index % size,
             'CLAMP_TO_EDGE': lambda: min(size - 1, max(0, index))}[wrap]()
 

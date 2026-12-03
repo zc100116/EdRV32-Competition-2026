@@ -63,7 +63,6 @@ module edrv32_gpu2_tile_tex (
     // Front: one request, issued as up to four passes.
     // ------------------------------------------------------------------
     reg f_valid_r;
-    reg [1:0] f_kind_r;
     reg f_unit_r;
     reg f_pair_r;
     reg f_split_r;
@@ -80,8 +79,6 @@ module edrv32_gpu2_tile_tex (
     reg f_trilinear_r;
     reg [7:0] f_fraction_r;
     reg [1:0] f_pass_r;
-    reg [97:0] f_state0_r;
-    reg [97:0] f_state1_r;
 
     wire [7:0] req_filter_state_w;
     assign req_filter_state_w = req_unit_i ? state1_r[90:83] : state0_r[90:83];
@@ -109,7 +106,7 @@ module edrv32_gpu2_tile_tex (
 
     // Pass p of the request.
     wire f_sample_w;
-    assign f_sample_w = f_valid_r && f_kind_r == 2'd0;
+    assign f_sample_w = f_valid_r;
     wire f_lane_w;
     assign f_lane_w = f_split_r && (f_trilinear_r ? f_pass_r[1] : f_pass_r[0]);
     wire f_second_w;
@@ -139,13 +136,15 @@ module edrv32_gpu2_tile_tex (
     // State and invalidate wait for an empty address/tag pipeline.
     wire f_quiet_w;
     assign f_quiet_w = !addr_busy_w && !t1_valid_w && !sweep_busy_w;
-    wire f_apply_w;
-    assign f_apply_w = f_valid_r && f_kind_r != 2'd0 && f_quiet_w;
+    // State and invalidate requests are applied straight from the input once the front
+    // is free and the address/tag pipeline is empty; only samples enter the front.
     wire f_free_w;
     assign f_free_w = !f_valid_r || (f_sample_w && advance_w && f_last_w);
-    assign req_ready_o = f_free_w;
+    wire req_apply_w;
+    assign req_apply_w = req_valid_i && req_kind_i != 2'd0 && !f_valid_r && f_quiet_w;
+    assign req_ready_o = req_kind_i == 2'd0 ? f_free_w : req_apply_w;
     wire req_take_w;
-    assign req_take_w = req_valid_i && f_free_w;
+    assign req_take_w = req_valid_i && req_kind_i == 2'd0 && f_free_w;
 
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
@@ -153,11 +152,9 @@ module edrv32_gpu2_tile_tex (
             f_pass_r <= 2'd0;
         end else begin
             if (f_free_w) begin
-                f_valid_r <= req_valid_i;
+                f_valid_r <= req_take_w;
                 f_pass_r <= 2'd0;
-            end else if (f_apply_w) begin
-                f_valid_r <= 1'b0;
-            end else if (f_sample_w && advance_w) begin
+            end else if (advance_w) begin
                 f_pass_r <= f_pass_r + 2'd1;
             end
         end
@@ -165,7 +162,6 @@ module edrv32_gpu2_tile_tex (
 
     always @(posedge clk_i) begin
         if (req_take_w) begin
-            f_kind_r <= req_kind_i;
             f_unit_r <= req_unit_i;
             f_pair_r <= req_pair_i;
             f_split_r <= req_pair_i && (level_filter_w || level_trilinear_w);
@@ -181,15 +177,13 @@ module edrv32_gpu2_tile_tex (
             f_filter_r <= level_filter_w;
             f_trilinear_r <= level_trilinear_w;
             f_fraction_r <= level_fraction_w;
-            f_state0_r <= req_state0_i;
-            f_state1_r <= req_state1_i;
         end
     end
 
     always @(posedge clk_i) begin
-        if (f_apply_w && f_kind_r == 2'd1) begin
-            state0_r <= f_state0_r;
-            state1_r <= f_state1_r;
+        if (req_apply_w && req_kind_i == 2'd1) begin
+            state0_r <= req_state0_i;
+            state1_r <= req_state1_i;
         end
     end
 
@@ -255,7 +249,7 @@ module edrv32_gpu2_tile_tex (
         .pass_ready_i(pass_ready_w),
         .pass_data_o(pass_data_w),
         .beat_pop_i(beat_pop_w),
-        .invalidate_i(f_apply_w && f_kind_r == 2'd2),
+        .invalidate_i(req_apply_w && req_kind_i == 2'd2),
         .sweep_busy_o(sweep_busy_w),
         .ttex_arvalid_o(ttex_arvalid_o),
         .ttex_arready_i(ttex_arready_i),

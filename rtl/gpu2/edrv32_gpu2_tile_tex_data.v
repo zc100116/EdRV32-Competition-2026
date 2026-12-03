@@ -251,33 +251,36 @@ module edrv32_gpu2_tile_tex_data (
         end
     end
 
-    // Per bank {half1, half0} write data and per-half write enables.
-    reg [511:0] wr_data_w;
+    // Per bank one 64-bit write bus shared by both halves; enables pick the half.
+    // Blocked: the bank's own pattern. Linear half h: pattern(h,px) for 2/4 B texels,
+    // {pattern(1,px), pattern(0,px)} 32-bit quarters h for 1 B texels.
+    reg [255:0] wr_data_w;
     reg [7:0] wr_half_w;
     reg [63:0] p0;
     reg [63:0] p1;
     integer d;
     always @(*) begin
-        wr_data_w = 512'd0;
+        wr_data_w = 256'd0;
         wr_half_w = 8'd0;
         for (d = 0; d < 4; d = d + 1) begin
             p0 = pattern_w[(0*2 + d%2)*64 +: 64];
             p1 = pattern_w[(1*2 + d%2)*64 +: 64];
-            if (d0_linear_w) begin
-                wr_data_w[d*128 +: 128] = (d0_bytes_w == 2'd0) ?
-                    {p1[63:32], p0[63:32], p1[31:0], p0[31:0]} : {p1, p0};
-                wr_half_w[d*2 +: 2] = (fill_write_w && fill_bank_w[1] == (d >= 2)) ?
-                                      (half_r ? 2'b10 : 2'b01) : 2'b00;
+            if (!d0_linear_w) begin
+                wr_data_w[d*64 +: 64] = pattern_w[d*64 +: 64];
+            end else if (d0_bytes_w != 2'd0) begin
+                wr_data_w[d*64 +: 64] = half_r ? p1 : p0;
             end else begin
-                wr_data_w[d*128 +: 128] = {2{pattern_w[d*64 +: 64]}};
-                wr_half_w[d*2 +: 2] = fill_write_w ? (half_r ? 2'b10 : 2'b01) : 2'b00;
+                wr_data_w[d*64 +: 64] = half_r ? {p1[63:32], p0[63:32]} : {p1[31:0], p0[31:0]};
+            end
+            if (fill_write_w && (!d0_linear_w || fill_bank_w[1] == (d >= 2))) begin
+                wr_half_w[d*2 +: 2] = half_r ? 2'b10 : 2'b01;
             end
         end
     end
 
     // ------------------------------------------------------------------
-    // Data banks: 4 x (2 halves x 2 depth chunks) of 512x72 DRM = 64 KiB.
-    // Slot = {tag bank, set}; chunk = slot[9].
+    // Data banks: 4 banks x 4 lanes of 1024x36 DRM = 64 KiB. Slot = {tag bank, set};
+    // lane l holds slot bytes [4l+3:4l]; half h = lanes 2h, 2h+1.
     // ------------------------------------------------------------------
     wire [9:0] fill_slot_w;
     assign fill_slot_w = {fill_bank_w, d0_set_w[fill_bank_w*8 +: 8]};
@@ -288,33 +291,22 @@ module edrv32_gpu2_tile_tex_data (
         for (g = 0; g < 4; g = g + 1) begin : g_bank
             wire [1:0] tb_w;
             wire [9:0] rd_slot_w;
-            wire [287:0] chunk_q_w;
-            wire [31:0] unused_q_w;
+            wire [143:0] lane_q_w;
+            wire [15:0] unused_q_w;
             assign tb_w = d0_tbsel_w[g*2 +: 2];
             assign rd_slot_w = {tb_w, d0_set_w[tb_w*8 +: 8]};
-            for (c = 0; c < 4; c = c + 1) begin : g_ram
-                // c[0] = half, c[1] = depth chunk.
-                edrv32_ram_gpu2_sdp72 u_ram (
+            for (c = 0; c < 4; c = c + 1) begin : g_lane
+                edrv32_ram_gpu2_sdp36 u_ram (
                     .clk_i(clk_i),
-                    .wr_en_i(wr_half_w[g*2 + c%2] && fill_slot_w[9] == (c >= 2)),
-                    .wr_addr_i(fill_slot_w[8:0]),
-                    .wr_data_i({8'b0, wr_data_w[g*128 + (c%2)*64 +: 64]}),
-                    .rd_en_i(read_w && d0_rd_w[g] && rd_slot_w[9] == (c >= 2)),
-                    .rd_addr_i(rd_slot_w[8:0]),
-                    .rd_data_o(chunk_q_w[c*72 +: 72])
+                    .wr_en_i(wr_half_w[g*2 + c/2]),
+                    .wr_addr_i(fill_slot_w),
+                    .wr_data_i({4'b0, wr_data_w[g*64 + (c%2)*32 +: 32]}),
+                    .rd_en_i(read_w && d0_rd_w[g]),
+                    .rd_addr_i(rd_slot_w),
+                    .rd_data_o(lane_q_w[c*36 +: 36])
                 );
-            end
-            reg chunk_r;
-            assign unused_q_w = {chunk_q_w[280 +: 8], chunk_q_w[208 +: 8], chunk_q_w[136 +: 8],
-                                 chunk_q_w[64 +: 8]};
-            wire [127:0] q_w;
-            assign q_w = chunk_r ? {chunk_q_w[3*72 +: 64], chunk_q_w[2*72 +: 64]} :
-                                         {chunk_q_w[1*72 +: 64], chunk_q_w[0*72 +: 64]};
-            assign bank_q_w[g*128 +: 128] = q_w;
-            always @(posedge clk_i) begin
-                if (read_w && d0_rd_w[g]) begin
-                    chunk_r <= rd_slot_w[9];
-                end
+                assign bank_q_w[g*128 + c*32 +: 32] = lane_q_w[c*36 +: 32];
+                assign unused_q_w[c*4 +: 4] = lane_q_w[c*36 + 32 +: 4];
             end
         end
     endgenerate
@@ -349,19 +341,26 @@ module edrv32_gpu2_tile_tex_data (
         end
     end
 
+    // Lane first (32-bit 4:1), then the texel inside the lane.
     reg [127:0] r1_texel_w;
-    reg [127:0] slot;
     reg [3:0] idx;
+    reg [1:0] lane;
+    reg [31:0] word;
     integer e;
     always @(*) begin
         r1_texel_w = 128'd0;
         for (e = 0; e < 4; e = e + 1) begin
-            slot = bank_q_w[e*128 +: 128];
             idx = r1_idx_r[e*4 +: 4];
             case (r1_bytes_r)
-                2'd2: r1_texel_w[e*32 +: 32] = slot[idx[1:0]*32 +: 32];
-                2'd1: r1_texel_w[e*32 +: 32] = {16'b0, slot[idx[2:0]*16 +: 16]};
-                default: r1_texel_w[e*32 +: 32] = {24'b0, slot[idx*8 +: 8]};
+                2'd2: lane = idx[1:0];
+                2'd1: lane = idx[2:1];
+                default: lane = idx[3:2];
+            endcase
+            word = bank_q_w[e*128 + lane*32 +: 32];
+            case (r1_bytes_r)
+                2'd2: r1_texel_w[e*32 +: 32] = word;
+                2'd1: r1_texel_w[e*32 +: 32] = {16'b0, idx[0] ? word[31:16] : word[15:0]};
+                default: r1_texel_w[e*32 +: 32] = {24'b0, word[idx[1:0]*8 +: 8]};
             endcase
         end
     end
@@ -399,9 +398,9 @@ module edrv32_gpu2_tile_tex_data (
             assign db_w = r2_tapdb_r[t*2 +: 2];
             edrv32_gpu2_tile_tex_decode u_decode (
                 .texel_i(r2_texel_r[db_w*32 +: 32]),
-                .format_i(r2_decode_r[6:4]),
+                .format_i(r2_decode_r[2:0]),
                 .swap_i(r2_decode_r[3]),
-                .base_format_i(r2_decode_r[2:0]),
+                .base_format_i(r2_decode_r[6:4]),
                 .rgba_o(r2_tap_w[t*32 +: 32])
             );
         end

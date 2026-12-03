@@ -112,12 +112,8 @@ module edrv32_gpu2_tile_tex_addr (
     wire [9:0] a1_ya1_w;
     wire [9:0] a1_xb0_w;
     wire [9:0] a1_yb0_w;
-    wire [9:0] unused_xb1_w;
-    wire [9:0] unused_yb1_w;
     wire [7:0] a1_fx_w;
     wire [7:0] a1_fy_w;
-    wire [7:0] unused_fxb_w;
-    wire [7:0] unused_fyb_w;
 
     edrv32_gpu2_tile_tex_axis u_axis_s0 (
         .mantissa_i(a1_s0_r),
@@ -146,30 +142,24 @@ module edrv32_gpu2_tile_tex_addr (
     );
 
     // Lane 1 exists only for nearest rectangle pairs, whose amounts are 8+k (2.11).
-    edrv32_gpu2_tile_tex_axis u_axis_s1 (
+    edrv32_gpu2_tile_tex_axis_rect u_axis_s1 (
         .mantissa_i(a1_s1_r),
-        .amount_i({6'b0, a1_amount_s_r[4:0]}),
+        .amount_i(a1_amount_s_r[4:0]),
         .size_log2_i(a1_lw_w),
         .linear_size_i(a1_linear_w),
         .size_minus1_i(a1_width_m1_w),
-        .filter_linear_i(1'b0),
         .wrap_i(a1_wrap_s_w),
-        .index0_o(a1_xb0_w),
-        .index1_o(unused_xb1_w),
-        .fraction_o(unused_fxb_w)
+        .index_o(a1_xb0_w)
     );
 
-    edrv32_gpu2_tile_tex_axis u_axis_t1 (
+    edrv32_gpu2_tile_tex_axis_rect u_axis_t1 (
         .mantissa_i(a1_t1_r),
-        .amount_i({6'b0, a1_amount_t_r[4:0]}),
+        .amount_i(a1_amount_t_r[4:0]),
         .size_log2_i(a1_lh_w),
         .linear_size_i(a1_linear_w),
         .size_minus1_i(a1_height_m1_w),
-        .filter_linear_i(1'b0),
         .wrap_i(a1_wrap_t_w),
-        .index0_o(a1_yb0_w),
-        .index1_o(unused_yb1_w),
-        .fraction_o(unused_fyb_w)
+        .index_o(a1_yb0_w)
     );
 
     // Level base in 64 B lines: base/64 + sum over k<level of 2^(max(0,a-k)+max(0,b-k)),
