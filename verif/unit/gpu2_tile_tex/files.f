@@ -5,6 +5,8 @@ rtl/tech/edrv32_ram_gpu2_sdp36.v
 rtl/tech/edrv32_apm_gpu2_geom_s18xs18.v
 rtl/gpu2/edrv32_gpu2_tile_lram64x128.v
 rtl/gpu2/edrv32_gpu2_tile_tex_axis_shift.v
+rtl/gpu2/edrv32_gpu2_tile_tex_axis_offset.v
+rtl/gpu2/edrv32_gpu2_tile_tex_axis_wrap.v
 rtl/gpu2/edrv32_gpu2_tile_tex_axis.v
 rtl/gpu2/edrv32_gpu2_tile_tex_axis_rect.v
 rtl/gpu2/edrv32_gpu2_tile_tex_decode.v

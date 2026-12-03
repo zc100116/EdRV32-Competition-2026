@@ -8,6 +8,8 @@ output = ROOT / 'build/gpu2rw/tex_axis'
 output.mkdir(parents=True, exist_ok=True)
 generate(output / 'vectors.txt')
 sources = ['rtl/gpu2/edrv32_gpu2_tile_tex_axis_shift.v', 'rtl/gpu2/edrv32_gpu2_tile_tex_axis_rect.v',
+           'rtl/gpu2/edrv32_gpu2_tile_tex_axis_offset.v',
+           'rtl/gpu2/edrv32_gpu2_tile_tex_axis_wrap.v',
            'rtl/gpu2/edrv32_gpu2_tile_tex_axis.v']
 subprocess.run(['verilator', '--binary', '--timing', '-j', '1', '--top-module', 'tb',
                 '--Mdir', str(output / 'obj'), '-o', 'sim', *sources,

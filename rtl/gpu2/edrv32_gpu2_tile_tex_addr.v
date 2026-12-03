@@ -1,6 +1,6 @@
 // File: edrv32_gpu2_tile_tex_addr.v
 // Spec: gpu-v2-spec 2.2 (64 B block layout, mip chain), 2.8 (taps, wrap), 2.11 (linear).
-// Description: Texture address pipeline A0..A5. One pass = one level of one unit: either a
+// Description: Texture address pipeline A0, A1, A1p, A2..A5. One pass = one level of one unit:
 //              bilinear 2x2 (taps 0..3), one nearest tap, or a nearest lane pair (tap 0 =
 //              lane 0, tap 1 = lane 1). Each tap gets its cache line, tag bank (line class),
 //              set, data bank (texel parity) and texel index inside the 16 B bank slot.
@@ -13,7 +13,7 @@ module edrv32_gpu2_tile_tex_addr (
     input wire flush_i,
     input wire advance_i,
 
-    // Pass presented by the front; loaded into A1 on advance.
+    // Pass presented by the front; loaded into A0 on advance.
     input wire pass_valid_i,
     input wire [12:0] pass_info_i,
     input wire [32:0] lane0_s_i,
@@ -40,7 +40,7 @@ module edrv32_gpu2_tile_tex_addr (
     output wire [187:0] a5_taps_o,
     output wire a5_conflict_o,
 
-    // Any pass in A1..A5.
+    // Any pass in A0, A1, A1p, A2..A5.
     output wire busy_o
 );
     // ------------------------------------------------------------------
@@ -128,6 +128,12 @@ module edrv32_gpu2_tile_tex_addr (
     assign a0_width_log2_w = a0_info_r[0] ? state1_i[38:35] : state0_i[38:35];
     wire [3:0] a0_height_log2_w;
     assign a0_height_log2_w = a0_info_r[0] ? state1_i[42:39] : state0_i[42:39];
+
+    // Per-level sizes run in parallel with coordinate shifting, before sign restoration.
+    wire [3:0] a0_lw_w;
+    wire [3:0] a0_lh_w;
+    assign a0_lw_w = (a0_width_log2_w > a0_level_r) ? a0_width_log2_w - a0_level_r : 4'd0;
+    assign a0_lh_w = (a0_height_log2_w > a0_level_r) ? a0_height_log2_w - a0_level_r : 4'd0;
     wire [3:0] block_w_log2_w;
     wire [3:0] block_h_log2_w;
     assign block_w_log2_w = (a0_bytes_code_w == 2'd2) ? 4'd2 : 4'd3;
@@ -160,7 +166,7 @@ module edrv32_gpu2_tile_tex_addr (
     wire [3:0] level_ones_w;
     assign level_ones_w = (a0_level_r > blocks_hi_w) ? a0_level_r - blocks_hi_w : 4'd0;
     // ------------------------------------------------------------------
-    // A1: per-level sizes and the wrap halves of the four axes.
+    // A1: four offset halves, size masks/clamp maxima and level base preparation.
     // ------------------------------------------------------------------
     reg a1_valid_r;
     // The unit bit selects the state words of A1, so it stays a flip-flop (a LUT shift
@@ -171,6 +177,8 @@ module edrv32_gpu2_tile_tex_addr (
     reg [23:0] a1_s1_r;
     reg [23:0] a1_t1_r;
     reg [3:0] a1_level_r;
+    reg [3:0] a1_lw_r;
+    reg [3:0] a1_lh_r;
     reg a1_linear_filter_r;
     reg a1_pair_r;
     reg [17:0] a1_level_mask_r;
@@ -194,6 +202,8 @@ module edrv32_gpu2_tile_tex_addr (
             a1_s1_r <= a0_s1_w;
             a1_t1_r <= a0_t1_w;
             a1_level_r <= a0_level_r;
+            a1_lw_r <= a0_lw_w;
+            a1_lh_r <= a0_lh_w;
             a1_linear_filter_r <= a0_linear_filter_r;
             a1_pair_r <= a0_pair_r;
             a1_level_mask_r <= level_mask_w;
@@ -205,10 +215,6 @@ module edrv32_gpu2_tile_tex_addr (
     assign a1_base_w = a1_info_r[0] ? state1_i[31:6] : state0_i[31:6];
     wire a1_linear_w;
     assign a1_linear_w = a1_info_r[0] ? state1_i[34] : state0_i[34];
-    wire [3:0] a1_width_log2_w;
-    assign a1_width_log2_w = a1_info_r[0] ? state1_i[38:35] : state0_i[38:35];
-    wire [3:0] a1_height_log2_w;
-    assign a1_height_log2_w = a1_info_r[0] ? state1_i[42:39] : state0_i[42:39];
     wire [9:0] a1_width_m1_w;
     assign a1_width_m1_w = a1_info_r[0] ? state1_i[52:43] : state0_i[52:43];
     wire [9:0] a1_height_m1_w;
@@ -220,82 +226,189 @@ module edrv32_gpu2_tile_tex_addr (
     wire [1:0] a1_wrap_t_w;
     assign a1_wrap_t_w = a1_info_r[0] ? state1_i[82:81] : state0_i[82:81];
 
-    // Level k axis sizes: max(0, log2 - k).
-    wire [3:0] a1_lw_w;
-    wire [3:0] a1_lh_w;
-    assign a1_lw_w = (a1_width_log2_w > a1_level_r) ? a1_width_log2_w - a1_level_r : 4'd0;
-    assign a1_lh_w = (a1_height_log2_w > a1_level_r) ? a1_height_log2_w - a1_level_r : 4'd0;
+    wire [9:0] a1_size_mask_s_w;
+    wire [9:0] a1_size_mask_t_w;
+    wire [9:0] a1_clamp_max_s_w;
+    wire [9:0] a1_clamp_max_t_w;
+    assign a1_size_mask_s_w = (10'd1 << a1_lw_r) - 10'd1;
+    assign a1_size_mask_t_w = (10'd1 << a1_lh_r) - 10'd1;
+    assign a1_clamp_max_s_w = a1_linear_w ? a1_width_m1_w : a1_size_mask_s_w;
+    assign a1_clamp_max_t_w = a1_linear_w ? a1_height_m1_w : a1_size_mask_t_w;
 
-    wire [9:0] a1_xa0_w;
-    wire [9:0] a1_xa1_w;
-    wire [9:0] a1_ya0_w;
-    wire [9:0] a1_ya1_w;
-    wire [9:0] a1_xb0_w;
-    wire [9:0] a1_yb0_w;
-    wire [7:0] a1_fx_w;
-    wire [7:0] a1_fy_w;
-
-    edrv32_gpu2_tile_tex_axis u_axis_s0 (
+    wire [21:0] a1_s0_w;
+    edrv32_gpu2_tile_tex_axis_offset u_offset_s0 (
         .sign_i(a1_s0_r[23]),
         .value_i(a1_s0_r[22:1]),
         .beyond_i(a1_s0_r[0]),
-        .size_log2_i(a1_lw_w),
-        .linear_size_i(a1_linear_w),
-        .size_minus1_i(a1_width_m1_w),
         .filter_linear_i(a1_linear_filter_r),
-        .wrap_i(a1_wrap_s_w),
-        .index0_o(a1_xa0_w),
-        .index1_o(a1_xa1_w),
-        .fraction_o(a1_fx_w)
+        .sign_o(a1_s0_w[21]),
+        .huge_o(a1_s0_w[20]),
+        .position0_o(a1_s0_w[19:8]),
+        .fraction_o(a1_s0_w[7:0])
     );
 
-    edrv32_gpu2_tile_tex_axis u_axis_t0 (
+    wire [21:0] a1_t0_w;
+    edrv32_gpu2_tile_tex_axis_offset u_offset_t0 (
         .sign_i(a1_t0_r[23]),
         .value_i(a1_t0_r[22:1]),
         .beyond_i(a1_t0_r[0]),
-        .size_log2_i(a1_lh_w),
-        .linear_size_i(a1_linear_w),
-        .size_minus1_i(a1_height_m1_w),
         .filter_linear_i(a1_linear_filter_r),
-        .wrap_i(a1_wrap_t_w),
-        .index0_o(a1_ya0_w),
-        .index1_o(a1_ya1_w),
-        .fraction_o(a1_fy_w)
+        .sign_o(a1_t0_w[21]),
+        .huge_o(a1_t0_w[20]),
+        .position0_o(a1_t0_w[19:8]),
+        .fraction_o(a1_t0_w[7:0])
     );
 
-    // Lane 1 exists only for nearest rectangle pairs, whose amounts are 8+k (2.11).
-    wire [17:0] unused_axis_s1_w;
-    edrv32_gpu2_tile_tex_axis u_axis_s1 (
+    wire [21:0] a1_s1_w;
+    edrv32_gpu2_tile_tex_axis_offset u_offset_s1 (
         .sign_i(a1_s1_r[23]),
         .value_i(a1_s1_r[22:1]),
         .beyond_i(a1_s1_r[0]),
-        .size_log2_i(a1_lw_w),
-        .linear_size_i(a1_linear_w),
-        .size_minus1_i(a1_width_m1_w),
         .filter_linear_i(1'b0),
-        .wrap_i(a1_wrap_s_w),
-        .index0_o(a1_xb0_w),
+        .sign_o(a1_s1_w[21]),
+        .huge_o(a1_s1_w[20]),
+        .position0_o(a1_s1_w[19:8]),
+        .fraction_o(a1_s1_w[7:0])
+    );
+
+    wire [21:0] a1_t1_w;
+    edrv32_gpu2_tile_tex_axis_offset u_offset_t1 (
+        .sign_i(a1_t1_r[23]),
+        .value_i(a1_t1_r[22:1]),
+        .beyond_i(a1_t1_r[0]),
+        .filter_linear_i(1'b0),
+        .sign_o(a1_t1_w[21]),
+        .huge_o(a1_t1_w[20]),
+        .position0_o(a1_t1_w[19:8]),
+        .fraction_o(a1_t1_w[7:0])
+    );
+
+    wire [25:0] a1_level_base_w;
+    assign a1_level_base_w = a1_base_w + {8'b0, a1_level_mask_r} + {22'b0, a1_level_ones_r};
+
+    // ------------------------------------------------------------------
+    // A1p: prepared axes and shared size controls; wrap selection feeds A2/APM inputs.
+    // ------------------------------------------------------------------
+    reg a1p_valid_r;
+    // Keep the unit identity in real flip-flops throughout this selection stage.
+    (* syn_srlstyle = "registers" *) reg [12:0] a1p_info_r;
+    reg [21:0] a1p_s0_r;
+    reg [21:0] a1p_t0_r;
+    reg [21:0] a1p_s1_r;
+    reg [21:0] a1p_t1_r;
+    reg [3:0] a1p_level_r;
+    reg a1p_linear_filter_r;
+    reg a1p_pair_r;
+    reg [3:0] a1p_lw_r;
+    reg [3:0] a1p_lh_r;
+    reg [9:0] a1p_size_mask_s_r;
+    reg [9:0] a1p_size_mask_t_r;
+    reg [9:0] a1p_clamp_max_s_r;
+    reg [9:0] a1p_clamp_max_t_r;
+    reg [1:0] a1p_wrap_s_r;
+    reg [1:0] a1p_wrap_t_r;
+    reg [15:0] a1p_pitch_r;
+    reg [25:0] a1p_level_base_r;
+
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin
+            a1p_valid_r <= 1'b0;
+        end else if (flush_i) begin
+            a1p_valid_r <= 1'b0;
+        end else if (advance_i) begin
+            a1p_valid_r <= a1_valid_r;
+        end
+    end
+
+    always @(posedge clk_i) begin
+        if (advance_i) begin
+            a1p_info_r <= a1_info_r;
+            a1p_s0_r <= a1_s0_w;
+            a1p_t0_r <= a1_t0_w;
+            a1p_s1_r <= a1_s1_w;
+            a1p_t1_r <= a1_t1_w;
+            a1p_level_r <= a1_level_r;
+            a1p_linear_filter_r <= a1_linear_filter_r;
+            a1p_pair_r <= a1_pair_r;
+            a1p_lw_r <= a1_lw_r;
+            a1p_lh_r <= a1_lh_r;
+            a1p_size_mask_s_r <= a1_size_mask_s_w;
+            a1p_size_mask_t_r <= a1_size_mask_t_w;
+            a1p_clamp_max_s_r <= a1_clamp_max_s_w;
+            a1p_clamp_max_t_r <= a1_clamp_max_t_w;
+            a1p_wrap_s_r <= a1_wrap_s_w;
+            a1p_wrap_t_r <= a1_wrap_t_w;
+            a1p_pitch_r <= a1_pitch_w;
+            a1p_level_base_r <= a1_level_base_w;
+        end
+    end
+
+    wire [9:0] a1p_xa0_w;
+    wire [9:0] a1p_xa1_w;
+    wire [9:0] a1p_ya0_w;
+    wire [9:0] a1p_ya1_w;
+    wire [9:0] a1p_xb0_w;
+    wire [9:0] a1p_yb0_w;
+    wire [7:0] a1p_fx_w;
+    wire [7:0] a1p_fy_w;
+
+    edrv32_gpu2_tile_tex_axis_wrap u_wrap_s0 (
+        .sign_i(a1p_s0_r[21]),
+        .huge_i(a1p_s0_r[20]),
+        .position0_i(a1p_s0_r[19:8]),
+        .fraction_i(a1p_s0_r[7:0]),
+        .size_log2_i(a1p_lw_r),
+        .size_mask_i(a1p_size_mask_s_r),
+        .clamp_max_i(a1p_clamp_max_s_r),
+        .wrap_i(a1p_wrap_s_r),
+        .index0_o(a1p_xa0_w),
+        .index1_o(a1p_xa1_w),
+        .fraction_o(a1p_fx_w)
+    );
+
+    edrv32_gpu2_tile_tex_axis_wrap u_wrap_t0 (
+        .sign_i(a1p_t0_r[21]),
+        .huge_i(a1p_t0_r[20]),
+        .position0_i(a1p_t0_r[19:8]),
+        .fraction_i(a1p_t0_r[7:0]),
+        .size_log2_i(a1p_lh_r),
+        .size_mask_i(a1p_size_mask_t_r),
+        .clamp_max_i(a1p_clamp_max_t_r),
+        .wrap_i(a1p_wrap_t_r),
+        .index0_o(a1p_ya0_w),
+        .index1_o(a1p_ya1_w),
+        .fraction_o(a1p_fy_w)
+    );
+
+    wire [17:0] unused_axis_s1_w;
+    edrv32_gpu2_tile_tex_axis_wrap u_wrap_s1 (
+        .sign_i(a1p_s1_r[21]),
+        .huge_i(a1p_s1_r[20]),
+        .position0_i(a1p_s1_r[19:8]),
+        .fraction_i(a1p_s1_r[7:0]),
+        .size_log2_i(a1p_lw_r),
+        .size_mask_i(a1p_size_mask_s_r),
+        .clamp_max_i(a1p_clamp_max_s_r),
+        .wrap_i(a1p_wrap_s_r),
+        .index0_o(a1p_xb0_w),
         .index1_o(unused_axis_s1_w[17:8]),
         .fraction_o(unused_axis_s1_w[7:0])
     );
 
     wire [17:0] unused_axis_t1_w;
-    edrv32_gpu2_tile_tex_axis u_axis_t1 (
-        .sign_i(a1_t1_r[23]),
-        .value_i(a1_t1_r[22:1]),
-        .beyond_i(a1_t1_r[0]),
-        .size_log2_i(a1_lh_w),
-        .linear_size_i(a1_linear_w),
-        .size_minus1_i(a1_height_m1_w),
-        .filter_linear_i(1'b0),
-        .wrap_i(a1_wrap_t_w),
-        .index0_o(a1_yb0_w),
+    edrv32_gpu2_tile_tex_axis_wrap u_wrap_t1 (
+        .sign_i(a1p_t1_r[21]),
+        .huge_i(a1p_t1_r[20]),
+        .position0_i(a1p_t1_r[19:8]),
+        .fraction_i(a1p_t1_r[7:0]),
+        .size_log2_i(a1p_lh_r),
+        .size_mask_i(a1p_size_mask_t_r),
+        .clamp_max_i(a1p_clamp_max_t_r),
+        .wrap_i(a1p_wrap_t_r),
+        .index0_o(a1p_yb0_w),
         .index1_o(unused_axis_t1_w[17:8]),
         .fraction_o(unused_axis_t1_w[7:0])
     );
-
-    wire [25:0] a1_level_base_w;
-    assign a1_level_base_w = a1_base_w + {8'b0, a1_level_mask_r} + {22'b0, a1_level_ones_r};
 
     // ------------------------------------------------------------------
     // A2: block layout taps. APMs start y*pitch for the linear layout.
@@ -322,26 +435,26 @@ module edrv32_gpu2_tile_tex_addr (
         end else if (flush_i) begin
             a2_valid_r <= 1'b0;
         end else if (advance_i) begin
-            a2_valid_r <= a1_valid_r;
+            a2_valid_r <= a1p_valid_r;
         end
     end
 
     always @(posedge clk_i) begin
         if (advance_i) begin
-            a2_info_r <= a1_info_r;
-            a2_pair_r <= a1_pair_r;
-            a2_bilinear_r <= a1_linear_filter_r;
-            a2_level_r <= a1_level_r;
-            a2_lw_r <= a1_lw_w;
-            a2_level_base_r <= a1_level_base_w;
-            a2_xa0_r <= a1_xa0_w;
-            a2_xa1_r <= a1_xa1_w;
-            a2_ya0_r <= a1_ya0_w;
-            a2_ya1_r <= a1_ya1_w;
-            a2_xb0_r <= a1_xb0_w;
-            a2_yb0_r <= a1_yb0_w;
-            a2_fx_r <= a1_linear_filter_r ? a1_fx_w : 8'd0;
-            a2_fy_r <= a1_linear_filter_r ? a1_fy_w : 8'd0;
+            a2_info_r <= a1p_info_r;
+            a2_pair_r <= a1p_pair_r;
+            a2_bilinear_r <= a1p_linear_filter_r;
+            a2_level_r <= a1p_level_r;
+            a2_lw_r <= a1p_lw_r;
+            a2_level_base_r <= a1p_level_base_r;
+            a2_xa0_r <= a1p_xa0_w;
+            a2_xa1_r <= a1p_xa1_w;
+            a2_ya0_r <= a1p_ya0_w;
+            a2_ya1_r <= a1p_ya1_w;
+            a2_xb0_r <= a1p_xb0_w;
+            a2_yb0_r <= a1p_yb0_w;
+            a2_fx_r <= a1p_linear_filter_r ? a1p_fx_w : 8'd0;
+            a2_fy_r <= a1p_linear_filter_r ? a1p_fy_w : 8'd0;
         end
     end
 
@@ -353,15 +466,15 @@ module edrv32_gpu2_tile_tex_addr (
     edrv32_apm_gpu2_geom_s18xs18 u_row_a (
         .clk_i(clk_i),
         .enable_i(advance_i),
-        .a_i({8'b0, a1_ya0_w}),
-        .b_i({2'b0, a1_pitch_w}),
+        .a_i({8'b0, a1p_ya0_w}),
+        .b_i({2'b0, a1p_pitch_r}),
         .product_o(row_a_w)
     );
     edrv32_apm_gpu2_geom_s18xs18 u_row_b (
         .clk_i(clk_i),
         .enable_i(advance_i),
-        .a_i({8'b0, a1_yb0_w}),
-        .b_i({2'b0, a1_pitch_w}),
+        .a_i({8'b0, a1p_yb0_w}),
+        .b_i({2'b0, a1p_pitch_r}),
         .product_o(row_b_w)
     );
 
@@ -610,6 +723,6 @@ module edrv32_gpu2_tile_tex_addr (
     assign a5_fy_o = a5_fy_r;
     assign a5_taps_o = a5_taps_r;
     assign a5_conflict_o = a5_conflict_r;
-    assign busy_o = a0_valid_r || a1_valid_r || a2_valid_r || a3_valid_r || a4_valid_r ||
-        a5_valid_r;
+    assign busy_o = a0_valid_r || a1_valid_r || a1p_valid_r || a2_valid_r || a3_valid_r ||
+        a4_valid_r || a5_valid_r;
 endmodule

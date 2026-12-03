@@ -25,77 +25,37 @@ module edrv32_gpu2_tile_tex_axis (
     output wire [9:0] index1_o,
     output wire [7:0] fraction_o
 );
-    // Signed Q8 coordinate modulo 2^23; "huge" marks values beyond any clamp decision.
-    wire [22:0] coordinate_w;
-    assign coordinate_w = sign_i ? (~{1'b0, value_i} + 23'd1) : {1'b0, value_i};
-    wire [22:0] offset_w;
-    assign offset_w = filter_linear_i ? coordinate_w - 23'd128 : coordinate_w;
+    wire sign_w;
     wire huge_w;
-    assign huge_w = beyond_i || (offset_w[22:19] != {4{offset_w[22]}});
-    wire negative0_w;
-    wire negative1_w;
-
-    assign fraction_o = offset_w[7:0];
-
-    // Integer tap positions; low bits are exact modulo 2^11 even when huge.
     wire [11:0] position0_w;
-    wire [11:0] position1_w;
-    assign position0_w = offset_w[19:8];
-    assign position1_w = offset_w[19:8] + 12'd1;
-    assign negative0_w = huge_w ? sign_i : position0_w[11];
-    assign negative1_w = huge_w ? sign_i : position1_w[11];
+    wire [7:0] fraction_w;
+    edrv32_gpu2_tile_tex_axis_offset u_offset (
+        .sign_i(sign_i),
+        .value_i(value_i),
+        .beyond_i(beyond_i),
+        .filter_linear_i(filter_linear_i),
+        .sign_o(sign_w),
+        .huge_o(huge_w),
+        .position0_o(position0_w),
+        .fraction_o(fraction_w)
+    );
 
-    // 10-bit arithmetic: 1<<10 wraps to 0, so size 1024 gives the full mask 0x3ff.
+    // 10-bit arithmetic: size 1024 gives the full mask 0x3ff.
     wire [9:0] size_mask_w;
-    assign size_mask_w = (10'd1 << size_log2_i) - 10'd1;
     wire [9:0] clamp_max_w;
+    assign size_mask_w = (10'd1 << size_log2_i) - 10'd1;
     assign clamp_max_w = linear_size_i ? size_minus1_i : size_mask_w;
-
-    // MIRRORED_REPEAT: period 2^(s+1), upper half reflected.
-    function [9:0] mirror_index;
-        input [11:0] position_i;
-        input [3:0] log2_i;
-        input [9:0] mask_i;
-        begin
-            mirror_index = position_i[log2_i] ? (~position_i[9:0] & mask_i) :
-                (position_i[9:0] & mask_i);
-        end
-    endfunction
-
-    // CLAMP_TO_EDGE: negative -> 0, beyond the edge -> size-1.
-    function [9:0] clamp_index;
-        input [11:0] position_i;
-        input negative_i;
-        input huge_i;
-        input [9:0] maximum_i;
-        begin
-            if (negative_i) clamp_index = 10'd0;
-            else if (huge_i || position_i[11:10] != 2'd0 || position_i[9:0] > maximum_i)
-                clamp_index = maximum_i;
-            else clamp_index = position_i[9:0];
-        end
-    endfunction
-
-    reg [9:0] index0_r;
-    reg [9:0] index1_r;
-    always @(*) begin
-        index0_r = 10'd0;
-        index1_r = 10'd0;
-        case (wrap_i)
-            2'd0: begin
-                index0_r = position0_w[9:0] & size_mask_w;
-                index1_r = position1_w[9:0] & size_mask_w;
-            end
-            2'd2: begin
-                index0_r = mirror_index(position0_w, size_log2_i, size_mask_w);
-                index1_r = mirror_index(position1_w, size_log2_i, size_mask_w);
-            end
-            default: begin
-                index0_r = clamp_index(position0_w, negative0_w, huge_w, clamp_max_w);
-                index1_r = clamp_index(position1_w, negative1_w, huge_w, clamp_max_w);
-            end
-        endcase
-    end
-    assign index0_o = index0_r;
-    assign index1_o = index1_r;
+    edrv32_gpu2_tile_tex_axis_wrap u_wrap (
+        .sign_i(sign_w),
+        .huge_i(huge_w),
+        .position0_i(position0_w),
+        .fraction_i(fraction_w),
+        .size_log2_i(size_log2_i),
+        .size_mask_i(size_mask_w),
+        .clamp_max_i(clamp_max_w),
+        .wrap_i(wrap_i),
+        .index0_o(index0_o),
+        .index1_o(index1_o),
+        .fraction_o(fraction_o)
+    );
 endmodule
