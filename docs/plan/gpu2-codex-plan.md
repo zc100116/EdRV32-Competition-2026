@@ -61,8 +61,9 @@ CLMA/CLMS；以 PDS 实测判定面积和时序，Yosys 只作估算。整 GPU �
 
 1. 读取卡 173 的真实路径详情，定位总 WNS 的起终点；审阅继承的 LOD 修改，
    用现有 LOD 测试与 T 包 dense 吞吐测试确认功能和周期恢复。
-2. 结合具体关键路径和模块资源分布优化 T；对同一候选同时测周期、资源和时序。
-   优先简化运算/选择结构，避免无依据地加流水、复制状态，不为追估算值牺牲性能。
+2. 按整 T 数据/控制结构和路径族联合优化；对同一候选同时测周期、资源和时序。
+   包括运算/选择化简、高扇出信号按使用区域复制、跨区布线分析；复制已由用户
+   明确允许，必须报告增量和收益。保持拍数，不逐个端点打补丁，不为追估算值牺牲性能。
 3. 完成矩形 front/shade/output 路径和必要模型对比；核对点线功能缺口。
 4. 推进 G/P 独立实现，落实提前深度/模板测试、COPY_RECT 和 GUI 扩展。
 5. 同步 C 模拟器、独立验证和整 GPU 集成；之后实施驱动、场景与板测。
@@ -83,14 +84,15 @@ CLMA/CLMS；以 PDS 实测判定面积和时序，Yosys 只作估算。整 GPU �
   Orca Run `run_d24f29cbc0b0`，Dispatch `ctx_91da872de329`；报告及路径分类修正已回收。
   探针 24938 LUT/21796 FF，slow WNS/TNS −0.194/−0.300 ns，165 MHz 未通过。
   LOD 1188 LUT/884 FF；两个确切 fetch 首地址路径不在 slow 前 2000 条范围内。
-- [~] C02 `0f68a3a19`：setup/perspective 分组编码与指数化简，逐位和 package
+- [x] C02 `0f68a3a19`：setup/perspective 分组编码与指数化简，逐位和 package
   回归通过，Yosys +11 LUT/−9 FF；Dispatch `ctx_32a36ad0753b` PDS 完成：
   探针 25011 LUT/21784 FF，slow WNS/TNS −0.057/−0.103 ns，仍未过 165 MHz。
-  对 C01 为 +73 LUT/−12 FF、WNS 改善 0.137 ns；缺失路径明细和模块汇总由
-  后续 Dispatch `ctx_d3a7b36cf051` 从现有报告补齐，再判断具体结构收益。
+  对 C01 为 +73 LUT/−12 FF、WNS 改善 0.137 ns；报告补齐并核对，保留为后续基线。
+  p1_ep 入站最差 +0.023 ns；两个负端点移至乘积结果合成 n_mag。
+  Dispatch `ctx_5182a3605152` 继续提取整 T 路径族和非时钟高扇出网，支持整体优化。
 - [x] 矩形前端 `083933454`：RC01–RC05 共 520 例/346 作业通过；修复 scissor
-  signed 位宽和空记录遗留 Z 运算。尚未接入 T 包，不能计为矩形功能完成。
-- [~] 矩形 fetch/front/shade/output 已在工作区接通，顶层 lint 通过；正在 sim-vm
-  回归原三角形 package。独立验证 Dispatch `ctx_1b24837ff8be` 依据 RC06–RC08
-  编写整包功能、混合列表和最近点/线性吞吐测试；尚无矩形整包通过结论。
+  signed 位宽和空记录遗留 Z 运算。
+- [x] 矩形接通 `4faf85302`：原三角形 package 三变体、步进单元20组通过；独立
+  RC06–RC08（Dispatch `ctx_1b24837ff8be`，测试 `06c0a0644`）15 jobs/8880像素
+  通过，NEAREST/LINEAR 中间1792对为1792/3584拍。物理资源/时序仍待完整 T 测量。
 - 证据：`docs/reports/2026-12-03-timing-gpu2-codex-card173-lod.md`。
