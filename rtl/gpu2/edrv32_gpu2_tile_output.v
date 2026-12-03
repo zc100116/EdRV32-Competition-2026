@@ -138,7 +138,8 @@ module edrv32_gpu2_tile_output (
         (!row_need_w[0] || emitted_r[0]);
     wire row_w;
     assign row_w = !emit0_w;
-    wire emit_w;
+    // The output bank shares 279 enable loads in C02; no added cycle or payload storage.
+    wire emit_w /* synthesis syn_maxfan = 128 */;
     assign emit_w = (emit0_w || emit1_w || (valid_w && !quad_w)) && out_free_w && !flush_i;
     // The entry leaves with its last item.
     assign pop_w = emit_w && (!quad_w || row_w || !row_need_w[1]);

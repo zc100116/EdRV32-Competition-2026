@@ -242,10 +242,11 @@ module edrv32_gpu2_tile_shade (
     reg [4:0] q_x_r;
     reg [4:0] q_y_r;
     reg [3:0] q_mask_r;
-    reg q_row_r;
+    // C02 measured 780 row-select loads; ADS may copy the same-cycle source per region.
+    reg q_row_r /* synthesis syn_maxfan = 128 */;
     reg q_last_r;
     reg q_first_r;
-    reg [2:0] s_r;
+    reg [2:0] s_r /* synthesis syn_maxfan = 128 */;
     reg first_next_r;
     reg [3:0] cur_slot_r;
     reg [2:0] ab_r;
@@ -277,7 +278,8 @@ module edrv32_gpu2_tile_shade (
     wire alloc_w;
     assign alloc_w = proceed_w && !q_empty_w && pass_start_w && pass_tex_w;
     // Plane store read address: the new triangle's slot as its first quad is taken.
-    wire [3:0] plane_addr_w;
+    // Plane RAM address/control loads span twelve planes; bound synthesis fanout locally.
+    wire [3:0] plane_addr_w /* synthesis syn_maxfan = 128 */;
     assign plane_addr_w = (q_take_w && first_next_r) ? sq_r[sq_rp_r[1:0]] : cur_slot_r;
 
     always @(posedge clk_i or negedge rst_n_i) begin
@@ -338,13 +340,13 @@ module edrv32_gpu2_tile_shade (
     // Base update for every plane on the first clock of a quad: the first quad takes the
     // start value, a later row R+2gy, otherwise B+2gx. Pixel ops of a pass:
     // 0 out=base (pass 0) or B (pass 1), 1 out+=gx, 2 out=B+gy, 3 out+=gx.
-    wire upd_w;
+    wire upd_w /* synthesis syn_maxfan = 128 */;
     assign upd_w = proceed_w && s_r == 3'd0;
     wire [1:0] op_w;
     assign op_w = s_r[1:0];
-    wire out0_w;
+    wire out0_w /* synthesis syn_maxfan = 128 */;
     assign out0_w = proceed_w && !q_empty_w && !s_r[2];
-    wire out1_w;
+    wire out1_w /* synthesis syn_maxfan = 128 */;
     assign out1_w = proceed_w && !q_empty_w && s_r[2];
 
     // Fixed planes: tag 0 Z (42 bits), 1-4 RGBA (26), 5 fog (31), arithmetic modulo 2^W.
