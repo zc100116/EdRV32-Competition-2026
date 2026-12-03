@@ -120,4 +120,6 @@ CLMA/CLMS；以 PDS 实测判定面积和时序，Yosys 只作估算。整 GPU �
   仿真目录 `/tmp/gpu2-codex-c05`，worker隔离目录 `/tmp/gpu2-codex-c05-tex`。
 - [~] C05 Windows测量：`tasks/win/20261203-c05-gpu2-codex-pipeline/task.md`，
   源冻结14081c66c，使用C03-B固定流程，一次性比较整体路径族、资源、四角时序。
+  下发9da4fd3a8已推送；Dispatch `ctx_5c9743be63eb`、Task `task_cd76daf6f603`
+  由原C04 Windows worker执行，独立工程 `G:/orca/gpu2-codex-c05/EdRV32-FPGA/gpu2_tile`。
 - 证据：`docs/reports/2026-12-03-timing-gpu2-codex-card173-lod.md`。
