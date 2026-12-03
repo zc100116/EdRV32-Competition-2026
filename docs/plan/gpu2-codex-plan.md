@@ -17,7 +17,7 @@
 | H：C09-A单份7位预译码实现 | 原A Codex Sol high | E2及C09设计/测试冻结 | 原package周期/数值、严格lint、配对代理 | [~] ctx_cb51cc92de96/task_3f6b0b87ec5d已派发，输入cc67ee766 |
 | F：front/setup选择和编码整族复核 | 原B Codex Sol high | C08物理证据 | 只读方案，保持原周期/数值并比较复制/retime成本 | [x] ctx_a8cf3b249759完成；选择跨p1搬顶点重排+局部signed9+三并行比较 |
 | G：原生物理证据补全 | 原Windows worker | C07/C08已有报告 | 同口径层次剩余资源、D/CE族拆分、修正组数，无PDS重跑 | [x] a1430ee6集成fa148b480；178族，全部直接子项扣除剩余3312→3256LUT，两版全路由 |
-| I：C09-B front/setup重排实现 | 原B Codex Sol high | F及C09-B接口/结构/测试冻结 | 旧3000+48mapping图元、原package周期、严格RTL lint及联合代理 | [~] 准备派发 |
+| I：C09-B front/setup重排实现 | 原B Codex Sol high | F及C09-B接口/结构/测试冻结 | 旧3000+48mapping图元、原package周期、严格RTL lint及联合代理 | [~] ctx_38c4730672b5/task_87f6983425f2已派发，输入28d284a84 |
 
 三项从c602046b6并行派发，同属run_d24f29cbc0b0；task分别为task_5d3e7941586a、
 task_0083510aa11d、task_7f25ed613e82。回执launch.effective均确认gpt-6.1-sol/high。
