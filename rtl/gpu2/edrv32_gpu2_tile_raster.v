@@ -7,7 +7,9 @@
 //              center of the first pixel; a pixel is covered when all three are >= 0 and it
 //              lies inside the clip rectangle (tile ∩ target ∩ scissor). Lines
 //              (microarchitecture 5.6): edges 0/1 are the diamond-exit band, edge 2 carries
-//              the tile-local x+y / x-y intervals and the excluded end pixel.
+//              the tile-local x+y / x-y intervals and the excluded end pixel. Smooth points:
+//              q = dx^2 + dy^2 < 256 per pixel, coverage TP[q>>2] (2.7, appendix A); other
+//              primitives cover 255.
 // Clock domain: clk_gpu.
 module edrv32_gpu2_tile_raster (
     // Clock and reset.
@@ -21,6 +23,7 @@ module edrv32_gpu2_tile_raster (
     input wire prim_valid_i,
     output wire prim_ready_o,
     input wire prim_line_i,
+    input wire prim_smooth_i,
     input wire [4:0] prim_qx0_i,
     input wire [4:0] prim_qy0_i,
     input wire [4:0] prim_qx1_i,
@@ -40,6 +43,8 @@ module edrv32_gpu2_tile_raster (
     output wire [4:0] quad_x_o,
     output wire [4:0] quad_y_o,
     output wire [3:0] quad_mask_o,
+    // Coverage per pixel (8 bits each, same order as the mask).
+    output wire [31:0] quad_cov_o,
     output wire quad_row_o,
     output wire quad_last_o
 );
@@ -66,11 +71,17 @@ module edrv32_gpu2_tile_raster (
     reg [7:0] jhi_r;
     reg [7:0] ke_r;
     reg [7:0] je_r;
+    // Smooth point: first-pixel center minus the point (Q4) of the current quad and row.
+    reg smooth_r;
+    reg [11:0] dx_r;
+    reg [11:0] dx_row_r;
+    reg [11:0] dy_r;
 
     reg out_valid_r;
     reg [4:0] out_x_r;
     reg [4:0] out_y_r;
     reg [3:0] out_mask_r;
+    reg [31:0] out_cov_r;
     reg out_row_r;
     reg out_last_r;
 
@@ -104,7 +115,7 @@ module edrv32_gpu2_tile_raster (
             e10_w = e_w + {{15{sx_w[21]}}, sx_w};
             e01_w = e_w + {{15{sy_w[21]}}, sy_w};
             e11_w = e01_w + {{15{sx_w[21]}}, sx_w};
-            if (k != 2 || !line_r) begin
+            if (k != 2 || !(line_r || smooth_r)) begin
                 edge_mask_w = edge_mask_w & {!e11_w[36], !e01_w[36], !e10_w[36], !e_w[36]};
             end
         end
@@ -152,8 +163,116 @@ module edrv32_gpu2_tile_raster (
         line_in(k00_w + 8'd1, j00_w - 8'd1, klo_r, khi_r, jlo_r, jhi_r, ke_r, je_r),
         line_in(k00_w + 8'd1, j00_w + 8'd1, klo_r, khi_r, jlo_r, jhi_r, ke_r, je_r),
         line_in(k00_w, j00_w, klo_r, khi_r, jlo_r, jhi_r, ke_r, je_r)};
+    // Smooth point: |d| <= 15 on both axes, q = dx^2 + dy^2 < 256, c = TP[q >> 2].
+    function [8:0] sq;
+        input [11:0] d_i;
+        reg [3:0] m;
+        begin
+            m = d_i[11] ? 4'd0 - d_i[3:0] : d_i[3:0];
+            // Bit 8 flags |d| > 15 (no coverage).
+            sq = {d_i[11:4] != 8'h00 && !(d_i[11:4] == 8'hff && d_i[3:0] != 4'd0),
+                {4'd0, m} * {4'd0, m}};
+        end
+    endfunction
+    function [7:0] tp;
+        input [5:0] i_i;
+        begin
+            case (i_i)
+                6'd0: tp = 8'd200;
+                6'd1: tp = 8'd184;
+                6'd2: tp = 8'd173;
+                6'd3: tp = 8'd164;
+                6'd4: tp = 8'd156;
+                6'd5: tp = 8'd149;
+                6'd6: tp = 8'd142;
+                6'd7: tp = 8'd136;
+                6'd8: tp = 8'd131;
+                6'd9: tp = 8'd125;
+                6'd10: tp = 8'd120;
+                6'd11: tp = 8'd116;
+                6'd12: tp = 8'd111;
+                6'd13: tp = 8'd107;
+                6'd14: tp = 8'd103;
+                6'd15: tp = 8'd99;
+                6'd16: tp = 8'd95;
+                6'd17: tp = 8'd92;
+                6'd18: tp = 8'd88;
+                6'd19: tp = 8'd85;
+                6'd20: tp = 8'd82;
+                6'd21: tp = 8'd78;
+                6'd22: tp = 8'd75;
+                6'd23: tp = 8'd73;
+                6'd24: tp = 8'd70;
+                6'd25: tp = 8'd67;
+                6'd26: tp = 8'd64;
+                6'd27: tp = 8'd62;
+                6'd28: tp = 8'd59;
+                6'd29: tp = 8'd57;
+                6'd30: tp = 8'd54;
+                6'd31: tp = 8'd52;
+                6'd32: tp = 8'd50;
+                6'd33: tp = 8'd48;
+                6'd34: tp = 8'd46;
+                6'd35: tp = 8'd44;
+                6'd36: tp = 8'd42;
+                6'd37: tp = 8'd40;
+                6'd38: tp = 8'd38;
+                6'd39: tp = 8'd36;
+                6'd40: tp = 8'd34;
+                6'd41: tp = 8'd32;
+                6'd42: tp = 8'd31;
+                6'd43: tp = 8'd29;
+                6'd44: tp = 8'd27;
+                6'd45: tp = 8'd26;
+                6'd46: tp = 8'd24;
+                6'd47: tp = 8'd23;
+                6'd48: tp = 8'd21;
+                6'd49: tp = 8'd20;
+                6'd50: tp = 8'd19;
+                6'd51: tp = 8'd18;
+                6'd52: tp = 8'd16;
+                6'd53: tp = 8'd15;
+                6'd54: tp = 8'd14;
+                6'd55: tp = 8'd13;
+                6'd56: tp = 8'd12;
+                6'd57: tp = 8'd11;
+                6'd58: tp = 8'd10;
+                6'd59: tp = 8'd9;
+                6'd60: tp = 8'd8;
+                6'd61: tp = 8'd7;
+                6'd62: tp = 8'd6;
+                default: tp = 8'd6;
+            endcase
+        end
+    endfunction
+    wire [8:0] sqx0_w;
+    wire [8:0] sqx1_w;
+    wire [8:0] sqy0_w;
+    wire [8:0] sqy1_w;
+    assign sqx0_w = sq(dx_r);
+    assign sqx1_w = sq(dx_r + 12'd16);
+    assign sqy0_w = sq(dy_r);
+    assign sqy1_w = sq(dy_r + 12'd16);
+    // q of pixel p = (x, y) and its in-range flag.
+    wire [9:0] q00_w;
+    wire [9:0] q10_w;
+    wire [9:0] q01_w;
+    wire [9:0] q11_w;
+    assign q00_w = {sqx0_w[8] | sqy0_w[8], {1'b0, sqx0_w[7:0]} + {1'b0, sqy0_w[7:0]}};
+    assign q10_w = {sqx1_w[8] | sqy0_w[8], {1'b0, sqx1_w[7:0]} + {1'b0, sqy0_w[7:0]}};
+    assign q01_w = {sqx0_w[8] | sqy1_w[8], {1'b0, sqx0_w[7:0]} + {1'b0, sqy1_w[7:0]}};
+    assign q11_w = {sqx1_w[8] | sqy1_w[8], {1'b0, sqx1_w[7:0]} + {1'b0, sqy1_w[7:0]}};
+    wire [3:0] point_mask_w;
+    assign point_mask_w = {q11_w[9:8] == 2'b00, q01_w[9:8] == 2'b00, q10_w[9:8] == 2'b00,
+        q00_w[9:8] == 2'b00};
+    wire [31:0] cov_w;
+    assign cov_w = smooth_r ? {tp(q11_w[7:2]), tp(q01_w[7:2]), tp(q10_w[7:2]), tp(q00_w[7:2])} :
+        32'hffffffff;
+    wire [3:0] unused_q_w;
+    assign unused_q_w = {q00_w[1:0] ^ q10_w[1:0], q01_w[1:0] ^ q11_w[1:0]};
     wire [3:0] mask_w;
     assign mask_w = edge_mask_w & (line_r ? line_mask_w : 4'b1111) &
+        (smooth_r ? point_mask_w : 4'b1111) &
         {col_in_w[1] & row_in_w[1], col_in_w[0] & row_in_w[1],
         col_in_w[1] & row_in_w[0], col_in_w[0] & row_in_w[0]};
 
@@ -206,6 +325,10 @@ module edrv32_gpu2_tile_raster (
             sy_r <= prim_step_y_i;
             row_start_r <= 1'b0;
             line_r <= prim_line_i;
+            smooth_r <= prim_smooth_i;
+            dx_r <= prim_edge_i[85:74];
+            dx_row_r <= prim_edge_i[85:74];
+            dy_r <= prim_edge_i[97:86];
             {jhi_r, jlo_r, khi_r, klo_r} <= prim_edge_i[105:74];
             {je_r, ke_r} <= prim_step_x_i[59:44];
         end else if (step_w) begin
@@ -213,8 +336,11 @@ module edrv32_gpu2_tile_raster (
                 qx_r <= qx0_r;
                 qy_r <= qy_r + 5'd1;
                 row_e_r <= next_row_w;
+                dx_r <= dx_row_r;
+                dy_r <= dy_r + 12'd32;
             end else begin
                 qx_r <= qx_r + 5'd1;
+                dx_r <= dx_r + 12'd32;
             end
             cur_e_r <= next_cur_w;
             row_start_r <= row_end_w;
@@ -223,6 +349,7 @@ module edrv32_gpu2_tile_raster (
             out_x_r <= qx_r;
             out_y_r <= qy_r;
             out_mask_r <= mask_w;
+            out_cov_r <= cov_w;
             out_row_r <= row_start_r;
             out_last_r <= last_w;
         end
@@ -232,6 +359,7 @@ module edrv32_gpu2_tile_raster (
     assign quad_x_o = out_x_r;
     assign quad_y_o = out_y_r;
     assign quad_mask_o = out_mask_r;
+    assign quad_cov_o = out_cov_r;
     assign quad_row_o = out_row_r;
     assign quad_last_o = out_last_r;
 endmodule

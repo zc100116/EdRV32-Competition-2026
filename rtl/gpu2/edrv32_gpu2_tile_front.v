@@ -58,6 +58,7 @@ module edrv32_gpu2_tile_front (
     input wire geom_ready_i,
     // 0 triangle, 1 line, 2 point.
     output wire [1:0] geom_kind_o,
+    output wire geom_smooth_o,
     output wire [31:0] geom_ax_o,
     output wire [31:0] geom_ay_o,
     output wire [31:0] geom_bx_o,
@@ -78,6 +79,7 @@ module edrv32_gpu2_tile_front (
     input wire geom_out_empty_i,
     input wire geom_out_swap_i,
     input wire geom_out_line_i,
+    input wire geom_out_smooth_i,
     input wire [4:0] geom_out_qx0_i,
     input wire [4:0] geom_out_qy0_i,
     input wire [4:0] geom_out_qx1_i,
@@ -116,7 +118,8 @@ module edrv32_gpu2_tile_front (
     output wire job_commit_o,
     input wire job_release_i
 );
-    localparam COMMIT = 6'd43;
+    // One more than the setup depth to the plane write: the attribute output register.
+    localparam COMMIT = 6'd44;
     localparam K_TEX = 3'd0;
     localparam K_RGBA = 3'd1;
     localparam K_FOG = 3'd2;
@@ -141,9 +144,9 @@ module edrv32_gpu2_tile_front (
     assign job_space_w = job_count_r != 5'd16;
 
     // ---------------------------------------------------------------- stage A: positions
-    // A primitive token is read from the vertex RAM on an issue clock (attr_ready_i), when
-    // stage B reads nothing; the idle geometry unit takes the RAM output on the next clock,
-    // before stage B's next read replaces it.
+    // A primitive token is read from the vertex RAM on a clock before an issue clock
+    // (!attr_ready_i; stage B reads on issue clocks); the idle geometry unit takes the RAM
+    // output on the next clock, before stage B's next read replaces it.
     reg a_pending_r;
     reg [1:0] g_slot_r;
     reg [1:0] g_kind_r;
@@ -159,7 +162,7 @@ module edrv32_gpu2_tile_front (
     wire tok_prim_w;
     assign tok_prim_w = tok_type_i == 3'd0 && !tok_rect_w;
     wire a_read_w;
-    assign a_read_w = tok_valid_i && tok_prim_w && !a_pending_r && !g_busy_r && attr_ready_i &&
+    assign a_read_w = tok_valid_i && tok_prim_w && !a_pending_r && !g_busy_r && !attr_ready_i &&
         !rect_busy_w && !flush_i;
     // Other tokens wait until no primitive is pending anywhere in front.
     wire front_idle_w;
@@ -221,37 +224,35 @@ module edrv32_gpu2_tile_front (
             default: begin tag_beat_w = 2'd1; tag_lane_w = 3'd1; end
         endcase
     end
-    // Stage B reads on the clock before an issue clock; the issue uses the read data.
     wire b_read_w;
-    assign b_read_w = b_busy_r && b_todo_r != 12'd0 && !attr_ready_i && !flush_i;
+    // Timing rule A5: B reads on an issue clock, selects and registers the words on the next
+    // clock, and the setup takes the register on the following issue clock (one attribute
+    // per two clocks as before).
+    assign b_read_w = b_busy_r && b_todo_r != 12'd0 && attr_ready_i && !flush_i;
     // spec 2.3 flat: every vertex takes the provoking vertex color (list order).
     wire next_flat_w;
     assign next_flat_w = next_tag_w >= 4'd1 && next_tag_w <= 4'd4 && flags_r[7];
-    // Word selects {vertex, lane} of the three attribute outputs, one private copy per output
-    // half: each select drives a 24:1 read mux of 16 bits (card 174: one copy per 32-bit
-    // output had fanout 96 and a 1.85 ns net into the setup edge-1 arithmetic).
-    (* keep = "true", syn_preserve = 1 *) reg [4:0] sel0_r [0:1];
-    (* keep = "true", syn_preserve = 1 *) reg [4:0] sel1_r [0:1];
-    (* keep = "true", syn_preserve = 1 *) reg [4:0] sel2_r [0:1];
+    // Word selects {vertex, lane} of the three attribute outputs (24:1 read mux into the
+    // output registers).
+    reg [4:0] sel0_r;
+    reg [4:0] sel1_r;
+    reg [4:0] sel2_r;
     reg [3:0] issue_tag_r;
     reg last_r;
-    integer h;
     always @(posedge clk_i) begin
         if (b_read_w) begin
-            for (h = 0; h < 2; h = h + 1) begin
-                sel0_r[h] <= {next_flat_w ? b_prov_r : 2'd0, tag_lane_w};
-                // Lines take v0 as the third value, points v0 for all three (5.6).
-                sel1_r[h] <= {next_flat_w ? b_prov_r : b_kind_r == 2'd2 ? 2'd0 :
-                    (b_swap_r ? 2'd2 : 2'd1), tag_lane_w};
-                sel2_r[h] <= {next_flat_w ? b_prov_r : b_kind_r != 2'd0 ? 2'd0 :
-                    (b_swap_r ? 2'd1 : 2'd2), tag_lane_w};
-            end
+            sel0_r <= {next_flat_w ? b_prov_r : 2'd0, tag_lane_w};
+            // Lines take v0 as the third value, points v0 for all three (5.6).
+            sel1_r <= {next_flat_w ? b_prov_r : b_kind_r == 2'd2 ? 2'd0 :
+                (b_swap_r ? 2'd2 : 2'd1), tag_lane_w};
+            sel2_r <= {next_flat_w ? b_prov_r : b_kind_r != 2'd0 ? 2'd0 :
+                (b_swap_r ? 2'd1 : 2'd2), tag_lane_w};
             issue_tag_r <= next_tag_w;
             last_r <= (b_todo_r & ~(12'd1 << next_tag_w)) == 12'd0;
         end
     end
     wire issue_w;
-    assign issue_w = b_read_r && attr_ready_i && !flush_i;
+    assign issue_w = b_read_r && !flush_i;
 
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
@@ -314,6 +315,8 @@ module edrv32_gpu2_tile_front (
     assign vram_rd_beat_o = rect_busy_w ? rect_rd_beat_w : a_read_w ? 2'd0 : tag_beat_w;
     assign geom_valid_o = a_pending_r;
     assign geom_kind_o = g_kind_r;
+    // State flags: [1] smooth points (2.7).
+    assign geom_smooth_o = flags_r[1];
     assign geom_ax_o = vram_rd_data_i[31:0];
     assign geom_ay_o = vram_rd_data_i[63:32];
     assign geom_bx_o = vram_rd_data_i[287:256];
@@ -342,17 +345,39 @@ module edrv32_gpu2_tile_front (
     assign ctx_units_o = units_r;
     wire color_w;
     assign color_w = issue_tag_r >= 4'd1 && issue_tag_r <= 4'd4;
-    assign attr_valid_o = issue_w;
-    assign attr_bank_o = b_bank_r;
-    assign attr_kind_o = issue_tag_r == 4'd0 ? (depth24_r ? 3'd4 : 3'd3) :
-        color_w ? K_RGBA : issue_tag_r == 4'd5 ? K_FOG : K_TEX;
-    assign attr_tag_o = issue_tag_r;
-    assign attr_f0_o = {vram_rd_data_i[{sel0_r[1], 5'd16} +: 16],
-        vram_rd_data_i[{sel0_r[0], 5'd0} +: 16]};
-    assign attr_f1_o = {vram_rd_data_i[{sel1_r[1], 5'd16} +: 16],
-        vram_rd_data_i[{sel1_r[0], 5'd0} +: 16]};
-    assign attr_f2_o = {vram_rd_data_i[{sel2_r[1], 5'd16} +: 16],
-        vram_rd_data_i[{sel2_r[0], 5'd0} +: 16]};
+    // Attribute output register (setup takes it on the next clock, an issue clock).
+    reg attr_valid_r;
+    reg attr_bank_r;
+    reg [2:0] attr_kind_r;
+    reg [3:0] attr_tag_r;
+    reg [31:0] attr_f0_r;
+    reg [31:0] attr_f1_r;
+    reg [31:0] attr_f2_r;
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin
+            attr_valid_r <= 1'b0;
+        end else begin
+            attr_valid_r <= issue_w;
+        end
+    end
+    always @(posedge clk_i) begin
+        if (issue_w) begin
+            attr_bank_r <= b_bank_r;
+            attr_kind_r <= issue_tag_r == 4'd0 ? (depth24_r ? 3'd4 : 3'd3) :
+                color_w ? K_RGBA : issue_tag_r == 4'd5 ? K_FOG : K_TEX;
+            attr_tag_r <= issue_tag_r;
+            attr_f0_r <= vram_rd_data_i[{sel0_r, 5'd0} +: 32];
+            attr_f1_r <= vram_rd_data_i[{sel1_r, 5'd0} +: 32];
+            attr_f2_r <= vram_rd_data_i[{sel2_r, 5'd0} +: 32];
+        end
+    end
+    assign attr_valid_o = attr_valid_r && !flush_i;
+    assign attr_bank_o = attr_bank_r;
+    assign attr_kind_o = attr_kind_r;
+    assign attr_tag_o = attr_tag_r;
+    assign attr_f0_o = attr_f0_r;
+    assign attr_f1_o = attr_f1_r;
+    assign attr_f2_o = attr_f2_r;
 
     // ---------------------------------------------------------------- job entries
     // spec 2.2/2.11 texture unit word for the texture unit's state load (see tex_addr).
@@ -399,7 +424,8 @@ module edrv32_gpu2_tile_front (
         endcase
     end
     wire [319:0] prim_data_w;
-    assign prim_data_w = {29'b0, geom_out_line_i, geom_out_step_y_i, geom_out_step_x_i,
+    assign prim_data_w = {28'b0, geom_out_smooth_i, geom_out_line_i, geom_out_step_y_i,
+        geom_out_step_x_i,
         geom_out_edge_i,
         geom_out_clip_y1_i, geom_out_clip_x1_i, geom_out_clip_y0_i, geom_out_clip_x0_i,
         geom_out_qy1_i, geom_out_qx1_i, geom_out_qy0_i, geom_out_qx0_i, 3'd0};
@@ -476,7 +502,7 @@ module edrv32_gpu2_tile_front (
             depth24_r <= tok_depth24_i;
         end
     end
-    wire [45:0] unused_w;
-    assign unused_w = {geom_ready_i, b_slot_r, flags_r[31:11], flags_r[8], flags_r[5:1],
+    wire [44:0] unused_w;
+    assign unused_w = {geom_ready_i, b_slot_r, flags_r[31:11], flags_r[8], flags_r[5:2],
         tok_tex0_cfg_i[31:25], tok_tex1_cfg_i[31:25]};
 endmodule

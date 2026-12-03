@@ -200,6 +200,8 @@ module edrv32_gpu2_tile (
     wire g_empty_w;
     wire g_swap_w;
     wire g_line_w;
+    wire g_smooth_w;
+    wire geom_smooth_w;
     wire [1:0] geom_kind_w;
     wire [17:0] g_dx1_w;
     wire [17:0] g_dy1_w;
@@ -285,6 +287,7 @@ module edrv32_gpu2_tile (
         .vram_free_o(vram_free_w),
         .geom_valid_o(geom_valid_w),
         .geom_kind_o(geom_kind_w),
+        .geom_smooth_o(geom_smooth_w),
         .geom_ready_i(geom_ready_w),
         .geom_ax_o(geom_ax_w),
         .geom_ay_o(geom_ay_w),
@@ -306,6 +309,7 @@ module edrv32_gpu2_tile (
         .geom_out_empty_i(g_empty_w),
         .geom_out_swap_i(g_swap_w),
         .geom_out_line_i(g_line_w),
+        .geom_out_smooth_i(g_smooth_w),
         .geom_out_qx0_i(g_qx0_w),
         .geom_out_qy0_i(g_qy0_w),
         .geom_out_qx1_i(g_qx1_w),
@@ -353,6 +357,7 @@ module edrv32_gpu2_tile (
         .cx_i(geom_cx_w),
         .cy_i(geom_cy_w),
         .kind_i(geom_kind_w),
+        .smooth_i(geom_smooth_w),
         .tile_x_i(geom_tile_x_w),
         .tile_y_i(geom_tile_y_w),
         .target_w_i(geom_target_w_w),
@@ -367,6 +372,7 @@ module edrv32_gpu2_tile (
         .out_empty_o(g_empty_w),
         .out_swap_o(g_swap_w),
         .out_line_o(g_line_w),
+        .out_smooth_o(g_smooth_w),
         .out_dx1_o(g_dx1_w),
         .out_dy1_o(g_dy1_w),
         .out_dx2_o(g_dx2_w),
@@ -492,7 +498,7 @@ module edrv32_gpu2_tile (
     wire [97:0] req_state0_w;
     wire [97:0] req_state1_w;
     wire pay_we_w;
-    wire [319:0] pay_data_w;
+    wire [351:0] pay_data_w;
     wire pay_pop_w;
     wire raster_busy_w;
     edrv32_gpu2_tile_shade u_shade (

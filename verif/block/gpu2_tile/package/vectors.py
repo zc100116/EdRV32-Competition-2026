@@ -86,7 +86,9 @@ def primitive_packets(memory,addresses,provoking,state,origin,width,height,bits)
                 yield (0,mask,xx|((xx+1)<<6),(yy+row)|((yy+row)<<6),
                        depths[0]|depths[1]<<24,primaries[0]|primaries[1]<<32,
                        texels[0][0]|texels[0][1]<<32,texels[1][0]|texels[1][1]<<32,
-                       fogs[0]|fogs[1]<<13,65535)
+                       fogs[0]|fogs[1]<<13,
+                       coverage(origin[0]+xx,origin[1]+yy+row)|
+                       coverage(origin[0]+xx+1,origin[1]+yy+row)<<8)
 
 
 def rect_packets(memory,address,state,origin,width,height,bits):
@@ -165,6 +167,8 @@ def generate(output,aligned=False,native_layout=True):
     sc=state(0x1100,1|64|128|256|1024,tex(5,3,4,3,4,5,1,0,1),
              tex(3,1,5,3,5,4,1,1,0),f(.5),f(-1),(1,1,68,64))
     sd=state(0x1180,64|512,tex(7,4,2,4,4,2,1),0,f(-.5),f(.5))
+    # Smooth points (2.7 TP coverage) with fog and unit 0.
+    se=state(0x1200,2|1024,tex(0,4,4,4,4,1,1))
     clear=0x1800;memory.write(clear,struct.pack('<8I',0xff1a2640,0x7fff,7,0,70|66<<12,0,0,0))
     a=vertices(((0,0),(256,0),(0,256)))
     b=vertices(((256,0),(256,256),(0,256)))
@@ -232,13 +236,16 @@ def generate(output,aligned=False,native_layout=True):
            (1,line((600,700),(1100,500)),0),(1,line((1010,30),(1040,980)),0)]
     points=[(2,point((100,100)),0),(2,point((1023,8)),0),(2,point((16*5,16*60+15)),0),
             (2,point((16*70,16*3)),0)]
+    smooth=[(2,point(p),0) for p in ((100,100),(16*20,16*7+8),(16*9+3,16*30+13),(1023,8),
+                                      (16*64,16*12),(16*63+15,16*40+1),(5,6))]
     prims_aliased=[(3,(sa,0,0),0)]+lines[:5]+points[:2]+[(3,(sc,0,0),0)]+lines[5:]+points[2:]+\
-        [(3,(sd,0,0),0)]+lines[:3]
+        [(3,(sd,0,0),0)]+lines[:3]+[(3,(se,0,0),0)]+smooth
     bins=0x4000
     lists=[[(3,(sa,0,0),0),(0,a,0),(4,(clear,0,0),0),(0,b,0),(0,zero,0),
             (3,(sb,0,0),0),(0,c,0),(0,d,0),(3,(sc,0,0),0),(0,cross0,2),(0,cross1,1),
             (3,(sd,0,0),0),(0,e,0)]+rects+prims_aliased+([] if aligned else combinations),
-           [(3,(sc,0,0),0),(0,cross0,2),(0,cross1,1)]+rects[-3:-1]+[(3,(sc,0,0),0)]+lines,[],
+           [(3,(sc,0,0),0),(0,cross0,2),(0,cross1,1)]+rects[-3:-1]+[(3,(sc,0,0),0)]+lines+
+           [(3,(se,0,0),0)]+smooth,[],
            [(4,(clear,0,0),0)]]
     extra=bins+len(lists)*64
     for tile_index,entries in enumerate(lists):

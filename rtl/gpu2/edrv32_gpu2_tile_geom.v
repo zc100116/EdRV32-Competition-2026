@@ -11,7 +11,8 @@
 //              substituted deltas (line c = a + (-dy, dx), point b = a + (16, 0),
 //              c = a + (0, 16)); a line's edges 0/1 are the diamond-exit band around
 //              E_ab and its x+y / x-y intervals and end pixel replace edge 2; a point's
-//              edges are constant and its clip window is its pixel.
+//              edges are constant and its clip window is its pixel (smooth: the pixels with
+//              centers within 16 Q4 per axis, edge 2 carries the first pixel's offset).
 // Clock domain: clk_gpu.
 module edrv32_gpu2_tile_geom (
     // Clock and reset.
@@ -31,6 +32,8 @@ module edrv32_gpu2_tile_geom (
     input wire [31:0] cy_i,
     // 0 triangle, 1 line, 2 point.
     input wire [1:0] kind_i,
+    // Smooth point (2.7 width1 coverage).
+    input wire smooth_i,
     input wire [11:0] tile_x_i,
     input wire [11:0] tile_y_i,
     input wire [11:0] target_w_i,
@@ -71,6 +74,8 @@ module edrv32_gpu2_tile_geom (
     output wire [5:0] out_clip_y1_o,
     // Line: edge 2 field = {je, ke, jhi, jlo, khi, klo} (signed8, tile-local x+y / x-y).
     output wire out_line_o,
+    // Smooth point: edge 2 field = {first pixel center - a: y[11:0], x[11:0]} (Q4).
+    output wire out_smooth_o,
     output wire [110:0] out_edge_o,
     output wire [65:0] out_step_x_o,
     output wire [65:0] out_step_y_o
@@ -126,12 +131,14 @@ module edrv32_gpu2_tile_geom (
     reg [11:0] sch_r;
     reg line_r;
     reg point_r;
+    reg smooth_r;
     // Lines and points take their missing vertices as a, so the bbox and the anchor see the
     // real vertices only; the substituted deltas are written at cycle 1.
     always @(posedge clk_i) begin
         if (start_w) begin
             line_r <= kind_i == 2'd1;
             point_r <= kind_i == 2'd2;
+            smooth_r <= kind_i == 2'd2 && smooth_i;
             ax_r <= ax_i;
             ay_r <= ay_i;
             bx_r <= kind_i == 2'd2 ? ax_i : bx_i;
@@ -175,11 +182,12 @@ module edrv32_gpu2_tile_geom (
     assign max_y_w = dy1_w[17] ? (dy2_w[17] ? ay_r : cy_r) : (dy3_w[17] ? by_r : cy_r);
     // Pixel-center bbox: triangle x0 = ceil((min-8)/16), x1 = floor((max-8)/16); line
     // centers lie within 8 (exclusive) of the segment: x0 = floor(min/16),
-    // x1 = floor((max-1)/16); point: its pixel floor(a/16).
+    // x1 = floor((max-1)/16); point: its pixel floor(a/16); smooth point (q < 256 needs
+    // |16x+8-a| <= 15): x0 = floor((a-8)/16), x1 = floor((a+7)/16).
     wire signed [31:0] lo_add_w;
     wire signed [31:0] hi_add_w;
-    assign lo_add_w = (line_r || point_r) ? 32'sd0 : 32'sd7;
-    assign hi_add_w = point_r ? 32'sd0 : line_r ? -32'sd1 : -32'sd8;
+    assign lo_add_w = smooth_r ? -32'sd8 : (line_r || point_r) ? 32'sd0 : 32'sd7;
+    assign hi_add_w = smooth_r ? 32'sd7 : point_r ? 32'sd0 : line_r ? -32'sd1 : -32'sd8;
     wire signed [31:0] bx0_full_w;
     wire signed [31:0] bx1_full_w;
     wire signed [31:0] by0_full_w;
@@ -775,9 +783,11 @@ module edrv32_gpu2_tile_geom (
     reg [65:0] step_y_r;
     reg swap_r;
     reg out_line_r;
+    reg out_smooth_r;
     always @(posedge clk_i) begin
         if (busy_r && cycle_r == 5'd8) begin
             out_line_r <= line_r;
+            out_smooth_r <= smooth_r;
             if (line_r) begin
                 // Edge 2 carries the bounds: value field {jhi, jlo, khi, klo}, x step {je, ke}.
                 edge_r <= {5'd0, ln_bounds_r[31:0], ln_band_r ? ln_e1_w : 37'd0,
@@ -788,7 +798,7 @@ module edrv32_gpu2_tile_geom (
                 step_y_r <= {22'd0, !ln_band_r ? 22'd0 : ln_s_r ? ln_ney_w : ln_ey_w,
                     !ln_band_r ? 22'd0 : ln_s_r ? ln_ey_w : ln_ney_w};
             end else if (point_r) begin
-                edge_r <= 111'd0;
+                edge_r <= {13'd0, pya_r[11:0], pxa_r[11:0], 74'd0};
                 step_x_r <= 66'd0;
                 step_y_r <= 66'd0;
             end else begin
@@ -827,6 +837,7 @@ module edrv32_gpu2_tile_geom (
     assign out_clip_x1_o = cx1_r;
     assign out_clip_y1_o = cy1_r;
     assign out_line_o = out_line_r;
+    assign out_smooth_o = out_smooth_r;
     assign out_edge_o = edge_r;
     assign out_step_x_o = step_x_r;
     assign out_step_y_o = step_y_r;

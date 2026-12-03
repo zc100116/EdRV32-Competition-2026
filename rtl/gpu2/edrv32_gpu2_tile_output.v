@@ -1,9 +1,10 @@
 // File: edrv32_gpu2_tile_output.v
 // Spec: unit interfaces 4.3 (fragment stream: two slots of one 2x1 pair, order), 4.6 (port
 //       names), 4.4 (stop).
-// Description: Payload FIFO (32 entries, LUTRAM) from the shade stage and the fragment
-//              port. A quad entry takes one texture result per enabled unit and covered
-//              pixel (unit 0's pixels, then unit 1's, in pixel order) and leaves as up to
+// Description: Payload FIFO (32 entries x 352 bits, LUTRAM) from the shade stage and the
+//              fragment port; the coverage column carries 8 bits per pixel. A quad entry
+//              takes one texture result per enabled unit and covered pixel (unit 0's
+//              pixels, then unit 1's, in pixel order) and leaves as up to
 //              two fragment items, row 0 first. A rectangle pair entry takes one 2-lane
 //              result per enabled unit and leaves as one item. State, clear and tile-end
 //              entries leave as one item with the record address in slot 0's PRIMARY field.
@@ -16,7 +17,7 @@ module edrv32_gpu2_tile_output (
 
     // Payload entries (see shade) and credit return.
     input wire pay_we_i,
-    input wire [319:0] pay_data_i,
+    input wire [351:0] pay_data_i,
     output wire pay_pop_o,
 
     // Texture results in request order (lane 0 in [31:0]; lane 1 of pair requests).
@@ -45,10 +46,10 @@ module edrv32_gpu2_tile_output (
     wire pop_w;
     wire [5:0] rp_next_w;
     assign rp_next_w = rp_r + {5'b0, pop_w};
-    wire [319:0] entry_w;
+    wire [351:0] entry_w;
     genvar j;
     generate
-        for (j = 0; j < 10; j = j + 1) begin : g_pay
+        for (j = 0; j < 11; j = j + 1) begin : g_pay
             edrv32_ram_gpu2_tile_32x32 u_pay (
                 .clk_i(clk_i),
                 .wr_en_i(pay_we_i),
@@ -205,7 +206,7 @@ module edrv32_gpu2_tile_output (
                 tex1_r <= units_w[1] ?
                     {color_w[{1'b1, row_w, 1'b1}], color_w[{1'b1, row_w, 1'b0}]} : 64'd0;
                 fog_r <= {pb_w[68:56], pa_w[68:56]};
-                coverage_r <= 16'hffff;
+                coverage_r <= row_w ? entry_w[351:336] : entry_w[335:320];
             end else begin
                 kind_r <= {1'b0, type_w};
                 lanes_r <= 2'b01;

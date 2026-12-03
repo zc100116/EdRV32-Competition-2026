@@ -60,7 +60,8 @@ module edrv32_gpu2_tile_shade (
 
     // Payload entries to the output stage; one pop returns one credit.
     output wire pay_we_o,
-    output wire [319:0] pay_data_o,
+    // [351:320]: coverage per pixel (8 bits, pixel p at 320+8p).
+    output wire [351:0] pay_data_o,
     input wire pay_pop_i,
 
     // Raster busy (PERF10).
@@ -174,6 +175,7 @@ module edrv32_gpu2_tile_shade (
     wire quad_ready_w;
     wire [4:0] quad_x_w;
     wire [4:0] quad_y_w;
+    wire [31:0] quad_cov_w;
     wire [3:0] quad_mask_w;
     wire quad_row_w;
     wire quad_last_w;
@@ -184,6 +186,7 @@ module edrv32_gpu2_tile_shade (
         .prim_valid_i(prim_go_w),
         .prim_ready_o(raster_ready_w),
         .prim_line_i(job_w[290]),
+        .prim_smooth_i(job_w[291]),
         .prim_qx0_i(job_w[7:3]),
         .prim_qy0_i(job_w[12:8]),
         .prim_qx1_i(job_w[17:13]),
@@ -200,6 +203,7 @@ module edrv32_gpu2_tile_shade (
         .quad_x_o(quad_x_w),
         .quad_y_o(quad_y_w),
         .quad_mask_o(quad_mask_w),
+        .quad_cov_o(quad_cov_w),
         .quad_row_o(quad_row_w),
         .quad_last_o(quad_last_w)
     );
@@ -210,6 +214,7 @@ module edrv32_gpu2_tile_shade (
     reg [4:0] q_x_r;
     reg [4:0] q_y_r;
     reg [3:0] q_mask_r;
+    reg [31:0] q_cov_r;
     reg q_row_r;
     reg q_last_r;
     reg q_first_r;
@@ -305,6 +310,7 @@ module edrv32_gpu2_tile_shade (
             q_x_r <= quad_x_w;
             q_y_r <= quad_y_w;
             q_mask_r <= quad_mask_w;
+            q_cov_r <= quad_cov_w;
             q_row_r <= quad_row_w;
             q_last_r <= quad_last_w;
             q_first_r <= first_next_r;
@@ -524,6 +530,7 @@ module edrv32_gpu2_tile_shade (
     reg [4:0] px1_x_r;
     reg [4:0] px1_y_r;
     reg [3:0] px1_mask_r;
+    reg [7:0] px1_cov_r;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             px1_valid_r <= 1'b0;
@@ -540,6 +547,7 @@ module edrv32_gpu2_tile_shade (
         px1_x_r <= q_x_r;
         px1_y_r <= q_y_r;
         px1_mask_r <= q_mask_r;
+        px1_cov_r <= q_cov_r[{s_r[1:0], 3'b0} +: 8];
     end
 
     // spec 2.6.11: Q16 value as signed W bits, R to an integer ((t+2^15)>>16), clamped.
@@ -581,6 +589,8 @@ module edrv32_gpu2_tile_shade (
     reg [4:0] px2_y_r;
     reg [3:0] px2_mask_r;
     reg [68:0] hold_r [0:2];
+    reg [7:0] px2_cov_r;
+    reg [7:0] hold_cov_r [0:2];
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             px2_valid_r <= 1'b0;
@@ -594,17 +604,21 @@ module edrv32_gpu2_tile_shade (
         px2_x_r <= px1_x_r;
         px2_y_r <= px1_y_r;
         px2_mask_r <= px1_mask_r;
-        if (px2_valid_r && px2_idx_r != 2'd3) hold_r[px2_idx_r] <= px2_pix_r;
+        px2_cov_r <= px1_cov_r;
+        if (px2_valid_r && px2_idx_r != 2'd3) begin
+            hold_r[px2_idx_r] <= px2_pix_r;
+            hold_cov_r[px2_idx_r] <= px2_cov_r;
+        end
     end
     wire quad_pay_w;
     assign quad_pay_w = px2_valid_r && px2_idx_r == 2'd3;
     assign pay_we_o = (quad_pay_w && !flush_i) || tok_pay_w || tok_state_pay_w ||
         rect_pay_we_w;
     // Writers are exclusive: rectangles and tokens run with the triangle pipeline drained.
-    assign pay_data_o = rect_busy_w ? rect_pay_data_w : quad_pay_w ?
-        {26'b0, px2_pix_r, hold_r[2], hold_r[1], hold_r[0], tex_en_r, px2_mask_r, px2_y_r,
-        px2_x_r, 2'd0} :
-        {286'b0, job_w[34:3], job_type_w == 3'd1 ? 2'd1 : job_type_w == 3'd2 ? 2'd2 : 2'd3};
+    assign pay_data_o = rect_busy_w ? {32'hffffffff, rect_pay_data_w} : quad_pay_w ?
+        {px2_cov_r, hold_cov_r[2], hold_cov_r[1], hold_cov_r[0], 26'b0, px2_pix_r, hold_r[2],
+        hold_r[1], hold_r[0], tex_en_r, px2_mask_r, px2_y_r, px2_x_r, 2'd0} :
+        {318'b0, job_w[34:3], job_type_w == 3'd1 ? 2'd1 : job_type_w == 3'd2 ? 2'd2 : 2'd3};
 
     // ---------------------------------------------------------------- perspective and LOD
     wire [61:0] ps_w;
