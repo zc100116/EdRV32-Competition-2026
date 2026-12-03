@@ -2,8 +2,8 @@
 
 日期2026-12-03；基线RTL `4f593b86161dbeeac3803fa5281bdb60923daa9b`，
 工作输入 `c602046b649210160fd58f0fe311124a33dff558`。组合RTL为 `0a61e7fe4`，
-只纳入A+C。本记录包含A/B/C功能和Yosys代理结果，未运行C08 PDS，
-不声明物理165MHz或整T资源收益。
+只纳入A+C。本记录包含A/B/C功能、Yosys代理及C08固定PDS结果。
+物理结果94fcabac已集成2879c9615；测量完成，165MHz未通过。
 
 ## 工具和口径
 
@@ -125,6 +125,36 @@ python3 tools/regress.py full --path verif/block/gpu2_tile/rect_package -j 1
 线性1792对3584拍。全部与C07相同，字段逐位比较通过，未修改测试或参考模型。
 原始日志在远端 `build/regress/full/block/gpu2_tile/{package,rect_package}/verilator/run.log`，
 本地保留 `build/codex173/c08/combined/{package,rect}.log`。
-没有重复单元仿真或相同父模块配对综合。全T物理资源、时序、拥塞比较待完成。
+没有重复单元仿真或相同父模块配对综合。
 当前物理基线仍为C07：探针map27660 LUT/24399 FF、PNR31414/24399、47APM/
 18DRM，6.061ns约束Slow setup WNS+0.128ns/TNS0。
+
+## 固定PDS实测
+
+冻结HEAD b8a994c2a，PDS2022.2-SP6.1 build138931，PG2L200H-6 FBB676，6.061ns，
+dc_duplication FALSE，与C07固定参数相同。一次流程，无重跑。完整命令与IP输入见
+tasks/win/20261203-c08-gpu2-codex-area/task.md，原生报告在
+`G:/orca/gpu2-codex-c08/EdRV32-FPGA/gpu2_tile`，精简报告见同任务result.md/artifacts。
+
+| 指标 | C07 | C08 | 差值 |
+|---|---:|---:|---:|
+| map探针LUT/FF | 27660/24399 | 27271/23903 | −389/−496 |
+| map T本体LUT/FF | 27516/22991 | 27127/22495 | −389/−496 |
+| post-PNR LUT/FF | 31414/24399 | 31144/23903 | −270/−496 |
+| 分布RAM/APM/DRM | 2882/47/18 | 2386/47/22 | −496/0/+4 |
+| Slow setup WNS/TNS ns | +0.128/0 | −0.106/−0.106 | WNS−0.234 |
+| Slow hold WHS/THS ns | +0.121/0 | +0.141/0 | WHS+0.020 |
+| Fast setup WNS/TNS ns | +2.484/0 | +2.362/0 | WNS−0.122 |
+| Fast hold WHS/THS ns | +0.099/0 | +0.100/0 | WHS+0.001 |
+| Estimated Frequency MHz | 168.5488 | 162.1534 | −6.3954 |
+
+C08有1/86730个setup负端点，hold均无负端点。CLMA8084/CLMS2423个单元，分别
+23969/7175 LUT、16326/7577 FF。probe包装仍144LUT/1408FF。阶段18s/1m53s/30s/
+8m39s/47s，总计12m07s。资源与时间均为原生报告值。
+
+Slow top-2000：p1_ep最差−0.106；fixed插值r族+0.033，tag→forwarding CE+0.073，
+setup n_mag+0.079，texture插值r族+0.213。返回窗口不代表完整路径空间。
+DMR s_r[0/1]每位673→1027、q_row780→1009；plane_addr每位770不变，tex advance
+1346→1347。最终41580/41580net布线完成；42个拥塞快照与C07的45个不能直接
+解释成拥塞改善。原报告178/185组计数不一致，已安排按现有报告核实；不影响上述
+原生总资源和时序值。分族D/CE及直接子层次资源比较待补全，不启动PDS。
