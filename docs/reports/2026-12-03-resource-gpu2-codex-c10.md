@@ -1,5 +1,8 @@
 # C10阶段证据：tag控制解耦与setup算术候选
 
+A+B已集成cc0faae54，组合源码与worker已测fd8e2b9c7的rtl/verif/fpga/tools一致。
+全部原周期/数值保持，交叉评审ctx_32f844af8535进行中；尚无C10物理测量结果。
+
 ## A：完成并集成
 
 冻结输入cc125d75e136f8aa06feb6753edda10b6f518e1e；worker提交
@@ -61,5 +64,76 @@ tex-unit.log、package-detail.log、rect-package-detail.log。完整网表在上
 主要目的为缩短forward CE、miss RAM WE与公共go依赖，不把−3代理LUT当物理收益。
 hit周期增加未发布tail物理写，开关活动可能增加；未测功耗。tag真实WE、miss数据/
 逻辑写指针、reserved D仍依赖比较；全局advance扇出不会自动消失。
-setup整族提案已审查冻结，02640a5dd下发ctx_27d0f4aeb116实施；输入包含已完成A，
-其原package/rect回归将作为A+B组合证据。尚无C10-B测量或C10 PDS结果。
+setup整族实施已完成，结果如下；尚无C10 PDS结果。
+
+## B：signed numerator/plus/N48完成并集成
+
+输入02640a5dd311a0d11f1112613a48686454516775，已含C10-A。
+worker提交fd8e2b9c7f92908f3c4cc87c3d23d530fbd27368，审查集成
+cc0faae54b895e520562bc3b1c70458c60c02069。八个授权源/测试文件，未改原fixtures/
+model/期望、unsigned norm48、nb/nc/gradient/anchor、APM或存储。
+
+numerator signed68单差、frame=x0/y1；plus单signed52和、big_sign frame；两处新
+signed N48各有并行10个leading/10个trailing byte编码、5+5组选择，N1保存C/E/
+L/sign/span，N2一窗口/一47位round。名义−49声明FF，不等于映射FF。完整边沿
+及范围/半值证明见C10设计；协调者源码审查未发现偏离冻结结构或新增兜底。
+
+本地Verilator5.020整T严格-Wall、三份RTL风格和diff通过；新bench严格lint仅
+时钟BLKSEQ获允许，旧setup bench46条继承告警单列。远端仍Verilator5.051 devel/
+Yosys0.67+94/Python3.8.16，独立/tmp/gpu2-codex-c10-signed，编译-j1顺序运行：
+
+```sh
+python3 tools/regress.py full --path verif/unit/gpu2_tile_norm48_signed -j 1
+python3 verif/unit/gpu2_tile_setup_attr/run.py 1 3000
+python3 tools/regress.py full --path verif/block/gpu2_tile/package -j 1
+python3 tools/regress.py full --path verif/block/gpu2_tile/rect_package -j 1
+python3 build/codex173/c10/signed/estimate.py
+```
+
+N10精确冻结集合102系数×两frame=204向量，S10固定16组，均直接用原normal/plus
+整数参考，分别2/4沿II1检查通过。F10原3048图元/13450属性通过；triangle三变体
+24242/14295/14295拍、首268、dense3584/7168，rect8880像素/9327拍、warm143/142、
+steady1792/3584及全部流量/字段不变。这些package已经包含A+B；协调者确认源码
+一致后复用其证据，未另跑重复组合回归。
+
+首次新bench远端编译因clock声明initializer产生PROCASSINIT；改为initial初始化
+后严格编译通过，未加抑制/改变期望，原日志unit-procassinit.log保留。
+
+| 完整setup周边代理 | 同轮C09基线 | C10-B | 增量 |
+|---|---:|---:|---:|
+| LUT6 | 10968 | 10915 | −53 |
+| 所有FF类型 | 5057 | 5013 | −44 |
+| APM / RAM32x32包装 | 18 / 5 | 18 / 5 | 0 / 0 |
+
+完整父级包含新增计数/XOR/metadata，未重复加总na/plus子级。基线仅从1c1cb9f18
+导出setup_attr/plus48，两侧同filelist/bb/工具，基线的新模块定义不被实例化。
+FF变化DFF_P−28、SDFF_PN0−15、SDFF_PP0−1，其他类型不变。两侧Yosys各59种/
+82条已有数组lowering提示，没有新encoder告警或残留算术/内部RAM黑盒外实例。
+历史11032与本轮10968差64，未隔离原因；当前源码上下文及新未使用定义不同，
+不能把具体原因归为工具随机性，也不按11032−10915作为收益。未跑变体凑数。
+
+两部分不同父级同轮代理增量合计−56LUT6/−44FF，只是结构成本证据，不代表
+Pango净资源。新N1编码/metadata、符号分发和APM低扇出长网仍需全族物理评估。
+
+原始报告/版本/全部FF统计/脚本及日志位于
+`/home/workspace/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c08-fixed/build/codex173/c10/signed/`，
+含result.md、estimate.py、setup-baseline/candidate.ys/.log/.txt，unit/setup/package/
+rect.log及*-detail.log、baseline导出源码。远端同相对路径，未修改他人快照。
+
+## 已准备的联合物理任务与代理复现
+
+任务卡tasks/win/20261203-c10-gpu2-codex-signed/task.md，尚未下发；组合交叉源码
+评审ctx_32f844af8535 / task_9ea5851f6052进行中。不新增测试或重跑PDS。
+该卡src保存原代理脚本副本；在具有相应源码提交的sim-vm隔离检出复现：
+
+```sh
+mkdir -p build/codex173/c10/tags build/codex173/c10/signed/baseline/rtl/gpu2
+git show 1c1cb9f18:rtl/gpu2/edrv32_gpu2_tile_tex_tags.v > build/codex173/c10/tags/baseline-tex-tags.v
+git show 1c1cb9f18:rtl/gpu2/edrv32_gpu2_tile_setup_attr.v > build/codex173/c10/signed/baseline/rtl/gpu2/edrv32_gpu2_tile_setup_attr.v
+git show 1c1cb9f18:rtl/gpu2/edrv32_gpu2_tile_plus48.v > build/codex173/c10/signed/baseline/rtl/gpu2/edrv32_gpu2_tile_plus48.v
+python3 tasks/win/20261203-c10-gpu2-codex-signed/src/estimate_tex.py
+python3 tasks/win/20261203-c10-gpu2-codex-signed/src/estimate_setup.py
+```
+
+A原代理在a07af08c1、B在fd8e2b9c7运行；组合源码重跑属于新上下文，不能假称
+原配对结果。这里仅保存复现命令，未为文档再次运行代理。

@@ -24,12 +24,14 @@
 | M：tag/texture至shade背压整族结构提案 | 原A Codex Sol high | C09数据/CE与扇出证据 | 同周期全链路、局部控制/算术成本，明确真实复制可行性 | [x] ctx_26033dcc2946完成，协调者核对forward/tail所有权及Qm≤reserved证明，C10-A三项组合冻结，0新增FF/RAM/APM |
 | N：DRM数据launch分类和时序口径校正 | 原Windows worker | C09已有报告 | 逐级数据弧纠正，不重跑PDS | [x] 59ff848aa集成b73fb03e6；QB→fwd CE102条、miss RAM WE62条、tag WEA2条；worker保留 |
 | O：C10-A tex_tags同周期控制解耦 | 原A Codex Sol high | M及C10设计/验证冻结 | tex/triangle/rect原周期/字段、严格lint、完整tex配对代理，0新增FF/存储 | [x] a07af08c1审查集成c819fc3a4；原tex/package/rect周期和流量保持，代理6312→6309LUT6/4293FF不变，存储不变；B已冻结派实施，尚无C10 PDS |
-| P：C10-B signed算术/两拍归一化实施 | 原B Codex Sol high | L及C10结构/测试冻结 | N10/S10边界、F10原3048图元、P10/R10原周期、完整setup代理 | [~] 冻结02640a5dd已派task_014e223e3671 / ctx_27d0f4aeb116；共享filelist已预置，新模块由B补齐，输入含A，包级回归即A+B组合证据 |
+| P：C10-B signed算术/两拍归一化实施 | 原B Codex Sol high | L及C10结构/测试冻结 | N10/S10边界、F10原3048图元、P10/R10原周期、完整setup代理 | [x] fd8e2b9c7审查集成cc0faae54；204/16边界、3048/13450与含A组合回归通过，原周期保持，setup代理−53LUT6/−44FF |
+| Q：C10组合源码交叉评审 | 原C Codex Sol high | O/P | signed数值/2与4沿、tag所有权与预留守恒，源码审查 | [~] task_9ea5851f6052 / ctx_32f844af8535 |
+| R：C10联合物理测量 | Windows worker | O/P/Q | 一次固定完整T资源/四角/所有路径族/扇出/拥塞 | [ ] 任务卡已准备，组合回归已满足，待交叉评审后冻结下发 |
 
 三项从c602046b6并行派发，同属run_d24f29cbc0b0；task分别为task_5d3e7941586a、
 task_0083510aa11d、task_7f25ed613e82。回执launch.effective均确认gpt-6.1-sol/high。
 仿真/代理使用sim-vm的/tmp/gpu2-codex-c08-shade、-fixed、-tag隔离目录。
-A实施完成后保留，B进入C10-B实施；C与Windows均保留，既有报告校正已完成。C09作为低资源后续
+A/B完成保留，C复用组合交叉评审，Windows保留待C10卡。C09作为低资源后续
 优化起点，C07保留为有正时序余量的比较基线；未合main，未启动下一轮PDS或width1。
 C09设计docs/design/2026-12-03-gpu2-codex-c09-control.md，验证docs/testplan/gpu2-codex-c09-testplan.md。
 C10设计docs/design/2026-12-03-gpu2-codex-c10-structure.md，验证docs/testplan/gpu2-codex-c10-testplan.md。
