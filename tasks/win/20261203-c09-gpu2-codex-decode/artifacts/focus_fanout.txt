@@ -1,0 +1,39 @@
+Signal-level evidence. DMR and routed path fanout are reported separately; all entries are exact signal bits, no bus sum. Route net delay is maximum incremental net delay observed within that version Slow setup top-2000.
+signal_or_bit	C07 DMR fanout	C08 DMR fanout	C09 DMR fanout	C07 route fanout/max_delay/occ	C08 route fanout/max_delay/occ	C09 route fanout/max_delay/occ	C09 route example/sink
+rsel_r	not listed	not listed	549:u_tile/u_shade/rsel_r	not returned	not returned	not returned	not returned
+bsel_r	not listed	not listed	507:u_tile/u_shade/bsel_r	not returned	not returned	507/1.751/17:u_tile/u_shade/bsel_r	u_tile/u_shade/bsel_r/opit_0_inv_L6Q_perm/CLK -> u_tile/u_shade/g_fix[2].out_r[23]/opit_0/D; sink u_tile/u_shade/g_fix[2].out_r[23]/opit_0/D
+ysel_r	not listed	not listed	245:u_tile/u_shade/ysel_r	not returned	not returned	not returned	not returned
+double_r	not listed	not listed	465:u_tile/u_shade/double_r	not returned	not returned	not returned	not returned
+start_r	not listed	not listed	735:u_tile/u_shade/start_r	not returned	not returned	not returned	not returned
+row_write_r	not listed	not listed	not listed	not returned	not returned	not returned	not returned
+held_r	not listed	not listed	186:u_tile/u_shade/held_r	not returned	not returned	not returned	not returned
+upd_w	549:u_tile/u_shade/upd_w	550:u_tile/u_shade/upd_w	549:u_tile/u_shade/upd_w	521/2.363/1:u_tile/u_shade/upd_w	523/2.618/188:u_tile/u_shade/upd_w	not returned	not returned
+q_row_r	780:u_tile/u_shade/q_row_r	1009:u_tile/u_shade/q_row_r	not listed	780/1.205/11:u_tile/u_shade/q_row_r	1009/2.453/79:u_tile/u_shade/q_row_r	not returned	not returned
+s_r [0]	673:u_tile/u_shade/s_r [0]	1027:u_tile/u_shade/s_r [0]	not listed	673/1.219/361:u_tile/u_shade/s_r [0]	1027/2.896/56:u_tile/u_shade/s_r [0]	not returned	not returned
+s_r [1]	673:u_tile/u_shade/s_r [1]	1027:u_tile/u_shade/s_r [1]	not listed	673/1.463/209:u_tile/u_shade/s_r [1]	1027/2.075/95:u_tile/u_shade/s_r [1]	not returned	not returned
+s_r [2]	196:u_tile/u_shade/s_r [2]	195:u_tile/u_shade/s_r [2]	not listed	not returned	not returned	not returned	not returned
+plane_addr_w [0]	770:u_tile/u_shade/plane_addr_w [0]	770:u_tile/u_shade/plane_addr_w [0]	770:u_tile/u_shade/plane_addr_w [0]	770/2.626/94:u_tile/u_shade/plane_addr_w [0]	770/3.243/54:u_tile/u_shade/plane_addr_w [0]	770/2.823/3:u_tile/u_shade/plane_addr_w [0]	u_tile/u_shade/q_mask_r[1]/opit_0/CLK -> u_tile/u_shade/g_tex[5].g_grad[3].u_grad/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[5]/opit_0_32X2DL6QL5Q/RADDR[0]; sink u_tile/u_shade/g_tex[5].g_grad[3].u_grad/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[5]/opit_0_32X2DL6QL5Q/RADDR[0]
+plane_addr_w [1]	770:u_tile/u_shade/plane_addr_w [1]	770:u_tile/u_shade/plane_addr_w [1]	770:u_tile/u_shade/plane_addr_w [1]	770/2.591/40:u_tile/u_shade/plane_addr_w [1]	770/3.355/8:u_tile/u_shade/plane_addr_w [1]	770/3.011/22:u_tile/u_shade/plane_addr_w [1]	u_tile/u_shade/q_mask_r[1]/opit_0/CLK -> u_tile/u_shade/g_tex[5].g_grad[3].u_grad/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[7]/opit_0_32X2DL6QL5Q/RADDR[1]; sink u_tile/u_shade/g_tex[5].g_grad[3].u_grad/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[7]/opit_0_32X2DL6QL5Q/RADDR[1]
+plane_addr_w [2]	770:u_tile/u_shade/plane_addr_w [2]	770:u_tile/u_shade/plane_addr_w [2]	770:u_tile/u_shade/plane_addr_w [2]	770/2.779/91:u_tile/u_shade/plane_addr_w [2]	770/3.224/4:u_tile/u_shade/plane_addr_w [2]	770/3.029/40:u_tile/u_shade/plane_addr_w [2]	u_tile/u_shade/q_mask_r[1]/opit_0/CLK -> u_tile/u_shade/g_tex[1].g_grad[2].u_grad/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[29]/opit_0_32X2DL6QL5Q/RADDR[2]; sink u_tile/u_shade/g_tex[1].g_grad[2].u_grad/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[29]/opit_0_32X2DL6QL5Q/RADDR[2]
+plane_addr_w [3]	770:u_tile/u_shade/plane_addr_w [3]	770:u_tile/u_shade/plane_addr_w [3]	770:u_tile/u_shade/plane_addr_w [3]	770/2.885/136:u_tile/u_shade/plane_addr_w [3]	770/3.424/7:u_tile/u_shade/plane_addr_w [3]	770/2.887/13:u_tile/u_shade/plane_addr_w [3]	u_tile/u_shade/q_mask_r[1]/opit_0/CLK -> u_tile/u_shade/g_tex[0].g_grad[2].u_grad/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[31]/opit_0_32X2DL6QL5Q/RADDR[3]; sink u_tile/u_shade/g_tex[0].g_grad[2].u_grad/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[31]/opit_0_32X2DL6QL5Q/RADDR[3]
+lane_sel_r [0]	not listed	not listed	not listed	not returned	not returned	not returned	not returned
+lane_sel_r [1]	not listed	not listed	not listed	not returned	not returned	not returned	not returned
+lane_sel_r [2]	not listed	not listed	not listed	96/1.379/18:u_tile/u_front/lane_sel_r [2]	96/1.295/17:u_tile/u_front/lane_sel_r [2]	not returned	not returned
+lane_sel_r [3]	not listed	not listed	not listed	not returned	96/0.970/2:u_tile/u_front/lane_sel_r [3]	96/0.805/6:u_tile/u_front/lane_sel_r [3]	u_tile/u_front/lane_sel_r[3]/opit_0_L6QL5Q_perm/CLK -> u_tile/u_setup/p1_ep_r[2][2]/opit_0_L6Q_perm/I3; sink u_tile/u_setup/p1_ep_r[2][2]/opit_0_L6Q_perm/I3
+lane_sel_r [4]	not listed	not listed	not listed	not returned	not returned	not returned	not returned
+lane_sel_r [5]	not listed	not listed	not listed	96/1.620/1:u_tile/u_front/lane_sel_r [5]	96/1.150/2:u_tile/u_front/lane_sel_r [5]	not returned	not returned
+lane_sel_r [6]	not listed	not listed	not listed	96/1.203/18:u_tile/u_front/lane_sel_r [6]	96/1.373/20:u_tile/u_front/lane_sel_r [6]	96/1.538/1:u_tile/u_front/lane_sel_r [6]	u_tile/u_front/lane_sel_r[7]/opit_0_L6QL5Q_perm/CLK -> u_tile/u_setup/p1_ep_r[0][2]/opit_0_L6Q_perm/I5; sink u_tile/u_setup/p1_ep_r[0][2]/opit_0_L6Q_perm/I5
+lane_sel_r [7]	not listed	not listed	not listed	96/1.377/31:u_tile/u_front/lane_sel_r [7]	96/1.259/15:u_tile/u_front/lane_sel_r [7]	96/1.177/2:u_tile/u_front/lane_sel_r [7]	u_tile/u_front/lane_sel_r[7]/opit_0_L6QL5Q_perm/CLK -> u_tile/u_setup/p1_ep_r[2][2]/opit_0_L6Q_perm/I4; sink u_tile/u_setup/p1_ep_r[2][2]/opit_0_L6Q_perm/I4
+attr_vertex0_w	not listed	not listed	not listed	not returned	not returned	not returned	not returned
+attr_vertex1_w	not listed	not listed	not listed	not returned	not returned	not returned	not returned
+attr_vertex2_w	not listed	not listed	not listed	not returned	not returned	not returned	not returned
+attr_flat_w	not listed	not listed	not listed	not returned	not returned	not returned	not returned
+p1_vertex0_r	not listed	not listed	not listed	not returned	not returned	not returned	not returned
+p1_vertex1_r	not listed	not listed	not listed	not returned	not returned	not returned	not returned
+p1_vertex2_r	not listed	not listed	not listed	not returned	not returned	not returned	not returned
+p1_flat_r	not listed	not listed	not listed	not returned	not returned	not returned	not returned
+advance_w	1346:u_tile/u_tex/advance_w	1347:u_tile/u_tex/advance_w	1347:u_tile/u_tex/advance_w	573/2.534/24:u_tile/u_tex/advance_w	591/2.421/13:u_tile/u_tex/advance_w	936/2.750/53:u_tile/u_tex/advance_w	u_tile/u_tex/u_tags/reserved_r[2]/opit_0_inv_L6Q_perm/CLK -> u_tile/u_tex/u_addr/a1_t1_r[15]/opit_0_AQ_perm/CE; sink u_tile/u_tex/u_addr/a1_t1_r[15]/opit_0_AQ_perm/CE
+t0_load_w	not listed	not listed	not listed	not returned	not returned	not returned	not returned
+t1_load_w	723:u_tile/u_tex/u_tags/t1_load_w	235:u_tile/u_tex/u_tags/t1_load_w	235:u_tile/u_tex/u_tags/t1_load_w	not returned	not returned	not returned	not returned
+t2_load_w	not listed	not listed	not listed	not returned	not returned	not returned	not returned
+t3_load_w	not listed	not listed	not listed	not returned	not returned	not returned	not returned
