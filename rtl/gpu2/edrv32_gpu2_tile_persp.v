@@ -9,6 +9,8 @@ module edrv32_gpu2_tile_persp (
     // Clock and reset.
     input wire clk_i,
     input wire rst_n_i,
+    // Stop: drop all work in flight (unit interfaces 4.4).
+    input wire flush_i,
 
     // Plane values T and exponents e (value T*2^e), from the caller's registers.
     input wire valid_i,
@@ -37,7 +39,7 @@ module edrv32_gpu2_tile_persp (
         if (!rst_n_i) begin
             valid_r <= {LATENCY{1'b0}};
         end else begin
-            valid_r <= {valid_r[LATENCY-2:0], valid_i};
+            valid_r <= flush_i ? {LATENCY{1'b0}} : {valid_r[LATENCY-2:0], valid_i};
         end
     end
     assign valid_o = valid_r[LATENCY-1];

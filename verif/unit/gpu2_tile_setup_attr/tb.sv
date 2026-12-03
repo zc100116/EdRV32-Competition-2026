@@ -61,6 +61,7 @@ module tb;
     edrv32_gpu2_tile_setup_attr dut (
         .clk_i(clk),
         .rst_n_i(rst_n),
+        .flush_i(1'b0),
         .ctx_we_i(ctx_we),
         .ctx_bank_i(ctx_bank),
         .ctx_dx1_i(dx1),

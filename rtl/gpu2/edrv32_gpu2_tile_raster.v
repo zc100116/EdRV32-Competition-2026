@@ -11,6 +11,8 @@ module edrv32_gpu2_tile_raster (
     // Clock and reset.
     input wire clk_i,
     input wire rst_n_i,
+    // Stop: drop all work in flight (unit interfaces 4.4).
+    input wire flush_i,
 
     // Primitive: quad range in the tile, clip rectangle in pixels (inclusive), edges at
     // the first pixel and per-pixel steps (signed37 / signed22).
@@ -130,6 +132,9 @@ module edrv32_gpu2_tile_raster (
 
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
+            active_r <= 1'b0;
+            out_valid_r <= 1'b0;
+        end else if (flush_i) begin
             active_r <= 1'b0;
             out_valid_r <= 1'b0;
         end else begin

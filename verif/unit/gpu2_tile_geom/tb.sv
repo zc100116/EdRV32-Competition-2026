@@ -42,6 +42,7 @@ module tb;
     edrv32_gpu2_tile_geom dut (
         .clk_i(clk),
         .rst_n_i(rst_n),
+        .flush_i(1'b0),
         .in_valid_i(in_valid),
         .in_ready_o(in_ready),
         .ax_i(v[0]),

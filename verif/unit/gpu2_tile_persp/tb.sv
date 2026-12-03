@@ -23,6 +23,7 @@ module tb;
     edrv32_gpu2_tile_persp dut (
         .clk_i(clk),
         .rst_n_i(rst_n),
+        .flush_i(1'b0),
         .valid_i(valid),
         .s_i(s),
         .s_exp_i(s_exp),

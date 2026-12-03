@@ -10,6 +10,8 @@ module edrv32_gpu2_tile_lod (
     // Clock and reset.
     input wire clk_i,
     input wire rst_n_i,
+    // Stop: drop all work in flight (unit interfaces 4.4).
+    input wire flush_i,
 
     // Pixel index in the quad (0..3, row order) and normalized U,V (persp outputs);
     // log2 of the level-0 width and height scale the exponents.
@@ -36,7 +38,7 @@ module edrv32_gpu2_tile_lod (
         if (!rst_n_i) begin
             s1_valid_r <= 1'b0;
         end else begin
-            s1_valid_r <= valid_i;
+            s1_valid_r <= valid_i && !flush_i;
         end
     end
     always @(posedge clk_i) begin
@@ -63,7 +65,7 @@ module edrv32_gpu2_tile_lod (
         if (!rst_n_i) begin
             pending_r <= 1'b0;
         end else begin
-            pending_r <= s1_valid_r && s1_index_r == 2'd3;
+            pending_r <= s1_valid_r && s1_index_r == 2'd3 && !flush_i;
         end
     end
     wire op_w;
@@ -104,8 +106,8 @@ module edrv32_gpu2_tile_lod (
             op_r <= 4'b0;
             last_r <= 4'b0;
         end else begin
-            op_r <= {op_r[2:0], op_w};
-            last_r <= {last_r[2:0], pending_r};
+            op_r <= flush_i ? 4'b0 : {op_r[2:0], op_w};
+            last_r <= flush_i ? 4'b0 : {last_r[2:0], pending_r};
         end
     end
 
@@ -133,7 +135,7 @@ module edrv32_gpu2_tile_lod (
         if (!rst_n_i) begin
             final_valid_r <= 1'b0;
         end else begin
-            final_valid_r <= last_r[3];
+            final_valid_r <= last_r[3] && !flush_i;
         end
     end
     wire [31:0] merged_w;
@@ -141,7 +143,7 @@ module edrv32_gpu2_tile_lod (
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             running_r <= 32'd0;
-        end else if (last_r[3]) begin
+        end else if (last_r[3] || flush_i) begin
             running_r <= 32'd0;
         end else if (op_r[3]) begin
             running_r <= merged_w;
@@ -195,7 +197,7 @@ module edrv32_gpu2_tile_lod (
         if (!rst_n_i) begin
             lod_valid_r <= 1'b0;
         end else begin
-            lod_valid_r <= final_valid_r;
+            lod_valid_r <= final_valid_r && !flush_i;
         end
     end
     always @(posedge clk_i) begin

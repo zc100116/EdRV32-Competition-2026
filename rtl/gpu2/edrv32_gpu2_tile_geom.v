@@ -12,6 +12,8 @@ module edrv32_gpu2_tile_geom (
     // Clock and reset.
     input wire clk_i,
     input wire rst_n_i,
+    // Stop: drop the triangle in flight (unit interfaces 4.4).
+    input wire flush_i,
 
     // Triangle in list order (signed32 Q4), tile origin in pixels, target size, scissor.
     input wire in_valid_i,
@@ -78,6 +80,9 @@ module edrv32_gpu2_tile_geom (
             busy_r <= 1'b0;
             done_r <= 1'b0;
             cycle_r <= 5'd0;
+        end else if (flush_i) begin
+            busy_r <= 1'b0;
+            done_r <= 1'b0;
         end else begin
             if (start_w) begin
                 busy_r <= 1'b1;

@@ -14,6 +14,8 @@ module edrv32_gpu2_tile_setup_attr (
     // Clock and reset.
     input wire clk_i,
     input wire rst_n_i,
+    // Stop: drop all work in flight (unit interfaces 4.4).
+    input wire flush_i,
 
     // Context bank write: Q4 vertex deltas (lines/points already substituted), inverse area
     // y*2^inv_e (y unsigned33), anchor offsets 16*a+8-v0 (sign/magnitude), relocation
@@ -92,7 +94,7 @@ module edrv32_gpu2_tile_setup_attr (
             v_r <= {DEPTH{1'b0}};
         end else begin
             phase_r <= !phase_r;
-            v_r <= {v_r[DEPTH-1:1], attr_valid_i};
+            v_r <= flush_i ? {DEPTH{1'b0}} : {v_r[DEPTH-1:1], attr_valid_i};
         end
     end
     always @(posedge clk_i) begin
@@ -148,6 +150,9 @@ module edrv32_gpu2_tile_setup_attr (
     reg [4:0] meta_rp_r;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
+            meta_wp_r <= 5'd0;
+            meta_rp_r <= 5'd0;
+        end else if (flush_i) begin
             meta_wp_r <= 5'd0;
             meta_rp_r <= 5'd0;
         end else begin
@@ -299,6 +304,9 @@ module edrv32_gpu2_tile_setup_attr (
     reg [4:0] v_rp_r;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
+            v_wp_r <= 5'd0;
+            v_rp_r <= 5'd0;
+        end else if (flush_i) begin
             v_wp_r <= 5'd0;
             v_rp_r <= 5'd0;
         end else begin
@@ -491,6 +499,9 @@ module edrv32_gpu2_tile_setup_attr (
     reg [4:0] g_rp_r;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
+            g_wp_r <= 5'd0;
+            g_rp_r <= 5'd0;
+        end else if (flush_i) begin
             g_wp_r <= 5'd0;
             g_rp_r <= 5'd0;
         end else begin
