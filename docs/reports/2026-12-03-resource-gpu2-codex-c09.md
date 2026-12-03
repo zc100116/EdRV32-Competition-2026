@@ -1,8 +1,9 @@
 # C09阶段测量：控制预译码与front/setup重排
 
-当前A/B均完成验证和代理测量；组合提交1c1cb9f18严格lint/风格通过，
-组合回归与交叉评审完成，尚无C09 PDS结果。
-C07仍为通过165MHz的物理基线；C08 WNS−0.106ns的失败结论没有改变。
+当前A/B均完成验证和代理测量；组合提交1c1cb9f18严格lint/风格通过，组合回归与
+交叉评审完成。C09固定PDS结果88559a5f4已集成049e1e2ea：满足实际6.061ns约束，
+Slow WNS显示0.000ns、无负端点，PNR30588LUT/23904FF；详细物理结果见末节。
+C07仍保留为有正时序余量的物理基线；C08 WNS−0.106ns的失败结论没有改变。
 
 ## A：单份插值预译码
 
@@ -113,7 +114,7 @@ mapping/raw、flat eligible、signed9范围/扩展、COMMIT及tile接线。所�
 原报告保留于本机worker工作区
 `/home/workspace/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c08-tag/build/codex173/c09/review.md`。
 这份源码评审不代表物理扇出或时序达标；固定PDS任务卡535ec8c2871c4f137edf5e5ac2423ad80f8f8206已推送并下发
-ctx_669ac6272269（task_8eed7f13514e），尚无物理结果。
+ctx_669ac6272269（task_8eed7f13514e），结果已回传并集成，见下节。
 C07仍为通过165MHz的物理基线。
 
 ## 代理复现准备
@@ -133,3 +134,62 @@ python3 tasks/win/20261203-c09-gpu2-codex-decode/src/estimate_front.py
 
 原配对分别在A、B冻结提交执行；组合提交上执行是联合源码条件的另一次测量，
 不能冒充原配对结果。已有证据足够，本轮没有为复现准备再运行Yosys。
+
+## C09固定PDS结果
+
+输入535ec8c2871c4f137edf5e5ac2423ad80f8f8206、RTL1c1cb9f18，PDS2022.2-SP6.1
+build138931，PG2L200H-6 FBB676、6.061ns，原固定dc_duplication FALSE参数。
+一次流程结果88559a5f42d4addfa5a0874c10e73c1ce7445a58，集成049e1e2ea；原生报告
+`G:/orca/gpu2-codex-c09/EdRV32-FPGA/gpu2_tile`，入库精简结果及逐级路径在
+`tasks/win/20261203-c09-gpu2-codex-decode/`。没有增加PDS轮次。
+
+| 指标 | C07 | C08 | C09 | C09−C07 |
+|---|---:|---:|---:|---:|
+| map探针LUT/FF | 27660/24399 | 27271/23903 | 26673/23904 | −987/−495 |
+| map T本体LUT/FF | 27516/22991 | 27127/22495 | 26529/22496 | −987/−495 |
+| post-PNR LUT/FF | 31414/24399 | 31144/23903 | 30588/23904 | −826/−495 |
+| 分布RAM/APM/DRM | 2882/47/18 | 2386/47/22 | 2386/47/22 | −496/0/+4 |
+| Slow setup WNS/TNS ns | +0.128/0 | −0.106/−0.106 | +0.000/0 | −0.128/0 |
+| Estimated MHz | 168.5488 | 162.1534 | 164.9893 | −3.5595 |
+
+C09 Slow hold+0.101/0，Fast setup+2.263/0、hold+0.100/0；各角负端点0，原生
+`All Constraints Met`。实际约束6.061ns对应164.9893MHz，精确165MHz周期为
+6.060606…ns，仅短约0.394ps；当前报告的显示精度不能证明精确165MHz还有正余量，
+也不能把约束取整差称为已测得的时序违例。结论为实际约束通过、显示余量为零。
+
+C09相对C08：map−598LUT/+1FF、post-PNR−556LUT/+1FF，存储/APM不变。
+front1750/816、setup8271/5090，相对C08两者合计−4LUT/−5FF；shade7509/7678，
+相对C08−589LUT/+6FF。shade扣除73个直接子项的剩余资源3256/2389→2630/2395，
+即−626LUT/+6FF；该剩余不是独立纯加法器，不能把父子差或共同运行变化作单因素
+因果归因。probe包装仍为144LUT/1408FF，map到PNR增加3915LUT不等于probe开销。
+
+Slow top-2000共有209个目的模块/寄存器族，对照表见path_family_compare.txt：
+
+| 路径族 | C07最差ns | C08最差ns | C09最差ns/条数 |
+|---|---:|---:|---:|
+| setup p1_ep | +0.128 | −0.106 | +0.348 / 40 |
+| setup p1_er | +0.268 | +0.042 | +0.464 / 5 |
+| shade fixed r（D与CE聚合） | +0.472 | +0.033 | +0.328 / 30 |
+| shade texture r（D与CE聚合） | +0.311 | +0.213 | +0.380 / 26 |
+| setup n_mag | +0.257 | +0.079 | +0.000 / 66 |
+| tag fwd_tag | +0.507 | +0.073 | +0.071 / 102 |
+| rect pair_t1 | +0.564 | +0.166 | +0.082 / 34 |
+| rect pair_t0 | +0.600 | +0.336 | +0.117 / 60 |
+
+setup n_mag最差路径12级、logic2.268/route3.117/skew−0.340ns；APM m2_lo[25]
+出数后第一段net fanout=1却耗2.244ns，随后产品重构及减法carry，不能归因于
+高扇出。rect pair最差由tag reserved_r[2]经ready链到CE，6级、logic1.069/
+route4.515ns，不能归因于pair坐标加法。tag→fwd_tag路径从DRM CLKB开始的
+clock-to-output弧进入tag比较carry，再经38负载的N577网(1.925ns)到CE，是数据
+launch路径，不是时钟网异常；原提取把CLKB与DOA/DOB分类割裂，已派只读校正
+ctx_71c9d81ae2b3，原生数字不变。上述原始证据见setup_top20_detail.txt。
+
+七位控制中DMR列rsel549/bsel507/ysel245/double465/start735/held186负载；
+row_write未列。原s_r/q_row未列入该高扇出表，不等于扇出为零。plane_addr四位
+各770、texture advance1347仍存在。全路由41740/41740，最终general overused=0，
+末尾grid分布与C07/C08相同；不能据此否认局部长网/放置压力，也没有证据证明
+新增DRM导致拥塞恶化。detail route121.69s，PNR7m02s。
+
+阶段耗时compile16s、synthesize1m34s、dev_map26s、PNR7m02s、timing41s，合计
+9m59s。启动控制台的两条IP/脚本错误信息与同调用后续五IP成功及全部阶段完成
+同时保留于stages.log，worker报告未改参数或重试；不静默删去原错误信息。
