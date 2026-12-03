@@ -17,13 +17,15 @@
 | H：C09-A单份7位预译码实现 | 原A Codex Sol high | E2及C09设计/测试冻结 | 原package周期/数值、严格lint、配对代理 | [x] 210199f96审查集成26eac3540；周期保持，代理9554→8455/+6FF，历史基线差46待解释 |
 | F：front/setup选择和编码整族复核 | 原B Codex Sol high | C08物理证据 | 只读方案，保持原周期/数值并比较复制/retime成本 | [x] ctx_a8cf3b249759完成；选择跨p1搬顶点重排+局部signed9+三并行比较 |
 | G：原生物理证据补全 | 原Windows worker | C07/C08已有报告 | 同口径层次剩余资源、D/CE族拆分、修正组数，无PDS重跑 | [x] a1430ee6集成fa148b480；178族，全部直接子项扣除剩余3312→3256LUT，两版全路由 |
-| I：C09-B front/setup重排实现 | 原B Codex Sol high | F及C09-B接口/结构/测试冻结 | 旧3000+48mapping图元、原package周期、严格RTL lint及联合代理 | [~] ctx_38c4730672b5/task_87f6983425f2已派发，输入28d284a84 |
+| I：C09-B front/setup重排实现 | 原B Codex Sol high | F及C09-B接口/结构/测试冻结 | 旧3000+48mapping图元、原package周期、严格RTL lint及联合代理 | [x] b2434c9ac审查集成1c1cb9f18，3048/13450通过，原周期不变，代理+114LUT6/−7FF |
+| J：C09组合验证/物理测量 | 协调者/Windows worker | H/I | 原package/rect同周期、整体资源/四角/全路径族联合判断 | [~] 组合1c1cb9f18严格lint/风格通过，sim-vm两项组合回归各1PASS/0FAIL；C09任务卡已准备，待交叉评审 |
+| K：C09组合源码交叉评审 | 原C Codex Sol high | H/I源码 | 只读复核状态/映射/数值/边沿，无额外仿真 | [~] task_9a173d53137e / ctx_a5d7272c6676已派发，待报告 |
 
 三项从c602046b6并行派发，同属run_d24f29cbc0b0；task分别为task_5d3e7941586a、
 task_0083510aa11d、task_7f25ed613e82。回执launch.effective均确认gpt-6.1-sol/high。
 仿真/代理使用sim-vm的/tmp/gpu2-codex-c08-shade、-fixed、-tag隔离目录。
-A实施完成后保留；B继续实施，C与Windows worker保留。C08联合结果不采用，C07仍是
-已验证物理基线；C09单份7位预译码及front/setup重排均已冻结，组合验证前不启动PDS。
+A/B实施完成后保留；C复用作交叉评审，Windows worker保留。C08联合结果不采用，C07仍是
+已验证物理基线；C09 A+B已集成为1c1cb9f18，组合验证/评审完成前不启动PDS。
 C09设计docs/design/2026-12-03-gpu2-codex-c09-control.md，验证docs/testplan/gpu2-codex-c09-testplan.md。
 已回收的证据见docs/reports/2026-12-03-resource-gpu2-codex-c08.md。
 

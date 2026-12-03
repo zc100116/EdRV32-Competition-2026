@@ -122,5 +122,8 @@ package，禁止改模型/期望来适配实现。新候选是联合物理评估
 
 2026-12-03：A完成210199f96，审查后集成26eac3540；原package/rect数值与周期保持，
 净控制+6FF。同轮代理9554→8455LUT6/+6FF，基线比历史9600少46、原因未定位；
-不把代理当物理收益。B在独立worker实施，待组合验证；Windows worker保留，尚无
-新PDS任务。测量证据见docs/reports/2026-12-03-resource-gpu2-codex-c09.md。
+不把代理当物理收益。B完成b2434c9ac并集成1c1cb9f18，代理front/setup合计
++114LUT6/−7FF，接受为移走输入级顶点MUX的候选成本，待整族物理验证；原周期
+保持。组合package/rect回归各1PASS/0FAIL，交叉源码评审进行中；Windows worker
+保留，固定C09任务卡已准备、尚未下发。测量证据见
+docs/reports/2026-12-03-resource-gpu2-codex-c09.md。
