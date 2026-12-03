@@ -112,7 +112,8 @@ mapping/raw、flat eligible、signed9范围/扩展、COMMIT及tile接线。所�
 于模块层，不违反generate内部unpacked数组部分选择限制。
 原报告保留于本机worker工作区
 `/home/workspace/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c08-tag/build/codex173/c09/review.md`。
-这份源码评审不代表物理扇出或时序达标；固定PDS任务卡准备完成，进入下发阶段。
+这份源码评审不代表物理扇出或时序达标；固定PDS任务卡535ec8c2871c4f137edf5e5ac2423ad80f8f8206已推送并下发
+ctx_669ac6272269（task_8eed7f13514e），尚无物理结果。
 C07仍为通过165MHz的物理基线。
 
 ## 代理复现准备

@@ -18,7 +18,7 @@
 | F：front/setup选择和编码整族复核 | 原B Codex Sol high | C08物理证据 | 只读方案，保持原周期/数值并比较复制/retime成本 | [x] ctx_a8cf3b249759完成；选择跨p1搬顶点重排+局部signed9+三并行比较 |
 | G：原生物理证据补全 | 原Windows worker | C07/C08已有报告 | 同口径层次剩余资源、D/CE族拆分、修正组数，无PDS重跑 | [x] a1430ee6集成fa148b480；178族，全部直接子项扣除剩余3312→3256LUT，两版全路由 |
 | I：C09-B front/setup重排实现 | 原B Codex Sol high | F及C09-B接口/结构/测试冻结 | 旧3000+48mapping图元、原package周期、严格RTL lint及联合代理 | [x] b2434c9ac审查集成1c1cb9f18，3048/13450通过，原周期不变，代理+114LUT6/−7FF |
-| J：C09组合验证/物理测量 | 协调者/Windows worker | H/I/K | 原package/rect同周期、整体资源/四角/全路径族联合判断 | [~] 组合1c1cb9f18严格lint/风格通过，两项组合回归各1PASS/0FAIL、周期不变；评审完成，冻结C09任务卡进入下发 |
+| J：C09组合验证/物理测量 | 协调者/Windows worker | H/I/K | 原package/rect同周期、整体资源/四角/全路径族联合判断 | [~] 组合1c1cb9f18严格lint/风格通过，两项组合回归各1PASS/0FAIL、周期不变；评审完成，冻结535ec8c28已推送并下发task_8eed7f13514e / ctx_669ac6272269，等待固定PDS结果 |
 | K：C09组合源码交叉评审 | 原C Codex Sol high | H/I源码 | 只读复核状态/映射/数值/边沿，无额外仿真 | [x] task_9a173d53137e / ctx_a5d7272c6676完成，无具体缺陷发现，worker保留 |
 
 三项从c602046b6并行派发，同属run_d24f29cbc0b0；task分别为task_5d3e7941586a、
