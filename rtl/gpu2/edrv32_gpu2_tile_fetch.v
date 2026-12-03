@@ -150,7 +150,8 @@ module edrv32_gpu2_tile_fetch (
     localparam P_NEXT = 3'd5;
     localparam P_END = 3'd6;
     reg [2:0] pstate_r;
-    reg [31:0] first_addr_r;
+    reg [31:0] bin_base_r;
+    reg [11:0] tile_index_r;
     reg [31:0] ar_addr_r;
     reg [3:0] ar_len_r;
 
@@ -269,7 +270,7 @@ module edrv32_gpu2_tile_fetch (
                 P_FIRST: begin
                     if (can_read_w) begin
                         ar_valid_r <= 1'b1;
-                        ar_addr_r <= first_addr_r;
+                        ar_addr_r <= bin_base_r + {14'b0, tile_index_r, 6'b0};
                         ar_len_r <= 4'd1;
                         rec_we_r <= 1'b1;
                         rec_r <= {26'b0, 1'b0, 2'd1, R_BLOCK};
@@ -378,7 +379,10 @@ module edrv32_gpu2_tile_fetch (
     end
     always @(posedge clk_i) begin
         if (pstate_r == P_IDLE) begin
-            first_addr_r <= tjob_bin_base_i + {14'b0, tile_index_w, 6'b0};
+            // P_FIRST already registers the request: place the base addition there so
+            // the input multiply and address carry chain use separate existing edges.
+            bin_base_r <= tjob_bin_base_i;
+            tile_index_r <= tile_index_w;
         end
     end
     assign tlist_arvalid_o = ar_valid_r && !gpu_stop_i;
