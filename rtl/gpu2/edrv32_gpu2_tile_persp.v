@@ -58,20 +58,54 @@ module edrv32_gpu2_tile_persp (
         s1_exp_r[2] <= q_exp_i;
     end
 
-    // Edge 2: bit lengths (0 for zero).
-    reg [5:0] length_w [0:2];
-    integer c;
-    integer b;
-    always @(*) begin
-        for (c = 0; c < 3; c = c + 1) begin
-            length_w[c] = 6'd0;
-            for (b = 0; b < 62; b = b + 1) begin
-                if (s1_mag_r[c][b]) begin
-                    length_w[c] = b[5:0] + 6'd1;
-                end
-            end
+    // Edge 2: eight byte encoders in parallel per lane, then select the highest byte.
+    // This keeps the same register boundary without a 62-input serial priority chain.
+    function [3:0] length8;
+        input [7:0] value_i;
+        begin
+            casez (value_i)
+                8'b1???????: length8 = 4'd8;
+                8'b01??????: length8 = 4'd7;
+                8'b001?????: length8 = 4'd6;
+                8'b0001????: length8 = 4'd5;
+                8'b00001???: length8 = 4'd4;
+                8'b000001??: length8 = 4'd3;
+                8'b0000001?: length8 = 4'd2;
+                8'b00000001: length8 = 4'd1;
+                default: length8 = 4'd0;
+            endcase
         end
-    end
+    endfunction
+    wire [5:0] length_w [0:2];
+    genvar lc;
+    genvar lb;
+    generate
+        for (lc = 0; lc < 3; lc = lc + 1) begin : g_length
+            wire [63:0] magnitude_w;
+            assign magnitude_w = {2'b0, s1_mag_r[lc]};
+            wire [7:0] nonzero_w;
+            wire [31:0] lengths_w;
+            for (lb = 0; lb < 8; lb = lb + 1) begin : g_byte
+                assign nonzero_w[lb] = |magnitude_w[lb*8 +: 8];
+                assign lengths_w[lb*4 +: 4] = length8(magnitude_w[lb*8 +: 8]);
+            end
+            reg [5:0] selected_w;
+            always @(*) begin
+                selected_w = 6'd0;
+                casez (nonzero_w)
+                    8'b1???????: selected_w = 6'd56 + {2'b0, lengths_w[31:28]};
+                    8'b01??????: selected_w = 6'd48 + {2'b0, lengths_w[27:24]};
+                    8'b001?????: selected_w = 6'd40 + {2'b0, lengths_w[23:20]};
+                    8'b0001????: selected_w = 6'd32 + {2'b0, lengths_w[19:16]};
+                    8'b00001???: selected_w = 6'd24 + {2'b0, lengths_w[15:12]};
+                    8'b000001??: selected_w = 6'd16 + {2'b0, lengths_w[11:8]};
+                    8'b0000001?: selected_w = 6'd8 + {2'b0, lengths_w[7:4]};
+                    default: selected_w = {2'b0, lengths_w[3:0]};
+                endcase
+            end
+            assign length_w[lc] = selected_w;
+        end
+    endgenerate
     reg [61:0] s2_mag_r [0:2];
     reg [5:0] s2_length_r [0:2];
     reg [2:0] s2_sign_r;

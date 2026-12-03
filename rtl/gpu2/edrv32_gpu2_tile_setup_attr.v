@@ -194,33 +194,58 @@ module edrv32_gpu2_tile_setup_attr (
     reg [23:0] p1_mag_r [0:2];
     reg [9:0] p1_er_r [0:2];
     reg [9:0] p1_ep_r [0:2];
-    reg [23:0] mag_w [0:2];
-    reg [4:0] len_w [0:2];
-    reg [9:0] er_w [0:2];
-    reg [31:0] word_w;
-    integer i1;
-    integer b1;
-    always @(*) begin
-        for (i1 = 0; i1 < 3; i1 = i1 + 1) begin
-            word_w = (i1 == 0) ? attr_f0_i : ((i1 == 1) ? attr_f1_i : attr_f2_i);
-            mag_w[i1] = {word_w[30:23] != 8'd0, word_w[22:0]};
-            er_w[i1] = {2'b0, (word_w[30:23] == 8'd0) ? 8'd1 : word_w[30:23]} - 10'd150;
-            len_w[i1] = 5'd0;
-            for (b1 = 0; b1 < 24; b1 = b1 + 1) begin
-                if (mag_w[i1][b1]) len_w[i1] = b1[4:0] + 5'd1;
-            end
+    function [3:0] length8;
+        input [7:0] value_i;
+        begin
+            casez (value_i)
+                8'b1???????: length8 = 4'd8;
+                8'b01??????: length8 = 4'd7;
+                8'b001?????: length8 = 4'd6;
+                8'b0001????: length8 = 4'd5;
+                8'b00001???: length8 = 4'd4;
+                8'b000001??: length8 = 4'd3;
+                8'b0000001?: length8 = 4'd2;
+                8'b00000001: length8 = 4'd1;
+                default: length8 = 4'd0;
+            endcase
         end
-    end
-    // Signs are taken from the input words directly.
-    wire unused_word_w;
-    assign unused_word_w = word_w[31];
+    endfunction
+    wire [31:0] word_w [0:2];
+    assign word_w[0] = attr_f0_i;
+    assign word_w[1] = attr_f1_i;
+    assign word_w[2] = attr_f2_i;
+    wire [23:0] mag_w [0:2];
+    wire [9:0] er_w [0:2];
+    wire [9:0] ep_w [0:2];
+    genvar u1;
+    generate
+        for (u1 = 0; u1 < 3; u1 = u1 + 1) begin : g_unpack
+            wire [31:0] value_w;
+            assign value_w = word_w[u1];
+            wire normal_w;
+            assign normal_w = value_w[30:23] != 8'd0;
+            assign mag_w[u1] = {normal_w, value_w[22:0]};
+            assign er_w[u1] = {2'b0, normal_w ? value_w[30:23] : 8'd1} - 10'd150;
+            wire [4:0] sub_length_w;
+            assign sub_length_w = (|value_w[22:16]) ?
+                5'd16 + {1'b0, length8({1'b0, value_w[22:16]})} :
+                (|value_w[15:8]) ? 5'd8 + {1'b0, length8(value_w[15:8])} :
+                {1'b0, length8(value_w[7:0])};
+            // Normal: (exp-150)+24-47 = exp-173; subnormal: -149+length-47.
+            // Compute these candidates directly instead of chaining er + length - 47.
+            assign ep_w[u1] = normal_w ? {2'b0, value_w[30:23]} - 10'd173 :
+                {5'b0, sub_length_w} - 10'd196;
+            wire unused_sign_w;
+            assign unused_sign_w = value_w[31];
+        end
+    endgenerate
     integer k1;
     always @(posedge clk_i) begin
         for (k1 = 0; k1 < 3; k1 = k1 + 1) begin
             p1_zero_r[k1] <= mag_w[k1] == 24'd0;
             p1_mag_r[k1] <= mag_w[k1];
             p1_er_r[k1] <= er_w[k1];
-            p1_ep_r[k1] <= er_w[k1] + {5'b0, len_w[k1]} - 10'd47;
+            p1_ep_r[k1] <= ep_w[k1];
         end
         p1_sign_r <= {attr_f2_i[31], attr_f1_i[31], attr_f0_i[31]};
     end
