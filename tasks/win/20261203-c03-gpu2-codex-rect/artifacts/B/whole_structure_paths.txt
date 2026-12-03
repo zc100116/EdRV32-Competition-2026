@@ -1,113 +1,149 @@
-Slow-corner setup paths available in native report: 2000; family counts inspect the slow-corner entries in report order, all margins including positive. Scope is only max_path 2000 per group.
+C03-B slow-corner setup paths, max_path 2000 report window only. Families may overlap unless marked disjoint. Positive paths included; paths outside report window are not characterized.
 
-[rect/front] 83 report entries; worst 10
+[front aggregate (any u_front start/end)] 83 report paths; worst 10 (including positive margins)
 -0.039 ns	u_tile/u_front/sel1_r[1]/opit_0/CLK -> u_tile/u_setup/p1_ep_r[1][8]/opit_0_AQ_perm/CIN	logic=9
 -0.007 ns	u_tile/u_front/sel2_r[0]/opit_0/CLK -> u_tile/u_setup/p1_ep_r[2][8]/opit_0_AQ_perm/CIN	logic=8
-0.071 ns	u_tile/u_front/sel1_r[1]/opit_0/CLK -> u_tile/u_setup/p1_ep_r[1][4]/opit_0_AQ_perm/CIN	logic=8
-0.081 ns	u_tile/u_front/sel0_r[1]/opit_0_L6QL5_perm/CLK -> u_tile/u_setup/p1_ep_r[0][8]/opit_0_AQ_perm/CIN	logic=8
-0.103 ns	u_tile/u_front/sel2_r[0]/opit_0/CLK -> u_tile/u_setup/p1_ep_r[2][4]/opit_0_AQ_perm/CIN	logic=7
-0.128 ns	u_tile/u_front/target_w_r[4]/opit_0/CLK -> u_tile/u_front/u_rect/empty_r/opit_0_AQ_perm/I3	logic=8
-0.191 ns	u_tile/u_front/sel0_r[1]/opit_0_L6QL5_perm/CLK -> u_tile/u_setup/p1_ep_r[0][4]/opit_0_AQ_perm/CIN	logic=7
-0.202 ns	u_tile/u_vram/g_lane[5].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_front/u_rect/span_r[12]/opit_0_L6Q_perm/CE	logic=7
-0.207 ns	u_tile/u_vram/g_lane[5].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_front/u_rect/span_r[3]/opit_0_L6Q_perm/CE	logic=7
-0.207 ns	u_tile/u_vram/g_lane[5].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_front/u_rect/span_r[4]/opit_0_L6Q_perm/CE	logic=7
++0.071 ns	u_tile/u_front/sel1_r[1]/opit_0/CLK -> u_tile/u_setup/p1_ep_r[1][4]/opit_0_AQ_perm/CIN	logic=8
++0.081 ns	u_tile/u_front/sel0_r[1]/opit_0_L6QL5_perm/CLK -> u_tile/u_setup/p1_ep_r[0][8]/opit_0_AQ_perm/CIN	logic=8
++0.103 ns	u_tile/u_front/sel2_r[0]/opit_0/CLK -> u_tile/u_setup/p1_ep_r[2][4]/opit_0_AQ_perm/CIN	logic=7
++0.128 ns	u_tile/u_front/target_w_r[4]/opit_0/CLK -> u_tile/u_front/u_rect/empty_r/opit_0_AQ_perm/I3	logic=8
++0.191 ns	u_tile/u_front/sel0_r[1]/opit_0_L6QL5_perm/CLK -> u_tile/u_setup/p1_ep_r[0][4]/opit_0_AQ_perm/CIN	logic=7
++0.202 ns	u_tile/u_vram/g_lane[5].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_front/u_rect/span_r[12]/opit_0_L6Q_perm/CE	logic=7
++0.207 ns	u_tile/u_vram/g_lane[5].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_front/u_rect/span_r[3]/opit_0_L6Q_perm/CE	logic=7
++0.207 ns	u_tile/u_vram/g_lane[5].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_front/u_rect/span_r[4]/opit_0_L6Q_perm/CE	logic=7
 
-[rect_walk] 157 report entries; worst 10
+[rectangle front (exact u_front/u_rect start/end)] 46 report paths; worst 10 (including positive margins)
++0.128 ns	u_tile/u_front/target_w_r[4]/opit_0/CLK -> u_tile/u_front/u_rect/empty_r/opit_0_AQ_perm/I3	logic=8
++0.202 ns	u_tile/u_vram/g_lane[5].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_front/u_rect/span_r[12]/opit_0_L6Q_perm/CE	logic=7
++0.207 ns	u_tile/u_vram/g_lane[5].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_front/u_rect/span_r[3]/opit_0_L6Q_perm/CE	logic=7
++0.207 ns	u_tile/u_vram/g_lane[5].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_front/u_rect/span_r[4]/opit_0_L6Q_perm/CE	logic=7
++0.213 ns	u_tile/u_vram/g_lane[5].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_front/u_rect/span_r[10]/opit_0_L6Q_perm/CE	logic=7
++0.213 ns	u_tile/u_vram/g_lane[5].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_front/u_rect/span_r[5]/opit_0_L6Q_perm/CE	logic=7
++0.215 ns	u_tile/u_vram/g_lane[5].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_front/u_rect/span_r[18]/opit_0_L6Q_perm/CE	logic=7
++0.215 ns	u_tile/u_vram/g_lane[5].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_front/u_rect/span_r[29]/opit_0_L6Q_perm/CE	logic=7
++0.224 ns	u_tile/u_vram/g_lane[5].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_front/u_rect/span_r[13]/opit_0_L6Q_perm/CE	logic=7
++0.224 ns	u_tile/u_vram/g_lane[5].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_front/u_rect/span_r[7]/opit_0_L6Q_perm/CE	logic=7
+
+[rect_walk (exact u_rect_walk start/end)] 157 report paths; worst 10 (including positive margins)
 -0.011 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_shade/u_rect_walk/g_unit[1].row_t_r[26]/opit_0_L6QL5Q_perm/CE	logic=13
 -0.011 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_shade/u_rect_walk/g_unit[1].row_t_r[31]/opit_0_L6QL5Q_perm/CE	logic=13
-0.008 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_tex/f_level0_r[3]/opit_0_L6Q_perm/I5	logic=14
-0.039 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_tex/f_level0_r[2]/opit_0_L6Q_perm/I4	logic=14
-0.100 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_shade/u_rect_walk/g_unit[0].row_t_r[20]/opit_0_L6QL5Q_perm/CE	logic=13
-0.100 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_shade/u_rect_walk/g_unit[0].row_t_r[22]/opit_0_L6QL5Q_perm/CE	logic=13
-0.112 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_tex/f_level0_r[1]/opit_0_L6Q_perm/I5	logic=14
-0.123 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_shade/u_rect_walk/g_unit[1].row_t_r[15]/opit_0_L6QL5Q_perm/CE	logic=13
-0.123 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_shade/u_rect_walk/g_unit[1].row_t_r[22]/opit_0_L6QL5Q_perm/CE	logic=13
-0.137 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_shade/u_rect_walk/g_unit[1].t_r[13]/opit_0_L6QL5Q_perm/CE	logic=13
++0.008 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_tex/f_level0_r[3]/opit_0_L6Q_perm/I5	logic=14
++0.039 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_tex/f_level0_r[2]/opit_0_L6Q_perm/I4	logic=14
++0.100 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_shade/u_rect_walk/g_unit[0].row_t_r[20]/opit_0_L6QL5Q_perm/CE	logic=13
++0.100 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_shade/u_rect_walk/g_unit[0].row_t_r[22]/opit_0_L6QL5Q_perm/CE	logic=13
++0.112 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_tex/f_level0_r[1]/opit_0_L6Q_perm/I5	logic=14
++0.123 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_shade/u_rect_walk/g_unit[1].row_t_r[15]/opit_0_L6QL5Q_perm/CE	logic=13
++0.123 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_shade/u_rect_walk/g_unit[1].row_t_r[22]/opit_0_L6QL5Q_perm/CE	logic=13
++0.137 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_shade/u_rect_walk/g_unit[1].t_r[13]/opit_0_L6QL5Q_perm/CE	logic=13
 
-[triangle setup] 252 report entries; worst 10
+[triangle setup (exact u_setup start/end)] 252 report paths; worst 10 (including positive margins)
 -0.039 ns	u_tile/u_front/sel1_r[1]/opit_0/CLK -> u_tile/u_setup/p1_ep_r[1][8]/opit_0_AQ_perm/CIN	logic=9
 -0.007 ns	u_tile/u_front/sel2_r[0]/opit_0/CLK -> u_tile/u_setup/p1_ep_r[2][8]/opit_0_AQ_perm/CIN	logic=8
-0.071 ns	u_tile/u_front/sel1_r[1]/opit_0/CLK -> u_tile/u_setup/p1_ep_r[1][4]/opit_0_AQ_perm/CIN	logic=8
-0.081 ns	u_tile/u_front/sel0_r[1]/opit_0_L6QL5_perm/CLK -> u_tile/u_setup/p1_ep_r[0][8]/opit_0_AQ_perm/CIN	logic=8
-0.086 ns	u_tile/u_setup/u_v0_hi/read_r[17]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_setup/u_plus/s1_q_r[10]/opit_0_L6Q_perm/I1	logic=10
-0.103 ns	u_tile/u_front/sel2_r[0]/opit_0/CLK -> u_tile/u_setup/p1_ep_r[2][4]/opit_0_AQ_perm/CIN	logic=7
-0.118 ns	u_tile/u_setup/u_na/s1_mag_r[31]/opit_0/CLK -> u_tile/u_setup/u_na/exp_r[8]/opit_0_AQ_perm/CIN	logic=18
-0.167 ns	u_tile/u_setup/q1_shift_r[0][2]/opit_0_AQ_perm/CLK -> u_tile/u_setup/s_held_r[33][45]/opit_0_AQQ_perm/CIN	logic=15
-0.189 ns	u_tile/u_setup/u_offset/depth24_r[4]/opit_0/CLK -> u_tile/u_setup/u_offset/v_r[93]/opit_0_AQ_perm/CIN	logic=21
-0.191 ns	u_tile/u_front/sel0_r[1]/opit_0_L6QL5_perm/CLK -> u_tile/u_setup/p1_ep_r[0][4]/opit_0_AQ_perm/CIN	logic=7
++0.071 ns	u_tile/u_front/sel1_r[1]/opit_0/CLK -> u_tile/u_setup/p1_ep_r[1][4]/opit_0_AQ_perm/CIN	logic=8
++0.081 ns	u_tile/u_front/sel0_r[1]/opit_0_L6QL5_perm/CLK -> u_tile/u_setup/p1_ep_r[0][8]/opit_0_AQ_perm/CIN	logic=8
++0.086 ns	u_tile/u_setup/u_v0_hi/read_r[17]/opit_0_32X2DL6QL5Q/CLK -> u_tile/u_setup/u_plus/s1_q_r[10]/opit_0_L6Q_perm/I1	logic=10
++0.103 ns	u_tile/u_front/sel2_r[0]/opit_0/CLK -> u_tile/u_setup/p1_ep_r[2][4]/opit_0_AQ_perm/CIN	logic=7
++0.118 ns	u_tile/u_setup/u_na/s1_mag_r[31]/opit_0/CLK -> u_tile/u_setup/u_na/exp_r[8]/opit_0_AQ_perm/CIN	logic=18
++0.167 ns	u_tile/u_setup/q1_shift_r[0][2]/opit_0_AQ_perm/CLK -> u_tile/u_setup/s_held_r[33][45]/opit_0_AQQ_perm/CIN	logic=15
++0.189 ns	u_tile/u_setup/u_offset/depth24_r[4]/opit_0/CLK -> u_tile/u_setup/u_offset/v_r[93]/opit_0_AQ_perm/CIN	logic=21
++0.191 ns	u_tile/u_front/sel0_r[1]/opit_0_L6QL5_perm/CLK -> u_tile/u_setup/p1_ep_r[0][4]/opit_0_AQ_perm/CIN	logic=7
 
-[triangle interpolation] 632 report entries; worst 10
--0.011 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_shade/u_rect_walk/g_unit[1].row_t_r[26]/opit_0_L6QL5Q_perm/CE	logic=13
--0.011 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_shade/u_rect_walk/g_unit[1].row_t_r[31]/opit_0_L6QL5Q_perm/CE	logic=13
-0.008 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_tex/f_level0_r[3]/opit_0_L6Q_perm/I5	logic=14
-0.021 ns	u_tile/u_shade/u_raster/sy_r[44]/opit_0/CLK -> u_tile/u_shade/u_raster/out_mask_r[3]/opit_0_AQ_perm/I4	logic=12
-0.039 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_tex/f_level0_r[2]/opit_0_L6Q_perm/I4	logic=14
-0.100 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_shade/u_rect_walk/g_unit[0].row_t_r[20]/opit_0_L6QL5Q_perm/CE	logic=13
-0.100 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_shade/u_rect_walk/g_unit[0].row_t_r[22]/opit_0_L6QL5Q_perm/CE	logic=13
-0.112 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_tex/f_level0_r[1]/opit_0_L6Q_perm/I5	logic=14
-0.123 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_shade/u_rect_walk/g_unit[1].row_t_r[15]/opit_0_L6QL5Q_perm/CE	logic=13
-0.123 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_shade/u_rect_walk/g_unit[1].row_t_r[22]/opit_0_L6QL5Q_perm/CE	logic=13
+[triangle interpolation (raster/persp/LOD only; excludes rect_walk)] 106 report paths; worst 10 (including positive margins)
++0.021 ns	u_tile/u_shade/u_raster/sy_r[44]/opit_0/CLK -> u_tile/u_shade/u_raster/out_mask_r[3]/opit_0_AQ_perm/I4	logic=12
++0.208 ns	u_tile/u_shade/u_raster/qx_r[3]/opit_0_L6Q_perm/CLK -> u_tile/u_shade/u_raster/cur_e_r[102]/opit_0_L6QL5Q_perm/I4	logic=9
++0.221 ns	u_tile/u_shade/u_raster/qx_r[3]/opit_0_L6Q_perm/CLK -> u_tile/u_shade/u_raster/cur_e_r[92]/opit_0_L6QL5Q_perm/I4	logic=6
++0.243 ns	u_tile/u_shade/u_raster/qx_r[3]/opit_0_L6Q_perm/CLK -> u_tile/u_shade/u_raster/cur_e_r[66]/opit_0_L6QL5Q_perm/I4	logic=9
++0.256 ns	u_tile/u_shade/u_persp/s2_mag_r[2][35]/opit_0_AQQ_perm/CLK -> u_tile/u_shade/u_persp/s3_q_mag_r[2]/opit_0_AQ_perm/RS	logic=6
++0.261 ns	u_tile/u_shade/u_raster/sy_r[50]/opit_0/CLK -> u_tile/u_shade/u_raster/cur_e_r[106]/opit_0_L6QL5Q_perm/I4	logic=9
++0.272 ns	u_tile/u_shade/u_persp/s2_mag_r[1][51]/opit_0_AQQ_perm/CLK -> u_tile/u_shade/u_persp/s3_st_r[57]/opit_0_AQ_perm/CIN	logic=7
++0.274 ns	u_tile/u_shade/u_raster/qy_r[4]/opit_0_L6Q_perm/CLK -> u_tile/u_shade/u_raster/sy_r[42]/opit_0/CE	logic=3
++0.294 ns	u_tile/u_shade/u_raster/sy_r[50]/opit_0/CLK -> u_tile/u_shade/u_raster/cur_e_r[110]/opit_0_L6QL5Q_perm/I3	logic=10
++0.299 ns	u_tile/u_shade/u_persp/s2_mag_r[2][35]/opit_0_AQQ_perm/CLK -> u_tile/u_shade/u_persp/s3_q_mag_r[10]/opit_0_AQ_perm/RS	logic=6
 
-[tex] 838 report entries; worst 10
+[shade aggregate excluding rect_walk] 475 report paths; worst 10 (including positive margins)
++0.021 ns	u_tile/u_shade/u_raster/sy_r[44]/opit_0/CLK -> u_tile/u_shade/u_raster/out_mask_r[3]/opit_0_AQ_perm/I4	logic=12
++0.153 ns	u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[4].r_r[25]/opit_0/D	logic=8
++0.173 ns	u_tile/u_tex/u_tags/reserved_r[2]/opit_0_inv_AQ_perm/CLK -> u_tile/u_shade/pay_count_r[4]/opit_0_inv_L6Q_perm/I0	logic=8
++0.193 ns	u_tile/u_shade/s_r[1]/opit_0_inv_L6QL5Q_perm/CLK -> u_tile/u_shade/g_fix[4].out_r[22]/opit_0_L6Q_perm/I1	logic=7
++0.206 ns	u_tile/u_tex/u_tags/reserved_r[2]/opit_0_inv_AQ_perm/CLK -> u_tile/u_shade/pay_count_r[5]/opit_0_inv_L6Q_perm/I5	logic=8
++0.208 ns	u_tile/u_shade/u_raster/qx_r[3]/opit_0_L6Q_perm/CLK -> u_tile/u_shade/u_raster/cur_e_r[102]/opit_0_L6QL5Q_perm/I4	logic=9
++0.221 ns	u_tile/u_shade/u_raster/qx_r[3]/opit_0_L6Q_perm/CLK -> u_tile/u_shade/u_raster/cur_e_r[92]/opit_0_L6QL5Q_perm/I4	logic=6
++0.231 ns	u_tile/u_tex/u_tags/reserved_r[2]/opit_0_inv_AQ_perm/CLK -> u_tile/u_shade/pay_count_r[3]/opit_0_inv_L6Q_perm/I2	logic=8
++0.243 ns	u_tile/u_shade/u_raster/qx_r[3]/opit_0_L6Q_perm/CLK -> u_tile/u_shade/u_raster/cur_e_r[66]/opit_0_L6QL5Q_perm/I4	logic=9
++0.252 ns	u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[5].r_r[30]/opit_0/D	logic=3
+
+[tex (any u_tex start/end)] 838 report paths; worst 10 (including positive margins)
 -0.137 ns	u_tile/u_tex/u_addr/a1_t1_r[11]/opit_0_AQ_perm/CLK -> u_tile/u_tex/u_addr/u_row_b/u_apm/gopapm/X[7]	logic=9
 -0.094 ns	u_tile/u_tex/u_addr/a1_t1_r[11]/opit_0_AQ_perm/CLK -> u_tile/u_tex/u_addr/u_row_b/u_apm/gopapm/X[8]	logic=9
 -0.071 ns	u_tile/u_tex/state1_r[39]/opit_0/CLK -> u_tile/u_tex/u_addr/u_row_a/u_apm/gopapm/X[2]	logic=8
 -0.066 ns	u_tile/u_tex/state1_r[39]/opit_0/CLK -> u_tile/u_tex/u_addr/u_row_a/u_apm/gopapm/X[4]	logic=8
 -0.034 ns	u_tile/u_tex/u_addr/a1_t1_r[11]/opit_0_AQ_perm/CLK -> u_tile/u_tex/u_addr/u_row_b/u_apm/gopapm/X[5]	logic=6
 -0.003 ns	u_tile/u_tex/u_addr/a1_s0_r[3]/opit_0_AQ_perm/CLK -> u_tile/u_tex/u_addr/a2_xa1_r[5]/opit_0_L7Q_perm/B1	logic=10
-0.008 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_tex/f_level0_r[3]/opit_0_L6Q_perm/I5	logic=14
-0.026 ns	u_tile/u_tex/u_addr/a1_s0_r[3]/opit_0_AQ_perm/CLK -> u_tile/u_tex/u_addr/a2_xa1_r[2]/opit_0_L7Q_perm/B2	logic=10
-0.034 ns	u_tile/u_tex/state1_r[39]/opit_0/CLK -> u_tile/u_tex/u_addr/u_row_a/u_apm/gopapm/X[7]	logic=8
-0.039 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_tex/f_level0_r[2]/opit_0_L6Q_perm/I4	logic=14
++0.008 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_tex/f_level0_r[3]/opit_0_L6Q_perm/I5	logic=14
++0.026 ns	u_tile/u_tex/u_addr/a1_s0_r[3]/opit_0_AQ_perm/CLK -> u_tile/u_tex/u_addr/a2_xa1_r[2]/opit_0_L7Q_perm/B2	logic=10
++0.034 ns	u_tile/u_tex/state1_r[39]/opit_0/CLK -> u_tile/u_tex/u_addr/u_row_a/u_apm/gopapm/X[7]	logic=8
++0.039 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_tex/f_level0_r[2]/opit_0_L6Q_perm/I4	logic=14
 
-[output] 210 report entries; worst 10
-0.191 ns	u_tile/u_tex/u_tags/reserved_r[2]/opit_0_inv_AQ_perm/CLK -> u_tile/u_output/g_pay[2].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[29]/opit_0_32X2DL6QL5Q/DIL	logic=7
-0.203 ns	u_tile/u_tex/u_tags/reserved_r[2]/opit_0_inv_AQ_perm/CLK -> u_tile/u_output/g_pay[0].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[9]/opit_0_32X2DL6QL5Q/WE	logic=7
-0.208 ns	u_tile/u_tex/u_tags/reserved_r[2]/opit_0_inv_AQ_perm/CLK -> u_tile/u_output/g_pay[9].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[5]/opit_0_32X2DL6QL5Q/DIH	logic=7
-0.218 ns	u_tile/u_tex/u_tags/reserved_r[2]/opit_0_inv_AQ_perm/CLK -> u_tile/u_output/g_pay[0].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[9]/opit_0_32X2DL6QL5Q/DIH	logic=7
-0.221 ns	u_tile/u_output/rp_r[5]/opit_0_inv_L6Q_perm/CLK -> u_tile/u_output/tex1_r[43]/opit_0_L6QL5Q_perm/I0	logic=5
-0.228 ns	u_tile/u_tex/u_tags/reserved_r[2]/opit_0_inv_AQ_perm/CLK -> u_tile/u_output/g_pay[8].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[1]/opit_0_32X2DL6QL5Q/DIL	logic=7
-0.259 ns	u_tile/u_output/popped_r[6]/opit_0_inv_L6Q_perm/CLK -> u_tile/u_output/tex0_r[9]/opit_0_L6QL5Q_perm/I1	logic=5
-0.269 ns	u_tile/u_output/popped_r[6]/opit_0_inv_L6Q_perm/CLK -> u_tile/u_output/tex0_r[11]/opit_0_L6QL5Q_perm/I1	logic=5
-0.277 ns	u_tile/u_tex/u_tags/reserved_r[2]/opit_0_inv_AQ_perm/CLK -> u_tile/u_output/g_pay[4].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[17]/opit_0_32X2DL6QL5Q/DIH	logic=7
-0.285 ns	u_tile/u_tex/u_tags/reserved_r[2]/opit_0_inv_AQ_perm/CLK -> u_tile/u_output/g_pay[5].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[3]/opit_0_32X2DL6QL5Q/DIL	logic=7
+[output (any u_output start/end)] 210 report paths; worst 10 (including positive margins)
++0.191 ns	u_tile/u_tex/u_tags/reserved_r[2]/opit_0_inv_AQ_perm/CLK -> u_tile/u_output/g_pay[2].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[29]/opit_0_32X2DL6QL5Q/DIL	logic=7
++0.203 ns	u_tile/u_tex/u_tags/reserved_r[2]/opit_0_inv_AQ_perm/CLK -> u_tile/u_output/g_pay[0].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[9]/opit_0_32X2DL6QL5Q/WE	logic=7
++0.208 ns	u_tile/u_tex/u_tags/reserved_r[2]/opit_0_inv_AQ_perm/CLK -> u_tile/u_output/g_pay[9].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[5]/opit_0_32X2DL6QL5Q/DIH	logic=7
++0.218 ns	u_tile/u_tex/u_tags/reserved_r[2]/opit_0_inv_AQ_perm/CLK -> u_tile/u_output/g_pay[0].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[9]/opit_0_32X2DL6QL5Q/DIH	logic=7
++0.221 ns	u_tile/u_output/rp_r[5]/opit_0_inv_L6Q_perm/CLK -> u_tile/u_output/tex1_r[43]/opit_0_L6QL5Q_perm/I0	logic=5
++0.228 ns	u_tile/u_tex/u_tags/reserved_r[2]/opit_0_inv_AQ_perm/CLK -> u_tile/u_output/g_pay[8].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[1]/opit_0_32X2DL6QL5Q/DIL	logic=7
++0.259 ns	u_tile/u_output/popped_r[6]/opit_0_inv_L6Q_perm/CLK -> u_tile/u_output/tex0_r[9]/opit_0_L6QL5Q_perm/I1	logic=5
++0.269 ns	u_tile/u_output/popped_r[6]/opit_0_inv_L6Q_perm/CLK -> u_tile/u_output/tex0_r[11]/opit_0_L6QL5Q_perm/I1	logic=5
++0.277 ns	u_tile/u_tex/u_tags/reserved_r[2]/opit_0_inv_AQ_perm/CLK -> u_tile/u_output/g_pay[4].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[17]/opit_0_32X2DL6QL5Q/DIH	logic=7
++0.285 ns	u_tile/u_tex/u_tags/reserved_r[2]/opit_0_inv_AQ_perm/CLK -> u_tile/u_output/g_pay[5].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[3]/opit_0_32X2DL6QL5Q/DIL	logic=7
 
-[q_row] 32 report entries; worst 10
-0.153 ns	u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[4].r_r[25]/opit_0/D	logic=8
-0.252 ns	u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[5].r_r[30]/opit_0/D	logic=3
-0.324 ns	u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[3].r_r[20]/opit_0/D	logic=7
-0.325 ns	u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[1].r_r[17]/opit_0/D	logic=7
-0.325 ns	u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[3].r_r[25]/opit_0/D	logic=8
-0.350 ns	u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[4].r_r[22]/opit_0/D	logic=7
-0.360 ns	u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[3].r_r[19]/opit_0/D	logic=6
-0.369 ns	u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[1].r_r[21]/opit_0/D	logic=8
-0.382 ns	u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[2].r_r[18]/opit_0/D	logic=4
-0.382 ns	u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_tex[1].r_r[47]/opit_0/D	logic=14
+[q_row] 32 report paths; worst 10 (including positive margins)
++0.153 ns	u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[4].r_r[25]/opit_0/D	logic=8
++0.252 ns	u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[5].r_r[30]/opit_0/D	logic=3
++0.324 ns	u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[3].r_r[20]/opit_0/D	logic=7
++0.325 ns	u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[1].r_r[17]/opit_0/D	logic=7
++0.325 ns	u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[3].r_r[25]/opit_0/D	logic=8
++0.350 ns	u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[4].r_r[22]/opit_0/D	logic=7
++0.360 ns	u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[3].r_r[19]/opit_0/D	logic=6
++0.369 ns	u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[1].r_r[21]/opit_0/D	logic=8
++0.382 ns	u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_fix[2].r_r[18]/opit_0/D	logic=4
++0.382 ns	u_tile/u_shade/q_row_r/opit_0/CLK -> u_tile/u_shade/g_tex[1].r_r[47]/opit_0/D	logic=14
 
-[plane_addr] 0 report entries; worst 10
+[plane_addr] 0 report paths; worst 10 (including positive margins)
 
-[phase/upd] 0 report entries; worst 10
+[phase/upd] 0 report paths; worst 10 (including positive margins)
 
-[VRAM address] 124 report entries; worst 10
-0.222 ns	u_tile/u_fetch/rp_route_r[0]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_vram/g_lane[12].u_lane/read_r[11]/opit_0_32X2DL6QL5Q/RADDR[2]	logic=5
-0.234 ns	u_tile/u_fetch/rp_route_r[0]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_vram/g_lane[0].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/RADDR[2]	logic=5
-0.235 ns	u_tile/u_fetch/rp_route_r[0]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_vram/g_lane[13].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/RADDR[2]	logic=5
-0.256 ns	u_tile/u_fetch/rp_route_r[0]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_vram/g_lane[21].u_lane/read_r[11]/opit_0_32X2DL6QL5Q/RADDR[2]	logic=5
-0.260 ns	u_tile/u_fetch/rp_route_r[0]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_vram/g_lane[5].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/RADDR[2]	logic=5
-0.264 ns	u_tile/u_fetch/rp_route_r[0]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_vram/g_lane[1].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/RADDR[2]	logic=5
-0.298 ns	u_tile/u_fetch/rp_route_r[0]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_vram/g_lane[0].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/RADDR[1]	logic=5
-0.304 ns	u_tile/u_fetch/rp_route_r[0]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_vram/g_lane[8].u_lane/read_r[19]/opit_0_32X2DL6QL5Q/RADDR[1]	logic=5
-0.308 ns	u_tile/u_fetch/rp_route_r[0]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_vram/g_lane[1].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/RADDR[0]	logic=5
-0.311 ns	u_tile/u_fetch/rp_route_r[0]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_vram/g_lane[10].u_lane/read_r[21]/opit_0_32X2DL6QL5Q/RADDR[0]	logic=5
+[VRAM address] 124 report paths; worst 10 (including positive margins)
++0.222 ns	u_tile/u_fetch/rp_route_r[0]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_vram/g_lane[12].u_lane/read_r[11]/opit_0_32X2DL6QL5Q/RADDR[2]	logic=5
++0.234 ns	u_tile/u_fetch/rp_route_r[0]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_vram/g_lane[0].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/RADDR[2]	logic=5
++0.235 ns	u_tile/u_fetch/rp_route_r[0]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_vram/g_lane[13].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/RADDR[2]	logic=5
++0.256 ns	u_tile/u_fetch/rp_route_r[0]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_vram/g_lane[21].u_lane/read_r[11]/opit_0_32X2DL6QL5Q/RADDR[2]	logic=5
++0.260 ns	u_tile/u_fetch/rp_route_r[0]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_vram/g_lane[5].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/RADDR[2]	logic=5
++0.264 ns	u_tile/u_fetch/rp_route_r[0]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_vram/g_lane[1].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/RADDR[2]	logic=5
++0.298 ns	u_tile/u_fetch/rp_route_r[0]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_vram/g_lane[0].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/RADDR[1]	logic=5
++0.304 ns	u_tile/u_fetch/rp_route_r[0]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_vram/g_lane[8].u_lane/read_r[19]/opit_0_32X2DL6QL5Q/RADDR[1]	logic=5
++0.308 ns	u_tile/u_fetch/rp_route_r[0]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_vram/g_lane[1].u_lane/read_r[17]/opit_0_32X2DL6QL5Q/RADDR[0]	logic=5
++0.311 ns	u_tile/u_fetch/rp_route_r[0]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_vram/g_lane[10].u_lane/read_r[21]/opit_0_32X2DL6QL5Q/RADDR[0]	logic=5
 
-[texture FIFO control] 170 report entries; worst 10
-0.113 ns	u_tile/u_tex/u_data/u_fill_fifo/head_data_r[155]/opit_0/CLK -> u_tile/u_tex/u_data/g_bank[1].g_lane[3].u_ram/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp36/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/DA[11]	logic=2
-0.127 ns	u_tile/u_tex/u_data/u_fill_fifo/fetch_bin_r[4]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_tex/u_data/g_fill_ram[1].u_ram/g_part[0].u_part/read_r[27]/opit_0_64X1DQ/CE	logic=2
-0.139 ns	u_tile/u_tex/u_data/u_fill_fifo/fetch_bin_r[4]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_tex/u_data/g_fill_ram[1].u_ram/g_part[1].u_part/read_r[18]/opit_0_64X1DQ/CE	logic=2
-0.153 ns	u_tile/u_tex/u_data/u_fill_fifo/fetch_bin_r[4]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_tex/u_data/g_fill_ram[1].u_ram/g_part[0].u_part/read_r[4]/opit_0_64X1DQ/CE	logic=2
-0.153 ns	u_tile/u_tex/u_data/u_fill_fifo/fetch_bin_r[4]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_tex/u_data/g_fill_ram[1].u_ram/g_part[2].u_part/read_r[0]/opit_0_64X1DQ/CE	logic=2
-0.181 ns	u_tile/u_tex/u_data/u_fill_fifo/fetch_bin_r[4]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_tex/u_data/g_fill_ram[1].u_ram/g_part[1].u_part/read_r[7]/opit_0_64X1DQ/CE	logic=2
-0.200 ns	u_tile/u_tex/u_data/u_fill_fifo/fetch_bin_r[4]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_tex/u_data/g_fill_ram[1].u_ram/g_part[0].u_part/read_r[15]/opit_0_64X1DQ/CE	logic=2
-0.200 ns	u_tile/u_tex/u_data/u_fill_fifo/fetch_bin_r[4]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_tex/u_data/g_fill_ram[1].u_ram/g_part[1].u_part/read_r[4]/opit_0_64X1DQ/CE	logic=2
-0.214 ns	u_tile/u_tex/u_data/u_fill_fifo/fetch_bin_r[4]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_tex/u_data/g_fill_ram[0].u_ram/g_part[0].u_part/read_r[22]/opit_0_64X1DQ/CE	logic=2
-0.214 ns	u_tile/u_tex/u_data/u_fill_fifo/fetch_bin_r[4]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_tex/u_data/g_fill_ram[1].u_ram/g_part[0].u_part/read_r[14]/opit_0_64X1DQ/CE	logic=2
+[texture FIFO control] 170 report paths; worst 10 (including positive margins)
++0.113 ns	u_tile/u_tex/u_data/u_fill_fifo/head_data_r[155]/opit_0/CLK -> u_tile/u_tex/u_data/g_bank[1].g_lane[3].u_ram/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp36/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/DA[11]	logic=2
++0.127 ns	u_tile/u_tex/u_data/u_fill_fifo/fetch_bin_r[4]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_tex/u_data/g_fill_ram[1].u_ram/g_part[0].u_part/read_r[27]/opit_0_64X1DQ/CE	logic=2
++0.139 ns	u_tile/u_tex/u_data/u_fill_fifo/fetch_bin_r[4]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_tex/u_data/g_fill_ram[1].u_ram/g_part[1].u_part/read_r[18]/opit_0_64X1DQ/CE	logic=2
++0.153 ns	u_tile/u_tex/u_data/u_fill_fifo/fetch_bin_r[4]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_tex/u_data/g_fill_ram[1].u_ram/g_part[0].u_part/read_r[4]/opit_0_64X1DQ/CE	logic=2
++0.153 ns	u_tile/u_tex/u_data/u_fill_fifo/fetch_bin_r[4]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_tex/u_data/g_fill_ram[1].u_ram/g_part[2].u_part/read_r[0]/opit_0_64X1DQ/CE	logic=2
++0.181 ns	u_tile/u_tex/u_data/u_fill_fifo/fetch_bin_r[4]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_tex/u_data/g_fill_ram[1].u_ram/g_part[1].u_part/read_r[7]/opit_0_64X1DQ/CE	logic=2
++0.200 ns	u_tile/u_tex/u_data/u_fill_fifo/fetch_bin_r[4]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_tex/u_data/g_fill_ram[1].u_ram/g_part[0].u_part/read_r[15]/opit_0_64X1DQ/CE	logic=2
++0.200 ns	u_tile/u_tex/u_data/u_fill_fifo/fetch_bin_r[4]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_tex/u_data/g_fill_ram[1].u_ram/g_part[1].u_part/read_r[4]/opit_0_64X1DQ/CE	logic=2
++0.214 ns	u_tile/u_tex/u_data/u_fill_fifo/fetch_bin_r[4]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_tex/u_data/g_fill_ram[0].u_ram/g_part[0].u_part/read_r[22]/opit_0_64X1DQ/CE	logic=2
++0.214 ns	u_tile/u_tex/u_data/u_fill_fifo/fetch_bin_r[4]/opit_0_inv_L6QL5Q1_perm/CLK -> u_tile/u_tex/u_data/g_fill_ram[1].u_ram/g_part[0].u_part/read_r[14]/opit_0_64X1DQ/CE	logic=2
+
+Top ten endpoints classified by endpoint hierarchy (separate from overlapping family counts):
+1: tex address	-0.137 ns	u_tile/u_tex/u_addr/a1_t1_r[11]/opit_0_AQ_perm/CLK -> u_tile/u_tex/u_addr/u_row_b/u_apm/gopapm/X[7]
+2: tex address	-0.094 ns	u_tile/u_tex/u_addr/a1_t1_r[11]/opit_0_AQ_perm/CLK -> u_tile/u_tex/u_addr/u_row_b/u_apm/gopapm/X[8]
+3: tex address	-0.071 ns	u_tile/u_tex/state1_r[39]/opit_0/CLK -> u_tile/u_tex/u_addr/u_row_a/u_apm/gopapm/X[2]
+4: tex address	-0.066 ns	u_tile/u_tex/state1_r[39]/opit_0/CLK -> u_tile/u_tex/u_addr/u_row_a/u_apm/gopapm/X[4]
+5: setup p1_ep	-0.039 ns	u_tile/u_front/sel1_r[1]/opit_0/CLK -> u_tile/u_setup/p1_ep_r[1][8]/opit_0_AQ_perm/CIN
+6: tex address	-0.034 ns	u_tile/u_tex/u_addr/a1_t1_r[11]/opit_0_AQ_perm/CLK -> u_tile/u_tex/u_addr/u_row_b/u_apm/gopapm/X[5]
+7: rect_walk	-0.011 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_shade/u_rect_walk/g_unit[1].row_t_r[26]/opit_0_L6QL5Q_perm/CE
+8: rect_walk	-0.011 ns	u_tile/u_shade/u_rect_walk/g_unit[0].dx_t_r[1]/opit_0/CLK -> u_tile/u_shade/u_rect_walk/g_unit[1].row_t_r[31]/opit_0_L6QL5Q_perm/CE
+9: setup p1_ep	-0.007 ns	u_tile/u_front/sel2_r[0]/opit_0/CLK -> u_tile/u_setup/p1_ep_r[2][8]/opit_0_AQ_perm/CIN
+10: tex address	-0.003 ns	u_tile/u_tex/u_addr/a1_s0_r[3]/opit_0_AQ_perm/CLK -> u_tile/u_tex/u_addr/a2_xa1_r[5]/opit_0_L7Q_perm/B1
