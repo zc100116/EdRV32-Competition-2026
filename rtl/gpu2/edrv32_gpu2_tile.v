@@ -474,10 +474,14 @@ module edrv32_gpu2_tile (
     wire req_ready_w;
     wire [1:0] req_kind_w;
     wire req_unit_w;
+    wire req_pair_w;
     wire [32:0] req_s_w;
     wire [32:0] req_t_w;
+    wire [32:0] req_s1_w;
+    wire [32:0] req_t1_w;
     wire [10:0] req_amount_s_w;
     wire [10:0] req_amount_t_w;
+    wire req_normalized_w;
     wire [12:0] req_lod_w;
     wire [97:0] req_state0_w;
     wire [97:0] req_state1_w;
@@ -517,10 +521,14 @@ module edrv32_gpu2_tile (
         .req_ready_i(req_ready_w),
         .req_kind_o(req_kind_w),
         .req_unit_o(req_unit_w),
+        .req_pair_o(req_pair_w),
         .req_s_o(req_s_w),
         .req_t_o(req_t_w),
+        .req_s1_o(req_s1_w),
+        .req_t1_o(req_t1_w),
         .req_amount_s_o(req_amount_s_w),
         .req_amount_t_o(req_amount_t_w),
+        .req_normalized_o(req_normalized_w),
         .req_lod_o(req_lod_w),
         .req_state0_o(req_state0_w),
         .req_state1_o(req_state1_w),
@@ -546,14 +554,14 @@ module edrv32_gpu2_tile (
         .req_ready_o(req_ready_w),
         .req_kind_i(req_kind_w),
         .req_unit_i(req_unit_w),
-        .req_pair_i(1'b0),
+        .req_pair_i(req_pair_w),
         .req_s0_i(req_s_w),
         .req_t0_i(req_t_w),
-        .req_s1_i(33'd0),
-        .req_t1_i(33'd0),
+        .req_s1_i(req_s1_w),
+        .req_t1_i(req_t1_w),
         .req_amount_s_i(req_amount_s_w),
         .req_amount_t_i(req_amount_t_w),
-        .req_normalized_i(1'b1),
+        .req_normalized_i(req_normalized_w),
         .req_lod_i(req_lod_w),
         .req_state0_i(req_state0_w),
         .req_state1_i(req_state1_w),
@@ -572,9 +580,9 @@ module edrv32_gpu2_tile (
         .perf_miss_o(perf_miss_w),
         .idle_o(tex_idle_w)
     );
-    // Triangle samples are single-lane; results return in request order.
-    wire [34:0] unused_res_w;
-    assign unused_res_w = {res_lanes_w, res_unit_w, res_color_w[63:32]};
+    // Results return in request order; the output stage knows each entry's units and lanes.
+    wire [2:0] unused_res_w;
+    assign unused_res_w = {res_lanes_w, res_unit_w};
 
     // ---------------------------------------------------------------- output
     edrv32_gpu2_tile_output u_output (
@@ -586,7 +594,7 @@ module edrv32_gpu2_tile (
         .pay_pop_o(pay_pop_w),
         .res_valid_i(res_valid_w),
         .res_ready_o(res_ready_w),
-        .res_color_i(res_color_w[31:0]),
+        .res_color_i(res_color_w),
         .frag_valid_o(frag_valid_o),
         .frag_ready_i(frag_ready_i),
         .frag_kind_o(frag_kind_o),

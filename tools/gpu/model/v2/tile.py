@@ -281,6 +281,10 @@ def rect(ddr, address, state, target, origin, buffer):
     discard = bool(w[6] & (1 << 13))
     xs = -((8 - x0) // 16)
     ys = -((8 - y0) // 16)
+    # The discard test uses texture unit 0's record coordinates and level-0 size, whether
+    # or not unit 0 is enabled.
+    d_s0, d_t0, d_sx, d_tx, d_sy, d_ty = (signed32(v) for v in w[8:14])
+    d_w, d_h = state.textures[0].width, state.textures[0].height
     units = []
     for unit, t in enumerate(state.textures):
         if not t.enabled:
@@ -297,18 +301,19 @@ def rect(ddr, address, state, target, origin, buffer):
                 continue
             if (x, y) not in buffer or (state.flags & 1 and not inside(state.scissor, x, y)):
                 continue
+            if discard:
+                s = d_s0 + (x - xs) * d_sx + (y - ys) * d_sy
+                tt = d_t0 + (x - xs) * d_tx + (y - ys) * d_ty
+                if not (0 <= s < d_w << 16 and 0 <= tt < d_h << 16):
+                    continue
             texels = []
-            for i, (t, images, s0, t0, dsdx, dtdx, dsdy, dtdy, lod) in enumerate(units):
+            for t, images, s0, t0, dsdx, dtdx, dsdy, dtdy, lod in units:
                 s = s0 + (x - xs) * dsdx + (y - ys) * dsdy
                 tt = t0 + (x - xs) * dtdx + (y - ys) * dtdy
-                if i == 0 and discard and not (0 <= s < t.width << 16 and
-                                               0 <= tt < t.height << 16):
-                    break
                 coords = [(s >> (8 + k), tt >> (8 + k)) for k in range(t.count)]
                 texels.append(texture.sample(images, coords, lod, t.minimum, t.maximum,
                                              t.wrap_s, t.wrap_t))
-            else:
-                fragment(buffer, x, y, state, target, primary, texels, fog, 255, depth)
+            fragment(buffer, x, y, state, target, primary, texels, fog, 255, depth)
 
 
 def render_frame(ddr, target_address, tile_range):

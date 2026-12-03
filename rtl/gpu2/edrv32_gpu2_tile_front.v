@@ -105,7 +105,8 @@ module edrv32_gpu2_tile_front (
     output wire [31:0] attr_f2_o,
 
     // Job queue: entry index = setup plane slot; commit after the planes are written.
-    // Types: 0 triangle, 1 state, 2 clear, 3 tile begin, 4 tile end, 5 invalidate.
+    // Types: 0 triangle, 1 state, 2 clear, 3 tile begin, 4 tile end, 5 invalidate,
+    // 6 rectangle header and unit 0, 7 rectangle unit 1.
     output wire job_we_o,
     output wire [3:0] job_wr_idx_o,
     output wire [319:0] job_wr_data_o,
@@ -146,16 +147,25 @@ module edrv32_gpu2_tile_front (
     reg g_ext_r;
     reg g_busy_r;
     reg b_busy_r;
+    // Rectangles (PRIM kind 3) go to the rectangle unit; everything after them waits until
+    // it is done, so job entries stay in list order.
+    wire rect_busy_w;
+    wire tok_rect_w;
+    assign tok_rect_w = tok_type_i == 3'd0 && tok_kind_i == 2'd3;
     wire tok_prim_w;
-    assign tok_prim_w = tok_type_i == 3'd0;
+    assign tok_prim_w = tok_type_i == 3'd0 && !tok_rect_w;
     wire a_read_w;
     assign a_read_w = tok_valid_i && tok_prim_w && !a_pending_r && !g_busy_r && attr_ready_i &&
-        !flush_i;
+        !rect_busy_w && !flush_i;
     // Other tokens wait until no primitive is pending anywhere in front.
+    wire front_idle_w;
+    assign front_idle_w = !a_pending_r && !g_busy_r && !b_busy_r && !rect_busy_w && !flush_i;
     wire other_w;
-    assign other_w = tok_valid_i && !tok_prim_w && !a_pending_r && !g_busy_r && !b_busy_r &&
-        job_space_w && !flush_i;
-    assign tok_ready_o = a_read_w || other_w;
+    assign other_w = tok_valid_i && tok_type_i != 3'd0 && front_idle_w && job_space_w;
+    // A rectangle writes up to two entries.
+    wire rect_start_w;
+    assign rect_start_w = tok_valid_i && tok_rect_w && front_idle_w && job_count_r < 5'd15;
+    assign tok_ready_o = a_read_w || other_w || rect_start_w;
 
     // ---------------------------------------------------------------- stage B: issue
     wire accept_w;
@@ -284,9 +294,13 @@ module edrv32_gpu2_tile_front (
     end
 
     // Vertex RAM port: stage A reads positions (beat 0), stage B attribute beats.
-    assign vram_rd_en_o = a_read_w || b_read_w;
-    assign vram_rd_slot_o = a_read_w ? tok_slot_i : b_vslot_r;
-    assign vram_rd_beat_o = a_read_w ? 2'd0 : tag_beat_w;
+    // The rectangle unit owns the port while busy (no triangle is in front then).
+    wire rect_rd_en_w;
+    wire [1:0] rect_rd_slot_w;
+    wire [1:0] rect_rd_beat_w;
+    assign vram_rd_en_o = a_read_w || b_read_w || rect_rd_en_w;
+    assign vram_rd_slot_o = rect_busy_w ? rect_rd_slot_w : a_read_w ? tok_slot_i : b_vslot_r;
+    assign vram_rd_beat_o = rect_busy_w ? rect_rd_beat_w : a_read_w ? 2'd0 : tag_beat_w;
     assign geom_valid_o = a_pending_r;
     assign geom_ax_o = vram_rd_data_i[31:0];
     assign geom_ay_o = vram_rd_data_i[63:32];
@@ -304,7 +318,8 @@ module edrv32_gpu2_tile_front (
     assign geom_scissor_w_o = scissor_wh_r[11:0];
     assign geom_scissor_h_o = scissor_wh_r[23:12];
     // The vertex slot is free once its last read is done (empty: at acceptance).
-    assign vram_free_o = (accept_w && geom_out_empty_i) || (issue_w && last_r);
+    wire rect_done_w;
+    assign vram_free_o = (accept_w && geom_out_empty_i) || (issue_w && last_r) || rect_done_w;
 
     // Setup context and attributes.
     assign ctx_we_o = accept_prim_w;
@@ -375,11 +390,41 @@ module edrv32_gpu2_tile_front (
     assign prim_data_w = {30'b0, geom_out_step_y_i, geom_out_step_x_i, geom_out_edge_i,
         geom_out_clip_y1_i, geom_out_clip_x1_i, geom_out_clip_y0_i, geom_out_clip_x0_i,
         geom_out_qy1_i, geom_out_qx1_i, geom_out_qy0_i, geom_out_qx0_i, 3'd0};
+    // ---------------------------------------------------------------- rectangles
+    wire rect_job_we_w;
+    wire [319:0] rect_job_data_w;
+    edrv32_gpu2_tile_rect u_rect (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .flush_i(flush_i),
+        .start_i(rect_start_w),
+        .start_slot_i(tok_slot_i),
+        .tile_x_i(tile_x_r),
+        .tile_y_i(tile_y_r),
+        .target_w_i(target_w_r),
+        .target_h_i(target_h_r),
+        .scissor_en_i(flags_r[0]),
+        .scissor_x_i(scissor_xy_r[11:0]),
+        .scissor_y_i(scissor_xy_r[23:12]),
+        .scissor_w_i(scissor_wh_r[11:0]),
+        .scissor_h_i(scissor_wh_r[23:12]),
+        .depth24_i(depth24_r),
+        .tex1_en_i(tex_en_r[1]),
+        .vram_rd_en_o(rect_rd_en_w),
+        .vram_rd_slot_o(rect_rd_slot_w),
+        .vram_rd_beat_o(rect_rd_beat_w),
+        .vram_rd_data_i(vram_rd_data_i[255:0]),
+        .job_we_o(rect_job_we_w),
+        .job_data_o(rect_job_data_w),
+        .done_o(rect_done_w),
+        .busy_o(rect_busy_w)
+    );
+
     wire job_we_w;
-    assign job_we_w = accept_prim_w || other_w;
+    assign job_we_w = accept_prim_w || other_w || rect_job_we_w;
     assign job_we_o = job_we_w;
     assign job_wr_idx_o = job_idx_r;
-    assign job_wr_data_o = other_w ? other_data_w : prim_data_w;
+    assign job_wr_data_o = rect_job_we_w ? rect_job_data_w : other_w ? other_data_w : prim_data_w;
 
     // Commit delay: a token at once, a triangle after its last attribute.
     reg [COMMIT:1] commit_r;
@@ -393,7 +438,7 @@ module edrv32_gpu2_tile_front (
             job_count_r <= 5'd0;
             job_idx_r <= 4'd0;
         end else begin
-            commit_r <= {commit_r[COMMIT-1:1], other_w || (issue_w && last_r)};
+            commit_r <= {commit_r[COMMIT-1:1], other_w || (issue_w && last_r) || rect_job_we_w};
             job_count_r <= job_count_r + {4'b0, job_we_w} - {4'b0, job_release_i};
             job_idx_r <= job_idx_r + {3'b0, job_we_w};
         end
@@ -418,7 +463,7 @@ module edrv32_gpu2_tile_front (
             depth24_r <= tok_depth24_i;
         end
     end
-    wire [47:0] unused_w;
-    assign unused_w = {geom_ready_i, tok_kind_i, b_slot_r, flags_r[31:11], flags_r[8], flags_r[5:1],
+    wire [45:0] unused_w;
+    assign unused_w = {geom_ready_i, b_slot_r, flags_r[31:11], flags_r[8], flags_r[5:1],
         tok_tex0_cfg_i[31:25], tok_tex1_cfg_i[31:25]};
 endmodule

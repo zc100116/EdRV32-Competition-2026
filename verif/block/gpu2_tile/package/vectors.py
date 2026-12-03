@@ -86,6 +86,48 @@ def triangle_packets(memory,addresses,provoking,state,origin,width,height,bits):
                        fogs[0]|fogs[1]<<13,65535)
 
 
+def rect_packets(memory,address,state,origin,width,height,bits):
+    """gpu-v2-spec 2.11: x-even pixel pairs of the clipped rectangle in row order."""
+    w=tile.words(memory,address,24)
+    x0,y0,x1,y1=(tile.signed32(v) for v in w[:4])
+    xs,ys=-((8-x0)//16),-((8-y0)//16)
+    depth_max=(1<<bits)-1
+    depth=min(depth_max,max(0,pixel.nearest(tile.fp_exact(w[4])*depth_max)))
+    fog=w[6]&8191 if state.flags&1024 else 0
+    discard=bool(w[6]&(1<<13))
+    def coord(base,x,y):
+        s0,t0,sx,tx,sy,ty=(tile.signed32(v) for v in w[base:base+6])
+        s,t=s0+(x-xs)*sx+(y-ys)*sy,t0+(x-xs)*tx+(y-ys)*ty
+        return s,t,max(abs(sx),abs(tx),abs(sy),abs(ty))
+    units={}
+    for unit,t in enumerate(state.textures):
+        if t.enabled:
+            raw=texture.read_levels(memory,t.base,t.width,t.height,t.format,t.count)
+            units[unit]=(t,tuple(tuple(tuple(expand(c,t.base_format) for c in row) for row in image)
+                                 for image in raw),persp.lod_span(coord(8+8*unit,0,0)[2]))
+    def covered(x,y):
+        if not (x0<=16*x+8<x1 and y0<=16*y+8<y1 and origin[0]<=x<origin[0]+64 and
+                origin[1]<=y<origin[1]+64 and x<width and y<height):return False
+        if state.flags&1 and not tile.inside(state.scissor,x,y):return False
+        if not discard:return True
+        s,t,_=coord(8,x,y)
+        return 0<=s<state.textures[0].width<<16 and 0<=t<state.textures[0].height<<16
+    for y in range(origin[1],origin[1]+64):
+        for x in range(origin[0],origin[0]+64,2):
+            mask=covered(x,y)|covered(x+1,y)<<1
+            if not mask:continue
+            texels=[0,0]
+            for unit,(t,images,lod) in units.items():
+                for lane in (0,1):
+                    s,tt,_=coord(8+8*unit,x+lane,y)
+                    coords=[(s>>(8+k),tt>>(8+k)) for k in range(t.count)]
+                    texels[unit]|=rgba(texture.sample(images,coords,lod,t.minimum,t.maximum,
+                                                      t.wrap_s,t.wrap_t))<<(32*lane)
+            xx,yy=x-origin[0],y-origin[1]
+            yield (0,mask,xx|((xx+1)<<6),yy|(yy<<6),depth|depth<<24,
+                   (w[5]&0xffffffff)*0x100000001,texels[0],texels[1],fog|fog<<13,65535)
+
+
 def generate(output,aligned=False,native_layout=True):
     rng=random.Random(0x7061636b)
     memory=ddr.Ddr()
@@ -150,11 +192,37 @@ def generate(output,aligned=False,native_layout=True):
                                   (index>>1)&1,index&1))
                 combinations.extend(((3,(address,0,0),0),(0,general,index%3),
                                      (0,magnified,(index+1)%3)))
+    # gpu-v2-spec 2.11 rectangles, 128 B apart: Q4 box, Z, PRIMARY, fog/discard, two units.
+    rect_next=0xc000
+    def rect(box,z,primary,fog=0,discard=False,units=((0,)*6,(0,)*6)):
+        nonlocal rect_next
+        address=rect_next;rect_next+=128
+        words=[v&0xffffffff for v in box]+[f(z),primary,fog|int(discard)<<13,0]
+        for unit in units:words+=[v&0xffffffff for v in unit]+[0,0]
+        memory.write(address,struct.pack('<24I',*words))
+        return (address,0,0)
+    q16=1<<16
+    rects=[
+        # Untextured: odd first pixel (lane 0 masked), Z clamp above 1.
+        (3,(sa,0,0),0),(5,rect((3*16+8,5*16,20*16,11*16+8),1.5,0x80402010),0),
+        # Unit 0 LINEAR mip chain, minified 2.5 texels per pixel, discard at both edges.
+        (3,(sb,0,0),0),
+        (5,rect((16,16,30*16,24*16),.25,0xff00ff00,discard=True,
+                units=((-3*q16,q16//3,5*q16//2,q16//7,-q16//5,2*q16),(0,)*6)),0),
+        # Magnified (span below one texel), unaligned box, negative Z clamps to 0.
+        (5,rect((40*16+3,2*16-5,47*16+9,9*16+2),-.25,0x11223344,
+                units=((q16//2+77,7*q16+5,q16//5,-q16//9,q16//11,q16//6),(0,)*6)),0),
+        # Two units, scissor, fog: crosses tile x=64 and the scissor box.
+        (3,(sc,0,0),0),
+        (5,rect((58*16,4*16,69*16,13*16),.75,0x5a5a5a5a,fog=0x0abc,
+                units=((q16,2*q16,q16,0,0,q16),(9*q16+333,-q16,-2*q16,q16//3,q16//4,3*q16))),0),
+        # Empty after clipping (box ends before the first pixel center).
+        (5,rect((16,16,16+8,64),.5,0xffffffff),0)]
     bins=0x4000
     lists=[[(3,(sa,0,0),0),(0,a,0),(4,(clear,0,0),0),(0,b,0),(0,zero,0),
             (3,(sb,0,0),0),(0,c,0),(0,d,0),(3,(sc,0,0),0),(0,cross0,2),(0,cross1,1),
-            (3,(sd,0,0),0),(0,e,0)]+([] if aligned else combinations),
-           [(3,(sc,0,0),0),(0,cross0,2),(0,cross1,1)],[],[(4,(clear,0,0),0)]]
+            (3,(sd,0,0),0),(0,e,0)]+rects+([] if aligned else combinations),
+           [(3,(sc,0,0),0),(0,cross0,2),(0,cross1,1)]+rects[-3:-1],[],[(4,(clear,0,0),0)]]
     extra=bins+len(lists)*64
     for tile_index,entries in enumerate(lists):
         blocks=[entries[i:i+5] for i in range(0,len(entries),5)] or [[]]
@@ -212,6 +280,9 @@ def generate(output,aligned=False,native_layout=True):
                 elif k==0:
                     packets.extend(triangle_packets(memory,addrs,words[0]>>30,active,(tx*64,ty*64),
                                                     width,height,24 if depth24 else 16))
+                elif k==5:
+                    packets.extend(rect_packets(memory,addrs[0],active,(tx*64,ty*64),
+                                                width,height,24 if depth24 else 16))
             address=(w[15]&((1<<26)-1))*64
         packets.append((3,1,0,0,0,0,0,0,0,0))
     with (output/'vectors.txt').open('w') as file:

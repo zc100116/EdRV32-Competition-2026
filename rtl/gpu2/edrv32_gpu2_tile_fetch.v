@@ -41,7 +41,8 @@ module edrv32_gpu2_tile_fetch (
     input wire vram_free_i,
 
     // Tokens: type 0 PRIM, 1 STATE, 2 CLEAR, 3 TILE_BEGIN, 4 TILE_END, 5 INVALIDATE.
-    // PRIM: kind (0 triangle, 1 line, 2 point), provoking, slot, extension record present.
+    // PRIM: kind (0 triangle, 1 line, 2 point, 3 rectangle), provoking, slot, extension
+    // record present (rectangles: always, 96 B record).
     // STATE/CLEAR: record address; STATE carries the captured pixel-state words.
     // TILE_BEGIN: tile coordinates, target size and depth format.
     output wire tok_valid_o,
@@ -164,6 +165,8 @@ module edrv32_gpu2_tile_fetch (
     reg [25:0] next_r;
     wire [95:0] entry_w;
     wire [2:0] entry_kind_w;
+    wire rect_w;
+    assign rect_w = entry_kind_w == 3'd5;
     wire [1:0] entry_prov_w;
     wire [26:0] entry_a0_w;
     wire [26:0] entry_a1_w;
@@ -315,11 +318,12 @@ module edrv32_gpu2_tile_fetch (
                                 entry_r <= entry_r + 3'd1;
                             end
                         end else if (slots_used_r != 3'd4) begin
-                            // Triangle, line or point: 3, 2 or 1 vertex records.
-                            prim_kind_r <= entry_kind_w[1:0];
+                            // Triangle, line or point: 3, 2 or 1 vertex records; rectangle
+                            // (entry kind 5, token kind 3): one 96 B record at position 0.
+                            prim_kind_r <= rect_w ? 2'd3 : entry_kind_w[1:0];
                             prim_prov_r <= entry_prov_w;
-                            prim_ext_r <= entry_kind_w == 3'd0 && st_flags_r[8];
-                            vertex_last_r <= 2'd2 - entry_kind_w[1:0];
+                            prim_ext_r <= (entry_kind_w == 3'd0 && st_flags_r[8]) || rect_w;
+                            vertex_last_r <= rect_w ? 2'd0 : 2'd2 - entry_kind_w[1:0];
                             vaddr_r[0] <= entry_a0_w;
                             vaddr_r[1] <= entry_a1_w;
                             vaddr_r[2] <= entry_a2_w;

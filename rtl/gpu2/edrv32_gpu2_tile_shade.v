@@ -46,10 +46,14 @@ module edrv32_gpu2_tile_shade (
     input wire req_ready_i,
     output wire [1:0] req_kind_o,
     output wire req_unit_o,
+    output wire req_pair_o,
     output wire [32:0] req_s_o,
     output wire [32:0] req_t_o,
+    output wire [32:0] req_s1_o,
+    output wire [32:0] req_t1_o,
     output wire [10:0] req_amount_s_o,
     output wire [10:0] req_amount_t_o,
+    output wire req_normalized_o,
     output wire [12:0] req_lod_o,
     output wire [97:0] req_state0_o,
     output wire [97:0] req_state1_o,
@@ -97,6 +101,9 @@ module edrv32_gpu2_tile_shade (
     reg depth24_r;
     reg [3:0] lw_r [0:1];
     reg [3:0] lh_r [0:1];
+    // Unit 0 level-0 size for the rectangle discard test.
+    reg [10:0] disc_w_r;
+    reg [10:0] disc_h_r;
 
     // Payload credits.
     reg [5:0] pay_count_r;
@@ -122,13 +129,19 @@ module edrv32_gpu2_tile_shade (
 
     wire raster_ready_w;
     wire prim_go_w;
-    assign prim_go_w = job_valid_w && job_type_w == 3'd0 && sq_space_w && !flush_i;
+    assign prim_go_w = job_valid_w && job_type_w == 3'd0 && sq_space_w && !rect_busy_w &&
+        !flush_i;
     wire prim_take_w;
     assign prim_take_w = prim_go_w && raster_ready_w;
     // Tokens: 1 state (texture state load + payload), 2 clear and 4 tile end (payload),
-    // 3 tile begin, 5 invalidate (texture).
+    // 3 tile begin, 5 invalidate (texture); 6 and 7 are rectangles (rect generator).
+    wire rect_busy_w;
+    wire rect_pop_w;
+    wire rect_job_w;
+    assign rect_job_w = job_type_w[2:1] == 2'b11;
     wire tok_w;
-    assign tok_w = job_valid_w && job_type_w != 3'd0 && drained_w && !flush_i;
+    assign tok_w = job_valid_w && job_type_w != 3'd0 && !rect_job_w && drained_w &&
+        !rect_busy_w && !flush_i;
     wire tok_req_w;
     assign tok_req_w = tok_w && (job_type_w == 3'd5 || (job_type_w == 3'd1 && pay_ok_w));
     wire tok_pay_w;
@@ -136,7 +149,7 @@ module edrv32_gpu2_tile_shade (
     wire tok_done_w;
     assign tok_done_w = (tok_req_w && req_ready_i) || tok_pay_w ||
         (tok_w && job_type_w == 3'd3);
-    assign job_pop_w = prim_take_w || tok_done_w;
+    assign job_pop_w = prim_take_w || tok_done_w || rect_pop_w;
     wire tok_state_pay_w;
     assign tok_state_pay_w = tok_req_w && req_ready_i && job_type_w == 3'd1;
 
@@ -149,6 +162,8 @@ module edrv32_gpu2_tile_shade (
             lh_r[0] <= job_w[77:74];
             lw_r[1] <= job_w[171:168];
             lh_r[1] <= job_w[175:172];
+            disc_w_r <= 11'd1 << job_w[73:70];
+            disc_h_r <= 11'd1 << job_w[77:74];
         end
         if (tok_done_w && job_type_w == 3'd3) depth24_r <= job_w[3];
         if (prim_take_w) sq_r[sq_wp_r[1:0]] <= head_r;
@@ -272,7 +287,7 @@ module edrv32_gpu2_tile_shade (
             sq_rp_r <= sq_rp_r + {2'b0, q_take_w && first_next_r};
             prims_r <= prims_r + {4'b0, prim_take_w} - {4'b0, prim_done_w};
             pay_count_r <= pay_count_r + {5'b0, proceed_w && !q_empty_w && s_r == 3'd0} +
-                {5'b0, tok_pay_w || tok_state_pay_w} - {5'b0, pay_pop_i};
+                {5'b0, tok_pay_w || tok_state_pay_w || rect_pay_we_w} - {5'b0, pay_pop_i};
             if (q_take_w) begin
                 q_valid_r <= 1'b1;
                 first_next_r <= quad_last_w;
@@ -295,7 +310,43 @@ module edrv32_gpu2_tile_shade (
         end
         if (alloc_w) cur_bank_r <= ab_r;
     end
-    assign job_release_o = prim_done_w || (tok_done_w && !flush_i);
+    assign job_release_o = prim_done_w || (tok_done_w && !flush_i) || rect_pop_w;
+
+    // ---------------------------------------------------------------- rectangles
+    // Starts after the triangle work ahead of it has issued all requests (list order).
+    wire rect_req_valid_w;
+    wire rect_req_unit_w;
+    wire [32:0] rect_s0_w;
+    wire [32:0] rect_t0_w;
+    wire [12:0] rect_lod_w;
+    wire rect_pay_we_w;
+    wire [319:0] rect_pay_data_w;
+    edrv32_gpu2_tile_rect_gen u_rect_gen (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .flush_i(flush_i),
+        .start_i(job_valid_w && job_type_w == 3'd6 && drained_w),
+        .job_valid_i(job_valid_w),
+        .job_type_i(job_type_w),
+        .job_i(job_w[303:0]),
+        .job_pop_o(rect_pop_w),
+        .tex_en_i(tex_en_r),
+        .fog_en_i(fog_en_r),
+        .disc_w_i(disc_w_r),
+        .disc_h_i(disc_h_r),
+        .req_valid_o(rect_req_valid_w),
+        .req_ready_i(req_ready_i),
+        .req_unit_o(rect_req_unit_w),
+        .req_s0_o(rect_s0_w),
+        .req_t0_o(rect_t0_w),
+        .req_s1_o(req_s1_o),
+        .req_t1_o(req_t1_o),
+        .req_lod_o(rect_lod_w),
+        .pay_ok_i(pay_ok_w),
+        .pay_we_o(rect_pay_we_w),
+        .pay_data_o(rect_pay_data_w),
+        .busy_o(rect_busy_w)
+    );
 
     // ---------------------------------------------------------------- planes
     // Base update for every plane on the first clock of a quad: the first quad takes the
@@ -546,8 +597,10 @@ module edrv32_gpu2_tile_shade (
     end
     wire quad_pay_w;
     assign quad_pay_w = px2_valid_r && px2_idx_r == 2'd3;
-    assign pay_we_o = (quad_pay_w && !flush_i) || tok_pay_w || tok_state_pay_w;
-    assign pay_data_o = quad_pay_w ?
+    assign pay_we_o = (quad_pay_w && !flush_i) || tok_pay_w || tok_state_pay_w ||
+        rect_pay_we_w;
+    // Writers are exclusive: rectangles and tokens run with the triangle pipeline drained.
+    assign pay_data_o = rect_busy_w ? rect_pay_data_w : quad_pay_w ?
         {26'b0, px2_pix_r, hold_r[2], hold_r[1], hold_r[0], tex_en_r, px2_mask_r, px2_y_r,
         px2_x_r, 2'd0} :
         {286'b0, job_w[34:3], job_type_w == 3'd1 ? 2'd1 : job_type_w == 3'd2 ? 2'd2 : 2'd3};
@@ -722,16 +775,19 @@ module edrv32_gpu2_tile_shade (
     wire [3:0] unused_req_w;
     assign unused_req_w = {u_word_w[31], v_word_w[31], amount_s_w[11], amount_t_w[11]};
 
-    assign req_valid_o = sample_valid_w || tok_req_w;
+    // Requesters are exclusive: triangle samples, tokens (drained) and rectangle pairs.
+    assign req_valid_o = sample_valid_w || tok_req_w || rect_req_valid_w;
     assign req_kind_o = tok_req_w ? (job_type_w == 3'd1 ? 2'd1 : 2'd2) : 2'd0;
-    assign req_unit_o = req_unit_w;
-    assign req_s_o = {{14{u_signed_w[18]}}, u_signed_w};
-    assign req_t_o = {{14{v_signed_w[18]}}, v_signed_w};
-    assign req_amount_s_o = amount_s_w[10:0];
-    assign req_amount_t_o = amount_t_w[10:0];
-    assign req_lod_o = bank_lod_r[ib_r];
+    assign req_unit_o = rect_busy_w ? rect_req_unit_w : req_unit_w;
+    assign req_pair_o = rect_busy_w;
+    assign req_s_o = rect_busy_w ? rect_s0_w : {{14{u_signed_w[18]}}, u_signed_w};
+    assign req_t_o = rect_busy_w ? rect_t0_w : {{14{v_signed_w[18]}}, v_signed_w};
+    assign req_amount_s_o = rect_busy_w ? 11'd8 : amount_s_w[10:0];
+    assign req_amount_t_o = rect_busy_w ? 11'd8 : amount_t_w[10:0];
+    assign req_normalized_o = !rect_busy_w;
+    assign req_lod_o = rect_busy_w ? rect_lod_w : bank_lod_r[ib_r];
     assign req_state0_o = job_w[132:35];
     assign req_state1_o = job_w[230:133];
-    wire [29:0] unused_job_w;
-    assign unused_job_w = job_w[319:290];
+    wire [15:0] unused_job_w;
+    assign unused_job_w = job_w[319:304];
 endmodule

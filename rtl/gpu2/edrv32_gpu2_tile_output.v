@@ -4,8 +4,9 @@
 // Description: Payload FIFO (32 entries, LUTRAM) from the shade stage and the fragment
 //              port. A quad entry takes one texture result per enabled unit and covered
 //              pixel (unit 0's pixels, then unit 1's, in pixel order) and leaves as up to
-//              two fragment items, row 0 first. State, clear and tile-end entries leave as
-//              one item with the record address in slot 0's PRIMARY field.
+//              two fragment items, row 0 first. A rectangle pair entry takes one 2-lane
+//              result per enabled unit and leaves as one item. State, clear and tile-end
+//              entries leave as one item with the record address in slot 0's PRIMARY field.
 // Clock domain: clk_gpu.
 module edrv32_gpu2_tile_output (
     // Clock and reset.
@@ -18,10 +19,10 @@ module edrv32_gpu2_tile_output (
     input wire [319:0] pay_data_i,
     output wire pay_pop_o,
 
-    // Texture results in request order (one lane each).
+    // Texture results in request order (lane 0 in [31:0]; lane 1 of pair requests).
     input wire res_valid_i,
     output wire res_ready_o,
-    input wire [31:0] res_color_i,
+    input wire [63:0] res_color_i,
 
     // Fragment port (unit interfaces 4.3).
     output wire frag_valid_o,
@@ -70,14 +71,20 @@ module edrv32_gpu2_tile_output (
     assign mask_w = entry_w[15:12];
     wire [1:0] units_w;
     assign units_w = entry_w[17:16];
+    // Rectangle pair entry: mask[1:0] are the lanes, [295] the row's y[0].
+    wire pair_w;
+    assign pair_w = entry_w[294];
 
     // ---------------------------------------------------------------- texture results
-    // Position u*4+p: unit u, pixel p (0 p00, 1 p10, 2 p01, 3 p11).
+    // Position u*4+p: unit u, pixel p (0 p00, 1 p10, 2 p01, 3 p11). A pair result fills
+    // positions u*4 and u*4+1 and counts at u*4.
     reg [7:0] popped_r;
     reg [1:0] emitted_r;
     reg [31:0] hold_r [0:7];
+    wire [3:0] unit_need_w;
+    assign unit_need_w = pair_w ? 4'b0001 : mask_w;
     wire [7:0] needed_w;
-    assign needed_w = {units_w[1] ? mask_w : 4'd0, units_w[0] ? mask_w : 4'd0};
+    assign needed_w = {units_w[1] ? unit_need_w : 4'd0, units_w[0] ? unit_need_w : 4'd0};
     wire [7:0] rem_w;
     assign rem_w = needed_w & ~popped_r;
     reg [2:0] pos_w;
@@ -91,8 +98,11 @@ module edrv32_gpu2_tile_output (
     wire take_w;
     assign take_w = valid_w && quad_w && rem_w != 8'd0 && res_valid_i && !flush_i;
     assign res_ready_o = valid_w && quad_w && rem_w != 8'd0 && !flush_i;
+    wire [2:0] pos1_w;
+    assign pos1_w = pos_w | 3'd1;
     always @(posedge clk_i) begin
-        if (take_w) hold_r[pos_w] <= res_color_i;
+        if (take_w) hold_r[pos_w] <= res_color_i[31:0];
+        if (take_w && pair_w) hold_r[pos1_w] <= res_color_i[63:32];
     end
 
     // ---------------------------------------------------------------- emission
@@ -111,7 +121,8 @@ module edrv32_gpu2_tile_output (
     integer b;
     always @(*) begin
         for (b = 0; b < 8; b = b + 1) begin
-            color_w[b] = (take_w && pos_w == b[2:0]) ? res_color_i : hold_r[b];
+            color_w[b] = (take_w && pos_w == b[2:0]) ? res_color_i[31:0] :
+                (take_w && pair_w && pos1_w == b[2:0]) ? res_color_i[63:32] : hold_r[b];
         end
     end
     // Row 0 goes first; a row leaves once all of its results are held.
@@ -178,13 +189,15 @@ module edrv32_gpu2_tile_output (
     wire [4:0] qy_w;
     assign qx_w = entry_w[6:2];
     assign qy_w = entry_w[11:7];
+    wire y0_w;
+    assign y0_w = pair_w ? entry_w[295] : row_w;
     always @(posedge clk_i) begin
         if (emit_w && out_free_w) begin
             if (quad_w) begin
                 kind_r <= 3'd0;
                 lanes_r <= row_w ? mask_w[3:2] : mask_w[1:0];
                 x_r <= {qx_w, 1'b1, qx_w, 1'b0};
-                y_r <= {qy_w, row_w, qy_w, row_w};
+                y_r <= {qy_w, y0_w, qy_w, y0_w};
                 depth_r <= {pb_w[23:0], pa_w[23:0]};
                 primary_r <= {pb_w[55:24], pa_w[55:24]};
                 tex0_r <= units_w[0] ?
@@ -218,6 +231,6 @@ module edrv32_gpu2_tile_output (
     assign frag_tex1_o = tex1_r;
     assign frag_fog_o = fog_r;
     assign frag_coverage_o = coverage_r;
-    wire [25:0] unused_w;
-    assign unused_w = entry_w[319:294];
+    wire [23:0] unused_w;
+    assign unused_w = entry_w[319:296];
 endmodule
