@@ -2,8 +2,8 @@
 // Spec: gpu-v2-spec 2.6.10 (LOD per even-aligned 2x2 group, four neighbour pairs, Q8 log2),
 //       model tools/gpu/model/v2/persp.py lod().
 // Description: Takes the four pixels of a quad in row order (one unit, one per clock or with
-//              gaps) and returns the signed Q8 lambda, saturated to 13 bits. Horizontal pairs
-//              (0,1),(2,3) and vertical pairs (0,2),(1,3) use two subtractors each for U,V.
+//              gaps) and returns the signed Q8 lambda, saturated to 13 bits. One U/V
+//              subtractor pair computes the pairs (0,1),(0,2),(2,3),(1,3) in four clocks.
 //              Free-running; one result per quad, in quad order.
 // Clock domain: clk_gpu.
 module edrv32_gpu2_tile_lod (
@@ -46,58 +46,70 @@ module edrv32_gpu2_tile_lod (
         s1_cur_r[1] <= {v_sign_i, v_mag_i, {v_exp_i[11], v_exp_i} + {9'b0, height_log2_i}};
     end
 
-    // Previous one and two pixels of the quad.
-    reg [31:0] prev1_r [0:1];
-    reg [31:0] prev2_r [0:1];
+    // Pixels of the quad by index. One U/V subtractor pair runs four ops per quad:
+    // index 1: p1-p0, index 2: p2-p0, index 3: p3-p2, and the clock after index 3: p3-p1
+    // (that clock holds at most the next quad's index 0, which has no op).
+    reg [31:0] pix_r [0:3][0:1];
+    integer c1;
     always @(posedge clk_i) begin
         if (s1_valid_r) begin
-            prev1_r[0] <= s1_cur_r[0];
-            prev1_r[1] <= s1_cur_r[1];
-            prev2_r[0] <= prev1_r[0];
-            prev2_r[1] <= prev1_r[1];
+            for (c1 = 0; c1 < 2; c1 = c1 + 1) begin
+                pix_r[s1_index_r][c1] <= s1_cur_r[c1];
+            end
         end
     end
-
-    // Horizontal deltas at pixels 1 and 3, vertical at pixels 2 and 3; three edges each.
-    wire [17:0] delta_mag_w [0:3];
-    wire [12:0] delta_exp_w [0:3];
+    reg pending_r;
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin
+            pending_r <= 1'b0;
+        end else begin
+            pending_r <= s1_valid_r && s1_index_r == 2'd3;
+        end
+    end
+    wire op_w;
+    assign op_w = pending_r || (s1_valid_r && s1_index_r != 2'd0);
+    wire [31:0] op_a_w [0:1];
+    wire [31:0] op_b_w [0:1];
     genvar g;
     generate
-        for (g = 0; g < 4; g = g + 1) begin : g_delta
-            // g[0] selects U/V, g[1] horizontal/vertical.
-            wire [31:0] cur_w;
-            wire [31:0] prev_w;
-            assign cur_w = s1_cur_r[g % 2];
-            assign prev_w = (g >= 2) ? prev2_r[g % 2] : prev1_r[g % 2];
+        for (g = 0; g < 2; g = g + 1) begin : g_operand
+            assign op_a_w[g] = pending_r ? pix_r[3][g] : s1_cur_r[g];
+            assign op_b_w[g] = pending_r ? pix_r[1][g] :
+                (s1_index_r == 2'd3 ? pix_r[2][g] : pix_r[0][g]);
+        end
+    endgenerate
+
+    // Deltas, three edges: g = 0 U, 1 V.
+    wire [17:0] delta_mag_w [0:1];
+    wire [12:0] delta_exp_w [0:1];
+    generate
+        for (g = 0; g < 2; g = g + 1) begin : g_delta
             edrv32_gpu2_tile_lod_delta u_delta (
                 .clk_i(clk_i),
-                .a_sign_i(cur_w[31]),
-                .a_mag_i(cur_w[30:13]),
-                .a_exp_i(cur_w[12:0]),
-                .b_sign_i(prev_w[31]),
-                .b_mag_i(prev_w[30:13]),
-                .b_exp_i(prev_w[12:0]),
+                .a_sign_i(op_a_w[g][31]),
+                .a_mag_i(op_a_w[g][30:13]),
+                .a_exp_i(op_a_w[g][12:0]),
+                .b_sign_i(op_b_w[g][31]),
+                .b_mag_i(op_b_w[g][30:13]),
+                .b_exp_i(op_b_w[g][12:0]),
                 .mag_o(delta_mag_w[g]),
                 .exp_o(delta_exp_w[g])
             );
         end
     endgenerate
-    reg [3:0] horizontal_r;
-    reg [3:0] vertical_r;
+    reg [3:0] op_r;
     reg [3:0] last_r;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
-            horizontal_r <= 4'b0;
-            vertical_r <= 4'b0;
+            op_r <= 4'b0;
             last_r <= 4'b0;
         end else begin
-            horizontal_r <= {horizontal_r[2:0], s1_valid_r && s1_index_r[0]};
-            vertical_r <= {vertical_r[2:0], s1_valid_r && s1_index_r[1]};
-            last_r <= {last_r[2:0], s1_valid_r && s1_index_r == 2'd3};
+            op_r <= {op_r[2:0], op_w};
+            last_r <= {last_r[2:0], pending_r};
         end
     end
 
-    // Edge 5: maximum of this clock's |delta| keys {nonzero, biased exponent, magnitude};
+    // Edge 5: larger of this clock's |dU|, |dV| keys {nonzero, biased exponent, magnitude};
     // edge 6: running maximum over the quad.
     function [31:0] key;
         input [17:0] mag_i;
@@ -106,18 +118,13 @@ module edrv32_gpu2_tile_lod (
             key = (mag_i == 18'd0) ? 32'd0 : {1'b1, !exp_i[12], exp_i[11:0], mag_i};
         end
     endfunction
-    wire [31:0] key_w [0:3];
-    assign key_w[0] = horizontal_r[2] ? key(delta_mag_w[0], delta_exp_w[0]) : 32'd0;
-    assign key_w[1] = horizontal_r[2] ? key(delta_mag_w[1], delta_exp_w[1]) : 32'd0;
-    assign key_w[2] = vertical_r[2] ? key(delta_mag_w[2], delta_exp_w[2]) : 32'd0;
-    assign key_w[3] = vertical_r[2] ? key(delta_mag_w[3], delta_exp_w[3]) : 32'd0;
-    wire [31:0] max01_w;
-    wire [31:0] max23_w;
-    assign max01_w = (key_w[0] > key_w[1]) ? key_w[0] : key_w[1];
-    assign max23_w = (key_w[2] > key_w[3]) ? key_w[2] : key_w[3];
+    wire [31:0] key_u_w;
+    wire [31:0] key_v_w;
+    assign key_u_w = op_r[2] ? key(delta_mag_w[0], delta_exp_w[0]) : 32'd0;
+    assign key_v_w = op_r[2] ? key(delta_mag_w[1], delta_exp_w[1]) : 32'd0;
     reg [31:0] max_r;
     always @(posedge clk_i) begin
-        max_r <= (max01_w > max23_w) ? max01_w : max23_w;
+        max_r <= (key_u_w > key_v_w) ? key_u_w : key_v_w;
     end
     reg [31:0] running_r;
     reg [31:0] final_r;
@@ -136,7 +143,7 @@ module edrv32_gpu2_tile_lod (
             running_r <= 32'd0;
         end else if (last_r[3]) begin
             running_r <= 32'd0;
-        end else if (horizontal_r[3] || vertical_r[3]) begin
+        end else if (op_r[3]) begin
             running_r <= merged_w;
         end
     end
