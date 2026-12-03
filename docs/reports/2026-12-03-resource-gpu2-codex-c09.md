@@ -1,7 +1,7 @@
 # C09阶段测量：控制预译码与front/setup重排
 
 当前A/B均完成验证和代理测量；组合提交1c1cb9f18严格lint/风格通过，
-组合回归通过、交叉评审进行中，尚无C09 PDS结果。
+组合回归与交叉评审完成，尚无C09 PDS结果。
 C07仍为通过165MHz的物理基线；C08 WNS−0.106ns的失败结论没有改变。
 
 ## A：单份插值预译码
@@ -106,7 +106,13 @@ python3 tools/regress.py full --path verif/block/gpu2_tile/rect_package -j 1
 组合triangle三个变体4975/4303/4303片元、24242/14295/14295拍、首片元268，
 dense1792对单unit3584拍/双unit7168拍；rect15jobs/62groups/8880pixels/9327拍，
 warm首143/142、steady1792对nearest1792拍/linear3584拍，全部与C07保持。
-交叉源码评审ctx_a5d7272c6676进行中；固定PDS任务卡已准备，尚未下发。
+交叉源码评审ctx_a5d7272c6676完成，未发现具体功能/周期或新增PDS数组语法缺陷。
+评审覆盖q_take/s+1、stall/empty/refill/held-base、issue_tag与provoking、p1同沿
+mapping/raw、flat eligible、signed9范围/扩展、COMMIT及tile接线。所选数组声明
+于模块层，不违反generate内部unpacked数组部分选择限制。
+原报告保留于本机worker工作区
+`/home/workspace/orca/workspaces/EdRV32-Competition-2026/task-gpu2-codex-c08-tag/build/codex173/c09/review.md`。
+这份源码评审不代表物理扇出或时序达标；固定PDS任务卡准备完成，进入下发阶段。
 C07仍为通过165MHz的物理基线。
 
 ## 代理复现准备

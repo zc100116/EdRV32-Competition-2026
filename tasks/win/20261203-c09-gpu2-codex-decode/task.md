@@ -24,7 +24,8 @@ B保留三个物理FP32译码，顶点选择移到p1后；mapping与raw同沿，
 
 A、B各自原triangle/rect全部字段与C07周期保持，B追加mapping测试后3048图元/
 13450属性通过，原3000/13354字段保持。组合1c1cb9f18严格整T lint/风格已通过，
-组合回归和交叉评审证据由协调者写入上述报告后下发；Windows不重复Linux验证。
+组合回归各1PASS/0FAIL且全部规定周期不变，交叉评审无具体缺陷发现，证据见上述
+报告；Windows不重复Linux验证。
 
 sim-vm Yosys0.67+94父模块周边代理（RAM/APM黑盒不计内部资源）：
 

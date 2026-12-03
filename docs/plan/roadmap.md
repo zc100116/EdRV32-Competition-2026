@@ -19,7 +19,7 @@
 | NPU 优化 | Q6 + OPT2 已合入并推送 b3 `92b38fd2`（OPT2 RTL `a7306e22`）；按既定收窄范围审阅已有日志，未重复仿真。详见 `plan/board-plan.md` T-NPU-OPT2 |
 | 等待 Windows | 卡 43 `tasks/win/20261102-43-npu-rnd1-boards` 已推送：实验分支 `zc100116/b3f-rnd1-npu-opt`，固定提交 `13a17403ef38b27aedbfa9a816d5103aff1dce8d`；B3N、B3VN、B3F-RND1-N、去 PIX/GEO 的 B3F-VRN-RND1-N 一起下发，等待实现及上板结果。新版 BIOS/ETH/NPU/视频软件本轮重建，RND v1 沿用卡 21/39 配套程序 |
 | 阻塞 | 无 |
-| GPU v2 Codex 独立比较（2026-12-03） | C07 RTL4f593b861通过165MHz，WNS +0.128ns/TNS0、map27660 LUT/24399 FF、PNR31414/24399，是现有物理基线。独立分支 `zc100116/gpu2-codex-c08` 的C08物理结果PNR31144 LUT/23903 FF（−270/−496）、22DRM，WNS−0.106未过165MHz，未采用。C09 A单份七位预译码代理−1099LUT6/+6FF（同轮基线比历史少46，原因未定位）；B跨p1顶点重排/局部signed9/并行common比较代理+114LUT6/−7FF，setup3048图元/13450属性通过。A+B已集成1c1cb9f18，严格lint/风格及组合triangle/rect回归均通过，周期保持C07，DRM维持22。交叉评审ctx_a5d7272c6676进行中，固定C09 PDS卡已准备尚未下发；代理不等于物理收益，最终同时判断全路径族/资源/拥塞。width1在制修改保存于原分支29f0daf3a及stash7ddc6a2f7，保持暂停。G/P尚未集成，不代表main或整个GPU验收。详见 `plan/gpu2-codex-plan.md` |
+| GPU v2 Codex 独立比较（2026-12-03） | C07 RTL4f593b861通过165MHz，WNS +0.128ns/TNS0、map27660 LUT/24399 FF、PNR31414/24399，是现有物理基线。独立分支 `zc100116/gpu2-codex-c08` 的C08物理结果PNR31144 LUT/23903 FF（−270/−496）、22DRM，WNS−0.106未过165MHz，未采用。C09 A单份七位预译码代理−1099LUT6/+6FF（同轮基线比历史少46，原因未定位）；B跨p1顶点重排/局部signed9/并行common比较代理+114LUT6/−7FF，setup3048图元/13450属性通过。A+B已集成1c1cb9f18，严格lint/风格及组合triangle/rect回归均通过，周期保持C07，DRM维持22。交叉评审ctx_a5d7272c6676完成，无具体缺陷发现，固定C09 PDS卡冻结进入下发；代理不等于物理收益，最终同时判断全路径族/资源/拥塞。width1在制修改保存于原分支29f0daf3a及stash7ddc6a2f7，保持暂停。G/P尚未集成，不代表main或整个GPU验收。详见 `plan/gpu2-codex-plan.md` |
 
 ---
 
