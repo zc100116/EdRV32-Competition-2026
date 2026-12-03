@@ -94,12 +94,15 @@ CLMA/CLMS；以 PDS 实测判定面积和时序，Yosys 只作估算。整 GPU �
   signed 位宽和空记录遗留 Z 运算。
 - [x] 矩形接通 `4faf85302`：原三角形 package 三变体、步进单元20组通过；独立
   RC06–RC08（Dispatch `ctx_1b24837ff8be`，测试 `06c0a0644`）15 jobs/8880像素
-  通过，NEAREST/LINEAR 中间1792对为1792/3584拍。物理资源/时序仍待完整 T 测量。
-- [~] C03 `ce44dbb27` 下发，RTL `4faf85302`：完整矩形 T 在同条件布局复制关/开
-  各测一次，Dispatch `ctx_dff57101e91d`、Task `task_e3458945f819`，复用C01 worker
-  但用两个新工程。代理四个改动一级模块合计+2470 LUT/+1243 FF，报告物理增量。
-- [~] C04：按整体路径族为高扇出控制/地址设置综合复制目标，并化简多个setup
-  共用的norm48位长与舍入进位。CN01 522边界向量、CN02 setup端到端已通过，
-  CN03/CN04包级回归与同条件估算中。C02 worker保留供后续测量，独立验证worker
-  保留供必要的测试修订；不重复运行已充分验证的无关测试。
+  通过，NEAREST/LINEAR 中间1792对为1792/3584拍。完整 T 物理测量见C03-B。
+- [x] C03-B，RTL `4faf85302`：报告 `e31fd6647` 回收，slow WNS/TNS
+  −0.137/−0.473 ns，10个负端点（纹理地址6、setup p1_ep 2、矩形walk 2），
+  hold通过，原生估算161.3424 MHz。探针map 27662 LUT/23851 FF，47 APM/18 DRM；
+  post-PNR site LUT31429，CLMA7940/CLMS2789。报告分类/CLMA文字修正中。
+- [ ] C03-D未运行：用户要求先停下核清方向，已停止后续轮次；原先关/开比较未完成，
+  不恢复实验。C03-B沿用原固定流程的复制关闭设置。
+- [~] C04 `67ef98174`：CN01–CN04均通过，setup同条件代理+74 LUT/+1 FF。
+  Dispatch `ctx_0a1bcc683818`、Task `task_0a58b6c43f9f`在暂停通知前已启动PDS，
+  最后回报正在综合；允许已有进程正常结束，仅保留结果，不再启动新实验或RTL改动。
+  用户暂停优先于此前持续推进指令。现阶段只核对和归档已完成测量。
 - 证据：`docs/reports/2026-12-03-timing-gpu2-codex-card173-lod.md`。

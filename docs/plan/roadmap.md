@@ -19,7 +19,7 @@
 | NPU 优化 | Q6 + OPT2 已合入并推送 b3 `92b38fd2`（OPT2 RTL `a7306e22`）；按既定收窄范围审阅已有日志，未重复仿真。详见 `plan/board-plan.md` T-NPU-OPT2 |
 | 等待 Windows | 卡 43 `tasks/win/20261102-43-npu-rnd1-boards` 已推送：实验分支 `zc100116/b3f-rnd1-npu-opt`，固定提交 `13a17403ef38b27aedbfa9a816d5103aff1dce8d`；B3N、B3VN、B3F-RND1-N、去 PIX/GEO 的 B3F-VRN-RND1-N 一起下发，等待实现及上板结果。新版 BIOS/ETH/NPU/视频软件本轮重建，RND v1 沿用卡 21/39 配套程序 |
 | 阻塞 | 无 |
-| GPU v2 Codex 独立比较（2026-12-03） | 分支 `zc100116/gpu2-codex`，不代表 main 集成状态；C02 slow WNS −0.057 ns，165 MHz未闭合；矩形整包8880像素和2/1像素每拍通过，三角形吞吐保持。C03测完整T布局复制关/开，C04按路径族整体处理高扇出和共用normalization，回归/估算中。详见 `plan/gpu2-codex-plan.md` |
+| GPU v2 Codex 独立比较（2026-12-03） | 分支 `zc100116/gpu2-codex`，不代表 main 集成状态；完整T C03-B slow WNS −0.137 ns、10个负端点，165 MHz未闭合；矩形8880像素及2/1像素每拍通过。按用户要求暂停新增改动/实验，C03-D未运行，已启动C04仅等待现有流程结果。详见 `plan/gpu2-codex-plan.md` |
 
 ---
 
