@@ -111,7 +111,8 @@ def check(path):
     pattern = r'\b(\w+)\s+(?:#\s*\((?:[^()]|\([^()]*\))*\)\s*)?(\w+)\s*\('
     for match in re.finditer(pattern, clean):
         if match[1] in ('module', 'function', 'task', 'if', 'else', 'case',
-                        'begin', 'end', 'generate', 'for', 'while', 'always'):
+                        'begin', 'end', 'endcase', 'generate', 'for', 'while',
+                        'always'):
             continue
         start = match.end()
         depth = 1

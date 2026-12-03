@@ -645,7 +645,7 @@ module edrv32_gpu2_tile_setup_attr (
     );
 
     // ---------------------------------------------------------------- common exponent (30-32)
-    reg [59:0] gx_held_r;
+    (* syn_srlstyle = "registers" *) reg [59:0] gx_held_r;
     always @(posedge clk_i) begin
         gx_held_r <= g_fifo_w[59:0];
     end
@@ -744,7 +744,8 @@ module edrv32_gpu2_tile_setup_attr (
 
     // ---------------------------------------------------------------- relocation (32/33)
     reg [47:0] q_gy_held_r;
-    reg [2:0] kind_r [33:41];
+    // Taps feed the scale select and valid decodes: no LUT shift register (B, class 7).
+    (* syn_srlstyle = "registers" *) reg [2:0] kind_r [33:41];
     reg [3:0] tag_r [33:41];
     reg [9:0] e_held_r;
     reg [47:0] s_held_r [33:35];

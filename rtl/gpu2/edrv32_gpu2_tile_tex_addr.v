@@ -170,7 +170,8 @@ module edrv32_gpu2_tile_tex_addr (
     reg [23:0] a1_t0_r;
     reg [23:0] a1_s1_r;
     reg [23:0] a1_t1_r;
-    reg [3:0] a1_level_r;
+    // Feeds the level-size arithmetic into the APM: no LUT shift register (class 7).
+    (* syn_srlstyle = "registers" *) reg [3:0] a1_level_r;
     reg a1_linear_filter_r;
     reg a1_pair_r;
     reg [17:0] a1_level_mask_r;
