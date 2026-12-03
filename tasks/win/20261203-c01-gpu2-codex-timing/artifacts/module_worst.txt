@@ -1,0 +1,76 @@
+Slow-corner setup paths, top 2000 report entries. Counts below only classify paths by startpoint hierarchy; separate target-module inbound paths follow.
+
+[fetch] 244 / 2000; worst slack 0.201 ns
+0.201	u_tile/u_fetch/rp_route_r[3]/opit_0_inv_L6QL5Q_perm/CLK	u_tile/u_vram/g_lane[1].u_lane/read_r[19]/opit_0_32X2DL6QL5Q/CE	4
+0.205	u_tile/u_fetch/rp_route_r[3]/opit_0_inv_L6QL5Q_perm/CLK	u_tile/u_vram/g_lane[22].u_lane/read_r[19]/opit_0_32X2DL6QL5Q/RADDR[2]	4
+0.210	u_tile/u_fetch/rp_route_r[3]/opit_0_inv_L6QL5Q_perm/CLK	u_tile/u_vram/g_lane[1].u_lane/read_r[19]/opit_0_32X2DL6QL5Q/RADDR[0]	4
+0.241	u_tile/u_fetch/rp_route_r[3]/opit_0_inv_L6QL5Q_perm/CLK	u_tile/u_vram/g_lane[11].u_lane/read_r[19]/opit_0_32X2DL6QL5Q/RADDR[2]	4
+0.241	u_tile/u_fetch/rp_route_r[3]/opit_0_inv_L6QL5Q_perm/CLK	u_tile/u_vram/g_lane[4].u_lane/read_r[19]/opit_0_32X2DL6QL5Q/RADDR[2]	4
+
+[vram] 19 / 2000; worst slack -0.194 ns
+-0.194	u_tile/u_vram/g_lane[1].u_lane/read_r[3]/opit_0_32X2DL6QL5Q/CLK	u_tile/u_setup/p1_ep_r[1][7]/opit_0_AQ_perm/CIN	9
+-0.093	u_tile/u_vram/g_lane[1].u_lane/read_r[3]/opit_0_32X2DL6QL5Q/CLK	u_tile/u_setup/p1_ep_r[1][3]/opit_0_AQ_perm/CIN	8
+-0.013	u_tile/u_vram/g_lane[4].u_lane/read_r[3]/opit_0_32X2DL6QL5Q/CLK	u_tile/u_setup/p1_ep_r[0][7]/opit_0_AQ_perm/CIN	9
+0.040	u_tile/u_vram/g_lane[17].u_lane/read_r[3]/opit_0_32X2DL6QL5Q/CLK	u_tile/u_setup/p1_ep_r[2][7]/opit_0_AQ_perm/CIN	9
+0.077	u_tile/u_vram/g_lane[4].u_lane/read_r[3]/opit_0_32X2DL6QL5Q/CLK	u_tile/u_setup/p1_ep_r[0][3]/opit_0_AQ_perm/CIN	8
+
+[front] 117 / 2000; worst slack 0.24 ns
+0.240	u_tile/u_front/job_count_r[3]/opit_0_inv_L6Q_perm/CLK	u_tile/u_setup/inv_m_r[1][13]/opit_0/CE	4
+0.240	u_tile/u_front/job_count_r[3]/opit_0_inv_L6Q_perm/CLK	u_tile/u_setup/inv_m_r[1][16]/opit_0/CE	4
+0.254	u_tile/u_front/sel1_r[0]/opit_0/CLK	u_tile/u_setup/p1_zero_r[1]/opit_0_L5Q_perm/I4	4
+0.274	u_tile/u_front/sel2_r[2]/opit_0/CLK	u_tile/u_setup/p1_ep_r[2][8]/opit_0_AQ_perm/I0	6
+0.298	u_tile/u_front/job_count_r[3]/opit_0_inv_L6Q_perm/CLK	u_tile/u_shade/g_job[1].u_job/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[17]/opit_0_32X2DL6QL5Q/DIH	4
+
+[geom] 67 / 2000; worst slack 0.32 ns
+0.320	u_tile/u_geom/bx1_r[22]/opit_0_AQ_perm/CLK	u_tile/u_geom/clip_x1_r[3]/opit_0_L6Q_perm/I3	12
+0.324	u_tile/u_geom/by1_r[2]/opit_0_AQ_perm/CLK	u_tile/u_geom/clip_y1_r[9]/opit_0_L6Q_perm/I3	12
+0.325	u_tile/u_geom/by1_r[2]/opit_0_AQ_perm/CLK	u_tile/u_geom/clip_y1_r[12]/opit_0_L6Q_perm/I3	12
+0.341	u_tile/u_geom/by1_r[2]/opit_0_AQ_perm/CLK	u_tile/u_geom/clip_y1_r[14]/opit_0_L6Q_perm/I4	12
+0.341	u_tile/u_geom/by1_r[2]/opit_0_AQ_perm/CLK	u_tile/u_geom/clip_y1_r[20]/opit_0_L6Q_perm/I4	12
+
+[setup] 130 / 2000; worst slack 0.099 ns
+0.099	u_tile/u_setup/u_nb/s1_mag_r[27]/opit_0_AQQ_perm/CLK	u_tile/u_setup/u_nb/exp_r[8]/opit_0_AQ_perm/CIN	18
+0.206	u_tile/u_setup/u_nb/s1_mag_r[27]/opit_0_AQQ_perm/CLK	u_tile/u_setup/u_nb/exp_r[4]/opit_0_AQ_perm/CIN	17
+0.254	u_tile/u_setup/px_exp_r[5]/opit_0/CLK	u_tile/u_setup/u_plus/s1_q_r[34]/opit_0_L6Q_perm/I0	8
+0.263	u_tile/u_setup/u_na/s1_length_r[0]/opit_0_L6Q_perm/CLK	u_tile/u_setup/u_na/exp_r[8]/opit_0_AQ_perm/CIN	17
+0.286	u_tile/u_setup/px_exp_r[5]/opit_0/CLK	u_tile/u_setup/u_plus/s1_q_r[21]/opit_0_L6Q_perm/I0	9
+
+[shade] 625 / 2000; worst slack 0.164 ns
+0.164	u_tile/u_shade/head_r[3]/opit_0_inv_L6QL5Q_perm/CLK	u_tile/u_shade/g_fix[1].g_brick[0].u_gy/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[21]/opit_0_32X2DL6QL5Q/RADDR[2]	5
+0.171	u_tile/u_shade/head_r[3]/opit_0_inv_L6QL5Q_perm/CLK	u_tile/u_shade/g_fix[0].g_brick[0].u_gx/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[31]/opit_0_32X2DL6QL5Q/RADDR[2]	5
+0.180	u_tile/u_shade/head_r[3]/opit_0_inv_L6QL5Q_perm/CLK	u_tile/u_shade/g_tex[3].g_start[0].u_start/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[27]/opit_0_32X2DL6QL5Q/RADDR[3]	5
+0.190	u_tile/u_shade/head_r[3]/opit_0_inv_L6QL5Q_perm/CLK	u_tile/u_shade/g_fix[0].g_brick[1].u_gy/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[1]/opit_0_32X2DL6QL5Q/RADDR[2]	5
+0.200	u_tile/u_shade/head_r[3]/opit_0_inv_L6QL5Q_perm/CLK	u_tile/u_shade/g_fix[2].g_brick[0].u_gx/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[3]/opit_0_32X2DL6QL5Q/RADDR[0]	5
+
+[tex] 752 / 2000; worst slack 0.022 ns
+0.022	u_tile/u_tex/u_addr/a0_info_r[0]/opit_0_srl/CLK	u_tile/u_tex/u_addr/u_row_a/u_apm/gopapm/X[2]	8
+0.100	u_tile/u_tex/u_addr/a0_info_r[0]/opit_0_srl/CLK	u_tile/u_tex/u_addr/u_row_a/u_apm/gopapm/X[8]	8
+0.112	u_tile/u_tex/u_addr/a0_info_r[0]/opit_0_srl/CLK	u_tile/u_tex/u_addr/u_row_a/u_apm/gopapm/X[0]	8
+0.122	u_tile/u_tex/u_addr/a1_level_r[2]/opit_0_L6QQ_perm/CLK	u_tile/u_tex/u_addr/u_axis_s0/N66_13[4]_1/gateop_perm/I2	7
+0.125	u_tile/u_tex/u_addr/a1_level_r[2]/opit_0_L6QQ_perm/CLK	u_tile/u_tex/u_addr/u_axis_s0/N66_13[2]_1/gateop_perm/I2	7
+
+[output] 9 / 2000; worst slack 0.566 ns
+0.566	u_tile/u_output/popped_r[4]/opit_0_inv_L6Q_perm/CLK	u_tile/u_output/g_pay[2].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[31]/opit_0_32X2DL6QL5Q/RADDR[0]	7
+0.567	u_tile/u_output/popped_r[4]/opit_0_inv_L6Q_perm/CLK	u_tile/u_output/tex0_r[51]/opit_0_L6Q_perm/CE	7
+0.567	u_tile/u_output/popped_r[4]/opit_0_inv_L6Q_perm/CLK	u_tile/u_output/tex1_r[50]/opit_0_L6Q_perm/CE	7
+0.573	u_tile/u_output/popped_r[4]/opit_0_inv_L6Q_perm/CLK	u_tile/u_output/g_pay[6].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[11]/opit_0_32X2DL6QL5Q/RADDR[0]	7
+0.577	u_tile/u_output/popped_r[4]/opit_0_inv_L6Q_perm/CLK	u_tile/u_output/g_pay[7].u_pay/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_32x32/mem_doreg[13]/opit_0_32X2DL6QL5Q/RADDR[0]	7
+
+[fetch input -> tile_index] 0 paths in slow setup report; worst 10
+
+[fetch bin_base/tile_index -> ar_addr] 3 paths in slow setup report; worst 10
+0.543	u_tile/u_fetch/g_block[4].u_hi/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[29]/opit_0_32X2DL6QL5Q/CLK	u_tile/u_fetch/ar_addr_r[16]/opit_0_L6Q_perm/I3	7
+0.589	u_tile/u_fetch/g_block[4].u_hi/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[29]/opit_0_32X2DL6QL5Q/CLK	u_tile/u_fetch/ar_addr_r[17]/opit_0_L6Q_perm/I3	8
+0.592	u_tile/u_fetch/g_block[4].u_hi/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[29]/opit_0_32X2DL6QL5Q/CLK	u_tile/u_fetch/ar_addr_r[15]/opit_0_L6Q_perm/I3	7
+
+[LOD inbound] 44 paths in slow setup report; worst 10
+0.279	u_tile/u_shade/u_lod/g_delta[0].u_delta/s2_raw_r[18]/opit_0_AQ_perm/CLK	u_tile/u_shade/u_lod/g_delta[0].u_delta/mag_r[15]/opit_0_L6Q_perm/I2	12
+0.286	u_tile/u_shade/u_lod/op_a_r[0][3]/opit_0_L6Q_perm/CLK	u_tile/u_shade/u_lod/g_delta[0].u_delta/s1_a_r[18]/opit_0_L6Q_perm/I5	11
+0.355	u_tile/u_shade/u_lod/op_a_r[0][3]/opit_0_L6Q_perm/CLK	u_tile/u_shade/u_lod/g_delta[0].u_delta/s1_b_r[18]/opit_0_L6Q_perm/I3	11
+0.367	u_tile/u_shade/u_lod/g_delta[0].u_delta/s2_raw_r[18]/opit_0_AQ_perm/CLK	u_tile/u_shade/u_lod/g_delta[0].u_delta/mag_r[17]/opit_0_L6Q_perm/I1	13
+0.371	u_tile/u_shade/u_lod/op_a_r[0][3]/opit_0_L6Q_perm/CLK	u_tile/u_shade/u_lod/g_delta[0].u_delta/s1_b_r[9]/opit_0_L6Q_perm/I0	9
+0.380	u_tile/u_shade/u_lod/op_a_r[0][7]/opit_0_L6Q_perm/CLK	u_tile/u_shade/u_lod/g_delta[0].u_delta/s1_b_r[2]/opit_0/D	9
+0.385	u_tile/u_shade/u_lod/op_a_r[0][3]/opit_0_L6Q_perm/CLK	u_tile/u_shade/u_lod/g_delta[0].u_delta/s1_b_r[14]/opit_0_L6Q_perm/I5	10
+0.393	u_tile/u_shade/u_lod/op_a_r[0][3]/opit_0_L6Q_perm/CLK	u_tile/u_shade/u_lod/g_delta[0].u_delta/s1_a_r[6]/opit_0_L6Q_perm/I5	9
+0.403	u_tile/u_shade/u_lod/op_a_r[0][7]/opit_0_L6Q_perm/CLK	u_tile/u_shade/u_lod/g_delta[0].u_delta/s1_b_r[1]/opit_0/D	9
+0.406	u_tile/u_shade/u_lod/op_a_r[0][3]/opit_0_L6Q_perm/CLK	u_tile/u_shade/u_lod/g_delta[0].u_delta/s1_a_r[12]/opit_0_L6Q_perm/I3	10
