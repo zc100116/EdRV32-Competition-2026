@@ -22,6 +22,8 @@ module edrv32_gpu2_tile_tex_addr (
     input wire [32:0] lane1_t_i,
     input wire [10:0] amount_s_i,
     input wire [10:0] amount_t_i,
+    // Rectangle request: coordinates are arithmetically right-shifted (2.11).
+    input wire floor_i,
     input wire [3:0] level_i,
     input wire linear_filter_i,
     input wire pair_i,
@@ -56,6 +58,7 @@ module edrv32_gpu2_tile_tex_addr (
     reg [32:0] a0_t1_r;
     reg [10:0] a0_amount_s_r;
     reg [10:0] a0_amount_t_r;
+    reg a0_floor_r;
     reg [3:0] a0_level_r;
     reg a0_linear_filter_r;
     reg a0_pair_r;
@@ -79,6 +82,7 @@ module edrv32_gpu2_tile_tex_addr (
             a0_t1_r <= lane1_t_i;
             a0_amount_s_r <= amount_s_i;
             a0_amount_t_r <= amount_t_i;
+            a0_floor_r <= floor_i;
             a0_level_r <= level_i;
             a0_linear_filter_r <= linear_filter_i;
             a0_pair_r <= pair_i;
@@ -93,6 +97,7 @@ module edrv32_gpu2_tile_tex_addr (
     edrv32_gpu2_tile_tex_axis_shift u_shift_s0 (
         .mantissa_i(a0_s0_r),
         .amount_i(a0_amount_s_r),
+        .floor_i(a0_floor_r),
         .sign_o(a0_s0_w[23]),
         .value_o(a0_s0_w[22:1]),
         .beyond_o(a0_s0_w[0])
@@ -100,6 +105,7 @@ module edrv32_gpu2_tile_tex_addr (
     edrv32_gpu2_tile_tex_axis_shift u_shift_t0 (
         .mantissa_i(a0_t0_r),
         .amount_i(a0_amount_t_r),
+        .floor_i(a0_floor_r),
         .sign_o(a0_t0_w[23]),
         .value_o(a0_t0_w[22:1]),
         .beyond_o(a0_t0_w[0])

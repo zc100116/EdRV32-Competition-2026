@@ -23,6 +23,9 @@ def generate(path):
         if rect:
             m = rng.randrange(-(1 << 32), 1 << 32)
             amount = 8 + rng.randrange(0, 11)
+            # Small values reach the floor edges: exact multiples, -1, just below zero.
+            if rng.random() < 0.3:
+                m = rng.randrange(-4096, 4096)
         else:
             m = rng.choice((-1, 1)) * rng.randrange(1 << 17, 1 << 18)
             amount = rng.choice((rng.randrange(-560, 560), rng.randrange(-30, 30)))

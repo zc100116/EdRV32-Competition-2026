@@ -2,7 +2,7 @@
 
 Expected colors come from tools/gpu/model/v2/texture.sample with per-level Q8
 coordinates from persp.texel_q8 (normalized) or the 2.11 rectangle rule
-(Q16.16 level-0 texels R-shifted by 8+k).
+(Q16.16 level-0 texels arithmetically right-shifted by 8+k).
 """
 from pathlib import Path
 import random
@@ -159,7 +159,7 @@ def generate(directory, seed, count):
         s1, t1 = s0 + ds, t0 + dt
         lanes = []
         for s, tt in ((s0, t0), (s1, t1))[:2 if pair else 1]:
-            coords = [(setup.shift(s, 8 + k), setup.shift(tt, 8 + k)) for k in range(t.count)]
+            coords = [(s >> (8 + k), tt >> (8 + k)) for k in range(t.count)]
             lanes.append(pack(model_sample(t, coords, lod)))
         requests.append((0, u, int(pair), mask33(s0), mask33(t0), mask33(s1), mask33(t1),
                          8, 8, 0, lod & 8191, 0, 0))

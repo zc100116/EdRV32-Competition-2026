@@ -220,6 +220,7 @@ module edrv32_gpu2_tile_tex (
         .lane1_t_i(f_t1_r),
         .amount_s_i(f_amount_s_r + {7'b0, f_step_s_w}),
         .amount_t_i(f_amount_t_r + {7'b0, f_step_t_w}),
+        .floor_i(!f_normalized_r),
         .level_i(f_level_w),
         .linear_filter_i(f_filter_r),
         .pair_i(f_pair_r && !f_split_r),
