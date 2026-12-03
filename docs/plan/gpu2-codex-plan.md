@@ -52,7 +52,7 @@ CLMA/CLMS；以 PDS 实测判定面积和时序，Yosys 只作估算。整 GPU �
   前 200 条 setup、前 20 条 setup 详情、前 20 条 hold、模块资源及原始报告路径。
   准备阶段未启动仿真、综合、PDS 或 worker。
 
-## 5. 后续顺序（待用户继续）
+## 5. 执行顺序（持续推进）
 
 1. 读取卡 173 的真实路径详情，定位总 WNS 的起终点；审阅继承的 LOD 修改，
    用现有 LOD 测试与 T 包 dense 吞吐测试确认功能和周期恢复。
@@ -70,6 +70,10 @@ CLMA/CLMS；以 PDS 实测判定面积和时序，Yosys 只作估算。整 GPU �
 - [x] 卡 173 实际最差路径定位：探针宽度输入经 fetch 地址运算到 first_addr。
 - [x] LOD 修复提交 `2cafb4520`：30000 组数值、package 三变体和吞吐通过；
   新增的现有场景吞吐比较在卡 173 原版上明确失败。
-- [ ] fetch 时序整改及新版 LOD 的 PDS 复测。
+- [x] fetch 首地址计算拆到现有两个寄存边界，提交 `5337f66c4`；
+  package 三变体通过，首片元、总周期、稳态吞吐和读请求数均不变。
+- [x] fetch/LOD 同条件 Yosys 对照：C01 驱动合计 +45 LUT、−115 FF（代理估算）。
+- [~] 新版 LOD/fetch 的 PDS 复测任务卡 C01；当前 T 包原有资源超预算，
+  依 CLAUDE.md §10.3，先提交实测和复测范围供用户决定是否允许本轮先测时序。
 - fetch 矩形 token 与 rect 文件仍为继承的在制改动，本轮不提交。
 - 证据：`docs/reports/2026-12-03-timing-gpu2-codex-card173-lod.md`。
