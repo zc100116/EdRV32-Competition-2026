@@ -9,9 +9,27 @@ module tb;
     wire [9:0] index0;
     wire [9:0] index1;
     wire [7:0] fraction;
-    edrv32_gpu2_tile_tex_axis dut (
+    wire sign, beyond, rect_sign, rect_beyond;
+    wire [21:0] value, rect_value;
+    edrv32_gpu2_tile_tex_axis_shift shift (
         .mantissa_i(mantissa),
         .amount_i(amount),
+        .sign_o(sign),
+        .value_o(value),
+        .beyond_o(beyond)
+    );
+    // The rectangle shift half must agree for amounts 8..18.
+    edrv32_gpu2_tile_tex_axis_rect rect (
+        .mantissa_i(mantissa),
+        .amount_i(amount[4:0]),
+        .sign_o(rect_sign),
+        .value_o(rect_value),
+        .beyond_o(rect_beyond)
+    );
+    edrv32_gpu2_tile_tex_axis dut (
+        .sign_i(sign),
+        .value_i(value),
+        .beyond_i(beyond),
         .size_log2_i(log2),
         .linear_size_i(linear_size),
         .size_minus1_i(size_minus1),
@@ -40,6 +58,10 @@ module tb;
             mantissa = v_m; amount = v_a; log2 = v_l; linear_size = v_ls;
             size_minus1 = v_s; filtering = v_f; mode = v_w;
             #1;
+            if (amount >= 8 && amount <= 18 &&
+                {rect_sign, rect_value, rect_beyond} !== {sign, value, beyond})
+                $fatal(1, "case %0d rect shift m=%h amount=%0d got %h exp %h", n, mantissa,
+                       amount, {rect_sign, rect_value, rect_beyond}, {sign, value, beyond});
             if (index0 !== e0 || index1 !== e1 || fraction !== ef)
                 $fatal(1, "case %0d m=%h amount=%h log2=%0d lin=%0d size-1=%0d filt=%0d mode=%0d got %0d %0d %h exp %0d %0d %h",
                        n, mantissa, amount, log2, linear_size, size_minus1, filtering, mode,

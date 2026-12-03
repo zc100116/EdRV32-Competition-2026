@@ -11,7 +11,7 @@ output = ROOT / 'build/gpu2rw/tex'
 case = output / f'seed{seed}'
 case.mkdir(parents=True, exist_ok=True)
 print('vectors', generate(case, seed, count))
-sources = [line for line in (ROOT / 'build/gpu2rw/tex.f').read_text().split() if line]
+sources = (ROOT / 'verif/unit/gpu2_tile_tex/files.f').read_text().split()
 subprocess.run(['verilator', '--binary', '--timing', '-j', '1', '-Wno-fatal', '-Wno-lint',
                 '-Wno-style', '-Wno-INITIALDLY', '-Irtl/include', '--top-module', 'tb', '--Mdir',
                 str(output / 'obj'), '-o', 'sim', *sources, 'verif/unit/gpu2_tile_tex/tb.sv'],

@@ -6,7 +6,7 @@
 // Description: Per-primitive, per-tile triangle geometry: orientation, deltas, anchor offsets,
 //              relocation multipliers, inverse area, clipped quad range and the three edge
 //              functions at the first pixel (biased -1 on non-top-left edges) with their
-//              per-pixel steps. One triangle about every 21 clocks; valid/ready on both sides.
+//              per-pixel steps. One triangle about every 23 clocks; valid/ready on both sides.
 // Clock domain: clk_gpu.
 module edrv32_gpu2_tile_geom (
     // Clock and reset.
@@ -66,7 +66,7 @@ module edrv32_gpu2_tile_geom (
     output wire [65:0] out_step_x_o,
     output wire [65:0] out_step_y_o
 );
-    localparam LAST = 5'd21;
+    localparam LAST = 5'd22;
 
     reg busy_r;
     reg done_r;
@@ -167,14 +167,11 @@ module edrv32_gpu2_tile_geom (
     assign bx1_full_w = (max_x_w - 32'sd8) >>> 4;
     assign by0_full_w = (min_y_w + 32'sd7) >>> 4;
     assign by1_full_w = (max_y_w - 32'sd8) >>> 4;
-    wire signed [27:0] bx0_w;
-    wire signed [27:0] bx1_w;
-    wire signed [27:0] by0_w;
-    wire signed [27:0] by1_w;
-    assign bx0_w = bx0_full_w[27:0];
-    assign bx1_w = bx1_full_w[27:0];
-    assign by0_w = by0_full_w[27:0];
-    assign by1_w = by1_full_w[27:0];
+    // Registered at cycle 0; the clip window is taken at cycle 1.
+    reg signed [27:0] bx0_r;
+    reg signed [27:0] bx1_r;
+    reg signed [27:0] by0_r;
+    reg signed [27:0] by1_r;
     // Clip window: tile, target, scissor (inclusive pixel bounds).
     wire signed [27:0] tile_x0_w;
     wire signed [27:0] tile_y0_w;
@@ -219,11 +216,17 @@ module edrv32_gpu2_tile_geom (
     reg [17:0] dx3_r;
     reg [17:0] dy3_r;
     always @(posedge clk_i) begin
+        if (busy_r && cycle_r == 5'd1) begin
+            clip_x0_r <= smax(smax(bx0_r, tile_x0_w), sc_x0_w);
+            clip_y0_r <= smax(smax(by0_r, tile_y0_w), sc_y0_w);
+            clip_x1_r <= smin(smin(smin(bx1_r, tile_x1_w), {16'b0, tw_r} - 28'sd1), sc_x1_w);
+            clip_y1_r <= smin(smin(smin(by1_r, tile_y1_w), {16'b0, th_r} - 28'sd1), sc_y1_w);
+        end
         if (busy_r && cycle_r == 5'd0) begin
-            clip_x0_r <= smax(smax(bx0_w, tile_x0_w), sc_x0_w);
-            clip_y0_r <= smax(smax(by0_w, tile_y0_w), sc_y0_w);
-            clip_x1_r <= smin(smin(smin(bx1_w, tile_x1_w), {16'b0, tw_r} - 28'sd1), sc_x1_w);
-            clip_y1_r <= smin(smin(smin(by1_w, tile_y1_w), {16'b0, th_r} - 28'sd1), sc_y1_w);
+            bx0_r <= bx0_full_w[27:0];
+            bx1_r <= bx1_full_w[27:0];
+            by0_r <= by0_full_w[27:0];
+            by1_r <= by1_full_w[27:0];
             // anchor*16 = floor(min/1024)*1024.
             anchor_x_r <= {min_x_w[18:10], 10'b0};
             anchor_y_r <= {min_y_w[18:10], 10'b0};
@@ -240,7 +243,7 @@ module edrv32_gpu2_tile_geom (
     assign unused_bbox_w = {bx0_full_w[31:28], bx1_full_w[31:28], by0_full_w[31:28],
         by1_full_w[31:28]};
 
-    // ---------------------------------------------------------------- cycle 1: first pixel
+    // ---------------------------------------------------------------- cycle 2: first pixel
     reg empty_r;
     reg [5:0] cx0_r;
     reg [5:0] cy0_r;
@@ -272,7 +275,7 @@ module edrv32_gpu2_tile_geom (
     assign px_w = {3'b0, tx_r, 4'b0} + {9'b0, cx0_w[5:1], 5'b0} + 19'd8;
     assign py_w = {3'b0, ty_r, 4'b0} + {9'b0, cy0_w[5:1], 5'b0} + 19'd8;
     always @(posedge clk_i) begin
-        if (busy_r && cycle_r == 5'd1) begin
+        if (busy_r && cycle_r == 5'd2) begin
             empty_r <= clip_x0_r > clip_x1_r || clip_y0_r > clip_y1_r;
             cx0_r <= cx0_w[5:0];
             cy0_r <= cy0_w[5:0];
@@ -377,9 +380,18 @@ module edrv32_gpu2_tile_geom (
             if (abs_area_w[b]) k_w = b[5:0];
         end
     end
+    // |A| and k at cycle 5; m and the final k at cycle 6.
+    reg [37:0] abs_area_r;
+    reg [5:0] k0_r;
+    always @(posedge clk_i) begin
+        if (busy_r && cycle_r == 5'd5) begin
+            abs_area_r <= abs_area_w;
+            k0_r <= k_w;
+        end
+    end
     // m = R(|A| * 2^(31-k)) in [2^31, 2^32]; window with the leading one at bit 32.
     wire [69:0] window_w;
-    assign window_w = {abs_area_w, 32'b0} >> k_w;
+    assign window_w = {abs_area_r, 32'b0} >> k0_r;
     wire [32:0] m_round_w;
     assign m_round_w = {1'b0, window_w[32:1]} + {32'b0, window_w[0]};
     wire [36:0] unused_window_w;
@@ -387,9 +399,9 @@ module edrv32_gpu2_tile_geom (
     reg [31:0] m_r;
     reg [5:0] k_r;
     always @(posedge clk_i) begin
-        if (busy_r && cycle_r == 5'd5) begin
+        if (busy_r && cycle_r == 5'd6) begin
             m_r <= m_round_w[32] ? 32'h80000000 : m_round_w[31:0];
-            k_r <= k_w + {5'b0, m_round_w[32]};
+            k_r <= k0_r + {5'b0, m_round_w[32]};
         end
     end
     reg [30:0] seed_w;
@@ -462,13 +474,13 @@ module edrv32_gpu2_tile_geom (
         endcase
     end
 
-    // ---------------------------------------------------------------- cycles 6-21: Newton
-    // Two steps y = R(y*(2^32 - R(m*y/2^31))/2^31): multiply at 6, 9, 12, 15 (three-clock
+    // ---------------------------------------------------------------- cycles 7-22: Newton
+    // Two steps y = R(y*(2^32 - R(m*y/2^31))/2^31): multiply at 9, 12, 15, 18 (three-clock
     // turns: two APM edges plus the rounding register).
     reg [30:0] y_r;
     reg [31:0] t_r;
     wire newton_mul_w;
-    assign newton_mul_w = cycle_r == 5'd8 || cycle_r == 5'd14;
+    assign newton_mul_w = cycle_r == 5'd9 || cycle_r == 5'd15;
     wire [31:0] mul_b_w;
     assign mul_b_w = newton_mul_w ? m_r : t_r;
     wire [42:0] n_ll_w;
@@ -516,11 +528,11 @@ module edrv32_gpu2_tile_geom (
     wire [29:0] unused_round_w;
     assign unused_round_w = n_prod_w[29:0];
     always @(posedge clk_i) begin
-        if (busy_r && cycle_r == 5'd6) y_r <= seed_w;
-        // m*y products appear at 10 and 16: t = 2^32 - R(m*y/2^31).
-        if (busy_r && (cycle_r == 5'd10 || cycle_r == 5'd16)) t_r <= 32'd0 - n_round_w[31:0];
-        // y*t products appear at 13 and 19.
-        if (busy_r && (cycle_r == 5'd13 || cycle_r == 5'd19)) y_r <= n_round_w[30:0];
+        if (busy_r && cycle_r == 5'd7) y_r <= seed_w;
+        // m*y products appear at 11 and 17: t = 2^32 - R(m*y/2^31).
+        if (busy_r && (cycle_r == 5'd11 || cycle_r == 5'd17)) t_r <= 32'd0 - n_round_w[31:0];
+        // y*t products appear at 14 and 20.
+        if (busy_r && (cycle_r == 5'd14 || cycle_r == 5'd20)) y_r <= n_round_w[30:0];
     end
     wire [1:0] unused_n_round_w;
     assign unused_n_round_w = n_round_w[32:31];
