@@ -5,7 +5,9 @@
 module edrv32_gpu2_tile_log8 (
     // Normalized fractional index and rounded Q8 logarithm fraction.
     input wire [7:0] index_i,
-    output reg [7:0] fraction_o
+    // LUT ROM, not a DRM block: DRM is the scarce resource (card 175 put each instance in
+    // half a DRM).
+    (* syn_romstyle = "logic" *) output reg [7:0] fraction_o
 );
     always @(*) begin
         fraction_o = 8'b0;

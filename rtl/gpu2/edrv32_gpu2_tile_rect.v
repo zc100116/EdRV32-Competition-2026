@@ -186,12 +186,15 @@ module edrv32_gpu2_tile_rect (
     // ---------------------------------------------------------------- unit lambda
     // Largest |derivative| (Q16 texels), normalized 8 or 1 places per clock; lambda =
     // (exponent-16)*256 + log8(next 8 bits), 0 for a zero span (persp.lod_span).
+    // State 0 takes five clocks: |word| is registered (RAM exit, rule A2) and compared with
+    // the running maximum on the next clock.
     reg [1:0] lod_state_r;
-    reg [1:0] lod_idx_r;
+    reg [2:0] lod_idx_r;
     reg [31:0] span_r;
+    reg [31:0] lod_abs_r;
     reg [4:0] lod_count_r;
     wire [31:0] lod_word_w;
-    assign lod_word_w = word_w[{1'b0, lod_idx_r} + 3'd2];
+    assign lod_word_w = word_w[{1'b0, lod_idx_r[1:0]} + 3'd2];
     wire [31:0] lod_abs_w;
     assign lod_abs_w = lod_word_w[31] ? 32'd0 - lod_word_w : lod_word_w;
     wire lod_done_w;
@@ -257,7 +260,7 @@ module edrv32_gpu2_tile_rect (
             end else if (state_r == S_UNIT) begin
                 if (!acc_done_r && acc_pass_r && acc_last_w) acc_done_r <= 1'b1;
                 // 0: maximum over four words, 1: normalize, 2: table into lod_r, 3: done.
-                if (lod_state_r == 2'd0 && lod_idx_r == 2'd3) lod_state_r <= 2'd1;
+                if (lod_state_r == 2'd0 && lod_idx_r == 3'd4) lod_state_r <= 2'd1;
                 if (lod_state_r == 2'd1 && (span_r == 32'd0 || span_r[31])) begin
                     lod_state_r <= 2'd2;
                 end
@@ -322,7 +325,7 @@ module edrv32_gpu2_tile_rect (
             mc_t_r <= {word_w[3][31], word_w[3]};
             acc_s_r <= {word_w[0][31], word_w[0]};
             acc_t_r <= {word_w[1][31], word_w[1]};
-            lod_idx_r <= 2'd0;
+            lod_idx_r <= 3'd0;
             lod_count_r <= 5'd0;
         end else if (state_r == S_UNIT) begin
             if (!acc_done_r) begin
@@ -341,8 +344,11 @@ module edrv32_gpu2_tile_rect (
                 end
             end
             if (lod_state_r == 2'd0) begin
-                lod_idx_r <= lod_idx_r + 2'd1;
-                if (lod_idx_r == 2'd0 || lod_abs_w > span_r) span_r <= lod_abs_w;
+                lod_idx_r <= lod_idx_r + 3'd1;
+                lod_abs_r <= lod_abs_w;
+                if (lod_idx_r == 3'd1 || (lod_idx_r != 3'd0 && lod_abs_r > span_r)) begin
+                    span_r <= lod_abs_r;
+                end
             end else if (lod_state_r == 2'd1 && span_r != 32'd0 && !span_r[31]) begin
                 if (span_r[31:24] == 8'd0) begin
                     span_r <= {span_r[23:0], 8'b0};

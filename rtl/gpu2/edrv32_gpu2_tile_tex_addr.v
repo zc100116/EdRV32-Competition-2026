@@ -220,8 +220,6 @@ module edrv32_gpu2_tile_tex_addr (
     assign a1_width_m1_w = a1_info_r[0] ? state1_i[52:43] : state0_i[52:43];
     wire [9:0] a1_height_m1_w;
     assign a1_height_m1_w = a1_info_r[0] ? state1_i[62:53] : state0_i[62:53];
-    wire [15:0] a1_pitch_w;
-    assign a1_pitch_w = a1_info_r[0] ? state1_i[78:63] : state0_i[78:63];
     wire [1:0] a1_wrap_s_w;
     assign a1_wrap_s_w = a1_info_r[0] ? state1_i[80:79] : state0_i[80:79];
     wire [1:0] a1_wrap_t_w;
@@ -357,18 +355,22 @@ module edrv32_gpu2_tile_tex_addr (
     wire [35:0] row_b_w;
     wire [19:0] unused_row_w;
     assign unused_row_w = {row_a_w[35:26], row_b_w[35:26]};
-    edrv32_apm_gpu2_geom_s18xs18 u_row_a (
+    // Operands from the A2 flip-flops into the multiplier register (same A3 arrival as
+    // input + multiplier registers fed from A1; no coordinate logic before the APM pins).
+    wire [15:0] a2_pitch_w;
+    assign a2_pitch_w = a2_info_r[0] ? state1_i[78:63] : state0_i[78:63];
+    edrv32_apm_gpu2_tile_s18xs18_m u_row_a (
         .clk_i(clk_i),
         .enable_i(advance_i),
-        .a_i({8'b0, a1_ya0_w}),
-        .b_i({2'b0, a1_pitch_w}),
+        .a_i({8'b0, a2_ya0_r}),
+        .b_i({2'b0, a2_pitch_w}),
         .product_o(row_a_w)
     );
-    edrv32_apm_gpu2_geom_s18xs18 u_row_b (
+    edrv32_apm_gpu2_tile_s18xs18_m u_row_b (
         .clk_i(clk_i),
         .enable_i(advance_i),
-        .a_i({8'b0, a1_yb0_w}),
-        .b_i({2'b0, a1_pitch_w}),
+        .a_i({8'b0, a2_yb0_r}),
+        .b_i({2'b0, a2_pitch_w}),
         .product_o(row_b_w)
     );
 

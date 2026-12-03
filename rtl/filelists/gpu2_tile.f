@@ -4,6 +4,7 @@
 ../tech/edrv32_ram_gpu2_tile_32x32.v
 ../tech/edrv32_rom_gpu2_tile_p18.v
 ../tech/edrv32_apm_gpu2_geom_s18xs18.v
+../tech/edrv32_apm_gpu2_tile_s18xs18_m.v
 ../tech/edrv32_ram_gpu2_tile_64x32.v
 ../tech/edrv32_ram_gpu2_sdp36.v
 ../common/edrv32_sync_fifo_ram.v

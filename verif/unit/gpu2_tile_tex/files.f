@@ -3,6 +3,7 @@ rtl/common/edrv32_sync_fifo_ram.v
 rtl/tech/edrv32_ram_gpu2_tile_64x32.v
 rtl/tech/edrv32_ram_gpu2_sdp36.v
 rtl/tech/edrv32_apm_gpu2_geom_s18xs18.v
+rtl/tech/edrv32_apm_gpu2_tile_s18xs18_m.v
 rtl/gpu2/edrv32_gpu2_tile_lram64x128.v
 rtl/gpu2/edrv32_gpu2_tile_msb.v
 rtl/gpu2/edrv32_gpu2_tile_tex_axis_shift.v

@@ -40,7 +40,7 @@ module edrv32_gpu2_tile_tex_level (
 
     assign filter_linear_o = magnify_w ? mag_filter_i : min_filter_i[0];
     assign level0_o = !mipmap_w ? 4'd0 :
-                      mip_linear_w ? clamped_w[11:8] : rounded_w[11:8];
+        mip_linear_w ? clamped_w[11:8] : rounded_w[11:8];
     assign level1_o = clamped_w[11:8] + 4'd1;
     assign fraction_o = clamped_w[7:0];
     assign trilinear_o = mipmap_w && mip_linear_w && clamped_w[7:0] != 8'd0;

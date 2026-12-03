@@ -16,6 +16,7 @@ RAS用寄存器，整数乘法由综合推断，无需额外IP。
 | `ip_lutram_gpu2_geom_word16_128` | 分布式 RAM，组合读 | 128×16 | `edrv32_ram_gpu2_geom_word16_128` | G常量，两读副本 | [ip_lutram_gpu2_geom_word16_128.md](ip_lutram_gpu2_geom_word16_128.md) | 待生成 |
 | `ip_lutram_gpu2_geom_word16_256` | 分布式 RAM，组合读 | 256×16 | `edrv32_ram_gpu2_geom_word16_256` | G裁剪工作集、bin元数据 | [ip_lutram_gpu2_geom_word16_256.md](ip_lutram_gpu2_geom_word16_256.md) | 待生成 |
 | —（`GTP_APM_E2`） | APM 完整乘法 | signed18×18，两拍 | `edrv32_apm_gpu2_geom_s18xs18` | G面积，2实例 | [apm_gpu2_geom_s18xs18.md](apm_gpu2_geom_s18xs18.md) | 原语，待探针 |
+| —（`GTP_APM_E2`） | APM 完整乘法 | signed18×18，一拍（只有乘法寄存器） | `edrv32_apm_gpu2_tile_s18xs18_m` | T纹理线性行，2实例 | [apm_gpu2_tile_s18xs18_m.md](apm_gpu2_tile_s18xs18_m.md) | 原语，待探针 |
 | —（`GTP_APM_E2`） | APM 完整乘法 | signed25×18，两拍 | `edrv32_apm_gpu2_tile_s25xs18` | T几何6、setup 15、PolygonOffset 3、透视4，共28实例 | [apm_gpu2_tile_s25xs18.md](apm_gpu2_tile_s25xs18.md) | 原语，待探针 |
 | `ip_lutram_gpu2_geom_word16` | 分布式 RAM，组合读 | 512×16 | `edrv32_ram_gpu2_geom_word16` | G包字段存储 | [ip_lutram_gpu2_geom_word16.md](ip_lutram_gpu2_geom_word16.md) | 待生成 |
 | `ip_lutram_cpu2_rf` | 分布式 RAM，组合读 | 32×32 | `edrv32_ram_cpu2_rf` | W1 RF×2/W2 RF×8；AGU及完成队列数据/元数据共用 | [ip_lutram_cpu2_rf.md](ip_lutram_cpu2_rf.md) | 整核待生成 |

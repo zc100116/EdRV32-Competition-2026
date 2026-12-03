@@ -68,7 +68,8 @@ def check(path):
             if not name.endswith(suffixes):
                 report(number, f'{port[1]} port {name} requires direction suffix')
         forbidden = r'\b(logic|bit|int|byte|shortint|longint|string|struct|union|class|program|modport|clocking|unique|priority|timeunit|timeprecision|always_comb|always_ff|always_latch|typedef|struct|enum|interface|package|endpackage|casex|force|release|fork|join)\b'
-        match = re.search(forbidden, line)
+        # String literals (attribute values such as syn_romstyle) are not syntax.
+        match = re.search(forbidden, re.sub(r'"[^"\n]*"', '""', line))
         if match:
             report(number, f'forbidden syntax {match[0]}')
         if re.search(r'\binitial\b', line) and 'tech' not in path.parts:

@@ -15,7 +15,7 @@ module edrv32_gpu2_tile_tex_decode (
     // R/B swap applies only to the 32-bit formats (2.11).
     wire [31:0] texel_w;
     assign texel_w = (swap_i && format_i[2:1] == 2'b00) ?
-                     {texel_i[31:24], texel_i[7:0], texel_i[15:8], texel_i[23:16]} : texel_i;
+        {texel_i[31:24], texel_i[7:0], texel_i[15:8], texel_i[23:16]} : texel_i;
 
     reg [31:0] decoded_w;
     always @(*) begin
@@ -27,11 +27,11 @@ module edrv32_gpu2_tile_tex_decode (
             3'd3: decoded_w = {8'hff, {3{texel_w[7:0]}}};
             3'd4: decoded_w = {texel_w[7:0], 24'b0};
             3'd5: decoded_w = {8'hff, texel_w[4:0], texel_w[4:2], texel_w[10:5], texel_w[10:9],
-                               texel_w[15:11], texel_w[15:13]};
+                texel_w[15:11], texel_w[15:13]};
             3'd6: decoded_w = {{2{texel_w[3:0]}}, {2{texel_w[7:4]}}, {2{texel_w[11:8]}},
-                               {2{texel_w[15:12]}}};
+                {2{texel_w[15:12]}}};
             3'd7: decoded_w = {{8{texel_w[0]}}, texel_w[5:1], texel_w[5:3], texel_w[10:6],
-                               texel_w[10:8], texel_w[15:11], texel_w[15:13]};
+                texel_w[10:8], texel_w[15:11], texel_w[15:13]};
             default: decoded_w = texel_w;
         endcase
     end
