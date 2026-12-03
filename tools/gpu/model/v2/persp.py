@@ -81,6 +81,11 @@ def lod(quad, width, height):
         for c in (0, 1):
             delta = subtract(scaled[b][c], scaled[a][c])
             span = max(span, shift(abs(delta.m), -delta.e - 16))
+    return lod_span(span)
+
+
+def lod_span(span):
+    """Q16 texel span -> signed Q8 lambda (Q8 log2 table); a zero span gives zero."""
     if not span:
         return 0
     exponent = span.bit_length() - 1

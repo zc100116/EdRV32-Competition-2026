@@ -229,7 +229,7 @@ def primitive(ddr, addresses, provoking, state, target, origin, buffer):
                 continue
             primary = tuple(setup.fixed_output(fixed[f'c{c}'], origin, x, y, 255)
                             for c in range(4))
-            color = primary
+            texels = []
             for unit, t in enumerate(state.textures):
                 if not t.enabled:
                     continue
@@ -240,22 +240,75 @@ def primitive(ddr, addresses, provoking, state, target, origin, buffer):
                     lods[key] = persp.lod(quad, t.width, t.height)
                 coords = [persp.texel_q8(uv(unit, x, y), max(1, t.width >> k),
                                         max(1, t.height >> k)) for k in range(t.count)]
-                texel = texture.sample(images[unit], coords, lods[key], t.minimum,
-                                       t.maximum, t.wrap_s, t.wrap_t)
-                color = env.apply(color, texel, t.base_format, t.mode, t.constant,
-                                  primary, t.combine)
-            if state.flags & (1 << 10):
-                color = pixel.fog_q12(color, setup.fixed_output(fixed['fog'], origin, x, y, 4096),
-                                      state.fog_rgb)
-            color = color[:3] + (pixel.nearest(pixel.Fraction(color[3] * c, 255)),)
+                texels.append(texture.sample(images[unit], coords, lods[key], t.minimum,
+                                             t.maximum, t.wrap_s, t.wrap_t))
+            fog = (setup.fixed_output(fixed['fog'], origin, x, y, 4096)
+                   if state.flags & (1 << 10) else None)
             depth = setup.fixed_output(fixed['z'], origin, x, y, depth_max)
-            old = buffer[x, y]
-            source = pixel.output(color, target.color_format)
-            blended = (pixel.blend(color, pixel.destination_rgba8(old.color, target.color_format),
-                                   state.source_factor, state.destination_factor,
-                                   target.color_format)
-                       if state.flags & (1 << 15) and not state.pixel.logic_enabled else source)
-            buffer[x, y] = pixel.fragment(old, state.pixel, color[3], depth, source, blended)
+            fragment(buffer, x, y, state, target, primary, texels, fog, c, depth)
+
+
+def fragment(buffer, x, y, state, target, primary, texels, fog, coverage, depth):
+    """§2.9 serial pixel order from PRIMARY, the enabled units' filtered texels in unit
+    order, the Q12 fog factor (None when fog is off), smooth coverage and depth."""
+    color = primary
+    for t, texel in zip((t for t in state.textures if t.enabled), texels):
+        color = env.apply(color, texel, t.base_format, t.mode, t.constant, primary, t.combine)
+    if fog is not None:
+        color = pixel.fog_q12(color, fog, state.fog_rgb)
+    color = color[:3] + (pixel.nearest(pixel.Fraction(color[3] * coverage, 255)),)
+    old = buffer[x, y]
+    source = pixel.output(color, target.color_format)
+    blended = (pixel.blend(color, pixel.destination_rgba8(old.color, target.color_format),
+                           state.source_factor, state.destination_factor, target.color_format)
+               if state.flags & (1 << 15) and not state.pixel.logic_enabled else source)
+    buffer[x, y] = pixel.fragment(old, state.pixel, color[3], depth, source, blended)
+
+
+def signed32(value):
+    return value - (1 << 32) if value & (1 << 31) else value
+
+
+def rect(ddr, address, state, target, origin, buffer):
+    """§2.11 DRAW_RECT record: half-open Q4 pixel-center box, constant Z/PRIMARY/fog,
+    affine Q16.16 texel coordinates from the first covered pixel, one LOD per rectangle."""
+    w = words(ddr, address, 24)
+    x0, y0, x1, y1 = (signed32(v) for v in w[:4])
+    depth_max = (1 << target.depth_bits) - 1
+    depth = min(depth_max, max(0, pixel.nearest(fp_exact(w[4]) * depth_max)))
+    primary = rgba(w[5])
+    fog = (w[6] & 8191) if state.flags & (1 << 10) else None
+    discard = bool(w[6] & (1 << 13))
+    xs = -((8 - x0) // 16)
+    ys = -((8 - y0) // 16)
+    units = []
+    for unit, t in enumerate(state.textures):
+        if not t.enabled:
+            continue
+        s0, t0, dsdx, dtdx, dsdy, dtdy = (signed32(v) for v in w[8 + 8 * unit:14 + 8 * unit])
+        lod = persp.lod_span(max(abs(dsdx), abs(dtdx), abs(dsdy), abs(dtdy)))
+        images = texture.read_levels(ddr, t.base, t.width, t.height, t.format, t.count)
+        units.append((t, images, s0, t0, dsdx, dtdx, dsdy, dtdy, lod))
+    for y in range(origin[1], origin[1] + 64):
+        if not y0 <= 16 * y + 8 < y1:
+            continue
+        for x in range(origin[0], origin[0] + 64):
+            if not x0 <= 16 * x + 8 < x1:
+                continue
+            if (x, y) not in buffer or (state.flags & 1 and not inside(state.scissor, x, y)):
+                continue
+            texels = []
+            for i, (t, images, s0, t0, dsdx, dtdx, dsdy, dtdy, lod) in enumerate(units):
+                s = s0 + (x - xs) * dsdx + (y - ys) * dsdy
+                tt = t0 + (x - xs) * dtdx + (y - ys) * dtdy
+                if i == 0 and discard and not (0 <= s < t.width << 16 and
+                                               0 <= tt < t.height << 16):
+                    break
+                coords = [(s >> (8 + k), tt >> (8 + k)) for k in range(t.count)]
+                texels.append(texture.sample(images, coords, lod, t.minimum, t.maximum,
+                                             t.wrap_s, t.wrap_t))
+            else:
+                fragment(buffer, x, y, state, target, primary, texels, fog, 255, depth)
 
 
 def render_frame(ddr, target_address, tile_range):
@@ -284,6 +337,8 @@ def render_frame(ddr, target_address, tile_range):
                     elif kind in (1, 2):
                         primitive(ddr, addresses[:3 - kind], 2 - kind,
                                   state, target, origin, buffer)
+                    elif kind == 5:
+                        rect(ddr, addresses[0], state, target, origin, buffer)
                 block = (w[15] & ((1 << 26) - 1)) * 64
             for (x, y), value in buffer.items():
                 target.write(ddr, x, y, value)

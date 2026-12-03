@@ -548,11 +548,39 @@ def test_pipeline():
     return count
 
 
+def test_rects():
+    count = 0
+    for discard, scissor in product((False, True), repeat=2):
+        s = Scene(8, 8)
+        base = 0x40000
+        for y, x in product(range(4), repeat=2):
+            s.ddr.write(base + (y * 4 + x) * 4, bytes((40 * x, 40 * y, 7, 255)))
+        # RGBA8 4x4, one level, NEAREST, REPLACE.
+        t0 = 1 | 4 << 4 | 2 << 7 | 2 << 11 | 3 << 25
+        s.set_state(int(scissor), modify={1: 2 | 1 << 12, 2: 6 | 6 << 12, 8: t0, 9: base})
+        # Pixel centers 16x+8 in [16, 80): x, y = 1..4; one texel per pixel, s starts at -1
+        # texel when discarding so column 1 leaves through the out-of-range rule.
+        s0 = -(1 << 16) if discard else 0
+        record = [16, 16, 80, 80, fp32.pack(1, -1), 0xff0000ff, int(discard) << 13, 0,
+                  s0 & 0xffffffff, 0, 1 << 16, 0, 0, 1 << 16] + [0] * 10
+        s.put(0x5000, record)
+        s.list(0, [s.item(3, s.state), s.item(5, 0x5000)])
+        s.render()
+        for y, x in product(range(8), repeat=2):
+            u = x - 1 + s0 // 65536
+            active = (1 <= x <= 4 and 1 <= y <= 4 and (not scissor or 2 <= x < 8 and 1 <= y < 7)
+                      and (not discard or u >= 0))
+            expected = (40 * u, 40 * (y - 1), 7, 255) if active else (0,) * 4
+            assert s.read(x, y)[0] == expected, (discard, scissor, x, y, s.read(x, y))
+        count += 1
+    return count
+
+
 def main():
     counts = {name: test() for name, test in (('perspective_lod', test_perspective),
               ('texture_storage', test_storage), ('clear_load_store', test_clear_load_store),
               ('triangles', test_triangles), ('two_textures', test_two_textures),
-              ('pipeline', test_pipeline))}
+              ('pipeline', test_pipeline), ('rects', test_rects))}
     counts['original_probes'], counts['integer_identities'] = test_original_probes()
     print('PASS', counts)
 
