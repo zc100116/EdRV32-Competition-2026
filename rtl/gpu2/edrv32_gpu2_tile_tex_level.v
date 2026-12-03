@@ -27,8 +27,11 @@ module edrv32_gpu2_tile_tex_level (
     assign top_w = {level_max_i, 8'b0};
     wire [11:0] clamped_w;
     assign clamped_w = (lod_i[11:0] > top_w) ? top_w : lod_i[11:0];
-    wire [12:0] rounded_w;
-    assign rounded_w = {1'b0, clamped_w} + 13'd127;
+    // (lambda + 127) >> 8 fits four bits: lambda <= 2560.
+    wire [11:0] rounded_w;
+    assign rounded_w = clamped_w + 12'd127;
+    wire [7:0] unused_rounded_w;
+    assign unused_rounded_w = rounded_w[7:0];
 
     wire mipmap_w;
     wire mip_linear_w;

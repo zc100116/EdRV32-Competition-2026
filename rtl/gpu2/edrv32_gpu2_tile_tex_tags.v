@@ -2,7 +2,7 @@
 // Spec: gpu-v2-spec 2.8 (texture cache: misses never change results; TEX_INVALIDATE);
 //       design/2026-12-02-gpu2-rewrite-microarch 5.4 (in-order miss handling).
 // Description: Tag stage T1 of the in-order texture cache. Four direct-mapped tag banks
-//              (line classes), 256 sets each in DRM. A miss rewrites the tag at once and
+//              (line classes), 256 sets each in distributed RAM. A miss rewrites the tag at once and
 //              queues the fill; the data stage applies fills in pass order, so a replaced
 //              line is always read by earlier passes before its new data lands.
 //              Also aggregates taps per tag bank / data bank and splits conflicting pairs.
@@ -46,8 +46,8 @@ module edrv32_gpu2_tile_tex_tags (
     // Line fills started this clock (PERF5).
     output wire [2:0] perf_miss_o
 );
-    // Fill buffer holds 512 beats; a pass reserves at most 4 lines x 2 beats.
-    localparam [9:0] BEATS_MARGIN = 10'd504;
+    // Fill buffer holds 64 beats; a pass reserves at most 4 lines x 2 beats.
+    localparam [6:0] BEATS_MARGIN = 7'd56;
 
     // ------------------------------------------------------------------
     // Pair split and per-bank aggregation (combinational from A5).
@@ -110,7 +110,7 @@ module edrv32_gpu2_tile_tex_tags (
     reg t1_valid_r;
     reg sweep_r;
     reg [7:0] sweep_set_r;
-    reg [9:0] reserved_r;
+    reg [6:0] reserved_r;
     wire miss_ready_w;
     wire t1_go_w;
     wire t1_free_w;
@@ -184,10 +184,10 @@ module edrv32_gpu2_tile_tex_tags (
     end
 
     // ------------------------------------------------------------------
-    // Tag banks: {valid, linear, bytes[1:0], line[26:0]} in DRM, with a one-write
+    // Tag banks: {valid, linear, bytes[1:0], line[26:0]}, with a one-write
     // forward for the read issued on the edge of the previous pass's write.
     // ------------------------------------------------------------------
-    wire [143:0] tag_q_w;
+    wire [127:0] tag_q_w;
     reg [3:0] fwd_valid_r;
     reg [31:0] fwd_set_r;
     reg [119:0] fwd_tag_r;
@@ -199,20 +199,20 @@ module edrv32_gpu2_tile_tex_tags (
             wire [7:0] wr_set_w;
             wire [30:0] stored_w;
             wire [30:0] current_w;
-            wire [4:0] unused_q_w;
+            wire unused_q_w;
             assign wr_w = sweep_r || (t1_leave_w && miss_w[g]);
             assign wr_set_w = sweep_r ? sweep_set_r : t1_set_r[g*8 +: 8];
-            edrv32_ram_gpu2_sdp36 u_tag (
+            edrv32_gpu2_tile_tex_tagram u_tag (
                 .clk_i(clk_i),
                 .wr_en_i(wr_w),
-                .wr_addr_i({2'b0, wr_set_w}),
-                .wr_data_i({5'b0, !sweep_r, t1_tag_r[g*30 +: 30]}),
+                .wr_addr_i(wr_set_w),
+                .wr_data_i({1'b0, !sweep_r, t1_tag_r[g*30 +: 30]}),
                 .rd_en_i(t1_load_w),
-                .rd_addr_i({2'b0, set_w[g*8 +: 8]}),
-                .rd_data_o(tag_q_w[g*36 +: 36])
+                .rd_addr_i(set_w[g*8 +: 8]),
+                .rd_data_o(tag_q_w[g*32 +: 32])
             );
-            assign stored_w = tag_q_w[g*36 +: 31];
-            assign unused_q_w = tag_q_w[g*36+31 +: 5];
+            assign stored_w = tag_q_w[g*32 +: 31];
+            assign unused_q_w = tag_q_w[g*32+31];
             assign current_w = (fwd_valid_r[g] && fwd_set_r[g*8 +: 8] == t1_set_r[g*8 +: 8]) ?
                                {1'b1, fwd_tag_r[g*30 +: 30]} : stored_w;
             assign miss_w[g] = t1_need_r[g] &&
@@ -278,9 +278,9 @@ module edrv32_gpu2_tile_tex_tags (
                                      {miss_count_w, 1'b0}) : 4'd0;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
-            reserved_r <= 10'd0;
+            reserved_r <= 7'd0;
         end else begin
-            reserved_r <= reserved_r + {6'b0, reserve_w} - {9'b0, beat_pop_i};
+            reserved_r <= reserved_r + {3'b0, reserve_w} - {6'b0, beat_pop_i};
         end
     end
     assign perf_miss_o = t1_leave_w ? miss_count_w : 3'd0;
