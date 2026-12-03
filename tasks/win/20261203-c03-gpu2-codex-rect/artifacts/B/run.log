@@ -1,0 +1,311 @@
+FIRST 100
+License checkout: fabric_shell from G:\Program\pango\PDS_2022.2-SP6.1\new_pds_00e04cf107df.lic
+Compiling architecture definition.
+E: Flow-0048: The format of file {G:/orca/gpu2-codex-c03/EdRV32-FPGA/gpu2_tile/ipcore/ip_lutram_gpu2_tile_16x32/ip_lutram_gpu2_tile_16x32.idf} is not supported.
+E: 
+E: Flow-0163: Failed to parse file "G:/orca/gpu2-codex-c03/EdRV32-FPGA/gpu2_tile/run_tile.tcl" at line 4. Check if the command options or arguments are valid.
+Analyzing project file 'G:/orca/gpu2-codex-c03/EdRV32-FPGA/gpu2_tile/gpu2_tile.pds'.
+EDRV32_STAGE BEGIN project
+Executing : set_arch -family Logos2 -device PG2L200H -speedgrade -6 -package FBB676
+Executing : set_arch -family Logos2 -device PG2L200H -speedgrade -6 -package FBB676 successfully.
+EDRV32_STAGE END project
+EDRV32_STAGE BEGIN ip_generate
+EDRV32_STAGE BEGIN ip:ip_lutram_gpu2_tile_16x32
+IP Generator (Version 2022.2-SP6.1 build 138931)
+Check out license ...
+License checkout: fabric_ipc from G:\Program\pango\PDS_2022.2-SP6.1\new_pds_00e04cf107df.lic
+Compiling architecture definition.
+Compiling verification operator library.
+Start generating at 2026-12-03 19:37
+Instance: ip_lutram_gpu2_tile_16x32 (G:\orca\gpu2-codex-c03\EdRV32-FPGA\gpu2_tile\ipcore\ip_lutram_gpu2_tile_16x32\ip_lutram_gpu2_tile_16x32.idf)
+IP: Pango Distributed Simple Dual Port RAM (1.3)
+Part: Logos2-PG2L200H-FBB676--6
+Create directory 'rtl' ...
+Copy 'rtl\ipm_distributed_sdpram_v1_3.v.xml' to 'rtl' ...
+Compile file 'rtl\ipm_distributed_sdpram_v1_3.v.xml' to 'rtl\ipm_distributed_sdpram_v1_3_ip_lutram_gpu2_tile_16x32.v' ...
+Copy 'ipm_distributed_sdpram_wrapper_v1_3.v.xml' ...
+Copy 'ipm_distributed_sdpram_wrapper_v1_2_tb.v.xml' ...
+Copy 'init_param_bin_exmp.dat' ...
+Copy 'init_param_hex_exmp.dat' ...
+Compile file 'ipm_distributed_sdpram_wrapper_v1_3.v.xml' to 'ip_lutram_gpu2_tile_16x32.v' ...
+Found top module 'ip_lutram_gpu2_tile_16x32' in file 'ip_lutram_gpu2_tile_16x32.v'.
+Compile file 'ipm_distributed_sdpram_wrapper_v1_2_tb.v.xml' to 'ip_lutram_gpu2_tile_16x32_tb.v' ...
+Create template file 'ip_lutram_gpu2_tile_16x32_tmpl.v' ...
+Create template file 'ip_lutram_gpu2_tile_16x32_tmpl.vhdl' ...
+There are 2 source files to synthesize.
+Synthesize ...
+Invoke 'pds_shell.exe'
+Action 'synthesize': finished normally
+Done: 0 error(s), 0 warning(s)
+Executing : add_design G:/orca/gpu2-codex-c03/EdRV32-FPGA/gpu2_tile/ipcore/ip_lutram_gpu2_tile_16x32/ip_lutram_gpu2_tile_16x32.idf
+Executing : add_design G:/orca/gpu2-codex-c03/EdRV32-FPGA/gpu2_tile/ipcore/ip_lutram_gpu2_tile_16x32/ip_lutram_gpu2_tile_16x32.idf successfully.
+EDRV32_STAGE END ip:ip_lutram_gpu2_tile_16x32
+EDRV32_STAGE BEGIN ip:ip_lutram_gpu2_tile_32x32
+IP Generator (Version 2022.2-SP6.1 build 138931)
+Check out license ...
+License checkout: fabric_ipc from G:\Program\pango\PDS_2022.2-SP6.1\new_pds_00e04cf107df.lic
+Compiling architecture definition.
+Compiling verification operator library.
+Start generating at 2026-12-03 19:37
+Instance: ip_lutram_gpu2_tile_32x32 (G:\orca\gpu2-codex-c03\EdRV32-FPGA\gpu2_tile\ipcore\ip_lutram_gpu2_tile_32x32\ip_lutram_gpu2_tile_32x32.idf)
+IP: Pango Distributed Simple Dual Port RAM (1.3)
+Part: Logos2-PG2L200H-FBB676--6
+Create directory 'rtl' ...
+Copy 'rtl\ipm_distributed_sdpram_v1_3.v.xml' to 'rtl' ...
+Compile file 'rtl\ipm_distributed_sdpram_v1_3.v.xml' to 'rtl\ipm_distributed_sdpram_v1_3_ip_lutram_gpu2_tile_32x32.v' ...
+Copy 'ipm_distributed_sdpram_wrapper_v1_3.v.xml' ...
+Copy 'ipm_distributed_sdpram_wrapper_v1_2_tb.v.xml' ...
+Copy 'init_param_bin_exmp.dat' ...
+Copy 'init_param_hex_exmp.dat' ...
+Compile file 'ipm_distributed_sdpram_wrapper_v1_3.v.xml' to 'ip_lutram_gpu2_tile_32x32.v' ...
+Found top module 'ip_lutram_gpu2_tile_32x32' in file 'ip_lutram_gpu2_tile_32x32.v'.
+Compile file 'ipm_distributed_sdpram_wrapper_v1_2_tb.v.xml' to 'ip_lutram_gpu2_tile_32x32_tb.v' ...
+Create template file 'ip_lutram_gpu2_tile_32x32_tmpl.v' ...
+Create template file 'ip_lutram_gpu2_tile_32x32_tmpl.vhdl' ...
+There are 2 source files to synthesize.
+Synthesize ...
+Invoke 'pds_shell.exe'
+Action 'synthesize': finished normally
+Done: 0 error(s), 0 warning(s)
+Executing : add_design G:/orca/gpu2-codex-c03/EdRV32-FPGA/gpu2_tile/ipcore/ip_lutram_gpu2_tile_32x32/ip_lutram_gpu2_tile_32x32.idf
+Executing : add_design G:/orca/gpu2-codex-c03/EdRV32-FPGA/gpu2_tile/ipcore/ip_lutram_gpu2_tile_32x32/ip_lutram_gpu2_tile_32x32.idf successfully.
+EDRV32_STAGE END ip:ip_lutram_gpu2_tile_32x32
+EDRV32_STAGE BEGIN ip:ip_lutram_gpu2_tile_64x32
+IP Generator (Version 2022.2-SP6.1 build 138931)
+Check out license ...
+License checkout: fabric_ipc from G:\Program\pango\PDS_2022.2-SP6.1\new_pds_00e04cf107df.lic
+Compiling architecture definition.
+Compiling verification operator library.
+Start generating at 2026-12-03 19:38
+Instance: ip_lutram_gpu2_tile_64x32 (G:\orca\gpu2-codex-c03\EdRV32-FPGA\gpu2_tile\ipcore\ip_lutram_gpu2_tile_64x32\ip_lutram_gpu2_tile_64x32.idf)
+IP: Pango Distributed Simple Dual Port RAM (1.3)
+Part: Logos2-PG2L200H-FBB676--6
+Create directory 'rtl' ...
+Copy 'rtl\ipm_distributed_sdpram_v1_3.v.xml' to 'rtl' ...
+Compile file 'rtl\ipm_distributed_sdpram_v1_3.v.xml' to 'rtl\ipm_distributed_sdpram_v1_3_ip_lutram_gpu2_tile_64x32.v' ...
+Copy 'ipm_distributed_sdpram_wrapper_v1_3.v.xml' ...
+Copy 'ipm_distributed_sdpram_wrapper_v1_2_tb.v.xml' ...
+Copy 'init_param_bin_exmp.dat' ...
+Copy 'init_param_hex_exmp.dat' ...
+Compile file 'ipm_distributed_sdpram_wrapper_v1_3.v.xml' to 'ip_lutram_gpu2_tile_64x32.v' ...
+Found top module 'ip_lutram_gpu2_tile_64x32' in file 'ip_lutram_gpu2_tile_64x32.v'.
+Compile file 'ipm_distributed_sdpram_wrapper_v1_2_tb.v.xml' to 'ip_lutram_gpu2_tile_64x32_tb.v' ...
+Create template file 'ip_lutram_gpu2_tile_64x32_tmpl.v' ...
+Create template file 'ip_lutram_gpu2_tile_64x32_tmpl.vhdl' ...
+There are 2 source files to synthesize.
+Synthesize ...
+Invoke 'pds_shell.exe'
+Action 'synthesize': finished normally
+Done: 0 error(s), 0 warning(s)
+Executing : add_design G:/orca/gpu2-codex-c03/EdRV32-FPGA/gpu2_tile/ipcore/ip_lutram_gpu2_tile_64x32/ip_lutram_gpu2_tile_64x32.idf
+Executing : add_design G:/orca/gpu2-codex-c03/EdRV32-FPGA/gpu2_tile/ipcore/ip_lutram_gpu2_tile_64x32/ip_lutram_gpu2_tile_64x32.idf successfully.
+LAST 200
+Total 42457 subnets.
+Unrouted clock nets at iteration 0 (0.119 sec): 0
+Total route nets size: 42455
+Pre route takes 13.844 sec
+Unrouted general nets at iteration 2 (MT total route time: 7.286 sec): 37347(overused: 262120)
+Unrouted general nets at iteration 3 (MT total route time: 7.184 sec): 32499(overused: 199443)
+Unrouted general nets at iteration 4 (MT total route time: 6.546 sec): 27644(overused: 140779)
+Unrouted general nets at iteration 5 (MT total route time: 6.094 sec): 23104(overused: 97735)
+Unrouted general nets at iteration 6 (MT total route time: 5.223 sec): 19230(overused: 69106)
+Unrouted general nets at iteration 7 (MT total route time: 4.636 sec): 15379(overused: 56934)
+Unrouted general nets at iteration 8 (MT total route time: 4.329 sec): 12190(overused: 43854)
+Unrouted general nets at iteration 9 (MT total route time: 3.908 sec): 9504(overused: 32290)
+Unrouted general nets at iteration 10 (MT total route time: 3.470 sec): 7528(overused: 24050)
+Unrouted general nets at iteration 11 (MT total route time: 3.118 sec): 6165(overused: 18593)
+Unrouted general nets at iteration 12 (MT total route time: 2.727 sec): 4850(overused: 14003)
+Unrouted general nets at iteration 13 (MT total route time: 2.097 sec): 4063(overused: 11608)
+Unrouted general nets at iteration 14 (MT total route time: 1.951 sec): 3337(overused: 9273)
+Unrouted general nets at iteration 15 (MT total route time: 1.928 sec): 2899(overused: 7706)
+Unrouted general nets at iteration 16 (MT total route time: 1.629 sec): 2485(overused: 6263)
+Unrouted general nets at iteration 17 (MT total route time: 1.217 sec): 1983(overused: 4711)
+Unrouted general nets at iteration 18 (MT total route time: 0.969 sec): 1610(overused: 3711)
+Unrouted general nets at iteration 19 (MT total route time: 0.811 sec): 1280(overused: 2751)
+Unrouted general nets at iteration 20 (MT total route time: 0.747 sec): 1031(overused: 2084)
+Unrouted general nets at iteration 21 (MT total route time: 0.542 sec): 744(overused: 1396)
+Unrouted general nets at iteration 22 (MT total route time: 0.504 sec): 651(overused: 1244)
+Unrouted general nets at iteration 23 (MT total route time: 0.511 sec): 602(overused: 1179)
+Unrouted general nets at iteration 24 (MT total route time: 0.609 sec): 614(overused: 1296)
+Unrouted general nets at iteration 25 (MT total route time: 0.598 sec): 548(overused: 1055)
+Unrouted general nets at iteration 26 (MT total route time: 0.516 sec): 398(overused: 798)
+Unrouted general nets at iteration 27 (MT total route time: 0.414 sec): 321(overused: 597)
+Unrouted general nets at iteration 28 (MT total route time: 0.298 sec): 242(overused: 427)
+Unrouted general nets at iteration 29 (MT total route time: 0.322 sec): 199(overused: 365)
+Unrouted general nets at iteration 30 (MT total route time: 0.294 sec): 203(overused: 393)
+Unrouted general nets at iteration 31 (MT total route time: 0.257 sec): 171(overused: 326)
+Unrouted general nets at iteration 32 (MT total route time: 0.249 sec): 115(overused: 195)
+Unrouted general nets at iteration 33 (MT total route time: 0.193 sec): 76(overused: 124)
+Unrouted general nets at iteration 34 (MT total route time: 0.174 sec): 35(overused: 47)
+Unrouted general nets at iteration 35 (MT total route time: 0.176 sec): 29(overused: 40)
+Unrouted general nets at iteration 36 (MT total route time: 0.158 sec): 19(overused: 32)
+Unrouted general nets at iteration 37 (MT total route time: 0.155 sec): 6(overused: 6)
+Unrouted general nets at iteration 38 (MT total route time: 0.157 sec): 8(overused: 10)
+Unrouted general nets at iteration 39 (MT total route time: 0.157 sec): 10(overused: 12)
+Unrouted general nets at iteration 40 (MT total route time: 0.156 sec): 6(overused: 6)
+Unrouted general nets at iteration 41 (MT total route time: 0.153 sec): 4(overused: 4)
+Unrouted general nets at iteration 42 (MT total route time: 0.159 sec): 2(overused: 2)
+Unrouted general nets at iteration 43 (MT total route time: 0.147 sec): 2(overused: 2)
+Unrouted general nets at iteration 44 (MT total route time: 0.147 sec): 0(overused: 0)
+----General net take 0.181 sec(route net take 0.090 sec, inc cost take 0.091 sec, iter times: 1)
+----const net route take 0.356 sec
+Unrouted nets at iteration 45 (0.542 sec): 1
+----General net take 0.185 sec(route net take 0.090 sec, inc cost take 0.095 sec, iter times: 1)
+----const net route take 0.008 sec
+Unrouted nets at iteration 46 (0.198 sec): 1
+----General net take 1.117 sec(route net take 0.553 sec, inc cost take 0.562 sec, iter times: 6)
+----const net route take 0.008 sec
+Unrouted nets at iteration 47 (1.131 sec): 0
+Detailed routing takes 129.76 sec.
+Fix violation Finished.
+No hold violation.
+Hold Violation Fix in router takes 12.34 sec.
+Sort Original Nets take 0.049 sec
+Build solution node for device pins which were mapped to more than one design pin take 0.320 sec
+Total net: 42459, route succeed net: 42459
+Generate routing result take 0.117 sec
+Handle PERMUX permutation take 1.923 sec
+Handle const net take 0.113 sec
+Handle route through take 0.069 sec
+Handle loads' routing node take 0.316 sec
+Used SRB routing arc is 540997.
+Finish routing takes 3.78 sec.
+Total routing takes 177.11 sec.
+
+
+Device Utilization Summary :
++-------------------------------------------------------------------------------------+
+| Logic Utilization                 | Used      | Available     | Utilization(%)     
++-------------------------------------------------------------------------------------+
+| Use of ADC                        | 0         | 1             | 0                  
+| Use of ANALOG                     | 0         | 1             | 0                  
+| Use of APM                        | 47        | 740           | 7                  
+| Use of BKCL                       | 0         | 10            | 0                  
+| Use of CCS                        | 1         | 1             | 100                
+| Use of CLMA                       | 7940      | 30075         | 27                 
+|   FF                              | 15667     | 240600        | 7                  
+|   LUT                             | 23303     | 120300        | 20                 
+|   LUT-FF pairs                    | 6402      | 120300        | 6                  
+| Use of CLMS                       | 2789      | 9875          | 29                 
+|   FF                              | 8184      | 79000         | 11                 
+|   LUT                             | 8126      | 39500         | 21                 
+|   LUT-FF pairs                    | 4210      | 39500         | 11                 
+|   Distributed RAM                 | 2882      | 39500         | 8                  
+| Use of DDRPHY_CPD                 | 0         | 20            | 0                  
+| Use of DDRPHY_IOCLK_DIV           | 0         | 10            | 0                  
+| Use of DDR_PHY                    | 0         | 40            | 0                  
+| Use of DRM                        | 18        | 415           | 5                  
+| Use of GCLK_INBUF_SYN             | 0         | 40            | 0                  
+| Use of GPLL                       | 0         | 10            | 0                  
+| Use of GSEB                       | 0         | 512           | 0                  
+| Use of HARD0                      | 2903      | 25050         | 12                 
+| Use of HCKB                       | 6         | 120           | 5                  
+|  HCKB dataused                    | 0         | 120           | 0                  
+| Use of HCKMUX_TEST                | 0         | 10            | 0                  
+| Use of HSSTLP                     | 0         | 2             | 0                  
+| Use of IO                         | 3         | 400           | 1                  
+|   IOBD                            | 2         | 192           | 2                  
+|   IOBS                            | 1         | 208           | 1                  
+| Use of IOCKB                      | 0         | 40            | 0                  
+| Use of IOCKMUX_TEST               | 0         | 10            | 0                  
+| Use of IOLHR                      | 3         | 500           | 1                  
+| Use of KEYRAM                     | 0         | 1             | 0                  
+| Use of MFG_TEST                   | 0         | 1             | 0                  
+| Use of MRCKB                      | 0         | 20            | 0                  
+| Use of MRCKMUX_TEST               | 0         | 10            | 0                  
+| Use of MRPOSTMUX_TEST             | 0         | 10            | 0                  
+| Use of PCIE                       | 0         | 1             | 0                  
+| Use of PCKMUX_TEST                | 0         | 20            | 0                  
+| Use of PLLMRMUX_TEST              | 0         | 10            | 0                  
+| Use of PLLREFMUX_TEST             | 0         | 10            | 0                  
+| Use of POSTGMUXLR_TEST            | 0         | 4             | 0                  
+| Use of PPLL                       | 0         | 10            | 0                  
+| Use of PREGMUXC_TEST              | 0         | 3             | 0                  
+| Use of PREGMUXC_X16_200H_TEST     | 0         | 4             | 0                  
+| Use of PREGMUXLR_TEST             | 0         | 10            | 0                  
+| Use of RCKB                       | 0         | 40            | 0                  
+|  RCKB dataused                    | 0         | 40            | 0                  
+| Use of RCKMUX_TEST                | 0         | 10            | 0                  
+| Use of SCANCHAIN                  | 0         | 1             | 0                  
+| Use of SCKMUX_TEST                | 0         | 20            | 0                  
+| Use of SFB                        | 0         | 5075          | 0                  
+| Use of SPAD                       | 0         | 8             | 0                  
+| Use of TSERDES                    | 0         | 80            | 0                  
+| Use of USCM                       | 1         | 32            | 4                  
+|  USCM dataused                    | 0         | 32            | 0                  
+| Use of USCMMUX_TEST               | 0         | 32            | 0                  
++-------------------------------------------------------------------------------------+
+
+Constructing timing graph ...
+Timing graph has been constructed successfully
+W: Timing-4087: Port 'fold_o' is not constrained, it is treated as combinational output.
+W: Timing-4086: Port 'rst_n_i' is not constrained, it is treated as combinational input.
+I: critical_path_diff_worst_slack: -60 ps. (place -77 ps, route -137 ps)
+I: critical_path_diff_same_rate: 16.00%. (route 100, same 16)
+Finished routing.
+Design 'edrv32_fpga_probe_gpu2_tile_top' has been placed and routed successfully.
+Saving design to DB.
+Finished placement and routing.
+Action pnr: Real time elapsed is 0h:6m:57s
+Action pnr: CPU time elapsed is 0h:1m:13s
+Action pnr: Process CPU time elapsed is 0h:1m:40s
+Current time: Thu Dec  3 19:47:36 2026
+Action pnr: Peak memory pool usage is 3,963 MB
+Action from compile to pnr: Total Real Time elapsed is 0h:9m:21s
+Action from compile to pnr: Total CPU time elapsed is 0h:1m:40s
+Action from compile to pnr: Total Process CPU Time elapsed is 0h:2m:8s
+Process "Place & Route" done.
+Executing : pnr -plc_decongestion 4 -slack_weight 10 -pin_cost_increasing_speed 600 -logic_optimize_lut6d_combing_strategy 0 -dc_duplication FALSE -dump_router_congestion_plot TRUE -report_timing -generate_bitstream FALSE successfully.
+EDRV32_STAGE END pnr
+EDRV32_STAGE BEGIN report_timing
+
+
+Executing : report_timing -force_to_run -delay_type min_max -max_path 2000 -nworst 1 -input_pins TRUE
+
+
+Process "Report Timing" started.
+Current time: Thu Dec  3 19:47:38 2026
+Compiling architecture definition.
+Analyzing project file 'G:/orca/gpu2-codex-c03/EdRV32-FPGA/gpu2_tile/gpu2_tile.pds'.
+Compiling verification operator library.
+Compiling common defs.
+Compiling prim grid devices.
+Compiling gate devices.
+Compiling gate operators.
+Building architecture model.
+Loading device packaging model.
+Reading design from pnr DB.
+Start Report Post-PnR timing.
+NOTE: The technology fpga was specified.
+NOTE: delay_model specified was generic_cmos.
+NOTE: Using the fpga syntax tables...
+Totals:
+ Calls to malloc = 0
+ Calls to calloc = 5993935
+
+Constructing timing graph ...
+Timing graph has been constructed successfully
+W: Timing-4087: Port 'fold_o' is not constrained, it is treated as combinational output.
+W: Timing-4086: Port 'rst_n_i' is not constrained, it is treated as combinational input.
+Report timing is finished successfully.
+Action report_timing: Real time elapsed is 0h:0m:44s
+Action report_timing: CPU time elapsed is 0h:0m:10s
+Action report_timing: Process CPU time elapsed is 0h:0m:11s
+Current time: Thu Dec  3 19:48:21 2026
+Action report_timing: Peak memory pool usage is 2,585 MB
+Action from compile to report_timing: Total Real Time elapsed is 0h:10m:5s
+Action from compile to report_timing: Total CPU time elapsed is 0h:1m:50s
+Action from compile to report_timing: Total Process CPU Time elapsed is 0h:2m:19s
+Process "Report Timing" done.
+Executing : report_timing -force_to_run -delay_type min_max -max_path 2000 -nworst 1 -input_pins TRUE successfully.
+EDRV32_STAGE END report_timing
+edrv32: probe edrv32_fpga_probe_gpu2_tile_top completed through timing; native reports in G:/orca/gpu2-codex-c03/EdRV32-FPGA/gpu2_tile
+ERROR/WARNING MATCHES
+E: Flow-0048: The format of file {G:/orca/gpu2-codex-c03/EdRV32-FPGA/gpu2_tile/ipcore/ip_lutram_gpu2_tile_16x32/ip_lutram_gpu2_tile_16x32.idf} is not supported.
+E: 
+E: Flow-0163: Failed to parse file "G:/orca/gpu2-codex-c03/EdRV32-FPGA/gpu2_tile/run_tile.tcl" at line 4. Check if the command options or arguments are valid.
+Done: 0 error(s), 0 warning(s)
+Done: 0 error(s), 0 warning(s)
+Done: 0 error(s), 0 warning(s)
+Done: 0 error(s), 0 warning(s)
+Done: 0 error(s), 0 warning(s)

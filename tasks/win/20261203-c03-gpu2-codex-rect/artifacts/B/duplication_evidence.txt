@@ -1,0 +1,7 @@
+Observed duplication/fanout messages in PDS B logs:
+W: Unable to honor max fanout constraint for gtp_inv driven net N0_0
+W: Unable to honor max fanout constraint for gtp_inv driven net N0_0
+  Fanout      | Count    | Sync Set/Reset    Async Set/Reset
+  The maximum fanout: 9585
+Executing : pnr -plc_decongestion 4 -slack_weight 10 -pin_cost_increasing_speed 600 -logic_optimize_lut6d_combing_strategy 0 -dc_duplication FALSE -dump_router_congestion_plot TRUE -report_timing -generate_bitstream FALSE
+Executing : pnr -plc_decongestion 4 -slack_weight 10 -pin_cost_increasing_speed 600 -logic_optimize_lut6d_combing_strategy 0 -dc_duplication FALSE -dump_router_congestion_plot TRUE -report_timing -generate_bitstream FALSE successfully.
