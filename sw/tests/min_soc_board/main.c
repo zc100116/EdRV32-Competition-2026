@@ -502,6 +502,16 @@ int main(void)
               MIN_WIDTH == 1 ? 17u : 11u);
     (void)coremark_main();
     print_perf("coremark", perf_cycles, perf_instret);
+    {
+        /* The official Iterations/Sec divides by whole seconds; this is the exact score. */
+        uint64_t hz = sysctrl_read(SYSCTRL_CLK_SYS_HZ);
+        uint64_t score = (uint64_t)COREMARK_ITERATIONS * hz * 1000u / perf_cycles;
+        uint64_t per_mhz = (uint64_t)COREMARK_ITERATIONS * 1000000000u / perf_cycles;
+        ee_printf("SCORE coremark iterations_per_s=%u.%03u coremark_per_mhz=%u.%03u "
+                  "clk_mhz=%u\n", (unsigned)(score / 1000u), (unsigned)(score % 1000u),
+                  (unsigned)(per_mhz / 1000u), (unsigned)(per_mhz % 1000u),
+                  (unsigned)(hz / 1000000u));
+    }
     int coremark = check("CoreMark validated", 1, coremark_valid);
     coremark &= check("CoreMark errors", 0, coremark_errors);
     complete(13, "coremark", coremark);

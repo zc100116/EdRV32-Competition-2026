@@ -38,7 +38,9 @@ def build(width, fmt, simulation):
     directory = 'min_soc_board_sim' if simulation else 'min_soc_board'
     out = ROOT / 'build/sw' / directory / config
     out.mkdir(parents=True, exist_ok=True)
-    options = [*flags(fmt), f'-DMIN_WIDTH={width}', *(['-DMIN_SIM'] if simulation else [])]
+    iterations = 1 if simulation else 10000
+    options = [*flags(fmt), f'-DMIN_WIDTH={width}', f'-DCOREMARK_ITERATIONS={iterations}',
+               *(['-DMIN_SIM'] if simulation else [])]
     sources = [ROOT / 'sw/bsp/start.S', HERE / 'console.c', HERE / 'main.c',
                HERE / 'traps.S', HERE / 'ops.c', HERE / 'perf.c', ROOT / 'sw/bsp/cache.c']
     sources += [ROOT / 'sw/drivers' / (name + '.c') for name in ('uart', 'gpio', 'clint', 'plic')]
@@ -47,7 +49,7 @@ def build(width, fmt, simulation):
     compiler = subprocess.check_output(['riscv-none-elf-gcc', '-dumpfullversion'],
                                        text=True).strip()
     core_options = [*options, *TUNING, '-I' + str(ROOT / 'sw/apps/coremark'),
-                    '-I' + str(core), '-DITERATIONS=' + ('1' if simulation else '10000'),
+                    '-I' + str(core), f'-DITERATIONS={iterations}',
                     '-Dee_printf=coremark_printf', '-Dmain=coremark_main',
                     '-DBUILD_COMPILER="GCC ' + compiler + '"',
                     '-DBUILD_CFLAGS="' + ' '.join(str(x) for x in
