@@ -67,6 +67,69 @@ module edrv32_gpu2_tile_shade (
     // Raster busy (PERF10).
     output wire raster_busy_o
 );
+
+    // Inputs from the front and the setup are registered here first (they cross the tile).
+    // Job writes, job commit and plane writes all take the same extra clock, so a job still
+    // becomes visible after its planes are written.
+    reg job_we_r;
+    reg [3:0] job_wr_idx_r;
+    reg [319:0] job_wr_data_r;
+    reg job_commit_r;
+    reg grad_valid_r;
+    reg [3:0] grad_tag_r;
+    reg [3:0] grad_slot_r;
+    reg [47:0] grad_x_r;
+    reg [47:0] grad_y_r;
+    reg [9:0] grad_exp_r;
+    reg tex_start_valid_r;
+    reg [3:0] tex_start_tag_r;
+    reg [3:0] tex_start_slot_r;
+    reg [61:0] tex_start_r;
+    reg fix_grad_valid_r;
+    reg [3:0] fix_grad_tag_r;
+    reg [3:0] fix_grad_slot_r;
+    reg [41:0] fix_grad_x_r;
+    reg [41:0] fix_grad_y_r;
+    reg fix_start_valid_r;
+    reg [3:0] fix_start_tag_r;
+    reg [3:0] fix_start_slot_r;
+    reg [41:0] fix_start_r;
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin
+            job_we_r <= 1'b0;
+            job_commit_r <= 1'b0;
+            grad_valid_r <= 1'b0;
+            tex_start_valid_r <= 1'b0;
+            fix_grad_valid_r <= 1'b0;
+            fix_start_valid_r <= 1'b0;
+        end else begin
+            job_we_r <= job_we_i && !flush_i;
+            job_commit_r <= job_commit_i && !flush_i;
+            grad_valid_r <= grad_valid_i && !flush_i;
+            tex_start_valid_r <= tex_start_valid_i && !flush_i;
+            fix_grad_valid_r <= fix_grad_valid_i && !flush_i;
+            fix_start_valid_r <= fix_start_valid_i && !flush_i;
+        end
+    end
+    always @(posedge clk_i) begin
+        job_wr_idx_r <= job_wr_idx_i;
+        job_wr_data_r <= job_wr_data_i;
+        grad_tag_r <= grad_tag_i;
+        grad_slot_r <= grad_slot_i;
+        grad_x_r <= grad_x_i;
+        grad_y_r <= grad_y_i;
+        grad_exp_r <= grad_exp_i;
+        tex_start_tag_r <= tex_start_tag_i;
+        tex_start_slot_r <= tex_start_slot_i;
+        tex_start_r <= tex_start_i;
+        fix_grad_tag_r <= fix_grad_tag_i;
+        fix_grad_slot_r <= fix_grad_slot_i;
+        fix_grad_x_r <= fix_grad_x_i;
+        fix_grad_y_r <= fix_grad_y_i;
+        fix_start_tag_r <= fix_start_tag_i;
+        fix_start_slot_r <= fix_start_slot_i;
+        fix_start_r <= fix_start_i;
+    end
     // ---------------------------------------------------------------- job queue
     reg [3:0] head_r;
     reg [4:0] committed_r;
@@ -88,9 +151,9 @@ module edrv32_gpu2_tile_shade (
                 head_copy_r[(j/4)*4 +: 4];
             edrv32_ram_gpu2_tile_16x32 u_job (
                 .clk_i(clk_i),
-                .wr_en_i(job_we_i),
-                .wr_addr_i(job_wr_idx_i),
-                .wr_data_i(job_wr_data_i[j*32 +: 32]),
+                .wr_en_i(job_we_r),
+                .wr_addr_i(job_wr_idx_r),
+                .wr_data_i(job_wr_data_r[j*32 +: 32]),
                 .rd_en_i(1'b1),
                 .rd_addr_i(rd_addr_w),
                 .rd_data_o(job_w[j*32 +: 32])
@@ -303,7 +366,7 @@ module edrv32_gpu2_tile_shade (
             head_inc_r <= head_next_w + 4'd1;
             head_copy_r <= {3{head_next_w}};
             head_inc_copy_r <= {3{head_next_w + 4'd1}};
-            committed_r <= committed_r + {4'b0, job_commit_i} - {4'b0, job_pop_w};
+            committed_r <= committed_r + {4'b0, job_commit_r} - {4'b0, job_pop_w};
             sq_wp_r <= sq_wp_r + {2'b0, prim_take_w};
             sq_rp_r <= sq_rp_r + {2'b0, q_take_w && first_next_r};
             prims_r <= prims_r + {4'b0, prim_take_w} - {4'b0, prim_done_w};
@@ -404,15 +467,15 @@ module edrv32_gpu2_tile_shade (
             wire [N*32-1:0] start_in_w;
             wire [N*32-1:0] gx_in_w;
             wire [N*32-1:0] gy_in_w;
-            assign start_in_w = {{(N*32-W){1'b0}}, fix_start_i[W-1:0]};
-            assign gx_in_w = {{(N*32-W){1'b0}}, fix_grad_x_i[W-1:0]};
-            assign gy_in_w = {{(N*32-W){1'b0}}, fix_grad_y_i[W-1:0]};
+            assign start_in_w = {{(N*32-W){1'b0}}, fix_start_r[W-1:0]};
+            assign gx_in_w = {{(N*32-W){1'b0}}, fix_grad_x_r[W-1:0]};
+            assign gy_in_w = {{(N*32-W){1'b0}}, fix_grad_y_r[W-1:0]};
             genvar b;
             for (b = 0; b < N; b = b + 1) begin : g_brick
                 edrv32_ram_gpu2_tile_16x32 u_start (
                     .clk_i(clk_i),
-                    .wr_en_i(fix_start_valid_i && fix_start_tag_i == t),
-                    .wr_addr_i(fix_start_slot_i),
+                    .wr_en_i(fix_start_valid_r && fix_start_tag_r == t),
+                    .wr_addr_i(fix_start_slot_r),
                     .wr_data_i(start_in_w[b*32 +: 32]),
                     .rd_en_i(1'b1),
                     .rd_addr_i(addr_w),
@@ -420,8 +483,8 @@ module edrv32_gpu2_tile_shade (
                 );
                 edrv32_ram_gpu2_tile_16x32 u_gx (
                     .clk_i(clk_i),
-                    .wr_en_i(fix_grad_valid_i && fix_grad_tag_i == t),
-                    .wr_addr_i(fix_grad_slot_i),
+                    .wr_en_i(fix_grad_valid_r && fix_grad_tag_r == t),
+                    .wr_addr_i(fix_grad_slot_r),
                     .wr_data_i(gx_in_w[b*32 +: 32]),
                     .rd_en_i(1'b1),
                     .rd_addr_i(addr_w),
@@ -429,8 +492,8 @@ module edrv32_gpu2_tile_shade (
                 );
                 edrv32_ram_gpu2_tile_16x32 u_gy (
                     .clk_i(clk_i),
-                    .wr_en_i(fix_grad_valid_i && fix_grad_tag_i == t),
-                    .wr_addr_i(fix_grad_slot_i),
+                    .wr_en_i(fix_grad_valid_r && fix_grad_tag_r == t),
+                    .wr_addr_i(fix_grad_slot_r),
                     .wr_data_i(gy_in_w[b*32 +: 32]),
                     .rd_en_i(1'b1),
                     .rd_addr_i(addr_w),
@@ -522,15 +585,15 @@ module edrv32_gpu2_tile_shade (
             wire [63:0] start_w;
             wire [127:0] grad_w;
             wire [127:0] grad_in_w;
-            assign grad_in_w = {22'b0, grad_exp_i, grad_y_i, grad_x_i};
+            assign grad_in_w = {22'b0, grad_exp_r, grad_y_r, grad_x_r};
             wire [63:0] start_in_w;
-            assign start_in_w = {2'b0, tex_start_i};
+            assign start_in_w = {2'b0, tex_start_r};
             genvar b;
             for (b = 0; b < 2; b = b + 1) begin : g_start
                 edrv32_ram_gpu2_tile_16x32 u_start (
                     .clk_i(clk_i),
-                    .wr_en_i(tex_start_valid_i && tex_start_tag_i == t + 6),
-                    .wr_addr_i(tex_start_slot_i),
+                    .wr_en_i(tex_start_valid_r && tex_start_tag_r == t + 6),
+                    .wr_addr_i(tex_start_slot_r),
                     .wr_data_i(start_in_w[b*32 +: 32]),
                     .rd_en_i(1'b1),
                     .rd_addr_i(addr_w),
@@ -540,8 +603,8 @@ module edrv32_gpu2_tile_shade (
             for (b = 0; b < 4; b = b + 1) begin : g_grad
                 edrv32_ram_gpu2_tile_16x32 u_grad (
                     .clk_i(clk_i),
-                    .wr_en_i(grad_valid_i && grad_tag_i == t + 6),
-                    .wr_addr_i(grad_slot_i),
+                    .wr_en_i(grad_valid_r && grad_tag_r == t + 6),
+                    .wr_addr_i(grad_slot_r),
                     .wr_data_i(grad_in_w[b*32 +: 32]),
                     .rd_en_i(1'b1),
                     .rd_addr_i(addr_w),
