@@ -6,6 +6,10 @@
 //              clock), then reads one 16 B slot from each of four data banks (texel parity
 //              {y[0],x[0]}), so every line it replaces was already read by older passes.
 //              Read data is then reduced to one texel per bank and decoded per tap.
+//              Timing margin (design record 2026-12-07): fill writes are registered per
+//              bank in front of the DRMs, the DRMs read every clock with their output
+//              register (latency 2), and a pass does not read while a fill write is still
+//              landing (DRM same-edge read/write of one address is undefined).
 // Clock domain: clk_gpu.
 module edrv32_gpu2_tile_tex_data (
     // Clock and reset.
@@ -17,7 +21,7 @@ module edrv32_gpu2_tile_tex_data (
     // Pass FIFO input from the tag stage.
     input wire pass_valid_i,
     output wire pass_ready_o,
-    input wire [110:0] pass_data_i,
+    input wire [106:0] pass_data_i,
 
     // Texture read data (reservation in the tag stage keeps the buffer from filling).
     input wire ttex_rvalid_i,
@@ -44,16 +48,16 @@ module edrv32_gpu2_tile_tex_data (
     // ------------------------------------------------------------------
     wire pass_head_valid_w;
     wire pass_head_pop_w;
-    wire [110:0] pass_head_w;
+    wire [106:0] pass_head_w;
     wire pass_wr_en_w;
     wire [5:0] pass_wr_addr_w;
-    wire [110:0] pass_wr_data_w;
+    wire [106:0] pass_wr_data_w;
     wire pass_rd_en_w;
     wire [5:0] pass_rd_addr_w;
     wire [127:0] pass_rd_data_w;
 
     edrv32_sync_fifo_ram #(
-        .WIDTH(111),
+        .WIDTH(107),
         .DEPTH(64)
     ) u_pass_fifo (
         .clk_i(clk_i),
@@ -69,16 +73,16 @@ module edrv32_gpu2_tile_tex_data (
         .wr_data_o(pass_wr_data_w),
         .rd_en_o(pass_rd_en_w),
         .rd_addr_o(pass_rd_addr_w),
-        .rd_data_i(pass_rd_data_w[110:0])
+        .rd_data_i(pass_rd_data_w[106:0])
     );
 
-    wire [16:0] unused_pass_w;
-    assign unused_pass_w = pass_rd_data_w[127:111];
+    wire [20:0] unused_pass_w;
+    assign unused_pass_w = pass_rd_data_w[127:107];
     edrv32_gpu2_tile_lram64x128 u_pass_ram (
         .clk_i(clk_i),
         .wr_en_i(pass_wr_en_w),
         .wr_addr_i(pass_wr_addr_w),
-        .wr_data_i({17'b0, pass_wr_data_w}),
+        .wr_data_i({21'b0, pass_wr_data_w}),
         .rd_en_i(pass_rd_en_w),
         .rd_addr_i(pass_rd_addr_w),
         .rd_data_o(pass_rd_data_w)
@@ -135,7 +139,7 @@ module edrv32_gpu2_tile_tex_data (
     // D0: the pass being served.
     // ------------------------------------------------------------------
     reg d0_valid_r;
-    reg [110:0] d0_r;
+    reg [106:0] d0_r;
     reg [3:0] miss_left_r;
     reg half_r;
 
@@ -145,17 +149,15 @@ module edrv32_gpu2_tile_tex_data (
     wire [31:0] d0_set_w;
     wire d0_linear_w;
     wire [1:0] d0_bytes_w;
-    wire [3:0] d0_rd_w;
     wire [7:0] d0_tbsel_w;
     wire [1:0] d0_mix_role_w;
     wire [1:0] d0_lane_role_w;
     assign d0_set_w = d0_r[35:4];
     assign d0_linear_w = d0_r[36];
     assign d0_bytes_w = d0_r[38:37];
-    assign d0_rd_w = d0_r[42:39];
-    assign d0_tbsel_w = d0_r[50:43];
-    assign d0_mix_role_w = d0_r[93:92];
-    assign d0_lane_role_w = d0_r[103:102];
+    assign d0_tbsel_w = d0_r[46:39];
+    assign d0_mix_role_w = d0_r[89:88];
+    assign d0_lane_role_w = d0_r[99:98];
 
     // Results come from passes that neither hold a trilinear level nor a split lane 0.
     wire d0_output_w;
@@ -181,9 +183,11 @@ module edrv32_gpu2_tile_tex_data (
     wire fill_done_w;
     assign fill_done_w = fill_write_w && half_r;
 
+    // A fill write registered on the previous edge lands on this edge.
+    reg wr_pend_r;
     wire read_w;
-    assign read_w = d0_valid_r && miss_left_r == 4'd0 && (issue_allow_i || !d0_output_w) &&
-        !flush_i;
+    assign read_w = d0_valid_r && miss_left_r == 4'd0 && !wr_pend_r &&
+        (issue_allow_i || !d0_output_w) && !flush_i;
     assign issue_out_o = read_w && d0_output_w;
     wire d0_free_w;
     assign d0_free_w = !d0_valid_r || read_w;
@@ -295,6 +299,13 @@ module edrv32_gpu2_tile_tex_data (
     // ------------------------------------------------------------------
     wire [9:0] fill_slot_w;
     assign fill_slot_w = {fill_bank_w, d0_set_w[fill_bank_w*8 +: 8]};
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin
+            wr_pend_r <= 1'b0;
+        end else begin
+            wr_pend_r <= wr_half_w != 8'd0;
+        end
+    end
     wire [511:0] bank_q_w;
     genvar g;
     genvar c;
@@ -306,13 +317,27 @@ module edrv32_gpu2_tile_tex_data (
             wire [15:0] unused_q_w;
             assign tb_w = d0_tbsel_w[g*2 +: 2];
             assign rd_slot_w = {tb_w, d0_set_w[tb_w*8 +: 8]};
+            // Per-bank write port registers (no shared fill control at the DRM pins).
+            reg [1:0] wr_en_r;
+            reg [9:0] wr_slot_r;
+            reg [63:0] wr_data_r;
+            always @(posedge clk_i or negedge rst_n_i) begin
+                if (!rst_n_i) begin
+                    wr_en_r <= 2'b00;
+                end else begin
+                    wr_en_r <= wr_half_w[g*2 +: 2];
+                end
+            end
+            always @(posedge clk_i) begin
+                wr_slot_r <= fill_slot_w;
+                wr_data_r <= wr_data_w[g*64 +: 64];
+            end
             for (c = 0; c < 4; c = c + 1) begin : g_lane
-                edrv32_ram_gpu2_sdp36 u_ram (
+                edrv32_ram_gpu2_tile_data36 u_ram (
                     .clk_i(clk_i),
-                    .wr_en_i(wr_half_w[g*2 + c/2]),
-                    .wr_addr_i(fill_slot_w),
-                    .wr_data_i({4'b0, wr_data_w[g*64 + (c%2)*32 +: 32]}),
-                    .rd_en_i(read_w && d0_rd_w[g]),
+                    .wr_en_i(wr_en_r[c/2]),
+                    .wr_addr_i(wr_slot_r),
+                    .wr_data_i({4'b0, wr_data_r[(c%2)*32 +: 32]}),
                     .rd_addr_i(rd_slot_w),
                     .rd_data_o(lane_q_w[c*36 +: 36])
                 );
@@ -323,8 +348,36 @@ module edrv32_gpu2_tile_tex_data (
     endgenerate
 
     // ------------------------------------------------------------------
-    // R1: one texel per bank. R2: per-tap bank select and decode.
+    // R0: DRM array read. R1: one texel per bank (DRM output register).
+    // R2: per-tap bank select and decode.
     // ------------------------------------------------------------------
+    reg r0_valid_r;
+    reg [1:0] r0_bytes_r;
+    reg [15:0] r0_idx_r;
+    reg [7:0] r0_tapdb_r;
+    reg [7:0] r0_fx_r;
+    reg [7:0] r0_fy_r;
+    reg [12:0] r0_info_r;
+    reg [6:0] r0_decode_r;
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin
+            r0_valid_r <= 1'b0;
+        end else begin
+            r0_valid_r <= read_w && !flush_i;
+        end
+    end
+    always @(posedge clk_i) begin
+        if (read_w) begin
+            r0_bytes_r <= d0_bytes_w;
+            r0_idx_r <= d0_r[62:47];
+            r0_tapdb_r <= d0_r[70:63];
+            r0_fx_r <= d0_r[78:71];
+            r0_fy_r <= d0_r[86:79];
+            r0_info_r <= d0_r[99:87];
+            r0_decode_r <= d0_r[106:100];
+        end
+    end
+
     reg r1_valid_r;
     reg [1:0] r1_bytes_r;
     reg [15:0] r1_idx_r;
@@ -337,18 +390,18 @@ module edrv32_gpu2_tile_tex_data (
         if (!rst_n_i) begin
             r1_valid_r <= 1'b0;
         end else begin
-            r1_valid_r <= read_w && !flush_i;
+            r1_valid_r <= r0_valid_r && !flush_i;
         end
     end
     always @(posedge clk_i) begin
-        if (read_w) begin
-            r1_bytes_r <= d0_bytes_w;
-            r1_idx_r <= d0_r[66:51];
-            r1_tapdb_r <= d0_r[74:67];
-            r1_fx_r <= d0_r[82:75];
-            r1_fy_r <= d0_r[90:83];
-            r1_info_r <= d0_r[103:91];
-            r1_decode_r <= d0_r[110:104];
+        if (r0_valid_r) begin
+            r1_bytes_r <= r0_bytes_r;
+            r1_idx_r <= r0_idx_r;
+            r1_tapdb_r <= r0_tapdb_r;
+            r1_fx_r <= r0_fx_r;
+            r1_fy_r <= r0_fy_r;
+            r1_info_r <= r0_info_r;
+            r1_decode_r <= r0_decode_r;
         end
     end
 
@@ -439,7 +492,7 @@ module edrv32_gpu2_tile_tex_data (
     end
 
     assign taps_valid_o = r3_valid_r;
-    assign busy_o = pass_head_valid_w || beat_valid_w || d0_valid_r || r1_valid_r ||
+    assign busy_o = pass_head_valid_w || beat_valid_w || d0_valid_r || r0_valid_r || r1_valid_r ||
         r2_valid_r || r3_valid_r;
     assign taps_o = r3_tap_r;
     assign fx_o = r3_fx_r;

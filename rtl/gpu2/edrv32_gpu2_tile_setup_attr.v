@@ -695,8 +695,12 @@ module edrv32_gpu2_tile_setup_attr (
         end
         q1_common_r <= common_key_w - 13'd47;
     end
-    reg [47:0] quant_w [0:2];
-    reg [47:0] quant_round_w [0:2];
+    // Quantized value q = sign ? -round(|x|) : round(|x|), round = (T + 1) >> 1 with
+    // T = |x| * 2^(1-shift) truncated (T = 2|x| << left for the start's left shift, 0 when
+    // the field is shifted out). The negative case is floor(-T / 2) = (~T + 1) >>> 1, so
+    // both are (X + 1) >> 1 with X = sign ? ~T : T: one carry chain (timing record
+    // 2026-12-07).
+    reg [48:0] quant_t_w [0:2];
     reg [12:0] quant_left_w;
     integer i32;
     always @(*) begin
@@ -704,29 +708,34 @@ module edrv32_gpu2_tile_setup_attr (
         // Only the start can shift left: a nonzero gx/gy has key e+47 <= common key, and a
         // zero field quantizes to 0 either way.
         for (i32 = 0; i32 < 3; i32 = i32 + 1) begin
-            quant_round_w[i32] = 48'd0;
             quant_left_w = 13'd0 - q1_shift_r[i32];
             if (i32 == 0 && q1_shift_r[i32][12]) begin
-                quant_w[i32] = {1'b0, q1_mag_r[i32]} << quant_left_w[5:0];
+                quant_t_w[i32] = {({1'b0, q1_mag_r[i32]} << quant_left_w[5:0]), 1'b0};
             end else if (q1_shift_r[i32] <= 13'd48) begin
-                quant_round_w[i32] = ({1'b0, q1_mag_r[i32]} << 1 >> q1_shift_r[i32][5:0]) +
-                    48'd1;
-                quant_w[i32] = {1'b0, quant_round_w[i32][47:1]};
+                quant_t_w[i32] = {1'b0, ({1'b0, q1_mag_r[i32]} << 1 >> q1_shift_r[i32][5:0])};
             end else begin
-                quant_w[i32] = 48'd0;
+                quant_t_w[i32] = 49'd0;
             end
         end
     end
+    wire [48:0] quant_s_w;
+    wire [48:0] quant_gx_w;
+    wire [48:0] quant_gy_w;
+    assign quant_s_w = (q1_sign_r[0] ? ~quant_t_w[0] : quant_t_w[0]) + 49'd1;
+    assign quant_gx_w = (q1_sign_r[1] ? ~quant_t_w[1] : quant_t_w[1]) + 49'd1;
+    assign quant_gy_w = (q1_sign_r[2] ? ~quant_t_w[2] : quant_t_w[2]) + 49'd1;
     reg [47:0] q_s_r;
     reg [47:0] q_gx_r;
     reg [47:0] q_gy_r;
     reg [9:0] q_e_r;
     always @(posedge clk_i) begin
-        q_s_r <= q1_sign_r[0] ? (48'd0 - quant_w[0]) : quant_w[0];
-        q_gx_r <= q1_sign_r[1] ? (48'd0 - quant_w[1]) : quant_w[1];
-        q_gy_r <= q1_sign_r[2] ? (48'd0 - quant_w[2]) : quant_w[2];
+        q_s_r <= quant_s_w[48:1];
+        q_gx_r <= quant_gx_w[48:1];
+        q_gy_r <= quant_gy_w[48:1];
         q_e_r <= q1_common_r[9:0];
     end
+    wire [2:0] unused_quant_w;
+    assign unused_quant_w = {quant_s_w[0], quant_gx_w[0], quant_gy_w[0]};
     wire [9:0] unused_q_w;
     assign unused_q_w = {q1_common_r[12:10], quant_left_w[12:6]};
     wire [2:0] q_kind_w;

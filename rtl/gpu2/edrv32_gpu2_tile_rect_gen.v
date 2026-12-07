@@ -44,8 +44,10 @@ module edrv32_gpu2_tile_rect_gen (
     output wire pay_we_o,
     output wire [319:0] pay_data_o,
 
-    // A rectangle is loaded or in flight.
-    output wire busy_o
+    // A rectangle is loaded or in flight; sel_o: registered copies of the same state for the
+    // wide request/payload selects in shade (no state decode at those select nets).
+    output wire busy_o,
+    output wire [3:0] sel_o
 );
     localparam [1:0] S_IDLE = 2'd0;
     localparam [1:0] S_UNIT1 = 2'd1;
@@ -278,6 +280,20 @@ module edrv32_gpu2_tile_rect_gen (
     assign pay_data_o = {24'b0, head_y_w[0], 1'b1, 138'b0, pixel_r, pixel_r, tex_en_i,
         2'b00, head_mask_w, head_y_w[5:1], head_xp_w, 2'b00};
     assign busy_o = state_r != S_IDLE;
+    // Busy on the next clock: S_IDLE leaves on load0; S_RUN returns once the last slot is
+    // done (the state update above).
+    wire busy_next_w;
+    assign busy_next_w = !flush_i && (state_r == S_IDLE ? load0_w :
+        !(state_r != S_UNIT1 && !g1_active_r && count_r == 2'd0));
+    (* keep = "true", syn_preserve = 1 *) reg [3:0] sel_r;
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin
+            sel_r <= 4'd0;
+        end else begin
+            sel_r <= {4{busy_next_w}};
+        end
+    end
+    assign sel_o = sel_r;
     // The job type is decoded by the shade.
     wire [2:0] unused_w;
     assign unused_w = job_i[2:0];

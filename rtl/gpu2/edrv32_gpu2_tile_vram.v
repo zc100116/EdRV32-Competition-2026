@@ -16,8 +16,8 @@ module edrv32_gpu2_tile_vram (
     input wire [1:0] wr_beat_i,
     input wire [255:0] wr_data_i,
 
-    // Read of row {slot, beat}; data one edge later, lanes of position p at [p*256 +: 256].
-    input wire rd_en_i,
+    // Read of row {slot, beat} every clock; data one edge later, lanes of position p at
+    // [p*256 +: 256].
     input wire [1:0] rd_slot_i,
     input wire [1:0] rd_beat_i,
     output wire [767:0] rd_data_o
@@ -31,7 +31,7 @@ module edrv32_gpu2_tile_vram (
                 .wr_en_i(wr_en_i && {30'b0, wr_pos_i} == i / 8),
                 .wr_addr_i({wr_slot_i, wr_beat_i}),
                 .wr_data_i(wr_data_i[(i%8)*32 +: 32]),
-                .rd_en_i(rd_en_i),
+                .rd_en_i(1'b1),
                 .rd_addr_i({rd_slot_i, rd_beat_i}),
                 .rd_data_o(rd_data_o[i*32 +: 32])
             );

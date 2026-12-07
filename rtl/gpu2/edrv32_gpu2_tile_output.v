@@ -47,16 +47,21 @@ module edrv32_gpu2_tile_output (
     wire [5:0] rp_next_w;
     assign rp_next_w = rp_r + {5'b0, pop_w};
     wire [351:0] entry_w;
+    // Read address copies, one per group of three RAMs, each adding the pop locally so the
+    // pop net drives a few small adders instead of every RAM address pin.
+    (* keep = "true", syn_preserve = 1 *) reg [19:0] rp_copy_r;
     genvar j;
     generate
         for (j = 0; j < 11; j = j + 1) begin : g_pay
+            wire [4:0] rd_addr_w;
+            assign rd_addr_w = rp_copy_r[(j/3)*5 +: 5] + {4'b0, pop_w};
             edrv32_ram_gpu2_tile_32x32 u_pay (
                 .clk_i(clk_i),
                 .wr_en_i(pay_we_i),
                 .wr_addr_i(wp_r[4:0]),
                 .wr_data_i(pay_data_i[j*32 +: 32]),
                 .rd_en_i(1'b1),
-                .rd_addr_i(rp_next_w[4:0]),
+                .rd_addr_i(rd_addr_w),
                 .rd_data_o(entry_w[j*32 +: 32])
             );
         end
@@ -145,6 +150,7 @@ module edrv32_gpu2_tile_output (
             wp_r <= 6'd0;
             wp_vis_r <= 6'd0;
             rp_r <= 6'd0;
+            rp_copy_r <= 20'd0;
             popped_r <= 8'd0;
             emitted_r <= 2'b0;
             out_valid_r <= 1'b0;
@@ -152,6 +158,7 @@ module edrv32_gpu2_tile_output (
             wp_r <= 6'd0;
             wp_vis_r <= 6'd0;
             rp_r <= 6'd0;
+            rp_copy_r <= 20'd0;
             popped_r <= 8'd0;
             emitted_r <= 2'b0;
             out_valid_r <= 1'b0;
@@ -159,6 +166,7 @@ module edrv32_gpu2_tile_output (
             wp_r <= wp_r + {5'b0, pay_we_i};
             wp_vis_r <= wp_r;
             rp_r <= rp_next_w;
+            rp_copy_r <= {4{rp_next_w[4:0]}};
             if (pop_w) begin
                 popped_r <= 8'd0;
                 emitted_r <= 2'b0;

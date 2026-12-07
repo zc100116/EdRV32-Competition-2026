@@ -11,9 +11,22 @@ module tb;
     wire [7:0] fraction;
     wire sign, beyond, rect_sign, rect_beyond, floor_sign, floor_beyond;
     wire [21:0] value, rect_value, floor_value;
-    edrv32_gpu2_tile_tex_axis_shift shift (
+    // The pipeline stages of tex_addr, chained combinationally: mag -> shift -> offset -> wrap.
+    wire mag_sign, floor_mag_sign;
+    wire [31:0] magnitude, floor_magnitude;
+    wire [5:0] clamped, floor_clamped;
+    edrv32_gpu2_tile_tex_axis_mag mag (
         .mantissa_i(mantissa),
         .amount_i(amount),
+        .floor_i(1'b0),
+        .sign_o(mag_sign),
+        .magnitude_o(magnitude),
+        .amount_o(clamped)
+    );
+    edrv32_gpu2_tile_tex_axis_shift shift (
+        .sign_i(mag_sign),
+        .magnitude_i(magnitude),
+        .amount_i(clamped),
         .floor_i(1'b0),
         .sign_o(sign),
         .value_o(value),
@@ -21,9 +34,18 @@ module tb;
     );
     // spec 2.11: rectangles take floor(m / 2^A) for amounts 8..18; the floor mode of the
     // shift half and the rectangle shift half must both give it.
-    edrv32_gpu2_tile_tex_axis_shift shift_floor (
+    edrv32_gpu2_tile_tex_axis_mag mag_floor (
         .mantissa_i(mantissa),
         .amount_i(amount),
+        .floor_i(1'b1),
+        .sign_o(floor_mag_sign),
+        .magnitude_o(floor_magnitude),
+        .amount_o(floor_clamped)
+    );
+    edrv32_gpu2_tile_tex_axis_shift shift_floor (
+        .sign_i(floor_mag_sign),
+        .magnitude_i(floor_magnitude),
+        .amount_i(floor_clamped),
         .floor_i(1'b1),
         .sign_o(floor_sign),
         .value_o(floor_value),
@@ -36,18 +58,32 @@ module tb;
         .value_o(rect_value),
         .beyond_o(rect_beyond)
     );
-    edrv32_gpu2_tile_tex_axis dut (
+    wire [11:0] position0, position1;
+    wire huge, negative0, negative1;
+    edrv32_gpu2_tile_tex_axis_offset offset (
         .sign_i(sign),
         .value_i(value),
         .beyond_i(beyond),
+        .filter_linear_i(filtering),
+        .position0_o(position0),
+        .position1_o(position1),
+        .huge_o(huge),
+        .negative0_o(negative0),
+        .negative1_o(negative1),
+        .fraction_o(fraction)
+    );
+    edrv32_gpu2_tile_tex_axis dut (
+        .position0_i(position0),
+        .position1_i(position1),
+        .huge_i(huge),
+        .negative0_i(negative0),
+        .negative1_i(negative1),
         .size_log2_i(log2),
         .linear_size_i(linear_size),
         .size_minus1_i(size_minus1),
-        .filter_linear_i(filtering),
         .wrap_i(mode),
         .index0_o(index0),
-        .index1_o(index1),
-        .fraction_o(fraction)
+        .index1_o(index1)
     );
     integer fd, count, n, fields;
     reg [9:0] e0, e1;

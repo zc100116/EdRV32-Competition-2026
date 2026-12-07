@@ -240,7 +240,7 @@ module edrv32_gpu2_tile_tex (
     // ------------------------------------------------------------------
     wire pass_valid_w;
     wire pass_ready_w;
-    wire [110:0] pass_data_w;
+    wire [106:0] pass_data_w;
     wire beat_pop_w;
     wire [6:0] a5_decode_w;
     assign a5_decode_w = a5_info_w[0] ? state1_r[97:91] : state0_r[97:91];

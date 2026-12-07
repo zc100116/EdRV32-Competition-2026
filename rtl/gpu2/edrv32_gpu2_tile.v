@@ -160,7 +160,6 @@ module edrv32_gpu2_tile (
     );
 
     // ---------------------------------------------------------------- vertex RAM
-    wire vram_rd_en_w;
     wire [1:0] vram_rd_slot_w;
     wire [1:0] vram_rd_beat_w;
     wire [767:0] vram_rd_data_w;
@@ -171,7 +170,6 @@ module edrv32_gpu2_tile (
         .wr_slot_i(vram_wr_slot_w),
         .wr_beat_i(vram_wr_beat_w),
         .wr_data_i(vram_wr_data_w),
-        .rd_en_i(vram_rd_en_w),
         .rd_slot_i(vram_rd_slot_w),
         .rd_beat_i(vram_rd_beat_w),
         .rd_data_o(vram_rd_data_w)
@@ -280,7 +278,6 @@ module edrv32_gpu2_tile (
         .tok_target_w_i(tok_target_w_w),
         .tok_target_h_i(tok_target_h_w),
         .tok_depth24_i(tok_depth24_w),
-        .vram_rd_en_o(vram_rd_en_w),
         .vram_rd_slot_o(vram_rd_slot_w),
         .vram_rd_beat_o(vram_rd_beat_w),
         .vram_rd_data_i(vram_rd_data_w),

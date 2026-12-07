@@ -6,7 +6,7 @@
 ../tech/edrv32_apm_gpu2_geom_s18xs18.v
 ../tech/edrv32_apm_gpu2_tile_s18xs18_m.v
 ../tech/edrv32_ram_gpu2_tile_64x32.v
-../tech/edrv32_ram_gpu2_sdp36.v
+../tech/edrv32_ram_gpu2_tile_data36.v
 ../common/edrv32_sync_fifo_ram.v
 ../gpu2/edrv32_gpu2_tile.v
 ../gpu2/edrv32_gpu2_tile_fetch.v
@@ -30,7 +30,9 @@
 ../gpu2/edrv32_gpu2_tile_tex.v
 ../gpu2/edrv32_gpu2_tile_tex_level.v
 ../gpu2/edrv32_gpu2_tile_tex_addr.v
+../gpu2/edrv32_gpu2_tile_tex_axis_mag.v
 ../gpu2/edrv32_gpu2_tile_tex_axis_shift.v
+../gpu2/edrv32_gpu2_tile_tex_axis_offset.v
 ../gpu2/edrv32_gpu2_tile_tex_axis.v
 ../gpu2/edrv32_gpu2_tile_tex_axis_rect.v
 ../gpu2/edrv32_gpu2_tile_tex_tags.v

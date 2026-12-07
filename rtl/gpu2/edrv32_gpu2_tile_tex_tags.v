@@ -30,7 +30,7 @@ module edrv32_gpu2_tile_tex_tags (
     // Pass FIFO push toward the data stage.
     output wire pass_valid_o,
     input wire pass_ready_i,
-    output wire [110:0] pass_data_o,
+    output wire [106:0] pass_data_o,
 
     // Fill beats consumed by the data stage (one per clock at most).
     input wire beat_pop_i,
@@ -77,7 +77,6 @@ module edrv32_gpu2_tile_tex_tags (
     reg [3:0] need_w;
     reg [31:0] set_w;
     reg [119:0] tag_w;
-    reg [3:0] rd_w;
     reg [7:0] tbsel_w;
     reg [15:0] idx_w;
     reg [7:0] tapdb_w;
@@ -88,7 +87,6 @@ module edrv32_gpu2_tile_tex_tags (
         need_w = 4'd0;
         set_w = 32'd0;
         tag_w = 120'd0;
-        rd_w = 4'd0;
         tbsel_w = 8'd0;
         idx_w = 16'd0;
         tapdb_w = 8'd0;
@@ -103,7 +101,6 @@ module edrv32_gpu2_tile_tex_tags (
                     tag_w[b*30 +: 30] = tap_k[35:6];
                 end
                 if (tap_k[46] && tap_k[5:4] == b[1:0]) begin
-                    rd_w[b] = 1'b1;
                     tbsel_w[b*2 +: 2] = tap_k[45:44];
                     idx_w[b*4 +: 4] = tap_k[3:0];
                 end
@@ -172,7 +169,6 @@ module edrv32_gpu2_tile_tex_tags (
     reg [3:0] t1_need_r;
     reg [31:0] t1_set_r;
     reg [119:0] t1_tag_r;
-    reg [3:0] t1_rd_r;
     reg [7:0] t1_tbsel_r;
     reg [15:0] t1_idx_r;
     reg [7:0] t1_tapdb_r;
@@ -186,7 +182,6 @@ module edrv32_gpu2_tile_tex_tags (
             t1_need_r <= need_w;
             t1_set_r <= set_w;
             t1_tag_r <= tag_w;
-            t1_rd_r <= rd_w;
             t1_tbsel_r <= tbsel_w;
             t1_idx_r <= idx_w;
             t1_tapdb_r <= tapdb_w;
@@ -284,7 +279,7 @@ module edrv32_gpu2_tile_tex_tags (
 
     assign pass_valid_o = t1_leave_w;
     assign pass_data_o = {t1_decode_r, t1_info_r, t1_fy_r, t1_fx_r, t1_tapdb_r, t1_idx_r,
-        t1_tbsel_r, t1_rd_r, t1_bytes_w, t1_linear_w, t1_set_r, miss_w};
+        t1_tbsel_r, t1_bytes_w, t1_linear_w, t1_set_r, miss_w};
 
     // Beat reservation: each blocked line 2 beats, linear segment 1 beat.
     wire [2:0] miss_count_w;

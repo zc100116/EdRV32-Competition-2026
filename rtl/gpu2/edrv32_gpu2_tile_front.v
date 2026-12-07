@@ -47,7 +47,6 @@ module edrv32_gpu2_tile_front (
     input wire tok_depth24_i,
 
     // Vertex RAM read (data one edge later) and slot release in allocation order.
-    output wire vram_rd_en_o,
     output wire [1:0] vram_rd_slot_o,
     output wire [1:0] vram_rd_beat_o,
     input wire [767:0] vram_rd_data_i,
@@ -305,14 +304,14 @@ module edrv32_gpu2_tile_front (
         end
     end
 
-    // Vertex RAM port: stage A reads positions (beat 0), stage B attribute beats.
-    // The rectangle unit owns the port while busy (no triangle is in front then).
-    wire rect_rd_en_w;
+    // Vertex RAM port (read every clock): stage A reads positions (beat 0) while the setup
+    // is not taking an attribute (A reads only then), stage B attribute beats otherwise.
+    // The rectangle unit owns the port while busy (no triangle is in front then). The row
+    // select uses registered terms only (attr_ready_i is the setup's phase register).
     wire [1:0] rect_rd_slot_w;
     wire [1:0] rect_rd_beat_w;
-    assign vram_rd_en_o = a_read_w || b_read_w || rect_rd_en_w;
-    assign vram_rd_slot_o = rect_busy_w ? rect_rd_slot_w : a_read_w ? tok_slot_i : b_vslot_r;
-    assign vram_rd_beat_o = rect_busy_w ? rect_rd_beat_w : a_read_w ? 2'd0 : tag_beat_w;
+    assign vram_rd_slot_o = rect_busy_w ? rect_rd_slot_w : !attr_ready_i ? tok_slot_i : b_vslot_r;
+    assign vram_rd_beat_o = rect_busy_w ? rect_rd_beat_w : !attr_ready_i ? 2'd0 : tag_beat_w;
     assign geom_valid_o = a_pending_r;
     assign geom_kind_o = g_kind_r;
     // State flags: [1] smooth points (2.7).
@@ -450,7 +449,6 @@ module edrv32_gpu2_tile_front (
         .scissor_h_i(scissor_wh_r[23:12]),
         .depth24_i(depth24_r),
         .tex1_en_i(tex_en_r[1]),
-        .vram_rd_en_o(rect_rd_en_w),
         .vram_rd_slot_o(rect_rd_slot_w),
         .vram_rd_beat_o(rect_rd_beat_w),
         .vram_rd_data_i(vram_rd_data_i[255:0]),

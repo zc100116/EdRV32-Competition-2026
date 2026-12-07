@@ -72,21 +72,27 @@ module edrv32_gpu2_tile_shade (
     reg [4:0] committed_r;
     wire job_pop_w;
     // Read address: the head or the precomputed head+1, chosen by the pop (no adder on the
-    // address path of the job RAMs).
+    // address path of the job RAMs); one head/head+1 copy per group of four RAMs keeps the
+    // pop select local.
     reg [3:0] head_inc_r;
     wire [3:0] head_next_w;
     assign head_next_w = job_pop_w ? head_inc_r : head_r;
+    (* keep = "true", syn_preserve = 1 *) reg [11:0] head_copy_r;
+    (* keep = "true", syn_preserve = 1 *) reg [11:0] head_inc_copy_r;
     wire [319:0] job_w;
     genvar j;
     generate
         for (j = 0; j < 10; j = j + 1) begin : g_job
+            wire [3:0] rd_addr_w;
+            assign rd_addr_w = job_pop_w ? head_inc_copy_r[(j/4)*4 +: 4] :
+                head_copy_r[(j/4)*4 +: 4];
             edrv32_ram_gpu2_tile_16x32 u_job (
                 .clk_i(clk_i),
                 .wr_en_i(job_we_i),
                 .wr_addr_i(job_wr_idx_i),
                 .wr_data_i(job_wr_data_i[j*32 +: 32]),
                 .rd_en_i(1'b1),
-                .rd_addr_i(head_next_w),
+                .rd_addr_i(rd_addr_w),
                 .rd_data_o(job_w[j*32 +: 32])
             );
         end
@@ -125,8 +131,9 @@ module edrv32_gpu2_tile_shade (
     reg px1_valid_r;
     reg px2_valid_r;
     wire drained_w;
-    assign drained_w = prims_r == 5'd0 && banks_used_r == 4'd0 && !px1_valid_r &&
-        !px2_valid_r;
+    reg p_valid_r;
+    assign drained_w = prims_r == 5'd0 && banks_used_r == 4'd0 && !p_valid_r &&
+        !px1_valid_r && !px2_valid_r;
 
     wire raster_ready_w;
     wire prim_go_w;
@@ -137,6 +144,7 @@ module edrv32_gpu2_tile_shade (
     // Tokens: 1 state (texture state load + payload), 2 clear and 4 tile end (payload),
     // 3 tile begin, 5 invalidate (texture); 6 and 7 are rectangles (rect generator).
     wire rect_busy_w;
+    wire [3:0] rect_sel_w;
     wire rect_pop_w;
     wire rect_job_w;
     assign rect_job_w = job_type_w[2:1] == 2'b11;
@@ -251,8 +259,9 @@ module edrv32_gpu2_tile_shade (
     assign prim_done_w = q_done_w && q_last_r;
     wire alloc_w;
     assign alloc_w = proceed_w && !q_empty_w && pass_start_w && pass_tex_w;
-    // Plane store read address: the new triangle's slot as its first quad is taken.
-    // One registered current-slot copy per plane group keeps each address net local.
+    // Plane store read address: the triangle's slot, loaded as its first quad is taken;
+    // the read lands in plane stage P one clock after the q stage. One registered copy
+    // per plane group keeps each address net local (no logic at the RAM address pins).
     wire take_first_w;
     assign take_first_w = q_take_w && first_next_r;
     wire [3:0] next_slot_w;
@@ -266,6 +275,8 @@ module edrv32_gpu2_tile_shade (
         if (!rst_n_i) begin
             head_r <= 4'd0;
             head_inc_r <= 4'd1;
+            head_copy_r <= 12'd0;
+            head_inc_copy_r <= {3{4'd1}};
             committed_r <= 5'd0;
             sq_wp_r <= 3'd0;
             sq_rp_r <= 3'd0;
@@ -277,6 +288,8 @@ module edrv32_gpu2_tile_shade (
         end else if (flush_i) begin
             head_r <= 4'd0;
             head_inc_r <= 4'd1;
+            head_copy_r <= 12'd0;
+            head_inc_copy_r <= {3{4'd1}};
             committed_r <= 5'd0;
             sq_wp_r <= 3'd0;
             sq_rp_r <= 3'd0;
@@ -288,6 +301,8 @@ module edrv32_gpu2_tile_shade (
         end else begin
             head_r <= head_next_w;
             head_inc_r <= head_next_w + 4'd1;
+            head_copy_r <= {3{head_next_w}};
+            head_inc_copy_r <= {3{head_next_w + 4'd1}};
             committed_r <= committed_r + {4'b0, job_commit_i} - {4'b0, job_pop_w};
             sq_wp_r <= sq_wp_r + {2'b0, prim_take_w};
             sq_rp_r <= sq_rp_r + {2'b0, q_take_w && first_next_r};
@@ -352,13 +367,17 @@ module edrv32_gpu2_tile_shade (
         .pay_ok_i(pay_ok_w),
         .pay_we_o(rect_pay_we_w),
         .pay_data_o(rect_pay_data_w),
-        .busy_o(rect_busy_w)
+        .busy_o(rect_busy_w),
+        .sel_o(rect_sel_w)
     );
 
     // ---------------------------------------------------------------- planes
     // Base update for every plane on the first clock of a quad: the first quad takes the
     // start value, a later row R+2gy, otherwise B+2gx. Pixel ops of a pass:
     // 0 out=base (pass 0) or B (pass 1), 1 out+=gx, 2 out=B+gy, 3 out+=gx.
+    // The q-stage decisions below are registered into plane stage P; every plane keeps
+    // its own control copies, split low/high half, so no shared net enables or selects
+    // the wide plane registers (timing record 2026-12-07).
     wire upd_w;
     assign upd_w = proceed_w && s_r == 3'd0;
     wire [1:0] op_w;
@@ -381,7 +400,7 @@ module edrv32_gpu2_tile_shade (
             wire [N*32-1:0] gx_w;
             wire [N*32-1:0] gy_w;
             wire [3:0] addr_w;
-            assign addr_w = take_first_w ? next_slot_w : cur_slot_copy_r[t*4 +: 4];
+            assign addr_w = cur_slot_copy_r[t*4 +: 4];
             wire [N*32-1:0] start_in_w;
             wire [N*32-1:0] gx_in_w;
             wire [N*32-1:0] gy_in_w;
@@ -425,17 +444,59 @@ module edrv32_gpu2_tile_shade (
             wire [W-1:0] gy_v_w;
             assign gx_v_w = gx_w[W-1:0];
             assign gy_v_w = gy_w[W-1:0];
-            wire [W-1:0] base_w;
-            assign base_w = q_first_r ? start_w[W-1:0] :
-                (q_row_r ? r_r : b_r) + ({q_row_r ? gy_v_w : gx_v_w} << 1);
-            wire [W-1:0] step_w;
-            assign step_w = (op_w == 2'd2 ? b_r : out_r) + (op_w == 2'd2 ? gy_v_w : gx_v_w);
-            always @(posedge clk_i) begin
-                if (upd_w) begin
-                    b_r <= base_w;
-                    if (q_first_r || q_row_r) r_r <= base_w;
+            localparam H = W / 2;
+            (* keep = "true", syn_preserve = 1 *) reg [1:0] c_upd_r;
+            (* keep = "true", syn_preserve = 1 *) reg [1:0] c_rupd_r;
+            (* keep = "true", syn_preserve = 1 *) reg [1:0] c_out_r;
+            (* keep = "true", syn_preserve = 1 *) reg [1:0] c_first_r;
+            (* keep = "true", syn_preserve = 1 *) reg [1:0] c_row_r;
+            (* keep = "true", syn_preserve = 1 *) reg [1:0] c_op2_r;
+            (* keep = "true", syn_preserve = 1 *) reg [1:0] c_op0_r;
+            always @(posedge clk_i or negedge rst_n_i) begin
+                if (!rst_n_i) begin
+                    c_upd_r <= 2'b00;
+                    c_rupd_r <= 2'b00;
+                    c_out_r <= 2'b00;
+                end else begin
+                    c_upd_r <= {2{upd_w}};
+                    c_rupd_r <= {2{upd_w && (q_first_r || q_row_r)}};
+                    c_out_r <= {2{out0_w}};
                 end
-                if (out0_w) out_r <= (op_w == 2'd0) ? base_w : step_w;
+            end
+            always @(posedge clk_i) begin
+                c_first_r <= {2{q_first_r}};
+                c_row_r <= {2{q_row_r}};
+                c_op2_r <= {2{op_w == 2'd2}};
+                c_op0_r <= {2{op_w == 2'd0}};
+            end
+            wire [W-1:0] first_m_w;
+            wire [W-1:0] row_m_w;
+            wire [W-1:0] op2_m_w;
+            wire [W-1:0] op0_m_w;
+            assign first_m_w = {{(W-H){c_first_r[1]}}, {H{c_first_r[0]}}};
+            assign row_m_w = {{(W-H){c_row_r[1]}}, {H{c_row_r[0]}}};
+            assign op2_m_w = {{(W-H){c_op2_r[1]}}, {H{c_op2_r[0]}}};
+            assign op0_m_w = {{(W-H){c_op0_r[1]}}, {H{c_op0_r[0]}}};
+            wire [W-1:0] acc_w;
+            wire [W-2:0] inc_w;
+            wire [W-1:0] sum_w;
+            assign acc_w = (row_m_w & r_r) | (~row_m_w & b_r);
+            assign inc_w = (row_m_w[W-2:0] & gy_v_w[W-2:0]) | (~row_m_w[W-2:0] & gx_v_w[W-2:0]);
+            assign sum_w = acc_w + {inc_w, 1'b0};
+            wire [W-1:0] base_w;
+            assign base_w = (first_m_w & start_w[W-1:0]) | (~first_m_w & sum_w);
+            wire [W-1:0] step_w;
+            assign step_w = ((op2_m_w & b_r) | (~op2_m_w & out_r)) +
+                ((op2_m_w & gy_v_w) | (~op2_m_w & gx_v_w));
+            wire [W-1:0] out_next_w;
+            assign out_next_w = (op0_m_w & base_w) | (~op0_m_w & step_w);
+            always @(posedge clk_i) begin
+                if (c_upd_r[0]) b_r[H-1:0] <= base_w[H-1:0];
+                if (c_upd_r[1]) b_r[W-1:H] <= base_w[W-1:H];
+                if (c_rupd_r[0]) r_r[H-1:0] <= base_w[H-1:0];
+                if (c_rupd_r[1]) r_r[W-1:H] <= base_w[W-1:H];
+                if (c_out_r[0]) out_r[H-1:0] <= out_next_w[H-1:0];
+                if (c_out_r[1]) out_r[W-1:H] <= out_next_w[W-1:H];
             end
             if (t == 0) begin : g_z
                 assign z_out_w = out_r;
@@ -457,7 +518,7 @@ module edrv32_gpu2_tile_shade (
     generate
         for (t = 0; t < 6; t = t + 1) begin : g_tex
             wire [3:0] addr_w;
-            assign addr_w = take_first_w ? next_slot_w : cur_slot_copy_r[(t+6)*4 +: 4];
+            assign addr_w = cur_slot_copy_r[(t+6)*4 +: 4];
             wire [63:0] start_w;
             wire [127:0] grad_w;
             wire [127:0] grad_in_w;
@@ -492,24 +553,76 @@ module edrv32_gpu2_tile_shade (
             assign gx_v_w = {{14{grad_w[47]}}, grad_w[47:0]};
             assign gy_v_w = {{14{grad_w[95]}}, grad_w[95:48]};
             // Unit 1 runs in pass 1 when both units are on.
+            localparam W = 62;
             wire upd_out_w;
             assign upd_out_w = (t >= 3 && dual_w) ? out1_w : out0_w;
             reg [61:0] b_r;
             reg [61:0] r_r;
             reg [61:0] out_r;
             reg [9:0] exp_r;
-            wire [61:0] base_w;
-            assign base_w = q_first_r ? start_w[61:0] :
-                (q_row_r ? r_r : b_r) + ({q_row_r ? gy_v_w : gx_v_w} << 1);
-            wire [61:0] step_w;
-            assign step_w = (op_w == 2'd2 ? b_r : out_r) + (op_w == 2'd2 ? gy_v_w : gx_v_w);
-            always @(posedge clk_i) begin
-                if (upd_w) begin
-                    b_r <= base_w;
-                    if (q_first_r || q_row_r) r_r <= base_w;
+            localparam H = W / 2;
+            (* keep = "true", syn_preserve = 1 *) reg [1:0] c_upd_r;
+            (* keep = "true", syn_preserve = 1 *) reg [1:0] c_rupd_r;
+            (* keep = "true", syn_preserve = 1 *) reg [1:0] c_out_r;
+            (* keep = "true", syn_preserve = 1 *) reg [1:0] c_first_r;
+            (* keep = "true", syn_preserve = 1 *) reg [1:0] c_row_r;
+            (* keep = "true", syn_preserve = 1 *) reg [1:0] c_op2_r;
+            (* keep = "true", syn_preserve = 1 *) reg [1:0] c_op0_r;
+            always @(posedge clk_i or negedge rst_n_i) begin
+                if (!rst_n_i) begin
+                    c_upd_r <= 2'b00;
+                    c_rupd_r <= 2'b00;
+                    c_out_r <= 2'b00;
+                end else begin
+                    c_upd_r <= {2{upd_w}};
+                    c_rupd_r <= {2{upd_w && (q_first_r || q_row_r)}};
+                    c_out_r <= {2{upd_out_w}};
                 end
-                if (upd_out_w) begin
-                    out_r <= (op_w != 2'd0) ? step_w : s_r[2] ? b_r : base_w;
+            end
+            always @(posedge clk_i) begin
+                c_first_r <= {2{q_first_r}};
+                c_row_r <= {2{q_row_r}};
+                c_op2_r <= {2{op_w == 2'd2}};
+                c_op0_r <= {2{op_w == 2'd0}};
+            end
+            wire [W-1:0] first_m_w;
+            wire [W-1:0] row_m_w;
+            wire [W-1:0] op2_m_w;
+            wire [W-1:0] op0_m_w;
+            assign first_m_w = {{(W-H){c_first_r[1]}}, {H{c_first_r[0]}}};
+            assign row_m_w = {{(W-H){c_row_r[1]}}, {H{c_row_r[0]}}};
+            assign op2_m_w = {{(W-H){c_op2_r[1]}}, {H{c_op2_r[0]}}};
+            assign op0_m_w = {{(W-H){c_op0_r[1]}}, {H{c_op0_r[0]}}};
+            wire [W-1:0] acc_w;
+            wire [W-2:0] inc_w;
+            wire [W-1:0] sum_w;
+            assign acc_w = (row_m_w & r_r) | (~row_m_w & b_r);
+            assign inc_w = (row_m_w[W-2:0] & gy_v_w[W-2:0]) | (~row_m_w[W-2:0] & gx_v_w[W-2:0]);
+            assign sum_w = acc_w + {inc_w, 1'b0};
+            wire [W-1:0] base_w;
+            assign base_w = (first_m_w & start_w[61:0]) | (~first_m_w & sum_w);
+            wire [W-1:0] step_w;
+            assign step_w = ((op2_m_w & b_r) | (~op2_m_w & out_r)) +
+                ((op2_m_w & gy_v_w) | (~op2_m_w & gx_v_w));
+            (* keep = "true", syn_preserve = 1 *) reg [1:0] c_hi_r;
+            always @(posedge clk_i) begin
+                c_hi_r <= {2{s_r[2]}};
+            end
+            wire [W-1:0] hi_m_w;
+            assign hi_m_w = {{(W-H){c_hi_r[1]}}, {H{c_hi_r[0]}}};
+            // op 0: pass 0 takes the base, pass 1 the quad's B.
+            wire [W-1:0] start_val_w;
+            assign start_val_w = (hi_m_w & b_r) | (~hi_m_w & base_w);
+            wire [W-1:0] out_next_w;
+            assign out_next_w = (op0_m_w & start_val_w) | (~op0_m_w & step_w);
+            always @(posedge clk_i) begin
+                if (c_upd_r[0]) b_r[H-1:0] <= base_w[H-1:0];
+                if (c_upd_r[1]) b_r[W-1:H] <= base_w[W-1:H];
+                if (c_rupd_r[0]) r_r[H-1:0] <= base_w[H-1:0];
+                if (c_rupd_r[1]) r_r[W-1:H] <= base_w[W-1:H];
+                if (c_out_r[0]) out_r[H-1:0] <= out_next_w[H-1:0];
+                if (c_out_r[1]) begin
+                    out_r[W-1:H] <= out_next_w[W-1:H];
                     exp_r <= grad_w[105:96];
                 end
             end
@@ -519,6 +632,36 @@ module edrv32_gpu2_tile_shade (
             assign unused_w = {start_w[63:62], grad_w[127:106]};
         end
     endgenerate
+
+    // ---------------------------------------------------------------- plane stage P
+    // The q-stage step registered: its plane values are computed in this clock.
+    reg [1:0] p_idx_r;
+    reg p_pass0_r;
+    reg p_tex_r;
+    reg p_unit_r;
+    reg [2:0] p_bank_r;
+    reg [4:0] p_x_r;
+    reg [4:0] p_y_r;
+    reg [3:0] p_mask_r;
+    reg [7:0] p_cov_r;
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin
+            p_valid_r <= 1'b0;
+        end else begin
+            p_valid_r <= proceed_w && !q_empty_w;
+        end
+    end
+    always @(posedge clk_i) begin
+        p_idx_r <= s_r[1:0];
+        p_pass0_r <= !s_r[2];
+        p_tex_r <= pass_tex_w;
+        p_unit_r <= pass_unit_w;
+        p_bank_r <= alloc_w ? ab_r : cur_bank_r;
+        p_x_r <= q_x_r;
+        p_y_r <= q_y_r;
+        p_mask_r <= q_mask_r;
+        p_cov_r <= q_cov_r[{s_r[1:0], 3'b0} +: 8];
+    end
 
     // ---------------------------------------------------------------- pixel stage 1
     // The pixel of the previous clock: fixed outputs, perspective input.
@@ -535,19 +678,19 @@ module edrv32_gpu2_tile_shade (
         if (!rst_n_i) begin
             px1_valid_r <= 1'b0;
         end else begin
-            px1_valid_r <= proceed_w && !q_empty_w;
+            px1_valid_r <= p_valid_r && !flush_i;
         end
     end
     always @(posedge clk_i) begin
-        px1_idx_r <= s_r[1:0];
-        px1_pass0_r <= !s_r[2];
-        px1_tex_r <= pass_tex_w;
-        px1_unit_r <= pass_unit_w;
-        px1_bank_r <= alloc_w ? ab_r : cur_bank_r;
-        px1_x_r <= q_x_r;
-        px1_y_r <= q_y_r;
-        px1_mask_r <= q_mask_r;
-        px1_cov_r <= q_cov_r[{s_r[1:0], 3'b0} +: 8];
+        px1_idx_r <= p_idx_r;
+        px1_pass0_r <= p_pass0_r;
+        px1_tex_r <= p_tex_r;
+        px1_unit_r <= p_unit_r;
+        px1_bank_r <= p_bank_r;
+        px1_x_r <= p_x_r;
+        px1_y_r <= p_y_r;
+        px1_mask_r <= p_mask_r;
+        px1_cov_r <= p_cov_r;
     end
 
     // spec 2.6.11: Q16 value as signed W bits, R to an integer ((t+2^15)>>16), clamped.
@@ -615,10 +758,15 @@ module edrv32_gpu2_tile_shade (
     assign pay_we_o = (quad_pay_w && !flush_i) || tok_pay_w || tok_state_pay_w ||
         rect_pay_we_w;
     // Writers are exclusive: rectangles and tokens run with the triangle pipeline drained.
-    assign pay_data_o = rect_busy_w ? {32'hffffffff, rect_pay_data_w} : quad_pay_w ?
+    wire [351:0] quad_tok_pay_w;
+    assign quad_tok_pay_w = quad_pay_w ?
         {px2_cov_r, hold_cov_r[2], hold_cov_r[1], hold_cov_r[0], 26'b0, px2_pix_r, hold_r[2],
         hold_r[1], hold_r[0], tex_en_r, px2_mask_r, px2_y_r, px2_x_r, 2'd0} :
         {318'b0, job_w[34:3], job_type_w == 3'd1 ? 2'd1 : job_type_w == 3'd2 ? 2'd2 : 2'd3};
+    // rect_sel_w copies equal rect_busy_w (registered next state of rect_gen).
+    assign pay_data_o[175:0] = rect_sel_w[1] ? rect_pay_data_w[175:0] : quad_tok_pay_w[175:0];
+    assign pay_data_o[351:176] = rect_sel_w[2] ? {32'hffffffff, rect_pay_data_w[319:176]} :
+        quad_tok_pay_w[351:176];
 
     // ---------------------------------------------------------------- perspective and LOD
     wire [61:0] ps_w;
@@ -795,12 +943,12 @@ module edrv32_gpu2_tile_shade (
     assign req_kind_o = tok_req_w ? (job_type_w == 3'd1 ? 2'd1 : 2'd2) : 2'd0;
     assign req_unit_o = rect_busy_w ? rect_req_unit_w : req_unit_w;
     assign req_pair_o = rect_busy_w;
-    assign req_s_o = rect_busy_w ? rect_s0_w : {{14{u_signed_w[18]}}, u_signed_w};
-    assign req_t_o = rect_busy_w ? rect_t0_w : {{14{v_signed_w[18]}}, v_signed_w};
-    assign req_amount_s_o = rect_busy_w ? 11'd8 : amount_s_w[10:0];
-    assign req_amount_t_o = rect_busy_w ? 11'd8 : amount_t_w[10:0];
-    assign req_normalized_o = !rect_busy_w;
-    assign req_lod_o = rect_busy_w ? rect_lod_w : bank_lod_r[ib_r];
+    assign req_s_o = rect_sel_w[0] ? rect_s0_w : {{14{u_signed_w[18]}}, u_signed_w};
+    assign req_t_o = rect_sel_w[0] ? rect_t0_w : {{14{v_signed_w[18]}}, v_signed_w};
+    assign req_amount_s_o = rect_sel_w[3] ? 11'd8 : amount_s_w[10:0];
+    assign req_amount_t_o = rect_sel_w[3] ? 11'd8 : amount_t_w[10:0];
+    assign req_normalized_o = !rect_sel_w[3];
+    assign req_lod_o = rect_sel_w[3] ? rect_lod_w : bank_lod_r[ib_r];
     assign req_state0_o = job_w[132:35];
     assign req_state1_o = job_w[230:133];
     wire [15:0] unused_job_w;

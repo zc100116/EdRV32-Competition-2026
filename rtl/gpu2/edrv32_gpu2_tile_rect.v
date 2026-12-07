@@ -32,8 +32,7 @@ module edrv32_gpu2_tile_rect (
     input wire depth24_i,
     input wire tex1_en_i,
 
-    // Vertex RAM read of position 0 (data one edge later, held while not reading).
-    output wire vram_rd_en_o,
+    // Vertex RAM read of position 0 (read every clock, data one edge later).
     output wire [1:0] vram_rd_slot_o,
     output wire [1:0] vram_rd_beat_o,
     input wire [255:0] vram_rd_data_i,
@@ -361,13 +360,12 @@ module edrv32_gpu2_tile_rect (
         end
     end
 
-    // Vertex RAM reads: beat 0 at S_READ, beat 1 at S_HEAD (held through unit 0), beat 2
-    // when job A is written.
+    // Vertex RAM row (read every clock): beat 0 at S_READ, beat 1 from S_HEAD through
+    // unit 0, beat 2 from the write of job A on (unit 1). A steady row keeps the data.
     wire read_unit1_w;
     assign read_unit1_w = state_r == S_WRITE && !unit_r && tex1_en_i;
-    assign vram_rd_en_o = state_r == S_READ || state_r == S_HEAD || read_unit1_w;
     assign vram_rd_slot_o = slot_r;
-    assign vram_rd_beat_o = state_r == S_READ ? 2'd0 : state_r == S_HEAD ? 2'd1 : 2'd2;
+    assign vram_rd_beat_o = state_r == S_READ ? 2'd0 : (unit_r || read_unit1_w) ? 2'd2 : 2'd1;
 
     // Job entries.
     wire [206:0] unit_w;
