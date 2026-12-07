@@ -1,0 +1,12 @@
+Slow corner top 2000 setup paths, ns; buckets lower inclusive / upper exclusive
+Module	<0	0~0.1	0.1~0.2	0.2~0.3	0.3~0.5	>=0.5	Total
+ALL	0	3	7	31	221	1738	2000
+u_tile/u_fetch	0	0	0	0	2	80	82
+u_tile/u_vram	0	0	0	0	0	1	1
+u_tile/u_front	0	3	4	6	38	216	267
+u_tile/u_geom	0	0	0	11	36	73	120
+u_tile/u_setup	0	0	1	2	22	237	262
+u_tile/u_shade	0	0	1	6	31	257	295
+u_tile/u_tex	0	0	1	5	80	626	712
+u_tile/u_output	0	0	0	1	9	186	196
+probe stimulus/observe	0	0	0	0	3	62	65
