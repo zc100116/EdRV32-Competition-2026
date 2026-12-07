@@ -245,14 +245,24 @@ module edrv32_gpu2_tile_geom (
     reg [17:0] dy2_r;
     reg [17:0] dx3_r;
     reg [17:0] dy3_r;
+    // Tile, target and scissor limits do not depend on the vertices: they are combined at
+    // cycle 0 (registers loaded at start), so cycle 1 has one compare per clip bound.
+    reg signed [27:0] lim_x0_r;
+    reg signed [27:0] lim_y0_r;
+    reg signed [27:0] lim_x1_r;
+    reg signed [27:0] lim_y1_r;
     always @(posedge clk_i) begin
         if (busy_r && cycle_r == 5'd1) begin
-            clip_x0_r <= smax(smax(bx0_r, tile_x0_w), sc_x0_w);
-            clip_y0_r <= smax(smax(by0_r, tile_y0_w), sc_y0_w);
-            clip_x1_r <= smin(smin(smin(bx1_r, tile_x1_w), {16'b0, tw_r} - 28'sd1), sc_x1_w);
-            clip_y1_r <= smin(smin(smin(by1_r, tile_y1_w), {16'b0, th_r} - 28'sd1), sc_y1_w);
+            clip_x0_r <= smax(bx0_r, lim_x0_r);
+            clip_y0_r <= smax(by0_r, lim_y0_r);
+            clip_x1_r <= smin(bx1_r, lim_x1_r);
+            clip_y1_r <= smin(by1_r, lim_y1_r);
         end
         if (busy_r && cycle_r == 5'd0) begin
+            lim_x0_r <= smax(tile_x0_w, sc_x0_w);
+            lim_y0_r <= smax(tile_y0_w, sc_y0_w);
+            lim_x1_r <= smin(smin(tile_x1_w, {16'b0, tw_r} - 28'sd1), sc_x1_w);
+            lim_y1_r <= smin(smin(tile_y1_w, {16'b0, th_r} - 28'sd1), sc_y1_w);
             bx0_r <= bx0_full_w[27:0];
             bx1_r <= bx1_full_w[27:0];
             by0_r <= by0_full_w[27:0];
