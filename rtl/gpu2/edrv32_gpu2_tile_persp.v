@@ -93,13 +93,15 @@ module edrv32_gpu2_tile_persp (
     // away from zero on the magnitude is (t+1)>>1; 2^18 renormalizes to 2^17 (model normal).
     reg [17:0] normal_mag_w [0:2];
     reg [10:0] normal_exp_w [0:2];
-    reg [61:0] aligned_w;
+    // Shifted by 63-L+1 = ~index into a 64-bit window: the same bits as a shift by 61-index
+    // two places higher, without the subtractor in front of the shifter.
+    reg [63:0] aligned_w;
     reg [18:0] rounded_w;
     integer k3;
     always @(*) begin
         for (k3 = 0; k3 < 3; k3 = k3 + 1) begin
-            aligned_w = s2_mag_r[k3] << (6'd61 - s2_index_r[k3]);
-            rounded_w = {1'b0, aligned_w[61:44]} + {18'b0, aligned_w[43]};
+            aligned_w = {2'b0, s2_mag_r[k3]} << ~s2_index_r[k3];
+            rounded_w = {1'b0, aligned_w[63:46]} + {18'b0, aligned_w[45]};
             if (!s2_nonzero_r[k3]) begin
                 normal_mag_w[k3] = 18'd0;
                 normal_exp_w[k3] = 11'd0;
@@ -127,8 +129,8 @@ module edrv32_gpu2_tile_persp (
                     normal_exp_w[0], s2_sign_r[0], normal_mag_w[0]};
     end
     // The aligned window bits below the rounding bit are dropped by definition.
-    wire [43:0] unused_aligned_w;
-    assign unused_aligned_w = aligned_w[43:0] | {43'b0, rounded_w[0]};
+    wire [45:0] unused_aligned_w;
+    assign unused_aligned_w = aligned_w[45:0] | {45'b0, rounded_w[0]};
 
     // s/t wait seven edges (3 -> 10) in a LUTRAM delay line read one edge early.
     reg [3:0] delay_wr_r;
