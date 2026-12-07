@@ -657,16 +657,24 @@ module edrv32_gpu2_tile_setup_attr (
         ps_exp_r <= plus_exp_w;
     end
     // Stage 21: px + py; stage 26: v0*2^e + (px + py).
-    wire second_w;
-    assign second_w = v_r[26];
+    // Three copies of v_r[26] select the operands (one copy drove 243 mux inputs): exponents
+    // and signs, a magnitude, b magnitude.
+    (* keep = "true", syn_preserve = 1 *) reg [2:0] second_copy_r;
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin
+            second_copy_r <= 3'b0;
+        end else begin
+            second_copy_r <= {3{v_next_w[26]}};
+        end
+    end
     edrv32_gpu2_tile_plus48 u_plus (
         .clk_i(clk_i),
-        .a_sign_i(second_w ? v0_sign_w : px_sign_r),
-        .a_mag_i(second_w ? v0_mag_w : px_mag_r),
-        .a_exp_i(second_w ? {{2{v0_e_w[9]}}, v0_e_w} : px_exp_r),
-        .b_sign_i(second_w ? ps_sign_r : nc_sign_w),
-        .b_mag_i(second_w ? ps_mag_r : nc_mag_w),
-        .b_exp_i(second_w ? ps_exp_r : nc_exp_w),
+        .a_sign_i(second_copy_r[0] ? v0_sign_w : px_sign_r),
+        .a_mag_i(second_copy_r[1] ? v0_mag_w : px_mag_r),
+        .a_exp_i(second_copy_r[0] ? {{2{v0_e_w[9]}}, v0_e_w} : px_exp_r),
+        .b_sign_i(second_copy_r[0] ? ps_sign_r : nc_sign_w),
+        .b_mag_i(second_copy_r[2] ? ps_mag_r : nc_mag_w),
+        .b_exp_i(second_copy_r[0] ? ps_exp_r : nc_exp_w),
         .sign_o(plus_sign_w),
         .mag_o(plus_mag_w),
         .exp_o(plus_exp_w),
