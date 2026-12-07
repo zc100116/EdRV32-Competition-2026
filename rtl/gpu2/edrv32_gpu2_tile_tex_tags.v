@@ -113,7 +113,9 @@ module edrv32_gpu2_tile_tex_tags (
     // ------------------------------------------------------------------
     reg t1_valid_r;
     reg sweep_r;
-    reg [7:0] sweep_set_r;
+    // Set counter; count 256 is a tail clock without a write so the last registered tag
+    // write lands before the first lookup after the sweep.
+    reg [8:0] sweep_cnt_r;
     reg [6:0] reserved_r;
     // reserved_r <= BEATS_MARGIN, computed from the next count so the stall sees one flop.
     reg reserved_ok_r;
@@ -151,15 +153,17 @@ module edrv32_gpu2_tile_tex_tags (
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             sweep_r <= 1'b1;
-            sweep_set_r <= 8'd0;
+            sweep_cnt_r <= 9'd0;
         end else if (flush_i) begin
             // Fills may have been dropped: invalidate the whole cache.
             sweep_r <= 1'b1;
-            sweep_set_r <= 8'd0;
+            sweep_cnt_r <= 9'd0;
         end else if (sweep_r) begin
-            sweep_set_r <= sweep_set_r + 8'd1;
-            if (sweep_set_r == 8'd255) begin
+            if (sweep_cnt_r[8]) begin
                 sweep_r <= 1'b0;
+                sweep_cnt_r <= 9'd0;
+            end else begin
+                sweep_cnt_r <= sweep_cnt_r + 9'd1;
             end
         end else if (invalidate_i) begin
             sweep_r <= 1'b1;
@@ -194,30 +198,45 @@ module edrv32_gpu2_tile_tex_tags (
     end
 
     // ------------------------------------------------------------------
-    // Tag banks: {valid, linear, bytes[1:0], line[26:0]}, with a one-write
-    // forward for the read issued on the edge of the previous pass's write.
+    // Tag banks: {valid, linear, bytes[1:0], line[26:0]}. Writes are registered and land
+    // one clock after the pass leaves; the last two miss writes of each bank are forwarded
+    // to the lookups whose reads are issued before those writes land.
     // ------------------------------------------------------------------
     wire [127:0] tag_q_w;
     reg [3:0] fwd_valid_r;
     reg [31:0] fwd_set_r;
     reg [119:0] fwd_tag_r;
+    reg [3:0] fwd2_valid_r;
+    reg [31:0] fwd2_set_r;
+    reg [119:0] fwd2_tag_r;
     wire [3:0] miss_w;
     genvar g;
     generate
         for (g = 0; g < 4; g = g + 1) begin : g_bank
-            wire wr_w;
-            wire [7:0] wr_set_w;
             wire [30:0] stored_w;
             wire forward_w;
+            wire forward2_w;
             wire hit_w;
             wire unused_q_w;
-            assign wr_w = sweep_r || (t1_leave_w && miss_w[g]);
-            assign wr_set_w = sweep_r ? sweep_set_r : t1_set_r[g*8 +: 8];
+            reg wr_en_r;
+            reg [7:0] wr_set_r;
+            reg [30:0] wr_data_r;
+            always @(posedge clk_i or negedge rst_n_i) begin
+                if (!rst_n_i) begin
+                    wr_en_r <= 1'b0;
+                end else begin
+                    wr_en_r <= (sweep_r && !sweep_cnt_r[8]) || (t1_leave_w && miss_w[g]);
+                end
+            end
+            always @(posedge clk_i) begin
+                wr_set_r <= sweep_r ? sweep_cnt_r[7:0] : t1_set_r[g*8 +: 8];
+                wr_data_r <= {!sweep_r, t1_tag_r[g*30 +: 30]};
+            end
             edrv32_gpu2_tile_tex_tagram u_tag (
                 .clk_i(clk_i),
-                .wr_en_i(wr_w),
-                .wr_addr_i(wr_set_w),
-                .wr_data_i({1'b0, !sweep_r, t1_tag_r[g*30 +: 30]}),
+                .wr_en_i(wr_en_r),
+                .wr_addr_i(wr_set_r),
+                .wr_data_i({1'b0, wr_data_r}),
                 .rd_en_i(t1_load_w),
                 .rd_addr_i(set_w[g*8 +: 8]),
                 .rd_data_o(tag_q_w[g*32 +: 32])
@@ -226,7 +245,9 @@ module edrv32_gpu2_tile_tex_tags (
             assign unused_q_w = tag_q_w[g*32+31];
             // Both compares run in parallel; the forward select comes from registers only.
             assign forward_w = fwd_valid_r[g] && fwd_set_r[g*8 +: 8] == t1_set_r[g*8 +: 8];
+            assign forward2_w = fwd2_valid_r[g] && fwd2_set_r[g*8 +: 8] == t1_set_r[g*8 +: 8];
             assign hit_w = forward_w ? fwd_tag_r[g*30 +: 30] == t1_tag_r[g*30 +: 30] :
+                forward2_w ? fwd2_tag_r[g*30 +: 30] == t1_tag_r[g*30 +: 30] :
                 (stored_w[30] && stored_w[29:0] == t1_tag_r[g*30 +: 30]);
             assign miss_w[g] = t1_need_r[g] && !hit_w;
         end
@@ -235,10 +256,13 @@ module edrv32_gpu2_tile_tex_tags (
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             fwd_valid_r <= 4'd0;
+            fwd2_valid_r <= 4'd0;
         end else if (sweep_r) begin
             fwd_valid_r <= 4'd0;
+            fwd2_valid_r <= 4'd0;
         end else if (t1_leave_w) begin
             fwd_valid_r <= fwd_valid_r | miss_w;
+            fwd2_valid_r <= fwd2_valid_r | (fwd_valid_r & miss_w);
         end
     end
 
@@ -249,6 +273,8 @@ module edrv32_gpu2_tile_tex_tags (
                 if (miss_w[f]) begin
                     fwd_set_r[f*8 +: 8] <= t1_set_r[f*8 +: 8];
                     fwd_tag_r[f*30 +: 30] <= t1_tag_r[f*30 +: 30];
+                    fwd2_set_r[f*8 +: 8] <= fwd_set_r[f*8 +: 8];
+                    fwd2_tag_r[f*30 +: 30] <= fwd_tag_r[f*30 +: 30];
                 end
             end
         end
