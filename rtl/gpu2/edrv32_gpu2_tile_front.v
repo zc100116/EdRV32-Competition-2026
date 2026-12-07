@@ -118,7 +118,8 @@ module edrv32_gpu2_tile_front (
     input wire job_release_i
 );
     // One more than the setup depth to the plane write: the attribute output register.
-    localparam COMMIT = 6'd44;
+    // Issue to last plane write: 44 clocks plus the setup input register.
+    localparam COMMIT = 6'd45;
     localparam K_TEX = 3'd0;
     localparam K_RGBA = 3'd1;
     localparam K_FOG = 3'd2;

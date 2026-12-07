@@ -84,14 +84,42 @@ module edrv32_gpu2_tile_setup_attr (
 );
     localparam DEPTH = 41;
 
+    // ---------------------------------------------------------------- input register
+    // The attribute words arrive from the front's output registers across the tile; they
+    // are registered here first so the unpack logic of stage 1 starts at a local flop.
+    reg x_valid_r;
+    reg x_bank_r;
+    reg [2:0] x_kind_r;
+    reg [3:0] x_tag_r;
+    reg [31:0] x_f0_r;
+    reg [31:0] x_f1_r;
+    reg [31:0] x_f2_r;
+    wire x_next_w;
+    assign x_next_w = attr_valid_i && !flush_i;
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin
+            x_valid_r <= 1'b0;
+        end else begin
+            x_valid_r <= x_next_w;
+        end
+    end
+    always @(posedge clk_i) begin
+        x_bank_r <= attr_bank_i;
+        x_kind_r <= attr_kind_i;
+        x_tag_r <= attr_tag_i;
+        x_f0_r <= attr_f0_i;
+        x_f1_r <= attr_f1_i;
+        x_f2_r <= attr_f2_i;
+    end
+
     // ---------------------------------------------------------------- control
     reg phase_r;
     reg [DEPTH:1] v_r;
     reg [DEPTH:1] bank_r;
     wire [DEPTH:1] v_next_w;
-    assign v_next_w = flush_i ? {DEPTH{1'b0}} : {v_r[DEPTH-1:1], attr_valid_i};
+    assign v_next_w = flush_i ? {DEPTH{1'b0}} : {v_r[DEPTH-1:1], x_valid_r};
     wire [DEPTH:1] bank_next_w;
-    assign bank_next_w = {bank_r[DEPTH-1:1], attr_bank_i};
+    assign bank_next_w = {bank_r[DEPTH-1:1], x_bank_r};
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             phase_r <= 1'b0;
@@ -112,7 +140,8 @@ module edrv32_gpu2_tile_setup_attr (
         if (!rst_n_i) begin
             busy_r <= 2'b0;
         end else begin
-            busy_r <= {|(v_next_w & bank_next_w), |(v_next_w & ~bank_next_w)};
+            busy_r <= {|(v_next_w & bank_next_w) || (x_next_w && attr_bank_i),
+                |(v_next_w & ~bank_next_w) || (x_next_w && !attr_bank_i)};
         end
     end
     assign busy_o = busy_r;
@@ -170,16 +199,16 @@ module edrv32_gpu2_tile_setup_attr (
             meta_wp_r <= 5'd0;
             meta_rp_r <= 5'd0;
         end else begin
-            if (attr_valid_i) meta_wp_r <= meta_wp_r + 5'd1;
+            if (x_valid_r) meta_wp_r <= meta_wp_r + 5'd1;
             if (v_r[31]) meta_rp_r <= meta_rp_r + 5'd1;
         end
     end
     wire [31:0] meta_w;
     edrv32_ram_gpu2_tile_32x32 u_meta (
         .clk_i(clk_i),
-        .wr_en_i(attr_valid_i),
+        .wr_en_i(x_valid_r),
         .wr_addr_i(meta_wp_r),
-        .wr_data_i({25'b0, attr_kind_i, attr_tag_i}),
+        .wr_data_i({25'b0, x_kind_r, x_tag_r}),
         .rd_en_i(v_r[31]),
         .rd_addr_i(meta_rp_r),
         .rd_data_o(meta_w)
@@ -198,9 +227,9 @@ module edrv32_gpu2_tile_setup_attr (
     // ep = e - 173; a denormal (er = -149) has ep = index - 195 from its fraction's most
     // significant one (tree, in parallel with the exponent path).
     wire [31:0] word_w [0:2];
-    assign word_w[0] = attr_f0_i;
-    assign word_w[1] = attr_f1_i;
-    assign word_w[2] = attr_f2_i;
+    assign word_w[0] = x_f0_r;
+    assign word_w[1] = x_f1_r;
+    assign word_w[2] = x_f2_r;
     wire [2:0] frac_nonzero_w;
     wire [6:0] frac_index_w [0:2];
     genvar g1;
@@ -223,7 +252,7 @@ module edrv32_gpu2_tile_setup_attr (
             p1_ep_r[k1] <= (word_w[k1][30:23] != 8'd0) ? {2'b0, word_w[k1][30:23]} - 10'd173 :
                 {3'b0, frac_index_w[k1]} - 10'd195;
         end
-        p1_sign_r <= {attr_f2_i[31], attr_f1_i[31], attr_f0_i[31]};
+        p1_sign_r <= {x_f2_r[31], x_f1_r[31], x_f0_r[31]};
     end
 
     // ---------------------------------------------------------------- stage 2: common e
