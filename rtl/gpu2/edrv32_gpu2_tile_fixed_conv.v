@@ -33,29 +33,35 @@ module edrv32_gpu2_tile_fixed_conv (
     assign scaled_w = shifted_w - ((scale_i == 2'd1) ? 87'd0 : value_w);
     wire [11:0] shift_w;
     assign shift_w = {{2{exp_i[9]}}, exp_i} + 12'd17;
+    // The right-shift amount -shift is formed here from the exponent in parallel
+    // (-(e+17) = ~e - 16), so edge 2 starts its mask from a register.
+    wire [7:0] neg_shift_w;
+    assign neg_shift_w = ~exp_i[7:0] + 8'hf0;
     reg [86:0] s1_scaled_r;
     reg [7:0] s1_shift_r;
+    reg [6:0] s1_right_r;
     always @(posedge clk_i) begin
         s1_scaled_r <= scaled_w;
         if (!shift_w[11] && shift_w > 12'd44) begin
             s1_shift_r <= 8'd44;
+            s1_right_r <= 7'h54;
         end else if (shift_w[11] && shift_w < 12'hfa8) begin
             s1_shift_r <= 8'ha8;
+            s1_right_r <= 7'h58;
         end else begin
             s1_shift_r <= shift_w[7:0];
+            s1_right_r <= neg_shift_w[6:0];
         end
     end
 
     // Edge 2: q = floor(Y*2^(n+1)) low 43 bits; t = Y negative with the right-shifted bits
     // all zero (an exact tie must round away from zero).
-    wire [7:0] right_w;
-    assign right_w = 8'd0 - s1_shift_r;
     wire [86:0] left_w;
     assign left_w = s1_scaled_r << s1_shift_r[5:0];
     wire [86:0] arith_w;
-    assign arith_w = $signed(s1_scaled_r) >>> right_w[6:0];
+    assign arith_w = $signed(s1_scaled_r) >>> s1_right_r;
     wire [86:0] below_w;
-    assign below_w = s1_scaled_r & ~({87{1'b1}} << right_w[6:0]);
+    assign below_w = s1_scaled_r & ~({87{1'b1}} << s1_right_r);
     reg [42:0] s2_q_r;
     reg s2_tie_r;
     always @(posedge clk_i) begin
@@ -70,7 +76,7 @@ module edrv32_gpu2_tile_fixed_conv (
         end
     end
     wire [88:0] unused_shift_w;
-    assign unused_shift_w = {right_w[7], left_w[86:43], arith_w[86:43]};
+    assign unused_shift_w = {neg_shift_w[7], left_w[86:43], arith_w[86:43]};
 
     // Edge 3: P = (q + 1 - t) >> 1.
     reg [41:0] fixed_r;
