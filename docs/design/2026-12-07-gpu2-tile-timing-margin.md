@@ -49,6 +49,19 @@
 
 补充（包级测试暴露）：P 级让纹理 bank 的占用时间多 1 拍，8 个 bank 不够，dense 降到 3691/7385 拍；改为 16 个 bank（u/v 字缓冲 32×32 → 64×32 LUTRAM，约 +150 FF）。rect 在每拍都读的 vram 上要按本矩形的单元选 beat（2f90abac5）。两处见调试记录 `docs/debug/2026-12-07-gpu2-margin-rect-beat-banks.md`。
 
+### 卡 176 结果与第二批
+
+卡 176（父提交 1b1848eca）：布通，165 MHz 下 WNS +0.047 ns（166.3 MHz），TNS 0；完整 T 28563 LUT / 24836 FF，APM 47，DRM 17。前 2000 条路径裕量分桶：<0.1 ns 4 条、0.1–0.2 ns 26 条、0.2–0.3 ns 48 条。低于 +0.3 ns 的路径按成因：
+
+| 类 | 条数（最差） | 改法（第二批） |
+|---|---|---|
+| 计数比较进停顿链：tex_tags 的 reserved_r 比较 → tex advance（扇出 590）→ req_ready → shade u/v 字 RAM 读地址 | 51（+0.047） | 比较按下一拍计数算好存入 reserved_ok_r；u/v 字 RAM 各用一份指针副本 |
+| 单个选择寄存器扇出大：front sel → 768 位读数据选择（扇出 192） | 8（+0.064） | 每个选择 4 份副本，每份驱动输出的一个字节 |
+| 一级两条进位链：raster 的 e + sy + sx | 3（+0.111） | 装载时算好 sx + sy |
+| RAM 写口未寄存：miss FIFO 的写使能来自 tag 比较 | 5（+0.205） | push 先寄存；FIFO 不会满（每个条目至少占一拍未返回的 beat，reserved_r ≤ 56 + 8 = 64 = 深度），ready 不再参与 T1 停顿 |
+
+剩余单条路径（setup 规格化指数 +0.204、setup ps_exp +0.215、tex 地址 A4 冲突判定 +0.254、geom 面积 +0.279、rect_gen 到 tex +0.284）按卡 177 的分布决定。本地包级三遍通过，dense 3584/7168 拍不变，总周期因 miss 晚一拍多 4–12 拍；tex 单元测试种子 1、2 通过。
+
 ## 影响
 
 - 新 IP 创建说明 `fpga/ip/ip_ram_gpu2_tile_data36.md`；卡 176 需要按它生成。
