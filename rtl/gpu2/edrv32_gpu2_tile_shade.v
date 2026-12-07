@@ -868,6 +868,12 @@ module edrv32_gpu2_tile_shade (
     wire bank_done_w;
     assign bank_done_w = advance_w && ip_r == 2'd3;
     assign rd_ptr_w = {ib_r, ip_r} + {5'b0, advance_w};
+    // Copies of {ib_r, ip_r}, one per word RAM, so each read address drives one RAM.
+    (* keep = "true", syn_preserve = 1 *) reg [11:0] ptr_copy_r;
+    wire [5:0] u_rd_addr_w;
+    wire [5:0] v_rd_addr_w;
+    assign u_rd_addr_w = ptr_copy_r[5:0] + {5'b0, advance_w};
+    assign v_rd_addr_w = ptr_copy_r[11:6] + {5'b0, advance_w};
     wire [31:0] u_word_w;
     wire [31:0] v_word_w;
     edrv32_ram_gpu2_tile_64x32 u_uword (
@@ -876,7 +882,7 @@ module edrv32_gpu2_tile_shade (
         .wr_addr_i({uv_bank_w, uv_idx_w}),
         .wr_data_i({1'b0, u_sign_w, u_mag_w, u_exp_w}),
         .rd_en_i(1'b1),
-        .rd_addr_i(rd_ptr_w),
+        .rd_addr_i(u_rd_addr_w),
         .rd_data_o(u_word_w)
     );
     edrv32_ram_gpu2_tile_64x32 u_vword (
@@ -885,7 +891,7 @@ module edrv32_gpu2_tile_shade (
         .wr_addr_i({uv_bank_w, uv_idx_w}),
         .wr_data_i({1'b0, v_sign_w, v_mag_w, v_exp_w}),
         .rd_en_i(1'b1),
-        .rd_addr_i(rd_ptr_w),
+        .rd_addr_i(v_rd_addr_w),
         .rd_data_o(v_word_w)
     );
     always @(posedge clk_i or negedge rst_n_i) begin
@@ -893,6 +899,7 @@ module edrv32_gpu2_tile_shade (
             ab_r <= 4'd0;
             ib_r <= 4'd0;
             ip_r <= 2'd0;
+            ptr_copy_r <= 12'd0;
             lb_r <= 4'd0;
             lod_ready_r <= 16'd0;
             banks_used_r <= 5'd0;
@@ -900,12 +907,14 @@ module edrv32_gpu2_tile_shade (
             ab_r <= 4'd0;
             ib_r <= 4'd0;
             ip_r <= 2'd0;
+            ptr_copy_r <= 12'd0;
             lb_r <= 4'd0;
             lod_ready_r <= 16'd0;
             banks_used_r <= 5'd0;
         end else begin
             ab_r <= ab_r + {3'b0, alloc_w};
             {ib_r, ip_r} <= rd_ptr_w;
+            ptr_copy_r <= {2{rd_ptr_w}};
             lb_r <= lb_r + {3'b0, lod_valid_w};
             if (lod_valid_w) lod_ready_r[lb_r] <= 1'b1;
             if (bank_done_w) lod_ready_r[ib_r] <= 1'b0;
