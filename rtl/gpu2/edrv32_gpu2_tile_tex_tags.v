@@ -115,13 +115,14 @@ module edrv32_gpu2_tile_tex_tags (
     reg sweep_r;
     reg [7:0] sweep_set_r;
     reg [6:0] reserved_r;
-    wire miss_ready_w;
+    // reserved_r <= BEATS_MARGIN, computed from the next count so the stall sees one flop.
+    reg reserved_ok_r;
     wire t1_go_w;
     wire t1_free_w;
     wire t1_load_w;
     wire t1_leave_w;
 
-    assign t1_go_w = pass_ready_i && miss_ready_w && reserved_r <= BEATS_MARGIN;
+    assign t1_go_w = pass_ready_i && reserved_ok_r;
     assign t1_free_w = !t1_valid_r || t1_go_w;
     assign t1_load_w = t1_free_w && a5_valid_i;
     assign t1_leave_w = t1_valid_r && t1_go_w;
@@ -288,13 +289,18 @@ module edrv32_gpu2_tile_tex_tags (
     wire [3:0] reserve_w;
     assign reserve_w = t1_leave_w ? (t1_linear_w ? {1'b0, miss_count_w} :
         {miss_count_w, 1'b0}) : 4'd0;
+    wire [6:0] reserved_next_w;
+    assign reserved_next_w = reserved_r + {3'b0, reserve_w} - {6'b0, beat_pop_i};
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             reserved_r <= 7'd0;
+            reserved_ok_r <= 1'b1;
         end else if (flush_i) begin
             reserved_r <= 7'd0;
+            reserved_ok_r <= 1'b1;
         end else begin
-            reserved_r <= reserved_r + {3'b0, reserve_w} - {6'b0, beat_pop_i};
+            reserved_r <= reserved_next_w;
+            reserved_ok_r <= reserved_next_w <= BEATS_MARGIN;
         end
     end
     assign perf_miss_o = t1_leave_w ? miss_count_w : 3'd0;
@@ -308,6 +314,23 @@ module edrv32_gpu2_tile_tex_tags (
     assign miss_in_w = {miss_w, t1_linear_w,
                         t1_tag_r[90 +: 27], t1_tag_r[60 +: 27], t1_tag_r[30 +: 27],
                         t1_tag_r[0 +: 27]};
+    // The push is registered before the FIFO RAM write port. The FIFO never refuses it:
+    // every entry in the register or the FIFO still owns at least one reserved beat that
+    // has not returned, and reserved_r <= BEATS_MARGIN + 8 = 64 = DEPTH, so the FIFO
+    // ready is not part of the T1 stall.
+    reg miss_push_r;
+    reg [112:0] miss_in_r;
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin
+            miss_push_r <= 1'b0;
+        end else begin
+            miss_push_r <= miss_push_w && !flush_i;
+        end
+    end
+    always @(posedge clk_i) begin
+        miss_in_r <= miss_in_w;
+    end
+    wire unused_miss_ready_w;
     wire miss_valid_w;
     wire miss_pop_w;
     wire [112:0] miss_head_w;
@@ -323,9 +346,9 @@ module edrv32_gpu2_tile_tex_tags (
     ) u_miss (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
-        .valid_i(miss_push_w),
-        .ready_o(miss_ready_w),
-        .data_i(miss_in_w),
+        .valid_i(miss_push_r),
+        .ready_o(unused_miss_ready_w),
+        .data_i(miss_in_r),
         .valid_o(miss_valid_w),
         .ready_i(miss_pop_w),
         .data_o(miss_head_w),
@@ -398,7 +421,7 @@ module edrv32_gpu2_tile_tex_tags (
     end
 
     assign ttex_arvalid_o = ar_valid_r && !flush_i;
-    assign busy_o = t1_valid_r || miss_valid_w || ar_valid_r;
+    assign busy_o = t1_valid_r || miss_push_r || miss_valid_w || ar_valid_r;
     assign ttex_araddr_o = ar_addr_r;
     assign ttex_arlen_o = ar_linear_r ? 4'd0 : 4'd1;
 endmodule
