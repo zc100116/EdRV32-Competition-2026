@@ -127,12 +127,12 @@ module edrv32_gpu2_tile_shade (
     wire sq_any_w;
     assign sq_any_w = sq_wp_r != sq_rp_r;
     reg [4:0] prims_r;
-    reg [3:0] banks_used_r;
+    reg [4:0] banks_used_r;
     reg px1_valid_r;
     reg px2_valid_r;
     wire drained_w;
     reg p_valid_r;
-    assign drained_w = prims_r == 5'd0 && banks_used_r == 4'd0 && !p_valid_r &&
+    assign drained_w = prims_r == 5'd0 && banks_used_r == 5'd0 && !p_valid_r &&
         !px1_valid_r && !px2_valid_r;
 
     wire raster_ready_w;
@@ -228,8 +228,8 @@ module edrv32_gpu2_tile_shade (
     reg q_first_r;
     reg [2:0] s_r;
     reg first_next_r;
-    reg [2:0] ab_r;
-    reg [2:0] cur_bank_r;
+    reg [3:0] ab_r;
+    reg [3:0] cur_bank_r;
     wire q_empty_w;
     assign q_empty_w = q_mask_r == 4'd0;
     wire dual_w;
@@ -639,7 +639,7 @@ module edrv32_gpu2_tile_shade (
     reg p_pass0_r;
     reg p_tex_r;
     reg p_unit_r;
-    reg [2:0] p_bank_r;
+    reg [3:0] p_bank_r;
     reg [4:0] p_x_r;
     reg [4:0] p_y_r;
     reg [3:0] p_mask_r;
@@ -669,7 +669,7 @@ module edrv32_gpu2_tile_shade (
     reg px1_pass0_r;
     reg px1_tex_r;
     reg px1_unit_r;
-    reg [2:0] px1_bank_r;
+    reg [3:0] px1_bank_r;
     reg [4:0] px1_x_r;
     reg [4:0] px1_y_r;
     reg [3:0] px1_mask_r;
@@ -812,8 +812,8 @@ module edrv32_gpu2_tile_shade (
     // Pixel index, bank and unit follow the perspective latency (14). The last stage feeds
     // the LOD and request logic, so it stays a flip-flop (a LUT shift register has a slow
     // output).
-    reg [5:0] side_r [1:13];
-    (* syn_srlstyle = "registers" *) reg [5:0] side_last_r;
+    reg [6:0] side_r [1:13];
+    (* syn_srlstyle = "registers" *) reg [6:0] side_last_r;
     integer d;
     always @(posedge clk_i) begin
         side_r[1] <= {px1_unit_r, px1_bank_r, px1_idx_r};
@@ -821,7 +821,7 @@ module edrv32_gpu2_tile_shade (
         side_last_r <= side_r[13];
     end
     wire uv_unit_w;
-    wire [2:0] uv_bank_w;
+    wire [3:0] uv_bank_w;
     wire [1:0] uv_idx_w;
     assign {uv_unit_w, uv_bank_w, uv_idx_w} = side_last_r;
     wire lod_valid_w;
@@ -845,17 +845,18 @@ module edrv32_gpu2_tile_shade (
     );
 
     // ---------------------------------------------------------------- sample requests
-    // Eight banks of four pixels: a textured pass takes a bank at its first pixel; the
+    // Sixteen banks of four pixels (eight are one short of the alloc-to-request lifetime
+    // after the plane stage P, timing record 2026-12-07): a textured pass takes a bank at its first pixel; the
     // bank's requests issue once its LOD is known, uncovered pixels skipped.
-    reg [2:0] ib_r;
+    reg [3:0] ib_r;
     reg [1:0] ip_r;
-    reg [2:0] lb_r;
-    reg [7:0] lod_ready_r;
-    reg [12:0] bank_lod_r [0:7];
-    reg [3:0] bank_mask_r [0:7];
-    reg [7:0] bank_unit_r;
-    assign bank_free_w = banks_used_r != 4'd8;
-    wire [4:0] rd_ptr_w;
+    reg [3:0] lb_r;
+    reg [15:0] lod_ready_r;
+    reg [12:0] bank_lod_r [0:15];
+    reg [3:0] bank_mask_r [0:15];
+    reg [15:0] bank_unit_r;
+    assign bank_free_w = banks_used_r != 5'd16;
+    wire [5:0] rd_ptr_w;
     wire bank_ready_w;
     assign bank_ready_w = lod_ready_r[ib_r];
     wire cov_w;
@@ -866,10 +867,10 @@ module edrv32_gpu2_tile_shade (
     assign advance_w = bank_ready_w && (!cov_w || req_ready_i);
     wire bank_done_w;
     assign bank_done_w = advance_w && ip_r == 2'd3;
-    assign rd_ptr_w = {ib_r, ip_r} + {4'b0, advance_w};
+    assign rd_ptr_w = {ib_r, ip_r} + {5'b0, advance_w};
     wire [31:0] u_word_w;
     wire [31:0] v_word_w;
-    edrv32_ram_gpu2_tile_32x32 u_uword (
+    edrv32_ram_gpu2_tile_64x32 u_uword (
         .clk_i(clk_i),
         .wr_en_i(uv_valid_w),
         .wr_addr_i({uv_bank_w, uv_idx_w}),
@@ -878,7 +879,7 @@ module edrv32_gpu2_tile_shade (
         .rd_addr_i(rd_ptr_w),
         .rd_data_o(u_word_w)
     );
-    edrv32_ram_gpu2_tile_32x32 u_vword (
+    edrv32_ram_gpu2_tile_64x32 u_vword (
         .clk_i(clk_i),
         .wr_en_i(uv_valid_w),
         .wr_addr_i({uv_bank_w, uv_idx_w}),
@@ -889,26 +890,26 @@ module edrv32_gpu2_tile_shade (
     );
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
-            ab_r <= 3'd0;
-            ib_r <= 3'd0;
+            ab_r <= 4'd0;
+            ib_r <= 4'd0;
             ip_r <= 2'd0;
-            lb_r <= 3'd0;
-            lod_ready_r <= 8'd0;
-            banks_used_r <= 4'd0;
+            lb_r <= 4'd0;
+            lod_ready_r <= 16'd0;
+            banks_used_r <= 5'd0;
         end else if (flush_i) begin
-            ab_r <= 3'd0;
-            ib_r <= 3'd0;
+            ab_r <= 4'd0;
+            ib_r <= 4'd0;
             ip_r <= 2'd0;
-            lb_r <= 3'd0;
-            lod_ready_r <= 8'd0;
-            banks_used_r <= 4'd0;
+            lb_r <= 4'd0;
+            lod_ready_r <= 16'd0;
+            banks_used_r <= 5'd0;
         end else begin
-            ab_r <= ab_r + {2'b0, alloc_w};
+            ab_r <= ab_r + {3'b0, alloc_w};
             {ib_r, ip_r} <= rd_ptr_w;
-            lb_r <= lb_r + {2'b0, lod_valid_w};
+            lb_r <= lb_r + {3'b0, lod_valid_w};
             if (lod_valid_w) lod_ready_r[lb_r] <= 1'b1;
             if (bank_done_w) lod_ready_r[ib_r] <= 1'b0;
-            banks_used_r <= banks_used_r + {3'b0, alloc_w} - {3'b0, bank_done_w};
+            banks_used_r <= banks_used_r + {4'b0, alloc_w} - {4'b0, bank_done_w};
         end
     end
     always @(posedge clk_i) begin
