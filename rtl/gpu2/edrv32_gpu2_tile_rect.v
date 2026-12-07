@@ -361,11 +361,16 @@ module edrv32_gpu2_tile_rect (
     end
 
     // Vertex RAM row (read every clock): beat 0 at S_READ, beat 1 from S_HEAD through
-    // unit 0, beat 2 from the write of job A on (unit 1). A steady row keeps the data.
+    // unit 0, beat 2 from the write of job A through unit 1. A steady row keeps the data.
+    // unit_r still holds the previous rectangle's unit until S_DELTA, so beat 2 is chosen
+    // by the unit-1 states only.
     wire read_unit1_w;
     assign read_unit1_w = state_r == S_WRITE && !unit_r && tex1_en_i;
+    wire unit1_run_w;
+    assign unit1_run_w = unit_r && (state_r == S_LOAD || state_r == S_UNIT || state_r == S_WRITE);
     assign vram_rd_slot_o = slot_r;
-    assign vram_rd_beat_o = state_r == S_READ ? 2'd0 : (unit_r || read_unit1_w) ? 2'd2 : 2'd1;
+    assign vram_rd_beat_o = state_r == S_READ ? 2'd0 :
+        (read_unit1_w || unit1_run_w) ? 2'd2 : 2'd1;
 
     // Job entries.
     wire [206:0] unit_w;
