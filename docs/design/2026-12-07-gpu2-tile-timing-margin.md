@@ -47,11 +47,13 @@
 
 延迟变化：tex 地址 +2 拍、data +1 拍；shade 平面 +1 拍。结果 FIFO 的信用覆盖 issue 到 pop 之间全部结果，与延迟无关，吞吐不变。
 
+补充（包级测试暴露）：P 级让纹理 bank 的占用时间多 1 拍，8 个 bank 不够，dense 降到 3691/7385 拍；改为 16 个 bank（u/v 字缓冲 32×32 → 64×32 LUTRAM，约 +150 FF）。rect 在每拍都读的 vram 上要按本矩形的单元选 beat（2f90abac5）。两处见调试记录 `docs/debug/2026-12-07-gpu2-margin-rect-beat-banks.md`。
+
 ## 影响
 
 - 新 IP 创建说明 `fpga/ip/ip_ram_gpu2_tile_data36.md`；卡 176 需要按它生成。
 - tex_axis 拆成 mag/shift/offset/wrap 四个组合模块，单元测试按流水顺序串联（本地 6000 例通过）。
-- 本地已通过：tex 单元测试（种子 1）、setup_attr 单元测试（种子 1）、tex_axis。包级测试由仿真主机运行。
+- 本地已通过：tex 单元测试（种子 1）、setup_attr 单元测试（种子 1）、tex_axis；包级测试三遍（b929a6bb3，Verilator 5.020）全部通过，dense 3584/7168 拍。全部单元和包级回归由仿真主机运行。
 
 ## 状态
 
