@@ -23,7 +23,7 @@
 | MS-V2 | 全程序仿真 W1/NONE，定位上板停在 TEST 4 的原因 | Codex，仿真机 | MS-W | 给出卡住的指令和证据 | [x] FENCE.I 请求在 D$ 忙时丢失（docs/debug/2026-12-03-cpu2-fencei-dropped-req.md） |
 | MS-V3 | 验证 FENCE.I 修复：W1/NONE、W2/FD 全程序，ISA，CoreMark | Codex，仿真机 | MS-V2 | 不再卡住；ISA 全过；CoreMark 周期不变 | [x] ISA 82/82（W1、W2），CoreMark 周期不变；暴露 TEST 9 失败 |
 | MS-V4/V5 | TEST 9 cache_maint：定位维护顺序问题，验证修复 | Codex，仿真机 | MS-V3 | W1/NONE、W2/FD `SUMMARY fail=0`；ISA 全过 | [x] 根因：设备 store 后的 load 提前命中（docs/debug/2026-12-03-cpu2-dev-load-maint-order.md）；MS-V5：W1/NONE pass=12、W2/FD pass=13，fail=0；ISA 82/82×2；CoreMark 周期不变 |
-| MS-W2 | 卡 155 第 3 轮：用修复后的 RTL、厂商格式 IDF 和新程序重建六个比特流，核对 ROM/SRAM 初始化 | Windows worker | MS-V4/V5 | 六个比特流；初始化与 .dat 一致 | [~] 卡 155 第 3 轮 |
+| MS-W2 | 卡 155 第 3 轮：用修复后的 RTL、厂商格式 IDF 和新程序重建六个比特流，核对 ROM/SRAM 初始化 | Windows worker | MS-V4/V5 | 六个比特流；初始化与 .dat 一致 | [x] 卡 155 第 3 轮（2f259a6cc）：G:/orca/p155/bitstreams/min_soc_<配置>_r3.sbit，六个初始化核对均一致；clk_sys WNS W1 NONE/F +0.010/+0.063，W2 NONE/F +0.018/+0.007，FD 两个有违例 W1 −0.073、W2 −0.173（148.4/146.2 MHz）；clk_mem 无违例 |
 | MS-B | 上板：六份 UART 日志、CoreMark 成绩、测量报告 | 用户 + Windows worker | MS-W2 | `SUMMARY fail=0` | [ ] |
 
 ## 3. 规格定稿项
