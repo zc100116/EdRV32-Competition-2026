@@ -232,20 +232,27 @@ module edrv32_gpu2_tile_front (
     wire next_flat_w;
     assign next_flat_w = next_tag_w >= 4'd1 && next_tag_w <= 4'd4 && flags_r[7];
     // Word selects {vertex, lane} of the three attribute outputs (24:1 read mux into the
-    // output registers).
-    reg [4:0] sel0_r;
-    reg [4:0] sel1_r;
-    reg [4:0] sel2_r;
+    // output registers). Each select is held in four copies; copy q drives byte q of its
+    // output register only (one copy drove all 192 mux inputs).
+    wire [4:0] sel0_w;
+    wire [4:0] sel1_w;
+    wire [4:0] sel2_w;
+    assign sel0_w = {next_flat_w ? b_prov_r : 2'd0, tag_lane_w};
+    // Lines take v0 as the third value, points v0 for all three (5.6).
+    assign sel1_w = {next_flat_w ? b_prov_r : b_kind_r == 2'd2 ? 2'd0 :
+        (b_swap_r ? 2'd2 : 2'd1), tag_lane_w};
+    assign sel2_w = {next_flat_w ? b_prov_r : b_kind_r != 2'd0 ? 2'd0 :
+        (b_swap_r ? 2'd1 : 2'd2), tag_lane_w};
+    (* keep = "true", syn_preserve = 1 *) reg [19:0] sel0_copy_r;
+    (* keep = "true", syn_preserve = 1 *) reg [19:0] sel1_copy_r;
+    (* keep = "true", syn_preserve = 1 *) reg [19:0] sel2_copy_r;
     reg [3:0] issue_tag_r;
     reg last_r;
     always @(posedge clk_i) begin
         if (b_read_w) begin
-            sel0_r <= {next_flat_w ? b_prov_r : 2'd0, tag_lane_w};
-            // Lines take v0 as the third value, points v0 for all three (5.6).
-            sel1_r <= {next_flat_w ? b_prov_r : b_kind_r == 2'd2 ? 2'd0 :
-                (b_swap_r ? 2'd2 : 2'd1), tag_lane_w};
-            sel2_r <= {next_flat_w ? b_prov_r : b_kind_r != 2'd0 ? 2'd0 :
-                (b_swap_r ? 2'd1 : 2'd2), tag_lane_w};
+            sel0_copy_r <= {4{sel0_w}};
+            sel1_copy_r <= {4{sel1_w}};
+            sel2_copy_r <= {4{sel2_w}};
             issue_tag_r <= next_tag_w;
             last_r <= (b_todo_r & ~(12'd1 << next_tag_w)) == 12'd0;
         end
@@ -353,6 +360,7 @@ module edrv32_gpu2_tile_front (
     reg [31:0] attr_f0_r;
     reg [31:0] attr_f1_r;
     reg [31:0] attr_f2_r;
+    integer q;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             attr_valid_r <= 1'b0;
@@ -366,9 +374,11 @@ module edrv32_gpu2_tile_front (
             attr_kind_r <= issue_tag_r == 4'd0 ? (depth24_r ? 3'd4 : 3'd3) :
                 color_w ? K_RGBA : issue_tag_r == 4'd5 ? K_FOG : K_TEX;
             attr_tag_r <= issue_tag_r;
-            attr_f0_r <= vram_rd_data_i[{sel0_r, 5'd0} +: 32];
-            attr_f1_r <= vram_rd_data_i[{sel1_r, 5'd0} +: 32];
-            attr_f2_r <= vram_rd_data_i[{sel2_r, 5'd0} +: 32];
+            for (q = 0; q < 4; q = q + 1) begin
+                attr_f0_r[q*8 +: 8] <= vram_rd_data_i[{sel0_copy_r[q*5 +: 5], q[1:0], 3'd0} +: 8];
+                attr_f1_r[q*8 +: 8] <= vram_rd_data_i[{sel1_copy_r[q*5 +: 5], q[1:0], 3'd0} +: 8];
+                attr_f2_r[q*8 +: 8] <= vram_rd_data_i[{sel2_copy_r[q*5 +: 5], q[1:0], 3'd0} +: 8];
+            end
         end
     end
     assign attr_valid_o = attr_valid_r && !flush_i;
