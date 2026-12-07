@@ -135,8 +135,8 @@ module edrv32_gpu2_tile_raster (
     wire [1:0] row_in_w;
     wire [5:0] px1_w;
     wire [5:0] py1_w;
-    assign px1_w = px0_w + 6'd1;
-    assign py1_w = py0_w + 6'd1;
+    assign px1_w = {qx_r, 1'b1};
+    assign py1_w = {qy_r, 1'b1};
     assign col_in_w = {px1_w >= clip_x0_r && px1_w <= clip_x1_r,
         px0_w >= clip_x0_r && px0_w <= clip_x1_r};
     assign row_in_w = {py1_w >= clip_y0_r && py1_w <= clip_y1_r,
