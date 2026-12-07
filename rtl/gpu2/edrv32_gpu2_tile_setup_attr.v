@@ -695,28 +695,31 @@ module edrv32_gpu2_tile_setup_attr (
     assign field_w[0] = {plus_sign_w, plus_exp_w, plus_mag_w};
     assign field_w[1] = gx_held_r;
     assign field_w[2] = gy_fifo_w;
-    // key = e + L for nonzero fields; common = max key - 47.
+    // key = e + L for nonzero fields; common = max key - 47 (first index on ties; 0 when
+    // all are zero). With c_j = key_j - 47 (c_0 = e_0 + L_0 - 47, c_1 = e_1, c_2 = e_2) the
+    // three pairwise compares and every candidate shift c_j - e_k are formed in parallel,
+    // then one select by the winner.
     wire [2:0] nonzero_w;
     assign nonzero_w = {gy_fifo_w[46:0] != 47'd0, gx_held_r[46:0] != 47'd0,
         plus_len_w != 6'd0};
-    reg [12:0] key_w [0:2];
-    reg [12:0] common_key_w;
-    reg common_have_w;
-    integer i30;
-    always @(*) begin
-        key_w[0] = {plus_exp_w[11], plus_exp_w} + {7'b0, plus_len_w};
-        key_w[1] = {gx_held_r[58], gx_held_r[58:47]} + 13'd47;
-        key_w[2] = {gy_fifo_w[58], gy_fifo_w[58:47]} + 13'd47;
-        common_key_w = 13'd47;
-        common_have_w = 1'b0;
-        for (i30 = 0; i30 < 3; i30 = i30 + 1) begin
-            if (nonzero_w[i30] &&
-                (!common_have_w || $signed(key_w[i30]) > $signed(common_key_w))) begin
-                common_key_w = key_w[i30];
-                common_have_w = 1'b1;
-            end
-        end
-    end
+    // Field exponents, flat {e_2, e_1, e_0}.
+    wire [38:0] fe_w;
+    assign fe_w = {gy_fifo_w[58], gy_fifo_w[58:47], gx_held_r[58], gx_held_r[58:47],
+        plus_exp_w[11], plus_exp_w};
+    wire [12:0] c0_w;
+    assign c0_w = fe_w[12:0] + {7'b0, plus_len_w} - 13'd47;
+    wire ge01_w;
+    wire ge02_w;
+    wire ge12_w;
+    assign ge01_w = $signed(c0_w) >= $signed(fe_w[25:13]);
+    assign ge02_w = $signed(c0_w) >= $signed(fe_w[38:26]);
+    assign ge12_w = $signed(fe_w[25:13]) >= $signed(fe_w[38:26]);
+    wire [2:0] win_w;
+    assign win_w[0] = nonzero_w[0] && (!nonzero_w[1] || ge01_w) && (!nonzero_w[2] || ge02_w);
+    assign win_w[1] = nonzero_w[1] && (!nonzero_w[0] || !ge01_w) &&
+        (!nonzero_w[2] || ge12_w);
+    assign win_w[2] = nonzero_w[2] && (!nonzero_w[0] || !ge02_w) &&
+        (!nonzero_w[1] || !ge12_w);
     reg [46:0] q1_mag_r [0:2];
     reg [2:0] q1_sign_r;
     reg [12:0] q1_shift_r [0:2];
@@ -727,10 +730,11 @@ module edrv32_gpu2_tile_setup_attr (
             q1_mag_r[k31] <= field_w[k31][46:0];
             q1_sign_r[k31] <= field_w[k31][59];
             // Right shift common - e (negative only for the start: left by 47 - L).
-            q1_shift_r[k31] <= common_key_w - 13'd47 -
-                {field_w[k31][58], field_w[k31][58:47]};
+            q1_shift_r[k31] <= win_w[0] ? c0_w - fe_w[k31*13 +: 13] :
+                win_w[1] ? fe_w[25:13] - fe_w[k31*13 +: 13] :
+                win_w[2] ? fe_w[38:26] - fe_w[k31*13 +: 13] : 13'd0 - fe_w[k31*13 +: 13];
         end
-        q1_common_r <= common_key_w - 13'd47;
+        q1_common_r <= win_w[0] ? c0_w : win_w[1] ? fe_w[25:13] : win_w[2] ? fe_w[38:26] : 13'd0;
     end
     // Quantized value q = sign ? -round(|x|) : round(|x|), round = (T + 1) >> 1 with
     // T = |x| * 2^(1-shift) truncated (T = 2|x| << left for the start's left shift, 0 when
