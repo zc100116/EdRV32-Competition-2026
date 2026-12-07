@@ -340,7 +340,8 @@ module edrv32_gpu2_tile_front (
     assign ctx_we_o = accept_prim_w;
     assign ctx_bank_o = b_bank_r;
     assign ctx_slot_o = job_idx_r;
-    assign ctx_offset_en_o = flags_r[6];
+    // spec 2.6.11: PolygonOffset applies to triangles only (g_kind_r is the accepted one).
+    assign ctx_offset_en_o = flags_r[6] && g_kind_r == 2'd0;
     assign ctx_factor_o = factor_r;
     assign ctx_units_o = units_r;
     wire color_w;
