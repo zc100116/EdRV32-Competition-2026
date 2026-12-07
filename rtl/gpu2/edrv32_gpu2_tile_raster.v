@@ -62,6 +62,8 @@ module edrv32_gpu2_tile_raster (
     reg [110:0] cur_e_r;
     reg [65:0] sx_r;
     reg [65:0] sy_r;
+    // Per-edge sx + sy (23 bits), so the +sx+sy corner is one add from cur_e_r.
+    reg [68:0] sxy_r;
     reg row_start_r;
     // Line bounds (signed8): x+y in [klo, khi], x-y in [jlo, jhi], end pixel (ke, je).
     reg line_r;
@@ -105,6 +107,7 @@ module edrv32_gpu2_tile_raster (
     reg [36:0] e10_w;
     reg [36:0] e01_w;
     reg [36:0] e11_w;
+    reg [22:0] sxy_w;
     integer k;
     always @(*) begin
         edge_mask_w = 4'b1111;
@@ -112,17 +115,18 @@ module edrv32_gpu2_tile_raster (
             e_w = cur_e_r[k*37 +: 37];
             sx_w = sx_r[k*22 +: 22];
             sy_w = sy_r[k*22 +: 22];
+            sxy_w = sxy_r[k*23 +: 23];
             e10_w = e_w + {{15{sx_w[21]}}, sx_w};
             e01_w = e_w + {{15{sy_w[21]}}, sy_w};
-            e11_w = e01_w + {{15{sx_w[21]}}, sx_w};
+            e11_w = e_w + {{14{sxy_w[22]}}, sxy_w};
             if (k != 2 || !(line_r || smooth_r)) begin
                 edge_mask_w = edge_mask_w & {!e11_w[36], !e01_w[36], !e10_w[36], !e_w[36]};
             end
         end
     end
-    // Only the signs of the +sx and +sx+sy sums decide coverage.
-    wire [71:0] unused_sum_w;
-    assign unused_sum_w = {e10_w[35:0], e11_w[35:0]};
+    // Only the signs of the corner sums decide coverage.
+    wire [107:0] unused_sum_w;
+    assign unused_sum_w = {e10_w[35:0], e01_w[35:0], e11_w[35:0]};
     wire [5:0] px0_w;
     wire [5:0] py0_w;
     assign px0_w = {qx_r, 1'b0};
@@ -280,6 +284,7 @@ module edrv32_gpu2_tile_raster (
     reg [110:0] next_cur_w;
     reg [110:0] next_row_w;
     integer n;
+    integer m;
     always @(*) begin
         for (n = 0; n < 3; n = n + 1) begin
             next_row_w[n*37 +: 37] = row_e_r[n*37 +: 37] +
@@ -323,6 +328,10 @@ module edrv32_gpu2_tile_raster (
             cur_e_r <= prim_edge_i;
             sx_r <= prim_step_x_i;
             sy_r <= prim_step_y_i;
+            for (m = 0; m < 3; m = m + 1) begin
+                sxy_r[m*23 +: 23] <= {prim_step_x_i[m*22+21], prim_step_x_i[m*22 +: 22]} +
+                    {prim_step_y_i[m*22+21], prim_step_y_i[m*22 +: 22]};
+            end
             row_start_r <= 1'b0;
             line_r <= prim_line_i;
             smooth_r <= prim_smooth_i;
