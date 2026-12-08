@@ -90,6 +90,9 @@ module edrv32_gpu2_geom_clip (
     localparam [4:0] S_DONE = 5'd22;
     localparam [4:0] S_I_SHOLD = 5'd23;
     localparam [4:0] S_I_RHOLD = 5'd24;
+    localparam [4:0] S_I_LDA = 5'd25;
+    localparam [4:0] S_I_LDB = 5'd26;
+    localparam [4:0] S_I_LDC = 5'd27;
 
     integer k;
 
@@ -104,8 +107,7 @@ module edrv32_gpu2_geom_clip (
     reg [3:0] i_r;
     reg [3:0] a_r;
     reg [3:0] b_r;
-    reg [319:0] dist_r;
-    reg [9:0] in_w;
+    reg [9:0] in_r;
     reg [4:0] pend_r;
     reg rd_wait_r;
     reg w_ok_r;
@@ -115,34 +117,37 @@ module edrv32_gpu2_geom_clip (
     reg [4:0] id_i_w;
     reg [4:0] id_a_w;
     reg [4:0] id_b_w;
-    reg [31:0] d_i_w;
-    reg [31:0] d_a_w;
-    reg [31:0] d_b_w;
     always @(*) begin
         id_i_w = 5'd0;
         id_a_w = 5'd0;
         id_b_w = 5'd0;
-        d_a_w = 32'd0;
-        d_b_w = 32'd0;
-        d_i_w = 32'd0;
         for (k = 0; k < 10; k = k + 1) begin
-            if (i_r == k[3:0]) begin
-                id_i_w = list_r[k*5 +: 5];
-                d_i_w = dist_r[k*32 +: 32];
-            end
-            if (a_r == k[3:0]) begin
-                id_a_w = list_r[k*5 +: 5];
-                d_a_w = dist_r[k*32 +: 32];
-            end
-            if (b_r == k[3:0]) begin
-                id_b_w = list_r[k*5 +: 5];
-                d_b_w = dist_r[k*32 +: 32];
-            end
+            if (i_r == k[3:0]) id_i_w = list_r[k*5 +: 5];
+            if (a_r == k[3:0]) id_a_w = list_r[k*5 +: 5];
+            if (b_r == k[3:0]) id_b_w = list_r[k*5 +: 5];
         end
     end
-    wire unused_d_w = ^d_i_w;
-    wire in_a_w = in_w[a_r];
-    wire in_b_w = in_w[b_r];
+    wire in_a_w = in_r[a_r];
+    wire in_b_w = in_r[b_r];
+
+    // Distances by list position (LUTRAM); inside bits (nonnegative: +0, -0 or sign
+    // clear) kept in flops. The ends of a crossing edge are read back in S_I_LDA..LDC.
+    wire lr_dist_w = lr_valid_i && (lr_tag_i[7:6] == T_DIST);
+    wire d_wr_en_w = lr_dist_w || (state_r == S_DREAD && rs_valid_i && plane_r == 3'd6);
+    wire [3:0] d_wr_addr_w = lr_dist_w ? lr_tag_i[3:0] : i_r;
+    wire [31:0] d_wr_data_w = lr_dist_w ? lr_data_i : rs_data_i[31:0];
+    wire d_wr_in_w = !d_wr_data_w[31] || (d_wr_data_w[30:0] == 31'd0);
+    reg [3:0] d_rd_r;
+    wire [31:0] d_q_w;
+    edrv32_ram_gpu2_tile_16x32 u_dist (
+        .clk_i(clk_i),
+        .wr_en_i(d_wr_en_w),
+        .wr_addr_i(d_wr_addr_w),
+        .wr_data_i(d_wr_data_w),
+        .rd_en_i(1'b1),
+        .rd_addr_i(d_rd_r),
+        .rd_data_o(d_q_w)
+    );
 
     // ------------------------------------------------------------------
     // Intersection operands and word walk over present keys (pos always).
@@ -339,15 +344,18 @@ module edrv32_gpu2_geom_clip (
                 S_DDRAIN: if (pend_r == 5'd0) state_r <= S_EDGE;
                 S_EDGE: begin
                     if (line_r) begin
-                        if (!in_w[0] && !in_w[1]) state_r <= S_DONE;
-                        else if (in_w[0] != in_w[1]) state_r <= S_I_DIFF;
+                        if (!in_r[0] && !in_r[1]) state_r <= S_DONE;
+                        else if (in_r[0] != in_r[1]) state_r <= S_I_LDA;
                         else state_r <= S_PLANE;
                     end else if (b_r == n_r) begin
                         state_r <= S_PLANE;
                     end else if (in_a_w != in_b_w) begin
-                        state_r <= S_I_DIFF;
+                        state_r <= S_I_LDA;
                     end
                 end
+                S_I_LDA: state_r <= S_I_LDB;
+                S_I_LDB: state_r <= S_I_LDC;
+                S_I_LDC: state_r <= S_I_DIFF;
                 S_I_DIFF: if (diff_ok_r) state_r <= S_I_KEY;
                 S_I_KEY: state_r <= S_I_RDA;
                 S_I_RDA: if (rs_valid_i) state_r <= S_I_RDB;
@@ -401,11 +409,6 @@ module edrv32_gpu2_geom_clip (
                 if (rs_valid_i) begin
                     dist_a_r <= rs_data_i[127:96];
                     dist_c_r <= pos_comp_w ^ {plane_r[0], 31'd0};
-                    if (plane_r == 3'd6) begin
-                        for (k = 0; k < 10; k = k + 1) begin
-                            if (i_r == k[3:0]) dist_r[k*32 +: 32] <= rs_data_i[31:0];
-                        end
-                    end
                 end
             end
             S_DWAIT: i_r <= i_r + 4'd1;
@@ -416,13 +419,13 @@ module edrv32_gpu2_geom_clip (
                 next_r <= 50'd0;
             end
             S_EDGE: begin
+                // Read address of the first end (lines: positions 0 and 1).
+                d_rd_r <= line_r ? 4'd0 : a_r;
                 if (line_r) begin
                     ia_r <= list_r[4:0];
                     ib_r <= list_r[9:5];
-                    da_r <= dist_r[31:0];
-                    db_r <= dist_r[63:32];
-                    plane_r <= (in_w[0] == in_w[1]) ? plane_r + 3'd1 : plane_r;
-                    if (!in_w[0] && !in_w[1]) n_r <= 4'd0;
+                    plane_r <= (in_r[0] == in_r[1]) ? plane_r + 3'd1 : plane_r;
+                    if (!in_r[0] && !in_r[1]) n_r <= 4'd0;
                 end else if (b_r == n_r) begin
                     list_r <= next_r;
                     n_r <= o_r;
@@ -430,8 +433,6 @@ module edrv32_gpu2_geom_clip (
                 end else if (in_a_w != in_b_w) begin
                     ia_r <= id_a_w;
                     ib_r <= id_b_w;
-                    da_r <= d_a_w;
-                    db_r <= d_b_w;
                 end else begin
                     // No crossing: keep b when inside, advance.
                     if (in_b_w) begin
@@ -444,6 +445,9 @@ module edrv32_gpu2_geom_clip (
                     b_r <= b_r + 4'd1;
                 end
             end
+            S_I_LDA: d_rd_r <= line_r ? 4'd1 : b_r;
+            S_I_LDB: da_r <= d_q_w;
+            S_I_LDC: db_r <= d_q_w;
             S_I_KEY: begin
                 key_r <= 3'd0;
                 comp_r <= 2'd0;
@@ -478,7 +482,7 @@ module edrv32_gpu2_geom_clip (
             S_I_END: begin
                 // The new pool vertex (id 3 + entry) joins the output list.
                 if (line_r) begin
-                    if (in_w[0]) list_r[9:5] <= 5'd3 + {1'b0, pool_r};
+                    if (in_r[0]) list_r[9:5] <= 5'd3 + {1'b0, pool_r};
                     else list_r[4:0] <= 5'd3 + {1'b0, pool_r};
                     plane_r <= plane_r + 3'd1;
                 end else begin
@@ -501,20 +505,13 @@ module edrv32_gpu2_geom_clip (
             S_DONE: if (!w_ok_r) n_r <= 4'd0;
             default: i_r <= i_r;
         endcase
-        // Distance results (planes 0-5).
-        if (lr_valid_i && lr_tag_i[7:6] == T_DIST) begin
+        if (d_wr_en_w) begin
             for (k = 0; k < 10; k = k + 1) begin
-                if (lr_tag_i[3:0] == k[3:0]) dist_r[k*32 +: 32] <= lr_data_i;
+                if (d_wr_addr_w == k[3:0]) in_r[k] <= d_wr_in_w;
             end
         end
         if (state_r == S_I_DIFF && lr_diff_w && lr_tag_i[5:0] == 6'd63) diff_r <= lr_data_i;
         if (sr_valid_i) rcp_r <= sr_data_i;
-    end
-    // Inside bits follow the distances (nonnegative: +0, -0 or sign clear).
-    always @(*) begin
-        for (k = 0; k < 10; k = k + 1) begin
-            in_w[k] = !dist_r[k*32 + 31] || (dist_r[k*32 +: 31] == 31'd0);
-        end
     end
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin

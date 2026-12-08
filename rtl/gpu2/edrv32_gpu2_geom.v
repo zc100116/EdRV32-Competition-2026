@@ -48,7 +48,6 @@ module edrv32_gpu2_geom (
     localparam S_FRAME_BEGIN = 4'd6;
     localparam S_FRAME_WAIT = 4'd7;
     localparam S_CLEAR_BBOX = 4'd8;
-    localparam S_CLEAR_BBOX_WAIT = 4'd9;
     localparam S_CLEAR_ROW = 4'd10;
     localparam S_CLEAR_APPEND = 4'd11;
     localparam S_CLEAR_WAIT = 4'd12;
@@ -132,15 +131,30 @@ module edrv32_gpu2_geom (
     wire [31:0] bin_wstrb_w;
     wire bin_wlast_w;
     wire bin_bready_w;
-    wire clear_ready_w;
-    wire clear_valid_w;
+    // CLEAR covers pixels [min, end) per axis: target, intersected with the scissor if enabled.
+    wire clear_scissor_w;
+    wire [12:0] clear_scissor_end_x_w;
+    wire [12:0] clear_scissor_end_y_w;
+    wire [11:0] clear_min_x_w;
+    wire [11:0] clear_min_y_w;
+    wire [12:0] clear_end_x_w;
+    wire [12:0] clear_end_y_w;
+    wire [12:0] clear_max_x_w;
+    wire [12:0] clear_max_y_w;
     wire clear_empty_w;
-    wire [4:0] clear_x0_w;
-    wire [4:0] clear_y0_w;
-    wire [4:0] clear_x1_w;
-    wire [4:0] clear_y1_w;
-    wire unit_rst_n_w;
-    assign unit_rst_n_w = rst_n_i && !gpu_stop_i;
+    assign clear_scissor_w = clear_ctrl_r[16];
+    assign clear_scissor_end_x_w = {1'b0, clear_origin_r[11:0]} + {1'b0, clear_size_r[11:0]};
+    assign clear_scissor_end_y_w = {1'b0, clear_origin_r[23:12]} + {1'b0, clear_size_r[23:12]};
+    assign clear_min_x_w = clear_scissor_w ? clear_origin_r[11:0] : 12'b0;
+    assign clear_min_y_w = clear_scissor_w ? clear_origin_r[23:12] : 12'b0;
+    assign clear_end_x_w = clear_scissor_w && clear_scissor_end_x_w < {1'b0, width_r}
+        ? clear_scissor_end_x_w : {1'b0, width_r};
+    assign clear_end_y_w = clear_scissor_w && clear_scissor_end_y_w < {1'b0, height_r}
+        ? clear_scissor_end_y_w : {1'b0, height_r};
+    assign clear_max_x_w = clear_end_x_w - 13'd1;
+    assign clear_max_y_w = clear_end_y_w - 13'd1;
+    assign clear_empty_w = {1'b0, clear_min_x_w} >= clear_end_x_w
+        || {1'b0, clear_min_y_w} >= clear_end_y_w;
     assign opcode_w = command_r[7:0];
     assign rounded_width_w = {1'b0, width_r} + 13'd63;
     assign rounded_height_w = {1'b0, height_r} + 13'd63;
@@ -289,34 +303,6 @@ module edrv32_gpu2_geom (
         .quiet_o(bin_quiet_w),
         .idle_o(bin_idle_w)
     );
-    edrv32_gpu2_geom_bbox u_clear_bbox (
-        .clk_i(clk_i),
-        .rst_n_i(unit_rst_n_w),
-        .req_valid_i(state_r == S_CLEAR_BBOX),
-        .req_ready_o(clear_ready_w),
-        .req_size_i(2'd3),
-        .req_point_smooth_i(1'b0),
-        .req_x0_i(32'b0),
-        .req_y0_i(32'b0),
-        .req_x1_i({16'b0, width_r, 4'b0}),
-        .req_y1_i({16'b0, height_r, 4'b0}),
-        .req_x2_i(32'b0),
-        .req_y2_i(32'b0),
-        .target_width_i(width_r),
-        .target_height_i(height_r),
-        .scissor_enable_i(clear_ctrl_r[16]),
-        .scissor_x_i(clear_origin_r[11:0]),
-        .scissor_y_i(clear_origin_r[23:12]),
-        .scissor_width_i(clear_size_r[11:0]),
-        .scissor_height_i(clear_size_r[23:12]),
-        .resp_valid_o(clear_valid_w),
-        .resp_ready_i(state_r == S_CLEAR_BBOX_WAIT),
-        .resp_empty_o(clear_empty_w),
-        .resp_x0_o(clear_x0_w),
-        .resp_y0_o(clear_y0_w),
-        .resp_x1_o(clear_x1_w),
-        .resp_y1_o(clear_y1_w)
-    );
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             state_r <= S_IDLE;
@@ -426,15 +412,12 @@ module edrv32_gpu2_geom (
                             state_r <= S_IDLE;
                         end
                     end
-                    S_CLEAR_BBOX: if (clear_ready_w) state_r <= S_CLEAR_BBOX_WAIT;
-                    S_CLEAR_BBOX_WAIT: begin
-                        if (clear_valid_w) begin
-                            clear_x_r <= clear_x0_w;
-                            clear_y_r <= clear_y0_w;
-                            row_count_r <= 5'd0;
-                            row_base_r <= 8'b0;
-                            state_r <= clear_empty_w ? S_IDLE : S_CLEAR_ROW;
-                        end
+                    S_CLEAR_BBOX: begin
+                        clear_x_r <= clear_min_x_w[10:6];
+                        clear_y_r <= clear_min_y_w[10:6];
+                        row_count_r <= 5'd0;
+                        row_base_r <= 8'b0;
+                        state_r <= clear_empty_w ? S_IDLE : S_CLEAR_ROW;
                     end
                     S_CLEAR_ROW: begin
                         if (row_count_r == clear_y0_r) state_r <= S_CLEAR_APPEND;
@@ -496,16 +479,18 @@ module edrv32_gpu2_geom (
             clear_origin_r <= grd_rdata_i[127:96];
             clear_size_r <= grd_rdata_i[159:128];
         end
-        if (state_r == S_CLEAR_BBOX_WAIT && clear_valid_w) begin
-            clear_x0_r <= clear_x0_w;
-            clear_y0_r <= clear_y0_w;
-            clear_x1_r <= clear_x1_w;
-            clear_y1_r <= clear_y1_w;
+        if (state_r == S_CLEAR_BBOX) begin
+            clear_x0_r <= clear_min_x_w[10:6];
+            clear_y0_r <= clear_min_y_w[10:6];
+            clear_x1_r <= clear_max_x_w[10:6];
+            clear_y1_r <= clear_max_y_w[10:6];
         end
     end
     wire unused_payload_w;
     assign unused_payload_w = ^{command_r[255:192], command_r[63:9], command_r[7:0],
         rows_r, rounded_width_w[12:11], rounded_width_w[5:0], rounded_height_w[12],
         rounded_height_w[5:0], clear_ctrl_r[31:17], clear_ctrl_r[15:0],
-        clear_origin_r[31:24], clear_size_r[31:24]};
+        clear_origin_r[31:24], clear_size_r[31:24], clear_min_x_w[11], clear_min_y_w[11],
+        clear_max_x_w[12:11], clear_max_y_w[12:11], clear_max_x_w[5:0], clear_max_y_w[5:0],
+        clear_min_x_w[5:0], clear_min_y_w[5:0]};
 endmodule

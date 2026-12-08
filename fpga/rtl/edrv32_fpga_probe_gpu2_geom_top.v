@@ -2,7 +2,7 @@
 // Spec: gpu-v2-spec 2.2-2.5/5/6; full G package PDS calibration.
 // Description: Registered command/LFSR sources and single-outstanding DDR responders.
 //              Capture every DUT output before regional folding; no arithmetic is replicated.
-// Clock domain: clk_gpu directly supplied at clk_i; 4.545 ns constraint.
+// Clock domain: clk_gpu directly supplied at clk_i; 6.061 ns (165 MHz) constraint.
 module edrv32_fpga_probe_gpu2_geom_top (
     input wire clk_i,
     input wire rst_n_i,
