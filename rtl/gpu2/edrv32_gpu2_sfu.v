@@ -204,7 +204,7 @@ module edrv32_gpu2_sfu (
         .a_addr_i(table_addr_w),
         .a_data_o(table_data_w),
         .b_en_i(setup_en_i),
-        .b_addr_i(setup_index_i),
+        .b_addr_i({4'b0, setup_index_i}),
         .b_data_o(setup_seed_o)
     );
     always @(posedge clk_i or negedge rst_n_i) begin

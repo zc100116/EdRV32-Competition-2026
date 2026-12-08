@@ -63,9 +63,25 @@ MIN、MAX、SELECT、MOV 走短操作单元（有序键比较、选择），延�
 - 实现（2026-12-08）：`rtl/gpu2/edrv32_gpu2_geom_engine.v`、`edrv32_gpu2_geom_short.v`，新 IP `ip_ram_gpu2_geom_rf512`（512×36 SDP，输出寄存器，读延迟 2）。单元测试 `verif/unit/gpu2_geom_engine`：随机程序（全部 19 种指令，含 LOOP/LOAD_CONST_REL、DP 三遍、SFU 两遍、src1/src2 常量、negate/absolute、运行中扫描）对模型逐位比对，种子 1–3 各 3000 顶点通过；D1 形状程序 400 顶点、SFU 固定 75 拍：37.83 拍/顶点。Yosys（flatten + abc -lut 6）6701 LUT / 6155 FF / 8 APM / 6 DRM（RF）+ 2（程序）+ 2（属性），其中 4 个 FMA lane 3664 LUT，4 个短操作 lane 696 LUT / 1696 FF（6 级延迟线在 PDS 中为 SRL）。
 - 寄存器初值：模型把未写过的寄存器分量当作 0，规格 2.4 没有规定。引擎不清零 RF（清零需要每顶点 32 次写或约 1.5k FF 的有效位），按"程序必须先写后读"实现；随机程序测试按此生成。此条需要用户确认后写进规格。
 
-### 3. SFU
+### 3. SFU（`edrv32_gpu2_geom_sfu`）
 
-一个 SFU，表 1 块 DRM（RCP64、RSQ64、LOG49 双表、EXP64），算法逐位按规格 2.4 与模型 `sfu.py`：RCP 两次牛顿、RSQ 两次牛顿、LOG2 四阶多项式、EXP2 五阶多项式，都是 FMA 序列加少量整数步骤（规格化、查表、2 的幂缩放）。SFU 内有一个自己的 FMA lane（第 1 节同一模块）和一个微序列器，序列内各步按上下文交错，所以单个 FMA 的 8 拍延迟可被多个上下文的 SFU 请求填满。估算 2.4k LUT / 2.0k FF / 2 APM / 1 DRM。
+一个 SFU，引擎和 post 共用。整数步骤逐条镜像模型 `sfu.py`（规格化、查表索引、EXP2 的 floor 与残差），FP32 步骤是固定微序列，在一个 FMA lane（第 1 节同一模块）上由 8 个作业槽交错执行，最后一步结果按 `fp32.pack` 做一次 2 的幂缩放（非规格化与溢出在这里舍入）。因为整数步骤与模型相同，定义域外的输入（inf、NaN、负数的 RSQ/LOG2）也与模型逐位一致。
+
+| 操作 | FMA 步数 | 整数前处理 | 收尾 |
+|---|---:|---|---|
+| RCP | 4 | 规格化 m∈[1,2)、e；种子 RCP[f 高 6 位] | scale(y, −e)，或上符号 |
+| RSQ | 6 | 奇数 e 时 m 加倍；索引 floor((m−1)·64/3) = (T·171)>>9 | scale(y, −e/2) |
+| LOG2 | 9 | m∈[0.75,1.5)、e′；i = RNE(64m−48)；−centre、float(e′) | 无 |
+| EXP2 | 7 | F = floor(64x)，e = F>>6，i = F&63；残差 S = x − F/64 精确转 FP32 | scale(v, e)；|x| ≥ 512 时 e 钳位 ±300（结果相同） |
+
+EXP2 的 r = RN(S·ln2)：S 是 FP32 精确值时为 MUL(S, ln2)；−1/64 ≤ x < 0 时 S = 1/64 − |x| 可能超过 24 位，改为 FMA(x, ln2, ln2/64)，同样只舍入一次。
+
+- 请求：引擎按上下文号存放（LUTRAM，每上下文最多一个在途，不反压），轮转选取；post 一个握手寄存器；两者交替。
+- 前处理 A0–A7 共 8 级（每级一条短运算），A7 写作业槽；作业槽 R0–R2 是 LUTRAM，写回优先，同拍时准入等一拍。
+- 发射 I0 选槽 → I1 读槽寄存器和表（ROM B 口）→ I2 操作数进 FMA；每步一个循环 13 拍。
+- 表：沿用 `ip_rom_gpu2_sfu`（1 DRM，RCP/RSQ/LOG/INV/EXP 共 290 字），A 口取种子，B 口取步骤表；包装的 B 口地址改为 10 位。
+- 实测（单元测试 `verif/unit/gpu2_geom_sfu`，对模型 `sfu.sfu` 逐位比对，操作数覆盖规格化、非规格化、±0、±inf、NaN、负数、EXP2 大值）：种子 1、2、4 各 10 万次通过；轻负载平均延迟 96 拍，过载最大 425 拍。Yosys 3245 LUT / 1.9k FF / 2 APM / 1 DRM（含 FMA 916 LUT）。
+- 吞吐：单 FMA，作业槽 8 个、每步 13 拍，最多约 0.6 步/拍。D1 每顶点 1 次 RSQ + post 1 次 RCP（10 步）远低于此；通用 8 灯带镜面（研究脚本 G8，每顶点约 58 次 SFU、394 步）会受 SFU 限制，约 400 拍/顶点。规格只对 D1 有指标，不为 G8 加第二个 SFU。
 
 ### 4. 取数、后处理、bin
 
