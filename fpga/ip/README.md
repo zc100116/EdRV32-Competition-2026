@@ -42,6 +42,7 @@ RAS用寄存器，整数乘法由综合推断，无需额外IP。
 | `ip_lutram_gpu2_tile_64x32` | 分布式SDP RAM，组合读 | 64×32，包装一级读寄存 | `edrv32_ram_gpu2_tile_64x32` | T透视/队列 | [ip_lutram_gpu2_tile_64x32.md](ip_lutram_gpu2_tile_64x32.md) | 待生成 |
 | `ip_rom_gpu2_tile_p18` | True Dual Port DRM ROM | 1024×18，两个独立读口 | `edrv32_rom_gpu2_tile_p18` | GPU v2 tile双lane倒数，共1份 | [ip_rom_gpu2_tile_p18.md](ip_rom_gpu2_tile_p18.md) | 待生成 |
 | `ip_ram_gpu2_tile_data36` | DRM SDP，同步读 + 输出寄存器 | 1024×36，读延迟 2 | `edrv32_ram_gpu2_tile_data36` | T纹理cache数据，16实例 | [ip_ram_gpu2_tile_data36.md](ip_ram_gpu2_tile_data36.md) | 待生成 |
+| `ip_ram_gpu2_geom_rf512` | DRM SDP（18K），同步读 + 输出寄存器 | 512×36，读延迟 2 | `edrv32_ram_gpu2_geom_rf512` | G引擎RF/常量，12实例 | [ip_ram_gpu2_geom_rf512.md](ip_ram_gpu2_geom_rf512.md) | 待生成 |
 | `ip_rom_gpu_recip_p18` | DRM ROM | 1024 × 18，P18 完整种子 | `edrv32_rom_gpu_recip_p18` | GPU perspective ×4 | [ip_rom_gpu_recip_p18.md](ip_rom_gpu_recip_p18.md) | 待生成 |
 | `ip_rom_boot` | DRM ROM，带初始化 | 2048 × 64 | `edrv32_rom_boot` | Boot ROM | [ip_rom_boot.md](ip_rom_boot.md) | 已生成（20261025-01） |
 | `ip_ram_sram` | DRM 单口 RAM，字节写使能，可初始化 | 8192 × 64 | `edrv32_ram_sram` | SRAM | [ip_ram_sram.md](ip_ram_sram.md) | 已生成（8192 深，20261027-02） |
