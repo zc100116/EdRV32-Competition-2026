@@ -134,30 +134,40 @@ module edrv32_gpu2_tile_shade (
     reg [3:0] head_r;
     reg [4:0] committed_r;
     wire job_pop_w;
-    // Read address: the head or the precomputed head+1, chosen by the pop (no adder on the
-    // address path of the job RAMs); one head/head+1 copy per group of four RAMs keeps the
-    // pop select local.
+    // Two copies of each job RAM: copy A reads the head, copy B the head+1, both from
+    // registered addresses; the registered pop picks B after a pop (same entry as reading
+    // head+1 when popping). The pop drives no RAM address pin.
     reg [3:0] head_inc_r;
     wire [3:0] head_next_w;
     assign head_next_w = job_pop_w ? head_inc_r : head_r;
     (* keep = "true", syn_preserve = 1 *) reg [11:0] head_copy_r;
     (* keep = "true", syn_preserve = 1 *) reg [11:0] head_inc_copy_r;
+    (* keep = "true", syn_preserve = 1 *) reg [9:0] popped_copy_r;
     wire [319:0] job_w;
     genvar j;
     generate
         for (j = 0; j < 10; j = j + 1) begin : g_job
-            wire [3:0] rd_addr_w;
-            assign rd_addr_w = job_pop_w ? head_inc_copy_r[(j/4)*4 +: 4] :
-                head_copy_r[(j/4)*4 +: 4];
+            wire [31:0] cur_w;
+            wire [31:0] next_w;
             edrv32_ram_gpu2_tile_16x32 u_job (
                 .clk_i(clk_i),
                 .wr_en_i(job_we_r),
                 .wr_addr_i(job_wr_idx_r),
                 .wr_data_i(job_wr_data_r[j*32 +: 32]),
                 .rd_en_i(1'b1),
-                .rd_addr_i(rd_addr_w),
-                .rd_data_o(job_w[j*32 +: 32])
+                .rd_addr_i(head_copy_r[(j/4)*4 +: 4]),
+                .rd_data_o(cur_w)
             );
+            edrv32_ram_gpu2_tile_16x32 u_job_next (
+                .clk_i(clk_i),
+                .wr_en_i(job_we_r),
+                .wr_addr_i(job_wr_idx_r),
+                .wr_data_i(job_wr_data_r[j*32 +: 32]),
+                .rd_en_i(1'b1),
+                .rd_addr_i(head_inc_copy_r[(j/4)*4 +: 4]),
+                .rd_data_o(next_w)
+            );
+            assign job_w[j*32 +: 32] = popped_copy_r[j] ? next_w : cur_w;
         end
     endgenerate
     wire job_valid_w;
@@ -340,6 +350,7 @@ module edrv32_gpu2_tile_shade (
             head_inc_r <= 4'd1;
             head_copy_r <= 12'd0;
             head_inc_copy_r <= {3{4'd1}};
+            popped_copy_r <= 10'd0;
             committed_r <= 5'd0;
             sq_wp_r <= 3'd0;
             sq_rp_r <= 3'd0;
@@ -353,6 +364,7 @@ module edrv32_gpu2_tile_shade (
             head_inc_r <= 4'd1;
             head_copy_r <= 12'd0;
             head_inc_copy_r <= {3{4'd1}};
+            popped_copy_r <= 10'd0;
             committed_r <= 5'd0;
             sq_wp_r <= 3'd0;
             sq_rp_r <= 3'd0;
@@ -366,6 +378,7 @@ module edrv32_gpu2_tile_shade (
             head_inc_r <= head_next_w + 4'd1;
             head_copy_r <= {3{head_next_w}};
             head_inc_copy_r <= {3{head_next_w + 4'd1}};
+            popped_copy_r <= {10{job_pop_w}};
             committed_r <= committed_r + {4'b0, job_commit_r} - {4'b0, job_pop_w};
             sq_wp_r <= sq_wp_r + {2'b0, prim_take_w};
             sq_rp_r <= sq_rp_r + {2'b0, q_take_w && first_next_r};
