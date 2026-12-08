@@ -9,6 +9,7 @@
 ../tech/edrv32_ram_gpu2_geom_rf512.v
 ../tech/edrv32_ram_gpu2_tile_16x32.v
 ../tech/edrv32_ram_gpu2_tile_32x32.v
+../tech/edrv32_ram_gpu2_tile_64x32.v
 ../gpu2/edrv32_gpu2_fp32_lz24.v
 ../gpu2/edrv32_gpu2_sfu_integer.v
 ../gpu2/edrv32_gpu2_geom_fma.v
@@ -22,6 +23,7 @@
 ../gpu2/edrv32_gpu2_geom_bbox.v
 ../gpu2/edrv32_gpu2_geom_emit.v
 ../gpu2/edrv32_gpu2_geom_record.v
+../gpu2/edrv32_gpu2_geom_clip.v
 ../gpu2/edrv32_gpu2_geom_post.v
 ../gpu2/edrv32_gpu2_geom_bin.v
 ../gpu2/edrv32_gpu2_geom_draw.v

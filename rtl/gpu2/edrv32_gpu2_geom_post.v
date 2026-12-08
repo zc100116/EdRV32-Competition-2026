@@ -22,6 +22,7 @@ module edrv32_gpu2_geom_post (
     input wire [1:0] draw_size_i,
     input wire planes7_i,
     input wire extended_i,
+    input wire flat_i,
     input wire [6:0] out_mask_i,
     input wire [31:0] near_i,
     input wire [31:0] far_i,
@@ -109,6 +110,7 @@ module edrv32_gpu2_geom_post (
     localparam [1:0] C_VA = 2'd0;
     localparam [1:0] C_VB = 2'd1;
     localparam [1:0] C_P = 2'd2;
+    localparam [1:0] C_CLIP = 2'd3;
 
     integer k;
 
@@ -123,6 +125,8 @@ module edrv32_gpu2_geom_post (
         {info_slot_r, R_INFO};
     wire [127:0] cache_wr_data_w = store_valid_i ? store_data_i : {36'd0, info_data_r};
     reg [9:0] rd_addr_r;
+    reg rd_pool_r;
+    reg rd_pool1_r;
     reg [4:0] rd_tag_r;
     reg rd_valid_r;
     reg [4:0] rd_tag1_r;
@@ -148,46 +152,99 @@ module edrv32_gpu2_geom_post (
     wire unused_cache_w = ^{cache_q_w[143:140], cache_q_w[107:104], cache_q_w[71:68],
         cache_q_w[35:32]};
 
-    // Read requests: P, then VB, then VA.
+    // Clip vertex pool: 14 entries x 8 keys, row {entry, key}; word writes from the clipper.
+    wire cl_wr_valid_w;
+    wire [3:0] cl_wr_entry_w;
+    wire [2:0] cl_wr_key_w;
+    wire [1:0] cl_wr_comp_w;
+    wire [31:0] cl_wr_data_w;
+    wire [255:0] pool_q_w;
+    genvar gp;
+    generate
+        for (gp = 0; gp < 8; gp = gp + 1) begin : g_pool
+            // Column gp % 4, entries 8 * (gp / 4) and up.
+            localparam [1:0] COL = gp[1:0];
+            localparam HIGH = gp / 4;
+            edrv32_ram_gpu2_tile_64x32 u_pool (
+                .clk_i(clk_i),
+                .wr_en_i(cl_wr_valid_w && (cl_wr_comp_w == COL) &&
+                    (cl_wr_entry_w[3] == HIGH[0])),
+                .wr_addr_i({cl_wr_entry_w[2:0], cl_wr_key_w}),
+                .wr_data_i(cl_wr_data_w),
+                .rd_en_i(1'b1),
+                .rd_addr_i(rd_addr_r[5:0]),
+                .rd_data_o(pool_q_w[gp*32 +: 32])
+            );
+        end
+    endgenerate
+    reg pool_hi1_r;
+
+    // Vertex id to row source: ids 0-2 are the primitive's slots, 3-16 pool entries.
+    function [10:0] vertex_row;
+        input [4:0] id_i;
+        input [2:0] key_i;
+        input [20:0] slots_i;
+        begin
+            if (id_i == 5'd0) vertex_row = {1'b0, slots_i[6:0], key_i};
+            else if (id_i == 5'd1) vertex_row = {1'b0, slots_i[13:7], key_i};
+            else if (id_i == 5'd2) vertex_row = {1'b0, slots_i[20:14], key_i};
+            else vertex_row = {4'b1000, id_i[3:0] - 4'd3, key_i};
+        end
+    endfunction
+
+    // Read requests ({pool, row}): P, clipper, VB, VA.
     wire va_rq_w;
     wire [9:0] va_rq_addr_w;
     wire vb_rq_w;
-    wire [9:0] vb_rq_addr_w;
+    wire [10:0] vb_rq_addr_w;
     wire p_rq_w;
     wire [9:0] p_rq_addr_w;
+    wire cl_rq_w;
+    wire [10:0] cl_rq_addr_w;
     wire p_gnt_w = p_rq_w;
-    wire vb_gnt_w = vb_rq_w && !p_rq_w;
-    wire va_gnt_w = va_rq_w && !p_rq_w && !vb_rq_w;
+    wire cl_gnt_w = cl_rq_w && !p_rq_w;
+    wire vb_gnt_w = vb_rq_w && !p_rq_w && !cl_rq_w;
+    wire va_gnt_w = va_rq_w && !p_rq_w && !cl_rq_w && !vb_rq_w;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             rd_valid_r <= 1'b0;
             rd_valid1_r <= 1'b0;
             q_valid_r <= 1'b0;
         end else begin
-            rd_valid_r <= p_gnt_w || vb_gnt_w || va_gnt_w;
+            rd_valid_r <= p_gnt_w || cl_gnt_w || vb_gnt_w || va_gnt_w;
             rd_valid1_r <= rd_valid_r;
             q_valid_r <= rd_valid1_r;
         end
     end
     always @(posedge clk_i) begin
         if (p_gnt_w) begin
-            rd_addr_r <= p_rq_addr_w;
+            {rd_pool_r, rd_addr_r} <= {1'b0, p_rq_addr_w};
             rd_tag_r <= {C_P, p_rq_addr_w[2:0]};
+        end else if (cl_gnt_w) begin
+            {rd_pool_r, rd_addr_r} <= cl_rq_addr_w;
+            rd_tag_r <= {C_CLIP, cl_rq_addr_w[2:0]};
         end else if (vb_gnt_w) begin
-            rd_addr_r <= vb_rq_addr_w;
+            {rd_pool_r, rd_addr_r} <= vb_rq_addr_w;
             rd_tag_r <= {C_VB, vb_rq_addr_w[2:0]};
         end else begin
-            rd_addr_r <= va_rq_addr_w;
+            {rd_pool_r, rd_addr_r} <= {1'b0, va_rq_addr_w};
             rd_tag_r <= {C_VA, va_rq_addr_w[2:0]};
         end
         rd_tag1_r <= rd_tag_r;
+        rd_pool1_r <= rd_pool_r;
+        pool_hi1_r <= rd_addr_r[6];
         q_tag_r <= rd_tag1_r;
-        q_data_r <= {cache_q_w[139:108], cache_q_w[103:72], cache_q_w[67:36],
-            cache_q_w[31:0]};
+        if (rd_pool1_r) begin
+            q_data_r <= pool_hi1_r ? pool_q_w[255:128] : pool_q_w[127:0];
+        end else begin
+            q_data_r <= {cache_q_w[139:108], cache_q_w[103:72], cache_q_w[67:36],
+                cache_q_w[31:0]};
+        end
     end
     wire va_resp_w = q_valid_r && (q_tag_r[4:3] == C_VA);
     wire vb_resp_w = q_valid_r && (q_tag_r[4:3] == C_VB);
     wire p_resp_w = q_valid_r && (q_tag_r[4:3] == C_P);
+    wire cl_resp_w = q_valid_r && (q_tag_r[4:3] == C_CLIP);
 
     // ------------------------------------------------------------------
     // FMA lane: VB (fixed schedule) and the depth constants first, then VA.
@@ -197,11 +254,17 @@ module edrv32_gpu2_geom_post (
     reg [31:0] lane_a_w;
     reg [31:0] lane_b_w;
     reg [31:0] lane_c_w;
-    reg [2:0] lane_tag_w;
+    reg [7:0] lane_tag_w;
     wire lane_out_valid_w;
     wire [31:0] lane_out_w;
-    reg [9*3-1:0] lane_tag_pipe_r;
+    reg [9*8-1:0] lane_tag_pipe_r;
     reg [8:0] lane_va_pipe_r;
+    reg [8:0] lane_cl_pipe_r;
+    wire cl_ln_valid_w;
+    wire [31:0] cl_ln_a_w;
+    wire [31:0] cl_ln_b_w;
+    wire [31:0] cl_ln_c_w;
+    wire [7:0] cl_ln_tag_w;
     edrv32_gpu2_geom_fma u_lane (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
@@ -277,6 +340,8 @@ module edrv32_gpu2_geom_post (
     assign va_rq_w = (va_state_r == VA_READ) && !va_rq_done_r;
     assign va_rq_addr_w = {va_slot_w, va_rq_clip_r ? R_CLIP : R_POS};
     wire va_lane_w;
+    wire va_sfu_gnt_w;
+    wire vb_jrcp_gnt_w;
     // Plane p: W + (p odd ? -c : c), c = position[p / 2] (model geometry.distance).
     reg [31:0] va_comp_w;
     always @(*) begin
@@ -291,7 +356,7 @@ module edrv32_gpu2_geom_post (
     wire va_inside_w = (&va_nonneg_r) && va_clip_ok_r;
     wire va_sfu_w = (va_state_r == VA_ISSUE) && !va_sfu_sent_r;
     wire va_lane_res_w = lane_va_pipe_r[8];
-    wire [2:0] va_res_plane_w = lane_tag_pipe_r[26:24];
+    wire [2:0] va_res_plane_w = lane_tag_pipe_r[66:64];
     wire res_nonneg_w = !lane_out_w[31] || (lane_out_w[30:0] == 31'd0);
 
     // ------------------------------------------------------------------
@@ -345,7 +410,7 @@ module edrv32_gpu2_geom_post (
                 VA_READ: if (va_gnt_w && (va_rq_clip_r || !planes7_i)) va_state_r <= VA_WAIT;
                 VA_WAIT: if (va_got_r == 2'd0) va_state_r <= VA_ISSUE;
                 VA_ISSUE: begin
-                    if (va_plane_r == 3'd6 && (va_sfu_sent_r || (va_sfu_w && sfu_ready_i)))
+                    if (va_plane_r == 3'd6 && (va_sfu_sent_r || va_sfu_gnt_w))
                         va_state_r <= VA_DRAIN;
                 end
                 VA_DRAIN: if (lane_va_pipe_r == 9'd0) va_state_r <= VA_PUSH;
@@ -376,7 +441,7 @@ module edrv32_gpu2_geom_post (
             else va_clip_ok_r <= !q_data_r[31] || (q_data_r[30:0] == 31'd0);
         end
         if (va_lane_w) va_plane_r <= va_plane_r + 3'd1;
-        if (va_sfu_w && sfu_ready_i) va_sfu_sent_r <= 1'b1;
+        if (va_sfu_gnt_w) va_sfu_sent_r <= 1'b1;
         if (va_lane_res_w) begin
             for (k = 0; k < 6; k = k + 1) begin
                 if (va_res_plane_w == k[2:0]) va_nonneg_r[k] <= res_nonneg_w;
@@ -393,7 +458,20 @@ module edrv32_gpu2_geom_post (
     localparam [2:0] VB_LANE = 3'd2;
     localparam [2:0] VB_FINAL = 3'd3;
     localparam [2:0] VB_INFO = 3'd4;
+    localparam [2:0] VB_JPOS = 3'd5;
+    localparam [2:0] VB_JRCP = 3'd6;
+    localparam [2:0] VB_JDONE = 3'd7;
     reg [2:0] vb_state_r;
+    // Clip job: record of a clipped-polygon vertex (id) at the clip address.
+    wire job_valid_w;
+    wire [4:0] job_id_w;
+    wire [4:0] job_prov_w;
+    reg vb_job_r;
+    reg [4:0] vb_job_id_r;
+    reg [4:0] vb_job_prov_r;
+    reg vb_jsent_r;
+    reg vb_jrcp_sent_r;
+    reg [31:0] vb_w_r;
     reg [7:0] vb_count_r;
     reg [6:0] vb_slot_r;
     reg vb_rec_r;
@@ -411,16 +489,23 @@ module edrv32_gpu2_geom_post (
     reg [31:0] vb_sy_r;
     reg [1:0] vb_q4_got_r;
     reg [31:0] vertex_addr_r;
+    reg [26:0] vb_rec_addr_r;
     reg [31:0] clip_addr_r;
     wire [31:0] head_rcp_w = rcp_r[vq_head_w[3:1]*32 +: 32];
     wire vb_head_ok_w = (vq_count_r != 3'd0) && (vb_state_r == VB_IDLE);
     // Every VA entry has an RCP in flight; it is consumed here even without a record.
-    wire vb_start_w = vb_head_ok_w && rcp_valid_r[vq_head_w[3:1]] &&
+    wire vb_job_start_w = (vb_state_r == VB_IDLE) && job_valid_w && rec_free_i[vb_buf_r];
+    wire vb_start_w = vb_head_ok_w && !job_valid_w && rcp_valid_r[vq_head_w[3:1]] &&
         (!vq_head_w[0] || rec_free_i[vb_buf_r]);
+    wire vb_jrcp_ok_w = sfu_res_valid_i && (sfu_res_tag_i == 4'd9);
     // Rows read: position, color, fog, tex0, tex1, then back color when extended.
     wire [2:0] vb_last_row_w = extended_i ? R_BACK : R_FOG;
-    assign vb_rq_w = (vb_state_r == VB_READ) && !vb_rq_done_r;
-    assign vb_rq_addr_w = {vb_slot_r, vb_rq_row_r};
+    assign vb_rq_w = ((vb_state_r == VB_READ) && !vb_rq_done_r) ||
+        ((vb_state_r == VB_JPOS) && !vb_jsent_r);
+    // Flat shading: clipped vertices take color and back color of the provoking original.
+    wire vb_from_prov_w = flat_i && (vb_rq_row_r == R_COLOR || vb_rq_row_r == R_BACK);
+    assign vb_rq_addr_w = vb_job_r ? vertex_row(vb_from_prov_w ? vb_job_prov_r : vb_job_id_r,
+        vb_rq_row_r, prim_vslot_i) : {1'b0, vb_slot_r, vb_rq_row_r};
     reg [2:0] vb_next_row_w;
     always @(*) begin
         case (vb_rq_row_r)
@@ -459,15 +544,16 @@ module edrv32_gpu2_geom_post (
         endcase
     end
 
-    // Lane input selection.
+    // Lane input selection: depth constants, VB, clipper, VA.
+    wire cl_ln_gnt_w = cl_ln_valid_w && !dc_run_r && !vb_lane_w;
     assign va_lane_w = (va_state_r == VA_ISSUE) && (va_plane_r != 3'd6) && !vb_lane_w &&
-        !dc_run_r;
+        !dc_run_r && !cl_ln_valid_w;
     always @(*) begin
         lane_valid_w = 1'b0;
         lane_a_w = 32'd0;
         lane_b_w = ONE;
         lane_c_w = 32'd0;
-        lane_tag_w = 3'd0;
+        lane_tag_w = 8'd0;
         if (dc_run_r) begin
             if (dc_t_r <= 5'd1) begin
                 // ADD(far, -near), ADD(far, near).
@@ -503,15 +589,25 @@ module edrv32_gpu2_geom_post (
                     end
                 endcase
             end
+        end else if (cl_ln_gnt_w) begin
+            lane_valid_w = 1'b1;
+            lane_a_w = cl_ln_a_w;
+            lane_b_w = cl_ln_b_w;
+            lane_c_w = cl_ln_c_w;
+            lane_tag_w = cl_ln_tag_w;
         end else if (va_lane_w) begin
             lane_valid_w = 1'b1;
             lane_a_w = va_w_w;
             lane_c_w = va_comp_w ^ {va_plane_r[0], 31'd0};
-            lane_tag_w = va_plane_r;
+            lane_tag_w = {5'd0, va_plane_r};
         end
     end
     always @(posedge clk_i) begin
-        lane_tag_pipe_r <= {lane_tag_pipe_r[23:0], lane_tag_w};
+        lane_tag_pipe_r <= {lane_tag_pipe_r[63:0], lane_tag_w};
+    end
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) lane_cl_pipe_r <= 9'd0;
+        else lane_cl_pipe_r <= {lane_cl_pipe_r[7:0], cl_ln_gnt_w};
     end
 
     // q4 conversion of sx and sy (lane results at t = 18 and 19).
@@ -572,6 +668,7 @@ module edrv32_gpu2_geom_post (
         end
     end
     wire vb_commit_w = vb_state_r == VB_FINAL;
+    wire [31:0] vb_rec_addr_w = vb_job_r ? clip_addr_r : vertex_addr_r;
 
     assign vb_pop_w = (vb_state_r == VB_INFO) && !info_pend_r;
     always @(posedge clk_i or negedge rst_n_i) begin
@@ -586,7 +683,9 @@ module edrv32_gpu2_geom_post (
             if (info_write_w) info_pend_r <= 1'b0;
             case (vb_state_r)
                 VB_IDLE: begin
-                    if (vb_start_w) begin
+                    if (vb_job_start_w) begin
+                        vb_state_r <= VB_JPOS;
+                    end else if (vb_start_w) begin
                         vb_state_r <= vq_head_w[0] ? VB_READ : VB_INFO;
                         info_pend_r <= !vq_head_w[0];
                         rcp_valid_r[vq_head_w[3:1]] <= 1'b0;
@@ -595,10 +694,13 @@ module edrv32_gpu2_geom_post (
                 VB_READ: if (vb_got_r == 3'd0 && vb_rq_done_r) vb_state_r <= VB_LANE;
                 VB_LANE: if (vb_q4_got_r == 2'd2 && vb_t_r > 5'd20) vb_state_r <= VB_FINAL;
                 VB_FINAL: begin
-                    vb_state_r <= VB_INFO;
-                    info_pend_r <= 1'b1;
+                    vb_state_r <= vb_job_r ? VB_JDONE : VB_INFO;
+                    info_pend_r <= !vb_job_r;
                     vb_buf_r <= !vb_buf_r;
                 end
+                VB_JPOS: if (vb_resp_w) vb_state_r <= VB_JRCP;
+                VB_JRCP: if (vb_jrcp_ok_w) vb_state_r <= VB_READ;
+                VB_JDONE: vb_state_r <= VB_IDLE;
                 default: begin
                     if (!info_pend_r) begin
                         vb_state_r <= VB_IDLE;
@@ -616,12 +718,34 @@ module edrv32_gpu2_geom_post (
             // Extended records start on 128 B (model geometry.draw).
             vertex_addr_r <= (vertex_addr_r + 32'd127) & 32'hffffff80;
             clip_addr_r <= (clip_addr_r + 32'd127) & 32'hffffff80;
-        end else if (vb_commit_w) begin
+        end else if (vb_commit_w && !vb_job_r) begin
             vertex_addr_r <= vertex_addr_r + (extended_i ? 32'd128 : 32'd64);
+        end else if (vb_commit_w) begin
+            clip_addr_r <= clip_addr_r + (extended_i ? 32'd128 : 32'd64);
         end
         if (sfu_res_valid_i && !sfu_res_tag_i[3]) rcp_r[sfu_res_tag_i[2:0]*32 +: 32] <=
             sfu_res_data_i;
+        if (vb_job_start_w) begin
+            vb_job_r <= 1'b1;
+            vb_job_id_r <= job_id_w;
+            vb_job_prov_r <= job_prov_w;
+            vb_jsent_r <= 1'b0;
+            vb_jrcp_sent_r <= 1'b0;
+            vb_rq_row_r <= R_POS;
+        end
+        if (vb_state_r == VB_JPOS && vb_gnt_w) vb_jsent_r <= 1'b1;
+        if (vb_state_r == VB_JPOS && vb_resp_w) vb_w_r <= q_data_r[127:96];
+        if (vb_state_r == VB_JRCP && vb_jrcp_ok_w) begin
+            vb_r_r <= sfu_res_data_i;
+            vb_rq_row_r <= R_POS;
+            vb_rq_done_r <= 1'b0;
+            vb_got_r <= extended_i ? 3'd6 : 3'd5;
+            vb_t_r <= 5'd0;
+            vb_q4_got_r <= 2'd0;
+        end
+        if (vb_jrcp_gnt_w) vb_jrcp_sent_r <= 1'b1;
         if (vb_start_w) begin
+            vb_job_r <= 1'b0;
             vb_slot_r <= vq_head_w[7:1];
             vb_rec_r <= vq_head_w[0];
             vb_r_r <= head_rcp_w;
@@ -635,11 +759,11 @@ module edrv32_gpu2_geom_post (
                 info_data_r <= 92'd0;
             end
         end
-        if (vb_gnt_w) begin
+        if (vb_gnt_w && vb_state_r == VB_READ) begin
             vb_rq_row_r <= vb_next_row_w;
             if (vb_rq_row_r == vb_last_row_w) vb_rq_done_r <= 1'b1;
         end
-        if (vb_resp_w) begin
+        if (vb_resp_w && vb_state_r == VB_READ) begin
             vb_got_r <= vb_got_r - 3'd1;
             case (q_tag_r[2:0])
                 R_POS: vb_pos_r <= q_data_r[95:0];
@@ -658,6 +782,7 @@ module edrv32_gpu2_geom_post (
         if (vb_state_r == VB_FINAL) begin
             info_slot_r <= vb_slot_r;
             info_data_r <= {1'b1, vertex_addr_r[31:5], vb_sy_r, vb_sx_r};
+            vb_rec_addr_r <= vb_rec_addr_w[31:5];
         end
     end
     wire unused_vb_w = vb_rec_r;
@@ -665,21 +790,34 @@ module edrv32_gpu2_geom_post (
     // ------------------------------------------------------------------
     // SFU post port: VA's RCP(W), tag {0, slot[2:0]}.
     // ------------------------------------------------------------------
-    assign sfu_valid_o = va_sfu_w;
+    // Clipper (tag 8), VB clip job (tag 9), then VA (tags 0-7).
+    wire cl_sf_valid_w;
+    wire [31:0] cl_sf_data_w;
+    wire vb_jrcp_w = (vb_state_r == VB_JRCP) && !vb_jrcp_sent_r;
+    assign vb_jrcp_gnt_w = vb_jrcp_w && !cl_sf_valid_w && sfu_ready_i;
+    assign va_sfu_gnt_w = va_sfu_w && !cl_sf_valid_w && !vb_jrcp_w && sfu_ready_i;
+    assign sfu_valid_o = cl_sf_valid_w || vb_jrcp_w || va_sfu_w;
     assign sfu_op_o = 2'd0;
-    assign sfu_data_o = va_w_w;
-    assign sfu_tag_o = {1'b0, va_slot_w[2:0]};
+    assign sfu_data_o = cl_sf_valid_w ? cl_sf_data_w : vb_jrcp_w ? vb_w_r : va_w_w;
+    assign sfu_tag_o = cl_sf_valid_w ? 4'd8 : vb_jrcp_w ? 4'd9 : {1'b0, va_slot_w[2:0]};
 
     // ------------------------------------------------------------------
     // P: primitives in order once VB has passed their last miss.
     // ------------------------------------------------------------------
-    localparam [2:0] P_IDLE = 3'd0;
-    localparam [2:0] P_READ = 3'd1;
-    localparam [2:0] P_WAIT = 3'd2;
-    localparam [2:0] P_DECIDE = 3'd3;
-    localparam [2:0] P_EMIT = 3'd4;
-    localparam [2:0] P_POP = 3'd5;
-    reg [2:0] p_state_r;
+    localparam [3:0] P_IDLE = 4'd0;
+    localparam [3:0] P_READ = 4'd1;
+    localparam [3:0] P_WAIT = 4'd2;
+    localparam [3:0] P_DECIDE = 4'd3;
+    localparam [3:0] P_EMIT = 4'd4;
+    localparam [3:0] P_POP = 4'd5;
+    localparam [3:0] P_CLIP = 4'd6;
+    localparam [3:0] P_CWAIT = 4'd7;
+    localparam [3:0] P_CV = 4'd8;
+    localparam [3:0] P_CJOB = 4'd9;
+    localparam [3:0] P_CJWAIT = 4'd10;
+    localparam [3:0] P_CADD = 4'd11;
+    localparam [3:0] P_CEMIT = 4'd12;
+    reg [3:0] p_state_r;
     reg [1:0] p_rq_r;
     reg [1:0] p_got_r;
     reg [1:0] p_resp_r;
@@ -698,6 +836,42 @@ module edrv32_gpu2_geom_post (
         (draw_size_i == 2'd2) ? 3'b011 : 3'b001;
     wire p_all_w = (p_rec_r & p_need_w) == p_need_w;
     assign prim_pop_o = p_state_r == P_POP;
+
+    // Clipped primitives (model geometry.draw): final vertices in order; originals keep
+    // their records unless flat shading, others get clip records from VB; lines emit once,
+    // polygons as a fan (v0, v[i-1], v[i]). Vertex info {address / 32, sy, sx}.
+    wire cl_ready_w;
+    wire cl_done_w;
+    wire [3:0] cl_count_w;
+    wire [49:0] cl_list_w;
+    reg [3:0] p_ci_r;
+    reg [90:0] p_cinfo_r;
+    reg [90:0] p_f0_r;
+    reg [90:0] p_fcur_r;
+    reg [95:0] e_x_r;
+    reg [95:0] e_y_r;
+    reg [80:0] e_addr_r;
+    reg p_clip_r;
+    reg [4:0] p_cid_w;
+    always @(*) begin
+        p_cid_w = 5'd0;
+        for (k = 0; k < 10; k = k + 1) begin
+            if (p_ci_r == k[3:0]) p_cid_w = cl_list_w[k*5 +: 5];
+        end
+    end
+    reg [90:0] p_orig_w;
+    always @(*) begin
+        p_orig_w = {p_addr_r[26:0], p_y_r[31:0], p_x_r[31:0]};
+        if (p_cid_w == 5'd1) p_orig_w = {p_addr_r[53:27], p_y_r[63:32], p_x_r[63:32]};
+        if (p_cid_w == 5'd2) p_orig_w = {p_addr_r[80:54], p_y_r[95:64], p_x_r[95:64]};
+    end
+    wire p_cuse_orig_w = (p_cid_w < 5'd3) && !flat_i;
+    assign job_valid_w = p_state_r == P_CJOB;
+    assign job_id_w = p_cid_w;
+    assign job_prov_w = (draw_size_i == 2'd3) ? 5'd2 : 5'd1;
+    wire p_cemit_w = (draw_size_i == 2'd2) ? (p_ci_r == 4'd1) : (p_ci_r >= 4'd2);
+    wire p_clast_w = p_ci_r + 4'd1 == cl_count_w;
+
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             p_state_r <= P_IDLE;
@@ -706,9 +880,22 @@ module edrv32_gpu2_geom_post (
                 P_IDLE: if (p_ready_w) p_state_r <= P_READ;
                 P_READ: if (p_rq_r + 2'd1 == draw_size_i) p_state_r <= P_WAIT;
                 P_WAIT: if (p_got_r == 2'd0) p_state_r <= P_DECIDE;
-                // Primitives without records on every vertex: clipper (section 4).
-                P_DECIDE: p_state_r <= p_all_w ? P_EMIT : P_POP;
+                P_DECIDE: begin
+                    if (p_all_w) p_state_r <= P_EMIT;
+                    else if (draw_size_i == 2'd1) p_state_r <= P_POP;
+                    else p_state_r <= P_CLIP;
+                end
                 P_EMIT: if (emit_ready_w) p_state_r <= P_POP;
+                P_CLIP: if (cl_ready_w) p_state_r <= P_CWAIT;
+                P_CWAIT: if (cl_done_w) p_state_r <= (cl_count_w == 4'd0) ? P_POP : P_CV;
+                P_CV: p_state_r <= p_cuse_orig_w ? P_CADD : P_CJOB;
+                P_CJOB: if (vb_job_start_w) p_state_r <= P_CJWAIT;
+                P_CJWAIT: if (vb_state_r == VB_JDONE) p_state_r <= P_CADD;
+                P_CADD: begin
+                    if (p_cemit_w) p_state_r <= P_CEMIT;
+                    else p_state_r <= p_clast_w ? P_POP : P_CV;
+                end
+                P_CEMIT: if (emit_ready_w) p_state_r <= p_clast_w ? P_POP : P_CV;
                 default: p_state_r <= P_IDLE;
             endcase
         end
@@ -722,6 +909,8 @@ module edrv32_gpu2_geom_post (
             p_y_r <= 96'd0;
             p_addr_r <= 81'd0;
             p_rec_r <= 3'd0;
+            p_clip_r <= 1'b0;
+            p_ci_r <= 4'd0;
         end
         if (p_state_r == P_READ) p_rq_r <= p_rq_r + 2'd1;
         if (p_resp_w) begin
@@ -736,17 +925,75 @@ module edrv32_gpu2_geom_post (
                 end
             end
         end
+        if (p_state_r == P_CLIP) p_clip_r <= 1'b1;
+        if (p_state_r == P_CV && p_cuse_orig_w) p_cinfo_r <= p_orig_w;
+        if (p_state_r == P_CJWAIT) p_cinfo_r <= {vb_rec_addr_r, vb_sy_r, vb_sx_r};
+        if (p_state_r == P_CADD) begin
+            if (p_ci_r == 4'd0) p_f0_r <= p_cinfo_r;
+            p_fcur_r <= p_cinfo_r;
+            // Emitted primitive: lines (v0, v1); triangles (v0, previous, current).
+            e_x_r <= {(draw_size_i == 2'd3) ? p_cinfo_r[31:0] : 32'd0,
+                (draw_size_i == 2'd3) ? p_fcur_r[31:0] : p_cinfo_r[31:0], p_f0_r[31:0]};
+            e_y_r <= {(draw_size_i == 2'd3) ? p_cinfo_r[63:32] : 32'd0,
+                (draw_size_i == 2'd3) ? p_fcur_r[63:32] : p_cinfo_r[63:32], p_f0_r[63:32]};
+            e_addr_r <= {(draw_size_i == 2'd3) ? p_cinfo_r[90:64] : 27'd0,
+                (draw_size_i == 2'd3) ? p_fcur_r[90:64] : p_cinfo_r[90:64], p_f0_r[90:64]};
+            if (!p_cemit_w) p_ci_r <= p_ci_r + 4'd1;
+        end
+        if (p_state_r == P_CEMIT && emit_ready_w) p_ci_r <= p_ci_r + 4'd1;
     end
+
+    edrv32_gpu2_geom_clip u_clip (
+        .clk_i(clk_i),
+        .rst_n_i(rst_n_i),
+        .start_valid_i(p_state_r == P_CLIP),
+        .start_ready_o(cl_ready_w),
+        .start_line_i(draw_size_i == 2'd2),
+        .planes7_i(planes7_i),
+        .out_mask_i(out_mask_i),
+        .done_o(cl_done_w),
+        .count_o(cl_count_w),
+        .list_o(cl_list_w),
+        .rd_valid_o(cl_rq_w),
+        .rd_ready_i(cl_gnt_w),
+        .rd_vertex_o(cl_rd_vertex_w),
+        .rd_key_o(cl_rd_key_w),
+        .rs_valid_i(cl_resp_w),
+        .rs_data_i(q_data_r),
+        .wr_valid_o(cl_wr_valid_w),
+        .wr_entry_o(cl_wr_entry_w),
+        .wr_key_o(cl_wr_key_w),
+        .wr_comp_o(cl_wr_comp_w),
+        .wr_data_o(cl_wr_data_w),
+        .ln_valid_o(cl_ln_valid_w),
+        .ln_gnt_i(cl_ln_gnt_w),
+        .ln_a_o(cl_ln_a_w),
+        .ln_b_o(cl_ln_b_w),
+        .ln_c_o(cl_ln_c_w),
+        .ln_tag_o(cl_ln_tag_w),
+        .lr_valid_i(lane_cl_pipe_r[8]),
+        .lr_tag_i(lane_tag_pipe_r[71:64]),
+        .lr_data_i(lane_out_w),
+        .sf_valid_o(cl_sf_valid_w),
+        .sf_ready_i(sfu_ready_i),
+        .sf_data_o(cl_sf_data_w),
+        .sr_valid_i(sfu_res_valid_i && sfu_res_tag_i == 4'd8),
+        .sr_data_i(sfu_res_data_i)
+    );
+    wire [4:0] cl_rd_vertex_w;
+    wire [2:0] cl_rd_key_w;
+    assign cl_rq_addr_w = vertex_row(cl_rd_vertex_w, cl_rd_key_w, prim_vslot_i);
+
 
     edrv32_gpu2_geom_emit u_emit (
         .clk_i(clk_i),
         .rst_n_i(rst_n_i),
-        .req_valid_i(p_state_r == P_EMIT),
+        .req_valid_i(p_state_r == P_EMIT || p_state_r == P_CEMIT),
         .req_ready_o(emit_ready_w),
         .req_size_i(draw_size_i),
-        .req_x_i(p_x_r),
-        .req_y_i(p_y_r),
-        .req_addr_i(p_addr_r),
+        .req_x_i(p_clip_r ? e_x_r : p_x_r),
+        .req_y_i(p_clip_r ? e_y_r : p_y_r),
+        .req_addr_i(p_clip_r ? e_addr_r : p_addr_r),
         .cull_enable_i(cull_enable_i),
         .cull_face_i(cull_face_i),
         .front_cw_i(front_cw_i),
@@ -777,7 +1024,7 @@ module edrv32_gpu2_geom_post (
     assign rec_wr_data_o = st_data_w;
     assign rec_commit_o = vb_commit_w;
     assign rec_commit_buf_o = vb_buf_r;
-    assign rec_commit_addr_o = vertex_addr_r;
+    assign rec_commit_addr_o = vb_rec_addr_w;
     assign rec_commit_three_o = extended_i;
     wire unused_clip_w = ^{clip_addr_r};
 

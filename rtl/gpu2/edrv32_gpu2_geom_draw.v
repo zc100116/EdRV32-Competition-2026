@@ -117,10 +117,10 @@ module edrv32_gpu2_geom_draw (
             columns_r <= frame_columns_i;
         end
     end
-    // Unused: words 19-31, layout bits [31:10], flat shading (clipper), reserved bits.
+    // Unused: words 19-31, layout bits [31:10], reserved bits.
     wire unused_state_w = ^{state_r[1023:19*32], state_r[11*32+10 +: 22],
         state_r[9*32+10 +: 22], state_r[7*32+10 +: 22], state_r[5*32+10 +: 22],
-        state_r[3*32+10 +: 22], state_r[1*32+10 +: 22], flags_w[31:18], flags_w[11],
+        state_r[3*32+10 +: 22], state_r[1*32+10 +: 22], flags_w[31:18],
         scissor0_w[31:25], scissor1_w[31:24], program_data_i[175:64], grd_rresp_i};
 
     // Viewport constants (model geometry.project): 8 W, 16 vx + 8 W, -8 H, 16 vy + 8 H,
@@ -481,6 +481,7 @@ module edrv32_gpu2_geom_draw (
         .draw_size_i(draw_size_w),
         .planes7_i(flags_w[12]),
         .extended_i(flags_w[10]),
+        .flat_i(flags_w[11]),
         .out_mask_i(out_mask_r),
         .near_i(state_r[15*32 +: 32]),
         .far_i(state_r[16*32 +: 32]),
