@@ -27,25 +27,27 @@ module edrv32_gpu2_geom_engine (
     output wire scan_done_o,
     output wire [5:0] scan_attr_o,
 
-    // Attribute buffer, row = output cache entry * 8 + attribute; written before start.
+    // Attribute buffer, row = load slot * 8 + attribute; written before start.
     input wire attr_wr_valid_i,
-    input wire [5:0] attr_wr_entry_i,
+    input wire [5:0] attr_wr_aslot_i,
     input wire [2:0] attr_wr_index_i,
     input wire [127:0] attr_wr_data_i,
 
     // Vertex start.
     input wire start_valid_i,
     output wire start_ready_o,
-    input wire [5:0] start_entry_i,
+    input wire [5:0] start_aslot_i,
+    input wire [6:0] start_vslot_i,
     input wire [9:0] start_pc_i,
 
-    // STORE_VERTEX rows and vertex completion.
+    // STORE_VERTEX rows (output slot, output index) and vertex completion.
     output wire store_valid_o,
-    output wire [5:0] store_entry_o,
-    output wire [2:0] store_slot_o,
+    output wire [6:0] store_vslot_o,
+    output wire [2:0] store_out_o,
     output wire [127:0] store_data_o,
     output wire done_valid_o,
-    output wire [5:0] done_entry_o,
+    output wire [5:0] done_aslot_o,
+    output wire [6:0] done_vslot_o,
 
     // SFU: requests are never refused (SFU queue holds one per context).
     output wire sfu_req_valid_o,
@@ -142,7 +144,7 @@ module edrv32_gpu2_geom_engine (
     reg [CTX*3-1:0] lamp_r;
     reg [CTX*3-1:0] ltot_r;
     reg [CTX*10-1:0] lpc_r;
-    reg [CTX*6-1:0] entry_r;
+    reg [CTX*13-1:0] entry_r;
 
     // ------------------------------------------------------------------
     // P0: round-robin pick among ready contexts. A context picked last clock is still
@@ -186,21 +188,21 @@ module edrv32_gpu2_geom_engine (
     reg [2:0] mux_lamp_w;
     reg [2:0] mux_ltot_w;
     reg [9:0] mux_lpc_w;
-    reg [5:0] mux_entry_w;
+    reg [12:0] mux_entry_w;
     always @(*) begin
         mux_pc_w = 10'd0;
         mux_pass_w = 2'd0;
         mux_lamp_w = 3'd0;
         mux_ltot_w = 3'd0;
         mux_lpc_w = 10'd0;
-        mux_entry_w = 6'd0;
+        mux_entry_w = 13'd0;
         for (c = 0; c < CTX; c = c + 1) begin
             mux_pc_w = mux_pc_w | (pc_r[c*10 +: 10] & {10{sel_hot_r[c]}});
             mux_pass_w = mux_pass_w | (pass_r[c*2 +: 2] & {2{sel_hot_r[c]}});
             mux_lamp_w = mux_lamp_w | (lamp_r[c*3 +: 3] & {3{sel_hot_r[c]}});
             mux_ltot_w = mux_ltot_w | (ltot_r[c*3 +: 3] & {3{sel_hot_r[c]}});
             mux_lpc_w = mux_lpc_w | (lpc_r[c*10 +: 10] & {10{sel_hot_r[c]}});
-            mux_entry_w = mux_entry_w | (entry_r[c*6 +: 6] & {6{sel_hot_r[c]}});
+            mux_entry_w = mux_entry_w | (entry_r[c*13 +: 13] & {13{sel_hot_r[c]}});
         end
     end
 
@@ -212,7 +214,7 @@ module edrv32_gpu2_geom_engine (
     reg [2:0] p2_lamp_r;
     reg [2:0] p2_ltot_r;
     reg [9:0] p2_lpc_r;
-    reg [5:0] p2_entry_r;
+    reg [12:0] p2_entry_r;
     reg [9:0] prog_rd_addr_r;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
@@ -276,7 +278,7 @@ module edrv32_gpu2_geom_engine (
     reg [2:0] p3_lamp_r;
     reg [2:0] p3_ltot_r;
     reg [9:0] p3_lpc_r;
-    reg [5:0] p3_entry_r;
+    reg [12:0] p3_entry_r;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             p3_valid_r <= 1'b0;
@@ -305,7 +307,7 @@ module edrv32_gpu2_geom_engine (
     reg [2:0] p4_lamp_r;
     reg [2:0] p4_ltot_r;
     reg [9:0] p4_lpc_r;
-    reg [5:0] p4_entry_r;
+    reg [12:0] p4_entry_r;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             p4_valid_r <= 1'b0;
@@ -495,7 +497,7 @@ module edrv32_gpu2_geom_engine (
             if (start_hot_w[c]) begin
                 pc_r[c*10 +: 10] <= start_pc_i;
                 pass_r[c*2 +: 2] <= 2'd0;
-                entry_r[c*6 +: 6] <= start_entry_i;
+                entry_r[c*13 +: 13] <= {start_aslot_i, start_vslot_i};
             end else if (p4_hot_w[c]) begin
                 pass_r[c*2 +: 2] <= again_w ? p4_pass_r + 2'd1 : 2'd0;
                 if (again_w) pc_r[c*10 +: 10] <= p4_pc_r;
@@ -513,7 +515,7 @@ module edrv32_gpu2_geom_engine (
     end
 
     reg done_valid_r;
-    reg [5:0] done_entry_r;
+    reg [12:0] done_entry_r;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) done_valid_r <= 1'b0;
         else done_valid_r <= p4_go_w && is_end_w;
@@ -522,7 +524,8 @@ module edrv32_gpu2_geom_engine (
         done_entry_r <= p4_entry_r;
     end
     assign done_valid_o = done_valid_r;
-    assign done_entry_o = done_entry_r;
+    assign done_aslot_o = done_entry_r[12:7];
+    assign done_vslot_o = done_entry_r[6:0];
 
     // ------------------------------------------------------------------
     // P5: decoded fields; LOAD_CONST_REL product lamp*stride.
@@ -537,7 +540,7 @@ module edrv32_gpu2_geom_engine (
     reg p5_dp_last_r;
     reg p5_lcr_r;
     reg [3:0] p5_ctx_r;
-    reg [5:0] p5_entry_r;
+    reg [12:0] p5_entry_r;
     reg [8:0] p5_addr0_r;
     reg [8:0] p5_addr1_r;
     reg [8:0] p5_addr2_r;
@@ -607,7 +610,7 @@ module edrv32_gpu2_geom_engine (
     reg p6_wb_temp_r;
     reg p6_dp_last_r;
     reg [3:0] p6_ctx_r;
-    reg [5:0] p6_entry_r;
+    reg [12:0] p6_entry_r;
     reg [8:0] rf_rd_addr0_r;
     reg [8:0] rf_rd_addr1_r;
     reg [8:0] rf_rd_addr2_r;
@@ -642,7 +645,7 @@ module edrv32_gpu2_geom_engine (
         rf_rd_addr0_r <= p5_addr0_r;
         rf_rd_addr1_r <= p5_lcr_r ? {2'b11, lcr_index_w} : p5_addr1_r;
         rf_rd_addr2_r <= p5_addr2_r;
-        attr_rd_addr_r <= {p5_entry_r, p5_attr_r};
+        attr_rd_addr_r <= {p5_entry_r[12:7], p5_attr_r};
         p6_swz0_r <= p5_swz0_r;
         p6_swz1_r <= p5_swz1_r;
         p6_swz2_r <= p5_swz2_r;
@@ -692,7 +695,7 @@ module edrv32_gpu2_geom_engine (
         else attr_wr_en_r <= attr_wr_valid_i;
     end
     always @(posedge clk_i) begin
-        attr_wr_addr_r <= {attr_wr_entry_i, attr_wr_index_i};
+        attr_wr_addr_r <= {attr_wr_aslot_i, attr_wr_index_i};
         attr_wr_data_r <= attr_wr_data_i;
     end
     wire [143:0] attr_q_w;
@@ -728,7 +731,7 @@ module edrv32_gpu2_geom_engine (
     reg p7_wb_temp_r;
     reg p7_dp_last_r;
     reg [3:0] p7_ctx_r;
-    reg [5:0] p7_entry_r;
+    reg [12:0] p7_entry_r;
     reg [7:0] p7_swz0_r;
     reg [7:0] p7_swz1_r;
     reg [7:0] p7_swz2_r;
@@ -827,7 +830,7 @@ module edrv32_gpu2_geom_engine (
     reg p8_dp_last_r;
     reg p8_short_r;
     reg [3:0] p8_ctx_r;
-    reg [5:0] p8_entry_r;
+    reg [12:0] p8_entry_r;
     (* keep = "true", syn_preserve = 1 *) reg [7:0] p8_swz0_r;
     (* keep = "true", syn_preserve = 1 *) reg [7:0] p8_swz1_r;
     (* keep = "true", syn_preserve = 1 *) reg [7:0] p8_swz2_r;
@@ -935,8 +938,8 @@ module edrv32_gpu2_geom_engine (
 
     // STORE_VERTEX and SFU requests leave from P8 registers.
     reg store_valid_r;
-    reg [5:0] store_entry_r;
-    reg [2:0] store_slot_r;
+    reg [6:0] store_vslot_r;
+    reg [2:0] store_out_r;
     reg [127:0] store_data_r;
     reg sfu_req_valid_r;
     reg [1:0] sfu_req_op_r;
@@ -952,16 +955,16 @@ module edrv32_gpu2_geom_engine (
         end
     end
     always @(posedge clk_i) begin
-        store_entry_r <= p8_entry_r;
-        store_slot_r <= p8_slot_r;
+        store_vslot_r <= p8_entry_r[6:0];
+        store_out_r <= p8_slot_r;
         store_data_r <= store_w;
         sfu_req_op_r <= p8_sfu_op_r;
         sfu_req_data_r <= v1_w[31:0];
         sfu_req_tag_r <= p8_ctx_r;
     end
     assign store_valid_o = store_valid_r;
-    assign store_entry_o = store_entry_r;
-    assign store_slot_o = store_slot_r;
+    assign store_vslot_o = store_vslot_r;
+    assign store_out_o = store_out_r;
     assign store_data_o = store_data_r;
     assign sfu_req_valid_o = sfu_req_valid_r;
     assign sfu_req_op_o = sfu_req_op_r;
@@ -1037,7 +1040,8 @@ module edrv32_gpu2_geom_engine (
     end
     assign idle_o = idle_r;
 
-    wire unused_w = ^{prog_rd_data_w[71:68], prog_rd_data_w[35:32], attr_q_w[143:136],
+    wire unused_w = ^{p8_entry_r[12:7],
+        prog_rd_data_w[71:68], prog_rd_data_w[35:32], attr_q_w[143:136],
         attr_q_w[71:64], p4_instr_r[63], rf_q_w[35:32], rf_q_w[71:68], rf_q_w[107:104],
         rf_q_w[143:140], rf_q_w[179:176], rf_q_w[215:212], rf_q_w[251:248],
         rf_q_w[287:284], rf_q_w[323:320], rf_q_w[359:356], rf_q_w[395:392],

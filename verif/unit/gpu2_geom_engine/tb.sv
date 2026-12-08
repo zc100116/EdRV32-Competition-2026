@@ -17,19 +17,21 @@ module tb;
     wire scan_done;
     wire [5:0] scan_attr;
     reg attr_wr_valid = 1'b0;
-    reg [5:0] attr_wr_entry = 6'd0;
+    reg [5:0] attr_wr_aslot = 6'd0;
     reg [2:0] attr_wr_index = 3'd0;
     reg [127:0] attr_wr_data = 128'd0;
     reg start_valid = 1'b0;
     wire start_ready;
-    reg [5:0] start_entry = 6'd0;
+    reg [5:0] start_aslot = 6'd0;
+    reg [6:0] start_vslot = 7'd0;
     reg [9:0] start_pc = 10'd0;
     wire store_valid;
-    wire [5:0] store_entry;
-    wire [2:0] store_slot;
+    wire [6:0] store_vslot;
+    wire [2:0] store_out;
     wire [127:0] store_data;
     wire done_valid;
-    wire [5:0] done_entry;
+    wire [5:0] done_aslot;
+    wire [6:0] done_vslot;
     wire sfu_req_valid;
     wire [1:0] sfu_req_op;
     wire [31:0] sfu_req_data;
@@ -47,12 +49,13 @@ module tb;
         .const_wr_data_i(const_wr_data),
         .scan_valid_i(scan_valid), .scan_pc_i(scan_pc), .scan_done_o(scan_done),
         .scan_attr_o(scan_attr),
-        .attr_wr_valid_i(attr_wr_valid), .attr_wr_entry_i(attr_wr_entry),
+        .attr_wr_valid_i(attr_wr_valid), .attr_wr_aslot_i(attr_wr_aslot),
         .attr_wr_index_i(attr_wr_index), .attr_wr_data_i(attr_wr_data),
         .start_valid_i(start_valid), .start_ready_o(start_ready),
-        .start_entry_i(start_entry), .start_pc_i(start_pc),
-        .store_valid_o(store_valid), .store_entry_o(store_entry), .store_slot_o(store_slot),
-        .store_data_o(store_data), .done_valid_o(done_valid), .done_entry_o(done_entry),
+        .start_aslot_i(start_aslot), .start_vslot_i(start_vslot), .start_pc_i(start_pc),
+        .store_valid_o(store_valid), .store_vslot_o(store_vslot), .store_out_o(store_out),
+        .store_data_o(store_data), .done_valid_o(done_valid), .done_aslot_o(done_aslot),
+        .done_vslot_o(done_vslot),
         .sfu_req_valid_o(sfu_req_valid), .sfu_req_op_o(sfu_req_op),
         .sfu_req_data_o(sfu_req_data), .sfu_req_tag_o(sfu_req_tag),
         .sfu_resp_valid_i(sfu_resp_valid), .sfu_resp_tag_i(sfu_resp_tag),
@@ -77,10 +80,11 @@ module tb;
     string dir;
 
     // Per output-cache entry: vertex id, busy, written slots and rows.
-    int ent_vert [0:63];
-    reg ent_busy [0:63];
-    reg [7:0] ent_written [0:63];
-    reg [127:0] outmem [0:511];
+    int ent_vert [0:127];
+    reg ent_busy [0:127];
+    reg [7:0] ent_written [0:127];
+    reg [127:0] outmem [0:1023];
+    reg aslot_busy [0:63];
     int done_count = 0;
     longint cycle = 0;
     longint first_start = -1;
@@ -98,25 +102,27 @@ module tb;
     // Output monitor and per-vertex check.
     always @(posedge clk) begin
         if (store_valid) begin
-            outmem[store_entry*8 + store_slot] <= store_data;
-            ent_written[store_entry] <= ent_written[store_entry] | (8'd1 << store_slot);
+            outmem[store_vslot*8 + store_out] <= store_data;
+            ent_written[store_vslot] <= ent_written[store_vslot] | (8'd1 << store_out);
         end
         if (done_valid) begin
             int vid;
-            vid = ent_vert[done_entry];
-            if (!ent_busy[done_entry]) fail($sformatf("done for idle entry %0d", done_entry));
-            if (ent_written[done_entry] != vvalid[vid]) begin
+            vid = ent_vert[done_vslot];
+            if (!ent_busy[done_vslot]) fail($sformatf("done for idle entry %0d", done_vslot));
+            if (ent_written[done_vslot] != vvalid[vid]) begin
                 fail($sformatf("vertex %0d entry %0d slots written %02x expected %02x", vid,
-                     done_entry, ent_written[done_entry], vvalid[vid]));
+                     done_vslot, ent_written[done_vslot], vvalid[vid]));
             end
             for (int s = 0; s < 8; s++) begin
-                if (vvalid[vid][s] && outmem[done_entry*8 + s] !== vexp[vid*8 + s]) begin
+                if (vvalid[vid][s] && outmem[done_vslot*8 + s] !== vexp[vid*8 + s]) begin
                     fail($sformatf("vertex %0d slot %0d got %032x expected %032x", vid, s,
-                         outmem[done_entry*8 + s], vexp[vid*8 + s]));
+                         outmem[done_vslot*8 + s], vexp[vid*8 + s]));
                 end
             end
-            ent_written[done_entry] <= 8'd0;
-            ent_busy[done_entry] <= 1'b0;
+            if (!aslot_busy[done_aslot]) fail("done for an idle load slot");
+            aslot_busy[done_aslot] = 1'b0;
+            ent_written[done_vslot] <= 8'd0;
+            ent_busy[done_vslot] <= 1'b0;
             done_count <= done_count + 1;
             last_done <= cycle;
         end
@@ -189,10 +195,11 @@ module tb;
             for (int s = 0; s < 8; s++) code = $fscanf(fd, "%h", vexp[i*8 + s]);
         end
         $fclose(fd);
-        for (int e = 0; e < 64; e++) begin
+        for (int e = 0; e < 128; e++) begin
             ent_busy[e] = 1'b0;
             ent_written[e] = 8'd0;
         end
+        for (int e = 0; e < 64; e++) aslot_busy[e] = 1'b0;
         for (int t = 0; t < 16; t++) seen_tag[t] = 0;
 
         repeat (5) @(posedge clk);
@@ -229,11 +236,13 @@ module tb;
 
         for (int vtx = 0; vtx < nverts; vtx++) begin
             int e;
-            e = vtx % 64;
-            while (ent_busy[e]) @(posedge clk);
+            int la;
+            e = (vtx * 37) % 128;
+            la = vtx % 64;
+            while (ent_busy[e] || aslot_busy[la]) @(posedge clk);
             for (int a = 0; a < 6; a++) begin
                 attr_wr_valid <= 1'b1;
-                attr_wr_entry <= e[5:0];
+                attr_wr_aslot <= la[5:0];
                 attr_wr_index <= a[2:0];
                 attr_wr_data <= vattr[vtx*6 + a];
                 @(posedge clk);
@@ -241,13 +250,15 @@ module tb;
             attr_wr_valid <= 1'b0;
             if (gaps != 0) repeat ($urandom_range(0, 3)) @(posedge clk);
             start_valid <= 1'b1;
-            start_entry <= e[5:0];
+            start_aslot <= la[5:0];
+            start_vslot <= e[6:0];
             start_pc <= vpc[vtx];
             @(posedge clk);
             while (!start_ready) @(posedge clk);
             start_valid <= 1'b0;
             ent_vert[e] = vtx;
             ent_busy[e] = 1'b1;
+            aslot_busy[la] = 1'b1;
             if (first_start < 0) first_start = cycle;
             // A scan mid-run pauses issue only; results must not change.
             if (gaps != 0 && vtx % 97 == 50) begin
