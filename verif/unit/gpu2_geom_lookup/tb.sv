@@ -42,6 +42,7 @@ module tb;
         .miss_valid_o(miss_valid), .miss_ready_i(miss_ready), .miss_index_o(miss_index),
         .miss_vslot_o(miss_vslot),
         .prim_valid_o(prim_valid), .prim_pop_i(prim_pop), .prim_vslot_o(prim_vslot),
+        .prim_miss_o(),
         .busy_o(busy)
     );
 

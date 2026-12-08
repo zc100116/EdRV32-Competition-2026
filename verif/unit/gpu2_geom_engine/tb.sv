@@ -16,6 +16,7 @@ module tb;
     reg [9:0] scan_pc = 10'd0;
     wire scan_done;
     wire [5:0] scan_attr;
+    wire [6:0] scan_out;
     reg attr_wr_valid = 1'b0;
     reg [5:0] attr_wr_aslot = 6'd0;
     reg [2:0] attr_wr_index = 3'd0;
@@ -48,7 +49,7 @@ module tb;
         .const_wr_valid_i(const_wr_valid), .const_wr_addr_i(const_wr_addr),
         .const_wr_data_i(const_wr_data),
         .scan_valid_i(scan_valid), .scan_pc_i(scan_pc), .scan_done_o(scan_done),
-        .scan_attr_o(scan_attr),
+        .scan_attr_o(scan_attr), .scan_out_o(scan_out),
         .attr_wr_valid_i(attr_wr_valid), .attr_wr_aslot_i(attr_wr_aslot),
         .attr_wr_index_i(attr_wr_index), .attr_wr_data_i(attr_wr_data),
         .start_valid_i(start_valid), .start_ready_o(start_ready),
@@ -70,6 +71,7 @@ module tb;
     reg [127:0] vexp [0:MAXV*8-1];
     reg [9:0] scan_entry [0:15];
     reg [5:0] scan_expect [0:15];
+    reg [6:0] scan_out_expect [0:15];
     logic [31:0] sfu_tab [logic [33:0]];
     int nverts;
     int nentries;
@@ -178,8 +180,8 @@ module tb;
         code = $fscanf(fd, "%d %d %d", nverts, nentries, nsfu);
         $fclose(fd);
         fd = $fopen({dir, "/scan.txt"}, "r");
-        for (int i = 0; i < nentries; i++) code = $fscanf(fd, "%h %h", scan_entry[i],
-                                                         scan_expect[i]);
+        for (int i = 0; i < nentries; i++) code = $fscanf(fd, "%h %h %h", scan_entry[i],
+                                                         scan_expect[i], scan_out_expect[i]);
         $fclose(fd);
         fd = $fopen({dir, "/sfu.txt"}, "r");
         for (int i = 0; i < nsfu; i++) begin
@@ -228,9 +230,9 @@ module tb;
             @(posedge clk);
             scan_valid <= 1'b0;
             while (!scan_done) @(posedge clk);
-            if (scan_attr !== scan_expect[i]) begin
-                fail($sformatf("scan entry %0d attrs %02x expected %02x", scan_entry[i],
-                     scan_attr, scan_expect[i]));
+            if (scan_attr !== scan_expect[i] || scan_out !== scan_out_expect[i]) begin
+                fail($sformatf("scan entry %0d attrs %02x outs %02x expected %02x %02x",
+                     scan_entry[i], scan_attr, scan_out, scan_expect[i], scan_out_expect[i]));
             end
         end
 

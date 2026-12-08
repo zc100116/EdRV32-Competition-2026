@@ -35,10 +35,12 @@ module edrv32_gpu2_geom_lookup (
     output wire [31:0] miss_index_o,
     output wire [6:0] miss_vslot_o,
 
-    // Primitive queue head (vertex 0 in [6:0]), popped by post when it is retired.
+    // Primitive queue head (vertex 0 in [6:0]; miss count after it), popped by post when
+    // it is retired.
     output wire prim_valid_o,
     input wire prim_pop_i,
     output wire [20:0] prim_vslot_o,
+    output wire [7:0] prim_miss_o,
 
     // Draw in progress or primitives queued.
     output wire busy_o
@@ -310,6 +312,7 @@ module edrv32_gpu2_geom_lookup (
     assign head_miss_w = q_q_w[28:21];
     assign prim_valid_o = head_ok_w;
     assign prim_vslot_o = q_q_w[20:0];
+    assign prim_miss_o = q_q_w[28:21];
     wire pop_w = prim_pop_i && head_ok_w;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin

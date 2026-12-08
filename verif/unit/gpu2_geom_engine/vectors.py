@@ -133,13 +133,17 @@ def d1_program():
 
 
 def scan_attrs(words, entry):
+    """Attributes loaded and outputs stored (dst 0-6) up to END."""
     mask = 0
+    outs = 0
     for w in words[entry:]:
         op = w & 31
         if op == OPS['LOAD_ATTR'] and (w >> 30 & 7) < 6:
             mask |= 1 << (w >> 30 & 7)
+        if op == OPS['STORE_VERTEX'] and (w >> 5 & 7) < 7:
+            outs |= 1 << (w >> 5 & 7)
         if op == OPS['END']:
-            return mask
+            return mask, outs
     raise ValueError('program without END')
 
 
@@ -204,7 +208,7 @@ def generate(directory, seed, count, mode):
     (directory / 'prog.txt').write_text(''.join('%016x\n' % w for w in memory))
     (directory / 'const.txt').write_text(''.join(
         ''.join('%08x' % x for x in reversed(c)) + '\n' for c in constants))
-    (directory / 'scan.txt').write_text(''.join('%03x %02x\n' % (e, scan_attrs(memory, e))
+    (directory / 'scan.txt').write_text(''.join('%03x %02x %02x\n' % (e, *scan_attrs(memory, e))
                                                 for e in entries))
     (directory / 'verts.txt').write_text('\n'.join(lines) + '\n')
     (directory / 'sfu.txt').write_text(''.join('%x %08x %08x\n' % (op, x, y)

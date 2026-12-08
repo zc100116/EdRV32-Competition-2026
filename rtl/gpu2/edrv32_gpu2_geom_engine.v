@@ -26,6 +26,7 @@ module edrv32_gpu2_geom_engine (
     input wire [9:0] scan_pc_i,
     output wire scan_done_o,
     output wire [5:0] scan_attr_o,
+    output wire [6:0] scan_out_o,
 
     // Attribute buffer, row = load slot * 8 + attribute; written before start.
     input wire attr_wr_valid_i,
@@ -410,6 +411,8 @@ module edrv32_gpu2_geom_engine (
     reg [5:0] scan_acc_r;
     reg scan_done_r;
     reg [5:0] scan_attr_r;
+    reg [6:0] scan_out_acc_r;
+    reg [6:0] scan_out_r;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) begin
             scan_hold_r <= 1'b0;
@@ -431,16 +434,23 @@ module edrv32_gpu2_geom_engine (
         if (scan_valid_i) begin
             scan_addr_r <= scan_pc_i;
             scan_acc_r <= 6'd0;
+            scan_out_acc_r <= 7'd0;
         end else begin
             if (scan_issue_w) scan_addr_r <= scan_addr_r + 10'd1;
             if (p4_scan_r && op_w == OP_LOAD_ATTR && p4_instr_r[32:30] <= 3'd5) begin
                 scan_acc_r <= scan_acc_r | (6'd1 << p4_instr_r[32:30]);
             end
+            // Outputs the program stores (model vertex.execute: key present).
+            if (p4_scan_r && is_store_w && slot_w != 3'd7) begin
+                scan_out_acc_r <= scan_out_acc_r | (7'd1 << slot_w);
+            end
         end
         scan_attr_r <= scan_acc_r;
+        scan_out_r <= scan_out_acc_r;
     end
     assign scan_done_o = scan_done_r;
     assign scan_attr_o = scan_attr_r;
+    assign scan_out_o = scan_out_r;
 
     // ------------------------------------------------------------------
     // Context control (reset) and context fields (no reset).
