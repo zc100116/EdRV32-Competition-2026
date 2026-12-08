@@ -266,7 +266,7 @@ draw(0, 1)
 end(1)
 
 # D1 command-path measurement has no input/execute overlap and reuses the existing clip RAM.
-subprocess.run([sys.executable, str(ROOT / 'verif/unit/gpu2_geom_vertex/perf.py'), '--emit-only'],
+subprocess.run([sys.executable, str(ROOT / 'verif/block/gpu2_geom/d1_program.py')],
                cwd=ROOT, check=True)
 d1_rows = [int(row, 16) for row in (ROOT / 'build/grg/perf/program.hex').read_text().splitlines()]
 d1_banks = [int(row, 16) for row in (ROOT / 'build/grg/perf/constants.hex').read_text().splitlines()]

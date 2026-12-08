@@ -1,14 +1,11 @@
 #!/usr/bin/env python3
-"""Compile the canonical M8 D1 into the physical ISA and measure RTL, not a cycle model.
-
-M8 is used only as the existing static instruction scheduler: its trace becomes PROGRAM
-wait bytes. Its cycle estimate is neither reported nor compared. Numerical expectations
-come exclusively from v2.vertex. RF visibility includes the two operand stages and the
-write edge; SFU admission is aligned to the existing modulo-four hardware phase.
+"""D1 program for the geometry block test: the canonical M8 D1 (one light, texture)
+compiled to the v2 ISA; build/grg/perf/program.hex rows carry the instruction in bits
+[63:0] (higher bits are scheduling bytes of the former engine and are not read) and
+constants.hex the constant rows.
 """
 from pathlib import Path
 import random
-import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -17,7 +14,6 @@ sys.path.insert(0, str(ROOT / 'tools/gpu/study'))
 import m8_vertex as compiler
 from tools.gpu.model.v2 import fp32 as f, vertex as v
 from tools.gpu.emu2.encode import program as encode
-from tools.regress import expand_files
 
 OUT = ROOT / 'build/grg/perf'
 OUT.mkdir(parents=True, exist_ok=True)
@@ -98,12 +94,3 @@ for context in range(14):
 (OUT / 'expected.hex').write_text(''.join(vector(words) + '\n' for words in expected))
 last_field = v.OUTPUTS.index(next(ins.key for ins in reversed(result)
                                 if ins.op == 'STORE_VERTEX'))
-if '--emit-only' in sys.argv:
-    raise SystemExit(0)
-subprocess.run([sys.executable, '-B', 'tools/gpu2/gen_sfu_rom.py'], cwd=ROOT, check=True)
-subprocess.run(['verilator', '--binary', '--timing', '--timescale', '1ns/1ps', '-j', '1',
-                '--top-module', 'tb', '--Mdir', str(OUT / 'obj'), '-o', 'sim',
-                *expand_files(ROOT / 'verif/unit/gpu2_geom_vertex/files.f')], cwd=ROOT, check=True)
-subprocess.run([str(OUT / 'obj/sim'), '+DATA=' + str(OUT), '+ENTRY=0', '+BATCHES=32',
-                '+FIELDS=4', '+PHASE=' + str(phase), '+LAST=' + str(last_field)],
-               cwd=ROOT, check=True)

@@ -13,12 +13,9 @@ RAS用寄存器，整数乘法由综合推断，无需额外IP。
 
 | IP 模块名 | 类型 | 规格 | 包装模块 | 使用者 | 创建说明 | 状态 |
 |---|---|---|---|---|---|---|
-| `ip_lutram_gpu2_geom_word16_128` | 分布式 RAM，组合读 | 128×16 | `edrv32_ram_gpu2_geom_word16_128` | G常量，两读副本 | [ip_lutram_gpu2_geom_word16_128.md](ip_lutram_gpu2_geom_word16_128.md) | 待生成 |
-| `ip_lutram_gpu2_geom_word16_256` | 分布式 RAM，组合读 | 256×16 | `edrv32_ram_gpu2_geom_word16_256` | G裁剪工作集、bin元数据 | [ip_lutram_gpu2_geom_word16_256.md](ip_lutram_gpu2_geom_word16_256.md) | 待生成 |
 | —（`GTP_APM_E2`） | APM 完整乘法 | signed18×18，两拍 | `edrv32_apm_gpu2_geom_s18xs18` | G面积，2实例 | [apm_gpu2_geom_s18xs18.md](apm_gpu2_geom_s18xs18.md) | 原语，待探针 |
 | —（`GTP_APM_E2`） | APM 完整乘法 | signed18×18，一拍（只有乘法寄存器） | `edrv32_apm_gpu2_tile_s18xs18_m` | T纹理线性行，2实例 | [apm_gpu2_tile_s18xs18_m.md](apm_gpu2_tile_s18xs18_m.md) | 原语，待探针 |
 | —（`GTP_APM_E2`） | APM 完整乘法 | signed25×18，两拍 | `edrv32_apm_gpu2_tile_s25xs18` | T几何6、setup 15、PolygonOffset 3、透视4，共28实例 | [apm_gpu2_tile_s25xs18.md](apm_gpu2_tile_s25xs18.md) | 原语，待探针 |
-| `ip_lutram_gpu2_geom_word16` | 分布式 RAM，组合读 | 512×16 | `edrv32_ram_gpu2_geom_word16` | G包字段存储 | [ip_lutram_gpu2_geom_word16.md](ip_lutram_gpu2_geom_word16.md) | 待生成 |
 | `ip_lutram_cpu2_rf` | 分布式 RAM，组合读 | 32×32 | `edrv32_ram_cpu2_rf` | W1 RF×2/W2 RF×8；AGU及完成队列数据/元数据共用 | [ip_lutram_cpu2_rf.md](ip_lutram_cpu2_rf.md) | 整核待生成 |
 | `ip_lutram_cpu2_btb` | 分布式 RAM，组合读 | 64×59 | `edrv32_ram_cpu2_btb` | 奇偶BTB×2 | [ip_lutram_cpu2_btb.md](ip_lutram_cpu2_btb.md) | 整数探针待生成 |
 | `ip_ram_cpu2_cache_tag` | DRM，同步读 | 512×19 | `edrv32_ram_cpu2_cache_tag` | W1 I$×2、D$×2；W2 I$×2、D$×4（含store查询tag副本） | [ip_ram_cpu2_cache_tag.md](ip_ram_cpu2_cache_tag.md) | 整核待生成 |
@@ -209,12 +206,8 @@ GPU v2 setup/存储探针（G-P03/G-P04，220 MHz；APM 直接例化 GTP_APM_E2�
 | ip_ram_gpu2_sfu_scratch | [创建说明](ip_ram_gpu2_sfu_scratch.md) | GP-A2原14DRM对照；当前SFU改用下面的LUTRAM复合包装 |
 | ip_lutram_gpu2_sfu_word16 | [创建说明](ip_lutram_gpu2_sfu_word16.md) | SFU flags/caller-tag/返回队列10份32×16，scratch另28份 |
 | ip_lutram_gpu2_sfu_word5 | [创建说明](ip_lutram_gpu2_sfu_word5.md) | 旧32×5区域；当前G/SFU不再例化，IP几何未改 |
-| Geometry RF32 composite | [创建说明](ip_ram_gpu2_geom_rf32.md) | 12个既有1024×36 SDP，RF/常量同端口，保持原读边沿 |
 | Geometry SFU32 composite | [创建说明](ip_lutram_gpu2_geom_sfu32.md) | 14×32×32 scratch，28个既有LUTRAM及同步读，替代14DRM |
-| ip_lutram_gpu2_geom_word16_64 | [创建说明](ip_lutram_gpu2_geom_word16_64.md) | G clip 4页×8列共32个64×16叶，读写根/叶FF分发 |
 | Geometry tail64 composite | [组织说明](ip_ram_gpu2_geom_tail64.md) | G2-05 B：4个既有SDP72，480行，CHECK/INSERT读改写 |
 | Geometry bin metadata composite | [组织说明](ip_ram_gpu2_geom_bin_metadata.md) | 1个既有SDP72，55位有效metadata，交接沿预取 |
-| Geometry output cache composite | [组织说明](ip_ram_gpu2_geom_fields.md) | 2个既有SDP72组成512×128，同沿消费旧回应答并接受新请求 |
 
 
-| Geometry stage128 composite | [创建说明](ip_ram_gpu2_geom_stage128.md) | 两个既有512×72 SDP，双份属性、三批描述符/图元与14投影context |
