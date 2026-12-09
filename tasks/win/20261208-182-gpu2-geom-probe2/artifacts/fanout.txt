@@ -1,0 +1,53 @@
+SOURCE: device_map native Other High Fanout Signal table.
+Fanout >16 total: 未取得 (native table limited; listed 100 nets >16).
+Fanout	Net	Driver
+20954	ntclkbufg_0	clkbufg_0
+750	u_geom/u_draw/N108	u_geom/u_draw/N108
+647	u_geom/u_draw/u_sfu/N110	u_geom/u_draw/u_sfu/N110
+612	N0	N0
+296	u_geom/u_draw/u_post/cl_wr_key_w [0]	u_geom/u_draw/u_post/lane_tag_pipe_r[66]
+290	u_geom/u_draw/u_post/cl_wr_key_w [1]	u_geom/u_draw/u_post/lane_tag_pipe_r[67]
+289	u_geom/u_draw/u_post/cl_wr_key_w [2]	u_geom/u_draw/u_post/lane_tag_pipe_r[68]
+274	u_geom/u_draw/u_post/cl_wr_entry_w [0]	u_geom/u_draw/u_post/u_clip/pool_r[0]
+265	u_geom/u_draw/u_post/rd_addr_r [2]	u_geom/u_draw/u_post/rd_addr_r[2]
+265	u_geom/u_draw/u_post/rd_addr_r [1]	u_geom/u_draw/u_post/rd_addr_r[1]
+265	u_geom/u_draw/u_post/rd_addr_r [0]	u_geom/u_draw/u_post/rd_addr_r[0]
+265	u_geom/u_draw/u_post/N2195	u_geom/u_draw/u_post/N2195
+264	u_geom/u_draw/u_post/rd_addr_r [5]	u_geom/u_draw/u_post/rd_addr_r[5]
+264	u_geom/u_draw/u_post/rd_addr_r [4]	u_geom/u_draw/u_post/rd_addr_r[4]
+264	u_geom/u_draw/u_post/rd_addr_r [3]	u_geom/u_draw/u_post/rd_addr_r[3]
+264	u_geom/u_bin/state_r_reg [10]	u_geom/u_bin/state_r_reg[10]
+262	u_geom/u_draw/u_post/cl_wr_entry_w [1]	u_geom/u_draw/u_post/u_clip/pool_r[1]
+260	u_geom/u_draw/u_post/cl_wr_entry_w [2]	u_geom/u_draw/u_post/u_clip/pool_r[2]
+258	N145	N145
+257	u_geom/u_bin/state_r_reg [6]	u_geom/u_bin/state_r_reg[6]
+255	u_geom/u_bin/state_r_reg [8]	u_geom/u_bin/state_r_reg[8]
+224	u_geom/u_bin/need_state_w	u_geom/u_bin/N5
+221	u_geom/u_draw/u_post/u_emit/N80	u_geom/state_r_fsm[3:0]_85
+220	u_geom/u_draw/u_post/p_state_r_reg [11]	u_geom/u_draw/u_post/p_state_r_reg[11]
+206	u_geom/u_bin/count_r [2]	u_geom/u_bin/count_r[2]
+205	u_geom/u_draw/N852	u_geom/u_draw/N852
+204	u_geom/u_draw/sfu_res_tag_w [0]	u_geom/u_draw/u_sfu/res_tag_r[0]
+204	u_geom/u_draw/rec_commit_w	u_geom/u_draw/u_post/vb_state_r_reg[3]
+202	u_geom/u_draw/sfu_res_tag_w [2]	u_geom/u_draw/u_sfu/res_tag_r[2]
+202	u_geom/u_draw/sfu_res_tag_w [1]	u_geom/u_draw/u_sfu/res_tag_r[1]
+198	u_geom/u_draw/N1013	u_geom/u_draw/N1013_3
+195	u_geom/u_draw/N1009	u_geom/u_draw/N1009
+192	u_geom/u_draw/rec_wr_beat_w [1]	u_geom/u_draw/u_post/N2181_3
+191	u_geom/u_draw/u_post/u_emit/u_bbox/accept_w	u_geom/u_draw/u_post/u_emit/N230
+178	u_geom/u_draw/u_post/vb_resp_w	u_geom/u_draw/u_post/N146
+177	u_geom/u_draw/u_post/N2164	u_geom/u_draw/u_post/N2164
+169	u_geom/u_draw/u_post/N2141	u_geom/u_draw/u_post/N2141_6
+161	u_geom/u_bin/count_r [1]	u_geom/u_bin/count_r[1]
+158	u_geom/u_draw/kind_r [2]	u_geom/u_draw/kind_r[2]
+144	u_geom/u_draw/u_post/N3287	u_geom/u_draw/u_post/N3287
+142	u_geom/N330	u_geom/N330
+138	u_geom/u_draw/rec_wr_buf_w	u_geom/u_draw/u_post/vb_buf_r
+137	u_geom/command_accept_w	u_geom/N43
+134	u_geom/N326	u_geom/N326
+134	N141	N141
+133	u_geom/u_draw/u_fetch/x_beat_w	u_geom/u_draw/u_fetch/N2305_5
+131	u_geom/u_draw/out_mask_r [2]	u_geom/u_draw/out_mask_r[2]
+130	u_geom/u_draw/ird_rvalid_w	u_geom/u_draw/N769
+130	u_geom/u_draw/done_vslot_w [4]	u_geom/u_draw/u_engine/done_entry_r[4]
+130	u_geom/u_draw/done_vslot_w [3]	u_geom/u_draw/u_engine/done_entry_r[3]
