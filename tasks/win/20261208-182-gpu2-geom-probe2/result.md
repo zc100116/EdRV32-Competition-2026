@@ -67,7 +67,9 @@
 - 初次RAM输出捕获日志与厂商generate.log冲突，获准改为工程根generate_capture_<IP>.log；ROM准备脚本git工作目录遗漏致IDF未创建、工具报IPCompiler0025，获准修正后生成成功。
 - 主流程首个EDRV32_STAGE前已知Flow-0048/0163照录run.log；之后无E:。原生告警包括fold_o/rst_n_i未约束及常量/冗余逻辑优化，未修改RTL、约束、仓库脚本。
 - 任务曾通知暂停时本次已经启动，未自行终止；协调者随后要求继续完成。
+- 收尾删除命令被自动审批拒绝，原文 rejected: blocked by policy；命令未执行，未换其他删除方式。worktree及工程中间文件保留，待人工清理。
 ## 本地路径
 - 工程：G:/orca/p182/EdRV32-FPGA/gpu2_geom；驱动run_geom.tcl/run_geom.ps1，完整时间戳日志run_geom.log，IP在ipcore。
 - 完整原生报告收集在G:/orca/p182/EdRV32-FPGA/gpu2_geom/reports/；仓库仅保留提取产物。
+
 
