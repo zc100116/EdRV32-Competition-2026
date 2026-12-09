@@ -384,6 +384,29 @@ module edrv32_gpu2_geom_post (
         end
     end
 
+    // SFU results are registered here first and the tag decoded into strobes (cross-unit
+    // signal registered at the receiver): VA RCP by slot (tags 0-7), clipper (8), VB job (9).
+    reg [7:0] sr_rcp_r;
+    reg sr_clip_r;
+    reg sr_job_r;
+    reg [31:0] sr_data_r;
+    always @(posedge clk_i or negedge rst_n_i) begin
+        if (!rst_n_i) begin
+            sr_rcp_r <= 8'd0;
+            sr_clip_r <= 1'b0;
+            sr_job_r <= 1'b0;
+        end else begin
+            for (k = 0; k < 8; k = k + 1) begin
+                sr_rcp_r[k] <= sfu_res_valid_i && (sfu_res_tag_i == k[3:0]);
+            end
+            sr_clip_r <= sfu_res_valid_i && (sfu_res_tag_i == 4'd8);
+            sr_job_r <= sfu_res_valid_i && (sfu_res_tag_i == 4'd9);
+        end
+    end
+    always @(posedge clk_i) begin
+        sr_data_r <= sfu_res_data_i;
+    end
+
     // RCP results by tag (slot[2:0]).
     reg [255:0] rcp_r;
     reg [7:0] rcp_valid_r;
@@ -494,7 +517,7 @@ module edrv32_gpu2_geom_post (
     wire vb_job_start_w = (vb_state_r == VB_IDLE) && job_valid_w && rec_free_i[vb_buf_r];
     wire vb_start_w = vb_head_ok_w && !job_valid_w && rcp_valid_r[vq_head_w[3:1]] &&
         (!vq_head_w[0] || rec_free_i[vb_buf_r]);
-    wire vb_jrcp_ok_w = sfu_res_valid_i && (sfu_res_tag_i == 4'd9);
+    wire vb_jrcp_ok_w = sr_job_r;
     // Rows read: position, color, fog, tex0, tex1, then back color when extended.
     wire [2:0] vb_last_row_w = extended_i ? R_BACK : R_FOG;
     assign vb_rq_w = ((vb_state_r == VB_READ) && !vb_rq_done_r) ||
@@ -676,7 +699,7 @@ module edrv32_gpu2_geom_post (
             info_pend_r <= 1'b0;
             rcp_valid_r <= 8'd0;
         end else begin
-            if (sfu_res_valid_i && !sfu_res_tag_i[3]) rcp_valid_r[sfu_res_tag_i[2:0]] <= 1'b1;
+            rcp_valid_r <= rcp_valid_r | sr_rcp_r;
             if (info_write_w) info_pend_r <= 1'b0;
             case (vb_state_r)
                 VB_IDLE: begin
@@ -720,8 +743,9 @@ module edrv32_gpu2_geom_post (
         end else if (vb_commit_w) begin
             clip_addr_r <= clip_addr_r + (extended_i ? 32'd128 : 32'd64);
         end
-        if (sfu_res_valid_i && !sfu_res_tag_i[3]) rcp_r[sfu_res_tag_i[2:0]*32 +: 32] <=
-            sfu_res_data_i;
+        for (k = 0; k < 8; k = k + 1) begin
+            if (sr_rcp_r[k]) rcp_r[k*32 +: 32] <= sr_data_r;
+        end
         if (vb_job_start_w) begin
             vb_job_r <= 1'b1;
             vb_job_id_r <= job_id_w;
@@ -733,7 +757,7 @@ module edrv32_gpu2_geom_post (
         if (vb_state_r == VB_JPOS && vb_gnt_w) vb_jsent_r <= 1'b1;
         if (vb_state_r == VB_JPOS && vb_resp_w) vb_w_r <= q_data_r[127:96];
         if (vb_state_r == VB_JRCP && vb_jrcp_ok_w) begin
-            vb_r_r <= sfu_res_data_i;
+            vb_r_r <= sr_data_r;
             vb_rq_row_r <= R_POS;
             vb_rq_done_r <= 1'b0;
             vb_got_r <= extended_i ? 3'd6 : 3'd5;
@@ -979,8 +1003,8 @@ module edrv32_gpu2_geom_post (
         .sf_valid_o(cl_sf_valid_w),
         .sf_ready_i(sfu_ready_i),
         .sf_data_o(cl_sf_data_w),
-        .sr_valid_i(sfu_res_valid_i && sfu_res_tag_i == 4'd8),
-        .sr_data_i(sfu_res_data_i)
+        .sr_valid_i(sr_clip_r),
+        .sr_data_i(sr_data_r)
     );
     wire [4:0] cl_rd_vertex_w;
     wire [2:0] cl_rd_key_w;
