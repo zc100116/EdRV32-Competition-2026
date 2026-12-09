@@ -47,3 +47,4 @@
 - 首个阶段前Flow-0048/0163为已知预解析问题，照录run.log；之后无E:。原生常量优化与未约束I/O警告照录。
 ## 本地路径
 - G:/orca/p183/EdRV32-FPGA/gpu2_geom/；驱动run_geom.tcl、launch.ps1、run_geom.log、ipcore；完整原生报告reports/。
+- 收尾命令（git worktree remove及工程中间产物删除）被自动审批整体拒绝，原文 rejected: blocked by policy；未换方式重试，worktree及工程中间产物保留。
