@@ -121,15 +121,25 @@ module edrv32_gpu2_geom_fetch (
     assign miss_ready_o = miss_take_w;
 
     // Radix-4 product: acc += {0, idx, 2 idx, 3 idx} << 2 step (multiples shift each step).
-    reg [31:0] q_add_w;
-    always @(*) begin
-        case (q_stride_r[1:0])
-            2'd1: q_add_w = q_mul1_r;
-            2'd2: q_add_w = {q_mul1_r[30:0], 1'b0};
-            2'd3: q_add_w = q_mul3_r;
-            default: q_add_w = 32'd0;
-        endcase
-    end
+    // The addend of each step is selected one clock ahead into q_add_r, so the adder
+    // reads flops only.
+    function [31:0] radix4_term;
+        input [1:0] digit_i;
+        input [31:0] mul1_i;
+        input [31:0] mul3_i;
+        begin
+            case (digit_i)
+                2'd1: radix4_term = mul1_i;
+                2'd2: radix4_term = {mul1_i[30:0], 1'b0};
+                2'd3: radix4_term = mul3_i;
+                default: radix4_term = 32'd0;
+            endcase
+        end
+    endfunction
+    reg [31:0] q_add_r;
+    // Each step reads the multiples shifted once more and the next stride digit, so the top
+    // two multiple bits and the current digit are never read.
+    wire unused_mul_w = ^{q_mul1_r[31:30], q_mul3_r[31:30], q_stride_r[1:0]};
 
     // Beat checks against the attribute's two stored beats (parity = beat address bit 0).
     reg [12*27-1:0] tag_r;
@@ -234,13 +244,16 @@ module edrv32_gpu2_geom_fetch (
                 q_comps_r <= comps_sel_w;
                 q_mul1_r <= q_index_r;
                 q_mul3_r <= q_index3_r;
+                q_add_r <= radix4_term(stride_sel_w[1:0], q_index_r, q_index3_r);
                 q_step_r <= 2'd0;
             end
             Q_MUL: begin
-                q_acc_r <= q_acc_r + q_add_w;
+                q_acc_r <= q_acc_r + q_add_r;
                 q_stride_r <= {2'b00, q_stride_r[7:2]};
                 q_mul1_r <= {q_mul1_r[29:0], 2'b00};
                 q_mul3_r <= {q_mul3_r[29:0], 2'b00};
+                q_add_r <= radix4_term(q_stride_r[3:2], {q_mul1_r[29:0], 2'b00},
+                    {q_mul3_r[29:0], 2'b00});
                 q_step_r <= q_step_r + 2'd1;
             end
             Q_CHK: begin

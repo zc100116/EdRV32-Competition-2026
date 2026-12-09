@@ -66,7 +66,9 @@ module edrv32_gpu2_geom_lookup (
     reg indexed_r;
     reg [31:0] count_r;
     reg [31:0] last_pos_r;
-    reg [31:0] first_r;
+    // DRAW_ARRAYS index of the next position (first + pos), kept as its own counter so the
+    // index register is loaded from flops through one select, without an adder.
+    reg [31:0] arr_r;
     reg [26:0] beat_next_r;
     reg [26:0] beat_last_r;
     wire [31:0] draw_end_w = draw_base_i + {draw_count_i[30:0], 1'b0} - 32'd2;
@@ -419,7 +421,7 @@ module edrv32_gpu2_geom_lookup (
             indexed_r <= draw_indexed_i;
             count_r <= draw_count_i;
             last_pos_r <= draw_count_i - 32'd1;
-            first_r <= draw_first_i;
+            arr_r <= draw_first_i;
             beat_next_r <= draw_base_i[31:5];
             beat_last_r <= draw_end_w[31:5];
             pos_r <= 32'd0;
@@ -429,7 +431,8 @@ module edrv32_gpu2_geom_lookup (
             if (stream_go_w) begin
                 pos_r <= pos_r + 32'd1;
                 half_r <= half_r + 4'd1;
-                idx_r <= indexed_r ? {16'd0, half_w} : first_r + pos_r;
+                arr_r <= arr_r + 32'd1;
+                idx_r <= indexed_r ? {16'd0, half_w} : arr_r;
                 idx_p0_r <= !indexed_r && (pos_r == 32'd0);
                 odd_r <= pos_r[0];
             end
