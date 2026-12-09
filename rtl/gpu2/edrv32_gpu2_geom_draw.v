@@ -104,13 +104,26 @@ module edrv32_gpu2_geom_draw (
     wire [31:0] size_w = state_r[14*32 +: 32];
     wire [31:0] scissor0_w = state_r[17*32 +: 32];
     wire [31:0] scissor1_w = state_r[18*32 +: 32];
-    always @(posedge clk_i) begin
-        if (cfg_valid_i) begin
+    // STATE beats are registered at the receiver with one write strobe per beat, so the
+    // 1024-bit packet register is enabled from flops only.
+    reg [3:0] cfg_we_r;
+    reg [255:0] cfg_data_r;
+    reg [31:0] cfg_pixel_r;
+    always @(posedge clk_i or negedge unit_rst_n_w) begin
+        if (!unit_rst_n_w) cfg_we_r <= 4'd0;
+        else begin
             for (k = 0; k < 4; k = k + 1) begin
-                if (cfg_beat_i == k[1:0]) state_r[k*256 +: 256] <= cfg_data_i;
+                cfg_we_r[k] <= cfg_valid_i && (cfg_beat_i == k[1:0]);
             end
-            if (cfg_beat_i == 2'd0) pixel_r <= cfg_pixel_i;
         end
+    end
+    always @(posedge clk_i) begin
+        cfg_data_r <= cfg_data_i;
+        cfg_pixel_r <= cfg_pixel_i;
+        for (k = 0; k < 4; k = k + 1) begin
+            if (cfg_we_r[k]) state_r[k*256 +: 256] <= cfg_data_r;
+        end
+        if (cfg_we_r[0]) pixel_r <= cfg_pixel_r;
         if (frame_valid_i) begin
             width_r <= frame_width_i;
             height_r <= frame_height_i;
@@ -124,7 +137,8 @@ module edrv32_gpu2_geom_draw (
         scissor0_w[31:25], scissor1_w[31:24], program_data_i[175:64], grd_rresp_i};
 
     // Viewport constants (model geometry.project): 8 W, 16 vx + 8 W, -8 H, 16 vy + 8 H,
-    // exact integers in FP32. Registered on the last STATE beat, cfg_done one clock later.
+    // exact integers in FP32. Registered after the last STATE beat lands, cfg_done one clock
+    // later.
     wire [21:0] off_x_w = {{2{vp_w[15]}}, vp_w[15:0], 4'd0} + {3'd0, size_w[15:0], 3'd0};
     wire [21:0] off_y_w = {{2{vp_w[31]}}, vp_w[31:16], 4'd0} + {3'd0, size_w[31:16], 3'd0};
     reg [22:0] off_x_r;
@@ -206,7 +220,7 @@ module edrv32_gpu2_geom_draw (
             cfg_last_r <= 1'b0;
             done_o <= 1'b0;
         end else begin
-            cfg_last_r <= cfg_valid_i && (cfg_beat_i == 2'd3);
+            cfg_last_r <= cfg_we_r[3];
             cfg_done_o <= cfg_last_r;
             done_o <= 1'b0;
             case (g_state_r)
