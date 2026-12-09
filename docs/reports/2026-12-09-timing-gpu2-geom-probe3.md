@@ -24,3 +24,9 @@ SFU 结果标签跨单元直接译码成 clip 的 32 位使能。之后的提交
 ## 资源（Map，G 本体）
 
 15903 LUT / 18835 FF / 17 APM / 19 DRM / 862 分布式 RAM（卡 182：15682 / 18759 / 17 / 20）。SFU 两个分布式 ROM：seed 46 LUT、step 128 LUT（各含包装读寄存），SFU 少 1 DRM。CLMA 17%、CLMS 18%。
+
+## 卡 184（`125ee5ecd`：SFU 结果在 post 接收侧寄存）
+
+分支 `win/20261209-184-gpu2-geom-probe4`（`5e0f51cdb`）。Slow WNS/TNS/WHS/THS = +0.215 / 0 / +0.108 / 0 ns，Fast +2.566 / 0 / +0.100 / 0 ns，估算 171.1 MHz，布局后 +1.009 ns。G 本体 15688 LUT / 18845 FF / 17 APM / 19 DRM。卡 183 的 3 条 SFU 标签路径不在前 2000 条中。
+
+低于 +0.45 ns 的只剩一类（3 条）：`u_geom/command_r[1]` → `u_draw/state_r[538..542]`（CE，2 级，+0.215 ns），即操作码与读数据有效组合后经 beat 译码直接驱动 1024 位 STATE 寄存器的写使能。其后依次为 SFU `so_exp_r`→`res_data_r` +0.335、lookup `half_r`→`idx_r` +0.391、引擎 FMA APM→`t1_value_r` +0.401。之后的提交在 draw 入口寄存 STATE 节拍和每拍写选通。
