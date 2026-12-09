@@ -1,0 +1,18 @@
+top	no sampled paths
+u_draw/(self)	(0.445, 'u_geom/u_draw/owner_r[20]/opit_0_L6Q_perm/CLK', 'read_remaining_r[1]/opit_0_inv_L6Q_perm/CE', '4')
+u_draw/u_engine	(0.421, 'u_geom/u_draw/u_engine/g_lane[1].u_fma/u_product/u_tail/u_apm/gopapm/CLK', 'u_geom/u_draw/u_engine/g_lane[1].u_fma/t1_value_r[21]/opit_0_L6QL5Q_perm/I4', '13')
+u_draw/u_fetch	(0.377, 'u_geom/u_draw/u_fetch/q_have0_r/opit_0_AQ_perm/CLK', 'u_geom/u_draw/u_fetch/tag_r[129]/opit_0/CE', '4')
+u_draw/u_lookup	(0.356, 'u_geom/u_draw/u_lookup/half_r[2]/opit_0_L6Q_perm/CLK', 'u_geom/u_draw/u_lookup/idx_r[13]/opit_0_L6Q_perm/I2', '1')
+u_draw/u_offset_x	no sampled paths
+u_draw/u_offset_y	no sampled paths
+u_draw/u_record	no sampled paths
+u_draw/u_scale_x	no sampled paths
+u_draw/u_scale_y	no sampled paths
+u_draw/u_sfu	(0.269, 'u_geom/u_draw/u_sfu/res_tag_r[2]/opit_0_L6QL5Q_perm/CLK', 'u_geom/u_draw/u_post/u_clip/rcp_r[4]/opit_0/CE', '2')
+u_geom/(self)	(0.769, 'u_geom/clear_origin_r[6]/opit_0/CLK', 'u_geom/state_r_reg[0]/opit_0_inv_L6Q_perm/I3', '5')
+u_geom/u_bin	(0.325, 'u_geom/u_bin/g_pair[0].u_bank/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp72/ADDR_LOOP[0].DATA_LOOP[1].U_GTP_DRM18K_E1/gopdrm_18k/CLKB', 'u_geom/u_bin/g_pair[0].u_bank/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp72/ADDR_LOOP[0].DATA_LOOP[1].U_GTP_DRM18K_E1/gopdrm_18k/DA[4]', '1')
+u_post/(self)	(0.377, 'u_geom/u_draw/u_post/rd_tag1_r[4]/opit_0_srl/CLK', 'u_geom/u_draw/u_record/g_col[3].u_col/u_ip/u_ipm_distributed_sdpram_ip_lutram_gpu2_tile_16x32/mem_doreg[5]/opit_0_32X2DL6QL5Q/DIH', '3')
+u_post/u_clip	(0.747, 'u_geom/u_draw/u_post/u_clip/comp_r[1]/opit_0_L6QL5Q_perm/CLK', 'u_geom/u_draw/u_post/u_lane/r_a_r[31:0]_3[9]/opit_0_L6Q_perm/I3', '4')
+u_post/u_emit	(0.81, 'u_geom/u_draw/u_post/u_emit/x1_r[1]/opit_0/CLK', 'u_geom/u_draw/u_post/u_emit/state_r_reg[0]/opit_0_L6Q_perm/I3', '4')
+u_post/u_lane	(0.351, 'u_geom/u_draw/u_post/u_lane/u_product/u_tail/u_apm/gopapm/CLK', 'u_geom/u_draw/u_post/u_lane/t1_value_r[9]/opit_0_L6QL5Q_perm/I1', '15')
+u_post/u_q4	(1.069, 'u_geom/u_draw/u_post/u_q4/s1_exp_r[1]/opit_0/CLK', 'u_geom/u_draw/u_post/u_q4/s2_increment_r/opit_0_L6Q_perm/I3', '6')
