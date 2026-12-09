@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ip_inst>
+    <header>
+        <vendor>Pango</vendor>
+        <id>06100105</id>
+        <display_name>Distributed ROM</display_name>
+        <name>Distributed ROM</name>
+        <version>1.4</version>
+        <instance>ip_rom_gpu2_sfu_seed</instance>
+        <family>Logos2</family>
+        <device>PG2L200H</device>
+        <package>FBB676</package>
+        <speedgrade>-6</speedgrade>
+        <generator version="2022.2-SP6.1" build="138931">IP Compiler</generator>
+    </header>
+    <param_list>
+    <param>
+      <name>OUT_REG</name>
+      <value>false</value>
+    </param>
+    <param>
+      <name>ADDR_WIDTH</name>
+      <value>7</value>
+    </param>
+    <param>
+      <name>DATA_WIDTH</name>
+      <value>32</value>
+    </param>
+    <param>
+      <name>RST_TYPE</name>
+      <value>ASYNC</value>
+    </param>
+    <param>
+      <name>INIT_ENABLE</name>
+      <value>true</value>
+    </param>
+    <param>
+      <name>INIT_FILE</name>
+      <value>G:/orca/p185/EdRV32-FPGA/gpu2_geom/ipcore/ip_rom_gpu2_sfu_seed/seed.hex</value>
+    </param>
+    <param>
+      <name>FILE_FORMAT</name>
+      <value>HEX</value>
+    </param>
+  </param_list>
+    <file_list>
+        <output>
+            <file pathname="generate.log" format="log" description="Generate Log"/>
+            <file pathname="ip_rom_gpu2_sfu_seed_tb.v" format="verilog" description="Compiled File"/>
+            <file pathname="ip_rom_gpu2_sfu_seed_tmpl.v" format="verilog" description="Instantiation Template"/>
+            <file pathname="ip_rom_gpu2_sfu_seed_tmpl.vhdl" format="vhdl" description="Instantiation Template"/>
+            <file pathname="rev_1/run.log" format="log" description="Synthesis Log"/>
+        </output>
+        <source>
+            <file pathname="rtl/ipm_distributed_rom_v1_4_ip_rom_gpu2_sfu_seed.v"/>
+            <file pathname="ip_rom_gpu2_sfu_seed.v"/>
+        </source>
+    </file_list>
+</ip_inst>

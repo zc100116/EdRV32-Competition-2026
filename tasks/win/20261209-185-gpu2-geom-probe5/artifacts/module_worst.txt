@@ -1,0 +1,18 @@
+top	(1.086, 'stop_r/opit_0_inv_L6Q_perm/CLK', 'read_remaining_r[0]/opit_0_inv_L6Q_perm/CE', '3')
+u_draw/(self)	(0.794, 'u_geom/u_draw/state_r[448]/opit_0/CLK', 'u_geom/u_draw/sx_scale_r[22]/opit_0_L6Q_perm/I1', '5')
+u_draw/u_engine	(0.383, 'u_geom/u_draw/u_engine/g_lane[2].u_fma/u_product/u_tail/u_apm/gopapm/CLK', 'u_geom/u_draw/u_engine/g_lane[2].u_fma/t1_value_r[7]/opit_0_L6QL5Q_perm/I1', '16')
+u_draw/u_fetch	(0.417, 'u_geom/u_draw/u_fetch/q_left_r[3]/opit_0_L6Q_perm/CLK', 'u_geom/u_draw/u_fetch/q_acc_r[31]/opit_0_AQ_perm/CIN', '6')
+u_draw/u_lookup	(0.623, 'u_geom/u_draw/u_lookup/buf_count_r[1]/opit_0_inv_L6Q_perm/CLK', 'u_geom/u_draw/u_fetch/tag_r[40]/opit_0_L6Q_perm/CE', '4')
+u_draw/u_offset_x	no sampled paths
+u_draw/u_offset_y	no sampled paths
+u_draw/u_record	no sampled paths
+u_draw/u_scale_x	no sampled paths
+u_draw/u_scale_y	no sampled paths
+u_draw/u_sfu	(0.603, 'u_geom/u_draw/u_sfu/so_exp_r[3]/opit_0_AQ_perm/CLK', 'u_geom/u_draw/u_sfu/res_data_r[24]/opit_0_L6Q_perm/I3', '7')
+u_geom/(self)	(1.01, 'u_geom/height_r[0]/opit_0/CLK', 'u_geom/tiles_r[7]/opit_0_inv_AQ_perm/CE', '6')
+u_geom/u_bin	(0.73, 'u_geom/u_bin/count_r[1]/opit_0_inv_L6Q_perm/CLK', 'u_geom/u_bin/g_pair[3].u_bank/u_ip/U_ipm2l_sdpram_ip_ram_gpu2_sdp72/ADDR_LOOP[0].DATA_LOOP[0].U_GTP_DRM18K_E1/gopdrm_18k/ADB[5]', '3')
+u_post/(self)	(0.521, 'u_geom/u_draw/u_post/dc_run_r/opit_0/CLK', 'u_geom/u_draw/u_post/u_lane/r_c_r[31:0]_1[24]/opit_0_L8Q_perm/M1', '3')
+u_post/u_clip	(0.616, 'u_geom/u_draw/u_post/u_clip/list_r[19]/opit_0_L6QL5Q_perm/CLK', 'u_geom/u_draw/u_post/rd_addr_r[9]/opit_0_L6Q_perm/I1', '6')
+u_post/u_emit	no sampled paths
+u_post/u_lane	(0.952, 'u_geom/u_draw/u_post/u_lane/t1_value_r[23]/opit_0_L6QL5Q_perm/CLK', 'u_geom/u_draw/u_post/u_lane/t2_shift_r[1]/opit_0_L6QL5Q_perm/I1', '6')
+u_post/u_q4	(1.172, 'u_geom/u_draw/u_post/u_q4/s1_mantissa_r[23]/opit_0_L6Q_perm/CLK', 'u_geom/u_draw/u_post/u_q4/s2_increment_r/opit_0_L6Q_perm/I2', '6')
