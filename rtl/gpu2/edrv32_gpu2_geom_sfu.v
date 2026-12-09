@@ -430,7 +430,7 @@ module edrv32_gpu2_geom_sfu (
     reg a6_sign_r;
     reg a6_fma_r;
     reg a6_seed_r;
-    reg [9:0] rom_a_addr_r;
+    reg [6:0] rom_a_addr_r;
     always @(posedge clk_i or negedge rst_n_i) begin
         if (!rst_n_i) a6_valid_r <= 1'b0;
         else if (!stall_w) a6_valid_r <= a5_valid_r;
@@ -448,7 +448,7 @@ module edrv32_gpu2_geom_sfu (
             a6_sign_r <= (a5_op_r == OP_RCP) && a5_x_r[31];
             a6_fma_r <= a5_exp_fma_r;
             a6_seed_r <= (a5_op_r == OP_RCP) || (a5_op_r == OP_RSQ);
-            rom_a_addr_r <= (a5_op_r == OP_RSQ) ? {4'd1, rsq_index_w} : {4'd0, a5_f_r[22:17]};
+            rom_a_addr_r <= {a5_op_r == OP_RSQ, (a5_op_r == OP_RSQ) ? rsq_index_w : a5_f_r[22:17]};
             case (a5_op_r)
                 OP_RCP: begin
                     // R1 = -m.
@@ -476,18 +476,22 @@ module edrv32_gpu2_geom_sfu (
         end
     end
 
-    // Table ROM (one DRM): port A seeds at admission, port B tables at issue.
+    // Two single-read-port ROMs: seeds (RCP 0-63, RSQ 64-127) at admission, step tables
+    // (LOG 0-48, INV 49-97, EXP 98-161) at issue.
     wire [31:0] rom_a_w;
     wire [31:0] rom_b_w;
-    reg [9:0] rom_b_addr_r;
-    edrv32_rom_gpu2_sfu u_rom (
+    reg [7:0] rom_b_addr_r;
+    edrv32_rom_gpu2_sfu_seed u_seed (
         .clk_i(clk_i),
-        .a_en_i(!stall_w),
-        .a_addr_i(rom_a_addr_r),
-        .a_data_o(rom_a_w),
-        .b_en_i(1'b1),
-        .b_addr_i(rom_b_addr_r),
-        .b_data_o(rom_b_w)
+        .rd_en_i(!stall_w),
+        .rd_addr_i(rom_a_addr_r),
+        .rd_data_o(rom_a_w)
+    );
+    edrv32_rom_gpu2_sfu_step u_step (
+        .clk_i(clk_i),
+        .rd_en_i(1'b1),
+        .rd_addr_i(rom_b_addr_r),
+        .rd_data_o(rom_b_w)
     );
 
     reg a7_valid_r;
@@ -585,7 +589,7 @@ module edrv32_gpu2_geom_sfu (
     reg u_last_w;
     reg [31:0] u_kb_w;
     reg [31:0] u_kc_w;
-    reg [9:0] u_rom_w;
+    reg [7:0] u_rom_w;
     always @(*) begin
         u_a_w = A_R0;
         u_b_w = B_R0;
@@ -594,7 +598,7 @@ module edrv32_gpu2_geom_sfu (
         u_last_w = 1'b0;
         u_kb_w = 32'h3f800000;
         u_kc_w = 32'h3f800000;
-        u_rom_w = 10'd0;
+        u_rom_w = 8'd0;
         case (i0_op_w)
             OP_RCP: begin
                 // y = FMA(y, FMA(-m, y, 1), y), twice. R0 y, R1 -m, R2 t.
@@ -644,7 +648,7 @@ module edrv32_gpu2_geom_sfu (
                         u_a_w = A_R1;
                         u_b_w = B_K;
                         u_c_w = C_ROM;
-                        u_rom_w = 10'd128 + {4'd0, i0_i_w};
+                        u_rom_w = {2'd0, i0_i_w};
                         u_dst_w = 2'd1;
                     end
                     4'd1: begin
@@ -659,7 +663,7 @@ module edrv32_gpu2_geom_sfu (
                         u_a_w = A_R0;
                         u_b_w = B_ROM;
                         u_c_w = C_PZ;
-                        u_rom_w = 10'd177 + {4'd0, i0_i_w};
+                        u_rom_w = 8'd49 + {2'd0, i0_i_w};
                         u_dst_w = 2'd0;
                     end
                     4'd3: begin
@@ -728,7 +732,7 @@ module edrv32_gpu2_geom_sfu (
                         u_a_w = A_ROM;
                         u_b_w = B_R1;
                         u_c_w = C_PZ;
-                        u_rom_w = 10'd226 + {4'd0, i0_i_w};
+                        u_rom_w = 8'd98 + {2'd0, i0_i_w};
                         u_last_w = 1'b1;
                     end
                 endcase

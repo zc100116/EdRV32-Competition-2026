@@ -5,7 +5,7 @@
 | IP 类型 | IP Compiler → Memory → DRM ROM |
 | 模块名 | `ip_rom_gpu_recip_p18` |
 | 包装模块 | `rtl/tech/edrv32_rom_gpu_recip_p18.v` |
-| 使用者 | `edrv32_gpu_perspective`，每 lane 独立例化，共 4 份 |
+| 使用者 | `edrv32_gpu_perspective`，每 lane 独立例化，共 4 份；GPU v2 `edrv32_gpu2_tile_persp` 1 份 |
 | 规格 | gpu-spec v0.3 2.13 第 10–11 条 |
 | 器件 | PG2L200H |
 

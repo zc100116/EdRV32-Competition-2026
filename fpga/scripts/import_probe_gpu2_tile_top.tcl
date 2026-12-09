@@ -4,7 +4,7 @@
 # ip_lutram_gpu2_setup92:80; ip_lutram_gpu2_tile_16x32:74;
 # ip_lutram_gpu2_tile_32x32:3; ip_lutram_gpu2_tile_64x32:32;
 # ip_lutram_gpu2_tile_256x20:16; ip_lutram_gpu2_tile_256x2:1;
-# ip_ram_gpu2_tile_data:18; ip_rom_gpu2_tile_p18:1.
+# ip_ram_gpu2_tile_data:18; ip_rom_gpu_recip_p18:1 (single read port).
 # Reproduce: python3 verif/block/gpu2_tile/package/probe_resources.py
 # Run in the PDS Tcl console from the FPGA project directory EdRV32-FPGA/<project>.
 # APM primitives come from the PG2L200H device library.

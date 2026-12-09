@@ -37,10 +37,11 @@ RAS用寄存器，整数乘法由综合推断，无需额外IP。
 | `ip_lutram_gpu2_tile_16x32` | 分布式SDP RAM，组合读 | 16×32，包装一级读寄存 | `edrv32_ram_gpu2_tile_16x32` | T透视/队列 | [ip_lutram_gpu2_tile_16x32.md](ip_lutram_gpu2_tile_16x32.md) | 待生成 |
 | `ip_lutram_gpu2_tile_32x32` | 分布式SDP RAM，组合读 | 32×32，包装一级读寄存 | `edrv32_ram_gpu2_tile_32x32` | T透视/队列 | [ip_lutram_gpu2_tile_32x32.md](ip_lutram_gpu2_tile_32x32.md) | 待生成 |
 | `ip_lutram_gpu2_tile_64x32` | 分布式SDP RAM，组合读 | 64×32，包装一级读寄存 | `edrv32_ram_gpu2_tile_64x32` | T透视/队列 | [ip_lutram_gpu2_tile_64x32.md](ip_lutram_gpu2_tile_64x32.md) | 待生成 |
-| `ip_rom_gpu2_tile_p18` | True Dual Port DRM ROM | 1024×18，两个独立读口 | `edrv32_rom_gpu2_tile_p18` | GPU v2 tile双lane倒数，共1份 | [ip_rom_gpu2_tile_p18.md](ip_rom_gpu2_tile_p18.md) | 待生成 |
 | `ip_ram_gpu2_tile_data36` | DRM SDP，同步读 + 输出寄存器 | 1024×36，读延迟 2 | `edrv32_ram_gpu2_tile_data36` | T纹理cache数据，16实例 | [ip_ram_gpu2_tile_data36.md](ip_ram_gpu2_tile_data36.md) | 待生成 |
 | `ip_ram_gpu2_geom_rf512` | DRM SDP（18K），同步读 + 输出寄存器 | 512×36，读延迟 2 | `edrv32_ram_gpu2_geom_rf512` | G引擎RF/常量，12实例 | [ip_ram_gpu2_geom_rf512.md](ip_ram_gpu2_geom_rf512.md) | 待生成 |
-| `ip_rom_gpu_recip_p18` | DRM ROM | 1024 × 18，P18 完整种子 | `edrv32_rom_gpu_recip_p18` | GPU perspective ×4 | [ip_rom_gpu_recip_p18.md](ip_rom_gpu_recip_p18.md) | 待生成 |
+| `ip_rom_gpu2_sfu_seed` | 分布式 ROM，组合读，带初始化 | 128×32，包装一级读寄存 | `edrv32_rom_gpu2_sfu_seed` | G SFU 种子 ×1 | [ip_rom_gpu2_sfu_seed.md](ip_rom_gpu2_sfu_seed.md) | 待生成 |
+| `ip_rom_gpu2_sfu_step` | 分布式 ROM，组合读，带初始化 | 256×32，包装一级读寄存 | `edrv32_rom_gpu2_sfu_step` | G SFU 步骤表 ×1 | [ip_rom_gpu2_sfu_step.md](ip_rom_gpu2_sfu_step.md) | 待生成 |
+| `ip_rom_gpu_recip_p18` | DRM ROM（单读口） | 1024 × 18，P18 完整种子 | `edrv32_rom_gpu_recip_p18` | GPU perspective ×4；GPU v2 T 透视 ×1 | [ip_rom_gpu_recip_p18.md](ip_rom_gpu_recip_p18.md) | 待生成 |
 | `ip_rom_boot` | DRM ROM，带初始化 | 2048 × 64 | `edrv32_rom_boot` | Boot ROM | [ip_rom_boot.md](ip_rom_boot.md) | 已生成（20261025-01） |
 | `ip_ram_sram` | DRM 单口 RAM，字节写使能，可初始化 | 8192 × 64 | `edrv32_ram_sram` | SRAM | [ip_ram_sram.md](ip_ram_sram.md) | 已生成（8192 深，20261027-02） |
 | `ip_ram_sram128` | DRM 单口 RAM，字节写使能，初始化 | 16384 × 64 | `edrv32_ram_sram128` | 最小 SoC SRAM 128 KiB | [ip_ram_sram128.md](ip_ram_sram128.md) | 待生成 |
@@ -200,13 +201,8 @@ GPU v2 setup/存储探针（G-P03/G-P04，220 MHz；APM 直接例化 GTP_APM_E2�
 | ip_ram_gpu2_sdp36 | [创建说明](ip_ram_gpu2_sdp36.md) | C12 program，1024×160有效位 |
 | ip_lutram_gpu2_setup92 | [创建说明](ip_lutram_gpu2_setup92.md) | 72×16×92 scratch 的 LUTRAM 对照 |
 
-| ip_ram_gpu2_queue | [创建说明](ip_ram_gpu2_queue.md) | GPU v2 FP32 返回队列16×32，5实例，异步读 LUTRAM |
+| ip_ram_gpu2_queue | [创建说明](ip_ram_gpu2_queue.md) | GPU v2 16×32 异步读 LUTRAM，像素读改写（`edrv32_gpu2_pix_rmw`） |
 
-| ip_rom_gpu2_sfu | [创建说明](ip_rom_gpu2_sfu.md) | SFU/setup共享1024×32 TDP种子ROM，1DRM |
-| ip_ram_gpu2_sfu_scratch | [创建说明](ip_ram_gpu2_sfu_scratch.md) | GP-A2原14DRM对照；当前SFU改用下面的LUTRAM复合包装 |
-| ip_lutram_gpu2_sfu_word16 | [创建说明](ip_lutram_gpu2_sfu_word16.md) | SFU flags/caller-tag/返回队列10份32×16，scratch另28份 |
-| ip_lutram_gpu2_sfu_word5 | [创建说明](ip_lutram_gpu2_sfu_word5.md) | 旧32×5区域；当前G/SFU不再例化，IP几何未改 |
-| Geometry SFU32 composite | [创建说明](ip_lutram_gpu2_geom_sfu32.md) | 14×32×32 scratch，28个既有LUTRAM及同步读，替代14DRM |
 | Geometry tail64 composite | [组织说明](ip_ram_gpu2_geom_tail64.md) | G2-05 B：4个既有SDP72，480行，CHECK/INSERT读改写 |
 | Geometry bin metadata composite | [组织说明](ip_ram_gpu2_geom_bin_metadata.md) | 1个既有SDP72，55位有效metadata，交接沿预取 |
 

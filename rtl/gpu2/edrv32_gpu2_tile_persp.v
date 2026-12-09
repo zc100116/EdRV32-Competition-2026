@@ -165,15 +165,11 @@ module edrv32_gpu2_tile_persp (
 
     // Edge 4: seed for index (m-2^17)>>7; q waits beside it.
     wire [17:0] seed_w;
-    wire [17:0] unused_seed_w;
-    edrv32_rom_gpu2_tile_p18 u_seed (
+    edrv32_rom_gpu_recip_p18 u_seed (
         .clk_i(clk_i),
-        .a_en_i(1'b1),
-        .a_addr_i(s3_q_mag_r[16:7]),
-        .a_data_o(seed_w),
-        .b_en_i(1'b0),
-        .b_addr_i(10'd0),
-        .b_data_o(unused_seed_w)
+        .en_i(1'b1),
+        .addr_i(s3_q_mag_r[16:7]),
+        .rd_data_o(seed_w)
     );
     reg [17:0] s4_q_mag_r;
     reg [10:0] q_exp_r [4:9];

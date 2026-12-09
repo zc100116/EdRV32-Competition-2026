@@ -15,7 +15,8 @@ generate(case / 'vectors.txt', seed, count)
 subprocess.run([sys.executable, '-B', 'tools/gpu2/gen_sfu_rom.py'], check=True, cwd=ROOT,
                stdout=subprocess.DEVNULL)
 sources = ['rtl/tech/edrv32_apm_gpu2_head.v', 'rtl/tech/edrv32_apm_gpu2_shift16.v',
-           'rtl/tech/edrv32_apm_gpu2_u24xu24.v', 'rtl/tech/edrv32_rom_gpu2_sfu.v',
+           'rtl/tech/edrv32_apm_gpu2_u24xu24.v', 'rtl/tech/edrv32_rom_gpu2_sfu_seed.v',
+           'rtl/tech/edrv32_rom_gpu2_sfu_step.v',
            'rtl/tech/edrv32_ram_gpu2_tile_16x32.v', 'rtl/gpu2/edrv32_gpu2_geom_fma.v',
            'rtl/gpu2/edrv32_gpu2_geom_sfu.v']
 subprocess.run(['verilator', '--binary', '--timing', '-j', '1', '-Wno-fatal', '-Wno-lint',

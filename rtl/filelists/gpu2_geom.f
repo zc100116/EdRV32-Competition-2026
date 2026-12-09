@@ -3,7 +3,8 @@
 ../tech/edrv32_apm_gpu2_shift16.v
 ../tech/edrv32_apm_gpu2_u24xu24.v
 ../tech/edrv32_apm_gpu2_geom_s18xs18.v
-../tech/edrv32_rom_gpu2_sfu.v
+../tech/edrv32_rom_gpu2_sfu_seed.v
+../tech/edrv32_rom_gpu2_sfu_step.v
 ../tech/edrv32_ram_gpu2_sdp36.v
 ../tech/edrv32_ram_gpu2_sdp72.v
 ../tech/edrv32_ram_gpu2_geom_rf512.v

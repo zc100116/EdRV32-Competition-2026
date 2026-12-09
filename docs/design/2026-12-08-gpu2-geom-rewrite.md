@@ -79,7 +79,7 @@ EXP2 的 r = RN(S·ln2)：S 是 FP32 精确值时为 MUL(S, ln2)；−1/64 ≤ x
 - 请求：引擎按上下文号存放（LUTRAM，每上下文最多一个在途，不反压），轮转选取；post 一个握手寄存器；两者交替。
 - 前处理 A0–A7 共 8 级（每级一条短运算），A7 写作业槽；作业槽 R0–R2 是 LUTRAM，写回优先，同拍时准入等一拍。
 - 发射 I0 选槽 → I1 读槽寄存器和表（ROM B 口）→ I2 操作数进 FMA；每步一个循环 13 拍。
-- 表：沿用 `ip_rom_gpu2_sfu`（1 DRM，RCP/RSQ/LOG/INV/EXP 共 290 字），A 口取种子，B 口取步骤表；包装的 B 口地址改为 10 位。
+- 表：两个单读口分布式 ROM（2026-12-09 改，用户要求 IP 不依赖真双口存储器，便于移植到其他 FPGA/ASIC）：`ip_rom_gpu2_sfu_seed` 128×32（RCP、RSQ 种子，准入段读）、`ip_rom_gpu2_sfu_step` 256×32（LOG、INV、EXP 共 162 字，发射段读）。两类表原本就分别只由 A、B 口读，地址不重叠，拆开后读延迟和节拍不变，省 1 DRM，约多 0.2k LUT（估算）。
 - 实测（单元测试 `verif/unit/gpu2_geom_sfu`，对模型 `sfu.sfu` 逐位比对，操作数覆盖规格化、非规格化、±0、±inf、NaN、负数、EXP2 大值）：种子 1、2、4 各 10 万次通过；轻负载平均延迟 96 拍，过载最大 425 拍。Yosys 3245 LUT / 1.9k FF / 2 APM / 1 DRM（含 FMA 916 LUT）。
 - 吞吐：单 FMA，作业槽 8 个、每步 13 拍，最多约 0.6 步/拍。D1 每顶点 1 次 RSQ + post 1 次 RCP（10 步）远低于此；通用 8 灯带镜面（研究脚本 G8，每顶点约 58 次 SFU、394 步）会受 SFU 限制，约 400 拍/顶点。规格只对 D1 有指标，不为 G8 加第二个 SFU。
 
@@ -112,7 +112,7 @@ EXP2 的 r = RN(S·ln2)：S 是 FP32 精确值时为 MUL(S, ln2)；−1/64 ≤ x
 - 裁剪（`edrv32_gpu2_geom_clip`）：顶点用 id 表示（0–2 原顶点，3–16 顶点池 14 项，池为 8 个 64×32 LUTRAM），多边形是 id 列表；每个面先算距离（LUTRAM 16×32，inside 位用触发器），再按 S-H 走边；交点按"乘积 → 差 → 乘 RCP"三遍在 2 个 32×32 LUTRAM 暂存上完成；最后检查 W > 0。最终顶点中非 flat 的原顶点沿用记录（重读槽信息），其余由 VB 写裁剪记录（flat 时颜色/背面色取 provoking 原顶点），在 P 的槽寄存器里按扇形发出。
 - emit/bbox：bbox 坐标取 signed22（裁后坐标在 signed16 原点 + 4096 的 viewport 内，|Q4| < 2^20），像素号 signed18；CLEAR 的 tile 范围直接由目标和 scissor 求得，不经 bbox。记录写出两组缓冲 × 3 beat，一次一个 AXI 事务。
 - 包级测试 `verif/block/gpu2_geom`：124 条命令、11 帧、8612 个写块与模型逐字节一致（含裁剪、flat、扩展记录、停止排空）。D1 55.93 拍/顶点（规格 60）、网格 63.2、裁剪 643 拍/图元（测试存储器一次一个读、延迟 20 拍）。
-- Yosys（`synth -noabc; abc -lut 6`）：26.5k LUT / 17.4k FF。分组：front 4.9k、引擎 6.7k、SFU 3.2k、post 全部 8.5k（本层 4.6k、FMA lane 0.9k、裁剪 1.2k、bbox 1.1k）、draw 0.7k、bin 1.1k、顶层 1.3k。资源整理一轮（bbox 窄化、CLEAR 直算、裁剪距离进 LUTRAM、扇形窗口复用槽寄存器）从 30.1k / 18.0k 降下来。DRM：SDP72 7、SDP36 6、RF512 12（半块）、ROM 1；APM 14。PDS 实测见卡 182。
+- Yosys（`synth -noabc; abc -lut 6`）：26.5k LUT / 17.4k FF。分组：front 4.9k、引擎 6.7k、SFU 3.2k、post 全部 8.5k（本层 4.6k、FMA lane 0.9k、裁剪 1.2k、bbox 1.1k）、draw 0.7k、bin 1.1k、顶层 1.3k。资源整理一轮（bbox 窄化、CLEAR 直算、裁剪距离进 LUTRAM、扇形窗口复用槽寄存器）从 30.1k / 18.0k 降下来。DRM：SDP72 7、SDP36 6、RF512 12（半块）；SFU 表为分布式 ROM；APM 14。PDS 实测见卡 182（该卡仍用旧的真双口 SFU ROM，1 DRM）。
 
 **DRAW_RECT。** 规格 2.11 要求几何侧读矩形记录前 16 B、按 bbox 写类型 5 列表项，但 Python 模型 `gpu.py` 和旧 RTL 都没有实现；先不做，等模型补上（需要用户确认）。
 
